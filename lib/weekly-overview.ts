@@ -20,7 +20,7 @@ import { getSporsmalListe } from '@/lib/stortinget';
 // Internal constant used for building the weekly overview window
 const WEEKLY_OVERVIEW_LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000;
 const WEEKLY_OVERVIEW_LOOKAHEAD_MS = 7 * 24 * 60 * 60 * 1000;
-export const WEEKLY_OVERVIEW_HEARING_DEADLINE_DAYS = 7;
+const WEEKLY_OVERVIEW_HEARING_DEADLINE_DAYS = 7;
 export const WEEKLY_OVERVIEW_LIST_LIMIT = 12;
 
 export type WeeklyOverviewWindow = {
@@ -417,7 +417,7 @@ export async function buildWeeklyOverview(options?: { now?: Date }): Promise<Wee
   }
 
   const openHearings = hearingsOk
-    ? filterHearingsWithInnspillFristWithinDays(hearings, WEEKLY_OVERVIEW_HEARING_DEADLINE_DAYS, now)
+    ? filterHearingsWithInnspillFristWithinDays(hearings, 7, now)
         .slice(0, WEEKLY_OVERVIEW_LIST_LIMIT)
         .map(mapHearingItem)
     : [];
