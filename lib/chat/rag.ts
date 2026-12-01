@@ -523,7 +523,7 @@ async function searchChunks(
   supabase: ChatRagClient,
   issue: ChatIssueHit,
   query: string,
-  vectorize?: QueryVectorizer | null,
+  _vectorize?: QueryVectorizer | null,
   maxChunks: number = MAX_CHUNKS,
   options: SearchChunksOptions = {},
 ): Promise<ChatDocumentChunk[]> {
@@ -543,18 +543,16 @@ async function searchChunks(
     searchChunksLexical(supabase, issue, query, maxChunks),
   );
 
-  if (!vectorize) return finish(primary);
-
   const semantic = await searchChunksByVector(
     asVectorClient(supabase),
     issue.id,
     query,
-    vectorize,
     maxChunks,
+    { queryEmbedding: options.centralQueryEmbedding },
   );
   if (!semantic || semantic.length === 0) return finish(primary);
 
-  // nomic (768-dim) path — unchanged until embedding_v2 is populated for all users.
+  // bge-m3 (1024-dim) semantic hits merged under hybrid / lexical primary.
   const provenance = await loadChunkProvenance(
     supabase,
     [...new Set(semantic.map((chunk) => chunk.documentId))],

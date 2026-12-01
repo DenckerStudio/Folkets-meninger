@@ -37,10 +37,10 @@ BEGIN
     issue_id, document_id, chunk_index, content, embedding_status, embedding_v2_status, embedding_v2
   )
   VALUES (
-    v_issue_v2, v_doc, 0, 'Innhold for system-poll test', 'pending', 'pending', v_vec::vector(1024)
+    v_issue_v2, v_doc, 0, 'Innhold for system-poll test', 'pending', 'ready', v_vec::vector(1024)
   );
 
-  IF NOT public.fm_chunk_has_usable_embedding(v_vec::vector(1024), 'pending', NULL, 'pending') THEN
+  IF NOT public.fm_chunk_has_usable_embedding(v_vec::vector(1024), 'ready', NULL, 'pending') THEN
     RAISE EXCEPTION 'fm_chunk_has_usable_embedding skulle akseptere v2-only';
   END IF;
 
@@ -78,7 +78,7 @@ BEGIN
     issue_id, document_id, chunk_index, content, embedding_status, embedding_v2_status, embedding_v2
   )
   VALUES (
-    v_issue_block, v_doc, 0, 'blocked', 'pending', 'pending', v_vec::vector(1024)
+    v_issue_block, v_doc, 0, 'blocked', 'pending', 'ready', v_vec::vector(1024)
   );
 
   v_poll_id := public.create_system_poll_draft(

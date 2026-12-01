@@ -3,6 +3,7 @@ import {
   BYOK_OLLAMA_VECTOR_TIMEOUT_MS_DEFAULT,
   OLLAMA_VECTOR_TIMEOUT_MS,
   VECTOR_DIMENSIONS,
+  VECTOR_V2_DIMENSIONS,
   createOllamaVectorizer,
   ollamaVectorUrl,
   readVector,
@@ -12,7 +13,8 @@ import {
 } from './vector-search';
 import { mergeChunks } from './rag';
 
-const vector = (length = VECTOR_DIMENSIONS) => Array.from({ length }, (_, i) => i / length);
+const v2Vector = (length = VECTOR_V2_DIMENSIONS) => Array.from({ length }, (_, i) => i / length);
+const legacyVector = (length = VECTOR_DIMENSIONS) => Array.from({ length }, (_, i) => i / length);
 
 const publicLookup = async () => [{ address: '93.184.216.34', family: 4 }];
 const outbound = { isAdmin: false, lookup: publicLookup };
@@ -44,7 +46,7 @@ async function main() {
   assert.equal(createOllamaVectorizer({ provider: 'ollama', baseUrl: null }), null);
   assert.equal(createOllamaVectorizer({ provider: 'ollama', baseUrl: 'nonsense' }), null);
 
-  const embed = vector();
+  const embed = legacyVector();
   let captured: { url: string; body: Record<string, unknown> } | null = null;
   const okFetch = (async (url: string, init: { body?: string }) => {
     captured = { url, body: JSON.parse(String(init.body)) };
@@ -97,7 +99,8 @@ async function main() {
   // --- searchChunksByVector ------------------------------------------------
   let rpcArgs: Record<string, unknown> | null = null;
   const rpcClient = {
-    rpc: async (_fn: string, args: Record<string, unknown>) => {
+    rpc: async (fn: string, args: Record<string, unknown>) => {
+      assert.equal(fn, 'match_issue_document_chunks_v2');
       rpcArgs = args;
       return {
         data: [{ document_id: 'd1', chunk_index: 2, content: '  innhold  ', similarity: 0.87 }],
@@ -106,18 +109,23 @@ async function main() {
     },
   } as unknown as VectorSearchClient;
 
-  const hits = await searchChunksByVector(rpcClient, '200365', 'query', async () => vector(), 5);
+  const hits = await searchChunksByVector(rpcClient, '200365', 'query', 5, {
+    queryEmbedding: v2Vector(),
+  });
   assert.equal(hits?.length, 1);
   assert.equal(hits![0].documentId, 'd1');
   assert.equal(hits![0].content, 'innhold');
   assert.equal(rpcArgs!.p_issue_id, '200365');
-  assert.deepEqual(rpcArgs!.p_query_embedding, vector());
+  assert.equal((rpcArgs!.p_query_embedding as number[]).length, VECTOR_V2_DIMENSIONS);
   assert.equal(rpcArgs!.p_match_count, 5);
 
   const rpcError = {
     rpc: async () => ({ data: null, error: { message: 'permission denied' } }),
   } as unknown as VectorSearchClient;
-  assert.equal(await searchChunksByVector(rpcError, '200365', 'q', async () => vector(), 5), null);
+  assert.equal(
+    await searchChunksByVector(rpcError, '200365', 'q', 5, { queryEmbedding: v2Vector() }),
+    null,
+  );
 
   let called = false;
   const noVectorClient = {
@@ -126,10 +134,18 @@ async function main() {
       return { data: [], error: null };
     },
   } as unknown as VectorSearchClient;
-  assert.equal(await searchChunksByVector(noVectorClient, '200365', 'q', async () => null, 5), null);
+  assert.equal(await searchChunksByVector(noVectorClient, '200365', 'q', 5, { queryEmbedding: null }), null);
   assert.equal(called, false, 'rpc must not run when the query cannot be vectorized');
 
-  assert.equal(await searchChunksByVector(rpcClient, '   ', 'q', async () => vector(), 5), null);
+  assert.equal(
+    await searchChunksByVector(rpcClient, '   ', 'q', 5, { queryEmbedding: v2Vector() }),
+    null,
+  );
+
+  const prevEmbedUrl = process.env.EMBED_QUERY_URL;
+  delete process.env.EMBED_QUERY_URL;
+  assert.equal(await searchChunksByVector(noVectorClient, '200365', 'uten url', 5), null);
+  if (prevEmbedUrl) process.env.EMBED_QUERY_URL = prevEmbedUrl;
 
   // --- mergeChunks ---------------------------------------------------------
   const a = { documentId: 'd1', chunkIndex: 0, content: 'a', rank: 1 };

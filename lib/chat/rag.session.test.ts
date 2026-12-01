@@ -78,7 +78,8 @@ assert.match(ragSrc, /searchChunksByVector/);
 assert.doesNotMatch(ragSrc, /\.select\([^)]*embedding/);
 
 // Semantic path lives in its own module and only calls the vector RPC.
-assert.match(vectorSrc, /match_issue_document_chunks/);
+assert.match(vectorSrc, /match_issue_document_chunks_v2/);
+assert.doesNotMatch(vectorSrc, /match_issue_document_chunks[^_v2]/);
 assert.match(vectorSrc, /createOllamaVectorizer/);
 assert.doesNotMatch(vectorSrc, /\.select\(/);
 

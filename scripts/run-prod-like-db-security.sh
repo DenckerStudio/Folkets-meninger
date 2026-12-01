@@ -80,6 +80,9 @@ should_defer() {
   if [[ "$base" == 20261111110000* ]]; then
     return 0
   fi
+  if [[ "$base" == 20261201120000_embedding_v2_read_paths.sql ]]; then
+    return 0
+  fi
   return 1
 }
 
@@ -150,6 +153,11 @@ for f in $(ls -1 supabase/migrations/202610221*.sql | sort); do
   echo "  -> $(basename "$f")"
   psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f "$f"
 done
+
+echo "Phase 4b: v2-only read paths (20261201120000; needs document_chunks.embedding_v2) ..."
+if [[ -f supabase/migrations/20261201120000_embedding_v2_read_paths.sql ]]; then
+  psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261201120000_embedding_v2_read_paths.sql
+fi
 
 echo "Phase 5a: embedding v2 queue transactional (26110100–26110400, 27090000, 27100000) ..."
 for f in $(ls -1 supabase/migrations/20261026110[1-4]*.sql supabase/migrations/20261027*.sql 2>/dev/null | sort); do

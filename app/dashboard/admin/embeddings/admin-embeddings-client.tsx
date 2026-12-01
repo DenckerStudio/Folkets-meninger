@@ -102,22 +102,6 @@ export default function AdminEmbeddingsClient({ initialData }: Props) {
           </p>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            {initialData.legacy ? (
-              <StatusGrid
-                title="Legacy (nomic)"
-                dimension={initialData.legacy.dimension}
-                modelTag={initialData.legacy.modelTag}
-                ready={initialData.legacy.ready}
-                pending={initialData.legacy.pending}
-                failed={initialData.legacy.failed}
-                extra={
-                  <p className="text-sm text-muted-foreground">
-                    Siste klare vektor: {formatNbDate(initialData.legacy.lastReadyAt)}
-                  </p>
-                }
-              />
-            ) : null}
-
             {initialData.v2 ? (
               <StatusGrid
                 title="v2 (bge-m3)"
