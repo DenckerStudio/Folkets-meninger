@@ -4,7 +4,7 @@ import {
   mapStortingetSakToListItem,
   enrichSakerList,
 } from './stortinget-saker-cache';
-import { getCachedSakDetail, refreshStalePendingSakDetails } from './stortinget-detail-cache';
+import { getCachedSakDetail, refreshStalePendingSakDetails } from './stortinget-detail-cache.server';
 import {
   backfillSessionSakDocuments,
   EMPTY_DOCUMENT_BACKFILL_RESULT,

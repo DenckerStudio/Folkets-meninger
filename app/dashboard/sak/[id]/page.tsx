@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import type { StortingetSakDetail } from '@/lib/stortinget';
-import { getSakPageBundle } from '@/lib/sak/sak-page-bundle';
+import { getSakPageBundle } from '@/lib/stortinget-page-bundle.server';
 import { classifySakKind, getSakKindLabel } from '@/lib/stortinget-sak-presentation';
 import { buildPageMetadata, truncateDescription } from '@/lib/seo/metadata';
 import { SAK_META_TOOLTIPS } from '@/lib/stortinget-sak-tooltips';

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getServiceSupabase } from '@/lib/supabase';
-import { getCachedSakDetail } from '@/lib/stortinget-detail-cache';
+import { getCachedSakDetail } from '@/lib/stortinget-detail-cache.server';
 import { parseSakDocuments } from '@/lib/stortinget-documents';
 import { fetchPublikasjonHtml } from '@/lib/stortinget-publikasjon';
 

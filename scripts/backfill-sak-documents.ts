@@ -1,6 +1,6 @@
 import { getServiceSupabase } from '../lib/supabase';
 import { getSakDetail } from '../lib/stortinget';
-import { ingestSakDocuments } from '../lib/stortinget-document-ingest';
+import { ingestSakDocuments } from '../lib/stortinget-document-ingest.server';
 
 const limit = Number(process.argv[2] || 10);
 

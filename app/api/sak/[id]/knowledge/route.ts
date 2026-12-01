@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getServerSupabase } from '@/lib/supabase-server';
-import { getSakPageBundle } from '@/lib/stortinget';
+import { getSakPageBundle } from '@/lib/stortinget-page-bundle.server';
 import {
   buildQuizForIssue,
   recordDocumentRead,
