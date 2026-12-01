@@ -1,5 +1,4 @@
-import { enqueueEmbeddingV2Ingest } from '@/lib/embedding-v2/ingest-queue';
-import { listPendingEmbeddingV2IssueIds } from '@/lib/embedding-v2/pending-issues';
+import { enqueueEmbeddingV2Ingest } from '@/lib/embedding-v2/ingest-queue-core';
 import { isEmbeddingV2IngestConfigured } from '@/lib/embedding-v2/resolve-ingest-embed-url';
 import { getServiceSupabase } from '@/lib/supabase';
 
@@ -78,6 +77,7 @@ export async function preparePipelineCatchup(): Promise<{
   let embeddingIssueIds: string[] = [];
   if (embeddingsConfigured) {
     const service = getServiceSupabase();
+    const { listPendingEmbeddingV2IssueIds } = await import('@/lib/embedding-v2/pending-issues');
     embeddingIssueIds = await listPendingEmbeddingV2IssueIds(service, 40);
   }
 

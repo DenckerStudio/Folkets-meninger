@@ -103,7 +103,7 @@ export function stortingetForShareForFolkAlignment(args: {
 }
 
 export async function fetchSakVedtakContext(issueId: string): Promise<SakVedtakContext> {
-  const { getCachedSakDetail } = await import('@/lib/stortinget-detail-cache');
+  const { getCachedSakDetail } = await import('@/lib/stortinget-detail-cache.server');
   const detail = await getCachedSakDetail(issueId);
   return {
     kortvedtak: detail?.kortvedtak ?? null,

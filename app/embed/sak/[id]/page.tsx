@@ -7,7 +7,7 @@ import {
   getSakTreatmentLabel,
   resolveSakListStatus,
 } from '@/lib/sak-status';
-import { getCachedSakDetail } from '@/lib/stortinget-detail-cache';
+import { getCachedSakDetail } from '@/lib/stortinget-detail-cache.server';
 import { mapSakPresentation } from '@/lib/stortinget-sak-presentation';
 
 export const dynamic = 'force-dynamic';

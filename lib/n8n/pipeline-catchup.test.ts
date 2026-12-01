@@ -16,10 +16,14 @@ assert.match(src, /listPendingEmbeddingV2IssueIds/);
 assert.match(src, /enqueueEmbeddingV2Ingest/);
 
 const triggerSrc = readFileSync(
-  join(process.cwd(), 'lib/trigger-embedding-v2-queue.ts'),
+  join(process.cwd(), 'lib/trigger-embedding-v2-queue-core.ts'),
   'utf8',
 );
 assert.match(triggerSrc, /enqueueEmbeddingV2Ingest/);
+assert.match(
+  readFileSync(join(process.cwd(), 'lib/trigger-embedding-v2-queue.ts'), 'utf8'),
+  /trigger-embedding-v2-queue-core/,
+);
 
 assert.match(src, /N8N_PIPELINE_HEALTH_WEBHOOK_URL/);
 
@@ -63,9 +67,16 @@ const userMessageSrc = readFileSync(
 assert.doesNotMatch(userMessageSrc, /server-only/);
 assert.doesNotMatch(userMessageSrc, /trigger-webhook/);
 
-const ingestSrc = readFileSync(join(process.cwd(), 'lib/stortinget-document-ingest.ts'), 'utf8');
-assert.match(ingestSrc, /triggerEmbeddingV2Queue/);
-assert.doesNotMatch(ingestSrc, /triggerDocumentEmbeddingsWebhook/);
-assert.match(ingestSrc, /embedding_v2_status/);
+const ingestServerSrc = readFileSync(
+  join(process.cwd(), 'lib/stortinget-document-ingest.server.ts'),
+  'utf8',
+);
+assert.match(ingestServerSrc, /triggerEmbeddingV2Queue/);
+assert.doesNotMatch(ingestServerSrc, /triggerDocumentEmbeddingsWebhook/);
+assert.match(ingestServerSrc, /embedding_v2_status/);
+assert.doesNotMatch(
+  readFileSync(join(process.cwd(), 'lib/stortinget-document-ingest.ts'), 'utf8'),
+  /triggerEmbeddingV2Queue/,
+);
 
 console.log('pipeline-catchup.test.ts: ok');

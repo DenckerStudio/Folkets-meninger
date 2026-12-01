@@ -1,3 +1,5 @@
+import 'server-only';
+
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 const DEFAULT_SCAN_ROWS = 250;

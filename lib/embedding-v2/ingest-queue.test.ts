@@ -5,7 +5,7 @@ import {
   EMBEDDING_V2_INGEST_MAX_IN_FLIGHT,
   enqueueEmbeddingV2Ingest,
   resetEmbeddingV2IngestQueueForTests,
-} from './ingest-queue';
+} from './ingest-queue-core';
 
 const fakeSupabase = {} as BackfillSupabase;
 

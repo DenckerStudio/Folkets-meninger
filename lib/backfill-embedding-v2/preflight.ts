@@ -5,7 +5,7 @@ import { safeErrorMessage } from './secrets';
 import { fetchOllamaShowSummary } from './ollama-show';
 import { PREFLIGHT_TEXTS, PREFLIGHT_TEXT_COUNT } from './preflight-texts';
 import type { BackfillProvider } from './provider';
-import { VECTOR_V2_DIMENSIONS } from '@/lib/chat/vector-search';
+import { VECTOR_V2_DIMENSIONS } from './vector-dimensions';
 import { DEFAULT_EMBED_QUERY_MODEL } from '@/lib/chat/query-embed';
 
 export const PREFLIGHT_MIN_COSINE = 0.99;

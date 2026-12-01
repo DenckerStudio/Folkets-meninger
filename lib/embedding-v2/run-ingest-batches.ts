@@ -1,14 +1,23 @@
+import 'server-only';
+
 import { buildSaveRows, type EmbedRow } from '@/lib/backfill-embedding-v2/embed-batch';
 import { fetchEmbedBatchForEndpoint } from '@/lib/backfill-embedding-v2/embed-provider';
 import type { ResolvedEndpoint } from '@/lib/backfill-embedding-v2/endpoints';
 import { resolveEmbeddingV2ModelTag } from '@/lib/backfill-embedding-v2/provider';
 import { releaseWorkerClaims } from '@/lib/backfill-embedding-v2/worker';
 import type { BackfillSupabase } from '@/lib/backfill-embedding-v2/supabase-client';
+import {
+  EMBEDDING_V2_INGEST_BATCH,
+  EMBEDDING_V2_INGEST_LEASE_SECONDS,
+  EMBEDDING_V2_INGEST_MAX_BATCHES_PER_NUDGE,
+} from '@/lib/embedding-v2/ingest-constants';
 import { resolveIngestEmbedUrl } from '@/lib/embedding-v2/resolve-ingest-embed-url';
 
-export const EMBEDDING_V2_INGEST_BATCH = 16;
-export const EMBEDDING_V2_INGEST_LEASE_SECONDS = 120;
-export const EMBEDDING_V2_INGEST_MAX_BATCHES_PER_NUDGE = 8;
+export {
+  EMBEDDING_V2_INGEST_BATCH,
+  EMBEDDING_V2_INGEST_LEASE_SECONDS,
+  EMBEDDING_V2_INGEST_MAX_BATCHES_PER_NUDGE,
+} from '@/lib/embedding-v2/ingest-constants';
 
 export type ClaimedChunk = {
   id: string;

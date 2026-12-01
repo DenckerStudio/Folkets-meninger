@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireAdminPage } from '@/lib/admin/gate';
-import { getSakPageBundle } from '@/lib/stortinget';
+import { getSakPageBundle } from '@/lib/stortinget-page-bundle.server';
 import { SakPageActions } from '@/components/sak/sak-page-actions';
 import { StortingetPollAdminSection } from '@/components/sak/stortinget-poll-admin-section';
 import { publicSakSummaryLead } from '@/lib/ai-summary/sak-summary-fetch';

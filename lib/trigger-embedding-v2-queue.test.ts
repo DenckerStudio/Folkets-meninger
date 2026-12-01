@@ -3,10 +3,10 @@ import type { BackfillSupabase } from '@/lib/backfill-embedding-v2/supabase-clie
 import {
   drainEmbeddingV2IngestQueue,
   resetEmbeddingV2IngestQueueForTests,
-} from '@/lib/embedding-v2/ingest-queue';
+} from '@/lib/embedding-v2/ingest-queue-core';
 
 const fakeSupabase = {} as BackfillSupabase;
-import { triggerEmbeddingV2Queue } from './trigger-embedding-v2-queue';
+import { triggerEmbeddingV2Queue } from './trigger-embedding-v2-queue-core';
 
 async function run(): Promise<void> {
   const prevUrl = process.env.EMBED_QUERY_URL;

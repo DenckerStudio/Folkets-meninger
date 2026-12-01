@@ -1,4 +1,4 @@
-import type { SakIssueMeta } from '@/lib/stortinget-detail-cache';
+import type { SakIssueMeta } from '@/lib/stortinget-detail-cache-types';
 import type { SakListItem, StortingetSakDetail } from '@/lib/stortinget';
 import { resolveSakStatusFromSources } from '@/lib/sak-status';
 import { getServiceSupabase } from '@/lib/supabase';
