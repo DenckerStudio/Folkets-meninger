@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {
+  buildListSyncStatusFields,
+  ferdigbehandletFromListNumericStatus,
   getSakTreatmentLabel,
   resolveSakListStatus,
   resolveSakStatusFromSources,
@@ -67,6 +69,43 @@ assert.equal(
     numericStatus: 1,
   }),
   'closed',
+);
+
+assert.equal(ferdigbehandletFromListNumericStatus(1), true);
+assert.equal(ferdigbehandletFromListNumericStatus(2), false);
+assert.equal(ferdigbehandletFromListNumericStatus(3), false);
+assert.equal(ferdigbehandletFromListNumericStatus(undefined), null);
+
+// List sync must not freeze stale DB ferdigbehandlet=false when list export says status=1.
+assert.deepEqual(
+  buildListSyncStatusFields({
+    existingFerdigbehandlet: false,
+    existingStatus: 'pending',
+    fallbackStatus: 'pending',
+    numericStatus: 1,
+  }),
+  { status: 'closed', ferdigbehandlet: true },
+);
+
+assert.deepEqual(
+  buildListSyncStatusFields({
+    existingFerdigbehandlet: false,
+    existingStatus: 'pending',
+    fallbackStatus: 'pending',
+    numericStatus: 2,
+  }),
+  { status: 'pending', ferdigbehandlet: false },
+);
+
+// When list is inconclusive, keep denormalized column from DB.
+assert.deepEqual(
+  buildListSyncStatusFields({
+    existingFerdigbehandlet: true,
+    existingStatus: 'closed',
+    fallbackStatus: 'pending',
+    numericStatus: undefined,
+  }),
+  { status: 'closed', ferdigbehandlet: true },
 );
 
 console.log('sak-status.test.ts: ok');
