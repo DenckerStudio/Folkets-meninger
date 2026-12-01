@@ -4,29 +4,28 @@ import type { DecryptedByokCredential } from '@/lib/byok/service';
 import { createByokPinnedFetch } from '@/lib/byok/pinned-fetch.server';
 import type { ByokOutboundAccess } from '@/lib/byok/url-guard';
 import { normalizeChunkText } from '@/lib/chat/chunk-excerpt';
+import { fetchCentralQueryEmbedding } from '@/lib/chat/query-embed';
 
 /**
- * Semantic chunk search for overlay chat.
+ * Semantic chunk search for overlay chat (supplement to hybrid retrieval).
  *
- * The stored `document_chunks.embedding` is `vector(768)`, produced externally by
- * n8n + Ollama (`nomic-embed-text`). When the user runs chat through their own
- * Ollama BYOK credential we reuse that same server to vectorize the query, so the
- * query lands in the same 768-dim space as the index. Any other provider, a
- * missing server, or a dimension mismatch returns `null` and the caller keeps the
- * lexical results.
+ * Query vectors come from the central bge-m3 service (`EMBED_QUERY_URL`), same as
+ * `search_chunks_hybrid`. Chunks are ranked with `match_issue_document_chunks_v2`
+ * against `document_chunks.embedding_v2` (1024-dim). When the embed service is
+ * unavailable, returns `null` and the caller keeps lexical / hybrid results.
  *
  * Kept in its own module on purpose: `lib/chat/rag.ts` stays free of the literal
  * "embedding" so the session-bound RAG guard keeps proving the session client never
  * reads the embedding column (egress).
  */
 
-/** Dimensions of `document_chunks.embedding`, i.e. the vectors we must produce. */
+/** Dimensions of legacy `document_chunks.embedding` (nomic). Retained for BYOK helpers only. */
 export const VECTOR_DIMENSIONS = 768;
 
 /** Dimensions of `document_chunks.embedding_v2` (bge-m3, P6). */
 export const VECTOR_V2_DIMENSIONS = 1024;
 
-/** Ollama model that produced the stored 768-dim vectors (n8n + Ollama). */
+/** Ollama model that produced the stored 768-dim vectors (nomic; legacy backfill only). */
 export const OLLAMA_VECTOR_MODEL = 'nomic-embed-text';
 
 /** Minimum / legacy BYOK cap (800 ms). Central {@link fetchCentralQueryEmbedding} keeps its own timeout. */
@@ -88,6 +87,7 @@ export function readVector(payload: unknown): number[] | null {
 /**
  * Build a query vectorizer from the user's BYOK credential. Returns `null` unless
  * the credential is an Ollama server with a usable base URL.
+ *
  */
 export function createOllamaVectorizer(
   credential: Pick<DecryptedByokCredential, 'provider' | 'baseUrl'> | null | undefined,
@@ -131,26 +131,34 @@ export function createOllamaVectorizer(
   };
 }
 
+export type SearchChunksByVectorOptions = {
+  /** Reuse one central bge-m3 vector across several saker in topic retrieval. */
+  queryEmbedding?: number[] | null;
+};
+
 /**
- * Rank one sak's indexed chunks by cosine similarity to the query vector. Returns
- * `null` when the query cannot be vectorized or the RPC is unavailable (e.g. the
- * grant migration has not been applied), so the caller can keep lexical results.
+ * Rank one sak's v2-indexed chunks by cosine similarity to the query vector. Returns
+ * `null` when the query cannot be embedded or the RPC is unavailable, so the caller
+ * can keep lexical / hybrid results.
  */
 export async function searchChunksByVector(
   client: VectorSearchClient,
   issueId: string,
   query: string,
-  vectorize: QueryVectorizer,
   limit: number,
+  options: SearchChunksByVectorOptions = {},
 ): Promise<VectorChunk[] | null> {
   const id = issueId.trim();
   if (!id) return null;
 
-  const vector = await vectorize(query);
-  if (!vector || vector.length !== VECTOR_DIMENSIONS) return null;
+  const vector =
+    options.queryEmbedding !== undefined
+      ? options.queryEmbedding
+      : await fetchCentralQueryEmbedding(query);
+  if (!vector || vector.length !== VECTOR_V2_DIMENSIONS) return null;
 
   try {
-    const { data, error } = await client.rpc('match_issue_document_chunks', {
+    const { data, error } = await client.rpc('match_issue_document_chunks_v2', {
       p_issue_id: id,
       p_query_embedding: vector,
       p_match_count: Math.max(1, limit),

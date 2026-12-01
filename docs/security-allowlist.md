@@ -22,7 +22,8 @@ Generer hint fra kode: `node scripts/build-security-allowlist.mjs` (heuristikk â
 | `get_issue_vote_totals` | anon / session | Aggregater |
 | `get_poll_totals` | anon (`lib/polls/service.ts`) | Ja/nei/blank-telling |
 | `get_poll_totals_by_fylke` | anon | Fylke-breakdown |
-| `match_issue_document_chunks` | session / anon | RAG (Stemme+ / chat) |
+| `match_issue_document_chunks` | session / anon | Legacy nomic (768); droppes i senere migrasjon |
+| `match_issue_document_chunks_v2` | session / anon | RAG (Stemme+ / chat, bge-m3 / 1024) |
 | `get_prompt_results` | legacy | Forum-prompt, hvis tabell finnes |
 
 ## RPC `EXECUTE` â€” `authenticated` (inkl. anon-listen over)
