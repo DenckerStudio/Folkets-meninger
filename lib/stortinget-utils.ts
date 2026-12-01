@@ -11,14 +11,30 @@ export function stortingetUrl(pathname: string, query?: Record<string, string | 
   return url.toString();
 }
 
-export function parseStortingetDotNetDateToISO(dateStr: string): string {
-  if (!dateStr) return '';
+function parseStortingetDotNetDateMs(dateStr: string): number | null {
+  if (!dateStr) return null;
   const match = dateStr.match(/\/Date\((\d+)[+-]\d+\)\//);
-  if (match && match[1]) {
-    const date = new Date(parseInt(match[1], 10));
-    return date.toISOString().split('T')[0];
+  if (match?.[1]) {
+    return parseInt(match[1], 10);
   }
-  return dateStr;
+  const parsed = Date.parse(dateStr);
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
+export function parseStortingetDotNetDateToISO(dateStr: string): string {
+  const ms = parseStortingetDotNetDateMs(dateStr);
+  if (ms === null) {
+    return dateStr;
+  }
+  return new Date(ms).toISOString().split('T')[0];
+}
+
+export function parseStortingetDotNetDateToTimestamptz(dateStr: string): string | null {
+  const ms = parseStortingetDotNetDateMs(dateStr);
+  if (ms === null) {
+    return null;
+  }
+  return new Date(ms).toISOString();
 }
 
 export type PersonbildeStorrelse = 'stort' | 'middels' | 'lite';

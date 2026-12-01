@@ -11,7 +11,7 @@ import { buildAiSummarySource, type AiSummaryChunkSource, type AiSummaryDocument
 import { ingestSakDocuments } from './stortinget-document-ingest.server';
 import type { SakIssueMeta } from './stortinget-detail-cache-types';
 import { getSakVotingWindow } from './sak-voting-window';
-import { parseStortingetDotNetDateToISO } from './stortinget-utils';
+import { parseStortingetDotNetDateToTimestamptz } from './stortinget-utils';
 
 export type { SakIssueMeta } from './stortinget-detail-cache-types';
 
@@ -30,7 +30,7 @@ function buildIssueUpsert(
   });
   const votingWindow = getSakVotingWindow(detail, { ferdigbehandlet: detail.ferdigbehandlet });
   const sistOppdatert =
-    parseStortingetDotNetDateToISO(detail.sist_oppdatert_dato ?? '') || lastUpdatedAt || null;
+    parseStortingetDotNetDateToTimestamptz(detail.sist_oppdatert_dato ?? '') || lastUpdatedAt || null;
 
   return {
     id: sakId,
@@ -179,7 +179,7 @@ export async function getCachedSakDetail(
         detail_json: detail,
         last_synced_at: new Date().toISOString(),
         last_updated_at:
-          parseStortingetDotNetDateToISO(detail.sist_oppdatert_dato ?? '') ||
+          parseStortingetDotNetDateToTimestamptz(detail.sist_oppdatert_dato ?? '') ||
           cached?.last_updated_at ||
           null,
       },

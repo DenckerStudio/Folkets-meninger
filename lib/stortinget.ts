@@ -52,6 +52,8 @@ export interface SakListItem {
   summary: string;
   category: string;
   date: string;
+  /** Full timestamptz from Stortinget `sist_oppdatert_dato` when parseable. */
+  lastUpdatedAt?: string | null;
   votes: SakVoteTotals;
   status: SakTreatmentStatus;
   /** Raw `status` from Stortinget list/detail export; used to beat stale cached detail_json. */

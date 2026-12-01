@@ -6,8 +6,18 @@ import {
   getSakKindLabel,
   type SakKind,
 } from './stortinget-sak-presentation';
-import { resolveSakListStatus, resolveSakStatusFromSources, type SakTreatmentStatus } from './sak-status';
-import { parseStortingetDotNetDateToISO, stortingetUrl, type StortingetFormat } from './stortinget-utils';
+import {
+  buildListSyncStatusFields,
+  resolveSakListStatus,
+  resolveSakStatusFromSources,
+  type SakTreatmentStatus,
+} from './sak-status';
+import {
+  parseStortingetDotNetDateToISO,
+  parseStortingetDotNetDateToTimestamptz,
+  stortingetUrl,
+  type StortingetFormat,
+} from './stortinget-utils';
 import { STORTINGET_ACTIVE_SESSION_ID } from './stortinget-config';
 import { getParticipationTotalsBatch } from './issue-participation-totals';
 import type { SakListItem, SakVoteTotals, StortingetSak } from './stortinget';
@@ -100,7 +110,8 @@ export function mapStortingetSakToListItem(sak: StortingetSak, votes: SakVoteTot
     title: presentation.title || sak.korttittel || sak.tittel || `Sak ${sak.id}`,
     summary: presentation.summary,
     category: presentation.category,
-    date: parseStortingetDotNetDateToISO(sak.sist_oppdatert_dato),
+    date: parseStortingetDotNetDateToISO(sak.sist_oppdatert_dato ?? ''),
+    lastUpdatedAt: parseStortingetDotNetDateToTimestamptz(sak.sist_oppdatert_dato ?? ''),
     votes,
     status: resolveSakListStatus({
       numericStatus: sak.status,
@@ -537,15 +548,13 @@ export async function persistSakerListToDb(items: SakListItem[]): Promise<void> 
     const toUpsert = chunk
       .map((item) => {
         const existing = existingById.get(item.id);
-        const status = resolveSakStatusFromSources({
-          ferdigbehandlet:
-            typeof existing?.ferdigbehandlet === 'boolean' ? existing.ferdigbehandlet : null,
-          cachedStatus: existing?.status ?? item.status,
+        const { status, ferdigbehandlet } = buildListSyncStatusFields({
+          existingFerdigbehandlet: existing?.ferdigbehandlet,
+          existingStatus: existing?.status,
+          fallbackStatus: item.status,
           numericStatus: item.stortingetNumericStatus,
           listInnstilling: item.listInnstilling,
         });
-        const ferdigbehandlet =
-          typeof existing?.ferdigbehandlet === 'boolean' ? existing.ferdigbehandlet : null;
 
         return {
           id: item.id,
@@ -558,7 +567,7 @@ export async function persistSakerListToDb(items: SakListItem[]): Promise<void> 
           henvisning: item.henvisning,
           dokumentgruppe: item.dokumentgruppe,
           last_synced_at: now,
-          last_updated_at: item.date ? `${item.date}T00:00:00.000Z` : now,
+          last_updated_at: item.lastUpdatedAt ?? (item.date ? `${item.date}T00:00:00.000Z` : now),
         };
       })
       .filter((row) => {
