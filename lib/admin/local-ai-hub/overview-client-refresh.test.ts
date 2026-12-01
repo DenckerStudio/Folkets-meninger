@@ -42,6 +42,11 @@ const overviewSource = readFileSync(
 
 assert.match(overviewSource, /shouldSkipPullGithubEnrichment/);
 assert.match(overviewSource, /readInactiveFinishedRowCache/);
+assert.match(overviewSource, /isOpenVikunjaTask/);
+assert.match(overviewSource, /shouldIncludeFinishedOverviewRow/);
+
+assert.doesNotMatch(clientSource, /view=kanban/);
+assert.doesNotMatch(clientSource, /dev-task-kanban/);
 
 const githubHttpSource = readFileSync(
   join(process.cwd(), 'lib/admin/local-ai-hub/github-http.ts'),
