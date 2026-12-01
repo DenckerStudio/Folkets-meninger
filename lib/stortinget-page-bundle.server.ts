@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { cache } from 'react';
 import {
   mapDetailToListItem,
   getVoteTotalsForIssues,
@@ -14,7 +15,7 @@ export async function getSak(id: string): Promise<SakListItem | null> {
   return bundle?.sak ?? null;
 }
 
-export async function getSakPageBundle(
+async function loadSakPageBundle(
   rawId: string,
 ): Promise<{
   sak: SakListItem;
@@ -82,3 +83,6 @@ export async function getSakPageBundle(
 
   return { sak, detail, issueMeta };
 }
+
+/** Én forespørsel per React-render (metadata + page deler resultat). */
+export const getSakPageBundle = cache(loadSakPageBundle);

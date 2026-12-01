@@ -126,6 +126,21 @@ export async function fetchStortingetHoringer(): Promise<StortingetHoring[]> {
   return fetchStortingetHoringerLive();
 }
 
+/** Kun høringer knyttet til en sak — unngår å laste hele høringscachen på sak-siden. */
+export async function fetchStortingetHoringerForSak(sakId: string): Promise<StortingetHoring[]> {
+  const id = sakId.trim();
+  if (!id) return [];
+
+  const { loadStortingetHearingsForSakFromDb } = await import('@/lib/stortinget-hearing-db');
+  const fromDb = await loadStortingetHearingsForSakFromDb(id);
+  if (fromDb != null) {
+    return findHoringerForSak(fromDb, id);
+  }
+
+  const all = await fetchStortingetHoringer();
+  return findHoringerForSak(all, id);
+}
+
 export async function fetchStortingetHoringById(id: string): Promise<StortingetHoring | null> {
   const { loadStortingetHearingByIdFromDb } = await import('@/lib/stortinget-hearing-db');
   const cached = await loadStortingetHearingByIdFromDb(id);
