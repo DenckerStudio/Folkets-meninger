@@ -9,7 +9,7 @@ import { researchTopicDedicatedIssueId } from '@/lib/sak/research-topic-dedicate
 import { resolveAiSummaryForApi } from '@/lib/ai-summary/service';
 
 const detailCacheSrc = readFileSync(
-  join(process.cwd(), 'lib/stortinget-detail-cache.ts'),
+  join(process.cwd(), 'lib/stortinget-detail-cache.server.ts'),
   'utf8',
 );
 const dedicatedBranch =
@@ -21,8 +21,15 @@ assert.doesNotMatch(dedicatedBranch, /getSakDetail/);
 assert.doesNotMatch(dedicatedBranch, /ingestSakDocuments/);
 assert.doesNotMatch(dedicatedBranch, /triggerAiSummaryWebhook/);
 
-const stortingetSrc = readFileSync(join(process.cwd(), 'lib/stortinget.ts'), 'utf8');
-assert.match(stortingetSrc, /getDedicatedResearchTopicSakBundle/);
+const pageBundleSrc = readFileSync(
+  join(process.cwd(), 'lib/stortinget-page-bundle.server.ts'),
+  'utf8',
+);
+assert.match(pageBundleSrc, /getDedicatedResearchTopicSakBundle/);
+assert.doesNotMatch(
+  readFileSync(join(process.cwd(), 'lib/stortinget.ts'), 'utf8'),
+  /getDedicatedResearchTopicSakBundle/,
+);
 
 const sakId = researchTopicDedicatedIssueId('550e8400-e29b-41d4-a716-446655440000');
 const detail = buildDedicatedResearchTopicSakDetail(sakId, {

@@ -10,7 +10,6 @@ Etter `20260823200000_n8n_postgrest_rpcs.sql` (`supabase db push`) skriver n8n v
 | Dokument embeddings (RAG) | Aktiv | https://n8n.heyklever.app/workflow/IkedEmJEJFqj7ZnM |
 | App cron | Aktiv | https://n8n.heyklever.app/workflow/rwiy05sitrv5QDbQ |
 | Motforslag horingsinnspill | Aktiv | https://n8n.heyklever.app/workflow/VX3uRDi7cVRwpxuQ |
-| System poll (Reels) draft | Aktiv | https://n8n.heyklever.app/workflow/TWTrqNYhvYcWz4UX |
 | Pipeline-helse | Aktiv | https://n8n.heyklever.app/workflow/m6lHrqTxSVdJTcma |
 | n8n feilvarsling | Aktiv | https://n8n.heyklever.app/workflow/iBNVwqPIsvf0JmTc |
 | Analytics HTTP daily | Utkast (ikke publisert) | `analytics-http-daily.workflow.ts` — se `infra/coolify/access-log-metrics.md` |
@@ -24,8 +23,6 @@ App cron 03:00  →  sync-issues
                  →  dokument-ingest (app)
                  →  embeddings-webhook
                  →  (chunks ready) AI-sammendrag-webhook
-                 →  (sammendrag lagret) system-poll-utkast
-                 →  admin publiserer i /dashboard/admin/vurder?fane=reels
 ```
 
 Tom kø er suksess (ikke Ollama-kall). Tynne sammendrag (< 180 tegn) med ferdig RAG plukkes på nytt av `n8n_list_issues_missing_ai_summary`. Pipeline-helse kl 08:00 tar catch-up og varsler admin ved stor kø.
@@ -38,14 +35,13 @@ Aktive flyter har **per-node retry** (`retryOnFail` / `maxTries`) og `onError` s
 |------|----------------|------------|
 | AI-sammendrag | Agent `continueErrorOutput` — rad skrives ikke. In-workflow Error Trigger → `/api/ops/n8n-notify` | `ai_summary_requested_at` + `GET /api/cron/n8n-retry` / sak-side poller webhook |
 | Dokument embeddings | Chunk blir stående `embedding_status=pending`. In-workflow Error Trigger → `/api/ops/n8n-notify` | Samme cron re-trigges `N8N_DOCUMENT_EMBEDDINGS_WEBHOOK_URL` |
-| (utfaset) System poll / Reels | Embedding-feil → fallback til AI-sammendrag + dokumentutdrag. Tom/ugyldig Ollama → ingen draft. In-workflow Error Trigger → `/api/ops/n8n-notify` | Utfaset 2026-11-01. Appen kaller ikke lenger denne webhooken. |
 | App cron | HTTP mot `/api/cron/*` retried én gang. In-workflow Error Trigger → `/api/ops/n8n-notify` | Endepunktene er selvstendige (`x-cron-secret`) og kan kalles uten n8n |
 | Motforslag innspill | In-workflow Error Trigger → `/api/ops/n8n-notify` | Appen logger webhook-feil; rapporten kan postes på nytt |
 
 **Error Trigger (to lag):**
 
 1. **I kilde (samme flyt):** hver produksjonsflyt har `Error Trigger` → Format workflow error → Error notify settings → `POST /api/ops/n8n-notify`. Fabrikken ligger i [`in-workflow-error-notify.ts`](in-workflow-error-notify.ts). Dette er fallbacken i repo — ikke console-only. Fyll `cronSecret` i «Error notify settings».
-2. **Live n8n (delt handler):** [`ops-error-handler.workflow.ts`](ops-error-handler.workflow.ts) (samme live-ID som [`error-handler.workflow.ts`](error-handler.workflow.ts)) er publisert som `iBNVwqPIsvf0JmTc`. `settings.errorWorkflow` peker hit på AI-sammendrag, embeddings, Reels-utkast, app cron, motforslag og pipeline-helse. En satt `settings.errorWorkflow` **tar over** for in-workflow Error Trigger i produksjon. Ikke endre live `settings.errorWorkflow` herfra.
+2. **Live n8n (delt handler):** [`ops-error-handler.workflow.ts`](ops-error-handler.workflow.ts) (samme live-ID som [`error-handler.workflow.ts`](error-handler.workflow.ts)) er publisert som `iBNVwqPIsvf0JmTc`. `settings.errorWorkflow` peker hit på AI-sammendrag, embeddings, app cron, motforslag og pipeline-helse. En satt `settings.errorWorkflow` **tar over** for in-workflow Error Trigger i produksjon. Ikke endre live `settings.errorWorkflow` herfra.
 
 Begge POST-er til `POST /api/ops/n8n-notify` (`x-cron-secret`); appen logger til `n8n_ops_events` og e-poster admin når SMTP er satt. Fyll `cronSecret` i n8n «Notify settings» på den delte handleren.
 
@@ -122,7 +118,7 @@ Regenerer deploy-JSON fra TypeScript: `npx tsx scripts/export-document-embedding
 
 | Trigger | Oppførsel |
 |---------|-----------|
-| **Every 30 minutes** | RPC-kø → én sak med id → Ollama → upsert (inkl. v2-felter) → system-poll-webhook |
+| **Every 30 minutes** | RPC-kø → én sak med id → Ollama → upsert (inkl. v2-felter) |
 | **Webhook POST** | `{ "stortinget_issue_id": "…" }` → `n8n_get_issue_ai_summary_context` → Ollama → lagre → JSON-svar |
 
 Tom kø / manglende sak-id avbrytes **før** Ollama. `n8n_upsert_issue_ai_summary` krever `p_issue_id` (PostgREST matcher på parameternavn).
@@ -147,48 +143,15 @@ Etter migrasjon `20260529120000_simplify_issue_ai_summaries.sql`:
 
 Kjør `supabase db push` etter pull.
 
-## System poll drafts (Reels)
+## Forum — arkivert (produkt fjernet)
 
-Workflow-kilde: [`system-poll-draft.workflow.ts`](system-poll-draft.workflow.ts) · [`system-poll-draft.shared.ts`](system-poll-draft.shared.ts)
-
-Lager **utkast** (`polls.track = 'system'`, `status = 'draft'`) fra stortingssak + RAG.
-Admin publiserer i `/dashboard/admin/vurder?fane=reels`. Offentlig feed: `/dashboard/utforsk`. Generering og kø: `/dashboard/admin/reels`.
-
-**Live workflow:** https://n8n.heyklever.app/workflow/TWTrqNYhvYcWz4UX
-
-Timezone: `Europe/Oslo`. Credential: **Folkets Meninger Self-hosted**. Ollama: **Ollama account** (`gemma4:e2b-it-qat`).
-
-Daglig 06:00 plukker neste pending sak uten eksisterende poll. Køen godtar RAG-chunks, AI-sammendrag eller sakssammendrag (`20261003180000_system_poll_source_packaging.sql`). Webhook kan sende `{ "stortinget_issue_id": "…" }` for én sak. Tom kø = tom kjøring, ikke feil. Krever `20260823200000_n8n_postgrest_rpcs.sql`.
-
-| Steg | Beskrivelse |
-|------|-------------|
-| Sak-kø | Pending sak uten draft/open/closed poll; RAG, AI-sammendrag eller metadata |
-| Kildepakke | Henvisning, sakstype, komité, AI hva/hvem/kostnad/narrative, dokumentutdrag (uten embeddings-kolonne) |
-| RAG | Embed tittel+sammendrag → `match_issue_document_chunks`. Mangler vektor: bruk `fallback_chunks` |
-| Agent | Ollama ja/nei-spørsmål (40–120 tegn, ikke tittel-sitat). Ballot er alltid Ja / Nei / Blank |
-| Lagring | `create_system_poll_draft(...)` — ikke `ensure_stortinget_poll` (den åpner med en gang) |
-
-```bash
-N8N_SYSTEM_POLL_DRAFT_WEBHOOK_URL=https://n8n.heyklever.app/webhook/folkets-system-poll-draft
-```
-
-```bash
-curl -X POST "$N8N_SYSTEM_POLL_DRAFT_WEBHOOK_URL" \
-  -H "Content-Type: application/json" \
-  -d '{"stortinget_issue_id":"200329"}'
-```
-
-Triggere: daglig 06:00 + `POST /webhook/folkets-system-poll-draft`. Appen kaller ikke lenger denne webhooken.
-
-## Forum Reels — archived (product removed)
-
-Forum/reels **forum**-pipelines are **inactive**. Sources and docs live under
-[`archive/forum/`](archive/forum/). Disable any remaining live n8n workflows that
-touch `forum_*` tables. App env no longer uses `N8N_FORUM_*` / `FORUM_REELS_PUBLIC`.
+Forum-**pipelines** er **inaktive**. Kilder og dokumentasjon ligger under
+[`archive/forum/`](archive/forum/). Deaktiver eventuelle gjenværende live n8n-workflows som
+berører `forum_*`-tabeller. App-env bruker ikke lenger `N8N_FORUM_*`.
 
 <details><summary>Historical notes (v12/v13/v5)</summary>
 
-## Forum Reels (v12 – Regjeringen RSS + prompt generator)
+## Forum (v12 – Regjeringen RSS + prompt generator)
 
 | Steg | Kilde | Webhook |
 |------|--------|---------|
@@ -211,7 +174,7 @@ npm run deploy:forum-v12 -- --publish
 
 Arkivér v10/v11 scout/journalist/editor etter deploy (allerede arkivert — se FORUM-PROMPTS-v12.md).
 
-## Forum Reels v13 – Stortinget-sak RAG
+## Forum v13 – Stortinget-sak RAG
 
 | Steg | Kilde | Webhook |
 |------|--------|---------|
@@ -231,7 +194,7 @@ Deploy-scriptet eksporterer workflow JSON, gjenbruker Supabase/Ollama-credential
 fra eksisterende workflows, finner eller oppretter workflowen, aktiverer den, og
 kan smoke-teste webhooken når `--skip-test` utelates.
 
-**App:** Admin pipeline viser sak-kandidater via `get_sak_prompt_coverage()`; sak-side har «Generer reel-utkast» for forum-admin.
+**App:** Admin pipeline viser sak-kandidater via `get_sak_prompt_coverage()`; sak-side hadde forum-admin-generering (produktet er fjernet).
 
 **Opprydding feilaktige aktive prompts:** [`scripts/archive-misaligned-forum-prompts.sql`](../../scripts/archive-misaligned-forum-prompts.sql)
 
@@ -242,8 +205,6 @@ Workflow-kilde: [`forum-trending-prompts.workflow.ts`](forum-trending-prompts.wo
 **Tidligere live (fjernet/arkivert):** `MloIdsnX7FozM4dv`
 
 **v5:** alignment-gate, dedupe 0.55, min 4 kilder, **alltid `draft`** → admin-godkjenning i appen (`/dashboard/admin/forum-prompts`).
-
-**App:** `FORUM_REELS_PUBLIC=true` viser aktive reels for alle brukere. Sett `false` for admin-only forhåndsvisning.
 
 Deploy:
 
@@ -388,7 +349,7 @@ Workflow-kilde: [`pipeline-health.workflow.ts`](pipeline-health.workflow.ts)
 
 **Live workflow:** https://n8n.heyklever.app/workflow/m6lHrqTxSVdJTcma
 
-Daglig 08:00 + `POST /webhook/folkets-pipeline-health`. Teller pending chunks, manglende sammendrag og draft-polls. Catch-up av embeddings og første manglende AI-sammendrag. Varsel via `/api/ops/n8n-notify` når køen er stor. Admin-UI: `/dashboard/admin/reels` («Kjør catch-up»).
+Daglig 08:00 + `POST /webhook/folkets-pipeline-health`. Teller pending chunks og manglende sammendrag. Catch-up av embeddings og første manglende AI-sammendrag. Varsel via `/api/ops/n8n-notify` når køen er stor.
 
 ```bash
 N8N_PIPELINE_HEALTH_WEBHOOK_URL=https://n8n.heyklever.app/webhook/folkets-pipeline-health
@@ -396,7 +357,7 @@ N8N_PIPELINE_HEALTH_WEBHOOK_URL=https://n8n.heyklever.app/webhook/folkets-pipeli
 
 ## n8n feilvarsling
 
-In-workflow-kilde: [`in-workflow-error-notify.ts`](in-workflow-error-notify.ts) — brukt av app-cron, AI-sammendrag, embeddings, system-poll/Reels, motforslag og pipeline-helse.
+In-workflow-kilde: [`in-workflow-error-notify.ts`](in-workflow-error-notify.ts) — brukt av app-cron, AI-sammendrag, embeddings, motforslag og pipeline-helse.
 
 Delt handler-kilde: [`ops-error-handler.workflow.ts`](ops-error-handler.workflow.ts)
 
@@ -411,7 +372,7 @@ curl -sS -H "x-cron-secret: $CRON_SECRET" \
   "https://www.folkets-meninger.no/api/cron/n8n-retry"
 ```
 
-`n8n-retry` køer manglende AI-sammendrag, pending embeddings og neste Reels-utkast via eksisterende webhooks (`create_system_poll_draft`, aldri `ensure_stortinget_poll`).
+`n8n-retry` køer manglende AI-sammendrag og pending embeddings via eksisterende webhooks.
 
 ## Aksjonsfangst — Reddit (interessesignal)
 

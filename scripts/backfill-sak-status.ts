@@ -8,7 +8,7 @@
  *   npx tsx scripts/backfill-sak-status.ts --concurrency 8
  */
 import { getServiceSupabase } from '../lib/supabase';
-import { refreshSakStatusOnly } from '../lib/stortinget-detail-cache';
+import { refreshSakStatusOnly } from '../lib/stortinget-detail-cache.server';
 
 const pendingOnly = process.argv.includes('--pending-only');
 const concurrencyArg = process.argv.indexOf('--concurrency');

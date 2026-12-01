@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { trustedClientIp } from '@/lib/trusted-client-ip';
-import { getSakPageBundle } from '@/lib/stortinget';
+import { getSakPageBundle } from '@/lib/stortinget-page-bundle.server';
 import { dedupeSimilarSaker } from '@/lib/sak/similar-issues-dedupe';
 import { loadSimilarSakerWithStatus } from '@/lib/sak/similar-issues-load';
 

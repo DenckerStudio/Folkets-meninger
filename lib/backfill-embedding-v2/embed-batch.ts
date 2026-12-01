@@ -1,4 +1,4 @@
-import { VECTOR_V2_DIMENSIONS } from '@/lib/chat/vector-search';
+import { VECTOR_V2_DIMENSIONS } from './vector-dimensions';
 import { buildEmbedApiUrl } from './urls';
 
 export const EMBED_MODEL = 'bge-m3';

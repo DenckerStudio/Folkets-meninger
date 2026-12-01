@@ -32,6 +32,10 @@ import type {
   LocalAiOverviewResult,
   LocalAiSuggestionRow,
 } from '@/lib/admin/local-ai-hub/overview-types';
+import {
+  isOpenVikunjaTask,
+  shouldIncludeFinishedOverviewRow,
+} from '@/lib/admin/local-ai-hub/overview-open-filter';
 
 async function enrichPullRow(
   config: Extract<LocalAiHubConfig, { ok: true }>,
@@ -195,6 +199,8 @@ export async function loadLocalAiOverview(): Promise<LocalAiOverviewResult> {
   const forslagTasks: VikunjaTask[] = [];
 
   for (const t of tasksRes.tasks) {
+    if (!isOpenVikunjaTask(t)) continue;
+
     const hasPr = (t.labels ?? []).some((l) => l.title === LOCAL_AI_LABEL_TITLES.pr);
     const hasFailed = (t.labels ?? []).some((l) => l.title === LOCAL_AI_LABEL_TITLES.feilet);
     const hasForslag = (t.labels ?? []).some((l) => l.title === LOCAL_AI_LABEL_TITLES.forslag);
@@ -218,7 +224,9 @@ export async function loadLocalAiOverview(): Promise<LocalAiOverviewResult> {
 
   for (const row of enriched) {
     if (row.status === 'fulfilled') {
-      ferdig.push(row.value);
+      if (shouldIncludeFinishedOverviewRow(row.value)) {
+        ferdig.push(row.value);
+      }
     } else {
       partialErrors.push('Kunne ikke laste én ferdig oppgave');
     }

@@ -28,5 +28,8 @@ assert.doesNotMatch(src, /\.from\('issue_ai_summaries'\)\.select\('stortinget_is
 assert.doesNotMatch(src, /triggerDocumentEmbeddingsWebhook/);
 assert.doesNotMatch(src, /listPendingLegacyEmbeddingIssueIds/);
 assert.doesNotMatch(src, /isLegacyEmbeddingsRetryEnabled/);
+assert.match(src, /listPendingEmbeddingV2IssueIds/);
+assert.match(src, /triggerEmbeddingV2Queue/);
+assert.match(src, /isEmbeddingV2IngestConfigured/);
 
 console.log('retry-pending.test.ts: ok');
