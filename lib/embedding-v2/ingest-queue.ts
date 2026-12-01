@@ -1,5 +1,8 @@
 import { hostname } from 'node:os';
-import { createBackfillSupabase } from '@/lib/backfill-embedding-v2/supabase-client';
+import {
+  createBackfillSupabase,
+  type BackfillSupabase,
+} from '@/lib/backfill-embedding-v2/supabase-client';
 import {
   EMBEDDING_V2_INGEST_MAX_BATCHES_PER_NUDGE,
   runEmbeddingV2IngestBatches,
@@ -21,6 +24,8 @@ function buildIngestWorkerId(): string {
 export type EmbeddingV2IngestQueueDeps = {
   maxBatches?: number;
   runBatches?: typeof runEmbeddingV2IngestBatches;
+  /** Kun tester: erstatter env-basert Supabase-oppslag. */
+  resolveSupabase?: () => BackfillSupabase | null;
 };
 
 function resolveSupabase() {
@@ -51,7 +56,7 @@ async function pumpQueue(deps: EmbeddingV2IngestQueueDeps): Promise<void> {
       pendingNudges.delete(issueHint);
     }
 
-    const supabase = resolveSupabase();
+    const supabase = deps.resolveSupabase?.() ?? resolveSupabase();
     if (!supabase) {
       console.warn('[embedding-v2] Supabase ikke konfigurert — hopper over ingest-kø');
       pendingNudges.clear();

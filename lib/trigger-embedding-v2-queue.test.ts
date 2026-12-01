@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import type { BackfillSupabase } from '@/lib/backfill-embedding-v2/supabase-client';
 import {
   drainEmbeddingV2IngestQueue,
   resetEmbeddingV2IngestQueueForTests,
 } from '@/lib/embedding-v2/ingest-queue';
+
+const fakeSupabase = {} as BackfillSupabase;
 import { triggerEmbeddingV2Queue } from './trigger-embedding-v2-queue';
 
 async function run(): Promise<void> {
@@ -12,6 +15,7 @@ async function run(): Promise<void> {
   let batchRuns = 0;
   const deps = {
     maxBatches: 1,
+    resolveSupabase: () => fakeSupabase,
     runBatches: async () => {
       batchRuns += 1;
       return { batches: 1, saved: 2, claimed: 2 };

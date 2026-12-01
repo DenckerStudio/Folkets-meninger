@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
+import type { BackfillSupabase } from '@/lib/backfill-embedding-v2/supabase-client';
 import {
   drainEmbeddingV2IngestQueue,
   EMBEDDING_V2_INGEST_MAX_IN_FLIGHT,
   enqueueEmbeddingV2Ingest,
   resetEmbeddingV2IngestQueueForTests,
 } from './ingest-queue';
+
+const fakeSupabase = {} as BackfillSupabase;
 
 async function run(): Promise<void> {
   assert.ok(EMBEDDING_V2_INGEST_MAX_IN_FLIGHT >= 1);
@@ -17,6 +20,7 @@ async function run(): Promise<void> {
   let batchCalls = 0;
 
   const deps = {
+    resolveSupabase: () => fakeSupabase,
     runBatches: async () => {
       batchCalls += 1;
       current += 1;
