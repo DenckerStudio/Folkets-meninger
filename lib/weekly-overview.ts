@@ -109,7 +109,7 @@ export function buildWeeklyOverviewWindow(now = new Date()): WeeklyOverviewWindo
   return { now, pastStart, futureEnd, label, pastRangeLabel, futureRangeLabel };
 }
 
-export function isInstantInWeeklyWindow(
+function isInstantInWeeklyWindow(
   instant: Date,
   window: Pick<WeeklyOverviewWindow, 'pastStart' | 'now'>,
 ): boolean {
