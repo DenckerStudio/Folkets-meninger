@@ -9,6 +9,9 @@ async function main(): Promise<void> {
       order.push(`claim:${id}`);
       return true;
     },
+    recordAttempt: async (id) => {
+      order.push(`record:${id}`);
+    },
     deleteSummary: async (id) => {
       order.push(`delete:${id}`);
     },
@@ -18,7 +21,7 @@ async function main(): Promise<void> {
   });
 
   assert.equal(ok, true);
-  assert.deepEqual(order, ['claim:42', 'delete:42', 'trigger:42']);
+  assert.deepEqual(order, ['claim:42', 'record:42', 'delete:42', 'trigger:42']);
 
   order.length = 0;
   const lostClaim = await runRegenerationWebhookRetry('99', {
