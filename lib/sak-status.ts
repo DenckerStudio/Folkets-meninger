@@ -59,6 +59,35 @@ export function resolveSakStatusFromSources(input: {
   });
 }
 
+/** List export: status 1 = ferdigbehandlet; 2/3 = under behandling. */
+export function ferdigbehandletFromListNumericStatus(
+  numericStatus: number | null | undefined,
+): boolean | null {
+  if (numericStatus === 1) return true;
+  if (numericStatus === 2 || numericStatus === 3) return false;
+  return null;
+}
+
+export function buildListSyncStatusFields(input: {
+  existingFerdigbehandlet?: boolean | null;
+  existingStatus?: string | null;
+  fallbackStatus: string;
+  numericStatus?: number | null;
+  listInnstilling?: ListSakInnstillingFields | null;
+}): { status: SakTreatmentStatus; ferdigbehandlet: boolean | null } {
+  const listFerdigbehandlet = ferdigbehandletFromListNumericStatus(input.numericStatus);
+  const status = resolveSakStatusFromSources({
+    ...(listFerdigbehandlet !== null ? { ferdigbehandlet: listFerdigbehandlet } : {}),
+    cachedStatus: input.existingStatus ?? input.fallbackStatus,
+    numericStatus: input.numericStatus,
+    listInnstilling: input.listInnstilling,
+  });
+  const ferdigbehandlet =
+    listFerdigbehandlet ??
+    (typeof input.existingFerdigbehandlet === 'boolean' ? input.existingFerdigbehandlet : null);
+  return { status, ferdigbehandlet };
+}
+
 export function getSakTreatmentLabel(status: SakTreatmentStatus): string {
   return status === 'closed' ? 'Ferdigbehandlet' : 'Under behandling';
 }

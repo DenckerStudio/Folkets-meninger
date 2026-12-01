@@ -8,7 +8,7 @@ import { triggerAiSummaryWebhook } from './trigger-ai-summary-webhook';
 import { buildAiSummarySource, type AiSummaryChunkSource, type AiSummaryDocumentSource } from './ai-summary/source-context';
 import { ingestSakDocuments } from './stortinget-document-ingest';
 import { getSakVotingWindow } from './sak-voting-window';
-import { parseStortingetDotNetDateToISO } from './stortinget-utils';
+import { parseStortingetDotNetDateToTimestamptz } from './stortinget-utils';
 
 const DETAIL_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
@@ -32,7 +32,7 @@ function buildIssueUpsert(
   });
   const votingWindow = getSakVotingWindow(detail, { ferdigbehandlet: detail.ferdigbehandlet });
   const sistOppdatert =
-    parseStortingetDotNetDateToISO(detail.sist_oppdatert_dato ?? '') || lastUpdatedAt || null;
+    parseStortingetDotNetDateToTimestamptz(detail.sist_oppdatert_dato ?? '') || lastUpdatedAt || null;
 
   return {
     id: sakId,
@@ -181,7 +181,7 @@ export async function getCachedSakDetail(
         detail_json: detail,
         last_synced_at: new Date().toISOString(),
         last_updated_at:
-          parseStortingetDotNetDateToISO(detail.sist_oppdatert_dato ?? '') ||
+          parseStortingetDotNetDateToTimestamptz(detail.sist_oppdatert_dato ?? '') ||
           cached?.last_updated_at ||
           null,
       },

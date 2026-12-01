@@ -11,7 +11,7 @@ import {
   type DocumentBackfillResult,
 } from './stortinget-sak-document-backfill';
 import { isDebattSak } from './stortinget-sak-presentation';
-import { resolveSakStatusFromSources } from './sak-status';
+import { buildListSyncStatusFields } from './sak-status';
 
 export type SyncIssuesResult = {
   upserted: number;
@@ -104,7 +104,7 @@ export async function syncStortingetIssuesToDb(): Promise<SyncIssuesResult> {
     henvisning: issue.henvisning,
     dokumentgruppe: issue.dokumentgruppe,
     last_synced_at: now,
-    last_updated_at: issue.date ? `${issue.date}T00:00:00.000Z` : now,
+    last_updated_at: issue.lastUpdatedAt ?? (issue.date ? `${issue.date}T00:00:00.000Z` : now),
   }));
 
   const chunkSize = 100;
@@ -141,9 +141,10 @@ export async function syncStortingetIssuesToDb(): Promise<SyncIssuesResult> {
     for (const row of chunk) {
       const existing = existingById.get(row.id);
       const issue = issueById.get(row.id);
-      const status = resolveSakStatusFromSources({
-        ferdigbehandlet: existing?.ferdigbehandlet,
-        cachedStatus: existing?.status ?? row.status,
+      const { status, ferdigbehandlet } = buildListSyncStatusFields({
+        existingFerdigbehandlet: existing?.ferdigbehandlet,
+        existingStatus: existing?.status,
+        fallbackStatus: row.status,
         numericStatus: issue?.stortingetNumericStatus,
         listInnstilling: issue?.listInnstilling,
       });
@@ -151,7 +152,7 @@ export async function syncStortingetIssuesToDb(): Promise<SyncIssuesResult> {
       const payload: IssueListRow = {
         ...row,
         status,
-        ferdigbehandlet: existing?.ferdigbehandlet ?? null,
+        ferdigbehandlet,
         first_seen_at: existing?.first_seen_at ?? now,
       };
 
