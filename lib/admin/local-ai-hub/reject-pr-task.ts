@@ -1,14 +1,29 @@
-import 'server-only';
-
 import { LOCAL_AI_LABEL_TITLES } from '@/lib/admin/local-ai-hub/labels';
-import {
-  replaceLabelOnTask,
-  taskHasLabel,
-  type VikunjaTask,
-} from '@/lib/admin/local-ai-hub/vikunja-client';
+
+export type RejectLocalAiPrTaskLike = {
+  labels?: { id: number; title: string }[];
+};
+
+function taskHasLabel(task: RejectLocalAiPrTaskLike, title: string): boolean {
+  return (task.labels ?? []).some((l) => l.title === title);
+}
+
+function replaceLabelOnTask(
+  task: RejectLocalAiPrTaskLike,
+  fromTitle: string,
+  toLabelId: number,
+): number[] {
+  const keep = new Set<number>();
+  for (const l of task.labels ?? []) {
+    if (l.title === fromTitle) continue;
+    keep.add(l.id);
+  }
+  keep.add(toLabelId);
+  return [...keep];
+}
 
 export type RejectLocalAiPrDeps = {
-  findTask: (taskId: number) => VikunjaTask | undefined;
+  findTask: (taskId: number) => RejectLocalAiPrTaskLike | undefined;
   labelIdFor: (title: string) => number | undefined;
   closePull: (input: { number: number }) => Promise<{ ok: true } | { ok: false; error: string }>;
   setLabels: (taskId: number, labelIds: number[]) => Promise<{ ok: true } | { ok: false; error: string }>;
@@ -45,9 +60,7 @@ export async function rejectLocalAiPrTask(
     return { ok: false, error: closed.error, phase: 'github' };
   }
 
-  const labelMap = new Map<string, number>();
-  labelMap.set(LOCAL_AI_LABEL_TITLES.avvist, avvistId);
-  const nextIds = replaceLabelOnTask(task, LOCAL_AI_LABEL_TITLES.pr, avvistId, labelMap);
+  const nextIds = replaceLabelOnTask(task, LOCAL_AI_LABEL_TITLES.pr, avvistId);
   const bulk = await deps.setLabels(taskId, nextIds);
   if (!bulk.ok) {
     return { ok: false, error: bulk.error, phase: 'vikunja' };
