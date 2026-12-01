@@ -10,6 +10,11 @@ const routeSrc = readFileSync(
   'utf8',
 );
 const serviceSrc = readFileSync(join(process.cwd(), 'lib/content-feedback/service.ts'), 'utf8');
+const submitSrc = readFileSync(
+  join(process.cwd(), 'lib/content-feedback/submit-admin-feedback.ts'),
+  'utf8',
+);
+assert.match(submitSrc, /applyBlogDraftPayloadVerdict/);
 const f1Migration = readFileSync(
   join(process.cwd(), 'supabase/migrations/20261021120000_content_feedback.sql'),
   'utf8',
@@ -148,6 +153,7 @@ assert.match(panelSrc, /Velg en dom/);
 assert.match(panelSrc, /SAVE_CLOSE_DELAY_MS = 4000/);
 assert.match(panelSrc, /SAVE_ERROR_MESSAGE/);
 assert.match(panelSrc, /Kunne ikke lagre\. Prøv igjen\./);
+assert.match(panelSrc, /json\.error/);
 assert.match(panelSrc, /AlertCircle/);
 assert.match(panelSrc, /aria-live="polite"/);
 assert.match(panelSrc, /EYEBROW_LABEL/);

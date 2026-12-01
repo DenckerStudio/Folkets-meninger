@@ -293,7 +293,8 @@ export function ContentFeedbackPanel({
         regeneration_hint?: string | null;
       };
       if (!res.ok) {
-        setError(SAVE_ERROR_MESSAGE);
+        const message = typeof json.error === 'string' && json.error.trim() ? json.error.trim() : SAVE_ERROR_MESSAGE;
+        setError(message.endsWith('.') ? message : `${message}.`);
         return;
       }
       setShowAdminReviewedBadge(true);

@@ -1,0 +1,136 @@
+import { BLOG_DRAFT_EDIT_NOT_CONFIGURED_MESSAGE } from '@/lib/admin/blog-draft-edit-fields';
+import { payloadGetPostById } from '@/lib/cms/payload-get-post';
+import { getCmsEditorKey } from '@/lib/cms/payload-client';
+import { payloadPatchPost, type PayloadPatchPostResult } from '@/lib/cms/payload-update';
+import type { PayloadPost } from '@/lib/cms/types';
+import type { ContentFeedbackVerdict } from '@/lib/content-feedback/types';
+
+export type BlogDraftPayloadVerdictResult =
+  | { ok: true; slug: string; idempotent: boolean }
+  | { ok: false; status: number; error: string };
+
+export type BlogDraftPayloadVerdictDeps = {
+  getPost?: typeof payloadGetPostById;
+  patchPost?: typeof payloadPatchPost;
+  editorKey?: string | null;
+};
+
+function cmsErrorMessage(result: { status: number; error: string }): string {
+  if (result.status === 503) {
+    return BLOG_DRAFT_EDIT_NOT_CONFIGURED_MESSAGE;
+  }
+  if (result.error === 'Kunne ikke nå CMS') {
+    return 'Kunne ikke nå blogg-CMS. Prøv igjen om litt.';
+  }
+  if (result.status === 404) {
+    return result.error;
+  }
+  if (result.error.startsWith('CMS returnerte HTTP')) {
+    return `Blogg-CMS avviste forespørselen (${result.error.replace('CMS returnerte ', '')}).`;
+  }
+  return result.error;
+}
+
+function reviewState(post: PayloadPost): string {
+  return post.review?.state ? String(post.review.state) : 'ny';
+}
+
+function isApproveIdempotent(post: PayloadPost): boolean {
+  return post._status === 'published' && reviewState(post) === 'godkjent';
+}
+
+function isRejectIdempotent(post: PayloadPost): boolean {
+  return post._status !== 'published' && reviewState(post) === 'avvist';
+}
+
+async function loadDraftPost(
+  postId: string,
+  deps: BlogDraftPayloadVerdictDeps,
+): Promise<{ ok: true; doc: PayloadPost } | { ok: false; status: number; error: string }> {
+  const getPost = deps.getPost ?? payloadGetPostById;
+  const editorKey = deps.editorKey ?? getCmsEditorKey();
+
+  const draftRes = await getPost(postId, { draft: true, apiKey: editorKey });
+  if (draftRes.ok) {
+    return { ok: true, doc: draftRes.doc };
+  }
+  if (!draftRes.notFound) {
+    return { ok: false, status: draftRes.status, error: cmsErrorMessage(draftRes) };
+  }
+
+  const publishedRes = await getPost(postId, { draft: false, apiKey: editorKey });
+  if (publishedRes.ok) {
+    return { ok: true, doc: publishedRes.doc };
+  }
+
+  return { ok: false, status: publishedRes.status, error: cmsErrorMessage(publishedRes) };
+}
+
+async function patchPost(
+  postId: string,
+  body: Record<string, unknown>,
+  deps: BlogDraftPayloadVerdictDeps,
+  options?: { draft?: boolean },
+): Promise<PayloadPatchPostResult> {
+  const patchPostFn = deps.patchPost ?? payloadPatchPost;
+  const editorKey = deps.editorKey ?? getCmsEditorKey();
+  return patchPostFn(postId, body, editorKey, options);
+}
+
+export async function applyBlogDraftPayloadVerdict(
+  postId: string,
+  verdict: ContentFeedbackVerdict,
+  deps: BlogDraftPayloadVerdictDeps = {},
+): Promise<BlogDraftPayloadVerdictResult> {
+  if (!getCmsEditorKey() && !deps.editorKey) {
+    return { ok: false, status: 503, error: BLOG_DRAFT_EDIT_NOT_CONFIGURED_MESSAGE };
+  }
+
+  const loaded = await loadDraftPost(postId, deps);
+  if (!loaded.ok) {
+    return loaded;
+  }
+
+  const { doc } = loaded;
+  const slug = doc.slug;
+
+  if (verdict === 'approve') {
+    if (isApproveIdempotent(doc)) {
+      return { ok: true, slug, idempotent: true };
+    }
+
+    const patch = await patchPost(
+      postId,
+      {
+        _status: 'published',
+        review: { state: 'godkjent' },
+      },
+      deps,
+    );
+    if (!patch.ok) {
+      return { ok: false, status: patch.status, error: cmsErrorMessage(patch) };
+    }
+    return { ok: true, slug: patch.doc.slug || slug, idempotent: false };
+  }
+
+  if (verdict === 'reject') {
+    if (isRejectIdempotent(doc)) {
+      return { ok: true, slug, idempotent: true };
+    }
+
+    const patchBody: Record<string, unknown> = {
+      review: { state: 'avvist' },
+    };
+    if (doc._status === 'published') {
+      patchBody._status = 'draft';
+    }
+
+    const patch = await patchPost(postId, patchBody, deps);
+    if (!patch.ok) {
+      return { ok: false, status: patch.status, error: cmsErrorMessage(patch) };
+    }
+    return { ok: true, slug: patch.doc.slug || slug, idempotent: false };
+  }
+
+  return { ok: false, status: 400, error: 'Ugyldig dom for bloggutkast.' };
+}
