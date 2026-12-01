@@ -22,7 +22,6 @@ import {
 } from '@/lib/admin/local-ai-hub/approve-hub-notice';
 import { buildOverviewRefreshRequestInit } from '@/lib/admin/local-ai-hub/overview-client-refresh';
 import type { LocalAiFinishedRow, LocalAiOverviewResult } from '@/lib/admin/local-ai-hub/overview-types';
-import { routes } from '@/lib/routes';
 import { verdictLabel, type ReviewVerdictOutcome } from '@/lib/admin/local-ai-hub/verdict-parser';
 import { cn } from '@/lib/utils';
 import { LocalAiRunnerStatusBanner } from './local-ai-runner-status-banner';
@@ -42,10 +41,6 @@ function prStatusLabel(pr: NonNullable<LocalAiFinishedRow['pr']>): string {
   if (pr.merged) return 'Merget';
   if (pr.state === 'open') return 'Åpen';
   return 'Lukket';
-}
-
-function isInactiveFinishedRow(row: LocalAiFinishedRow): boolean {
-  return !row.failed && row.pr !== null && (row.pr.merged || row.pr.state !== 'open');
 }
 
 function ciBadgeClass(state: string | undefined): string {
@@ -86,7 +81,6 @@ export default function AdminLocalAiHubClient({ initial }: Props) {
   const [mergeConfirmKey, setMergeConfirmKey] = useState<string | null>(null);
   const [pendingMergingKey, setPendingMergingKey] = useState<string | null>(null);
   const [failedRejectConfirmId, setFailedRejectConfirmId] = useState<number | null>(null);
-  const [showInactivePrs, setShowInactivePrs] = useState(false);
   const [cardErrors, setCardErrors] = useState<Record<string, string>>({});
   const [hubNotice, setHubNotice] = useState<LocalAiApproveHubNotice | null>(() => {
     if (typeof window === 'undefined') return null;
@@ -181,8 +175,6 @@ export default function AdminLocalAiHubClient({ initial }: Props) {
 
   const failedRows = overview.ferdig.filter((r) => r.failed);
   const doneRows = overview.ferdig.filter((r) => !r.failed);
-  const visibleDoneRows = showInactivePrs ? doneRows : doneRows.filter((r) => !isInactiveFinishedRow(r));
-  const hiddenInactiveCount = doneRows.filter((r) => isInactiveFinishedRow(r)).length;
 
   const runApprove = (taskId: number) => {
     setPendingTaskId(taskId);
@@ -295,19 +287,8 @@ export default function AdminLocalAiHubClient({ initial }: Props) {
           Lokal-AI
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Ferdige kjøringer, forslag til godkjenning og merge når CI og vurdering er på plass. Dev-task-kanban
-          finnes fortsatt via lenken under.
-        </p>
-        <p className="mt-2">
-          <Link
-            href={`${routes.adminOppgaver}?view=kanban`}
-            className={cn(
-              'inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline',
-              VURDER_FOCUS_RING,
-            )}
-          >
-            Åpne dev-task-kanban
-          </Link>
+          Åpne Vikunja-oppgaver med tilknyttede pull requests, forslag til godkjenning og merge når CI og
+          vurdering er på plass.
         </p>
       </header>
 
@@ -340,37 +321,25 @@ export default function AdminLocalAiHubClient({ initial }: Props) {
           <h2 id="lokal-ai-ferdig-heading" className="text-lg font-semibold text-foreground">
             Ferdig
           </h2>
-          <div className="flex flex-wrap gap-2">
-            {hiddenInactiveCount > 0 ? (
-              <Button
-                type="button"
-                variant="ghost"
-                className={cn('min-h-11', VURDER_FOCUS_RING)}
-                onClick={() => setShowInactivePrs((v) => !v)}
-              >
-                {showInactivePrs
-                  ? 'Skjul lukkede'
-                  : `Vis lukkede (${hiddenInactiveCount})`}
-              </Button>
-            ) : null}
-            <Button
-              type="button"
-              variant="outline"
-              className={cn('min-h-11', VURDER_FOCUS_RING)}
-              disabled={isPending}
-              onClick={() => void refresh()}
-            >
-              Oppdater
-            </Button>
-          </div>
+          <Button
+            type="button"
+            variant="outline"
+            className={cn('min-h-11', VURDER_FOCUS_RING)}
+            disabled={isPending}
+            onClick={() => void refresh()}
+          >
+            Oppdater
+          </Button>
         </div>
 
-        {visibleDoneRows.length === 0 && failedRows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Ingen ferdige oppgaver med PR-etikett akkurat nå.</p>
+        {doneRows.length === 0 && failedRows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Ingen åpne oppgaver med aktiv pull request akkurat nå.
+          </p>
         ) : null}
 
         <div className="grid gap-4">
-          {visibleDoneRows.map((row) => {
+          {doneRows.map((row) => {
             const mergeKey = `pr-${row.pr?.number ?? row.taskId}`;
             const confirmingMerge = mergeConfirmKey === mergeKey;
             return (
