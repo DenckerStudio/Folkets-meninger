@@ -10,6 +10,7 @@ import {
   approveLocalAiSuggestionAction,
   mergeLocalAiPullAction,
   rejectFailedLocalAiTaskAction,
+  rejectLocalAiPrTaskAction,
   rejectLocalAiSuggestionAction,
   requeueFailedLocalAiTaskAction,
   retryMarkLocalAiDraftPrReadyAction,
@@ -22,7 +23,9 @@ import {
 } from '@/lib/admin/local-ai-hub/approve-hub-notice';
 import { buildOverviewRefreshRequestInit } from '@/lib/admin/local-ai-hub/overview-client-refresh';
 import type { LocalAiFinishedRow, LocalAiOverviewResult } from '@/lib/admin/local-ai-hub/overview-types';
-import { verdictLabel, type ReviewVerdictOutcome } from '@/lib/admin/local-ai-hub/verdict-parser';
+import { localReviewLabel } from '@/lib/admin/local-ai-hub/local-review-parser';
+import type { LocalAiPullFileDiff } from '@/lib/admin/local-ai-hub/pull-diff';
+import type { ReviewVerdictOutcome } from '@/lib/admin/local-ai-hub/verdict-parser';
 import { cn } from '@/lib/utils';
 import { LocalAiRunnerStatusBanner } from './local-ai-runner-status-banner';
 
@@ -41,6 +44,46 @@ function prStatusLabel(pr: NonNullable<LocalAiFinishedRow['pr']>): string {
   if (pr.merged) return 'Merget';
   if (pr.state === 'open') return 'Åpen';
   return 'Lukket';
+}
+
+function LocalAiFileDiffList({ files, filesError }: { files: LocalAiPullFileDiff[]; filesError: string | null }) {
+  if (filesError) {
+    return (
+      <p className="mt-2 text-xs text-destructive" role="alert">
+        {filesError}
+      </p>
+    );
+  }
+  if (files.length === 0) {
+    return <p className="mt-2 text-xs text-muted-foreground">Ingen filendringer å vise.</p>;
+  }
+  return (
+    <ul className="mt-3 space-y-2">
+      {files.map((file) => (
+        <li key={file.filename} className="rounded-lg border border-border bg-muted/30">
+          <details className="group">
+            <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-3 py-2 text-xs font-medium text-foreground [&::-webkit-details-marker]:hidden">
+              <span className="min-w-0 flex-1 truncate font-mono">{file.filename}</span>
+              <span className="text-emerald-700 dark:text-emerald-300">+{file.additions}</span>
+              <span className="text-destructive">−{file.deletions}</span>
+              {file.patchTruncated ? (
+                <span className="text-muted-foreground">(avkortet)</span>
+              ) : null}
+            </summary>
+            {file.patch ? (
+              <pre className="max-h-80 overflow-auto border-t border-border bg-card p-3 text-[11px] leading-relaxed text-foreground">
+                {file.patch}
+              </pre>
+            ) : (
+              <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
+                Ingen patch tilgjengelig (ofte for binærfiler).
+              </p>
+            )}
+          </details>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function ciBadgeClass(state: string | undefined): string {
@@ -81,6 +124,7 @@ export default function AdminLocalAiHubClient({ initial }: Props) {
   const [mergeConfirmKey, setMergeConfirmKey] = useState<string | null>(null);
   const [pendingMergingKey, setPendingMergingKey] = useState<string | null>(null);
   const [failedRejectConfirmId, setFailedRejectConfirmId] = useState<number | null>(null);
+  const [prRejectConfirmId, setPrRejectConfirmId] = useState<number | null>(null);
   const [cardErrors, setCardErrors] = useState<Record<string, string>>({});
   const [hubNotice, setHubNotice] = useState<LocalAiApproveHubNotice | null>(() => {
     if (typeof window === 'undefined') return null;
@@ -263,6 +307,22 @@ export default function AdminLocalAiHubClient({ initial }: Props) {
     });
   };
 
+  const runRejectPr = (taskId: number) => {
+    const errKey = `pr-${taskId}`;
+    setPendingTaskId(taskId);
+    startTransition(async () => {
+      const res = await rejectLocalAiPrTaskAction(taskId);
+      setPendingTaskId(null);
+      setPrRejectConfirmId(null);
+      if (!res.ok) {
+        setCardErrors((p) => ({ ...p, [errKey]: res.error }));
+        return;
+      }
+      forgetCardError(errKey);
+      await refresh();
+    });
+  };
+
   const runMerge = (key: string, owner: string, repo: string, number: number, headSha: string) => {
     setPendingMergingKey(key);
     startTransition(async () => {
@@ -341,7 +401,10 @@ export default function AdminLocalAiHubClient({ initial }: Props) {
         <div className="grid gap-4">
           {doneRows.map((row) => {
             const mergeKey = `pr-${row.pr?.number ?? row.taskId}`;
+            const rejectErrKey = `pr-${row.taskId}`;
             const confirmingMerge = mergeConfirmKey === mergeKey;
+            const confirmingReject = prRejectConfirmId === row.taskId;
+            const busy = pendingTaskId === row.taskId;
             return (
               <article
                 key={row.taskId}
@@ -349,8 +412,15 @@ export default function AdminLocalAiHubClient({ initial }: Props) {
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <h3 className="text-sm font-semibold text-foreground">{row.title}</h3>
-                    <p className="mt-1 text-xs text-muted-foreground">Vikunja #{row.taskId}</p>
+                    <h3 className="text-sm font-semibold text-foreground">
+                      {row.pr?.title ?? row.title}
+                    </h3>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Vikunja #{row.taskId}
+                      {row.title !== row.pr?.title ? (
+                        <span className="text-muted-foreground"> · {row.title}</span>
+                      ) : null}
+                    </p>
                   </div>
                   {row.pr ? (
                     <Link
@@ -397,25 +467,41 @@ export default function AdminLocalAiHubClient({ initial }: Props) {
                         </span>
                       </dd>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      <span
-                        className={cn(
-                          'inline-flex rounded-full px-2 py-0.5 font-medium',
-                          verdictClass(row.pixel),
-                        )}
-                      >
-                        Pixel: {verdictLabel(row.pixel)}
-                      </span>
-                      <span
-                        className={cn(
-                          'inline-flex rounded-full px-2 py-0.5 font-medium',
-                          verdictClass(row.friction),
-                        )}
-                      >
-                        Friction: {verdictLabel(row.friction)}
-                      </span>
+                    <div>
+                      <dt className="font-medium text-foreground">LOCAL-REVIEW</dt>
+                      <dd>
+                        <span
+                          className={cn(
+                            'inline-flex rounded-full px-2 py-0.5 font-medium',
+                            verdictClass(row.localReview),
+                          )}
+                        >
+                          {localReviewLabel(row.localReview)}
+                        </span>
+                      </dd>
                     </div>
                   </dl>
+                ) : null}
+
+                {row.previewUrl ? (
+                  <p className="mt-2">
+                    <Link
+                      href={row.previewUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={cn(
+                        'inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand hover:underline',
+                        VURDER_FOCUS_RING,
+                      )}
+                    >
+                      Åpne forhåndsvisning
+                      <ExternalLink className="h-4 w-4" aria-hidden />
+                    </Link>
+                  </p>
+                ) : null}
+
+                {row.pr ? (
+                  <LocalAiFileDiffList files={row.files} filesError={row.filesError} />
                 ) : null}
 
                 {cardErrors[mergeKey] ? (
@@ -423,35 +509,52 @@ export default function AdminLocalAiHubClient({ initial }: Props) {
                     {cardErrors[mergeKey]}
                   </p>
                 ) : null}
+                {cardErrors[rejectErrKey] ? (
+                  <p className="mt-2 text-xs text-destructive" role="alert">
+                    {cardErrors[rejectErrKey]}
+                  </p>
+                ) : null}
 
                 {row.pr && row.pr.state === 'open' ? (
-                  <div className="mt-4">
-                    {!confirmingMerge ? (
+                  <div className="mt-4 space-y-3">
+                    {!confirmingMerge && !confirmingReject ? (
                       <div className="space-y-2">
-                        <Button
-                          type="button"
-                          className={cn('min-h-11', VURDER_FOCUS_RING)}
-                          disabled={!row.merge.canMerge || isPending}
-                          title={
-                            row.merge.canMerge
-                              ? undefined
-                              : row.merge.reasons.join(' · ')
-                          }
-                          onClick={() => setMergeConfirmKey(mergeKey)}
-                        >
-                          {pendingMergingKey === mergeKey ? 'Merger …' : 'Squash-merge'}
-                        </Button>
-                        {!row.merge.canMerge ? (
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            className={cn('min-h-11', VURDER_FOCUS_RING)}
+                            disabled={!row.approval.canApprove || isPending}
+                            title={
+                              row.approval.canApprove
+                                ? undefined
+                                : row.approval.reasons.join(' · ')
+                            }
+                            onClick={() => setMergeConfirmKey(mergeKey)}
+                          >
+                            {pendingMergingKey === mergeKey ? 'Godkjenner …' : 'Godkjenn'}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className={cn('min-h-11', VURDER_FOCUS_RING)}
+                            disabled={busy || isPending}
+                            onClick={() => setPrRejectConfirmId(row.taskId)}
+                          >
+                            Avvis
+                          </Button>
+                        </div>
+                        {!row.approval.canApprove ? (
                           <p className="text-xs text-muted-foreground">
-                            {row.merge.reasons.join(' · ')}
+                            {row.approval.reasons.join(' · ')}
                           </p>
                         ) : null}
                       </div>
-                    ) : (
+                    ) : null}
+                    {confirmingMerge ? (
                       <div
                         className="space-y-2 rounded-lg border border-border bg-muted/40 p-3"
                         role="region"
-                        aria-label="Bekreft merge"
+                        aria-label="Bekreft godkjenning"
                       >
                         <p className="text-sm font-medium text-foreground">
                           Squash-merge PR #{row.pr.number} på head{' '}
@@ -472,7 +575,7 @@ export default function AdminLocalAiHubClient({ initial }: Props) {
                               )
                             }
                           >
-                            {pendingMergingKey === mergeKey ? 'Merger …' : 'Bekreft merge'}
+                            {pendingMergingKey === mergeKey ? 'Godkjenner …' : 'Bekreft godkjenning'}
                           </Button>
                           <Button
                             type="button"
@@ -484,7 +587,37 @@ export default function AdminLocalAiHubClient({ initial }: Props) {
                           </Button>
                         </div>
                       </div>
-                    )}
+                    ) : null}
+                    {confirmingReject ? (
+                      <div
+                        className="space-y-2 rounded-lg border border-border bg-muted/40 p-3"
+                        role="region"
+                        aria-label="Bekreft avvisning av pull request"
+                      >
+                        <p className="text-sm font-medium text-foreground">
+                          Lukk pull request uten å slette branch, og merk oppgaven som avvist?
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            className={cn('min-h-11', VURDER_FOCUS_RING)}
+                            disabled={busy || isPending}
+                            onClick={() => runRejectPr(row.taskId)}
+                          >
+                            {busy ? 'Avviser …' : 'Bekreft avvisning'}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className={cn('min-h-11', VURDER_FOCUS_RING)}
+                            onClick={() => setPrRejectConfirmId(null)}
+                          >
+                            Avbryt
+                          </Button>
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
               </article>
