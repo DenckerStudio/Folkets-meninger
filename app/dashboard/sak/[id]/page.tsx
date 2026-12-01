@@ -32,7 +32,6 @@ import { readAiSummaryFromDb } from '@/lib/ai-summary/service';
 import { publicSakSummaryLead } from '@/lib/ai-summary/sak-summary-fetch';
 import AiSummary from './ai-summary';
 import PoliticianResponseForm from './politician-response-form';
-import FadeIn from '@/components/fade-in';
 import ExpandableText from './expandable-text';
 import { SakArgumentsSection } from '@/components/sak/sak-arguments-section';
 import { SakDocumentsPanel } from '@/components/sak/sak-documents-panel';
@@ -42,8 +41,8 @@ import { SakPageSearchCorpus } from '@/components/sak/sak-page-search-corpus';
 import { SakPageActions } from '@/components/sak/sak-page-actions';
 import { SakPageTabs } from '@/components/sak/sak-page-tabs';
 import { SakTabSlot } from '@/components/sak/sak-tab-slot';
-import { ImpactCalculator } from '@/components/sak/impact-calculator';
-import { KnowledgeQuiz } from '@/components/sak/knowledge-quiz';
+import { SakTabImpactCalculator } from '@/components/sak/sak-tab-impact-calculator';
+import { SakTabKnowledgeQuiz } from '@/components/sak/sak-tab-knowledge-quiz';
 import { SimilarIssuesSection } from '@/components/sak/similar-issues-section';
 import { TopicAroundSakSection } from '@/components/search/topic-around-sak-section';
 import { fetchSimilarSakerWithStatus } from '@/lib/sak/similar-issues';
@@ -74,6 +73,7 @@ import { fetchSakVoteringer } from '@/lib/stortinget-voteringer';
 import { getSakDocumentsWithStatus } from '@/lib/stortinget-document-ingest';
 import Image from 'next/image';
 import { getPersonbildeUrl } from '@/lib/stortinget-utils';
+
 export const dynamic = 'force-dynamic';
 
 const sakTypeMap: Record<number, string> = {
@@ -320,20 +320,17 @@ export default async function SakPage({
         openStortingetPoll && 'pb-[calc(9.5rem+env(safe-area-inset-bottom,0px))] sm:pb-[calc(8.5rem+env(safe-area-inset-bottom,0px))]',
       )}
     >
-      <FadeIn delay={0.1}>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <BackButton fallbackHref={routes.utforsk} />
-          <SakPageActions
-            sakId={sak.id}
-            title={officialTitle}
-            description={sakShareDescription(sak, detailedContent, officialTitle)}
-            className="sm:justify-end"
-          />
-        </div>
-      </FadeIn>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <BackButton fallbackHref={routes.utforsk} />
+        <SakPageActions
+          sakId={sak.id}
+          title={officialTitle}
+          description={sakShareDescription(sak, detailedContent, officialTitle)}
+          className="sm:justify-end"
+        />
+      </div>
 
-      <FadeIn delay={0.2} direction="up">
-        <div className="space-y-4 sm:space-y-5">
+      <div className="space-y-4 sm:space-y-5">
           <div className="flex flex-wrap items-center gap-1.5 opacity-90">
             {displaySakKind ? (
               <SakStatusBadge
@@ -391,31 +388,24 @@ export default async function SakPage({
           {(sak.henvisning || henvisning) ? (
             <p className="text-sm text-muted-foreground">{sak.henvisning || henvisning}</p>
           ) : null}
-        </div>
-      </FadeIn>
+      </div>
 
       {!isDedicatedResearchSak && !openStortingetPoll ? (
-        <FadeIn delay={0.25} direction="up">
-          <SakStortingetPollAggregateSection sakId={sak.id} />
-        </FadeIn>
+        <SakStortingetPollAggregateSection sakId={sak.id} />
       ) : null}
 
       {!isDedicatedResearchSak && !isFerdigbehandlet && saksgangSteps.length > 0 ? (
-        <FadeIn delay={0.28} direction="up">
-          <SaksgangTimeline saksgangName={saksgang?.navn} steps={saksgangSteps} />
-        </FadeIn>
+        <SaksgangTimeline saksgangName={saksgang?.navn} steps={saksgangSteps} />
       ) : null}
 
       {!isDedicatedResearchSak ? (
-        <FadeIn delay={0.24} direction="up">
-          <SakPageSearchCorpus
-            sakId={sak.id}
-            title={officialTitle}
-            summary={descriptionToShow || publicSakSummaryLead(storedSummary) || null}
-            documents={documents.map((doc) => ({ id: doc.id, title: sakDocumentDisplayTitle(doc.title) }))}
-            innstillingstekst={innstillingstekst}
-          />
-        </FadeIn>
+        <SakPageSearchCorpus
+          sakId={sak.id}
+          title={officialTitle}
+          summary={descriptionToShow || publicSakSummaryLead(storedSummary) || null}
+          documents={documents.map((doc) => ({ id: doc.id, title: sakDocumentDisplayTitle(doc.title) }))}
+          innstillingstekst={innstillingstekst}
+        />
       ) : null}
 
       <SakPageTabs
@@ -598,7 +588,7 @@ export default async function SakPage({
             {!isDedicatedResearchSak ? <SakImpactExcerpt sakId={sak.id} /> : null}
 
             {!isDedicatedResearchSak && showKnowledgeQuiz ? (
-              <KnowledgeQuiz sakId={sak.id} variant="pre-vote" />
+              <SakTabKnowledgeQuiz sakId={sak.id} variant="pre-vote" />
             ) : null}
 
             <StanceSection
@@ -773,7 +763,7 @@ export default async function SakPage({
         }
         konsekvens={
           <div className="space-y-6">
-            <ImpactCalculator
+            <SakTabImpactCalculator
               sakId={sak.id}
               sakTitle={officialTitle}
               sakSummary={descriptionToShow || officialTitle}
