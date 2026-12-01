@@ -7,17 +7,20 @@ const src = readFileSync(join(process.cwd(), 'lib/n8n/pipeline-catchup.ts'), 'ut
 
 assert.doesNotMatch(src, /listPendingLegacyEmbeddingIssueIds/);
 assert.doesNotMatch(src, /isLegacyEmbeddingsRetryEnabled/);
+assert.doesNotMatch(src, /N8N_DOCUMENT_EMBEDDINGS_WEBHOOK_URL/);
+assert.doesNotMatch(src, /triggerDocumentEmbeddingsWebhook/);
 assert.match(src, /PIPELINE_EMBEDDING_CATCHUP_CONCURRENCY/);
 assert.match(src, /embeddingsConfigured/);
-assert.match(src, /runEmbeddingCatchupWebhooks/);
-assert.match(src, /embeddingIssueIds: string\[\] = \[\]/);
-assert.doesNotMatch(src, /for \(const issueId of issueIds\)[\s\S]*triggerDocumentEmbeddingsWebhook/);
+assert.match(src, /runEmbeddingCatchupIngest/);
+assert.match(src, /listPendingEmbeddingV2IssueIds/);
+assert.match(src, /enqueueEmbeddingV2Ingest/);
 
 const triggerSrc = readFileSync(
-  join(process.cwd(), 'lib/trigger-document-embeddings-webhook.ts'),
+  join(process.cwd(), 'lib/trigger-embedding-v2-queue.ts'),
   'utf8',
 );
-assert.match(triggerSrc, /stortinget_issue_id:\s*stortingetIssueId/);
+assert.match(triggerSrc, /enqueueEmbeddingV2Ingest/);
+
 assert.match(src, /N8N_PIPELINE_HEALTH_WEBHOOK_URL/);
 
 const routeSrc = readFileSync(
@@ -25,7 +28,7 @@ const routeSrc = readFileSync(
   'utf8',
 );
 assert.match(routeSrc, /after\(/);
-assert.match(routeSrc, /runEmbeddingCatchupWebhooks/);
+assert.match(routeSrc, /runEmbeddingCatchupIngest/);
 assert.match(routeSrc, /status:\s*502/);
 
 assert.equal(
@@ -59,5 +62,10 @@ const userMessageSrc = readFileSync(
 );
 assert.doesNotMatch(userMessageSrc, /server-only/);
 assert.doesNotMatch(userMessageSrc, /trigger-webhook/);
+
+const ingestSrc = readFileSync(join(process.cwd(), 'lib/stortinget-document-ingest.ts'), 'utf8');
+assert.match(ingestSrc, /triggerEmbeddingV2Queue/);
+assert.doesNotMatch(ingestSrc, /triggerDocumentEmbeddingsWebhook/);
+assert.match(ingestSrc, /embedding_v2_status/);
 
 console.log('pipeline-catchup.test.ts: ok');

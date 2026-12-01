@@ -7,7 +7,7 @@ import { fetchPublikasjonHtml } from '@/lib/stortinget-publikasjon';
 import { parseSakDocuments, type SakDocumentRef } from '@/lib/stortinget-documents';
 import type { StortingetSakDetail } from '@/lib/stortinget';
 import { getServiceSupabase } from '@/lib/supabase';
-import { triggerDocumentEmbeddingsWebhook } from '@/lib/trigger-document-embeddings-webhook';
+import { triggerEmbeddingV2Queue } from '@/lib/trigger-embedding-v2-queue';
 import { fetchVoteringRagSummariesForSak } from '@/lib/stortinget-votering-rag';
 import { persistAiSummarySource } from '@/lib/ai-summary/persist-source';
 import { claimAiSummaryWebhook } from '@/lib/ai-summary/service';
@@ -73,7 +73,7 @@ async function upsertDocumentChunks(args: {
 
   const { data: existingChunks } = await args.service
     .from('document_chunks')
-    .select('chunk_index, content, embedding_status, metadata')
+    .select('chunk_index, content, embedding_status, embedding_v2_status, metadata')
     .eq('issue_id', args.issueId)
     .eq('document_id', args.document.id);
 
@@ -144,7 +144,15 @@ async function upsertDocumentChunks(args: {
         content: chunk.content,
         embedding_status: preserveEmbedding ? 'ready' : 'pending',
         metadata,
-        ...(preserveEmbedding ? {} : { embedding: null }),
+        ...(preserveEmbedding
+          ? {}
+          : {
+              embedding: null,
+              embedding_v2: null,
+              embedding_v2_status: 'pending' as const,
+              embedding_v2_attempts: 0,
+              embedding_v2_model: null,
+            }),
       };
       return row;
     })
@@ -226,8 +234,12 @@ async function upsertVoteringRagChunks(
         chunk_index: chunkIndex,
         content: chunk.content,
         embedding_status: 'pending' as const,
+        embedding_v2_status: 'pending' as const,
+        embedding_v2_attempts: 0,
         metadata,
         embedding: null,
+        embedding_v2: null,
+        embedding_v2_model: null,
       };
     });
 
@@ -402,7 +414,7 @@ export async function ingestSakDocuments(
   }
 
   if (shouldTriggerEmbeddings) {
-    triggerDocumentEmbeddingsWebhook(issueId);
+    triggerEmbeddingV2Queue(issueId);
   }
 
   if (result.chunksCreated > 0) {

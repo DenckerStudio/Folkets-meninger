@@ -2,7 +2,7 @@ import { after, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin/gate';
 import {
   preparePipelineCatchup,
-  runEmbeddingCatchupWebhooks,
+  runEmbeddingCatchupIngest,
 } from '@/lib/n8n/pipeline-catchup';
 import { normalizePipelineHealth } from '@/lib/n8n/pipeline-health';
 import { getServiceSupabase } from '@/lib/supabase';
@@ -38,8 +38,8 @@ export async function POST() {
   try {
     const { result, embeddingIssueIds } = await preparePipelineCatchup();
     after(() => {
-      void runEmbeddingCatchupWebhooks(embeddingIssueIds).catch((err) => {
-        console.warn('[pipeline-health] Embedding catch-up feilet:', err);
+      void runEmbeddingCatchupIngest(embeddingIssueIds).catch((err) => {
+        console.warn('[pipeline-health] Embedding v2 catch-up feilet:', err);
       });
     });
     return NextResponse.json({ ok: true, triggered: result });
