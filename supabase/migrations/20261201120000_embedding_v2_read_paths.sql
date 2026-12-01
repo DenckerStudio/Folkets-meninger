@@ -58,7 +58,7 @@ $$;
 REVOKE ALL ON FUNCTION public.fm_chunk_has_usable_embedding(public.vector, text, public.vector, text)
   FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.match_issue_document_chunks_v2(text, vector, int)
-  FROM PUBLIC;
+  FROM PUBLIC, anon, authenticated;
 
 GRANT EXECUTE ON FUNCTION public.fm_chunk_has_usable_embedding(public.vector, text, public.vector, text)
   TO service_role;

@@ -24,6 +24,11 @@ assert.match(migration, /vector\(1024\)/);
 
 assert.match(
   migration,
+  /REVOKE ALL ON FUNCTION public\.match_issue_document_chunks_v2\(text, vector, int\)\s+FROM PUBLIC, anon, authenticated/,
+);
+
+assert.match(
+  migration,
   /GRANT EXECUTE ON FUNCTION public\.match_issue_document_chunks_v2\(text, vector, int\)\s+TO anon, authenticated/,
 );
 
