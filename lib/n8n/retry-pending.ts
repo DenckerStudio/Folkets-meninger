@@ -1,4 +1,5 @@
 import { claimAiSummaryWebhook, deleteAiSummary } from '@/lib/ai-summary/service';
+import { isEmbeddingV2IngestConfigured } from '@/lib/embedding-v2/resolve-ingest-embed-url';
 import { getServiceSupabase } from '@/lib/supabase';
 import { triggerAiSummaryWebhook } from '@/lib/trigger-ai-summary-webhook';
 
@@ -176,6 +177,18 @@ export async function retryPendingN8nJobs(): Promise<N8nRetryResult> {
 
         result.aiSummariesQueued += 1;
       }
+    }
+  }
+
+  if (isEmbeddingV2IngestConfigured()) {
+    const { listPendingEmbeddingV2IssueIds } = await import('@/lib/embedding-v2/pending-issues');
+    const issueIds = await listPendingEmbeddingV2IssueIds(service, 50);
+    result.embeddingsPendingIssues = issueIds.length;
+    const firstIssueId = issueIds[0];
+    if (firstIssueId) {
+      const { triggerEmbeddingV2Queue } = await import('@/lib/trigger-embedding-v2-queue-core');
+      result.embeddingsQueued = true;
+      triggerEmbeddingV2Queue(firstIssueId);
     }
   }
 

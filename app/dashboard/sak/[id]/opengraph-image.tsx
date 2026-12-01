@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { getSakPageBundle } from '@/lib/stortinget';
+import { getSakPageBundle } from '@/lib/stortinget-page-bundle.server';
 import { classifySakKind, getSakKindLabel } from '@/lib/stortinget-sak-presentation';
 import { getSakTreatmentLabel } from '@/lib/sak-status';
 import {

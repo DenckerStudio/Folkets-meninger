@@ -1,7 +1,5 @@
 import type { StortingetSakDetail } from './stortinget';
 import { getServiceSupabase } from './supabase';
-import { getCachedSakDetail } from './stortinget-detail-cache';
-import { ingestSakDocuments } from './stortinget-document-ingest';
 import { parseSakDocuments } from './stortinget-documents';
 
 export const MAX_SAK_DOCUMENT_REFRESH_IDS = 10;
@@ -171,6 +169,7 @@ export async function refreshSakDetailWithDocumentIngest(issueId: string): Promi
 
   try {
     console.log(`[document-ingest] Starter full detaljoppfriskning issue_id=${issueId}`);
+    const { getCachedSakDetail } = await import('./stortinget-detail-cache.server');
     const detail = await getCachedSakDetail(issueId, {
       forceRefresh: true,
       skipBackgroundIngest: true,
@@ -187,6 +186,7 @@ export async function refreshSakDetailWithDocumentIngest(issueId: string): Promi
       };
     }
 
+    const { ingestSakDocuments } = await import('./stortinget-document-ingest.server');
     const ingest = await ingestSakDocuments(issueId, detail).catch((error) => {
       console.warn(`[document-ingest] Ingest feilet issue_id=${issueId}:`, error);
       return { ...emptyIngest, failed: 1, processed: 1 };

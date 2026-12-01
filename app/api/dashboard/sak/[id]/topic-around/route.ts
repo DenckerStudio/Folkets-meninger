@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { trustedClientIp } from '@/lib/trusted-client-ip';
-import { getSakPageBundle } from '@/lib/stortinget';
+import { getSakPageBundle } from '@/lib/stortinget-page-bundle.server';
 import { fetchSimilarSaker } from '@/lib/sak/similar-issues';
 import { buildTopicAroundSearchQuery } from '@/lib/search/topic-around-query';
 import { isTopicAroundSearchEnabled } from '@/lib/search/topic-around-enabled';

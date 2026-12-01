@@ -24,7 +24,8 @@ export const PLATFORM_AI_PIPELINES: AiPipelineRow[] = [
     model: 'Embeddings-modell for dokumentsøk',
     modelId: 'nomic-embed-text:v1.5',
     where: 'Kjører på våre egne servere i Norge',
-    trigger: 'N8N_DOCUMENT_EMBEDDINGS_WEBHOOK_URL → document-embeddings.workflow',
+    trigger:
+      'EMBED_BACKFILL_URL / EMBED_QUERY_URL → fm-web v2-ingest-kø (save_embeddings_v2); background: scripts/backfill-embedding-v2.ts',
   },
   {
     feature: 'Systempoll-utkast (Utforsk / Reels)',

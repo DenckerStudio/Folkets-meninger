@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { getServiceSupabase } from './supabase';
 import { getSakDetail, type StortingetSakDetail } from './stortinget';
 import { resolveSakListStatus, resolveSakStatusFromSources } from './sak-status';
@@ -6,18 +8,14 @@ import { claimAiSummaryWebhook } from './ai-summary/service';
 import { shouldTriggerMissingSummaryWebhook } from './ai-summary/webhook-eligibility';
 import { triggerAiSummaryWebhook } from './trigger-ai-summary-webhook';
 import { buildAiSummarySource, type AiSummaryChunkSource, type AiSummaryDocumentSource } from './ai-summary/source-context';
-import { ingestSakDocuments } from './stortinget-document-ingest';
+import { ingestSakDocuments } from './stortinget-document-ingest.server';
+import type { SakIssueMeta } from './stortinget-detail-cache-types';
 import { getSakVotingWindow } from './sak-voting-window';
 import { parseStortingetDotNetDateToTimestamptz } from './stortinget-utils';
 
-const DETAIL_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+export type { SakIssueMeta } from './stortinget-detail-cache-types';
 
-export type SakIssueMeta = {
-  lastUpdatedAt: string | null;
-  status: ReturnType<typeof resolveSakListStatus>;
-  ferdigbehandlet: boolean | null;
-  votingClosesAt: string | null;
-};
+const DETAIL_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 function buildIssueUpsert(
   sakId: string,

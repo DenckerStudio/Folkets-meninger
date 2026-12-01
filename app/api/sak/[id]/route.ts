@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { trackedJsonError } from '@/lib/analytics/track-json-error';
-import { getCachedSakDetail } from '@/lib/stortinget-detail-cache';
+import { getCachedSakDetail } from '@/lib/stortinget-detail-cache.server';
 
 export const dynamic = 'force-dynamic';
 

@@ -1,6 +1,6 @@
 import { buildEmbedApiUrl } from './urls';
 import { OLLAMA_EMBED_API_MODEL } from './provider';
-import { VECTOR_V2_DIMENSIONS } from '@/lib/chat/vector-search';
+import { VECTOR_V2_DIMENSIONS } from './vector-dimensions';
 import { validateEmbeddingVector, type EmbedRow } from './embed-batch';
 import { DEFAULT_EMBED_HTTP_TIMEOUT_MS } from './progress-watchdog';
 import { fetchJsonWithTimeout } from './fetch-with-timeout';
