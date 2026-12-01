@@ -253,10 +253,16 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
             <div 
               role="button" 
               tabIndex={0}
+              onClick={(e) => {
+                // Prevent default click behavior since we're handling it through the input
+                e.preventDefault();
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  // Handle the input change here if needed
+                  // Focus the input when space/enter is pressed
+                  const input = e.currentTarget.querySelector('input');
+                  if (input) input.focus();
                 }
               }}
               className="h-11 w-20 rounded-lg border border-border bg-background px-2 text-right text-sm"
