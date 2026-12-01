@@ -43,6 +43,40 @@ export async function loadStortingetHearingsFromDb(): Promise<StortingetHoring[]
   return hearings;
 }
 
+/** Høringer koblet til én sak — bruker GIN-indeks på related_issue_ids. */
+export async function loadStortingetHearingsForSakFromDb(
+  sakId: string,
+): Promise<StortingetHoring[] | null> {
+  const id = sakId.trim();
+  if (!id || !hearingDbConfigured()) return null;
+
+  const supabase = getAnonSupabase();
+  const { data, error } = await supabase
+    .from('stortinget_hearings')
+    .select('id, detail_json')
+    .contains('related_issue_ids', [id])
+    .order('innspillsfrist', { ascending: false, nullsFirst: false })
+    .limit(20);
+
+  if (error) {
+    console.warn('stortinget_hearings for sak read failed', error.message);
+    return null;
+  }
+
+  const rows = (data ?? []) as HearingDbRow[];
+  if (rows.length === 0) return [];
+
+  const hearings: StortingetHoring[] = [];
+  for (const row of rows) {
+    if (row.detail_json && typeof row.detail_json === 'object' && 'id' in row.detail_json) {
+      hearings.push(row.detail_json);
+      continue;
+    }
+    hearings.push({ id: row.id });
+  }
+  return hearings;
+}
+
 export async function loadStortingetHearingByIdFromDb(
   id: string,
 ): Promise<StortingetHoring | null> {

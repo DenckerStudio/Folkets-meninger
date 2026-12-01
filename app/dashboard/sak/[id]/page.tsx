@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { getSakPageBundle, type StortingetSakDetail } from '@/lib/stortinget';
+import type { StortingetSakDetail } from '@/lib/stortinget';
+import { getSakPageBundle } from '@/lib/sak/sak-page-bundle';
 import { classifySakKind, getSakKindLabel } from '@/lib/stortinget-sak-presentation';
 import { buildPageMetadata, truncateDescription } from '@/lib/seo/metadata';
 import { SAK_META_TOOLTIPS } from '@/lib/stortinget-sak-tooltips';
@@ -51,14 +52,15 @@ import {
   SAK_OVERSIKT_RELATERT_ANCHOR_ID,
   similarIssuesShowsInToc,
   shouldShowSakOversiktRelatertAnchor,
+  topicAroundShowsInToc,
   type SakOversiktRelatertTocInput,
 } from '@/lib/sak/sak-oversikt-related-toc';
-import { sakPageTopicAroundWillRender } from '@/lib/search/topic-around-sak-visibility';
+import { isTopicAroundSearchEnabled } from '@/lib/search/topic-around-enabled';
 import { SakMeningerSection } from '@/components/sak/sak-meninger-section';
 import { SakStortingetPollAggregateSection } from '@/components/sak/sak-stortinget-poll-aggregate-section';
 import { parseSakPageTabParam } from '@/lib/sak/sak-page-tabs';
 import { buildSakStatusHighlight } from '@/lib/sak/sak-status-highlights';
-import { fetchStortingetHoringer } from '@/lib/stortinget-horinger';
+import { fetchStortingetHoringerForSak } from '@/lib/stortinget-horinger';
 import { SakKortFortalt } from '@/components/sak/sak-kort-fortalt';
 import { SakStatusCard } from '@/components/sak/sak-status-card';
 import { SakOversiktShell } from '@/components/sak/sak-oversikt-shell';
@@ -176,13 +178,29 @@ export default async function SakPage({
     total: sak.votes.total,
   });
   const isDedicatedResearchSak = isResearchTopicDedicatedIssueId(sak.id);
-  const [documents, voteringer, summaryRead, linkedHearings] = await Promise.all([
+  const supabase = await getServerSupabase();
+  const [
+    documents,
+    voteringer,
+    summaryRead,
+    linkedHearings,
+    similarLoad,
+    openStortingetPoll,
+    authResult,
+  ] = await Promise.all([
     isDedicatedResearchSak ? Promise.resolve([]) : getSakDocumentsWithStatus(sak.id, detailedContent),
     isDedicatedResearchSak ? Promise.resolve([]) : fetchSakVoteringer(sak.id),
     isDedicatedResearchSak
       ? Promise.resolve({ status: 'ok' as const, summary: null })
       : readAiSummaryFromDb(sak.id),
-    isDedicatedResearchSak ? Promise.resolve([]) : fetchStortingetHoringer().catch(() => []),
+    isDedicatedResearchSak
+      ? Promise.resolve([])
+      : fetchStortingetHoringerForSak(sak.id).catch(() => []),
+    isDedicatedResearchSak
+      ? Promise.resolve({ status: 'ok' as const, items: [] })
+      : fetchSimilarSakerWithStatus(sak.id),
+    findOpenStortingetPollForIssue(sak.id, supabase),
+    supabase.auth.getUser(),
   ]);
   const storedSummary = summaryRead.status === 'ok' ? summaryRead.summary : null;
 
@@ -218,11 +236,9 @@ export default async function SakPage({
   const descriptionToShow =
     officialDescription && officialDescription !== officialTitle ? officialDescription : '';
 
-  const supabase = await getServerSupabase();
-  const openStortingetPoll = await findOpenStortingetPollForIssue(sak.id, supabase);
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = authResult;
   const showKnowledgeQuiz = isSakKnowledgeQuizEnabled();
 
   const treatmentStatus = sak.status;
@@ -270,17 +286,7 @@ export default async function SakPage({
     return id != null ? [String(id)] : [];
   });
 
-  const [similarLoad, hasTopicAround] = !isDedicatedResearchSak
-    ? await Promise.all([
-        fetchSimilarSakerWithStatus(sak.id),
-        sakPageTopicAroundWillRender({
-          issueId: sak.id,
-          title: officialTitle,
-          summary: descriptionToShow || null,
-          relatedIssueIds: relaterteSakIds,
-        }),
-      ])
-    : [{ status: 'ok' as const, items: [] }, false];
+  const hasTopicAround = !isDedicatedResearchSak && topicAroundShowsInToc(isTopicAroundSearchEnabled());
 
   const similarItemsForSection =
     similarLoad.status === 'ok'

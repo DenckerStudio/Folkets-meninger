@@ -3,6 +3,7 @@ import {
   sakOversiktRelatertTocLabel,
   shouldShowSakOversiktRelatertAnchor,
   similarIssuesShowsInToc,
+  topicAroundShowsInToc,
 } from '@/lib/sak/sak-oversikt-related-toc';
 
 assert.equal(
@@ -49,6 +50,9 @@ assert.equal(
   }),
   'Søk rundt temaet',
 );
+
+assert.equal(topicAroundShowsInToc(false), false);
+assert.equal(topicAroundShowsInToc(true), true);
 
 assert.equal(similarIssuesShowsInToc({ loadStatus: 'ok', itemCount: 0 }), false);
 assert.equal(similarIssuesShowsInToc({ loadStatus: 'error', itemCount: 0 }), true);

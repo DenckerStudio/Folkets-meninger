@@ -55,3 +55,8 @@ export function similarIssuesShowsInToc(input: {
   if (input.loadStatus === 'error') return true;
   return input.itemCount > 0;
 }
+
+/** Topic-around rendres i Suspense; TOC viser ankret når funksjonen er på uten åvente RAG. */
+export function topicAroundShowsInToc(topicAroundSearchEnabled: boolean): boolean {
+  return topicAroundSearchEnabled;
+}
