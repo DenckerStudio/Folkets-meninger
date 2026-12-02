@@ -17,6 +17,7 @@ function row(overrides: Partial<LocalAiFinishedRow>): LocalAiFinishedRow {
     failureComment: null,
     pr: {
       number: 10,
+      title: 'PR-tittel',
       url: 'https://example.com/pr/10',
       state: 'closed',
       merged: true,
@@ -29,7 +30,11 @@ function row(overrides: Partial<LocalAiFinishedRow>): LocalAiFinishedRow {
     ciError: null,
     pixel: 'unknown',
     friction: 'unknown',
-    merge: { canMerge: false, reasons: ['Pull request er ikke åpen'] },
+    localReview: 'unknown',
+    previewUrl: null,
+    files: [],
+    filesError: null,
+    approval: { canApprove: false, reasons: ['Pull request er ikke åpen'] },
     ...overrides,
   };
 }
