@@ -28,6 +28,7 @@ import { SakKortFortalt } from '@/components/sak/sak-kort-fortalt';
 import { SakStatusCard } from '@/components/sak/sak-status-card';
 import { SakAiSummaryDeferred } from '@/components/sak/sak-ai-summary-deferred';
 import { SakPageDeferredFallback } from '@/components/sak/sak-page-deferred-fallback';
+import { SakOpenPollStickySlot } from '@/components/sak/sak-open-poll-sticky-slot';
 import { SAK_PAGE_TYPE_LABELS, sakShareDescription } from '@/lib/sak/sak-page-presentation';
 import { cn } from '@/lib/utils';
 import { SakPageDeferred } from './sak-page-deferred';
@@ -249,6 +250,12 @@ export default async function SakPage({
           storedSummary={storedSummary}
         />
       </Suspense>
+
+      {!isDedicatedResearchSak && openStortingetPoll ? (
+        <Suspense fallback={null}>
+          <SakOpenPollStickySlot sakId={sak.id} openPoll={openStortingetPoll} />
+        </Suspense>
+      ) : null}
     </DashboardPage>
   );
 }

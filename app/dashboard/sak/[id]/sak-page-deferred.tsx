@@ -53,7 +53,6 @@ import { parseSakPageTabParam } from '@/lib/sak/sak-page-tabs';
 import { SakOversiktShell } from '@/components/sak/sak-oversikt-shell';
 import type { SakOversiktTocEntry } from '@/components/sak/sak-oversikt-toc';
 import { SakImpactExcerpt } from '@/components/sak/sak-impact-excerpt';
-import { SakOpenPollStickySlot } from '@/components/sak/sak-open-poll-sticky-slot';
 import { isSakKnowledgeQuizEnabled } from '@/lib/sak/flags';
 import StanceSection from './stance-section';
 import { fetchSakVoteringer } from '@/lib/stortinget-voteringer';
@@ -563,9 +562,6 @@ export async function SakPageDeferred({
           </div>
         }
       />
-      {!isDedicatedResearchSak && openStortingetPoll ? (
-        <SakOpenPollStickySlot sakId={sak.id} openPoll={openStortingetPoll} />
-      ) : null}
     </>
   );
 }

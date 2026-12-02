@@ -6,14 +6,15 @@ import { isSakKnowledgeQuizEnabled } from '@/lib/sak/flags';
 
 const root = process.cwd();
 const pageSrc = readFileSync(join(root, 'app/dashboard/sak/[id]/page.tsx'), 'utf8');
+const deferredSrc = readFileSync(join(root, 'app/dashboard/sak/[id]/sak-page-deferred.tsx'), 'utf8');
 const stickySrc = readFileSync(join(root, 'components/sak/sak-sticky-poll-line.tsx'), 'utf8');
 const slotSrc = readFileSync(join(root, 'components/sak/sak-open-poll-sticky-slot.tsx'), 'utf8');
 
 assert.match(pageSrc, /SakOpenPollStickySlot/, 'saksside monterer sticky slot');
-assert.match(pageSrc, /!openStortingetPoll/, 'aggregering skjules når avstemning er åpen');
-assert.doesNotMatch(pageSrc, /StortingetPollAdminSection/, 'admin avstemning fjernet fra saksside');
-assert.match(pageSrc, /isSakKnowledgeQuizEnabled/, 'kunnskapstest bak flagg');
-assert.doesNotMatch(pageSrc, /NEXT_PUBLIC_SAK_KNOWLEDGE_QUIZ/, 'ikke hardkodet env i page');
+assert.match(deferredSrc, /!openStortingetPoll/, 'aggregering skjules når avstemning er åpen');
+assert.doesNotMatch(pageSrc + deferredSrc, /StortingetPollAdminSection/, 'admin avstemning fjernet fra saksside');
+assert.match(deferredSrc, /isSakKnowledgeQuizEnabled/, 'kunnskapstest bak flagg');
+assert.doesNotMatch(pageSrc + deferredSrc, /NEXT_PUBLIC_SAK_KNOWLEDGE_QUIZ/, 'ikke hardkodet env i saksside');
 
 assert.match(stickySrc, /PollBallot/, 'gjenbruker poll-ballot');
 assert.match(stickySrc, /NonRepresentativeNotice/, 'stikkprøve-merknad');
