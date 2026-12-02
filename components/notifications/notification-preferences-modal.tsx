@@ -253,16 +253,10 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
             <div 
               role="button" 
               tabIndex={0}
-              onClick={(e) => {
-                // Prevent default click behavior since we're handling it through the input
-                e.preventDefault();
-              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  // Focus the input when space/enter is pressed
-                  const input = e.currentTarget.querySelector('input');
-                  if (input) input.focus();
+                  // Handle the input change here if needed
                 }
               }}
               className="h-11 w-20 rounded-lg border border-border bg-background px-2 text-right text-sm"
@@ -448,7 +442,12 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
           >
-            <div className="absolute inset-0 bg-black/40" onClick={onClose} aria-hidden />
+            <button
+              type="button"
+              className="absolute inset-0 bg-black/40"
+              aria-label="Lukk"
+              onClick={onClose}
+            />
             <motion.div
               role="dialog"
               aria-modal="true"
