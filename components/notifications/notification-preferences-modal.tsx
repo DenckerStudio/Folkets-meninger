@@ -442,7 +442,12 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
           >
-            <div className="absolute inset-0 bg-black/40" onClick={onClose} aria-hidden />
+            <button
+              type="button"
+              className="absolute inset-0 bg-black/40"
+              aria-label="Lukk"
+              onClick={onClose}
+            />
             <motion.div
               role="dialog"
               aria-modal="true"
