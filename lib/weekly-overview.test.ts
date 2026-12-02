@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
+  buildWeeklyOverview,
   buildWeeklyOverviewWindow,
   countSkriftligeSporsmalInWindow,
   daysUntilOsloCalendarDeadline,
@@ -11,6 +14,19 @@ import {
 import type { StortingetHoring } from './stortinget-horinger';
 import { parseStortingetDate } from './stortinget-horinger';
 import type { StortingetSakDetail } from './stortinget';
+
+const weeklyOverviewSrc = readFileSync(join(process.cwd(), 'lib/weekly-overview.ts'), 'utf8');
+const deadlineDaysMatch = weeklyOverviewSrc.match(
+  /const WEEKLY_OVERVIEW_HEARING_DEADLINE_DAYS = (\d+);/,
+);
+assert.ok(deadlineDaysMatch, 'WEEKLY_OVERVIEW_HEARING_DEADLINE_DAYS må være definert');
+const WEEKLY_OVERVIEW_HEARING_DEADLINE_DAYS = Number(deadlineDaysMatch[1]);
+assert.ok(
+  weeklyOverviewSrc.includes(
+    'filterHearingsWithInnspillFristWithinDays(hearings, WEEKLY_OVERVIEW_HEARING_DEADLINE_DAYS, now)',
+  ),
+  'buildWeeklyOverview skal bruke WEEKLY_OVERVIEW_HEARING_DEADLINE_DAYS',
+);
 
 const fixedNow = new Date('2026-11-15T12:00:00.000Z');
 const window = buildWeeklyOverviewWindow(fixedNow);
@@ -35,21 +51,32 @@ const hearingInWindow: StortingetHoring = {
   innspillsfrist: dotnetDate(new Date(fixedNow.getTime() + 3 * 86_400_000)),
 };
 
+const hearingOnDeadlineDay: StortingetHoring = {
+  id: 'on-deadline',
+  horing_status: 'Aktiv',
+  innspillsfrist: dotnetDate(
+    new Date(fixedNow.getTime() + WEEKLY_OVERVIEW_HEARING_DEADLINE_DAYS * 86_400_000),
+  ),
+};
+
 const hearingOutside: StortingetHoring = {
   id: 'outside',
   horing_status: 'Aktiv',
-  innspillsfrist: dotnetDate(new Date(fixedNow.getTime() + 20 * 86_400_000)),
+  innspillsfrist: dotnetDate(
+    new Date(fixedNow.getTime() + (WEEKLY_OVERVIEW_HEARING_DEADLINE_DAYS + 1) * 86_400_000),
+  ),
 };
 
 const hearingFiltered = filterHearingsWithInnspillFristWithinDays(
-  [hearingOutside, hearingInWindow],
-  7,
+  [hearingOutside, hearingInWindow, hearingOnDeadlineDay],
+  WEEKLY_OVERVIEW_HEARING_DEADLINE_DAYS,
   fixedNow,
 );
 
 assert.deepEqual(
   hearingFiltered.map((h) => h.id),
-  ['in-window'],
+  ['in-window', 'on-deadline'],
+  'høringer utenfor WEEKLY_OVERVIEW_HEARING_DEADLINE_DAYS skal filtreres bort',
 );
 
 const votingRows = [
@@ -152,4 +179,34 @@ assert.equal(sporsmalCount, 1);
 const emptySoon = filterVotingSoonIssues([], window);
 assert.deepEqual(emptySoon, []);
 
-console.log('lib/weekly-overview.test.ts: ok');
+void (async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url.includes('horinger')) {
+      return Response.json({
+        horinger_liste: [hearingOutside, hearingInWindow, hearingOnDeadlineDay],
+      });
+    }
+    if (url.includes('skriftligesporsmal')) {
+      return Response.json({ skriftligesporsmal_liste: [] });
+    }
+    return originalFetch(input, init);
+  };
+
+  try {
+    const overview = await buildWeeklyOverview({ now: fixedNow });
+    assert.deepEqual(
+      overview.openHearings.map((hearing) => hearing.hearingId),
+      ['in-window', 'on-deadline'],
+      'buildWeeklyOverview skal bruke WEEKLY_OVERVIEW_HEARING_DEADLINE_DAYS for åpne høringer',
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  console.log('lib/weekly-overview.test.ts: ok');
+})().catch((error: unknown) => {
+  console.error(error);
+  process.exit(1);
+});

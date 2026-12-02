@@ -417,7 +417,7 @@ export async function buildWeeklyOverview(options?: { now?: Date }): Promise<Wee
   }
 
   const openHearings = hearingsOk
-    ? filterHearingsWithInnspillFristWithinDays(hearings, 7, now)
+    ? filterHearingsWithInnspillFristWithinDays(hearings, WEEKLY_OVERVIEW_HEARING_DEADLINE_DAYS, now)
         .slice(0, WEEKLY_OVERVIEW_LIST_LIMIT)
         .map(mapHearingItem)
     : [];
