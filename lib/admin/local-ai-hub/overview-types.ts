@@ -1,5 +1,6 @@
 import type { CiRollup } from '@/lib/admin/local-ai-hub/ci-rollup';
-import type { MergeEligibility } from '@/lib/admin/local-ai-hub/merge-eligibility';
+import type { PrApprovalEligibility } from '@/lib/admin/local-ai-hub/pr-approval-eligibility';
+import type { LocalAiPullFileDiff } from '@/lib/admin/local-ai-hub/pull-diff';
 import type { ReviewVerdictOutcome } from '@/lib/admin/local-ai-hub/verdict-parser';
 
 export type LocalAiFinishedRow = {
@@ -9,6 +10,7 @@ export type LocalAiFinishedRow = {
   failureComment: string | null;
   pr: {
     number: number;
+    title: string;
     url: string;
     state: string;
     merged: boolean;
@@ -21,7 +23,11 @@ export type LocalAiFinishedRow = {
   ciError: string | null;
   pixel: ReviewVerdictOutcome;
   friction: ReviewVerdictOutcome;
-  merge: MergeEligibility;
+  localReview: ReviewVerdictOutcome;
+  previewUrl: string | null;
+  files: LocalAiPullFileDiff[];
+  filesError: string | null;
+  approval: PrApprovalEligibility;
 };
 
 export type LocalAiSuggestionRow = {

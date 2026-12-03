@@ -13,6 +13,7 @@ export type GithubClientOptions = {
 export type GithubPull = {
   number: number;
   node_id?: string;
+  title?: string;
   html_url: string;
   state: 'open' | 'closed';
   merged: boolean;
@@ -20,6 +21,15 @@ export type GithubPull = {
   mergeable: boolean | null;
   mergeable_state: string;
   head: { ref: string; sha: string };
+};
+
+export type GithubPullFile = {
+  filename: string;
+  status: string;
+  additions: number;
+  deletions: number;
+  changes: number;
+  patch?: string;
 };
 
 export const LOCAL_AI_APPROVE_PR_READY_COMMENT =
@@ -151,13 +161,27 @@ export async function fetchCiForSha(
 ): Promise<
   | {
       ok: true;
-      checkRuns: { name: string; status: string; conclusion: string | null }[];
+      checkRuns: {
+        name: string;
+        status: string;
+        conclusion: string | null;
+        details_url?: string | null;
+        output?: { title?: string | null; summary?: string | null; text?: string | null } | null;
+      }[];
       statuses: { context: string; state: string }[];
     }
   | { ok: false; error: string }
 > {
   const [checksRes, statusRes] = await Promise.all([
-    githubFetch<{ check_runs?: { name: string; status: string; conclusion: string | null }[] }>(
+    githubFetch<{
+      check_runs?: {
+        name: string;
+        status: string;
+        conclusion: string | null;
+        details_url?: string | null;
+        output?: { title?: string | null; summary?: string | null; text?: string | null } | null;
+      }[];
+    }>(
       opts,
       `/repos/${opts.owner}/${opts.repo}/commits/${sha}/check-runs?per_page=100`,
       { method: 'GET' },
@@ -180,12 +204,43 @@ export async function fetchCiForSha(
           name: c.name,
           status: c.status,
           conclusion: c.conclusion,
+          details_url: c.details_url,
+          output: c.output,
         }))
       : [],
     statuses: statusRes.ok
       ? (statusRes.data.statuses ?? []).map((s) => ({ context: s.context, state: s.state }))
       : [],
   };
+}
+
+export async function listPullFiles(
+  opts: GithubClientOptions,
+  number: number,
+): Promise<{ ok: true; files: GithubPullFile[] } | { ok: false; error: string }> {
+  const result = await githubFetch<GithubPullFile[]>(
+    opts,
+    `/repos/${opts.owner}/${opts.repo}/pulls/${number}/files?per_page=100`,
+    { method: 'GET' },
+  );
+  if (!result.ok) return result;
+  return { ok: true, files: result.data ?? [] };
+}
+
+export async function closePull(
+  opts: GithubClientOptions,
+  number: number,
+): Promise<{ ok: true } | { ok: false; error: string; status?: number }> {
+  const result = await githubFetch<GithubPull>(
+    opts,
+    `/repos/${opts.owner}/${opts.repo}/pulls/${number}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ state: 'closed' }),
+    },
+  );
+  if (!result.ok) return result;
+  return { ok: true };
 }
 
 export async function mergePullSquash(

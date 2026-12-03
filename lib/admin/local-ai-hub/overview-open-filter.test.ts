@@ -18,7 +18,11 @@ function row(partial: Partial<LocalAiFinishedRow> & Pick<LocalAiFinishedRow, 'fa
     ciError: null,
     pixel: 'unknown',
     friction: 'unknown',
-    merge: { canMerge: false, reasons: [] },
+    localReview: 'unknown',
+    previewUrl: null,
+    files: [],
+    filesError: null,
+    approval: { canApprove: false, reasons: [] },
     ...partial,
   };
 }
@@ -28,6 +32,7 @@ assert.equal(isOpenVikunjaTask({ id: 1, title: 'a', description: '', done: true 
 
 const openPr = {
   number: 1,
+  title: 'PR',
   url: 'https://example.com',
   state: 'open' as const,
   merged: false,

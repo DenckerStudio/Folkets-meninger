@@ -8,14 +8,18 @@ import { isAdminLocalAiHubEnabled } from '@/lib/admin/local-ai-hub/flags';
 import { readLocalAiHubConfig } from '@/lib/admin/local-ai-hub/config';
 import { rollupCi } from '@/lib/admin/local-ai-hub/ci-rollup';
 import {
+  closePull,
   fetchCiForSha,
+  findPullByBranch,
   getPull,
   listPullComments,
   mergePullSquash,
 } from '@/lib/admin/local-ai-hub/github-client';
 import { LOCAL_AI_LABEL_TITLES } from '@/lib/admin/local-ai-hub/labels';
-import { computeMergeEligibility } from '@/lib/admin/local-ai-hub/merge-eligibility';
-import { parseVerdictsFromComments } from '@/lib/admin/local-ai-hub/verdict-parser';
+import { parseLocalReviewFromComments } from '@/lib/admin/local-ai-hub/local-review-parser';
+import { computePrApprovalEligibility } from '@/lib/admin/local-ai-hub/pr-approval-eligibility';
+import { collectTaskTextParts, resolvePrLinkFromTask } from '@/lib/admin/local-ai-hub/pr-link';
+import { rejectLocalAiPrTask } from '@/lib/admin/local-ai-hub/reject-pr-task';
 import {
   listLabels,
   listProjectTasks,
@@ -234,31 +238,108 @@ export async function mergeLocalAiPullAction(input: {
   ]);
 
   const ci = ciRes.ok ? rollupCi(ciRes) : null;
-  const verdicts =
-    commentsRes.ok
-      ? parseVerdictsFromComments(
-          commentsRes.comments.map((c) => ({
-            body: c.body ?? '',
-            created_at: c.created_at,
-            author_association: c.author_association,
-          })),
-          pull.head.sha,
-        )
-      : { pixel: 'unknown' as const, friction: 'unknown' as const };
+  const comments = commentsRes.ok
+    ? commentsRes.comments.map((c) => ({
+        body: c.body ?? '',
+        created_at: c.created_at,
+        author_association: c.author_association,
+      }))
+    : [];
 
-  const elig = computeMergeEligibility({
+  const localReview = commentsRes.ok
+    ? parseLocalReviewFromComments(comments, pull.head.sha)
+    : ('unknown' as const);
+
+  const elig = computePrApprovalEligibility({
     pull,
     ci,
-    pixel: verdicts.pixel,
-    friction: verdicts.friction,
+    localReview,
   });
-  if (!elig.canMerge) {
-    return { ok: false, error: elig.reasons.join(' · ') || 'Merge er ikke tillatt' };
+  if (!elig.canApprove) {
+    return { ok: false, error: elig.reasons.join(' · ') || 'Godkjenning er ikke tillatt' };
   }
 
   const merged = await mergePullSquash(gh, pull.number, pull.head.sha);
   if (!merged.ok) {
     return { ok: false, error: shortenUpstreamError(merged.error, 'Merge feilet') };
+  }
+
+  revalidatePath(routes.adminOppgaver);
+  return { ok: true };
+}
+
+export async function rejectLocalAiPrTaskAction(taskId: number): Promise<LocalAiActionResult> {
+  const flag = requireLocalAiHubFlag();
+  if (!flag.ok) return flag;
+
+  const auth = await requireAdmin();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  const cfg = await requireConfig();
+  if (!cfg.ok) return cfg;
+
+  const vikunjaOpts = {
+    apiUrl: cfg.config.apiUrl,
+    apiToken: cfg.config.apiToken,
+    projectId: cfg.config.projectId,
+  };
+
+  const [tasksRes, labelsRes] = await Promise.all([listProjectTasks(vikunjaOpts), listLabels(vikunjaOpts)]);
+  if (!tasksRes.ok) {
+    return { ok: false, error: shortenUpstreamError(tasksRes.error, 'Kunne ikke hente oppgaver') };
+  }
+  if (!labelsRes.ok) {
+    return { ok: false, error: shortenUpstreamError(labelsRes.error, 'Kunne ikke hente etiketter') };
+  }
+
+  const task = tasksRes.tasks.find((t) => t.id === taskId);
+  const labelMap = new Map(labelsRes.labels.map((l) => [l.title, l.id]));
+
+  let pullNumber: number | null = null;
+  if (task) {
+    const link = resolvePrLinkFromTask(task.id, collectTaskTextParts(task));
+    if (link?.number) {
+      pullNumber = link.number;
+    } else if (link?.mode === 'branch' && link.branch) {
+      const gh = {
+        token: cfg.config.githubToken,
+        owner: link.owner,
+        repo: link.repo,
+      };
+      const found = await findPullByBranch(gh, link.branch);
+      if (found.ok && found.pull) {
+        pullNumber = found.pull.number;
+      }
+    }
+  }
+
+  const ghMerge = {
+    token: cfg.config.githubToken,
+    owner: cfg.config.githubOwner,
+    repo: cfg.config.githubRepo,
+  };
+
+  const result = await rejectLocalAiPrTask(taskId, pullNumber, {
+    findTask: (id) => tasksRes.tasks.find((t) => t.id === id),
+    labelIdFor: (title) => labelMap.get(title),
+    closePull: async ({ number }) => {
+      const closed = await closePull(ghMerge, number);
+      if (!closed.ok) {
+        return { ok: false, error: shortenUpstreamError(closed.error, 'Kunne ikke lukke pull request') };
+      }
+      return { ok: true };
+    },
+    setLabels: (id, labelIds) => setTaskLabelsBulk(vikunjaOpts, id, labelIds),
+  });
+
+  if (!result.ok) {
+    const prefix =
+      result.phase === 'github'
+        ? 'GitHub: '
+        : result.phase === 'vikunja'
+          ? 'Vikunja: '
+          : '';
+    return { ok: false, error: `${prefix}${result.error}` };
   }
 
   revalidatePath(routes.adminOppgaver);
