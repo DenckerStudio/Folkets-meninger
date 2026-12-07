@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { ComponentPropsWithoutRef, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 type TeamProfileGridProps = {
@@ -25,11 +25,14 @@ export function TeamProfileGrid({ children, className }: TeamProfileGridProps) {
 export function TeamProfileGridItem({
   children,
   className,
+  ...rest
 }: {
   children: ReactNode;
   className?: string;
-}) {
+} & ComponentPropsWithoutRef<'li'>) {
   return (
-    <li className={cn('flex min-w-0 w-full list-none', className)}>{children}</li>
+    <li className={cn('flex min-w-0 w-full list-none', className)} {...rest}>
+      {children}
+    </li>
   );
 }

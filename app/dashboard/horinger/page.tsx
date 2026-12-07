@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
+import { redirect } from 'next/navigation';
 import { Calendar } from 'lucide-react';
 import {
   dedupeHoringerByIdAndTitle,
@@ -10,8 +12,18 @@ import { DashboardPage } from '@/components/dashboard/dashboard-page';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import HoringerList from '@/components/horinger/horinger-list';
 import { PageHeader } from '@/components/page-header';
+import {
+  applyHoringStatusFilterToSearchParams,
+  horingStatusFilterHadExplicitParam,
+  resolveDefaultHoringStatusFilter,
+  searchParamsRecordToUrlSearchParams,
+} from '@/lib/horinger/status-filter';
 import { routes } from '@/lib/routes';
 import { buildPageMetadata } from '@/lib/seo/metadata';
+
+type HoringerPageProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +34,8 @@ export const metadata = buildPageMetadata({
   canonicalPath: '/dashboard/horinger',
 });
 
-export default async function HoringerPage() {
+export default async function HoringerPage({ searchParams }: HoringerPageProps) {
+  const resolvedSearchParams = await searchParams;
   let hearings: Awaited<ReturnType<typeof fetchStortingetHoringer>> = [];
   try {
     hearings = await fetchStortingetHoringer();
@@ -31,6 +44,23 @@ export default async function HoringerPage() {
   }
 
   const stats = summarizeHoringer(hearings);
+
+  const statusParam =
+    typeof resolvedSearchParams.status === 'string'
+      ? resolvedSearchParams.status
+      : Array.isArray(resolvedSearchParams.status)
+        ? resolvedSearchParams.status[0]
+        : undefined;
+
+  if (!horingStatusFilterHadExplicitParam(statusParam ?? null)) {
+    const defaultFilter = resolveDefaultHoringStatusFilter(stats.open);
+    const nextParams = applyHoringStatusFilterToSearchParams(
+      searchParamsRecordToUrlSearchParams(resolvedSearchParams),
+      defaultFilter,
+    );
+    const qs = nextParams.toString();
+    redirect(qs ? `${routes.horinger}?${qs}` : routes.horinger);
+  }
 
   return (
     <DashboardPage>
@@ -59,7 +89,13 @@ export default async function HoringerPage() {
           tone="error"
         />
       ) : (
-        <HoringerList hearings={sortHoringer(dedupeHoringerByIdAndTitle(hearings))} />
+        <Suspense
+          fallback={
+            <p className="text-sm text-muted-foreground">Laster høringsliste og filtre …</p>
+          }
+        >
+          <HoringerList hearings={sortHoringer(dedupeHoringerByIdAndTitle(hearings))} />
+        </Suspense>
       )}
     </DashboardPage>
   );

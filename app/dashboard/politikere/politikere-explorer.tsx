@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ArrowRight, Landmark, MapPin, Search, ShieldCheck } from 'lucide-react';
 import { EmptyState } from '@/components/dashboard/empty-state';
-import { Pagination } from '@/components/ui/pagination';
+import { VisFlereListFooter } from '@/components/dashboard/vis-flere-list-footer';
+import { useDashboardListPagination } from '@/hooks/use-dashboard-list-pagination';
 import { TeamProfileGrid, TeamProfileGridItem } from '@/components/ui/team-profile-grid';
 import { PartyMark } from '@/components/motion/party-mark';
 import { SectionSettle } from '@/components/motion/section-settle';
@@ -97,18 +98,10 @@ function matchesSearch(rep: PolitikerOversikt, query: string): boolean {
   );
 }
 
-const PAGE_SIZE = 24;
-
 export default function PolitikereExplorer({ politikere }: PolitikereExplorerProps) {
   const searchParams = useSearchParams();
   const selectedParty = searchParams.get('parti');
-  const [pageState, setPageState] = useState<{ key: string; page: number }>({
-    key: '',
-    page: 1,
-  });
   const listRef = useRef<HTMLDivElement>(null);
-  const gridRef = useRef<HTMLDivElement>(null);
-  const hasMountedRef = useRef(false);
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
@@ -159,43 +152,14 @@ export default function PolitikereExplorer({ politikere }: PolitikereExplorerPro
   }, [filteredPolitikere, regjeringsmedlemmer, showRegjeringSection]);
 
   const filterKey = `${searchQuery.trim().toLowerCase()}|${selectedParty ?? ''}`;
-  const totalPages = Math.max(1, Math.ceil(listedPolitikere.length / PAGE_SIZE));
-  const currentPage = Math.min(
-    pageState.key === filterKey ? pageState.page : 1,
-    totalPages,
-  );
-  const pagedPolitikere = useMemo(() => {
-    const start = (currentPage - 1) * PAGE_SIZE;
-    return listedPolitikere.slice(start, start + PAGE_SIZE);
-  }, [listedPolitikere, currentPage]);
 
-  const changePage = useCallback(
-    (next: number) => {
-      setPageState({
-        key: filterKey,
-        page: Math.min(Math.max(1, next), totalPages),
-      });
-    },
-    [filterKey, totalPages],
-  );
-
-  useEffect(() => {
-    if (!hasMountedRef.current) {
-      hasMountedRef.current = true;
-      return;
-    }
-    const listEl = listRef.current;
-    if (!listEl) return;
-    const heading = listEl.querySelector('h2, h3, [role="heading"]') as HTMLElement | null;
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        const rect = listEl.getBoundingClientRect();
-        const targetY = rect.top + window.scrollY - 96;
-        window.scrollTo({ top: targetY, behavior: 'auto' });
-        heading?.focus?.({ preventScroll: true });
-      });
-    });
-  }, [currentPage]);
+  const {
+    listContainerRef,
+    visibleItems: visibleListedPolitikere,
+    loadMore,
+    pageSize,
+    totalCount: listedTotalCount,
+  } = useDashboardListPagination(listedPolitikere, { filterKey });
 
   if (missingLogos.length > 0) {
     return (
@@ -297,31 +261,23 @@ export default function PolitikereExplorer({ politikere }: PolitikereExplorerPro
             />
           ) : listedPolitikere.length > 0 ? (
             <>
-              <div ref={gridRef}>
+              <div ref={listContainerRef}>
                 <TeamProfileGrid>
-                  {pagedPolitikere.map((rep) => (
-                    <TeamProfileGridItem key={rep.id}>
+                  {visibleListedPolitikere.map((rep) => (
+                    <TeamProfileGridItem key={rep.id} data-dashboard-list-item>
                       <PolitikerCard rep={rep} />
                     </TeamProfileGridItem>
                   ))}
                 </TeamProfileGrid>
               </div>
-              {totalPages > 1 ? (
-                <div className="space-y-3">
-                  <p className="text-center text-sm text-muted-foreground">
-                    Viser {(currentPage - 1) * PAGE_SIZE + 1}–
-                    {Math.min(currentPage * PAGE_SIZE, listedPolitikere.length)} av{' '}
-                    {listedPolitikere.length}{' '}
-                    {listedPolitikere.length === 1 ? 'politiker' : 'politikere'}
-                  </p>
-                  <Pagination
-                    currentPage={currentPage}
-                    totalPages={totalPages}
-                    onPageChange={changePage}
-                    ariaLabel="Paginering for politikere"
-                  />
-                </div>
-              ) : null}
+              <VisFlereListFooter
+                visibleCount={visibleListedPolitikere.length}
+                totalCount={listedTotalCount}
+                pageSize={pageSize}
+                noun={listedTotalCount === 1 ? 'politiker' : 'politikere'}
+                loadMoreLabel="Vis flere"
+                onLoadMore={loadMore}
+              />
             </>
           ) : null}
         </div>
