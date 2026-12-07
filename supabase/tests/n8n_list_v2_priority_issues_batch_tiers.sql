@@ -42,7 +42,7 @@ BEGIN
 
   DELETE FROM public.document_chunks WHERE issue_id IN (v_issue_active, v_issue_other);
 
-  INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_status, embedding_v2_status)
+  INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status, embedding_v2_status)
   VALUES
     (v_issue_active, v_doc, 0, 'active chunk a', 'pending', 'pending'),
     (v_issue_active, v_doc, 1, 'active chunk b', 'pending', 'pending'),

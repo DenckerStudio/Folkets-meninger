@@ -61,11 +61,11 @@ BEGIN
 
   DELETE FROM public.document_chunks WHERE issue_id = v_issue;
 
-  INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_status, embedding_v2_status)
+  INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status, embedding_v2_status)
   VALUES (v_issue, v_doc, 0, 'lease chunk a', 'pending', 'pending')
   RETURNING id INTO v_id1;
 
-  INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_status, embedding_v2_status)
+  INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status, embedding_v2_status)
   VALUES (v_issue, v_doc, 1, 'lease chunk b', 'pending', 'pending')
   RETURNING id INTO v_id2;
 
@@ -178,7 +178,7 @@ BEGIN
       'embed-v2-order-t2b'
     );
 
-    INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_status, embedding_v2_status)
+    INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status, embedding_v2_status)
     VALUES
       ('embed-v2-fast-tier0', 'doc-fast', 0, 'fast lane', 'pending', 'pending'),
       ('embed-v2-order-t2a', 'doc-t2a', 0, 'tier2 hoved', 'pending', 'pending'),
@@ -280,7 +280,7 @@ BEGIN
 
     -- has_pending via «ghost» (ikke claimbar pga attempts); kun whitespace er discoverybare
     INSERT INTO public.document_chunks (
-      issue_id, document_id, chunk_index, content, embedding_status, embedding_v2_status, embedding_v2_attempts
+      issue_id, document_id, chunk_index, content, embedding_v2_status, embedding_v2_status, embedding_v2_attempts
     )
     VALUES
       ('embed-v2-pg-hi-ws', 'doc-hi', 0, 'ghost has_pending', 'pending', 'pending', 3),
@@ -336,7 +336,7 @@ BEGIN
       VALUES (v_pg_fixture_id, 'd', 'D', 'innstilling', 'ready', 'pending')
       ON CONFLICT DO NOTHING;
 
-      INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_status, embedding_v2_status)
+      INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status, embedding_v2_status)
       VALUES (v_pg_fixture_id, 'd', 0, '', 'pending', 'pending');
     END LOOP;
 
@@ -358,7 +358,7 @@ BEGIN
     VALUES ('embed-v2-pg-ws-good', 'dg', 'G', 'innstilling', 'ready', 'pending')
     ON CONFLICT DO NOTHING;
 
-    INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_status, embedding_v2_status)
+    INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status, embedding_v2_status)
     VALUES ('embed-v2-pg-ws-good', 'dg', 0, 'embed me', 'pending', 'pending');
 
     DELETE FROM public.document_chunks
@@ -389,11 +389,11 @@ BEGIN
     END IF;
 
     -- (d) Leased rad hoppes over; neste embeddbare returneres
-    INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_status, embedding_v2_status)
+    INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status, embedding_v2_status)
     VALUES ('embed-v2-pg-ws-good', 'dg', 0, 'first locked', 'pending', 'pending')
     RETURNING id INTO v_id1;
 
-    INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_status, embedding_v2_status)
+    INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status, embedding_v2_status)
     VALUES ('embed-v2-pg-ws-good', 'dg', 1, 'second free', 'pending', 'pending')
     RETURNING id INTO v_id2;
 

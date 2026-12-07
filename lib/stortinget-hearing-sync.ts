@@ -61,7 +61,7 @@ async function upsertHearingChunks(
     document_id: documentId,
     chunk_index: chunkIndex,
     content,
-    embedding_status: 'pending',
+    embedding_v2_status: 'pending',
     metadata: buildHearingChunkMetadata({
       hearingId,
       documentId,
@@ -77,7 +77,6 @@ async function upsertHearingChunks(
   const payload = rows.map((row) => ({
     chunk_index: row.chunk_index,
     content: row.content,
-    embedding_status: row.embedding_status,
     metadata: row.metadata,
   }));
 

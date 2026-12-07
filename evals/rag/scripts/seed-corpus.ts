@@ -14,7 +14,7 @@ import {
 } from '@/lib/stortinget-hearing-export';
 import { chunkDocumentTextBaseline } from '../lib/baseline-chunking';
 import { createPool, databaseForVariant, type EvalVariant } from '../lib/db';
-import { embedBgeM3, embedNomic } from '../lib/embed';
+import { embedBgeM3 } from '../lib/embed';
 
 type CorpusConfig = {
   sessionId: string;
@@ -172,21 +172,13 @@ async function main(): Promise<void> {
           contentHash: hash,
         });
 
-        if (variant === 'baseline') {
-          const embedding = await embedNomic(piece.content);
-          await pool.query(
-            `INSERT INTO document_chunks (issue_id, document_id, chunk_index, content, embedding, embedding_status, metadata)
-             VALUES ($1,$2,$3,$4,$5::vector,'ready',$6)`,
-            [id, doc.id, chunkIndex, piece.content, `[${embedding.join(',')}]`, JSON.stringify(metadata)],
-          );
-        } else {
+        
           const embeddingV2 = await embedBgeM3(piece.content);
           await pool.query(
-            `INSERT INTO document_chunks (issue_id, document_id, chunk_index, content, embedding_status, metadata, embedding_v2)
+            `INSERT INTO document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status, metadata, embedding_v2)
              VALUES ($1,$2,$3,$4,'ready',$5,$6::vector)`,
             [id, doc.id, chunkIndex, piece.content, JSON.stringify(metadata), `[${embeddingV2.join(',')}]`],
           );
-        }
       }
       console.log(`  sak ${id} doc ${doc.id} chunks=${capped.length}`);
       await new Promise((r) => setTimeout(r, 350));
@@ -268,7 +260,7 @@ async function main(): Promise<void> {
           const piece = chunks[i];
           const emb = await embedBgeM3(piece.content);
           await pool.query(
-            `INSERT INTO document_chunks (issue_id, hearing_id, hearing_document_id, document_id, chunk_index, content, embedding_status, metadata, embedding_v2)
+            `INSERT INTO document_chunks (issue_id, hearing_id, hearing_document_id, document_id, chunk_index, content, embedding_v2_status, metadata, embedding_v2)
              VALUES (NULL,$1,$2,$3,$4,$5,'ready',$6,$7::vector)`,
             [
               hearingId,
@@ -305,7 +297,7 @@ async function main(): Promise<void> {
         const piece = chunkDocument(markdown)[0];
         const emb = await embedBgeM3(piece.content);
         await pool.query(
-          `INSERT INTO document_chunks (issue_id, hearing_id, hearing_document_id, document_id, chunk_index, content, embedding_status, metadata, embedding_v2)
+          `INSERT INTO document_chunks (issue_id, hearing_id, hearing_document_id, document_id, chunk_index, content, embedding_v2_status, metadata, embedding_v2)
            VALUES (NULL,$1,$2,$3,0,$4,'ready',$5,$6::vector)`,
           [
             hearingId,
@@ -345,22 +337,14 @@ async function main(): Promise<void> {
         );
         for (let i = 0; i < capped.length; i += 1) {
           const content = typeof capped[i] === 'string' ? capped[i] : capped[i].content;
-          if (variant === 'baseline') {
-            const embedding = await embedNomic(content);
-            await pool.query(
-              `INSERT INTO document_chunks (issue_id, document_id, chunk_index, content, embedding, embedding_status, metadata)
-               VALUES ($1,$2,$3,$4,$5::vector,'ready','{}') ON CONFLICT DO NOTHING`,
-              [id, doc.id, i, content, `[${embedding.join(',')}]`],
-            );
-          } else {
+          
             const embeddingV2 = await embedBgeM3(content);
             await pool.query(
-              `INSERT INTO document_chunks (issue_id, document_id, chunk_index, content, embedding_status, metadata, embedding_v2)
+              `INSERT INTO document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status, metadata, embedding_v2)
                VALUES ($1,$2,$3,$4,'ready','{}',$5::vector) ON CONFLICT DO NOTHING`,
               [id, doc.id, i, content, `[${embeddingV2.join(',')}]`],
             );
           }
-        }
         console.log(`  prefix sak ${id} innvandring chunks=${capped.length}`);
       }
       break;
@@ -383,22 +367,14 @@ async function main(): Promise<void> {
     const chunks = variant === 'baseline' ? chunkDocumentTextBaseline(body) : chunkDocument(body).map((c) => c.content);
     for (let i = 0; i < Math.min(chunks.length, 4); i += 1) {
       const content = typeof chunks[i] === 'string' ? chunks[i] : chunks[i].content;
-      if (variant === 'baseline') {
-        const embedding = await embedNomic(content);
-        await pool.query(
-          `INSERT INTO document_chunks (issue_id, document_id, chunk_index, content, embedding, embedding_status, metadata)
-           VALUES ($1,'doc1',$2,$3,$4::vector,'ready','{}') ON CONFLICT DO NOTHING`,
-          [synthId, i, content, `[${embedding.join(',')}]`],
-        );
-      } else {
+      
         const embeddingV2 = await embedBgeM3(content);
         await pool.query(
-          `INSERT INTO document_chunks (issue_id, document_id, chunk_index, content, embedding_status, metadata, embedding_v2)
+          `INSERT INTO document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status, metadata, embedding_v2)
            VALUES ($1,'doc1',$2,$3,'ready','{}',$4::vector) ON CONFLICT DO NOTHING`,
           [synthId, i, content, `[${embeddingV2.join(',')}]`],
         );
       }
-    }
     console.log(`  synthetic prefix sak ${synthId}`);
     prefixRow = await pool.query<{ id: string }>(
       `SELECT id FROM stortinget_issues WHERE title ILIKE '%innvandring%' LIMIT 1`,

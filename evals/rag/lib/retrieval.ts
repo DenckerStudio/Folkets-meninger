@@ -107,9 +107,9 @@ async function baselineVector(
   query: string,
   limit: number,
 ): Promise<RetrievedRow[]> {
-  const emb = await embedNomic(query);
+  const emb = await embedBgeM3(query);
   const { rows } = await pool.query(
-    `SELECT id, document_id, chunk_index, content, similarity FROM match_issue_document_chunks($1,$2::vector,$3)`,
+    `SELECT id, document_id, chunk_index, content, similarity FROM match_issue_document_chunks_v2($1,$2::vector,$3)`,
     [issueId, `[${emb.join(',')}]`, limit],
   );
   return rows.map((row) => ({

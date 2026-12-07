@@ -19,7 +19,7 @@ BEGIN
   ON CONFLICT (id) DO UPDATE SET last_synced_at = now();
 
   INSERT INTO public.document_chunks (
-    issue_id, document_id, chunk_index, content, embedding_status, embedding_v2_status
+    issue_id, document_id, chunk_index, content, embedding_v2_status, embedding_v2_status
   )
   SELECT
     'explain-tier0',

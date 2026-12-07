@@ -8,16 +8,26 @@ import { documentContentHash } from '../document-chunking';
 const repoRoot = path.resolve(import.meta.dirname, '../..');
 
 function loadDoclingRpcSql(): string {
-  const migrationPath = path.join(
+  const validatorsPath = path.join(
     repoRoot,
     'supabase/migrations/20261022103000_docling_ingest_and_embedding_v2_rpcs.sql',
   );
-  const raw = readFileSync(migrationPath, 'utf8');
-  const start = raw.indexOf('CREATE OR REPLACE FUNCTION public._n8n_docling_validate_doc');
-  const end = raw.indexOf('-- embedding_v2 backfill');
-  assert.ok(start >= 0 && end > start, 'docling RPC section missing in migration');
-  return raw
-    .slice(start, end)
+  const validatorsRaw = readFileSync(validatorsPath, 'utf8');
+  const validatorsStart = validatorsRaw.indexOf('CREATE OR REPLACE FUNCTION public._n8n_docling_validate_doc');
+  const validatorsEnd = validatorsRaw.indexOf('CREATE OR REPLACE FUNCTION public.n8n_upsert_docling_document');
+  assert.ok(validatorsStart >= 0 && validatorsEnd > validatorsStart, 'docling validator section missing');
+
+  const dropV1Path = path.join(
+    repoRoot,
+    'supabase/migrations/20261207120000_drop_legacy_embedding_v1.sql',
+  );
+  const dropRaw = readFileSync(dropV1Path, 'utf8');
+  const upsertStart = dropRaw.indexOf('CREATE OR REPLACE FUNCTION public.n8n_upsert_docling_document');
+  const upsertEnd = dropRaw.indexOf('DROP FUNCTION IF EXISTS public.match_issue_document_chunks');
+  assert.ok(upsertStart >= 0 && upsertEnd > upsertStart, 'docling upsert missing in drop v1 migration');
+
+  return [validatorsRaw.slice(validatorsStart, validatorsEnd), dropRaw.slice(upsertStart, upsertEnd)]
+    .join('\n')
     .replace(/^REVOKE ALL ON FUNCTION[\s\S]*?;$/gm, '')
     .replace(/^GRANT EXECUTE ON FUNCTION[\s\S]*?;$/gm, '');
 }

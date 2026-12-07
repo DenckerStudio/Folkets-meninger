@@ -44,7 +44,7 @@ export const TRUST_COOLIFY_STACK: SubprocessorRow[] = [
     purpose:
       'En språkmodell på våre egne servere i Norge brukes til saksammendrag, utkast til systemavstemninger og søk i saksdokumenter.',
     hosting: 'Egne servere i Norge.',
-    codeRef: 'workflows/n8n/ai-summary-backfill.workflow.ts, document-embeddings.workflow.ts',
+    codeRef: 'workflows/n8n/ai-summary-backfill.workflow.ts, scripts/backfill-embedding-v2.ts',
   },
   {
     name: 'Kildesøk på nettet',

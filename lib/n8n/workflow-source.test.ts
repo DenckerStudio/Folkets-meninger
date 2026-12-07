@@ -18,7 +18,6 @@ assert.doesNotMatch(aiSummary, /n8n_get_issue_ai_summary_context/);
 
 const productionFlows = [
   'ai-summary-backfill.workflow.ts',
-  'document-embeddings.workflow.ts',
   'system-poll-draft.workflow.ts',
   'app-cron.workflow.ts',
   'hearing-innspill-package.workflow.ts',
@@ -44,20 +43,15 @@ assert.match(pipelineHealth, /genericAuthType: 'httpHeaderAuth'/);
 
 assert.match(aiSummary, /FOLKETS_AI_SUMMARY_WEBHOOK_HEADER_CRED/);
 assert.match(aiSummary, /authentication: 'headerAuth'/);
-assert.match(readWorkflow('n8n-supabase.shared.ts'), /FM AI Summary Webhook Token/);
+assert.match(readWorkflow('n8n-supabase.shared.ts'), /folkets-meninger\.no/);
 
-const docEmb = readWorkflow('document-embeddings.workflow.ts');
-assert.match(readWorkflow('document-embeddings.pins.ts'), /guard-has-issue-id/);
-assert.match(readWorkflow('document-embeddings.pins.ts'), /skip-global-drain-node/);
-assert.match(docEmb, /Has issue id\?/);
-assert.match(docEmb, /body\?\.stortinget_issue_id/);
-assert.match(docEmb, /\$json\.issueId/);
-assert.match(docEmb, /normalizeWebhook\.to\(/);
-assert.match(docEmb, /skipped_global_nomic_drain/);
-assert.match(docEmb, /scheduleTrigger/);
-assert.match(docEmb, /Every 60 minutes/);
-assert.match(docEmb, /disabled: true/);
-assert.doesNotMatch(docEmb, /Trigger AI summary/);
+const systemPoll = readWorkflow('system-poll-draft.workflow.ts');
+assert.match(systemPoll, /n8n_match_issue_document_chunks_v2/);
+assert.match(systemPoll, /FOLKETS_BGE_EMBED_URL/);
+assert.match(readWorkflow('n8n-supabase.shared.ts'), /\/api\/embed/);
+assert.match(readWorkflow('n8n-supabase.shared.ts'), /bge-m3/);
+assert.doesNotMatch(systemPoll, /n8n_match_issue_document_chunks[^_v2]/);
+assert.doesNotMatch(systemPoll, /nomic-embed-text/);
 
 const cron = readWorkflow('app-cron.workflow.ts');
 assert.match(cron, /\/api\/cron\/n8n-retry/);
@@ -81,8 +75,7 @@ assert.match(errorHandler, /\/api\/ops\/n8n-notify/);
 
 const inWorkflow = readWorkflow('in-workflow-error-notify.ts');
 assert.match(inWorkflow, /name: 'Error Trigger'/);
-assert.match(readWorkflow('n8n-supabase.shared.ts'), /folkets-meninger\.no/);
 assert.match(inWorkflow, /FOLKETS_APP_BASE/);
 assert.match(inWorkflow, /\/api\/cron\/n8n-retry/);
 
-console.log('n8n/workflow-source.test.ts: ok Error Trigger + n8n-retry + Reels draft RPC');
+console.log('n8n/workflow-source.test.ts: ok');

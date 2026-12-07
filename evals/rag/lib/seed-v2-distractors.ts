@@ -7,7 +7,7 @@ import { parseSakDocuments } from '@/lib/stortinget-documents';
 import { fetchPublikasjonHtml } from '@/lib/stortinget-publikasjon';
 import { chunkDocumentTextBaseline } from './baseline-chunking';
 import type { EvalVariant } from './db';
-import { embedBgeM3, embedNomic } from './embed';
+import { embedBgeM3 } from './embed';
 
 export type DistractorManifest = {
   generatedAt: string;
@@ -131,21 +131,12 @@ export async function seedDistractorIssues(args: {
         publishedAt: null,
         contentHash: hash,
       });
-      if (args.variant === 'baseline') {
-        const embedding = await embedNomic(piece.content);
-        await args.pool.query(
-          `INSERT INTO document_chunks (issue_id, document_id, chunk_index, content, embedding, embedding_status, metadata)
-           VALUES ($1,$2,$3,$4,$5::vector,'ready',$6)`,
-          [row.id, docId, chunkIndex, piece.content, `[${embedding.join(',')}]`, JSON.stringify(metadata)],
-        );
-      } else {
-        const embeddingV2 = await embedBgeM3(piece.content);
-        await args.pool.query(
-          `INSERT INTO document_chunks (issue_id, document_id, chunk_index, content, embedding_status, metadata, embedding_v2)
-           VALUES ($1,$2,$3,$4,'ready',$5,$6::vector)`,
-          [row.id, docId, chunkIndex, piece.content, JSON.stringify(metadata), `[${embeddingV2.join(',')}]`],
-        );
-      }
+      const embeddingV2 = await embedBgeM3(piece.content);
+      await args.pool.query(
+        `INSERT INTO document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status, metadata, embedding_v2)
+         VALUES ($1,$2,$3,$4,'ready',$5,$6::vector)`,
+        [row.id, docId, chunkIndex, piece.content, JSON.stringify(metadata), `[${embeddingV2.join(',')}]`],
+      );
       chunks += 1;
     }
     if (issues % 250 === 0) console.log(`[v2-seed] distractors ${issues}/${manifest.issueCount}`);

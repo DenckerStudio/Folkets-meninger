@@ -39,7 +39,7 @@
     "eval:rag:v2:baseline": "npx tsx evals/rag/run-v2-baseline-eval-only.ts",
     "eval:rag:run6": "npx tsx evals/rag/scripts/run-faithfulness-run6.ts",
     "typecheck:evals": "tsc -p tsconfig.evals.json",
-    "check:n8n-workflows": "npx tsx scripts/check-document-embeddings-workflow-json.mjs",
+    "check:n8n-workflows": "npx tsx lib/n8n/workflow-source.test.ts",
     "test:unit": "npm run check:n8n-workflows && node scripts/run-unit-tests.mjs"
   },
   "dependencies": {

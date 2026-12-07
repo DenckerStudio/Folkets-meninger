@@ -1,10 +1,6 @@
 import { buildN8nWebhookHeaders } from '@/lib/n8n/n8n-webhook-headers';
 
-export type N8nWebhookKind =
-  | 'ai-summary'
-  | 'document-embeddings'
-  | 'system-poll-draft'
-  | 'hearing-innspill';
+export type N8nWebhookKind = 'ai-summary' | 'system-poll-draft' | 'hearing-innspill';
 
 export type TriggerN8nWebhookOptions = {
   kind: N8nWebhookKind;

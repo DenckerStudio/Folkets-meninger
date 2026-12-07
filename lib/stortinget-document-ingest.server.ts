@@ -75,7 +75,7 @@ async function upsertDocumentChunks(args: {
 
   const { data: existingChunks } = await args.service
     .from('document_chunks')
-    .select('chunk_index, content, embedding_status, embedding_v2_status, metadata')
+    .select('chunk_index, content, embedding_v2_status, metadata')
     .eq('issue_id', args.issueId)
     .eq('document_id', args.document.id);
 
@@ -84,7 +84,7 @@ async function upsertDocumentChunks(args: {
       row.chunk_index as number,
       {
         content: row.content as string,
-        embeddingStatus: row.embedding_status as string,
+        embeddingV2Status: row.embedding_v2_status as string,
         metadata: row.metadata as Record<string, unknown> | null,
       },
     ]),
@@ -102,7 +102,7 @@ async function upsertDocumentChunks(args: {
       return (
         existing.content === chunk.content &&
         metaHash === args.contentHash &&
-        existing.embeddingStatus === 'ready'
+        existing.embeddingV2Status === 'ready'
       );
     });
 
@@ -134,21 +134,19 @@ async function upsertDocumentChunks(args: {
       const sameMeta =
         sameHash && JSON.stringify(existing?.metadata ?? {}) === JSON.stringify(metadata);
 
-      if (sameContent && sameMeta && existing?.embeddingStatus === 'ready') return null;
+      if (sameContent && sameMeta && existing?.embeddingV2Status === 'ready') return null;
 
       created += 1;
-      const preserveEmbedding = sameContent && existing?.embeddingStatus === 'ready';
+      const preserveEmbedding = sameContent && existing?.embeddingV2Status === 'ready';
       const row = {
         issue_id: args.issueId,
         document_id: args.document.id,
         chunk_index: chunkIndex,
         content: chunk.content,
-        embedding_status: preserveEmbedding ? 'ready' : 'pending',
         metadata,
         ...(preserveEmbedding
           ? {}
           : {
-              embedding: null,
               embedding_v2: null,
               embedding_v2_status: 'pending' as const,
               embedding_v2_attempts: 0,
@@ -159,7 +157,9 @@ async function upsertDocumentChunks(args: {
     })
     .filter((row): row is NonNullable<typeof row> => row !== null);
 
-  const needsEmbedding = rows.some((row) => row.embedding_status === 'pending');
+  const needsEmbedding = rows.some(
+    (row) => 'embedding_v2_status' in row && row.embedding_v2_status === 'pending',
+  );
 
   if (rows.length > 0) {
     const { error } = await args.service.from('document_chunks').upsert(rows, {
@@ -233,11 +233,9 @@ async function upsertVoteringRagChunks(
         document_id: documentId,
         chunk_index: chunkIndex,
         content: chunk.content,
-        embedding_status: 'pending' as const,
         embedding_v2_status: 'pending' as const,
         embedding_v2_attempts: 0,
         metadata,
-        embedding: null,
         embedding_v2: null,
         embedding_v2_model: null,
       };

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const migration = readFileSync(
-  join(process.cwd(), 'supabase/migrations/20261027120000_system_poll_usable_embedding_gates.sql'),
+  join(process.cwd(), 'supabase/migrations/20261207120000_drop_legacy_embedding_v1.sql'),
   'utf-8',
 );
 

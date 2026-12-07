@@ -13,7 +13,12 @@ import {
   ifElse,
   expr,
 } from '@n8n/workflow-sdk';
-import { FOLKETS_SUPABASE_CRED, FOLKETS_SUPABASE_REST } from './n8n-supabase.shared';
+import {
+  FOLKETS_BGE_EMBED_MODEL,
+  FOLKETS_BGE_EMBED_URL,
+  FOLKETS_SUPABASE_CRED,
+  FOLKETS_SUPABASE_REST,
+} from './n8n-supabase.shared';
 import {
   BUILD_RAG_QUERY_JS,
   MAP_EMBEDDING_FOR_RAG_JS,
@@ -182,23 +187,23 @@ const embedRagQuery = node({
   type: 'n8n-nodes-base.httpRequest',
   version: 4.2,
   config: {
-    name: 'Ollama embeddings',
+    name: 'BGE-M3 query embed',
     onError: 'continueRegularOutput',
     retryOnFail: true,
     maxTries: 3,
     waitBetweenTries: 3000,
     parameters: {
       method: 'POST',
-      url: 'http://192.168.50.154:11434/api/embeddings',
+      url: FOLKETS_BGE_EMBED_URL,
       sendBody: true,
       specifyBody: 'json',
       jsonBody: expr(
-        '{"model":"nomic-embed-text:v1.5","prompt":{{ JSON.stringify($json.ragQuery) }}}',
+        `{"model":"${FOLKETS_BGE_EMBED_MODEL}","input":{{ JSON.stringify($json.ragQuery) }}}`,
       ),
       options: { timeout: 120000 },
     },
   },
-  output: [{ embedding: [0.1, 0.2, 0.3] }],
+  output: [{ embeddings: [[0.1, 0.2, 0.3]] }],
 });
 
 const mapEmbeddingForRag = node({
@@ -230,7 +235,7 @@ const retrieveRagChunks = node({
       authentication: 'predefinedCredentialType',
       nodeCredentialType: 'supabaseApi',
       method: 'POST',
-      url: `${FOLKETS_SUPABASE_REST}/rpc/n8n_match_issue_document_chunks`,
+      url: `${FOLKETS_SUPABASE_REST}/rpc/n8n_match_issue_document_chunks_v2`,
       sendBody: true,
       specifyBody: 'json',
       jsonBody: expr(

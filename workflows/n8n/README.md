@@ -34,7 +34,7 @@ Aktive flyter har **per-node retry** (`retryOnFail` / `maxTries`) og `onError` s
 | Flyt | Ved node-feil | App-backup |
 |------|----------------|------------|
 | AI-sammendrag | Agent `continueErrorOutput` — rad skrives ikke. In-workflow Error Trigger → `/api/ops/n8n-notify` | `ai_summary_requested_at` + `GET /api/cron/n8n-retry` / sak-side poller webhook |
-| Dokument embeddings | Chunk blir stående `embedding_status=pending`. In-workflow Error Trigger → `/api/ops/n8n-notify` | Samme cron re-trigges `N8N_DOCUMENT_EMBEDDINGS_WEBHOOK_URL` |
+| v2 embedding-kø | Chunk mangler `embedding_v2` (`embedding_v2_status=pending`). Backfill/watchdog på Coolify | `triggerEmbeddingV2Queue` fra ingest + `scripts/backfill-embedding-v2.ts` / `save_embeddings_v2` |
 | App cron | HTTP mot `/api/cron/*` retried én gang. In-workflow Error Trigger → `/api/ops/n8n-notify` | Endepunktene er selvstendige (`x-cron-secret`) og kan kalles uten n8n |
 | Motforslag innspill | In-workflow Error Trigger → `/api/ops/n8n-notify` | Appen logger webhook-feil; rapporten kan postes på nytt |
 
@@ -97,7 +97,7 @@ N8N_AI_SUMMARY_WEBHOOK_TOKEN=
 
 `lib/trigger-ai-summary-webhook.ts` kalles når sak synkes uten sammendrag, og fra `GET /api/sak/[id]/ai-summary` mens rad mangler. Cron `n8n-retry` bruker samme path via `lib/n8n/retry-pending.ts`.
 
-**n8n (interne HTTP-noder):** `pipeline-health` («Catch-up AI summaries») bruker Header Auth-credential «FM AI Summary Webhook Token» (`X-FM-Webhook-Token`) mot `folkets-ai-summary` — ikke `$env` i Code-noder. `document-embeddings` har **ingen** POST til `folkets-ai-summary` i repo-kilden (schedule disabled; global nomic drain stoppet — v2 backfill eier køen).
+**n8n (interne HTTP-noder):** `pipeline-health` («Catch-up AI summaries») bruker Header Auth-credential «FM AI Summary Webhook Token» (`X-FM-Webhook-Token`) mot `folkets-ai-summary` — ikke `$env` i Code-noder. Legacy nomic `document-embeddings` er arkivert under `archive/legacy-document-embeddings/`; v2 backfill eier køen.
 
 **Mottaker-webhook i `ai-summary-backfill.workflow.ts`:** Noden `Webhook new issue` (`folkets-ai-summary`) bruker `headerAuth` og credential **«FM AI Summary Webhook Token»** (samme som `pipeline-health`). **`N8N_AI_SUMMARY_WEBHOOK_TOKEN` må være satt på fm-web og deployet før workflowen publiseres eller aktiveres** — ellers får kallere 401.
 
@@ -111,8 +111,6 @@ N8N_AI_SUMMARY_WEBHOOK_TOKEN=
 4. Verifiser én trigger fra fm-web (sak uten sammendrag / `GET /api/sak/[id]/ai-summary`) og én fra cron (`GET /api/cron/n8n-retry`).
 
 **Rollback:** Deaktiver workflowene eller slå av Header Auth på webhook-noden i live n8n. fm-web uten token eller med feil token gir 401 mot en beskyttet webhook.
-
-Regenerer deploy-JSON fra TypeScript: `npx tsx scripts/export-document-embeddings-workflow-json.mjs`.
 
 ## Triggere
 
@@ -239,23 +237,10 @@ App-side kilde:
   cache-refresh.
 - `lib/stortinget-document-ingest.ts` parser saksdokumenter, henter visbar HTML
   fra Stortinget, lagrer kort `text_excerpt`, oppretter `document_chunks` med
-  `embedding_status='pending'`, og sletter `content_full_text`/`content_html`.
-- `lib/trigger-document-embeddings-webhook.ts` sender fire-and-forget webhook når
-  nye chunks er opprettet.
-- n8n (`document-embeddings.workflow.ts`) embedder pending chunks, setter
-  `chunks_status=ready`, og rydder leftover dokumenttekst.
-
-| Nøkkel | Verdi |
-|--------|--------|
-| `N8N_DOCUMENT_EMBEDDINGS_WEBHOOK_URL` | f.eks. `https://n8n.heyklever.app/webhook/folkets-document-embeddings` |
-
-Webhook (valgfri sak-id):
-
-```bash
-curl -X POST "$N8N_DOCUMENT_EMBEDDINGS_WEBHOOK_URL" \
-  -H "Content-Type: application/json" \
-  -d '{"stortinget_issue_id":"200329"}'
-```
+  `embedding_v2_status='pending'`, og sletter `content_full_text`/`content_html`.
+- `lib/trigger-embedding-v2-queue.ts` nudger v2-køen når nye chunks opprettes.
+- Coolify one-off `scripts/backfill-embedding-v2.ts` fyller `embedding_v2` (bge-m3)
+  via `n8n_claim_chunks_missing_v2` / `save_embeddings_v2`.
 
 Supabase-migrasjoner: `20260617120000_sak_documents_rag.sql`,
 `20260807112603_document_chunks_storage_efficiency.sql`,
@@ -267,7 +252,7 @@ Backfill / deploy:
 
 ```bash
 npx tsx scripts/backfill-sak-documents.ts 10
-node scripts/deploy-document-embeddings-n8n.mjs
+npx tsx scripts/backfill-embedding-v2.ts
 ```
 
 Feilsøking:
@@ -275,7 +260,7 @@ Feilsøking:
 | Symptom | Sjekk |
 |---------|-------|
 | Ingen dokumenter | Saken mangler visbare dokumentreferanser, eller `parseSakDocuments` fant ingen |
-| Chunks blir stående `pending` | `N8N_DOCUMENT_EMBEDDINGS_WEBHOOK_URL`, n8n workflow-status, og Ollama embedding-modell |
+| Chunks blir stående uten v2 | `n8n_embedding_backlog_health`, backfill-skriptet, og bge-m3 embed-endepunkter |
 | AI-sammendrag mangler dokumentkontekst | Kjør dokumentbackfill først, deretter AI summary backfill/webhook |
 | `exceed_db_size_quota` / 402 | Kjør `scripts/reclaim-document-storage.sql` som DB-eier, deretter `VACUUM FULL` |
 

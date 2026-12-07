@@ -8,7 +8,6 @@ DECLARE
   v_id2 uuid;
   v_vec text;
   v_health jsonb;
-  v_save jsonb;
 BEGIN
   IF to_regprocedure('public.n8n_list_chunks_missing_v2_for_issue(text,int)') IS NULL THEN
     RAISE NOTICE 'embedding_v2_queue_rpcs.sql: hopper over (migrasjon 26110100 ikke kjørt)';
@@ -23,12 +22,12 @@ BEGIN
   VALUES (v_issue, v_doc, 'Innstilling', 'innstilling', 'ready', 'pending')
   ON CONFLICT DO NOTHING;
 
-  INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_status, embedding_v2_status)
-  VALUES (v_issue, v_doc, 1, 'chunk en', 'pending', 'pending')
+  INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status)
+  VALUES (v_issue, v_doc, 1, 'chunk en', 'pending')
   RETURNING id INTO v_id1;
 
-  INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_status, embedding_v2_status)
-  VALUES (v_issue, v_doc, 0, 'chunk null', 'pending', 'pending')
+  INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status)
+  VALUES (v_issue, v_doc, 0, 'chunk null', 'pending')
   RETURNING id INTO v_id2;
 
   IF (
@@ -36,11 +35,6 @@ BEGIN
     FROM public.n8n_list_chunks_missing_v2_for_issue(v_issue, 10) row
   ) IS DISTINCT FROM ARRAY[0, 1] THEN
     RAISE EXCEPTION 'forventet chunk_index 0,1 rekkefølge';
-  END IF;
-
-  v_save := public.n8n_save_document_embedding(v_id1, NULL);
-  IF coalesce(v_save->>'error', '') <> 'null_embedding' THEN
-    RAISE EXCEPTION 'null embedding skal avvises: %', v_save;
   END IF;
 
   v_health := public.n8n_embedding_backlog_health();

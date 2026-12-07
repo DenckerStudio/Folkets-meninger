@@ -3,13 +3,13 @@ DO $$
 DECLARE
   allow_anon text[] := ARRAY[
     'get_public_user_displays', 'get_issue_vote_totals', 'get_poll_totals',
-    'get_poll_totals_by_fylke', 'match_issue_document_chunks', 'match_issue_document_chunks_v2',
+    'get_poll_totals_by_fylke', 'match_issue_document_chunks_v2',
     'get_prompt_results',
     'is_admin'
   ];
   allow_auth text[] := ARRAY[
     'get_public_user_displays', 'get_issue_vote_totals', 'get_poll_totals',
-    'get_poll_totals_by_fylke', 'match_issue_document_chunks', 'match_issue_document_chunks_v2',
+    'get_poll_totals_by_fylke', 'match_issue_document_chunks_v2',
     'get_prompt_results',
     'is_admin'
   ];
@@ -25,7 +25,7 @@ DECLARE
     'create_app_changelog_entry', 'delete_app_changelog_entry',
     'create_app_roadmap_item', 'update_app_roadmap_item', 'delete_app_roadmap_item',
     'set_app_roadmap_item_status', 'set_app_suggestion_status', 'set_app_suggestion_voting',
-    'n8n_upsert_issue_ai_summary', 'n8n_save_document_embedding',
+    'n8n_upsert_issue_ai_summary',
     'apply_verified_fylke_claim',
     'get_user_stance_on_issue', 'get_user_stance_history', 'get_user_stance_count',
     'get_user_stance_signals', 'user_has_political_consent', 'assert_rpc_caller_is_user',

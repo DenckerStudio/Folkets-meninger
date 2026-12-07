@@ -19,7 +19,7 @@ import { fetchCentralQueryEmbedding } from '@/lib/chat/query-embed';
  * reads the embedding column (egress).
  */
 
-/** Dimensions of legacy `document_chunks.embedding` (nomic). Retained for BYOK helpers only. */
+/** Dimensions for optional BYOK nomic query vectors (not stored on document_chunks). */
 export const VECTOR_DIMENSIONS = 768;
 
 /** Dimensions of `document_chunks.embedding_v2` (bge-m3, P6). */
