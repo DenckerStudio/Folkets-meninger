@@ -7,6 +7,7 @@ function item(partial: Partial<RoadmapItem> & Pick<RoadmapItem, 'id' | 'sortOrde
     title: partial.title ?? partial.id,
     body: partial.body ?? 'Beskrivelse som er lang nok.',
     status: partial.status ?? 'planned',
+    slug: partial.slug ?? partial.id,
     createdAt: partial.createdAt ?? '2026-01-01T00:00:00.000Z',
     ...partial,
   };

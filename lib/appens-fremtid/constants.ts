@@ -58,6 +58,11 @@ export type ChangelogEntry = {
   createdAt: string;
   publishedAt: string | null;
   publicationStatus: ChangelogPublicationStatus;
+  sourcePr: number | null;
+  ingestSource: 'pr_field' | 'ai' | null;
+  reviewNote: string | null;
+  prUrl: string | null;
+  adminEditedAt: string | null;
 };
 
 export type RoadmapItem = {
@@ -65,6 +70,7 @@ export type RoadmapItem = {
   title: string;
   body: string;
   status: RoadmapStatus;
+  slug: string;
   sortOrder: number;
   createdAt: string;
 };

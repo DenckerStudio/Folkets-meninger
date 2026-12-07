@@ -13,6 +13,11 @@ const published: ChangelogEntry = {
   createdAt: '2026-01-01T00:00:00.000Z',
   publishedAt: '2026-01-02T00:00:00.000Z',
   publicationStatus: 'published',
+  sourcePr: null,
+  ingestSource: null,
+  reviewNote: null,
+  prUrl: null,
+  adminEditedAt: null,
 };
 
 const draft: ChangelogEntry = {

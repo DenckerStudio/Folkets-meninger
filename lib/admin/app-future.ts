@@ -2,7 +2,7 @@ import { getAnonSupabase, getServiceSupabase } from '@/lib/supabase';
 import { mapChangelogRow, mapRoadmapRow } from '@/lib/appens-fremtid/map';
 import type { ChangelogEntry, RoadmapItem, RoadmapStatus } from '@/lib/appens-fremtid/constants';
 
-const ROADMAP_COLUMNS = 'id, title, body, status, sort_order, created_at';
+const ROADMAP_COLUMNS = 'id, title, body, status, slug, sort_order, created_at';
 
 function mapChangelog(data: unknown): ChangelogEntry[] {
   if (!Array.isArray(data)) return [];

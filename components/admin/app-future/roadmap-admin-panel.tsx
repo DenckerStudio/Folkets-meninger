@@ -361,6 +361,7 @@ export function RoadmapAdminPanel({
                     </Badge>
                     <span className="text-sm font-semibold text-foreground">{item.title}</span>
                   </div>
+                  <p className="mt-1 font-mono text-xs text-muted-foreground">Slug: {item.slug}</p>
                   <div className="mt-1 line-clamp-2">
                     <MarkdownLite source={item.body} className="text-muted-foreground" />
                   </div>
