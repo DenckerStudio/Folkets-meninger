@@ -12,7 +12,7 @@ import {
   shouldShowPollDistributionAwaitingNote,
 } from '@/lib/polls/poll-distribution-reveal';
 import { pollBallotRunningTextPhraseSentenceStart } from '@/lib/polls/ballot-buttons';
-import { pollChoiceLabel } from '@/lib/polls/labels';
+import { POLL_BALLOT_CHOICES, pollChoiceLabel } from '@/lib/polls/labels';
 import type { PollChoice, PollTotals } from '@/lib/polls/types';
 import {
   PollBallotDistributionBar,
@@ -33,6 +33,8 @@ type PollBallotProps = {
   compact?: boolean;
   /** La gjester trykke på valg og sendes til innlogging med valget lagret. */
   guestVoteIntent?: boolean;
+  /** Fast rekkefølge Nei → Blank → Ja; default {@link POLL_BALLOT_CHOICES}. */
+  ballotChoices?: readonly PollChoice[];
 };
 
 export function PollBallot({
@@ -43,6 +45,7 @@ export function PollBallot({
   loginNext,
   compact = false,
   guestVoteIntent = false,
+  ballotChoices = POLL_BALLOT_CHOICES,
 }: PollBallotProps) {
   const { user } = useAuth();
   const router = useRouter();
@@ -101,6 +104,7 @@ export function PollBallot({
           totals={viewerTotals}
           votingOpen={votingOpen}
           userVote={userVote}
+          choices={ballotChoices}
           busy={busy}
           disabled={!user && !guestVoteIntent}
           onVote={(choice) => void vote(choice)}
