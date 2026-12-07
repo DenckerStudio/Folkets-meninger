@@ -68,7 +68,8 @@ const barSrc = readFileSync(
   'utf8',
 );
 
-assert.match(barSrc, /POLL_BALLOT_BUTTON_ORDER\.map/, 'stemmelinje itererer fast konstant');
+assert.match(barSrc, /POLL_BALLOT_CHOICES\.map/, 'stemmelinje itererer fast konstant');
+assert.match(heroBallotSrc, /HERO_OPEN_POLL_BALLOT_CHOICE_ORDER/, 'hero knytter til POLL_BALLOT_CHOICES');
 assert.match(pollBallotSrc, /PollBallotDistributionBar/, 'PollBallot delegerer til stemmelinjen');
 assert.match(heroBallotSrc, /PollBallot[\s\S]*compact/, 'hero bruker kompakt PollBallot');
 

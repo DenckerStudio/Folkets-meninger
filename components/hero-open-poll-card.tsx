@@ -38,21 +38,26 @@ export function HeroOpenPollCard({ snapshot, heroPoll }: HeroOpenPollCardProps) 
   const metaDeadline = heroPoll.deadlineLabel ?? snapshot.nearestDeadlineLabel;
   const meta = formatHeroPollMeta(snapshot, metaDeadline);
 
+  const titleId = `hero-open-poll-${heroPoll.pollId}-title`;
+
   return (
     <div
       className="mx-auto mt-8 w-full max-w-xl rounded-2xl border border-[#ba0c2f]/25 bg-white/90 px-4 py-5 text-left text-sm text-[#001433] shadow-sm backdrop-blur-md sm:px-5"
       role="region"
-      aria-label="Åpen avstemning"
+      aria-labelledby={titleId}
     >
       <p className="text-center text-xs font-medium text-[#001433]/75 sm:text-sm">{meta}</p>
-      <h2 className="mt-3 text-balance text-center text-lg font-semibold leading-snug text-[#00205b] sm:text-xl">
+      <h2
+        id={titleId}
+        className="mt-3 text-balance text-center text-lg font-semibold leading-snug text-[#00205b] sm:text-xl"
+      >
         {title}
       </h2>
       <div className="mt-4">
         <NonRepresentativeNotice className="mb-2 text-center text-xs text-[#001433]/70" />
         {heroPoll.totalsLoadError ? (
           <p className="mb-2 text-center text-xs text-[#001433]/70" role="status">
-            Stemmetall er ikke tilgjengelig akkurat nå. Du kan fortsatt stemme.
+            Stemmetall er ikke tilgjengelig akkurat nå. Du kan fortsatt avgi stemme.
           </p>
         ) : null}
         <HeroOpenPollBallot poll={heroPoll} />

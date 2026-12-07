@@ -6,8 +6,12 @@ import { useAuth } from '@/hooks/use-auth';
 import type { LandingHeroOpenPoll } from '@/lib/landing/home-data';
 import { redactPollTotalsForViewer } from '@/lib/polls/poll-distribution-reveal';
 import { readStashedPollChoice, stashPollChoice } from '@/lib/polls/poll-choice-stash';
+import { POLL_BALLOT_CHOICES } from '@/lib/polls/labels';
 import type { PollChoice, PollTotals } from '@/lib/polls/types';
 import { routes } from '@/lib/routes';
+
+/** Hero bruker samme ballot som dashboard: Nei → Blank → Ja (`POLL_BALLOT_CHOICES`). */
+export const HERO_OPEN_POLL_BALLOT_CHOICE_ORDER = POLL_BALLOT_CHOICES;
 
 type HeroOpenPollBallotProps = {
   poll: LandingHeroOpenPoll;
