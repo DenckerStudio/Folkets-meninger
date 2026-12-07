@@ -16,11 +16,21 @@ import {
 import { CivicBubble, CivicHeart } from '@/components/icons/civic';
 import { routes } from '@/lib/routes';
 
+/** Ekstern Vikunja-instans for admin-oppgaver. */
+export const ADMIN_OPPGAVER_VIKUNJA_URL = 'https://oppgaver.heyklever.app';
+
+/** Tilgjengelighets-etikett for lenker som åpner Vikunja i ny fane. */
+export const ADMIN_OPPGAVER_VIKUNJA_ARIA_LABEL = 'Oppgaver i Vikunja (åpnes i ny fane)';
+
 export type AdminNavItem = {
   id: string;
   title: string;
   description: string;
   href?: string;
+  /** Når satt: åpnes i ny fane med `rel="noopener noreferrer"`. */
+  external?: boolean;
+  /** Når `external`: tilgjengelig aria-label (inkl. hint om ny fane). */
+  externalAriaLabel?: string;
   icon: ComponentType<{ className?: string }>;
   status: 'active' | 'coming';
 };
@@ -93,8 +103,10 @@ export const adminNavItems: AdminNavItem[] = [
   {
     id: 'oppgaver',
     title: 'Oppgaver',
-    description: 'Kanban for godkjenning av dev-forslag',
-    href: routes.adminOppgaver,
+    description: 'Åpnes i Vikunja',
+    href: ADMIN_OPPGAVER_VIKUNJA_URL,
+    external: true,
+    externalAriaLabel: ADMIN_OPPGAVER_VIKUNJA_ARIA_LABEL,
     icon: Columns3,
     status: 'active',
   },

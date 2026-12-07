@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Shield } from 'lucide-react';
+import { ExternalLink, Shield } from 'lucide-react';
 import {
   adminHubNavItem,
   adminNavIsActive,
@@ -14,6 +14,19 @@ import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
 const adminSectionNav = [adminHubNavItem, ...adminNavItems.filter((item) => item.status === 'active')];
+
+function adminExternalAriaLabel(item: AdminNavItem): string {
+  return item.externalAriaLabel ?? `${item.title} (åpnes i ny fane)`;
+}
+
+function adminNavLinkClass(active: boolean): string {
+  return cn(
+    'inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+    active
+      ? 'bg-brand/10 text-brand'
+      : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+  );
+}
 
 type AdminShellProps = {
   children: React.ReactNode;
@@ -40,18 +53,29 @@ export function AdminShell({ children }: AdminShellProps) {
       >
         {adminSectionNav.map((item) => {
           if (!item.href) return null;
-          const active = adminNavIsActive(pathname, item.href);
+          const active = !item.external && adminNavIsActive(pathname, item.href);
           const Icon = item.icon;
+          if (item.external) {
+            return (
+              <a
+                key={item.id}
+                href={item.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={adminExternalAriaLabel(item)}
+                className={adminNavLinkClass(false)}
+              >
+                <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                {item.title}
+                <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden="true" />
+              </a>
+            );
+          }
           return (
             <Link
               key={item.id}
               href={item.href}
-              className={cn(
-                'inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                active
-                  ? 'bg-brand/10 text-brand'
-                  : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-              )}
+              className={adminNavLinkClass(active)}
               aria-current={active ? 'page' : undefined}
             >
               <Icon className="h-4 w-4 shrink-0" aria-hidden />
@@ -99,7 +123,14 @@ export function AdminHubCard({ item }: AdminHubCardProps) {
         ) : null}
       </div>
       {!isComing && item.href ? (
-        <span className="mt-4 text-sm font-medium text-brand">Åpne →</span>
+        item.external ? (
+          <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-brand">
+            Åpne
+            <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          </span>
+        ) : (
+          <span className="mt-4 text-sm font-medium text-brand">Åpne →</span>
+        )
       ) : (
         <p className="mt-4 text-xs text-muted-foreground">Planlagt admin-verktøy.</p>
       )}
@@ -107,6 +138,19 @@ export function AdminHubCard({ item }: AdminHubCardProps) {
   );
 
   if (!isComing && item.href) {
+    if (item.external) {
+      return (
+        <a
+          href={item.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={adminExternalAriaLabel(item)}
+          className={cardClassName}
+        >
+          {inner}
+        </a>
+      );
+    }
     return (
       <Link href={item.href} className={cardClassName}>
         {inner}

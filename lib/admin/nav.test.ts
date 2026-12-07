@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
-import { adminNavIsActive, adminNavItems } from '@/lib/admin/nav';
+import {
+  ADMIN_OPPGAVER_VIKUNJA_ARIA_LABEL,
+  ADMIN_OPPGAVER_VIKUNJA_URL,
+  adminNavIsActive,
+  adminNavItems,
+} from '@/lib/admin/nav';
 import { routes } from '@/lib/routes';
 
 const forslag = adminNavItems.find((item) => item.id === 'appens-fremtid');
@@ -37,7 +42,10 @@ assert.equal(vurder.href, routes.adminVurder);
 
 const oppgaver = adminNavItems.find((item) => item.id === 'oppgaver');
 assert.ok(oppgaver);
-assert.equal(oppgaver.href, routes.adminOppgaver);
+assert.equal(oppgaver.href, ADMIN_OPPGAVER_VIKUNJA_URL);
+assert.equal(oppgaver.external, true);
+assert.equal(oppgaver.externalAriaLabel, ADMIN_OPPGAVER_VIKUNJA_ARIA_LABEL);
+assert.equal(oppgaver.description, 'Åpnes i Vikunja');
 assert.equal(adminNavItems.some((item) => item.id === 'blog'), false);
 assert.equal(adminNavItems.some((item) => item.id === 'blogg'), false);
 
