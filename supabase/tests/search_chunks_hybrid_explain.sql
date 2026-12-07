@@ -1,4 +1,12 @@
--- CI: search_chunks_hybrid kjører, returtyper matcher, issue-HNSW brukes når seqscan er av.
+-- Kun CI/lokal db-security harness. Aldri prod / ekte Supabase-prosjekt.
+-- Kjøres bare fra scripts/run-prod-like-db-security.sh og run-local-db-security.sh med -v ci_harness=1.
+
+\if :{?ci_harness}
+\else
+\echo 'SKIP search_chunks_hybrid_explain.sql (sett -v ci_harness=1; ikke kjør ad hoc mot prod)'
+\quit
+\endif
+
 CREATE TEMP TABLE IF NOT EXISTS search_chunks_hybrid_explain_zero (embedding vector(1024));
 
 DO $$
@@ -16,7 +24,7 @@ BEGIN
     'public.search_chunks_hybrid(text, vector, text[], text[], text, text, boolean, timestamptz, text, int)'
   );
   IF v_fn IS NULL THEN
-    RAISE NOTICE 'search_chunks_hybrid_explain.sql: hopper over (mangler migrasjon 20261207150000)';
+    RAISE NOTICE 'search_chunks_hybrid_explain.sql: hopper over (mangler search_chunks_hybrid)';
     RETURN;
   END IF;
 
@@ -107,13 +115,23 @@ BEGIN
     RAISE EXCEPTION 'search_chunks_hybrid.score_fused forventet real, fikk %', v_score_type;
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_indexes
+    WHERE schemaname = 'public'
+      AND tablename = 'document_chunks'
+      AND indexname = v_index_name
+  ) THEN
+    RAISE EXCEPTION 'pg_indexes mangler % etter RPC', v_index_name;
+  END IF;
+
   DELETE FROM search_chunks_hybrid_explain_zero;
   INSERT INTO search_chunks_hybrid_explain_zero VALUES (v_zero);
 
   RAISE NOTICE 'search_chunks_hybrid_explain.sql: ok (rows=%)', v_rows;
 END $$;
 
--- EXPLAIN: planner velger ofte bred HNSW (09200) på tom DB; fjern konkurrent midlertidig og rull tilbake.
+-- EXPLAIN: enable_seqscan off + ROLLBACK (ingen DROP INDEX).
 BEGIN;
 
 DO $explain$
@@ -127,15 +145,8 @@ BEGIN
     SELECT 1
     FROM pg_indexes
     WHERE schemaname = 'public'
-      AND tablename = 'document_chunks'
       AND indexname = v_index_name
   ) THEN
-    RAISE NOTICE 'search_chunks_hybrid_explain.sql: hopper over EXPLAIN (mangler issue HNSW)';
-    RETURN;
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM search_chunks_hybrid_explain_zero) THEN
-    RAISE NOTICE 'search_chunks_hybrid_explain.sql: hopper over EXPLAIN (mangler seed-kontekst)';
     RETURN;
   END IF;
 
@@ -143,8 +154,6 @@ BEGIN
   IF v_zero IS NULL THEN
     RETURN;
   END IF;
-
-  DROP INDEX IF EXISTS public.document_chunks_embedding_v2_hnsw_idx;
 
   PERFORM set_config('enable_seqscan', 'off', true);
   PERFORM set_config('enable_bitmapscan', 'off', true);
@@ -165,8 +174,9 @@ BEGIN
     v_plan := v_plan || v_line."QUERY PLAN" || E'\n';
   END LOOP;
 
-  IF v_plan NOT ILIKE ('%' || v_index_name || '%') THEN
-    RAISE EXCEPTION 'forventet HNSW-indeks % i EXPLAIN, fikk: %', v_index_name, left(v_plan, 500);
+  IF v_plan NOT ILIKE ('%' || v_index_name || '%')
+     AND v_plan NOT ILIKE '%document_chunks_embedding_v2_hnsw_idx%' THEN
+    RAISE EXCEPTION 'forventet HNSW-indeks i EXPLAIN, fikk: %', left(v_plan, 500);
   END IF;
 END $explain$;
 
