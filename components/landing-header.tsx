@@ -38,7 +38,10 @@ export function LandingHeader() {
         scrolled ? 'shadow-sm backdrop-blur-lg' : '',
       )}
     >
-      <nav className="relative z-[71] mx-auto flex h-16 w-full max-w-7xl min-w-0 items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
+      <nav
+        aria-label="Hovednavigasjon"
+        className="relative z-[71] mx-auto flex h-16 w-full max-w-7xl min-w-0 items-center justify-between gap-2 px-3 sm:px-6 lg:px-8"
+      >
         <Link
           href={routes.home}
           aria-label="Folkets Meninger – til forsiden"

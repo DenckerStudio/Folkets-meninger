@@ -5,7 +5,7 @@ import type { LandingHeroOpenPoll, LandingOpenPollsSnapshot } from '@/lib/landin
 import { formatPollDisplayTitle } from '@/lib/polls/display-title';
 import { routes } from '@/lib/routes';
 import { formatNumber } from '@/lib/utils';
-import { NonRepresentativeNotice } from '@/components/trust/non-representative-notice';
+import { LandingAggregateNotice } from '@/components/trust/landing-aggregate-notice';
 
 const HeroOpenPollBallot = dynamic(
   () => import('@/components/hero-open-poll-ballot').then((mod) => mod.HeroOpenPollBallot),
@@ -54,7 +54,12 @@ export function HeroOpenPollCard({ snapshot, heroPoll }: HeroOpenPollCardProps) 
         {title}
       </h2>
       <div className="mt-4">
-        <NonRepresentativeNotice className="mb-2 text-center text-xs text-[#001433]/70" />
+        <LandingAggregateNotice
+          count={snapshot.publicVoteCount ?? undefined}
+          countLabel="stemmer"
+          countLabelSingular="stemme"
+          className="mb-2 text-center"
+        />
         {heroPoll.totalsLoadError ? (
           <p className="mb-2 text-center text-xs text-[#001433]/70" role="status">
             Stemmetall er ikke tilgjengelig akkurat nå. Du kan fortsatt avgi stemme.

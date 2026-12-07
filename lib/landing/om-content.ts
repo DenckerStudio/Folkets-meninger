@@ -112,6 +112,7 @@ export const OM_PRIVACY_SNIPPET = TRUST_HOSTING_SUMMARY;
 export const OM_LINKS = {
   personvern: routes.personvern,
   omAi: routes.omAi,
+  omMetode: routes.omMetode,
   innspill: routes.innspill,
   blogg: routes.blogg,
 } as const;
