@@ -11,5 +11,6 @@ assert.match(apiRoute, /!isPublicAvstemningTrack\(poll\.track\)/);
 
 assert.doesNotMatch(sitemap, /listOpenPolls/);
 assert.doesNotMatch(sitemap, /\/dashboard\/avstemninger\/\$\{/);
+assert.doesNotMatch(sitemap, /dashboard\/appens-fremtid/);
 
 console.log('lib/sitemap/poll-routes.test.ts: ok');

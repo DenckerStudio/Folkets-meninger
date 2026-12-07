@@ -39,7 +39,7 @@ export function LandingPopularIssues({ issues }: LandingPopularIssuesProps) {
             <NonRepresentativeNotice
               count={deltakere}
               countLabel="holdninger" countLabelSingular="holdning"
-              className="mt-2 max-w-xl text-[#001433]/55"
+              className="mt-2 max-w-xl text-[#001433]/65"
             />
           </div>
           <Link
@@ -78,7 +78,7 @@ export function LandingPopularIssues({ issues }: LandingPopularIssuesProps) {
                     {issue.title}
                   </h3>
                   <p className="text-[#001433]/65 line-clamp-2 mb-4">{issue.summary}</p>
-                  <div className="flex items-center text-sm text-[#001433]/55">
+                  <div className="flex items-center text-sm text-[#001433]/65">
                     <Users className="w-4 h-4 mr-1.5 shrink-0" />
                     {total > 0 ? (
                       <>
@@ -95,7 +95,7 @@ export function LandingPopularIssues({ issues }: LandingPopularIssuesProps) {
                     <div className="bg-[#ba0c2f]" style={{ width: `${againstPercent}%` }} />
                   </div>
                   <div className="flex justify-between items-center w-full">
-                    <span className="text-xs font-medium text-[#001433]/55">
+                    <span className="text-xs font-medium text-[#001433]/65">
                       {showPercents ? `${forPercent}% enig` : total > 0 ? 'For få til å vise prosent' : '—'}
                     </span>
                     <span className="text-sm font-semibold text-[#00205b] flex items-center transition-colors group-hover:text-[#ba0c2f]">

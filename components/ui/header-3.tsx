@@ -50,7 +50,11 @@ export function Header() {
           <Link
             href={logoHref}
             className="rounded-md p-1 transition-opacity hover:opacity-90"
-            aria-label={logoHref === routes.home ? 'Gå til forsiden' : 'Gå til Utforsk'}
+            aria-label={
+              logoHref === routes.home
+                ? 'Folkets Meninger – til forsiden'
+                : 'Folkets Meninger – til Utforsk'
+            }
           >
             <FolketsMeningerLogo />
           </Link>

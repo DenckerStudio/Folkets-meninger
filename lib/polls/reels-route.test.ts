@@ -39,6 +39,12 @@ function testNextConfigRedirects() {
     );
   }
 
+  assert.doesNotMatch(
+    nextConfigContent,
+    /destination:\s*['"][^'"]*utforsk\/reels[^'"]*['"]/,
+    'no redirect destination may point at the retired Reels feed',
+  );
+
   console.log('✓ next.config.ts redirect tests passed');
 }
 
