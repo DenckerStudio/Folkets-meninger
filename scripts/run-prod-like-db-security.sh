@@ -74,6 +74,12 @@ should_defer() {
   if [[ "$base" == 20261112120000_n8n_claim_chunks_missing_v2_issueless_fallback.sql ]]; then
     return 0
   fi
+  if [[ "$base" == 20261207140000_n8n_claim_chunks_missing_v2_fresh_priority.sql ]]; then
+    return 0
+  fi
+  if [[ "$base" == 20261207140100_document_chunks_v2_pending_fresh_idx_concurrent.sql ]]; then
+    return 0
+  fi
   if [[ "$base" == 20261111100000_grant_unaccent_execute.sql ]]; then
     return 0
   fi
@@ -194,6 +200,18 @@ if [[ -f supabase/migrations/20261112120000_n8n_claim_chunks_missing_v2_issueles
   psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261112120000_n8n_claim_chunks_missing_v2_issueless_fallback.sql
 fi
 
+echo "Phase 5e3: embedding v2 claim fresh priority (20261207140000 transactional) ..."
+if [[ -f supabase/migrations/20261207140000_n8n_claim_chunks_missing_v2_fresh_priority.sql ]]; then
+  psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261207140000_n8n_claim_chunks_missing_v2_fresh_priority.sql
+fi
+
+echo "Phase 5c3: embedding v2 pending fresh index (20261207140100 CONCURRENTLY) ..."
+if [[ -f supabase/migrations/20261207140100_document_chunks_v2_pending_fresh_idx_concurrent.sql ]]; then
+  export PGOPTIONS="${PGOPTIONS:--c lock_timeout=30s -c statement_timeout=0 -c maintenance_work_mem=256MB -c max_parallel_maintenance_workers=0}"
+  psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261207140100_document_chunks_v2_pending_fresh_idx_concurrent.sql
+  unset PGOPTIONS
+fi
+
 echo "Phase 5f: extensions.unaccent EXECUTE for service_role (20261111100000; needs RAG/fm_unaccent) ..."
 if [[ -f supabase/migrations/20261111100000_grant_unaccent_execute.sql ]]; then
   psql "$DEFAULTS_URL" -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261111100000_grant_unaccent_execute.sql
@@ -239,6 +257,9 @@ psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/embedding_backlog_health_exp
 
 echo "Running embedding_v2_claim_leases.sql ..."
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/embedding_v2_claim_leases.sql
+
+echo "Running embedding_v2_claim_fresh_priority.sql ..."
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/embedding_v2_claim_fresh_priority.sql
 
 echo "Running n8n_backfill_db_pressure.sql ..."
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/n8n_backfill_db_pressure.sql
