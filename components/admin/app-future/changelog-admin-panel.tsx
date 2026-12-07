@@ -22,9 +22,10 @@ import {
   type ChangelogEntry,
 } from '@/lib/appens-fremtid/constants';
 import { validateChangelogInput } from '@/lib/appens-fremtid/validate';
+import { ChangelogUnpublishedWorkflow } from '@/components/admin/app-future/changelog-unpublished-panel';
 import { cn } from '@/lib/utils';
 
-const ADMIN_ICON_BTN = 'max-sm:size-11';
+const ADMIN_ICON_BTN = 'max-sm:size-11 min-h-11 min-w-11';
 
 type Draft = {
   id: string | null;
@@ -52,14 +53,18 @@ export function ChangelogAdminPanel({
   onError: (error: string) => void;
   startTransition: TransitionStartFunction;
 }) {
+  const publishedOnly = useMemo(
+    () => entries.filter((entry) => entry.publicationStatus === 'published'),
+    [entries],
+  );
   const sorted = useMemo(
     () =>
-      entries.slice().sort((a, b) => {
+      publishedOnly.slice().sort((a, b) => {
         const aTime = a.publishedAt ?? a.createdAt;
         const bTime = b.publishedAt ?? b.createdAt;
         return bTime.localeCompare(aTime);
       }),
-    [entries],
+    [publishedOnly],
   );
   const { message, variant, toast } = useAdminToast();
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -255,13 +260,13 @@ export function ChangelogAdminPanel({
     </div>
   );
 
-  return (
-    <div className="space-y-6">
+  const publishedPanel = (
+    <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          Versjon og innhold. Utkast er skjult på den offentlige siden til du publiserer.
+          Publiserte innlegg på den offentlige siden. Nye PR-utkast behandles under «Upubliserte».
         </p>
-        <Button type="button" size="sm" onClick={openNew} disabled={pending}>
+        <Button type="button" size="sm" className="min-h-11" onClick={openNew} disabled={pending}>
           <Plus className="size-3.5" />
           Legg til endring
         </Button>
@@ -512,6 +517,18 @@ export function ChangelogAdminPanel({
       </Dialog>
 
       <AdminToast message={message} variant={variant} />
-    </div>
+    </>
+  );
+
+  return (
+    <ChangelogUnpublishedWorkflow
+      publishedEntries={publishedOnly}
+      pending={pending}
+      loadFailed={loadFailed}
+      onChanged={onChanged}
+      onError={onError}
+      startTransition={startTransition}
+      renderPublished={() => publishedPanel}
+    />
   );
 }

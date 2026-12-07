@@ -51,7 +51,11 @@ export function mapChangelogRow(row: Record<string, unknown>): ChangelogEntry | 
     return null;
   }
   const publicationStatus =
-    row.publication_status === 'draft' || row.publication_status === 'published'
+    row.publication_status === 'draft' ||
+    row.publication_status === 'published' ||
+    row.publication_status === 'postponed' ||
+    row.publication_status === 'discarded' ||
+    row.publication_status === 'merged'
       ? row.publication_status
       : row.published_at
         ? 'published'
@@ -67,6 +71,13 @@ export function mapChangelogRow(row: Record<string, unknown>): ChangelogEntry | 
   const ingestSource =
     row.ingest_source === 'pr_field' || row.ingest_source === 'ai' ? row.ingest_source : null;
 
+  const sourcePrNumbers = Array.isArray(row.source_pr_numbers)
+    ? row.source_pr_numbers
+        .map((value) => (typeof value === 'number' ? value : Number(value)))
+        .filter((value) => Number.isFinite(value))
+        .map((value) => Math.floor(value))
+    : null;
+
   return {
     id: row.id,
     title: row.title,
@@ -75,6 +86,13 @@ export function mapChangelogRow(row: Record<string, unknown>): ChangelogEntry | 
     publishedAt: typeof row.published_at === 'string' ? row.published_at : null,
     publicationStatus,
     sourcePr: sourcePr != null && Number.isFinite(sourcePr) ? sourcePr : null,
+    sourcePrNumbers: sourcePrNumbers?.length ? sourcePrNumbers : null,
+    sourcePrMergedAt:
+      typeof row.source_pr_merged_at === 'string' && row.source_pr_merged_at
+        ? row.source_pr_merged_at
+        : null,
+    postponedUntil:
+      typeof row.postponed_until === 'string' && row.postponed_until ? row.postponed_until : null,
     ingestSource,
     reviewNote:
       typeof row.review_note === 'string' && row.review_note.trim() ? row.review_note.trim() : null,

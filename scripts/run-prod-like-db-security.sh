@@ -329,6 +329,7 @@ echo "Running dev_task_proposals.sql ..."
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/dev_task_proposals.sql
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/admin_get_platform_metrics.sql
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/ingest_pr_app_future.sql
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/admin_changelog_manual_publish.sql
 
 echo "Running security-guard.sql ..."
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/security-guard.sql

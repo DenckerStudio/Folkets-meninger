@@ -95,6 +95,85 @@ export async function deleteAppChangelogEntry(adminUserId: string, entryId: stri
   return String(data);
 }
 
+export async function listUnpublishedAppChangelogEntries(adminUserId: string): Promise<ChangelogEntry[]> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return [];
+  const service = getServiceSupabase();
+  const { data, error } = await service.rpc('admin_list_unpublished_app_changelog_entries', {
+    p_admin_user_id: adminUserId,
+  });
+  if (error) throw error;
+  return mapChangelog(data);
+}
+
+export async function mergeAppChangelogEntries(
+  adminUserId: string,
+  entryIds: string[],
+  title: string,
+  body: string,
+): Promise<string> {
+  const service = getServiceSupabase();
+  const { data, error } = await service.rpc('admin_merge_app_changelog_entries', {
+    p_admin_user_id: adminUserId,
+    p_entry_ids: entryIds,
+    p_title: title,
+    p_body: body,
+  });
+  if (error) throw error;
+  return String(data);
+}
+
+export async function editUnpublishedAppChangelogEntry(
+  adminUserId: string,
+  entryId: string,
+  title: string,
+  body: string,
+): Promise<string> {
+  const service = getServiceSupabase();
+  const { data, error } = await service.rpc('admin_edit_app_changelog_entry', {
+    p_admin_user_id: adminUserId,
+    p_entry_id: entryId,
+    p_title: title,
+    p_body: body,
+  });
+  if (error) throw error;
+  return String(data);
+}
+
+export async function publishAppChangelogEntry(adminUserId: string, entryId: string): Promise<string> {
+  const service = getServiceSupabase();
+  const { data, error } = await service.rpc('admin_publish_app_changelog_entry', {
+    p_admin_user_id: adminUserId,
+    p_entry_id: entryId,
+  });
+  if (error) throw error;
+  return String(data);
+}
+
+export async function discardAppChangelogEntry(adminUserId: string, entryId: string): Promise<string> {
+  const service = getServiceSupabase();
+  const { data, error } = await service.rpc('admin_discard_app_changelog_entry', {
+    p_admin_user_id: adminUserId,
+    p_entry_id: entryId,
+  });
+  if (error) throw error;
+  return String(data);
+}
+
+export async function postponeAppChangelogEntry(
+  adminUserId: string,
+  entryId: string,
+  until?: string | null,
+): Promise<string> {
+  const service = getServiceSupabase();
+  const { data, error } = await service.rpc('admin_postpone_app_changelog_entry', {
+    p_admin_user_id: adminUserId,
+    p_entry_id: entryId,
+    p_until: until ?? null,
+  });
+  if (error) throw error;
+  return String(data);
+}
+
 async function listRoadmapFromTable(
   client: ReturnType<typeof getAnonSupabase>,
 ): Promise<RoadmapItem[] | null> {
