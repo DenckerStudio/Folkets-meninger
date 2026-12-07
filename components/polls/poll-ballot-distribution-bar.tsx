@@ -2,6 +2,7 @@
 
 import { useId, type CSSProperties } from 'react';
 import {
+  POLL_BALLOT_BUTTON_ORDER,
   POLL_BALLOT_VOTE_BUTTON_BASE_CLASS,
   pollBallotVoteButtonClassName,
   pollBallotVoteButtonSelectedRing,
@@ -15,7 +16,6 @@ import {
   formatPollBallotDistributionSummary,
 } from '@/lib/polls/ballot-distribution-layout';
 import type { PollChoice, PollTotals } from '@/lib/polls/types';
-import { POLL_BALLOT_CHOICES } from '@/lib/polls/labels';
 import { PollDistributionAwaitingAggregateNote } from '@/components/polls/poll-distribution-awaiting-aggregate';
 import { shouldShowPollDistributionAwaitingNote } from '@/lib/polls/poll-distribution-reveal';
 import { cn } from '@/lib/utils';
@@ -115,14 +115,14 @@ export function PollBallotDistributionBar({
   return (
     <div
       role="group"
-      aria-label={`Stem ${POLL_BALLOT_CHOICES.map((c) => pollChoiceLabel(c)).join(', ')}`}
+      aria-label={`Stem ${POLL_BALLOT_BUTTON_ORDER.map((c) => pollChoiceLabel(c)).join(', ')}`}
       className={cn(
         'flex w-full overflow-x-auto rounded-xl border border-border shadow-sm',
         'min-h-11',
         className,
       )}
     >
-      {POLL_BALLOT_CHOICES.map((choice, index) => {
+      {POLL_BALLOT_BUTTON_ORDER.map((choice, index) => {
         const selected = userVote === choice || (pendingChoice === choice && !userVote);
         const dimmed = Boolean(userVote) && userVote !== choice;
         const segmentDisabled = disabled || !votingOpen || Boolean(userVote) || busy;
@@ -142,7 +142,7 @@ export function PollBallotDistributionBar({
             className={cn(
               POLL_BALLOT_VOTE_BUTTON_BASE_CLASS,
               'min-h-11 rounded-none border-0 shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-              segmentSurfaceClass(choice, index === 0, index === POLL_BALLOT_CHOICES.length - 1),
+              segmentSurfaceClass(choice, index === 0, index === POLL_BALLOT_BUTTON_ORDER.length - 1),
               pollBallotVoteButtonSelectedRing(selected),
               compact ? 'text-xs sm:text-sm' : 'py-2',
               dimmed ? 'opacity-60' : '',
@@ -205,7 +205,7 @@ export function PollBallotDistributionBarDisplay({
           'min-h-11',
         )}
       >
-        {POLL_BALLOT_CHOICES.map((choice, index) => {
+        {POLL_BALLOT_BUTTON_ORDER.map((choice, index) => {
           const flexGrow = ballotSegmentFlexGrow(totals, choice, proportional);
           const percent = percents[choice];
 
@@ -215,7 +215,7 @@ export function PollBallotDistributionBarDisplay({
               style={ballotSegmentStyle(flexGrow)}
               className={cn(
                 'flex min-h-11 flex-col items-center justify-center',
-                segmentSurfaceClass(choice, index === 0, index === POLL_BALLOT_CHOICES.length - 1),
+                segmentSurfaceClass(choice, index === 0, index === POLL_BALLOT_BUTTON_ORDER.length - 1),
               )}
             >
               <SegmentContent
