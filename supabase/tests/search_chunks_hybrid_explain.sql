@@ -70,6 +70,27 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION pg_temp.assert_plan_no_disk_spill(p_plan jsonb, p_plan_text text)
+RETURNS void
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v_node jsonb;
+BEGIN
+  IF p_plan_text ILIKE '%Disk:%' OR p_plan_text ILIKE '%external merge%' THEN
+    RAISE EXCEPTION 'plan bruker disk (Disk:/external merge): %', left(p_plan_text, 1200);
+  END IF;
+
+  FOR v_node IN
+    SELECT jsonb_path_query(p_plan, '$.** ? (@."Sort Method" != null)')
+  LOOP
+    IF (v_node->>'Sort Method') ILIKE '%external%' THEN
+      RAISE EXCEPTION 'plan Sort Method external: %', v_node->>'Sort Method';
+    END IF;
+  END LOOP;
+END;
+$$;
+
 DO $$
 DECLARE
   v_fn regprocedure;
@@ -193,6 +214,7 @@ DECLARE
   v_index_name text := 'document_chunks_embedding_v2_issue_hnsw_idx';
   v_hnsw_loops int := 0;
   v_plan_text text := '';
+  v_plan_analyze_text text := '';
   v_line record;
   v_node jsonb;
 BEGIN
@@ -294,6 +316,49 @@ BEGIN
     RAISE EXCEPTION 'forventet ingen content_trgm_idx med embedding, fikk: %', left(v_plan_text, 800);
   END IF;
 
+  FOR v_line IN
+    EXECUTE $ex$
+      EXPLAIN (ANALYZE, FORMAT TEXT)
+      SELECT *
+      FROM public.search_chunks_hybrid(
+        $1,
+        $2,
+        NULL,
+        NULL,
+        NULL,
+        NULL,
+        NULL,
+        NULL,
+        NULL,
+        8
+      )
+    $ex$
+    USING v_long_query, v_zero
+  LOOP
+    v_plan_analyze_text := v_plan_analyze_text || v_line."QUERY PLAN" || E'\n';
+  END LOOP;
+
+  EXECUTE $ex$
+    EXPLAIN (ANALYZE, FORMAT JSON)
+    SELECT *
+    FROM public.search_chunks_hybrid(
+      $1,
+      $2,
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      8
+    )
+  $ex$
+  INTO v_plan
+  USING v_long_query, v_zero;
+
+  PERFORM pg_temp.assert_plan_no_disk_spill(v_plan, v_plan_analyze_text);
+
   EXECUTE $ex$
     EXPLAIN (ANALYZE, FORMAT JSON)
     WITH params AS (
@@ -306,8 +371,6 @@ BEGIN
     issue_lex_fts_ranked AS MATERIALIZED (
       SELECT
         dc.id,
-        dc.issue_id,
-        dc.document_id,
         dc.chunk_index,
         greatest(
           coalesce(ts_rank_cd(dc.tsv, p.tsq), 0),
@@ -326,7 +389,7 @@ BEGIN
     SELECT r.id
     FROM issue_lex_fts_ranked r
     INNER JOIN public.document_chunks dc ON dc.id = r.id
-    INNER JOIN public.stortinget_issues i ON i.id = r.issue_id
+    INNER JOIN public.stortinget_issues i ON i.id = dc.issue_id
     ORDER BY r.score_lexical DESC, r.chunk_index ASC
     LIMIT (SELECT branch_limit FROM params)
   $ex$
