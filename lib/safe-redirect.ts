@@ -5,6 +5,7 @@ const ALLOWED_PREFIXES = [
   '/auth/login',
   '/auth/onboarding',
   '/innspill',
+  '/stemme-plus',
   '/del',
   '/',
 ] as const;

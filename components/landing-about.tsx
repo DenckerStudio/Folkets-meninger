@@ -28,6 +28,7 @@ import {
   OM_WHY_POINTS,
   STORTINGET_DATA_API,
 } from '@/lib/landing/om-content';
+import { routes } from '@/lib/routes';
 import { STEMME_PLUS_MONTHLY_PRICE_NOK, STEMME_PLUS_NON_INFLUENCE_NOTE } from '@/lib/stemme-plus/constants';
 import { platformSummaryModelsSentence } from '@/lib/trust/ai-transparency';
 import { cn } from '@/lib/utils';
@@ -223,6 +224,12 @@ export function LandingAbout() {
                 ))}
               </ul>
               <p className="mt-4 text-sm font-medium text-[#001433]">{STEMME_PLUS_NON_INFLUENCE_NOTE}</p>
+              <Link
+                href={routes.stemmePlus}
+                className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-[#00205b] underline-offset-2 hover:text-[#ba0c2f] hover:underline"
+              >
+                Les mer om Stemme+
+              </Link>
             </div>
           </div>
         </SectionBlock>

@@ -61,7 +61,10 @@ export function LandingHvaErAnnerledes() {
       body: (
         <>
           Valgfritt støttemedlemskap gir merker, rikere varsler og mulighet til å bruke din egen språkmodell-tilgang.{' '}
-          {STEMME_PLUS_NON_INFLUENCE_NOTE}
+          <Link href={routes.stemmePlus} className="font-medium text-[#00205b] underline underline-offset-4">
+            Les om Stemme+
+          </Link>
+          . {STEMME_PLUS_NON_INFLUENCE_NOTE}
         </>
       ),
     },
