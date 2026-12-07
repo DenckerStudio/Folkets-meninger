@@ -15,6 +15,10 @@ import { cn } from '@/lib/utils';
 
 const adminSectionNav = [adminHubNavItem, ...adminNavItems.filter((item) => item.status === 'active')];
 
+function adminExternalAriaLabel(item: AdminNavItem): string {
+  return item.externalAriaLabel ?? `${item.title} (åpnes i ny fane)`;
+}
+
 function adminNavLinkClass(active: boolean): string {
   return cn(
     'inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors',
@@ -58,11 +62,12 @@ export function AdminShell({ children }: AdminShellProps) {
                 href={item.href}
                 target="_blank"
                 rel="noopener noreferrer"
+                aria-label={adminExternalAriaLabel(item)}
                 className={adminNavLinkClass(false)}
               >
                 <Icon className="h-4 w-4 shrink-0" aria-hidden />
                 {item.title}
-                <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden />
+                <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden="true" />
               </a>
             );
           }
@@ -121,7 +126,7 @@ export function AdminHubCard({ item }: AdminHubCardProps) {
         item.external ? (
           <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-brand">
             Åpne
-            <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           </span>
         ) : (
           <span className="mt-4 text-sm font-medium text-brand">Åpne →</span>
@@ -139,6 +144,7 @@ export function AdminHubCard({ item }: AdminHubCardProps) {
           href={item.href}
           target="_blank"
           rel="noopener noreferrer"
+          aria-label={adminExternalAriaLabel(item)}
           className={cardClassName}
         >
           {inner}

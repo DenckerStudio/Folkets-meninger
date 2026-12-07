@@ -20,12 +20,8 @@ function listAdminPageFiles(dir: string, acc: string[] = []): string[] {
 
 const adminPages = listAdminPageFiles(adminPagesDir).sort();
 
-/** Kun ekstern redirect — ingen admin-data; skal ikke kreve innlogging. */
-const adminPagesWithoutGate = new Set(['app/dashboard/admin/oppgaver/page.tsx']);
-
 for (const absPath of adminPages) {
   const rel = absPath.slice(root.length + 1);
-  if (adminPagesWithoutGate.has(rel)) continue;
   const source = readFileSync(absPath, 'utf8');
   assert.match(
     source,

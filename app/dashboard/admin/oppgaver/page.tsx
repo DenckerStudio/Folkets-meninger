@@ -1,7 +1,11 @@
-import { redirect } from 'next/navigation';
-import { ADMIN_OPPGAVER_VIKUNJA_URL } from '@/lib/admin/nav';
+import AdminOppgaverClient from './admin-oppgaver-client';
+import { requireAdminPage } from '@/lib/admin/gate';
+import { routes } from '@/lib/routes';
 
-/** Bevarer bokmerker til den avviklede hub-siden; sender videre til Vikunja. */
-export default function AdminOppgaverRedirectPage() {
-  redirect(ADMIN_OPPGAVER_VIKUNJA_URL);
+export const dynamic = 'force-dynamic';
+
+export default async function AdminOppgaverPage() {
+  await requireAdminPage(routes.adminOppgaver);
+
+  return <AdminOppgaverClient />;
 }
