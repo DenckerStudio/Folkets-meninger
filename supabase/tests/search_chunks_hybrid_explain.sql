@@ -131,6 +131,51 @@ BEGIN
   RAISE NOTICE 'search_chunks_hybrid_explain.sql: ok (rows=%)', v_rows;
 END $$;
 
+-- Hybrid-plan: med embedding skal content-trgm ikke brukes (prod: 57s / 145k rader).
+BEGIN;
+
+DO $hybrid_plan$
+DECLARE
+  v_plan text := '';
+  v_line record;
+  v_zero vector(1024);
+  v_long_query text :=
+    'klima miljø forurensning politikk Norge parlamentet debatt lang tekst som ikke skal trigge content trgm';
+BEGIN
+  SELECT embedding INTO v_zero FROM search_chunks_hybrid_explain_zero LIMIT 1;
+  IF v_zero IS NULL THEN
+    RETURN;
+  END IF;
+
+  FOR v_line IN
+    EXECUTE $ex$
+      EXPLAIN (FORMAT TEXT)
+      SELECT *
+      FROM public.search_chunks_hybrid(
+        $1,
+        $2,
+        NULL,
+        NULL,
+        NULL,
+        NULL,
+        NULL,
+        NULL,
+        NULL,
+        8
+      )
+    $ex$
+    USING v_long_query, v_zero
+  LOOP
+    v_plan := v_plan || v_line."QUERY PLAN" || E'\n';
+  END LOOP;
+
+  IF v_plan ILIKE '%document_chunks_content_trgm_idx%' THEN
+    RAISE EXCEPTION 'forventet ingen content_trgm_idx med embedding, fikk: %', left(v_plan, 800);
+  END IF;
+END $hybrid_plan$;
+
+ROLLBACK;
+
 -- EXPLAIN: enable_seqscan off + ROLLBACK (ingen DROP INDEX).
 BEGIN;
 
