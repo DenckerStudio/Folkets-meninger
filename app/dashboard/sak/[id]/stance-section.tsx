@@ -10,6 +10,7 @@ import { routes } from '@/lib/routes';
 import { PoliticalConsentDialog } from '@/components/consent/political-consent-dialog';
 import { usePoliticalConsent } from '@/hooks/use-political-consent';
 import { pollBallotSlugPhrase } from '@/lib/polls/ballot-buttons';
+import { SAK_STANCE_SECTION_ANCHOR_ID, sakStanceSectionHeadingId } from '@/lib/sak/anchors';
 
 interface StanceSectionProps {
   sakId: string;
@@ -122,8 +123,16 @@ export default function StanceSection({
   const canChoose = !isSubmitting && (!user || !isLoading);
 
   return (
-    <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-8">
-      <h2 className="mb-2 text-center text-xl font-bold text-foreground sm:text-2xl">
+    <section
+      id={SAK_STANCE_SECTION_ANCHOR_ID}
+      aria-labelledby={sakStanceSectionHeadingId()}
+      className="scroll-mt-24 rounded-2xl border border-border bg-card p-4 shadow-sm sm:scroll-mt-28 sm:p-8"
+    >
+      <h2
+        id={sakStanceSectionHeadingId()}
+        tabIndex={-1}
+        className="mb-2 text-center text-xl font-bold text-foreground outline-none sm:text-2xl"
+      >
         Hva er din holdning?
       </h2>
       <p className="mb-6 text-center text-sm text-muted-foreground">
@@ -254,6 +263,6 @@ export default function StanceSection({
           }
         }}
       />
-    </div>
+    </section>
   );
 }

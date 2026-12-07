@@ -54,7 +54,6 @@ import { SakOversiktShell } from '@/components/sak/sak-oversikt-shell';
 import type { SakOversiktTocEntry } from '@/components/sak/sak-oversikt-toc';
 import { SakImpactExcerpt } from '@/components/sak/sak-impact-excerpt';
 import { isSakKnowledgeQuizEnabled } from '@/lib/sak/flags';
-import StanceSection from './stance-section';
 import { fetchSakVoteringer } from '@/lib/stortinget-voteringer';
 import { getSakDocumentsWithStatus } from '@/lib/stortinget-document-ingest';
 import Image from 'next/image';
@@ -381,12 +380,6 @@ export async function SakPageDeferred({
             {!isDedicatedResearchSak && showKnowledgeQuiz ? (
               <SakTabKnowledgeQuiz sakId={sak.id} variant="pre-vote" />
             ) : null}
-
-            <StanceSection
-              sakId={sak.id}
-              sakTitle={officialTitle}
-              sakSummary={descriptionToShow || officialTitle}
-            />
 
             {showRelatertAnchor ? (
               <div id={SAK_OVERSIKT_RELATERT_ANCHOR_ID} className="scroll-mt-below-sak-tabs space-y-6">
