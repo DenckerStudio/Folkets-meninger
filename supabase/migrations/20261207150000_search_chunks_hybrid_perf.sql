@@ -41,16 +41,15 @@ RETURNS TABLE (
   score_semantic real,
   score_fused real
 )
-LANGUAGE plpgsql
+LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = public, extensions, pg_temp
-AS $func$
-BEGIN
-  PERFORM set_config('hnsw.ef_search', '64', true);
-
-  RETURN QUERY
-  WITH params AS (
+AS $$
+  WITH _hnsw AS (
+    SELECT set_config('hnsw.ef_search', '64', true)
+  ),
+  params AS (
     SELECT
       nullif(btrim(coalesce(query_text, '')), '') AS qtext,
       CASE
@@ -83,6 +82,7 @@ BEGIN
         OR filter_published_after IS NOT NULL
         OR filter_document_kinds IS NOT NULL
       ) AS has_issue_meta_filters
+    FROM _hnsw
   ),
   prefetch AS (
     SELECT CASE WHEN p.has_issue_meta_filters THEN 160 ELSE 64 END AS sem_n
@@ -372,8 +372,8 @@ BEGIN
       coalesce(l.document_title, s.document_title) AS document_title,
       coalesce(l.document_kind, s.document_kind) AS document_kind,
       coalesce(l.source_url, s.source_url) AS source_url,
-      l.score_lexical,
-      s.score_semantic,
+      l.score_lexical::real,
+      s.score_semantic::real,
       (
         coalesce(1.0 / (60.0 + l.lex_rank), 0.0)
         + coalesce(1.0 / (60.0 + s.sem_rank), 0.0)
@@ -442,8 +442,7 @@ BEGIN
   ) f
   ORDER BY f.score_fused DESC, f.chunk_index ASC
   LIMIT (SELECT k FROM params);
-END;
-$func$;
+$$;
 
 REVOKE ALL ON FUNCTION public.search_chunks_hybrid(
   text,
