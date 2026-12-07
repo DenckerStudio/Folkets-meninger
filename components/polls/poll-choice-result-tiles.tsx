@@ -20,7 +20,13 @@ export function PollChoiceResultTiles({
   className,
 }: PollChoiceResultTilesProps) {
   if (shouldShowPollDistributionAwaitingNote(votingOpen, hasVoted, totals)) {
-    return <PollDistributionAwaitingAggregateNote className={className} />;
+    return (
+      <PollDistributionAwaitingAggregateNote
+        total={totals.total}
+        votingOpen={votingOpen}
+        className={className}
+      />
+    );
   }
 
   if (!ballotShouldShowDistribution(totals, votingOpen, hasVoted)) {

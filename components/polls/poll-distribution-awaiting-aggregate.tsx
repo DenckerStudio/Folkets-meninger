@@ -1,16 +1,21 @@
-import { POLL_DISTRIBUTION_AWAITING_AGGREGATE_MESSAGE } from '@/lib/polls/poll-distribution-reveal';
+import { PollVoteProgress } from '@/components/polls/poll-vote-progress';
 import { cn } from '@/lib/utils';
 
 type PollDistributionAwaitingAggregateNoteProps = {
+  total: number;
+  votingOpen: boolean;
   className?: string;
+  tone?: 'default' | 'hero';
 };
 
+/** Når fordeling ikke kan vises ennå (under k), med fremdrift mot terskelen. */
 export function PollDistributionAwaitingAggregateNote({
+  total,
+  votingOpen,
   className,
+  tone = 'default',
 }: PollDistributionAwaitingAggregateNoteProps) {
   return (
-    <p className={cn('text-sm text-muted-foreground', className)}>
-      {POLL_DISTRIBUTION_AWAITING_AGGREGATE_MESSAGE}
-    </p>
+    <PollVoteProgress total={total} votingOpen={votingOpen} className={cn(className)} tone={tone} />
   );
 }

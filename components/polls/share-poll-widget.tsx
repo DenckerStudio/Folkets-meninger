@@ -11,7 +11,11 @@ import { PersonalSharePanel } from '@/components/share/personal-share-panel';
 import { ShareTrigger } from '@/components/share/share-trigger';
 import { useAuth } from '@/hooks/use-auth';
 import { Dialog } from '@/components/ui/dialog';
-import { formatStemmerCount } from '@/lib/norwegian-plural';
+import { PollVoteProgress } from '@/components/polls/poll-vote-progress';
+import {
+  pollVoteProgressMessage,
+  pollVoteProgressPhase,
+} from '@/lib/polls/poll-vote-progress';
 import { pollBallotRunningTextPhrase } from '@/lib/polls/ballot-buttons';
 import { PollDistributionAwaitingAggregateNote } from '@/components/polls/poll-distribution-awaiting-aggregate';
 import {
@@ -258,8 +262,8 @@ export function SharePollWidget({
         />
       )}
 
-      {votingOpen && shouldShowPollDistributionAwaitingNote(votingOpen, hasVoted, totals) ? (
-        <PollDistributionAwaitingAggregateNote />
+      {shouldShowPollDistributionAwaitingNote(votingOpen, hasVoted, totals) ? (
+        <PollDistributionAwaitingAggregateNote total={totals.total} votingOpen={votingOpen} />
       ) : null}
 
       {error ? (
@@ -321,10 +325,12 @@ export function SharePollWidget({
       ) : null}
 
       {votingOpen && !hasVoted ? (
-        <p className="text-xs text-muted-foreground">{formatStemmerCount(totals.total)}</p>
-      ) : !votingOpen || hasVoted ? (
+        <PollVoteProgress total={totals.total} votingOpen className="text-xs" />
+      ) : !shouldShowPollDistributionAwaitingNote(votingOpen, hasVoted, totals) &&
+        pollVoteProgressPhase(totals.total, votingOpen) === 'revealed' ? (
         <p className="text-xs text-muted-foreground">
-          {formatStemmerCount(totals.total)} · Uoffisiell meningsmåling, ikke representativ
+          {pollVoteProgressMessage(totals.total, votingOpen)} · Uoffisiell meningsmåling, ikke
+          representativ
         </p>
       ) : null}
 

@@ -28,7 +28,8 @@ assert.match(sakSrc, /publicPollBallotInitialTotals\(totals,\s*votingOpen,\s*has
 assert.match(sakSrc, /PollChoiceResultTiles[\s\S]*votingOpen=\{votingOpen\}/);
 assert.match(sakSrc, /hasVoted=\{hasVoted\}/);
 assert.doesNotMatch(sakSrc, /showBreakdown.*publicAggregateMeetsThreshold/);
-assert.match(sakSrc, /sr-only[\s\S]*formatStemmerCount/);
+assert.match(sakSrc, /pollVoteProgressMessage\(totals\.total,\s*votingOpen\)/);
+assert.match(sakSrc, /\{srSummary\}/);
 assert.doesNotMatch(sakSrc, /totals\.ja|totals\.nei/);
 assert.match(tilesSrc, /ballotShouldShowDistribution/);
 

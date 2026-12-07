@@ -60,6 +60,7 @@ export function HeroOpenPollBallot({ poll }: HeroOpenPollBallotProps) {
       compact
       guestVoteIntent
       ballotChoices={POLL_BALLOT_BUTTON_ORDER}
+      progressTone="hero"
     />
   );
 }
