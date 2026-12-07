@@ -50,6 +50,7 @@ AS $$
   WITH _hnsw AS (
     SELECT
       set_config('hnsw.ef_search', '64', true),
+      set_config('hnsw.iterative_scan', 'relaxed_order', true),
       set_config('pg_trgm.word_similarity_threshold', '0.6', true)
   ),
   params AS (
@@ -93,30 +94,69 @@ AS $$
       ) AS has_issue_meta_filters
     FROM _hnsw
   ),
-  prefetch AS (
-    SELECT CASE WHEN p.has_issue_meta_filters THEN 160 ELSE 64 END AS sem_n
-    FROM params p
+  issue_sem_ann_open AS (
+    SELECT
+      ann.id,
+      ann.score_semantic
+    FROM (
+      SELECT
+        dc.id,
+        (1 - (dc.embedding_v2 <=> query_embedding))::real AS score_semantic
+      FROM public.document_chunks dc
+      WHERE query_embedding IS NOT NULL
+        AND nullif(btrim(coalesce(filter_hearing_id, '')), '') IS NULL
+        AND filter_issue_ids IS NULL
+        AND dc.hearing_document_id IS NULL
+        AND dc.embedding_v2 IS NOT NULL
+        AND dc.embedding_v2_status = 'ready'
+      ORDER BY dc.embedding_v2 <=> query_embedding
+      LIMIT (
+        CASE
+          WHEN nullif(btrim(coalesce(filter_sesjon, '')), '') IS NOT NULL
+            OR nullif(btrim(coalesce(filter_komite, '')), '') IS NOT NULL
+            OR filter_ferdigbehandlet IS NOT NULL
+            OR filter_published_after IS NOT NULL
+            OR filter_document_kinds IS NOT NULL
+          THEN 160
+          ELSE 64
+        END
+      )
+    ) ann
+  ),
+  issue_sem_ann_scoped AS (
+    SELECT
+      ann.id,
+      ann.score_semantic
+    FROM (
+      SELECT
+        dc.id,
+        (1 - (dc.embedding_v2 <=> query_embedding))::real AS score_semantic
+      FROM public.document_chunks dc
+      WHERE query_embedding IS NOT NULL
+        AND nullif(btrim(coalesce(filter_hearing_id, '')), '') IS NULL
+        AND filter_issue_ids IS NOT NULL
+        AND dc.issue_id = ANY (filter_issue_ids)
+        AND dc.hearing_document_id IS NULL
+        AND dc.embedding_v2 IS NOT NULL
+        AND dc.embedding_v2_status = 'ready'
+      ORDER BY dc.embedding_v2 <=> query_embedding
+      LIMIT (
+        CASE
+          WHEN nullif(btrim(coalesce(filter_sesjon, '')), '') IS NOT NULL
+            OR nullif(btrim(coalesce(filter_komite, '')), '') IS NOT NULL
+            OR filter_ferdigbehandlet IS NOT NULL
+            OR filter_published_after IS NOT NULL
+            OR filter_document_kinds IS NOT NULL
+          THEN 160
+          ELSE 64
+        END
+      )
+    ) ann
   ),
   issue_sem_ann AS (
-    SELECT
-      dc.id,
-      dc.issue_id,
-      dc.hearing_id,
-      dc.hearing_document_id,
-      dc.document_id,
-      dc.chunk_index,
-      dc.content,
-      (1 - (dc.embedding_v2 <=> p.qemb))::real AS score_semantic
-    FROM public.document_chunks dc
-    CROSS JOIN params p
-    WHERE p.hearing_id IS NULL
-      AND p.qemb IS NOT NULL
-      AND dc.hearing_document_id IS NULL
-      AND dc.embedding_v2 IS NOT NULL
-      AND dc.embedding_v2_status = 'ready'
-      AND (p.issue_ids IS NULL OR dc.issue_id = ANY (p.issue_ids))
-    ORDER BY dc.embedding_v2 <=> p.qemb ASC
-    LIMIT (SELECT sem_n FROM prefetch)
+    SELECT * FROM issue_sem_ann_open
+    UNION ALL
+    SELECT * FROM issue_sem_ann_scoped
   ),
   issue_sem AS (
     SELECT
@@ -133,8 +173,8 @@ AS $$
       a.score_semantic,
       row_number() OVER (ORDER BY a.score_semantic DESC NULLS LAST, dc.chunk_index ASC)::int AS sem_rank
     FROM issue_sem_ann a
-    JOIN public.document_chunks dc ON dc.id = a.id
-    JOIN public.stortinget_issues i ON i.id = dc.issue_id
+    INNER JOIN public.document_chunks dc ON dc.id = a.id
+    INNER JOIN public.stortinget_issues i ON i.id = dc.issue_id
     LEFT JOIN public.stortinget_issue_documents d
       ON d.issue_id = dc.issue_id AND d.document_id = dc.document_id
     CROSS JOIN params p
@@ -290,6 +330,24 @@ AS $$
     ORDER BY u.score_lexical DESC, u.chunk_index ASC
     LIMIT (SELECT branch_limit FROM params)
   ),
+  hearing_sem_ann AS (
+    SELECT
+      ann.id,
+      ann.score_semantic
+    FROM (
+      SELECT
+        dc.id,
+        (1 - (dc.embedding_v2 <=> query_embedding))::real AS score_semantic
+      FROM public.document_chunks dc
+      WHERE query_embedding IS NOT NULL
+        AND nullif(btrim(coalesce(filter_hearing_id, '')), '') IS NOT NULL
+        AND dc.hearing_id = nullif(btrim(coalesce(filter_hearing_id, '')), '')
+        AND dc.embedding_v2 IS NOT NULL
+        AND dc.embedding_v2_status = 'ready'
+      ORDER BY dc.embedding_v2 <=> query_embedding
+      LIMIT (SELECT branch_limit FROM params)
+    ) ann
+  ),
   hearing_sem AS (
     SELECT
       dc.id,
@@ -302,20 +360,18 @@ AS $$
       coalesce(hd.title, dc.metadata->>'document_title') AS document_title,
       coalesce(hd.kind, dc.metadata->>'document_kind') AS document_kind,
       hd.source_url,
-      (1 - (dc.embedding_v2 <=> p.qemb))::real AS score_semantic
-    FROM public.document_chunks dc
-    JOIN public.hearing_documents hd ON hd.id = dc.hearing_document_id
+      a.score_semantic,
+      row_number() OVER (ORDER BY a.score_semantic DESC NULLS LAST, dc.chunk_index ASC)::int AS sem_rank
+    FROM hearing_sem_ann a
+    INNER JOIN public.document_chunks dc ON dc.id = a.id
+    INNER JOIN public.hearing_documents hd ON hd.id = dc.hearing_document_id
     CROSS JOIN params p
     WHERE p.hearing_id IS NOT NULL
-      AND p.qemb IS NOT NULL
-      AND dc.hearing_id = p.hearing_id
-      AND dc.embedding_v2 IS NOT NULL
-      AND dc.embedding_v2_status = 'ready'
       AND (
         p.doc_kinds IS NULL
         OR coalesce(hd.kind, dc.metadata->>'document_kind') = ANY (p.doc_kinds)
       )
-    ORDER BY dc.embedding_v2 <=> p.qemb ASC
+    ORDER BY a.score_semantic DESC NULLS LAST, dc.chunk_index ASC
     LIMIT (SELECT branch_limit FROM params)
   ),
   hearing_lex_ranked AS (
@@ -404,11 +460,7 @@ AS $$
       h.source_url,
       h.score_semantic,
       h.sem_rank
-    FROM (
-      SELECT h.*,
-        row_number() OVER (ORDER BY h.score_semantic DESC NULLS LAST, h.chunk_index ASC)::int AS sem_rank
-      FROM hearing_sem h
-    ) h
+    FROM hearing_sem h
   ),
   fused AS (
     SELECT

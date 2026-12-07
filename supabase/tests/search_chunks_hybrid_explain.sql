@@ -115,23 +115,14 @@ BEGIN
     RAISE EXCEPTION 'search_chunks_hybrid.score_fused forventet real, fikk %', v_score_type;
   END IF;
 
-  IF NOT EXISTS (
-    SELECT 1
-    FROM pg_indexes
-    WHERE schemaname = 'public'
-      AND tablename = 'document_chunks'
-      AND indexname = v_index_name
-  ) THEN
-    RAISE EXCEPTION 'pg_indexes mangler % etter RPC', v_index_name;
-  END IF;
-
   DELETE FROM search_chunks_hybrid_explain_zero;
   INSERT INTO search_chunks_hybrid_explain_zero VALUES (v_zero);
 
   RAISE NOTICE 'search_chunks_hybrid_explain.sql: ok (rows=%)', v_rows;
 END $$;
 
--- Hybrid-plan: med embedding skal content-trgm ikke brukes (prod: 57s / 145k rader).
+-- Plan: semantisk gren (samme som search_chunks_hybrid) må bruke issue-HNSW, ikke seq scan.
+-- SECURITY DEFINER gir Function Scan på hele hybrid-kallet — vi EXPLAIN-er ANN-delspørringene verbatim.
 BEGIN;
 
 DO $hybrid_plan$
@@ -141,12 +132,70 @@ DECLARE
   v_zero vector(1024);
   v_long_query text :=
     'klima miljø forurensning politikk Norge parlamentet debatt lang tekst som ikke skal trigge content trgm';
+  v_index_name text := 'document_chunks_embedding_v2_issue_hnsw_idx';
+  v_case record;
 BEGIN
   SELECT embedding INTO v_zero FROM search_chunks_hybrid_explain_zero LIMIT 1;
   IF v_zero IS NULL THEN
     RETURN;
   END IF;
 
+  PERFORM set_config('hnsw.ef_search', '64', true);
+  PERFORM set_config('hnsw.iterative_scan', 'relaxed_order', true);
+  PERFORM set_config('enable_seqscan', 'off', true);
+  PERFORM set_config('enable_bitmapscan', 'off', true);
+
+  FOR v_case IN
+    SELECT NULL::text[] AS issue_ids, 'open'::text AS branch
+    UNION ALL
+    SELECT ARRAY['hybrid-explain-issue']::text[] AS issue_ids, 'scoped'::text AS branch
+  LOOP
+    v_plan := '';
+    IF v_case.issue_ids IS NULL THEN
+      FOR v_line IN
+        EXECUTE $ex$
+          EXPLAIN (FORMAT TEXT)
+          SELECT dc.id
+          FROM public.document_chunks dc
+          WHERE dc.hearing_document_id IS NULL
+            AND dc.embedding_v2 IS NOT NULL
+            AND dc.embedding_v2_status = 'ready'
+          ORDER BY dc.embedding_v2 <=> $1::vector
+          LIMIT 64
+        $ex$
+        USING v_zero
+      LOOP
+        v_plan := v_plan || v_line."QUERY PLAN" || E'\n';
+      END LOOP;
+    ELSE
+      FOR v_line IN
+        EXECUTE $ex$
+          EXPLAIN (FORMAT TEXT)
+          SELECT dc.id
+          FROM public.document_chunks dc
+          WHERE dc.issue_id = ANY ($2::text[])
+            AND dc.hearing_document_id IS NULL
+            AND dc.embedding_v2 IS NOT NULL
+            AND dc.embedding_v2_status = 'ready'
+          ORDER BY dc.embedding_v2 <=> $1::vector
+          LIMIT 64
+        $ex$
+        USING v_zero, v_case.issue_ids
+      LOOP
+        v_plan := v_plan || v_line."QUERY PLAN" || E'\n';
+      END LOOP;
+    END IF;
+
+    IF v_plan NOT ILIKE ('%' || v_index_name || '%') THEN
+      RAISE EXCEPTION 'forventet % i ANN-plan (%), fikk: %', v_index_name, v_case.branch, left(v_plan, 800);
+    END IF;
+
+    IF v_plan ILIKE '%Seq Scan on%document_chunks%' THEN
+      RAISE EXCEPTION 'forventet ingen seq scan på document_chunks (%), fikk: %', v_case.branch, left(v_plan, 800);
+    END IF;
+  END LOOP;
+
+  v_plan := '';
   FOR v_line IN
     EXECUTE $ex$
       EXPLAIN (FORMAT TEXT)
@@ -173,56 +222,5 @@ BEGIN
     RAISE EXCEPTION 'forventet ingen content_trgm_idx med embedding, fikk: %', left(v_plan, 800);
   END IF;
 END $hybrid_plan$;
-
-ROLLBACK;
-
--- EXPLAIN: enable_seqscan off + ROLLBACK (ingen DROP INDEX).
-BEGIN;
-
-DO $explain$
-DECLARE
-  v_plan text := '';
-  v_line record;
-  v_index_name text := 'document_chunks_embedding_v2_issue_hnsw_idx';
-  v_zero vector(1024);
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1
-    FROM pg_indexes
-    WHERE schemaname = 'public'
-      AND indexname = v_index_name
-  ) THEN
-    RETURN;
-  END IF;
-
-  SELECT embedding INTO v_zero FROM search_chunks_hybrid_explain_zero LIMIT 1;
-  IF v_zero IS NULL THEN
-    RETURN;
-  END IF;
-
-  PERFORM set_config('enable_seqscan', 'off', true);
-  PERFORM set_config('enable_bitmapscan', 'off', true);
-
-  FOR v_line IN
-    EXECUTE $ex$
-      EXPLAIN (FORMAT TEXT)
-      SELECT dc.id
-      FROM public.document_chunks dc
-      WHERE dc.hearing_document_id IS NULL
-        AND dc.embedding_v2 IS NOT NULL
-        AND dc.embedding_v2_status = 'ready'
-      ORDER BY dc.embedding_v2 <=> $1::vector
-      LIMIT 16
-    $ex$
-    USING v_zero
-  LOOP
-    v_plan := v_plan || v_line."QUERY PLAN" || E'\n';
-  END LOOP;
-
-  IF v_plan NOT ILIKE ('%' || v_index_name || '%')
-     AND v_plan NOT ILIKE '%document_chunks_embedding_v2_hnsw_idx%' THEN
-    RAISE EXCEPTION 'forventet HNSW-indeks i EXPLAIN, fikk: %', left(v_plan, 500);
-  END IF;
-END $explain$;
 
 ROLLBACK;
