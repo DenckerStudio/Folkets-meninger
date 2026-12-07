@@ -22,7 +22,8 @@ import { isTopicAroundSearchEnabled } from '@/lib/search/topic-around-enabled';
 import type { SakDocumentKind } from '@/lib/stortinget-documents';
 import { normalizeUtforskIssueSearchQuery } from '@/lib/search/utforsk-issue-search-api';
 
-const DEFAULT_MATCH_COUNT = 56;
+/** Fused chunk cap før dedupe til saker; lavere = raskere hybrid-RPC (maks 24 saker i UI). */
+const DEFAULT_MATCH_COUNT = 32;
 const DISPLAY_EXCERPT_CHARS = 360;
 const MAX_ITEMS = 24;
 

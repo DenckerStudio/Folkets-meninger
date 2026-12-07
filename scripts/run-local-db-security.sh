@@ -67,6 +67,9 @@ psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/embedding_v2_queue_rpcs.sql
 echo "Running embedding_backlog_health_explain.sql ..."
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/embedding_backlog_health_explain.sql
 
+echo "Running search_chunks_hybrid_explain.sql (CI harness only) ..."
+psql "$DB_URL" -v ON_ERROR_STOP=1 -v ci_harness=1 -f supabase/tests/search_chunks_hybrid_explain.sql
+
 echo "Running embedding_v2_claim_leases.sql ..."
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/embedding_v2_claim_leases.sql
 

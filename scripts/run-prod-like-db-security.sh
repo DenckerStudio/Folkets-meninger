@@ -80,6 +80,18 @@ should_defer() {
   if [[ "$base" == 20261207140100_document_chunks_v2_pending_fresh_idx_concurrent.sql ]]; then
     return 0
   fi
+  if [[ "$base" == 20261207150000_search_chunks_hybrid_perf.sql ]]; then
+    return 0
+  fi
+  if [[ "$base" == 20261207150100_document_chunks_embedding_v2_issue_hnsw_concurrent.sql ]]; then
+    return 0
+  fi
+  if [[ "$base" == 20261207190000_search_chunks_hybrid_lexical_cap.sql ]]; then
+    return 0
+  fi
+  if [[ "$base" == 20261207190100_document_chunks_issue_tsv_gin_concurrent.sql ]]; then
+    return 0
+  fi
   if [[ "$base" == 20261111100000_grant_unaccent_execute.sql ]]; then
     return 0
   fi
@@ -230,6 +242,26 @@ if [[ -f supabase/migrations/20261207120000_drop_legacy_embedding_v1.sql ]]; the
   psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261207120000_drop_legacy_embedding_v1.sql
 fi
 
+echo "Phase 5i: hybrid search perf (20261207150000 transactional + 20261207150100 CONCURRENTLY) ..."
+if [[ -f supabase/migrations/20261207150000_search_chunks_hybrid_perf.sql ]]; then
+  psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261207150000_search_chunks_hybrid_perf.sql
+fi
+if [[ -f supabase/migrations/20261207150100_document_chunks_embedding_v2_issue_hnsw_concurrent.sql ]]; then
+  export PGOPTIONS="${PGOPTIONS:--c lock_timeout=30s -c statement_timeout=0 -c maintenance_work_mem=256MB -c max_parallel_maintenance_workers=0}"
+  psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261207150100_document_chunks_embedding_v2_issue_hnsw_concurrent.sql
+  unset PGOPTIONS
+fi
+
+echo "Phase 5j: hybrid lexical cap (20261207190000 transactional + 20261207190100 CONCURRENTLY) ..."
+if [[ -f supabase/migrations/20261207190000_search_chunks_hybrid_lexical_cap.sql ]]; then
+  psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261207190000_search_chunks_hybrid_lexical_cap.sql
+fi
+if [[ -f supabase/migrations/20261207190100_document_chunks_issue_tsv_gin_concurrent.sql ]]; then
+  export PGOPTIONS="${PGOPTIONS:--c lock_timeout=30s -c statement_timeout=0 -c maintenance_work_mem=256MB -c max_parallel_maintenance_workers=0}"
+  psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261207190100_document_chunks_issue_tsv_gin_concurrent.sql
+  unset PGOPTIONS
+fi
+
 echo "Running security-lockdown-defaults.sql (supabase_admin connection) ..."
 psql "$DEFAULTS_URL" -v ON_ERROR_STOP=1 -f supabase/tests/security-lockdown-defaults.sql
 
@@ -262,6 +294,9 @@ psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/embedding_v2_queue_rpcs.sql
 
 echo "Running embedding_backlog_health_explain.sql ..."
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/embedding_backlog_health_explain.sql
+
+echo "Running search_chunks_hybrid_explain.sql (CI harness only) ..."
+psql "$DB_URL" -v ON_ERROR_STOP=1 -v ci_harness=1 -f supabase/tests/search_chunks_hybrid_explain.sql
 
 echo "Running embedding_v2_claim_leases.sql ..."
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/embedding_v2_claim_leases.sql
