@@ -11,6 +11,7 @@ import { PollBallotDistributionBarDisplay } from '@/components/polls/poll-ballot
 import { ballotShouldShowDistribution } from '@/lib/polls/ballot-distribution-layout';
 import { PollDistributionAwaitingAggregateNote } from '@/components/polls/poll-distribution-awaiting-aggregate';
 import { shouldShowPollDistributionAwaitingNote } from '@/lib/polls/poll-distribution-reveal';
+import { PollMethodologyLink } from '@/components/trust/poll-methodology-link';
 import { routes } from '@/lib/routes';
 import { formatLongDate, formatPollDeadline } from '@/lib/format/date';
 import { cn } from '@/lib/utils';
@@ -61,12 +62,15 @@ export function PollCard({ poll, totals, hasVoted = false }: PollCardProps) {
         <p className="relative mt-3 text-sm font-medium text-foreground">{POLL_ENDED_USER_MESSAGE}</p>
       ) : null}
       {showDistribution ? (
-        <PollBallotDistributionBarDisplay
-          totals={totals}
-          votingOpen={open}
-          hasVoted={hasVoted}
-          className="relative mt-4"
-        />
+        <>
+          <PollBallotDistributionBarDisplay
+            totals={totals}
+            votingOpen={open}
+            hasVoted={hasVoted}
+            className="relative mt-4"
+          />
+          <PollMethodologyLink className="relative mt-2" />
+        </>
       ) : showAwaitingNote ? (
         <PollDistributionAwaitingAggregateNote
           total={totals.total}

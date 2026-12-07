@@ -28,6 +28,7 @@ const trustLinks = [
   { href: routes.personvern, label: 'Personvern' },
   { href: routes.vilkar, label: 'Brukervilkår' },
   { href: routes.omAi, label: 'AI og modeller' },
+  { href: routes.omMetode, label: 'Metode for avstemninger' },
 ] as const;
 
 const signedOutAboutLinks = [
