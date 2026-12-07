@@ -69,8 +69,7 @@ const barSrc = readFileSync(
 );
 
 assert.match(barSrc, /POLL_BALLOT_CHOICES\.map/, 'stemmelinje itererer fast konstant');
-assert.match(heroBallotSrc, /HERO_BALLOT_CHOICE_ORDER/, 'hero bruker fast nei/blank/ja-rekkefølge');
-assert.match(heroBallotSrc, /ballotChoices=\{HERO_BALLOT_CHOICE_ORDER\}/, 'hero sender rekkefølge til PollBallot');
+assert.match(heroBallotSrc, /ballotChoices=\{POLL_BALLOT_BUTTON_ORDER\}/, 'hero sender standard knapperekkefølge');
 assert.match(pollBallotSrc, /PollBallotDistributionBar/, 'PollBallot delegerer til stemmelinjen');
 assert.match(heroBallotSrc, /PollBallot[\s\S]*compact/, 'hero bruker kompakt PollBallot');
 

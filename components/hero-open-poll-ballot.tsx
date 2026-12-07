@@ -10,9 +10,6 @@ import { readStashedPollChoice, stashPollChoice } from '@/lib/polls/poll-choice-
 import type { PollChoice, PollTotals } from '@/lib/polls/types';
 import { routes } from '@/lib/routes';
 
-/** Nei (rød) → Blank (hvit) → Ja (blå) — samme som {@link POLL_BALLOT_BUTTON_ORDER}. */
-const HERO_BALLOT_CHOICE_ORDER = ['nei', 'blank', 'ja'] as const satisfies typeof POLL_BALLOT_BUTTON_ORDER;
-
 type HeroOpenPollBallotProps = {
   poll: LandingHeroOpenPoll;
 };
@@ -62,7 +59,7 @@ export function HeroOpenPollBallot({ poll }: HeroOpenPollBallotProps) {
       loginNext={routes.home}
       compact
       guestVoteIntent
-      ballotChoices={HERO_BALLOT_CHOICE_ORDER}
+      ballotChoices={POLL_BALLOT_BUTTON_ORDER}
     />
   );
 }
