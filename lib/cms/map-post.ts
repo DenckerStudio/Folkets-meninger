@@ -4,6 +4,7 @@ import { getCmsBaseUrl } from '@/lib/cms/payload-client';
 import { sanitizeBlogDraftBodyMarkdown } from '@/lib/blog/blog-draft-body';
 import { mapPayloadSourcesToPublic } from '@/lib/blog/public-post-sources';
 import { BLOG_AUTHOR_LABEL } from '@/lib/blog/types';
+import { decodePayloadRelatedEntityIds } from '@/lib/cms/payload-related-ids';
 
 function resolveRelation<T extends { id?: string }>(value: T | string | null | undefined): T | null {
   if (!value || typeof value === 'string') return null;
@@ -68,8 +69,8 @@ export function mapPayloadPostToPublic(post: PayloadPost): BlogPostPublic {
     excerpt: post.excerpt,
     body_md,
     tags,
-    related_sak_ids: (post.relatedSakIds ?? []).map((row) => row.id).filter(Boolean),
-    related_horing_ids: (post.relatedHoringIds ?? []).map((row) => row.id).filter(Boolean),
+    related_sak_ids: decodePayloadRelatedEntityIds(post.relatedSakIds),
+    related_horing_ids: decodePayloadRelatedEntityIds(post.relatedHoringIds),
     published_at: resolvePayloadPublishedAt(post),
     updated_at:
       post.updatedAtDisplay ?? post.updatedAt ?? resolvePayloadPublishedAt(post) ?? null,
