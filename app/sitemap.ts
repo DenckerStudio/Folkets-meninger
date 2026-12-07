@@ -23,6 +23,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/denne-uka`, changeFrequency: 'daily', priority: 0.55 },
     { url: `${base}/blogg`, changeFrequency: 'weekly', priority: 0.5 },
     { url: `${base}/om/ai`, changeFrequency: 'monthly', priority: 0.3 },
+    { url: `${base}/stemme-plus`, changeFrequency: 'monthly', priority: 0.35 },
     { url: `${base}/personvern`, changeFrequency: 'monthly', priority: 0.3 },
     { url: `${base}/vilkar`, changeFrequency: 'monthly', priority: 0.3 },
   ];

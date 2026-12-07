@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { ShareTrigger } from '@/components/share/share-trigger';
 import { useChatOverlay } from '@/components/chat/chat-overlay-context';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
@@ -46,6 +47,12 @@ export function SakPageActions({ sakId, title, description, className = '' }: Sa
       >
         Spør Stemme+
       </button>
+      <Link
+        href={routes.stemmePlus}
+        className="inline-flex min-h-11 items-center rounded-xl px-3 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-brand hover:underline"
+      >
+        Om Stemme+
+      </Link>
     </nav>
   );
 }

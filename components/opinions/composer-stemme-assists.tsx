@@ -15,6 +15,7 @@ import {
 import { canUseOverlayActions, resolveChatGate, type ChatGateReason } from '@/lib/chat/overlay';
 import type { SearxngHit } from '@/lib/chat/searxng';
 import { routes } from '@/lib/routes';
+import { loginWithNext } from '@/lib/safe-redirect';
 import { cn } from '@/lib/utils';
 
 type ComposerStemmeAssistsProps = {
@@ -132,7 +133,7 @@ export function ComposerStemmeAssists({
         <div className="flex shrink-0 items-center gap-2">
           <StemmePlusBadge size="sm" />
           <Link
-            href={`${routes.minSide}/stemme-plus`}
+            href={gate === 'login' ? loginWithNext(routes.stemmePlus) : routes.stemmePlus}
             className="inline-flex rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground"
           >
             {gate === 'login' ? 'Logg inn' : 'Se Stemme+'}
