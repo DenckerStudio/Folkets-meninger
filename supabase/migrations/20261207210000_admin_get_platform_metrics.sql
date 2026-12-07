@@ -8,7 +8,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
-SET search_path TO ''
+SET search_path TO public, auth, pg_temp
 AS $function$
 DECLARE
   v_actor uuid;

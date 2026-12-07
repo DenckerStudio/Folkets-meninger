@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const migration = readFileSync(
-  join(process.cwd(), 'supabase/migrations/20261207200000_admin_get_platform_metrics.sql'),
+  join(process.cwd(), 'supabase/migrations/20261207210000_admin_get_platform_metrics.sql'),
   'utf-8',
 );
 
@@ -18,7 +18,7 @@ function extractFunction(name: string): string {
 }
 
 const adminGetPlatformMetrics = extractFunction('admin_get_platform_metrics');
-assert.match(adminGetPlatformMetrics, /SET search_path TO ''/i);
+assert.match(adminGetPlatformMetrics, /SET search_path TO public, auth, pg_temp/i);
 assert.match(
   adminGetPlatformMetrics,
   /v_actor := public\.require_admin_user_id\(p_admin_user_id\)/,
