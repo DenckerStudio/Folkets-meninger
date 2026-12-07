@@ -329,6 +329,9 @@ infra/               coolify/ (cms.md + historical plan), searxng/
 - `/dashboard/appens-fremtid`: forslag, endringslogg, veikart (`app_suggestions*`,
   `app_changelog_entries`, `app_roadmap_items`). Admins choose which forslag open for
   voting. Fider is not used by the app.
+- **PR-mal:** `.github/PULL_REQUEST_TEMPLATE.md` — `Roadmap:` / `Changelog:` (bokmål). Parser:
+  `lib/app-future/pr-fields.ts`. CI: `pr-app-future-fields` (::warning::, failer ikke). Etter merge:
+  n8n → `ingest_pr_app_future` (`docs/app-future-pr-ingest.md`). `[lokal-ai]`-titler = skip/ingen.
 
 ## Environment
 

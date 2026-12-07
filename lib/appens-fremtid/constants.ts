@@ -65,6 +65,7 @@ export type RoadmapItem = {
   title: string;
   body: string;
   status: RoadmapStatus;
+  slug: string;
   sortOrder: number;
   createdAt: string;
 };

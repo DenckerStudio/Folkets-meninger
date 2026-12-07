@@ -9,6 +9,22 @@ on:
   workflow_dispatch:
 
 jobs:
+  pr-app-future-fields:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Myk sjekk av Roadmap/Changelog i PR-tekst
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node scripts/check-pr-app-future-fields.mjs
+
   lint-and-build:
     runs-on: ubuntu-latest
     env:

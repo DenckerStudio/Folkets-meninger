@@ -58,8 +58,12 @@ copy `.env.example`; DB: `npm run supabase:start`. Optional: `npm run test:e2e`.
 
 ## Workflow
 
-- Feature branch → PR to `main`; all five CI jobs green: `lint-and-build`, `test-unit`,
-  `unit-tests`, `db-security`, `migration-sql-lint`.
+- Feature branch → PR to `main`; fyll alltid ut `Roadmap:` og `Changelog:` i PR-teksten etter
+ `.github/PULL_REQUEST_TEMPLATE.md` (`Roadmap: ingen` / `Changelog: skip` for interne PR-er).
+ Parser: `lib/app-future/pr-fields.ts`. Etter merge kaller n8n `ingest_pr_app_future` (se
+ `docs/app-future-pr-ingest.md`).
+- CI jobs green: `pr-app-future-fields` (myk advarsel), `lint-and-build`, `test-unit`,
+ `unit-tests`, `db-security`, `migration-sql-lint`.
 - **Friction** and **Pixel** review on product/UI changes. **Chief of Staff** approves merges to
   `main` on Mathias's behalf.
 - **Mathias** personally: Stripe/money live, outgoing posts, irreversible deletes, opening

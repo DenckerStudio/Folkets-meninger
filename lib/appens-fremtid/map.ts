@@ -72,11 +72,15 @@ export function mapRoadmapRow(row: Record<string, unknown>): RoadmapItem | null 
   }
   if (!isRoadmapStatus(row.status)) return null;
   const sortRaw = typeof row.sort_order === 'number' ? row.sort_order : Number(row.sort_order);
+  const slug =
+    typeof row.slug === 'string' && row.slug.trim() ? row.slug.trim() : '';
+  if (!slug) return null;
   return {
     id: row.id,
     title: row.title,
     body: row.body,
     status: row.status,
+    slug,
     sortOrder: Number.isFinite(sortRaw) ? Math.floor(sortRaw) : 0,
     createdAt: typeof row.created_at === 'string' ? row.created_at : '',
   };
