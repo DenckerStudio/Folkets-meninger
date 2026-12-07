@@ -7,7 +7,7 @@ import {
   UMAMI_ADMIN_FETCH_TIMEOUT_MS,
   type UmamiAdminClientConfig,
   type UmamiFetchFn,
-} from '@/lib/admin/analytics/umami-admin-client';
+} from '@/lib/admin/analytics/umami-admin-client.shared';
 
 const config: UmamiAdminClientConfig = {
   baseUrl: 'http://umami.internal:3000',

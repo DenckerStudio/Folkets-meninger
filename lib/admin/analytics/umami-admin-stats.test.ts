@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { resetUmamiAdminClientForTests } from '@/lib/admin/analytics/umami-admin-client';
+import { resetUmamiAdminClientForTests } from '@/lib/admin/analytics/umami-admin-client.shared';
 import {
   getMissingUmamiStatsEnvKeys,
   isUmamiStatsEnvConfigured,
   loadUmamiAdminStatsDirect,
   UMAMI_STATS_ENV_KEYS,
-} from '@/lib/admin/analytics/umami-admin-stats';
+} from '@/lib/admin/analytics/umami-admin-stats.shared';
 
 async function main(): Promise<void> {
 const saved: Record<string, string | undefined> = {};

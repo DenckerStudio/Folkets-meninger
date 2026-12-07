@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { unstable_cache } from 'next/cache';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getServiceSupabase } from '@/lib/supabase';
@@ -9,22 +11,27 @@ import {
   type AdminStatsPeriodDays,
   type PeriodTrend,
 } from '@/lib/admin/analytics/period-trend';
-import { loadAdminAnalyticsOverview } from '@/lib/admin/analytics/overview';
+import { loadAdminAnalyticsOverview, type AdminAnalyticsOverview } from '@/lib/admin/analytics/overview';
+import { mapWithConcurrency } from '@/lib/admin/analytics/async-pool';
+
+export const PLATFORM_SERIES_BUCKET_CONCURRENCY = 6;
 
 export type PlatformMetricKey = 'users' | 'votes' | 'stances' | 'issues';
 
 export type PlatformSeriesPoint = {
   key: string;
   label: string;
-  users: number;
+  users: number | null;
   votes: number;
   stances: number;
   issues: number;
 };
 
 export type PlatformMetricSummary = {
+  available: boolean;
   total: number;
-  inPeriod: PeriodTrend;
+  periodCount: number | null;
+  inPeriod: PeriodTrend | null;
 };
 
 export type AdminPlatformMetrics = {
@@ -35,9 +42,20 @@ export type AdminPlatformMetrics = {
   series: PlatformSeriesPoint[];
 };
 
-type CountSource =
-  | { kind: 'public'; table: string; timeColumn: string }
-  | { kind: 'auth'; table: 'users'; timeColumn: 'created_at' };
+type CountSource = {
+  table: string;
+  timeColumn: string;
+};
+
+type CountSeriesKey = Exclude<PlatformMetricKey, 'users'>;
+
+const METRIC_SOURCES: Record<CountSeriesKey, CountSource> = {
+  votes: { table: 'poll_votes', timeColumn: 'created_at' },
+  stances: { table: 'issue_stances', timeColumn: 'created_at' },
+  issues: { table: 'stortinget_issues', timeColumn: 'last_synced_at' },
+};
+
+const COUNT_SERIES_KEYS: CountSeriesKey[] = ['votes', 'stances', 'issues'];
 
 async function countBetween(
   service: SupabaseClient,
@@ -45,31 +63,12 @@ async function countBetween(
   fromIso: string,
   toIso: string,
 ): Promise<number> {
-  const base =
-    source.kind === 'auth'
-      ? service.schema('auth').from(source.table)
-      : service.from(source.table);
-
-  const { count, error } = await base
+  const { count, error } = await service
+    .from(source.table)
     .select('*', { count: 'exact', head: true })
     .gte(source.timeColumn, fromIso)
     .lt(source.timeColumn, toIso);
 
-  if (error) {
-    const code = postgrestErrorCode(error);
-    throw new Error(
-      code ? `Telling feilet (kode ${code})` : 'Telling feilet',
-    );
-  }
-  return count ?? 0;
-}
-
-async function countTotal(service: SupabaseClient, source: CountSource): Promise<number> {
-  const base =
-    source.kind === 'auth'
-      ? service.schema('auth').from(source.table)
-      : service.from(source.table);
-  const { count, error } = await base.select('*', { count: 'exact', head: true });
   if (error) {
     const code = postgrestErrorCode(error);
     throw new Error(code ? `Telling feilet (kode ${code})` : 'Telling feilet');
@@ -77,31 +76,65 @@ async function countTotal(service: SupabaseClient, source: CountSource): Promise
   return count ?? 0;
 }
 
-const METRIC_SOURCES: Record<PlatformMetricKey, CountSource> = {
-  users: { kind: 'auth', table: 'users', timeColumn: 'created_at' },
-  votes: { kind: 'public', table: 'poll_votes', timeColumn: 'created_at' },
-  stances: { kind: 'public', table: 'issue_stances', timeColumn: 'created_at' },
-  issues: { kind: 'public', table: 'stortinget_issues', timeColumn: 'last_synced_at' },
-};
+async function countTotal(service: SupabaseClient, source: CountSource): Promise<number> {
+  const { count, error } = await service.from(source.table).select('*', { count: 'exact', head: true });
+  if (error) {
+    const code = postgrestErrorCode(error);
+    throw new Error(code ? `Telling feilet (kode ${code})` : 'Telling feilet');
+  }
+  return count ?? 0;
+}
 
-async function loadMetricSummary(
+function unavailableMetric(): PlatformMetricSummary {
+  return { available: false, total: 0, periodCount: null, inPeriod: null };
+}
+
+function userMetricFromOverview(
+  user: AdminAnalyticsOverview['user'],
+  periodDays: AdminStatsPeriodDays,
+): PlatformMetricSummary {
+  if (!user) {
+    return unavailableMetric();
+  }
+  if (periodDays === 7) {
+    return {
+      available: true,
+      total: user.totalRegistered,
+      periodCount: user.newLast7Days,
+      inPeriod: null,
+    };
+  }
+  return {
+    available: true,
+    total: user.totalRegistered,
+    periodCount: null,
+    inPeriod: null,
+  };
+}
+
+async function loadCountMetricSummary(
   service: SupabaseClient,
-  key: PlatformMetricKey,
+  key: CountSeriesKey,
   periodDays: AdminStatsPeriodDays,
   now: Date,
-  totalOverride?: number,
 ): Promise<PlatformMetricSummary> {
   const source = METRIC_SOURCES[key];
-  const { currentFrom, currentTo, previousFrom, previousTo } = periodWindowBounds(periodDays, now);
-  const [total, current, previous] = await Promise.all([
-    totalOverride ?? countTotal(service, source),
-    countBetween(service, source, currentFrom.toISOString(), currentTo.toISOString()),
-    countBetween(service, source, previousFrom.toISOString(), previousTo.toISOString()),
-  ]);
-  return {
-    total,
-    inPeriod: computePeriodTrend(current, previous),
-  };
+  try {
+    const { currentFrom, currentTo, previousFrom, previousTo } = periodWindowBounds(periodDays, now);
+    const [total, current, previous] = await Promise.all([
+      countTotal(service, source),
+      countBetween(service, source, currentFrom.toISOString(), currentTo.toISOString()),
+      countBetween(service, source, previousFrom.toISOString(), previousTo.toISOString()),
+    ]);
+    return {
+      available: true,
+      total,
+      periodCount: current,
+      inPeriod: computePeriodTrend(current, previous),
+    };
+  } catch {
+    return unavailableMetric();
+  }
 }
 
 async function loadSeries(
@@ -110,26 +143,41 @@ async function loadSeries(
   now: Date,
 ): Promise<PlatformSeriesPoint[]> {
   const buckets = buildTimeBuckets(periodDays, now);
-  const keys: PlatformMetricKey[] = ['users', 'votes', 'stances', 'issues'];
 
-  const points: PlatformSeriesPoint[] = [];
-  for (const bucket of buckets) {
+  return mapWithConcurrency(buckets, PLATFORM_SERIES_BUCKET_CONCURRENCY, async (bucket) => {
     const fromIso = bucket.start.toISOString();
     const toIso = bucket.end.toISOString();
-    const counts = await Promise.all(
-      keys.map((key) => countBetween(service, METRIC_SOURCES[key], fromIso, toIso)),
-    );
-    points.push({
-      key: bucket.key,
-      label: bucket.label,
-      users: counts[0] ?? 0,
-      votes: counts[1] ?? 0,
-      stances: counts[2] ?? 0,
-      issues: counts[3] ?? 0,
-    });
-  }
-  return points;
+    try {
+      const counts = await Promise.all(
+        COUNT_SERIES_KEYS.map((key) => countBetween(service, METRIC_SOURCES[key], fromIso, toIso)),
+      );
+      return {
+        key: bucket.key,
+        label: bucket.label,
+        users: null,
+        votes: counts[0] ?? 0,
+        stances: counts[1] ?? 0,
+        issues: counts[2] ?? 0,
+      };
+    } catch {
+      return {
+        key: bucket.key,
+        label: bucket.label,
+        users: null,
+        votes: 0,
+        stances: 0,
+        issues: 0,
+      };
+    }
+  });
 }
+
+const EMPTY_METRICS: Record<PlatformMetricKey, PlatformMetricSummary> = {
+  users: unavailableMetric(),
+  votes: unavailableMetric(),
+  stances: unavailableMetric(),
+  issues: unavailableMetric(),
+};
 
 async function loadAdminPlatformMetricsUncached(
   adminUserId: string,
@@ -141,37 +189,29 @@ async function loadAdminPlatformMetricsUncached(
       ready: false,
       periodDays,
       generatedAt: new Date().toISOString(),
-      metrics: {
-        users: { total: 0, inPeriod: computePeriodTrend(0, 0) },
-        votes: { total: 0, inPeriod: computePeriodTrend(0, 0) },
-        stances: { total: 0, inPeriod: computePeriodTrend(0, 0) },
-        issues: { total: 0, inPeriod: computePeriodTrend(0, 0) },
-      },
+      metrics: EMPTY_METRICS,
       series: [],
     };
   }
 
   const service = getServiceSupabase();
   const now = new Date();
-  try {
-    const [users, votes, stances, issues, series] = await Promise.all([
-      loadMetricSummary(service, 'users', periodDays, now, overview.user.totalRegistered),
-      loadMetricSummary(service, 'votes', periodDays, now),
-      loadMetricSummary(service, 'stances', periodDays, now),
-      loadMetricSummary(service, 'issues', periodDays, now),
-      loadSeries(service, periodDays, now),
-    ]);
+  const users = userMetricFromOverview(overview.user, periodDays);
 
-    return {
-      ready: true,
-      periodDays,
-      generatedAt: now.toISOString(),
-      metrics: { users, votes, stances, issues },
-      series,
-    };
-  } catch {
-    throw new Error('Kunne ikke laste plattformtall');
-  }
+  const [votes, stances, issues, series] = await Promise.all([
+    loadCountMetricSummary(service, 'votes', periodDays, now),
+    loadCountMetricSummary(service, 'stances', periodDays, now),
+    loadCountMetricSummary(service, 'issues', periodDays, now),
+    loadSeries(service, periodDays, now),
+  ]);
+
+  return {
+    ready: true,
+    periodDays,
+    generatedAt: now.toISOString(),
+    metrics: { users, votes, stances, issues },
+    series,
+  };
 }
 
 function getCachedLoader(periodDays: AdminStatsPeriodDays) {

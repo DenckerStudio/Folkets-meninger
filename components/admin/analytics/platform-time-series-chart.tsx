@@ -17,8 +17,7 @@ import { resolveSeriesGranularity } from '@/lib/admin/analytics/period-trend';
 import { cn } from '@/lib/utils';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 
-const SERIES_OPTIONS: Array<{ key: PlatformMetricKey; label: string; color: string }> = [
-  { key: 'users', label: 'Nye brukere', color: 'hsl(var(--brand))' },
+const SERIES_OPTIONS: Array<{ key: Exclude<PlatformMetricKey, 'users'>; label: string; color: string }> = [
   { key: 'votes', label: 'Stemmer', color: 'hsl(var(--chart-2, 142 76% 36%))' },
   { key: 'stances', label: 'Meninger', color: 'hsl(var(--chart-3, 221 83% 53%))' },
   { key: 'issues', label: 'Saker', color: 'hsl(var(--chart-4, 25 95% 53%))' },
@@ -30,7 +29,10 @@ type PlatformTimeSeriesChartProps = {
 };
 
 export function PlatformTimeSeriesChart({ series, periodDays }: PlatformTimeSeriesChartProps) {
-  const [active, setActive] = useState<PlatformMetricKey[]>(['users', 'votes', 'stances']);
+  const [active, setActive] = useState<Array<Exclude<PlatformMetricKey, 'users'>>>([
+    'votes',
+    'stances',
+  ]);
   const granularity = resolveSeriesGranularity(periodDays);
   const granularityLabel = granularity === 'day' ? 'per dag' : 'per uke';
 
@@ -38,7 +40,6 @@ export function PlatformTimeSeriesChart({ series, periodDays }: PlatformTimeSeri
     () =>
       series.map((point) => ({
         name: point.label,
-        users: point.users,
         votes: point.votes,
         stances: point.stances,
         issues: point.issues,
@@ -47,7 +48,7 @@ export function PlatformTimeSeriesChart({ series, periodDays }: PlatformTimeSeri
   );
 
   const allZero = series.every(
-    (point) => point.users === 0 && point.votes === 0 && point.stances === 0 && point.issues === 0,
+    (point) => point.votes === 0 && point.stances === 0 && point.issues === 0,
   );
 
   if (allZero) {
@@ -120,7 +121,8 @@ export function PlatformTimeSeriesChart({ series, periodDays }: PlatformTimeSeri
         </ResponsiveContainer>
       </div>
       <p className="text-xs text-muted-foreground">
-        Utvikling {granularityLabel} (kun aggregerte tall, ingen enkeltpersoner).
+        Utvikling {granularityLabel} for stemmer, meninger og saker (kun aggregerte tall). Nye
+        brukere per bøtte krever utvidet admin-RPC og vises ikke her.
       </p>
     </div>
   );

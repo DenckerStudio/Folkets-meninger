@@ -44,7 +44,7 @@ export function formatTrendLabel(trend: PeriodTrend): string {
 export type TimeBucketGranularity = 'day' | 'week';
 
 export function resolveSeriesGranularity(periodDays: AdminStatsPeriodDays): TimeBucketGranularity {
-  return periodDays >= 90 ? 'week' : 'day';
+  return periodDays === 90 ? 'week' : 'day';
 }
 
 export type TimeBucketSpec = {

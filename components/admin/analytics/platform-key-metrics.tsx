@@ -32,6 +32,8 @@ const METRIC_LABELS: Record<
   },
 };
 
+const UNAVAILABLE_LABEL = 'Ikke tilgjengelig';
+
 type PlatformKeyMetricsProps = {
   data: AdminPlatformMetrics;
   periodDays: AdminStatsPeriodDays;
@@ -100,29 +102,50 @@ export function PlatformKeyMetrics({
         {(Object.keys(METRIC_LABELS) as Array<keyof typeof METRIC_LABELS>).map((key) => {
           const labels = METRIC_LABELS[key];
           const metric = data.metrics[key];
-          const periodValue = metric.inPeriod.current;
-          const trendLabel = formatTrendLabel(metric.inPeriod);
+          const trendLabel =
+            metric.inPeriod !== null ? formatTrendLabel(metric.inPeriod) : UNAVAILABLE_LABEL;
+
           return (
             <div key={key} className="rounded-xl border border-border bg-card p-4 shadow-sm">
               <p className="text-sm font-medium text-muted-foreground">{labels.title}</p>
-              <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">
-                {periodValue.toLocaleString('nb-NO')}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {labels.periodLabel} siste {periodDays} dager
-              </p>
-              <TrendBadge trendLabel={trendLabel} delta={metric.inPeriod.delta} />
-              <p className="mt-3 border-t border-border pt-3 text-xs text-muted-foreground">
-                {labels.totalLabel}:{' '}
-                <span className="font-medium tabular-nums text-foreground">
-                  {metric.total.toLocaleString('nb-NO')}
-                </span>
-              </p>
-              {periodValue === 0 ? (
-                <p className="mt-2 text-xs text-muted-foreground" role="status">
-                  Ingen registrert i perioden.
+              {!metric.available ? (
+                <p className="mt-2 text-lg font-medium text-muted-foreground" role="status">
+                  {UNAVAILABLE_LABEL}
                 </p>
-              ) : null}
+              ) : (
+                <>
+                  <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">
+                    {metric.periodCount === null ? (
+                      <span className="text-lg font-medium text-muted-foreground">{UNAVAILABLE_LABEL}</span>
+                    ) : (
+                      metric.periodCount.toLocaleString('nb-NO')
+                    )}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {labels.periodLabel} siste {periodDays} dager
+                  </p>
+                  <TrendBadge
+                    trendLabel={trendLabel}
+                    delta={metric.inPeriod?.delta ?? 0}
+                  />
+                  <p className="mt-3 border-t border-border pt-3 text-xs text-muted-foreground">
+                    {labels.totalLabel}:{' '}
+                    <span className="font-medium tabular-nums text-foreground">
+                      {metric.total.toLocaleString('nb-NO')}
+                    </span>
+                  </p>
+                  {metric.periodCount === 0 ? (
+                    <p className="mt-2 text-xs text-muted-foreground" role="status">
+                      Ingen registrert i perioden.
+                    </p>
+                  ) : null}
+                  {key === 'users' && periodDays !== 7 && metric.periodCount === null ? (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Periodeltell for brukere er bare tilgjengelig for 7 dager (via admin-oversikt).
+                    </p>
+                  ) : null}
+                </>
+              )}
             </div>
           );
         })}
