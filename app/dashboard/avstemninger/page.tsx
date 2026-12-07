@@ -1,7 +1,11 @@
 import { DashboardPage } from '@/components/dashboard/dashboard-page';
 import { PageHeader } from '@/components/page-header';
-import { PollCard } from '@/components/polls/poll-card';
+import {
+  AvstemningerSections,
+  type AvstemningPollCardItem,
+} from '@/components/polls/avstemninger-sections';
 import { PollListEmptyState } from '@/components/polls/poll-list-empty-state';
+import { groupAvstemningPolls } from '@/lib/polls/avstemning-list-grouping';
 import { getPollTotals, getUserHasVotedOnPolls, listOpenPolls } from '@/lib/polls/service';
 import { getServerSupabase } from '@/lib/supabase-server';
 import { redactPollTotalsForViewer } from '@/lib/polls/poll-distribution-reveal';
@@ -18,15 +22,13 @@ export const metadata = buildPageMetadata({
   canonicalPath: '/dashboard/avstemninger',
 });
 
-export default async function AvstemningerPage() {
-  const polls = await listOpenPolls(40);
-  const supabase = await getServerSupabase();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+async function enrichPollCards(
+  polls: Awaited<ReturnType<typeof listOpenPolls>>,
+  userId: string | undefined,
+): Promise<AvstemningPollCardItem[]> {
   const pollIds = polls.map((p) => p.id);
-  const votedPollIds = user ? await getUserHasVotedOnPolls(user.id, pollIds) : new Set<string>();
-  const withTotals = await Promise.all(
+  const votedPollIds = userId ? await getUserHasVotedOnPolls(userId, pollIds) : new Set<string>();
+  return Promise.all(
     polls.map(async (poll) => {
       const totals = await getPollTotals(poll.id);
       const hasVoted = votedPollIds.has(poll.id);
@@ -38,6 +40,24 @@ export default async function AvstemningerPage() {
       };
     }),
   );
+}
+
+export default async function AvstemningerPage() {
+  const polls = await listOpenPolls(40);
+  const supabase = await getServerSupabase();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const withTotals = await enrichPollCards(polls, user?.id);
+  const grouped = groupAvstemningPolls(polls);
+  const byId = new Map(withTotals.map((item) => [item.poll.id, item] as const));
+
+  const mapGrouped = (sectionPolls: typeof polls) =>
+    sectionPolls.map((p) => byId.get(p.id)).filter((item): item is AvstemningPollCardItem => item != null);
+
+  const open = mapGrouped(grouped.open);
+  const actions = mapGrouped(grouped.actions);
+  const closed = mapGrouped(grouped.closed);
 
   return (
     <DashboardPage>
@@ -48,11 +68,7 @@ export default async function AvstemningerPage() {
       {withTotals.length === 0 ? (
         <PollListEmptyState />
       ) : (
-        <div className="grid gap-3 sm:gap-4">
-          {withTotals.map(({ poll, totals, hasVoted }) => (
-            <PollCard key={poll.id} poll={poll} totals={totals} hasVoted={hasVoted} />
-          ))}
-        </div>
+        <AvstemningerSections open={open} actions={actions} closed={closed} />
       )}
     </DashboardPage>
   );
