@@ -15,6 +15,12 @@ const tracked = [
   '/dashboard/politikere',
   '/dashboard/horinger',
   '/dashboard/folkets-meninger',
+  '/dashboard/sak/storting-12345',
+  '/dashboard/sak/550e8400-e29b-41d4-a716-446655440000',
+  '/dashboard/avstemninger/some-poll',
+  '/dashboard/politikere/AB123',
+  '/dashboard/folkets-meninger/opinion-1',
+  '/dashboard/sporsmal/q-1',
 ];
 
 for (const path of tracked) {
@@ -35,12 +41,6 @@ const notTracked = [
   '/dashboard/chat',
   '/dashboard/valgomat',
   '/dashboard/innsikt',
-  '/dashboard/sak/storting-12345',
-  '/dashboard/sak/550e8400-e29b-41d4-a716-446655440000',
-  '/dashboard/avstemninger/some-poll',
-  '/dashboard/politikere/AB123',
-  '/dashboard/folkets-meninger/opinion-1',
-  '/dashboard/sporsmal/q-1',
   '/dashboard/utforsk/reels',
 ];
 
