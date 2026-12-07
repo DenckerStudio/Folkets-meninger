@@ -1,10 +1,8 @@
 import type { AdminAnalyticsOverview } from '@/lib/admin/analytics/overview';
-import { AnalyticsCollectionDisabled } from '@/components/admin/analytics/analytics-collection-disabled';
 
 type OverviewCardsProps = {
   user: NonNullable<AdminAnalyticsOverview['user']>;
   traffic: NonNullable<AdminAnalyticsOverview['traffic']>;
-  trafficCollectionEnabled: boolean;
 };
 
 type StatCardProps = {
@@ -21,46 +19,31 @@ function StatCard({ label, value, caption }: StatCardProps) {
         {value.toLocaleString('nb-NO')}
       </p>
       {caption ? <p className="mt-2 text-xs text-muted-foreground">{caption}</p> : null}
+      {value === 0 ? (
+        <p className="mt-2 text-xs text-muted-foreground" role="status">
+          Ingen registrert ennå.
+        </p>
+      ) : null}
     </div>
   );
 }
 
-export function OverviewCards({ user, traffic, trafficCollectionEnabled }: OverviewCardsProps) {
+/** Sekundære tall (besøk, innlogging, Stemme+) under plattform-nøkkeltall. */
+export function OverviewCards({ user, traffic }: OverviewCardsProps) {
   return (
-    <div className="space-y-6">
-      {!trafficCollectionEnabled ? <AnalyticsCollectionDisabled /> : null}
+    <div className="space-y-3">
+      <h2 className="text-sm font-semibold text-foreground">Engasjement og trafikk (30 dager)</h2>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {trafficCollectionEnabled ? (
-          <>
-            <StatCard
-              label="Sidevisninger (30 dager)"
-              value={traffic.pageViews}
-              caption="Crawlere filtreres bort."
-            />
-            <StatCard
-              label="Unike besøkende"
-              value={traffic.uniqueVisitors}
-              caption="Telles når besøksanalyse er slått på. Crawlere filtreres bort."
-            />
-          </>
-        ) : null}
-        <StatCard label="Registrerte" value={user.totalRegistered} />
-        <StatCard label="Nye siste 7 dager" value={user.newLast7Days} />
-        <StatCard label="Innlogget siste 30 dager" value={user.signedInLast30Days} />
+        <StatCard label="Sidevisninger" value={traffic.pageViews} caption="Førsteparts telling." />
+        <StatCard label="Unike besøkende" value={traffic.uniqueVisitors} />
+        <StatCard label="Innlogget" value={user.signedInLast30Days} caption="Siste 30 dager." />
         <StatCard
           label="Inaktive"
           value={user.inactiveApprox}
-          caption={`Ingen innlogging på ${user.inactiveDaysThreshold} dager, eller aldri innlogget.`}
+          caption={`Ingen innlogging på ${user.inactiveDaysThreshold} dager, eller aldri.`}
         />
         <StatCard label="Stemme+" value={user.stemmePlus} />
-        {trafficCollectionEnabled ? (
-          <>
-            <StatCard label="Landinger på avstemninger" value={traffic.pollLandings} />
-            <StatCard label="Klikk på delingslenker" value={traffic.shareClicks} />
-          </>
-        ) : (
-          <StatCard label="Klikk på delingslenker" value={traffic.shareClicks} />
-        )}
+        <StatCard label="Klikk på delingslenker" value={traffic.shareClicks} />
       </div>
     </div>
   );

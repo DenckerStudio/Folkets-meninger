@@ -1,0 +1,127 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import {
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import type { AdminPlatformMetrics, PlatformMetricKey } from '@/lib/admin/analytics/platform-metrics';
+import type { AdminStatsPeriodDays } from '@/lib/admin/analytics/period-trend';
+import { resolveSeriesGranularity } from '@/lib/admin/analytics/period-trend';
+import { cn } from '@/lib/utils';
+import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
+
+const SERIES_OPTIONS: Array<{ key: PlatformMetricKey; label: string; color: string }> = [
+  { key: 'users', label: 'Nye brukere', color: 'hsl(var(--brand))' },
+  { key: 'votes', label: 'Stemmer', color: 'hsl(var(--chart-2, 142 76% 36%))' },
+  { key: 'stances', label: 'Meninger', color: 'hsl(var(--chart-3, 221 83% 53%))' },
+  { key: 'issues', label: 'Saker', color: 'hsl(var(--chart-4, 25 95% 53%))' },
+];
+
+type PlatformTimeSeriesChartProps = {
+  series: AdminPlatformMetrics['series'];
+  periodDays: AdminStatsPeriodDays;
+};
+
+export function PlatformTimeSeriesChart({ series, periodDays }: PlatformTimeSeriesChartProps) {
+  const [active, setActive] = useState<PlatformMetricKey[]>(['users', 'votes', 'stances']);
+  const granularity = resolveSeriesGranularity(periodDays);
+  const granularityLabel = granularity === 'day' ? 'per dag' : 'per uke';
+
+  const chartData = useMemo(
+    () =>
+      series.map((point) => ({
+        name: point.label,
+        users: point.users,
+        votes: point.votes,
+        stances: point.stances,
+        issues: point.issues,
+      })),
+    [series],
+  );
+
+  const allZero = series.every(
+    (point) => point.users === 0 && point.votes === 0 && point.stances === 0 && point.issues === 0,
+  );
+
+  if (allZero) {
+    return (
+      <p className="rounded-xl border border-border bg-muted/30 p-4 text-sm text-muted-foreground" role="status">
+        Ingen aktivitet i valgt periode — diagrammet vises når det finnes tall.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Velg serier i diagrammet">
+        {SERIES_OPTIONS.map((option) => {
+          const selected = active.includes(option.key);
+          return (
+            <button
+              key={option.key}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => {
+                setActive((prev) => {
+                  if (prev.includes(option.key)) {
+                    if (prev.length === 1) return prev;
+                    return prev.filter((k) => k !== option.key);
+                  }
+                  return [...prev, option.key];
+                });
+              }}
+              className={cn(
+                'inline-flex min-h-11 items-center rounded-lg border px-3 text-sm font-medium transition-colors',
+                VURDER_FOCUS_RING,
+                selected
+                  ? 'border-brand/40 bg-brand/10 text-foreground'
+                  : 'border-border text-muted-foreground hover:bg-muted/50',
+              )}
+            >
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+      <div className="h-64 w-full min-w-0 rounded-xl border border-border bg-card p-2 sm:h-72 sm:p-4">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" className="stroke-border/60" />
+            <XAxis dataKey="name" tick={{ fontSize: 11 }} interval="preserveStartEnd" />
+            <YAxis allowDecimals={false} tick={{ fontSize: 11 }} width={36} />
+            <Tooltip
+              contentStyle={{
+                background: 'hsl(var(--card))',
+                border: '1px solid hsl(var(--border))',
+                borderRadius: '0.75rem',
+              }}
+            />
+            <Legend />
+            {SERIES_OPTIONS.filter((o) => active.includes(o.key)).map((option) => (
+              <Line
+                key={option.key}
+                type="monotone"
+                dataKey={option.key}
+                name={option.label}
+                stroke={option.color}
+                strokeWidth={2}
+                dot={false}
+                isAnimationActive={false}
+              />
+            ))}
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Utvikling {granularityLabel} (kun aggregerte tall, ingen enkeltpersoner).
+      </p>
+    </div>
+  );
+}
