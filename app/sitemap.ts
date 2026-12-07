@@ -1,32 +1,16 @@
 import type { MetadataRoute } from 'next';
 import { listPublishedBlogSlugsForSitemap } from '@/lib/blog/service';
+import { loadPublicListingVisibility } from '@/lib/public-pages/guest-nav-visibility';
 import { getSiteUrl } from '@/lib/seo/metadata';
 import { loadBlogSitemapEntriesWithCmsFallback } from '@/lib/sitemap/blog-routes';
+import { buildStaticSitemapEntries } from '@/lib/sitemap/static-dashboard-routes';
 
 export const dynamic = 'force-dynamic';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = getSiteUrl();
-
-  const staticRoutes: MetadataRoute.Sitemap = [
-    { url: `${base}/`, changeFrequency: 'daily', priority: 1 },
-    { url: `${base}/dashboard/utforsk`, changeFrequency: 'daily', priority: 0.9 },
-    { url: `${base}/dashboard/avstemninger`, changeFrequency: 'daily', priority: 0.8 },
-    { url: `${base}/dashboard/folkets-meninger`, changeFrequency: 'daily', priority: 0.8 },
-    { url: `${base}/dashboard/horinger`, changeFrequency: 'daily', priority: 0.7 },
-    { url: `${base}/dashboard/politikere`, changeFrequency: 'weekly', priority: 0.7 },
-    { url: `${base}/dashboard/kalender`, changeFrequency: 'daily', priority: 0.5 },
-    { url: `${base}/dashboard/innsikt`, changeFrequency: 'daily', priority: 0.55 },
-    { url: `${base}/dashboard/sporsmal`, changeFrequency: 'weekly', priority: 0.6 },
-    { url: `${base}/innspill`, changeFrequency: 'monthly', priority: 0.3 },
-    { url: `${base}/dette-snakkes-det-om`, changeFrequency: 'weekly', priority: 0.5 },
-    { url: `${base}/denne-uka`, changeFrequency: 'daily', priority: 0.55 },
-    { url: `${base}/blogg`, changeFrequency: 'weekly', priority: 0.5 },
-    { url: `${base}/om/ai`, changeFrequency: 'monthly', priority: 0.3 },
-    { url: `${base}/stemme-plus`, changeFrequency: 'monthly', priority: 0.35 },
-    { url: `${base}/personvern`, changeFrequency: 'monthly', priority: 0.3 },
-    { url: `${base}/vilkar`, changeFrequency: 'monthly', priority: 0.3 },
-  ];
+  const listingVisibility = await loadPublicListingVisibility();
+  const staticRoutes = buildStaticSitemapEntries(base, listingVisibility);
 
   const blogRoutes = await loadBlogSitemapEntriesWithCmsFallback(base, () =>
     listPublishedBlogSlugsForSitemap(200),

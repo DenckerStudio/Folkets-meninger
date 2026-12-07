@@ -166,8 +166,26 @@ export function FolketsMeningerClient({
                 opinions.length === 0
                   ? issueId
                     ? 'Bli den første til å dele en mening om denne saken.'
-                    : 'Når noen deler en holdning til en sak, vises den her.'
+                    : 'Her vises meninger når noen deler en holdning til en sak. Inntil da er listen tom — ikke fordi noe er skjult.'
                   : 'Prøv et annet søk eller filter.'
+              }
+              action={
+                opinions.length === 0 && !issueId ? (
+                  <div className="flex flex-wrap gap-x-4 gap-y-2">
+                    <Link
+                      href={routes.utforsk}
+                      className="inline-flex min-h-11 items-center rounded-lg font-medium text-brand underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+                    >
+                      Utforsk saker →
+                    </Link>
+                    <Link
+                      href={routes.avstemninger}
+                      className="inline-flex min-h-11 items-center rounded-lg font-medium text-brand underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+                    >
+                      Se avstemninger →
+                    </Link>
+                  </div>
+                ) : undefined
               }
             />
           ) : (

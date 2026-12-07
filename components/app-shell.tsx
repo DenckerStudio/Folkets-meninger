@@ -9,7 +9,13 @@ import { isEmbedPath, isMarketingPath } from '@/lib/routes';
  * skip-link or outer padding — so the iframe fills the host's container exactly.
  * Marketing routes (`/`, `/innspill`) render full width; its sections manage their own containers.
  */
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({
+  children,
+  marketingFooter,
+}: {
+  children: React.ReactNode;
+  marketingFooter?: React.ReactNode;
+}) {
   const pathname = usePathname();
 
   if (isEmbedPath(pathname)) {
@@ -24,7 +30,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         Hopp til hovedinnhold
       </a>
-      <Navigation>
+      <Navigation marketingFooter={marketingFooter}>
         <main
           id="main-content"
           className={

@@ -60,6 +60,53 @@ async function fetchVoteTotals(
   return result;
 }
 
+const INNSIKT_LISTING_PROBE_BATCH_SIZE = 15;
+const INNSIKT_LISTING_PROBE_MAX_ISSUES = 80;
+
+/**
+ * Cheap existence check for åpen innsikt: probe issue ids in small batches until
+ * one meets {@link publicAggregateMeetsThreshold}, without building full snapshot rows.
+ */
+export async function hasAnyQualifyingPublicVoteStatIssue(): Promise<boolean> {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return false;
+  }
+
+  const service = getServiceSupabase();
+  let offset = 0;
+
+  while (offset < INNSIKT_LISTING_PROBE_MAX_ISSUES) {
+    const batchLimit = Math.min(
+      INNSIKT_LISTING_PROBE_BATCH_SIZE,
+      INNSIKT_LISTING_PROBE_MAX_ISSUES - offset,
+    );
+    const { data: issues, error } = await service
+      .from('stortinget_issues')
+      .select('id')
+      .not('sak_kind', 'is', null)
+      .order('first_seen_at', { ascending: false, nullsFirst: false })
+      .range(offset, offset + batchLimit - 1);
+
+    if (error) {
+      console.error('hasAnyQualifyingPublicVoteStatIssue:', error.message);
+      return false;
+    }
+
+    const ids = (issues ?? []).map((row) => row.id);
+    if (!ids.length) return false;
+
+    const totals = await fetchVoteTotals(ids);
+    if (ids.some((id) => publicAggregateMeetsThreshold(totals[id]?.total ?? 0))) {
+      return true;
+    }
+
+    if (ids.length < batchLimit) return false;
+    offset += batchLimit;
+  }
+
+  return false;
+}
+
 export async function buildGovernmentStatsSnapshot(options?: {
   limit?: number;
   issueIds?: string[];

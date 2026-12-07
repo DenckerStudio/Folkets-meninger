@@ -1,6 +1,7 @@
 import type {Metadata, Viewport} from 'next';
 import './globals.css';
 import { AppShell } from '@/components/app-shell';
+import { MarketingFooterVisibility } from '@/components/marketing-footer-visibility';
 import { ThemeProvider } from '@/components/theme-provider';
 import { THEME_INIT_SCRIPT } from '@/lib/preferences/theme-init-script';
 import { Geist } from "next/font/google";
@@ -38,7 +39,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
       </head>
       <body className="bg-background text-foreground min-h-screen font-sans" suppressHydrationWarning>
         <ThemeProvider>
-          <AppShell>{children}</AppShell>
+          <AppShell marketingFooter={<MarketingFooterVisibility />}>{children}</AppShell>
         </ThemeProvider>
         {isAnalyticsEnabled() ? (
           <>
