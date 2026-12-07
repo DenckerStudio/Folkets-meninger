@@ -817,6 +817,18 @@ SET search_path TO public, auth, pg_temp
 AS $function$
 DECLARE
   v_actor uuid;
+  v_v2_ready int := 0;
+  v_v2_pending int := 0;
+  v_v2_failed int := 0;
+  v_v2_missing int := 0;
+  v_models jsonb;
+  v_total_issues int := 0;
+  v_issues_with_chunks int := 0;
+  v_last_v2_at timestamptz;
+  v_backlog jsonb;
+BEGIN
+  v_actor := public.require_admin_user_id(p_admin_user_id);
+
   SELECT
     count(*) FILTER (WHERE embedding_v2 IS NOT NULL)::int,
     count(*) FILTER (WHERE embedding_v2 IS NULL AND embedding_v2_status = 'pending')::int,
