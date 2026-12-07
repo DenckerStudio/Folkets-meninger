@@ -1,17 +1,33 @@
--- CI: search_chunks_hybrid kjører og vektorgren kan bruke HNSW på små seed-data.
+-- CI: search_chunks_hybrid kjører, returtyper matcher, issue-HNSW brukes når seqscan er av.
+CREATE TEMP TABLE IF NOT EXISTS search_chunks_hybrid_explain_zero (embedding vector(1024));
+
 DO $$
 DECLARE
   v_fn regprocedure;
   v_rows int;
-  v_plan text;
   v_zero vector(1024);
   v_query text := 'klima miljø forurensning';
+  v_index_name text := 'document_chunks_embedding_v2_issue_hnsw_idx';
+  v_score_type regtype;
+  v_chunk_index_type regtype;
+  v_id_type regtype;
 BEGIN
   v_fn := to_regprocedure(
     'public.search_chunks_hybrid(text, vector, text[], text[], text, text, boolean, timestamptz, text, int)'
   );
   IF v_fn IS NULL THEN
     RAISE NOTICE 'search_chunks_hybrid_explain.sql: hopper over (mangler migrasjon 20261207150000)';
+    RETURN;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_indexes
+    WHERE schemaname = 'public'
+      AND tablename = 'document_chunks'
+      AND indexname = v_index_name
+  ) THEN
+    RAISE NOTICE 'search_chunks_hybrid_explain.sql: hopper over (mangler indeks %)', v_index_name;
     RETURN;
   END IF;
 
@@ -42,6 +58,8 @@ BEGIN
     embedding_v2 = EXCLUDED.embedding_v2,
     embedding_v2_status = EXCLUDED.embedding_v2_status;
 
+  ANALYZE public.document_chunks;
+
   SELECT count(*)::int
   INTO v_rows
   FROM public.search_chunks_hybrid(
@@ -60,22 +78,96 @@ BEGIN
     RAISE EXCEPTION 'search_chunks_hybrid returnerte ingen rader (forventet minst 1)';
   END IF;
 
-  EXECUTE $ex$
-    EXPLAIN (FORMAT TEXT)
-    SELECT dc.id
-    FROM public.document_chunks dc
-    WHERE dc.hearing_document_id IS NULL
-      AND dc.embedding_v2 IS NOT NULL
-      AND coalesce(dc.embedding_v2_status, '') = 'ready'
-    ORDER BY dc.embedding_v2 <=> $1::vector
-    LIMIT 16
-  $ex$
-  INTO v_plan
-  USING v_zero;
+  SELECT
+    pg_typeof(s.id),
+    pg_typeof(s.chunk_index),
+    pg_typeof(s.score_fused)
+  INTO v_id_type, v_chunk_index_type, v_score_type
+  FROM public.search_chunks_hybrid(
+    v_query,
+    v_zero,
+    NULL,
+    NULL,
+    NULL,
+    NULL,
+    NULL,
+    NULL,
+    NULL,
+    8
+  ) AS s
+  LIMIT 1;
 
-  IF v_plan NOT ILIKE '%document_chunks_embedding_v2%hnsw%' THEN
-    RAISE EXCEPTION 'forventet HNSW-indeks i EXPLAIN for issue-vektor, fikk: %', left(v_plan, 500);
+  IF v_id_type IS DISTINCT FROM 'uuid'::regtype THEN
+    RAISE EXCEPTION 'search_chunks_hybrid.id forventet uuid, fikk %', v_id_type;
   END IF;
+  IF v_chunk_index_type IS DISTINCT FROM 'integer'::regtype THEN
+    RAISE EXCEPTION 'search_chunks_hybrid.chunk_index forventet integer, fikk %', v_chunk_index_type;
+  END IF;
+  IF v_score_type IS DISTINCT FROM 'real'::regtype THEN
+    RAISE EXCEPTION 'search_chunks_hybrid.score_fused forventet real, fikk %', v_score_type;
+  END IF;
+
+  DELETE FROM search_chunks_hybrid_explain_zero;
+  INSERT INTO search_chunks_hybrid_explain_zero VALUES (v_zero);
 
   RAISE NOTICE 'search_chunks_hybrid_explain.sql: ok (rows=%)', v_rows;
 END $$;
+
+-- EXPLAIN: planner velger ofte bred HNSW (09200) på tom DB; fjern konkurrent midlertidig og rull tilbake.
+BEGIN;
+
+DO $explain$
+DECLARE
+  v_plan text := '';
+  v_line record;
+  v_index_name text := 'document_chunks_embedding_v2_issue_hnsw_idx';
+  v_zero vector(1024);
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_indexes
+    WHERE schemaname = 'public'
+      AND tablename = 'document_chunks'
+      AND indexname = v_index_name
+  ) THEN
+    RAISE NOTICE 'search_chunks_hybrid_explain.sql: hopper over EXPLAIN (mangler issue HNSW)';
+    RETURN;
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM search_chunks_hybrid_explain_zero) THEN
+    RAISE NOTICE 'search_chunks_hybrid_explain.sql: hopper over EXPLAIN (mangler seed-kontekst)';
+    RETURN;
+  END IF;
+
+  SELECT embedding INTO v_zero FROM search_chunks_hybrid_explain_zero LIMIT 1;
+  IF v_zero IS NULL THEN
+    RETURN;
+  END IF;
+
+  DROP INDEX IF EXISTS public.document_chunks_embedding_v2_hnsw_idx;
+
+  PERFORM set_config('enable_seqscan', 'off', true);
+  PERFORM set_config('enable_bitmapscan', 'off', true);
+
+  FOR v_line IN
+    EXECUTE $ex$
+      EXPLAIN (FORMAT TEXT)
+      SELECT dc.id
+      FROM public.document_chunks dc
+      WHERE dc.hearing_document_id IS NULL
+        AND dc.embedding_v2 IS NOT NULL
+        AND dc.embedding_v2_status = 'ready'
+      ORDER BY dc.embedding_v2 <=> $1::vector
+      LIMIT 16
+    $ex$
+    USING v_zero
+  LOOP
+    v_plan := v_plan || v_line."QUERY PLAN" || E'\n';
+  END LOOP;
+
+  IF v_plan NOT ILIKE ('%' || v_index_name || '%') THEN
+    RAISE EXCEPTION 'forventet HNSW-indeks % i EXPLAIN, fikk: %', v_index_name, left(v_plan, 500);
+  END IF;
+END $explain$;
+
+ROLLBACK;
