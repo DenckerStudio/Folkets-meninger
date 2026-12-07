@@ -1,4 +1,5 @@
 -- Hybrid search: slim id/score branches + single PK enrich at end (stored dc.tsv for FTS).
+-- SET LOCAL work_mem=32MB: prod dry-run had ~130MB temp spill on FTS/sort (transaction-scoped only).
 -- Apply after 20261207190100 (CREATE OR REPLACE on top of 20261207190000).
 BEGIN;
 
@@ -51,7 +52,8 @@ AS $$
     SELECT
       set_config('hnsw.ef_search', '64', true),
       set_config('hnsw.iterative_scan', 'relaxed_order', true),
-      set_config('pg_trgm.word_similarity_threshold', '0.6', true)
+      set_config('pg_trgm.word_similarity_threshold', '0.6', true),
+      set_config('work_mem', '32MB', true)
   ),
   params AS (
     SELECT
@@ -97,6 +99,9 @@ AS $$
   issue_sem_ann_open AS MATERIALIZED (
     SELECT
       dc.id,
+      dc.chunk_index,
+      dc.issue_id,
+      dc.document_id,
       (dc.embedding_v2 <=> query_embedding) AS dist
     FROM public.document_chunks dc
     WHERE query_embedding IS NOT NULL
@@ -121,13 +126,13 @@ AS $$
   issue_sem_open AS MATERIALIZED (
     SELECT
       ann.id,
-      dc.chunk_index,
+      ann.chunk_index,
       (1 - ann.dist)::real AS score_semantic
     FROM issue_sem_ann_open ann
     INNER JOIN public.document_chunks dc ON dc.id = ann.id
-    INNER JOIN public.stortinget_issues i ON i.id = dc.issue_id
+    INNER JOIN public.stortinget_issues i ON i.id = ann.issue_id
     LEFT JOIN public.stortinget_issue_documents d
-      ON d.issue_id = dc.issue_id AND d.document_id = dc.document_id
+      ON d.issue_id = ann.issue_id AND d.document_id = ann.document_id
     CROSS JOIN params p
     WHERE p.hearing_id IS NULL
       AND p.issue_ids IS NULL
@@ -143,7 +148,7 @@ AS $$
       AND (p.komite IS NULL OR nullif(trim(i.detail_json->'komite'->>'navn'), '') = p.komite)
       AND (p.ferdig IS NULL OR i.ferdigbehandlet IS NOT DISTINCT FROM p.ferdig)
       AND (p.published_after IS NULL OR i.first_seen_at >= p.published_after)
-    ORDER BY ann.dist ASC, dc.chunk_index ASC
+    ORDER BY ann.dist ASC, ann.chunk_index ASC
     LIMIT (SELECT branch_limit FROM params)
   ),
   issue_sem_scoped AS MATERIALIZED (
@@ -324,6 +329,7 @@ AS $$
   hearing_sem_ann AS MATERIALIZED (
     SELECT
       dc.id,
+      dc.chunk_index,
       (dc.embedding_v2 <=> query_embedding) AS dist
     FROM public.document_chunks dc
     WHERE query_embedding IS NOT NULL
@@ -337,9 +343,9 @@ AS $$
   hearing_sem AS MATERIALIZED (
     SELECT
       a.id,
-      dc.chunk_index,
+      a.chunk_index,
       (1 - a.dist)::real AS score_semantic,
-      row_number() OVER (ORDER BY a.dist ASC, dc.chunk_index ASC)::int AS sem_rank
+      row_number() OVER (ORDER BY a.dist ASC, a.chunk_index ASC)::int AS sem_rank
     FROM hearing_sem_ann a
     INNER JOIN public.document_chunks dc ON dc.id = a.id
     INNER JOIN public.hearing_documents hd ON hd.id = dc.hearing_document_id
@@ -349,7 +355,7 @@ AS $$
         p.doc_kinds IS NULL
         OR coalesce(hd.kind, dc.metadata->>'document_kind') = ANY (p.doc_kinds)
       )
-    ORDER BY a.dist ASC, dc.chunk_index ASC
+    ORDER BY a.dist ASC, a.chunk_index ASC
     LIMIT (SELECT branch_limit FROM params)
   ),
   hearing_lex_ranked AS MATERIALIZED (
