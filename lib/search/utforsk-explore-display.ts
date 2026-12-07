@@ -1,4 +1,5 @@
 import type { SakListItem } from '@/lib/stortinget';
+import { compareSakListItemsByRecencyDesc } from '@/lib/sak/sak-list-recency';
 import { issueMatchesStortingetSearch } from '@/lib/stortinget-issue-search';
 import { shouldFallbackUtforskToLexicalSearch } from '@/lib/search/utforsk-search-fallback';
 import { UTFORSK_ISSUE_SEARCH_MIN_QUERY_CHARS } from '@/lib/search/utforsk-issue-search-api';
@@ -110,12 +111,12 @@ export function sortUtforskIssues(
       if (rankA !== rankB) return rankA - rankB;
     }
     if (sort === 'Nyeste først' || sort === 'Mest relevant') {
-      return new Date(b.date).getTime() - new Date(a.date).getTime();
+      return compareSakListItemsByRecencyDesc(a, b);
     }
     if (sort === 'Mest engasjement') {
       const voteDiff = issueEngagementTotalForSort(b) - issueEngagementTotalForSort(a);
       if (voteDiff !== 0) return voteDiff;
-      return new Date(b.date).getTime() - new Date(a.date).getTime();
+      return compareSakListItemsByRecencyDesc(a, b);
     }
     if (sort === 'Snart votering') {
       return votingUrgencyForSort(a) - votingUrgencyForSort(b);

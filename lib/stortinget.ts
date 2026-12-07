@@ -10,7 +10,12 @@ import {
   type ListSakInnstillingFields,
 } from './sak-status';
 import { getSakVotingWindow } from './sak-voting-window';
-import { parseStortingetDotNetDateToISO, stortingetUrl, type StortingetFormat } from './stortinget-utils';
+import {
+  parseStortingetDotNetDateToISO,
+  parseStortingetDotNetDateToTimestamptz,
+  stortingetUrl,
+  type StortingetFormat,
+} from './stortinget-utils';
 
 export type { SakKind };
 
@@ -133,6 +138,7 @@ export function mapDetailToListItem(detail: StortingetSakDetail, votes: SakVoteT
     summary: presentation.summary,
     category: presentation.category,
     date: parseStortingetDotNetDateToISO(detail.sist_oppdatert_dato ?? ''),
+    lastUpdatedAt: parseStortingetDotNetDateToTimestamptz(detail.sist_oppdatert_dato ?? ''),
     votes,
     status: resolveSakListStatus({
       ferdigbehandlet: detail.ferdigbehandlet,
