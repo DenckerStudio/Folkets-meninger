@@ -1,20 +1,17 @@
 # Self-hosted Umami på Coolify
 
-Anonym besøksanalyse for **fm-web** (`www.folkets-meninger.no`). Scriptet lastes fra `app/layout.tsx` når analyse er skrudd på — offentlig blogg på `/blogg` følger samme sidevisninger uten eget script i Payload (`fm-cms`).
+Anonym besøksanalyse for **fm-web** (`www.folkets-meninger.no`). Tracker lastes fra **`/stats/script.js`** på eget domene og proxier til Umami **kun over internt nett** — nettleseren snakker aldri direkte med Umami-hosten.
 
 Drift på Coolify-server **`klever`**. Ikke Vercel.
 
 ## Prod-status (sjekkliste)
 
-Sist sjekket fra agent (2026-11-22). Oppdater når Coolify Expert/Mathias har kjørt deploy.
-
 | Sjekk | Status |
 |-------|--------|
-| Umami-tjeneste i Coolify | **Mangler** — ingen Umami-service i prosjektet; `analytics.folkets-meninger.no` svarer ikke |
-| fm-web `NEXT_PUBLIC_ANALYTICS_ENABLED` | Nøkkel finnes i Coolify (verdi ikke lest) |
-| fm-web `NEXT_PUBLIC_UMAMI_SCRIPT_URL` / `WEBSITE_ID` | **Mangler** i Coolify env-nøkkelliste |
-| fm-web `ANALYTICS_COLLECT_SECRET` | Nøkkel finnes i Coolify |
-| Migrasjoner `20261101120000`–`20261101140000` | Må verifiseres manuelt i Supabase (agent apply ikke) |
+| Umami-tjeneste i Coolify | Egen tjeneste; **ingen** offentlig domene eller tunnel |
+| fm-web `NEXT_PUBLIC_ANALYTICS_ENABLED` | `true` når analyse skal på |
+| fm-web `NEXT_PUBLIC_UMAMI_WEBSITE_ID` | UUID fra Umami UI |
+| fm-web `UMAMI_INTERNAL_URL` | Intern base-URL (kun server/runtime) |
 | Bot-filter i Umami UI | Aktiver etter første deploy (se under) |
 
 **Offentlige tall** (førsteparts + Umami) er JS-baserte og bot-filtrerte. **Traefik-tall** inkluderer crawlere — se [`access-log-metrics.md`](access-log-metrics.md).
@@ -25,8 +22,8 @@ Sist sjekket fra agent (2026-11-22). Oppdater når Coolify Expert/Mathias har kj
 |------|--------|
 | Coolify-app | Ny tjeneste fra Docker-image (ikke repo-build) |
 | Image | `ghcr.io/umami-software/umami:postgresql-latest` |
-| Offentlig vert | `https://analytics.folkets-meninger.no` |
-| Intern port | Container **3000** (kun Traefik utad; **ingen** publisert host-port) |
+| Tilgjengelighet | **Kun internt** i Coolify-nettverket (ikke offentlig DNS, ikke tunnel) |
+| Intern port | Container **3000** |
 
 ## Postgres (egen database)
 
@@ -35,7 +32,7 @@ Umami skal ha **egen Postgres-database** på klever — **ikke** Supabase/`publi
 - Opprett database + rolle med full tilgang kun til den databasen.
 - Sett `DATABASE_URL` i Coolify (format `postgresql://…` — **verdi kun i Coolify**, aldri i repo eller PR).
 
-## Miljøvariabler (kun navn)
+## Miljøvariabler på Umami-tjenesten (kun navn)
 
 | Variabel | Formål |
 |----------|--------|
@@ -45,76 +42,84 @@ Umami skal ha **egen Postgres-database** på klever — **ikke** Supabase/`publi
 
 Ingen andre hemmeligheter trengs for grunnoppsettet. Admin-passord settes i Umami UI ved første innlogging.
 
-## Nett og Traefik
+## Nett
 
-- Koble Coolify-domene **`analytics.folkets-meninger.no`** til tjenesten med TLS (Let's Encrypt / eksisterende mønster på klever).
-- **Ikke** eksponer Umami-containerens port direkte på internett — kun via Traefik på det hostnavnet.
-- Valgfritt: begrens `/` (admin) med Cloudflare Access eller IP-allowlist; **`/script.js`** må være tilgjengelig for `www.folkets-meninger.no` (CORS/script-tag).
+- **Ikke** eksponer Umami mot internett. Admin når tjenesten via Coolify/internt nett eller VPN — ikke via `fm-web`.
+- fm-web proxier `GET /stats/script.js` og `POST /stats/api/send` til `UMAMI_INTERNAL_URL` ved **runtime** (ikke baked i Docker-build).
 
 ## Umami: nettsted i UI
 
 Etter deploy og første admin-bruker:
 
-1. Logg inn på `https://analytics.folkets-meninger.no`.
-2. Opprett **ett** nettsted for hoveddomenet, f.eks. navn «Folkets Meninger», domene **`folkets-meninger.no`** (inkluder **`www`** i domene-/URL-matching slik Umami versjonen støtter — én nettside-ID for hele fm-web inkl. `/blogg`).
+1. Logg inn på Umami (intern URL).
+2. Opprett **ett** nettsted for hoveddomenet, f.eks. navn «Folkets Meninger», domene **`folkets-meninger.no`** (inkluder **`www`** slik Umami støtter — én nettside-ID for fm-web inkl. `/blogg`).
 3. Kopier **Website ID** (UUID) til Coolify på `fm-web`.
 
-**Ikke** opprett separat nettsted for `cms.folkets-meninger.no` i denne fasen (produktvalg B2): redaktør-UI i Payload telles ikke som offentlig blogg-trafikk.
+**Ikke** opprett separat nettsted for `cms.folkets-meninger.no` i denne fasen.
 
 ### Cookieless
 
-Aktiver **cookieless tracking** i Umami hvis innstillingen finnes i den installerte versjonen (Settings / nettsted — bekreft i UI etter oppgradering). Da trenger fm-web **ingen** informasjonskapsel-banner for Umami.
+Aktiver **cookieless tracking** i Umami (Settings / nettsted). fm-web sender `data-do-not-track`, `data-exclude-search` og bruker **ingen** cookies eller `localStorage` for Umami.
 
 ### Bot-filtrering
 
-1. I Umami (Settings / nettsted): skru på **bot filtering** / ignorer kjente bot-UA hvis tilgjengelig for image-versjonen.
-2. fm-web førsteparts: `lib/analytics/bot.ts` + `POST /api/analytics/collect` returnerer **204 uten insert** for sannsynlige bots (ikke avslør filtrering).
-3. Hold Umami og førsteparts synkronisert i fortellingen: «Vi teller menneskelig trafikk; crawlere filtreres.»
+1. I Umami: skru på **bot filtering** hvis tilgjengelig.
+2. fm-web førsteparts: `lib/analytics/bot.ts` + `POST /api/analytics/collect`.
+3. Hold beskrivelsen synkron: «Vi teller menneskelig trafikk; crawlere filtreres.»
 
-## fm-web etter Umami er oppe
+## fm-web — slå på Umami
 
-Sett i Coolify på **`fm-web`** (verdier uten hemmeligheter i repo):
+Sett i Coolify på **`fm-web`** (kun navn — verdier i Coolify, ikke i repo):
 
-| Variabel | Verdi / merknad |
-|----------|------------------|
+| Variabel | Merknad |
+|----------|---------|
 | `NEXT_PUBLIC_ANALYTICS_ENABLED` | `true` |
-| `NEXT_PUBLIC_UMAMI_SCRIPT_URL` | `https://analytics.folkets-meninger.no/script.js` |
-| `NEXT_PUBLIC_UMAMI_WEBSITE_ID` | UUID fra Umami (ett nettsted) |
+| `NEXT_PUBLIC_UMAMI_WEBSITE_ID` | UUID fra Umami |
+| `UMAMI_INTERNAL_URL` | Intern base-URL til Umami (f.eks. `http://<coolify-service-name>:3000` — **uten** avsluttende slash) |
 
-Deploy `fm-web` på nytt. Lokalt forblir flagget av som standard (se `.env.example`).
+Valgfritt (server-only):
 
-**Verifisering:** åpne forsiden → nettverkfanen skal hente `script.js` fra analytics-host; Umami-dashboard viser sidevisninger innen kort tid.
+| Variabel | Merknad |
+|----------|---------|
+| `UMAMI_ADMIN_URL` | Lenke «Åpne Umami» på `/dashboard/admin/statistikk` (intern/admin-URL) |
+| `ANALYTICS_COLLECT_SECRET` | Førsteparts `/api/analytics/collect` (uavhengig av Umami) |
+
+Deploy `fm-web` på nytt. Lokalt forblir analyse av som standard (se `.env.example`).
+
+**Verifisering:**
+
+1. `NEXT_PUBLIC_ANALYTICS_ENABLED=true`, `UMAMI_INTERNAL_URL` og `NEXT_PUBLIC_UMAMI_WEBSITE_ID` satt → forsiden henter `script.js` fra **`https://www.folkets-meninger.no/stats/script.js`** (samme origin).
+2. Nettverksfanen viser **ikke** kall til intern Umami-host.
+3. Umami-dashboard viser sidevisninger på tillatte stier (ikke admin, ikke `/auth`, ikke Min side, ikke sider med id i URL — se `lib/analytics/umami-paths.ts`).
+
+Mangler én av påkrevde variabler → ingen script-tag, ingen `/stats`-kall, ingen konsollfeil.
+
+## Hvilke sider måles (fm-web)
+
+**Måles (utdrag):** forsiden, `/blogg`, tillitssider, `/del/*`, `/embed/*`, og utvalgte **liste**-sider under `/dashboard` uten id i stien (f.eks. `/dashboard/utforsk`, `/dashboard/avstemninger`).
+
+**Måles ikke:** `/dashboard/admin/*`, `/dashboard/min-side/*`, `/auth/*`, `/profil/*`, `/api/*`, chat/valgomat/innsikt m.m., og dashboard-sider med **id** i URL (sak, avstemning, politiker, meninger, …). Query-strenger sendes aldri til Umami.
 
 ## Førsteparts hendelser (app-databasen) — separat
 
-Admin-statistikk for delingslenker, UTM og produktmetrikker ligger i **Supabase `public`**, ikke i Umami:
-
-- Tabeller/RPC-er: migrasjoner `20261101120000_analytics_share_links.sql`, `20261101130000_create_share_link.sql`, `20261101140000_admin_analytics_overview.sql`.
-
-**Disse migrasjonene kjøres ikke fra dette dokumentet.** Regler i repo:
-
-- **Mathias** må si ja.
-- **Coolify Expert** legger dem inn manuelt (som øvrige `supabase/migrations/`).
-
-Umami-backup dekker **ikke** disse tabellene — de følger appens vanlige Supabase-backup.
+Admin-statistikk for delingslenker, UTM og produktmetrikker ligger i **Supabase `public`**, ikke i Umami — se migrasjoner `20261101120000`–`20261101140000` (manuell apply av Coolify Expert).
 
 ## Backup
 
-- Ta regelmessig **`pg_dump`** (eller tilsvarende) av **kun Umami-databasen** på klever.
-- **Ikke** forveksle med dump av Supabase-produksjon / app-DB.
-- Test restore i staging minst én gang.
+- Regelmessig **`pg_dump`** av **kun Umami-databasen** på klever.
+- **Ikke** forveksle med Supabase-produksjon.
 
 ## Drift
 
 | Emne | Anbefaling |
 |------|------------|
-| Healthcheck | Coolify mot Umami `/api/heartbeat` eller `/` etter versjon |
-| Oppgradering | Pin image-tag ved behov; test cookieless-innstilling på ny versjon |
+| Healthcheck | Coolify mot Umami `/api/heartbeat` eller `/` |
+| Oppgradering | Pin image-tag; test cookieless på ny versjon |
 | Telemetri | Hold `DISABLE_TELEMETRY=1` |
-| Personvern | Oppdatert personvernerklæring på fm-web når analyse skrus på i prod |
+| Personvern | `lib/legal/privacy-notice-content.ts` |
 
 ## Relatert
 
-- App: `lib/analytics/flags.ts`, `lib/analytics/umami-script.tsx`, `app/layout.tsx`
-- CMS-hosting (uten Umami-script): `infra/coolify/cms.md`
+- App: `lib/analytics/flags.ts`, `lib/analytics/umami-script.tsx`, `lib/analytics/umami-paths.ts`, `app/stats/`
+- CMS (uten Umami-script): `infra/coolify/cms.md`
 - Historisk infra-plan: `infra/coolify/README.md`

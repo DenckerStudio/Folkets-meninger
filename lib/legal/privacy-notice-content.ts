@@ -1,7 +1,7 @@
 import { MIN_ACCOUNT_AGE_YEARS } from '@/lib/legal/account-age';
 import { MIN_PUBLIC_AGGREGATE_N } from '@/lib/public-aggregate/constants';
 
-export const PRIVACY_NOTICE_UPDATED = '22. november 2026';
+export const PRIVACY_NOTICE_UPDATED = '7. desember 2026';
 
 export const PRIVACY_PROCESSING_TABLE = [
   {
@@ -12,7 +12,8 @@ export const PRIVACY_PROCESSING_TABLE = [
   },
   {
     purpose: 'Anonym besøksstatistikk (drift og forbedring)',
-    data: 'Sidevisning (sti), henvisning/kanal, delingskode, aggregerte HTTP-feilkoder — uten lagret IP eller navn',
+    data:
+      'Aggregert sidebruk (sti uten søkestreng), henvisning/kanal og tekniske feilkoder — via egen analyse og self-hostet Umami uten informasjonskapsler, uten lagret IP-adresse og uten å identifisere enkeltpersoner. Vi måler ikke admin, innlogging, Min side, profiler eller andre sider med persondata eller id-er i URL-en',
     legalBasis: 'Berettiget interesse (art. 6(1)(f))',
     retention: 'Inntil 365 dager, deretter slettes råhendelser',
   },
@@ -79,6 +80,6 @@ export const PRIVACY_COMPLAINT =
   'Du kan klage til Datatilsynet dersom du mener at behandlingen av dine personopplysninger er i strid med personvernregelverket.';
 
 export const PRIVACY_COOKIES =
-  'Vi bruker informasjonskapsler som er nødvendige for innlogging, og lokal lagring for tema, omvisning, utkast, konsekvenskalkulator og chat-samtaler i nettleseren. Besøksstatistikk telles uten analysekapsler.';
+  'Vi bruker informasjonskapsler som er nødvendige for innlogging, og lokal lagring for tema, omvisning, utkast, konsekvenskalkulator og chat-samtaler i nettleseren. Besøksstatistikk med Umami er cookieless (ingen analysekapsler eller persistente identifikatorer i nettleseren) og kjører på våre egne servere i Norge. Umami brukes ikke til å lagre IP-adresser eller kjenne deg igjen på tvers av besøk.';
 
 export const PRIVACY_AGE = `Du må være minst ${MIN_ACCOUNT_AGE_YEARS} år for å opprette konto. Vi gjennomfører ikke aldersverifisering utover det du bekrefter ved registrering.`;
