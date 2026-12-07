@@ -23,6 +23,7 @@ DECLARE
     'grant_app_role', 'grant_app_role_by_email', 'revoke_app_role', 'revoke_app_role_by_email',
     'list_app_admins', 'publish_poll', 'archive_poll', 'admin_publish_stortinget_poll',
     'create_app_changelog_entry', 'delete_app_changelog_entry', 'ingest_pr_app_future',
+    'list_app_roadmap_items_for_ingest',
     'create_app_roadmap_item', 'update_app_roadmap_item', 'delete_app_roadmap_item',
     'set_app_roadmap_item_status', 'set_app_suggestion_status', 'set_app_suggestion_voting',
     'n8n_upsert_issue_ai_summary',

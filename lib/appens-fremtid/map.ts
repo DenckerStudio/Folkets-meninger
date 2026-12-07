@@ -56,6 +56,17 @@ export function mapChangelogRow(row: Record<string, unknown>): ChangelogEntry | 
       : row.published_at
         ? 'published'
         : 'draft';
+  const sourcePrRaw = row.source_pr;
+  const sourcePr =
+    typeof sourcePrRaw === 'number' && Number.isFinite(sourcePrRaw)
+      ? Math.floor(sourcePrRaw)
+      : typeof sourcePrRaw === 'string' && sourcePrRaw.trim()
+        ? Number.parseInt(sourcePrRaw, 10)
+        : null;
+
+  const ingestSource =
+    row.ingest_source === 'pr_field' || row.ingest_source === 'ai' ? row.ingest_source : null;
+
   return {
     id: row.id,
     title: row.title,
@@ -63,6 +74,13 @@ export function mapChangelogRow(row: Record<string, unknown>): ChangelogEntry | 
     createdAt: typeof row.created_at === 'string' ? row.created_at : '',
     publishedAt: typeof row.published_at === 'string' ? row.published_at : null,
     publicationStatus,
+    sourcePr: sourcePr != null && Number.isFinite(sourcePr) ? sourcePr : null,
+    ingestSource,
+    reviewNote:
+      typeof row.review_note === 'string' && row.review_note.trim() ? row.review_note.trim() : null,
+    prUrl: typeof row.pr_url === 'string' && row.pr_url.trim() ? row.pr_url.trim() : null,
+    adminEditedAt:
+      typeof row.admin_edited_at === 'string' && row.admin_edited_at ? row.admin_edited_at : null,
   };
 }
 

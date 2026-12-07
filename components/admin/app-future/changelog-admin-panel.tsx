@@ -293,6 +293,12 @@ export function ChangelogAdminPanel({
                     </div>
                     <h3 className="mt-2 text-sm font-semibold text-foreground">{entry.title}</h3>
                     <MarkdownLite source={entry.body} className="mt-2 text-muted-foreground" />
+                    {!published && entry.reviewNote ? (
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        Merknad: {entry.reviewNote}
+                        {entry.ingestSource === 'ai' ? ' (kilde: automatisk utkast)' : null}
+                      </p>
+                    ) : null}
                   </div>
                   <div className="flex w-full flex-wrap items-center gap-1 sm:w-auto sm:shrink-0">
                     <Button

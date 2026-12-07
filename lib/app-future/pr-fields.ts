@@ -1,15 +1,43 @@
 import {
   CHANGELOG_BODY_MAX,
   CHANGELOG_BODY_MIN,
+  CHANGELOG_TITLE_MAX,
+  CHANGELOG_TITLE_MIN,
 } from '@/lib/appens-fremtid/constants';
 import type { RoadmapStatus } from '@/lib/appens-fremtid/constants';
 
-const LOKAL_AI_PREFIX = '[lokal-ai]';
+const LOKAL_AI_BRACKET_PREFIX = '[lokal-ai]';
+const LOKAL_AI_COLON_PREFIX = 'lokal-ai:';
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const ROADMAP_LINE = /^roadmap:\s*(.+)$/i;
 const CHANGELOG_LINE = /^changelog:\s*(.+)$/i;
+const CHANGELOG_TITLE_LINE = /^changelog-tittel:\s*(.+)$/i;
+
+const CONVENTIONAL_TITLE_PREFIX =
+  /^(feat|fix|docs|chore|ci|test|refactor|perf|style|build|revert)(\([^)]*\))?!?:\s*/i;
+
+const INTERNAL_ONLY_PREFIXES = [
+  'docs/',
+  'supabase/migrations/',
+  'supabase/tests/',
+  'e2e/',
+  'workflows/',
+  'evals/',
+  'scripts/',
+  '.github/',
+  'app/dashboard/admin/',
+  'app/api/admin/',
+] as const;
+
+const INTERNAL_FILE_GLOBS = [
+  /(^|\/)__tests__\//,
+  /\.test\.[cm]?[jt]sx?$/,
+  /\.spec\.[cm]?[jt]sx?$/,
+] as const;
+
+const CHANGELOG_SKIP_TITLE_PREFIXES = ['docs:', 'chore:', 'ci:', 'test:'] as const;
 
 const ROADMAP_STATUS_ALIASES: Record<string, RoadmapStatus> = {
   ferdig: 'done',
@@ -28,7 +56,8 @@ export type ParsedRoadmapItem = {
 
 export type ParsedPrAppFutureFields = {
   roadmap: { kind: 'none' } | { kind: 'slugs'; items: ParsedRoadmapItem[] };
-  changelog: { kind: 'skip' } | { kind: 'text'; body: string };
+  changelog: { kind: 'skip' } | { kind: 'text'; body: string; title: string };
+  changelogTitleExplicit: boolean;
   assumedFromTitle: boolean;
 };
 
@@ -37,9 +66,102 @@ export type PrFieldIssue = {
   message: string;
 };
 
+export type ShouldSkipChangelogInput = {
+  title?: string | null;
+  branch?: string | null;
+  files?: string[] | null;
+  changelogField?: string | null;
+};
+
+function normalizePath(file: string): string {
+  return file.replace(/\\/g, '/').replace(/^\.\//, '');
+}
+
+export function isInternalOnlyPrFile(file: string): boolean {
+  const path = normalizePath(file);
+  if (INTERNAL_ONLY_PREFIXES.some((prefix) => path.startsWith(prefix))) {
+    return true;
+  }
+  return INTERNAL_FILE_GLOBS.some((pattern) => pattern.test(path));
+}
+
+export function shouldSkipChangelog(input: ShouldSkipChangelogInput): boolean {
+  const changelogRaw = (input.changelogField ?? '').trim();
+  if (/^skip$/i.test(changelogRaw)) {
+    return true;
+  }
+
+  const title = (input.title ?? '').trim();
+  const titleLower = title.toLowerCase();
+
+  if (titleLower.startsWith(LOKAL_AI_COLON_PREFIX) || titleLower.startsWith(LOKAL_AI_BRACKET_PREFIX)) {
+    return true;
+  }
+
+  if (CHANGELOG_SKIP_TITLE_PREFIXES.some((prefix) => titleLower.startsWith(prefix))) {
+    return true;
+  }
+
+  const branch = (input.branch ?? '').trim().toLowerCase();
+  if (branch.startsWith('lokal-ai/')) {
+    return true;
+  }
+
+  const files = (input.files ?? []).map(normalizePath).filter(Boolean);
+  if (files.length > 0 && files.every(isInternalOnlyPrFile)) {
+    return true;
+  }
+
+  return false;
+}
+
+/** @deprecated Bruk shouldSkipChangelog der branch/filer er kjent. */
 export function prTitleImpliesSkipAppFuture(title: string | null | undefined): boolean {
-  const trimmed = (title ?? '').trimStart();
-  return trimmed.toLowerCase().startsWith(LOKAL_AI_PREFIX);
+  return shouldSkipChangelog({ title });
+}
+
+export function stripConventionalPrTitlePrefix(title: string): string {
+  const trimmed = title.trim();
+  const stripped = trimmed.replace(CONVENTIONAL_TITLE_PREFIX, '').trim();
+  return stripped || trimmed;
+}
+
+export function firstSentenceForChangelogTitle(text: string): string | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  const match = /^(.+?[.!?])(?:\s|$)/u.exec(trimmed);
+  const sentence = (match ? match[1] : trimmed.split('\n')[0] ?? trimmed).trim();
+  if (sentence.length < CHANGELOG_TITLE_MIN) return null;
+  if (sentence.length > CHANGELOG_TITLE_MAX) {
+    return sentence.slice(0, CHANGELOG_TITLE_MAX).trim();
+  }
+  return sentence;
+}
+
+export function deriveChangelogTitle(input: {
+  explicitTitle?: string | null;
+  changelogBody?: string | null;
+  prTitle?: string | null;
+}): string | null {
+  const explicit = (input.explicitTitle ?? '').trim();
+  if (explicit) {
+    if (explicit.length < CHANGELOG_TITLE_MIN || explicit.length > CHANGELOG_TITLE_MAX) {
+      return null;
+    }
+    return explicit;
+  }
+
+  const fromBody = firstSentenceForChangelogTitle(input.changelogBody ?? '');
+  if (fromBody) return fromBody;
+
+  const fromPr = stripConventionalPrTitlePrefix(input.prTitle ?? '');
+  if (fromPr.length >= CHANGELOG_TITLE_MIN && fromPr.length <= CHANGELOG_TITLE_MAX) {
+    return fromPr;
+  }
+  if (fromPr.length > CHANGELOG_TITLE_MAX) {
+    return fromPr.slice(0, CHANGELOG_TITLE_MAX).trim();
+  }
+  return null;
 }
 
 function parseRoadmapValue(raw: string): { items: ParsedRoadmapItem[] } | { none: true } | { error: string } {
@@ -102,13 +224,22 @@ function parseChangelogValue(raw: string): { kind: 'skip' } | { kind: 'text'; bo
   return { kind: 'text', body: value };
 }
 
-function extractLabeledLines(body: string): { roadmap?: string; changelog?: string } {
-  const out: { roadmap?: string; changelog?: string } = {};
+function extractLabeledLines(body: string): {
+  roadmap?: string;
+  changelog?: string;
+  changelogTitle?: string;
+} {
+  const out: { roadmap?: string; changelog?: string; changelogTitle?: string } = {};
   for (const line of body.split(/\r?\n/)) {
     const trimmed = line.trim();
     const roadmap = ROADMAP_LINE.exec(trimmed);
     if (roadmap) {
       out.roadmap = roadmap[1];
+      continue;
+    }
+    const changelogTitle = CHANGELOG_TITLE_LINE.exec(trimmed);
+    if (changelogTitle) {
+      out.changelogTitle = changelogTitle[1];
       continue;
     }
     const changelog = CHANGELOG_LINE.exec(trimmed);
@@ -122,19 +253,27 @@ function extractLabeledLines(body: string): { roadmap?: string; changelog?: stri
 export function parsePrAppFutureFields(
   prTitle: string | null | undefined,
   prBody: string | null | undefined,
+  options?: { branch?: string | null; files?: string[] | null },
 ): ParsedPrAppFutureFields {
-  if (prTitleImpliesSkipAppFuture(prTitle)) {
+  const labeled = extractLabeledLines(prBody ?? '');
+  const skipChangelog = shouldSkipChangelog({
+    title: prTitle,
+    branch: options?.branch,
+    files: options?.files,
+    changelogField: labeled.changelog,
+  });
+
+  if (skipChangelog) {
     return {
       roadmap: { kind: 'none' },
       changelog: { kind: 'skip' },
+      changelogTitleExplicit: false,
       assumedFromTitle: true,
     };
   }
 
-  const labeled = extractLabeledLines(prBody ?? '');
   const roadmapRaw = labeled.roadmap ?? '';
   const changelogRaw = labeled.changelog ?? '';
-
   const roadmapParsed = parseRoadmapValue(roadmapRaw);
   const changelogParsed = parseChangelogValue(changelogRaw);
 
@@ -144,8 +283,16 @@ export function parsePrAppFutureFields(
   }
 
   let changelog: ParsedPrAppFutureFields['changelog'] = { kind: 'skip' };
+  let changelogTitleExplicit = false;
   if ('kind' in changelogParsed && changelogParsed.kind === 'text') {
-    changelog = changelogParsed;
+    const title =
+      deriveChangelogTitle({
+        explicitTitle: labeled.changelogTitle,
+        changelogBody: changelogParsed.body,
+        prTitle,
+      }) ?? '';
+    changelogTitleExplicit = Boolean(labeled.changelogTitle?.trim());
+    changelog = { kind: 'text', body: changelogParsed.body, title };
   } else if ('kind' in changelogParsed && changelogParsed.kind === 'skip') {
     changelog = { kind: 'skip' };
   }
@@ -153,6 +300,7 @@ export function parsePrAppFutureFields(
   return {
     roadmap,
     changelog,
+    changelogTitleExplicit,
     assumedFromTitle: false,
   };
 }
@@ -160,14 +308,22 @@ export function parsePrAppFutureFields(
 export function validatePrAppFutureFields(
   prTitle: string | null | undefined,
   prBody: string | null | undefined,
+  options?: { branch?: string | null; files?: string[] | null },
 ): PrFieldIssue[] {
-  const issues: PrFieldIssue[] = [];
+  const labeled = extractLabeledLines(prBody ?? '');
 
-  if (prTitleImpliesSkipAppFuture(prTitle)) {
-    return issues;
+  if (
+    shouldSkipChangelog({
+      title: prTitle,
+      branch: options?.branch,
+      files: options?.files,
+      changelogField: labeled.changelog,
+    })
+  ) {
+    return [];
   }
 
-  const labeled = extractLabeledLines(prBody ?? '');
+  const issues: PrFieldIssue[] = [];
 
   if (labeled.roadmap === undefined) {
     issues.push({
@@ -190,6 +346,28 @@ export function validatePrAppFutureFields(
     const parsed = parseChangelogValue(labeled.changelog);
     if ('error' in parsed && parsed.error) {
       issues.push({ field: 'changelog', message: parsed.error });
+    } else if ('kind' in parsed && parsed.kind === 'text') {
+      const explicit = labeled.changelogTitle?.trim();
+      if (explicit) {
+        if (explicit.length < CHANGELOG_TITLE_MIN || explicit.length > CHANGELOG_TITLE_MAX) {
+          issues.push({
+            field: 'changelog',
+            message: `Changelog-tittel må være mellom ${CHANGELOG_TITLE_MIN} og ${CHANGELOG_TITLE_MAX} tegn.`,
+          });
+        }
+      } else {
+        const derived = deriveChangelogTitle({
+          changelogBody: parsed.body,
+          prTitle,
+        });
+        if (!derived) {
+          issues.push({
+            field: 'changelog',
+            message:
+              'Kunne ikke utlede changelog-tittel. Legg til «Changelog-tittel: …» eller en tydelig første setning.',
+          });
+        }
+      }
     }
   }
 

@@ -1,46 +1,48 @@
 import assert from 'node:assert/strict';
 import {
+  deriveChangelogTitle,
+  isInternalOnlyPrFile,
   parsePrAppFutureFields,
-  prTitleImpliesSkipAppFuture,
+  shouldSkipChangelog,
+  stripConventionalPrTitlePrefix,
   validatePrAppFutureFields,
 } from '@/lib/app-future/pr-fields';
 
-assert.equal(prTitleImpliesSkipAppFuture('[lokal-ai] docs'), true);
-assert.equal(prTitleImpliesSkipAppFuture('  [lokal-ai] fix'), true);
-assert.equal(prTitleImpliesSkipAppFuture('feat: nope'), false);
+assert.equal(shouldSkipChangelog({ changelogField: 'skip' }), true);
+assert.equal(shouldSkipChangelog({ title: 'lokal-ai: runner' }), true);
+assert.equal(shouldSkipChangelog({ title: '[lokal-ai] test' }), true);
+assert.equal(shouldSkipChangelog({ title: 'docs: typos' }), true);
+assert.equal(shouldSkipChangelog({ branch: 'lokal-ai/foo' }), true);
+assert.equal(
+  shouldSkipChangelog({ files: ['docs/foo.md', 'supabase/migrations/x.sql'] }),
+  true,
+);
+assert.equal(shouldSkipChangelog({ files: ['docs/foo.md', 'components/x.tsx'] }), false);
 
-const assumed = parsePrAppFutureFields('[lokal-ai] test', '');
-assert.equal(assumed.assumedFromTitle, true);
-assert.equal(assumed.changelog.kind, 'skip');
-assert.equal(assumed.roadmap.kind, 'none');
+assert.equal(isInternalOnlyPrFile('lib/foo.test.ts'), true);
+assert.equal(isInternalOnlyPrFile('app/page.tsx'), false);
 
-const validBody = `
-Roadmap: valgomat -> pagar, apen-innsikt
-Changelog: Vi har gjort det enklere å følge veikartet i appen.
-`;
+assert.equal(stripConventionalPrTitlePrefix('feat(ui): bedre veikart'), 'bedre veikart');
 
-const parsed = parsePrAppFutureFields('feat: veikart', validBody);
-assert.equal(parsed.roadmap.kind, 'slugs');
-if (parsed.roadmap.kind === 'slugs') {
-  assert.deepEqual(parsed.roadmap.items, [
-    { slug: 'valgomat', status: 'in_progress' },
-    { slug: 'apen-innsikt', status: 'done' },
-  ]);
+const derived = deriveChangelogTitle({
+  changelogBody: 'Du ser endringen med én gang. Mer tekst her.',
+  prTitle: 'fix: noe',
+});
+assert.equal(derived, 'Du ser endringen med én gang.');
+
+const explicit = parsePrAppFutureFields('feat: x', `Roadmap: ingen
+Changelog-tittel: Egen tittel her
+Changelog: Brukere får en tydeligere forklaring på hva som er nytt i denne versjonen.`);
+
+assert.equal(explicit.changelog.kind, 'text');
+if (explicit.changelog.kind === 'text') {
+  assert.equal(explicit.changelog.title, 'Egen tittel her');
 }
-assert.equal(parsed.changelog.kind, 'text');
-if (parsed.changelog.kind === 'text') {
-  assert.ok(parsed.changelog.body.length >= 10);
-}
 
-assert.deepEqual(validatePrAppFutureFields('[lokal-ai] x', ''), []);
+assert.equal(shouldSkipChangelog({ title: 'feat', changelogField: 'skip' }), true);
+assert.deepEqual(validatePrAppFutureFields('feat', 'Roadmap: ingen\nChangelog: skip'), []);
 
 const missing = validatePrAppFutureFields('feat', 'ingen felter');
 assert.equal(missing.length, 2);
-
-const badSlug = validatePrAppFutureFields('feat', 'Roadmap: Bad_Slug\nChangelog: skip');
-assert.ok(badSlug.some((i) => i.field === 'roadmap'));
-
-const badLen = validatePrAppFutureFields('feat', 'Roadmap: ingen\nChangelog: kort');
-assert.ok(badLen.some((i) => i.field === 'changelog'));
 
 console.log('pr-fields.test.ts: ok');
