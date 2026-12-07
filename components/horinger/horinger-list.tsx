@@ -1,7 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { ArrowRight, Calendar, Clock, Filter, MapPin, Search } from 'lucide-react';
 import type { StortingetHoring } from '@/lib/stortinget-horinger';
 import {
@@ -20,9 +21,20 @@ import {
   sortHoringer,
   summarizeHoringer,
 } from '@/lib/stortinget-horinger';
+import {
+  applyHoringStatusFilterToSearchParams,
+  HORING_STATUS_FILTER_ALL,
+  HORING_STATUS_FILTER_OPEN,
+  HORING_STATUS_FILTER_PARAM,
+  type HoringStatusFilter,
+  parseHoringStatusFilterParam,
+  resolveDefaultHoringStatusFilter,
+} from '@/lib/horinger/status-filter';
+import { VisFlereListFooter } from '@/components/dashboard/vis-flere-list-footer';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { dashboardControlClass, dashboardSearchClass } from '@/components/dashboard/filter-field';
 import { SurfaceCard } from '@/components/dashboard/surface-card';
+import { useDashboardListPagination } from '@/hooks/use-dashboard-list-pagination';
 import { routes } from '@/lib/routes';
 
 type HoringerListProps = {
@@ -30,17 +42,53 @@ type HoringerListProps = {
 };
 
 type SortOption = 'relevant' | 'frist' | 'nyeste';
-type StatusFilter = 'Alle statuser' | 'Åpen for innspill' | 'Planlagt' | 'Avholdt' | 'Avlyst';
 type DeadlineFilter = 'Alle frister' | 'Frist innen 7 dager';
 
 export default function HoringerList({ hearings }: HoringerListProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const statusParam = searchParams.get(HORING_STATUS_FILTER_PARAM);
+
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('Alle statuser');
   const [committeeFilter, setCommitteeFilter] = useState('Alle departement/komiteer');
   const [sortBy, setSortBy] = useState<SortOption>('relevant');
   const [deadlineFilter, setDeadlineFilter] = useState<DeadlineFilter>('Alle frister');
 
   const stats = useMemo(() => summarizeHoringer(hearings), [hearings]);
+
+  const parsedStatusFromUrl = useMemo(
+    () => parseHoringStatusFilterParam(statusParam, stats.open),
+    [statusParam, stats.open],
+  );
+
+  const [statusFilter, setStatusFilter] = useState<HoringStatusFilter>(parsedStatusFromUrl);
+
+  useEffect(() => {
+    setStatusFilter(parsedStatusFromUrl);
+  }, [parsedStatusFromUrl]);
+
+  const replaceStatusInUrl = useCallback(
+    (filter: HoringStatusFilter) => {
+      const basePath = pathname ?? routes.horinger;
+      const nextParams = applyHoringStatusFilterToSearchParams(
+        new URLSearchParams(searchParams.toString()),
+        filter,
+      );
+      const qs = nextParams.toString();
+      const href = qs ? `${basePath}?${qs}` : basePath;
+      router.replace(href, { scroll: false });
+    },
+    [pathname, router, searchParams],
+  );
+
+  const setStatusFilterAndUrl = useCallback(
+    (filter: HoringStatusFilter) => {
+      setStatusFilter(filter);
+      replaceStatusInUrl(filter);
+    },
+    [replaceStatusInUrl],
+  );
 
   const committees = useMemo(() => {
     const set = new Set<string>();
@@ -59,7 +107,7 @@ export default function HoringerList({ hearings }: HoringerListProps) {
       const komite = hearing.komite?.navn ?? '';
       const kind = getHoringStatusKind(hearing);
 
-      if (statusFilter === 'Åpen for innspill' && kind !== 'open') return false;
+      if (statusFilter === HORING_STATUS_FILTER_OPEN && kind !== 'open') return false;
       if (statusFilter === 'Planlagt' && kind !== 'planned') return false;
       if (statusFilter === 'Avholdt' && kind !== 'held') return false;
       if (statusFilter === 'Avlyst' && kind !== 'cancelled') return false;
@@ -79,6 +127,26 @@ export default function HoringerList({ hearings }: HoringerListProps) {
     }
     return [...matched].sort(compareHoringerByStartDateDesc);
   }, [hearings, search, statusFilter, committeeFilter, sortBy, deadlineFilter]);
+
+  const filterKey = useMemo(
+    () =>
+      JSON.stringify([search, statusFilter, committeeFilter, sortBy, deadlineFilter]),
+    [search, statusFilter, committeeFilter, sortBy, deadlineFilter],
+  );
+
+  const {
+    listContainerRef,
+    visibleItems,
+    visibleCount,
+    hasMore,
+    loadMore,
+    pageSize,
+    totalCount,
+  } = useDashboardListPagination(filtered, { filterKey });
+
+  const shownCount = visibleItems.length;
+
+  const defaultStatusFilter = resolveDefaultHoringStatusFilter(stats.open);
 
   return (
     <>
@@ -118,12 +186,12 @@ export default function HoringerList({ hearings }: HoringerListProps) {
         <div className="relative">
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+            onChange={(e) => setStatusFilterAndUrl(e.target.value as HoringStatusFilter)}
             aria-label="Filtrer på status"
             className={dashboardControlClass()}
           >
-            <option>Alle statuser</option>
-            <option>Åpen for innspill</option>
+            <option value={HORING_STATUS_FILTER_ALL}>Alle statuser</option>
+            <option value={HORING_STATUS_FILTER_OPEN}>Åpen for innspill</option>
             <option>Planlagt</option>
             <option>Avholdt</option>
             <option>Avlyst</option>
@@ -175,12 +243,15 @@ export default function HoringerList({ hearings }: HoringerListProps) {
         </select>
       </SurfaceCard>
 
-      <p className="text-sm text-muted-foreground mb-4">
-        Viser {filtered.length} av {hearings.length} høringer
-      </p>
+      {totalCount > 0 && !hasMore ? (
+        <p className="text-sm text-muted-foreground mb-4">
+          Viser {shownCount} av {totalCount} høringer
+          {totalCount !== hearings.length ? ` (filtrert fra ${hearings.length} totalt)` : ''}
+        </p>
+      ) : null}
 
-      <div className="grid gap-4">
-        {filtered.length === 0 ? (
+      <div ref={listContainerRef} className="grid gap-4">
+        {totalCount === 0 ? (
           <EmptyState
             title="Ingen høringer matcher filtrene"
             description="Prøv et annet søk, status eller komité."
@@ -189,7 +260,7 @@ export default function HoringerList({ hearings }: HoringerListProps) {
                 type="button"
                 onClick={() => {
                   setSearch('');
-                  setStatusFilter('Alle statuser');
+                  setStatusFilterAndUrl(defaultStatusFilter);
                   setCommitteeFilter('Alle departement/komiteer');
                   setSortBy('relevant');
                   setDeadlineFilter('Alle frister');
@@ -201,7 +272,7 @@ export default function HoringerList({ hearings }: HoringerListProps) {
             }
           />
         ) : (
-          filtered.map((hearing) => {
+          visibleItems.map((hearing) => {
             const open = isHoringOpen(hearing);
             const kind = getHoringStatusKind(hearing);
             const komiteNavn = hearing.komite?.navn || 'Ukjent komité';
@@ -218,6 +289,7 @@ export default function HoringerList({ hearings }: HoringerListProps) {
             return (
               <div
                 key={hearing.id}
+                data-dashboard-list-item
                 className="bg-card border border-border rounded-2xl p-6 hover:shadow-md transition-all relative overflow-hidden group"
               >
                 <div
@@ -279,6 +351,15 @@ export default function HoringerList({ hearings }: HoringerListProps) {
           })
         )}
       </div>
+
+      <VisFlereListFooter
+        visibleCount={shownCount}
+        totalCount={totalCount}
+        pageSize={pageSize}
+        noun="høringer"
+        loadMoreLabel="Vis flere"
+        onLoadMore={loadMore}
+      />
     </>
   );
 }
