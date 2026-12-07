@@ -17,6 +17,7 @@ import {
 import { ReelContentPreview } from '@/components/admin/reel-content-preview';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import type { ContentFeedbackVerdict } from '@/lib/content-feedback/types';
+import { formatMediumDateTime } from '@/lib/format/date';
 import { routes } from '@/lib/routes';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { DRAFT_RESTORE_SUCCESS_MESSAGE } from '@/lib/admin/draft-expiry';
@@ -201,7 +202,7 @@ export function ReelDraftReview() {
               </div>
               {queue === 'expired' && poll.expiredAt ? (
                 <p className="mt-2 text-xs text-muted-foreground">
-                  Utløpt {new Date(poll.expiredAt).toLocaleString('nb-NO')}
+                  Utløpt {formatMediumDateTime(poll.expiredAt)}
                 </p>
               ) : null}
               <div className="mt-4 space-y-2">

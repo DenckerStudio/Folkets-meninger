@@ -1,3 +1,4 @@
+import { osloCalendarDayNumber } from '@/lib/format/date';
 import { KALENDER_TIMEZONE } from '@/lib/kalender-events';
 import { getServiceSupabase } from '@/lib/supabase';
 import { formatVotingDaysLeftLabel, getLastPastVoteEventDate } from '@/lib/sak-voting-window';
@@ -85,19 +86,8 @@ type IssueSaksgangRow = {
   detail_json: unknown;
 };
 
-function osloDayNumber(date: Date): number {
-  const formatted = new Intl.DateTimeFormat('en-CA', {
-    timeZone: KALENDER_TIMEZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(date);
-  const [year, month, day] = formatted.split('-').map((part) => Number.parseInt(part, 10));
-  return Math.round(Date.UTC(year, month - 1, day) / 86_400_000);
-}
-
 export function daysUntilOsloCalendarDeadline(deadline: Date, now: Date): number {
-  return osloDayNumber(deadline) - osloDayNumber(now);
+  return osloCalendarDayNumber(deadline) - osloCalendarDayNumber(now);
 }
 
 export function buildWeeklyOverviewWindow(now = new Date()): WeeklyOverviewWindow {

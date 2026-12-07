@@ -6,20 +6,13 @@ import { ExternalLink, MessageSquareQuote, ShieldCheck } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 import { routes } from '@/lib/routes';
 import type { PolitikerOfficialResponse } from '@/lib/politiker-profile-data';
+import { formatLongDate } from '@/lib/format/date';
 import type { PolitikerOversikt } from '@/lib/stortinget';
 
 type PoliticianResponseDialogProps = {
   rep: PolitikerOversikt;
   responses: PolitikerOfficialResponse[];
 };
-
-function formatPublishedDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('nb-NO', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-}
 
 function truncate(text: string, max = 160): string {
   const trimmed = text.trim();
@@ -50,7 +43,7 @@ export function PoliticianResponseList({ rep, responses }: PoliticianResponseDia
                   {response.issueTitle ?? `Sak ${response.stortingetIssueId}`}
                 </p>
                 <p className="mt-2 text-sm text-foreground line-clamp-3">{truncate(response.content)}</p>
-                <time className="mt-3 block text-xs text-muted-foreground">{formatPublishedDate(response.publishedAt)}</time>
+                <time className="mt-3 block text-xs text-muted-foreground">{formatLongDate(response.publishedAt)}</time>
               </div>
               <MessageSquareQuote className="h-5 w-5 shrink-0 text-brand" />
             </div>
@@ -69,7 +62,7 @@ export function PoliticianResponseList({ rep, responses }: PoliticianResponseDia
                 <ShieldCheck className="h-3.5 w-3.5" />
                 Verifisert svar fra {rep.fornavn} {rep.etternavn}
               </span>
-              <span>· {formatPublishedDate(activeResponse.publishedAt)}</span>
+              <span>· {formatLongDate(activeResponse.publishedAt)}</span>
             </span>
           ) : undefined
         }

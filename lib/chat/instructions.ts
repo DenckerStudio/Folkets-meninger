@@ -6,6 +6,7 @@
  * every answer (neutrality, no voting advice, `[n]` citations, bokmål) are
  * stated here once.
  */
+import { createAppDateTimeFormat } from '@/lib/format/date';
 import { describeChatPageContext, type ChatPageContext } from '@/lib/chat/page-context';
 import { groundedAnswerBehaviorLines } from '@/lib/chat/grounded-answer';
 
@@ -14,8 +15,7 @@ export const CHAT_PROMPT_VERSION = 'stemme-chat-v2-grounded';
 const DEFAULT_PERIODE = '2025-2029';
 
 function formatOsloDate(now: Date): string {
-  return new Intl.DateTimeFormat('nb-NO', {
-    timeZone: 'Europe/Oslo',
+  return createAppDateTimeFormat({
     weekday: 'long',
     day: 'numeric',
     month: 'long',

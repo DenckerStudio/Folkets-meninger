@@ -7,6 +7,7 @@ import { ThumbsDown, ThumbsUp } from 'lucide-react';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { ValgomatConsentPrompt } from '@/components/valgomat/valgomat-consent-prompt';
 import { MotionList, MotionListRow } from '@/components/motion/list-row';
+import { formatDate } from '@/lib/format/date';
 import { cn } from '@/lib/utils';
 import { getPartyLogoSrc } from '@/lib/party-logos';
 import { routes } from '@/lib/routes';
@@ -331,7 +332,7 @@ export function ValgomatClient({ initialTab = 'hjertesaker' }: ValgomatClientPro
                     </span>
                     <span className="mt-1 block text-xs text-muted-foreground">
                       {ISSUE_STANCE_LABELS[item.stance]} ·{' '}
-                      {new Date(item.updated_at).toLocaleDateString('nb-NO')}
+                      {formatDate(item.updated_at)}
                     </span>
                   </span>
                 </Link>

@@ -10,6 +10,7 @@ import {
   type AiSummaryReviewItem,
   type AiSummaryReviewSource,
 } from '@/lib/admin/ai-summary-review';
+import { formatMediumDateTime } from '@/lib/format/date';
 import { routes } from '@/lib/routes';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { cn } from '@/lib/utils';
@@ -178,7 +179,7 @@ export function AiSummaryReview() {
                     </span>
                   ) : null}
                   {item.updatedAt ? (
-                    <span>Oppdatert {new Date(item.updatedAt).toLocaleString('nb-NO')}</span>
+                    <span>Oppdatert {formatMediumDateTime(item.updatedAt)}</span>
                   ) : null}
                 </p>
               ) : null}

@@ -1,3 +1,4 @@
+import { formatDate } from '@/lib/format/date';
 import type { AdminAnalyticsOverview } from '@/lib/admin/analytics/overview';
 import type { AdminHttpErrorsOverview } from '@/lib/admin/analytics/http-errors';
 import { AnalyticsCollectionDisabled } from '@/components/admin/analytics/analytics-collection-disabled';
@@ -15,7 +16,7 @@ function formatBucketDateNb(raw: string): string {
   if (Number.isNaN(date.getTime())) {
     return trimmed;
   }
-  return date.toLocaleDateString('nb-NO', {
+  return formatDate(date, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',

@@ -9,14 +9,14 @@ import {
   adminRagCorpusLabel,
   adminRagDocumentTypeLabel,
 } from '@/lib/admin/kilder/source-type-labels';
+import { formatMediumDateTime } from '@/lib/format/date';
 const NOT_READY_MESSAGE =
   'Kildeoversikten er ikke klar i databasen ennå. Coolify Expert må kjøre backup og dry-run, deretter den ventende databasemigrasjonen.';
 
 function formatNbDate(iso: string | null): string {
   if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleString('nb-NO', { dateStyle: 'medium', timeStyle: 'short' });
+  const formatted = formatMediumDateTime(iso);
+  return formatted || '—';
 }
 
 function formatInt(n: number): string {

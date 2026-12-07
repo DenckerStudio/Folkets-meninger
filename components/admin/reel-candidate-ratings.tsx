@@ -1,3 +1,4 @@
+import { formatDateTime } from '@/lib/format/date';
 import {
   hasStoredCandidateRatings,
   parseCandidateRatings,
@@ -5,15 +6,14 @@ import {
 import type { PollGenerationMetadata } from '@/lib/polls/types';
 
 function formatAssessedAt(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString('nb-NO', {
+  const formatted = formatDateTime(value, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
   });
+  return formatted || value;
 }
 
 export function ReelCandidateRatings({

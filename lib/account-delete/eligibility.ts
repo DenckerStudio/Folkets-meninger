@@ -1,3 +1,4 @@
+import { formatLongDate } from '@/lib/format/date';
 import type { UserSubscriptionRow } from '@/lib/stemme-plus/tier';
 import { isStemmePlusActive } from '@/lib/stemme-plus/tier';
 import {
@@ -20,12 +21,7 @@ export function formatSubscriptionPeriodEndNb(iso: string): string | null {
   if (Number.isNaN(date.getTime())) {
     return null;
   }
-  return date.toLocaleDateString('nb-NO', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'Europe/Oslo',
-  });
+  return formatLongDate(date);
 }
 
 export function evaluateStemmePlusDeleteBlock(

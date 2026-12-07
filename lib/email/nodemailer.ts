@@ -1,4 +1,5 @@
 import nodemailer, { type Transporter } from 'nodemailer';
+import { formatDateTime } from '@/lib/format/date';
 import { digestEmailSubject } from '@/lib/notifications/digest';
 import { getSmtpConfig } from '@/lib/email/smtp-config';
 import type { DigestFrequency } from '@/lib/notifications/channels';
@@ -136,9 +137,7 @@ function renderDigestItem(
 }
 
 function formatDigestDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleString('nb-NO', {
+  return formatDateTime(iso, {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',

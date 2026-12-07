@@ -16,6 +16,7 @@ import {
 } from '@/lib/public-aggregate/historic-folk-ballot-labels';
 import { historicFolkPercents } from '@/lib/public-aggregate/historic-folk-percents';
 import { POLL_BALLOT_RESULT_BAR_CLASS } from '@/lib/polls/ballot-buttons';
+import { formatMediumDateTime } from '@/lib/format/date';
 import { routes } from '@/lib/routes';
 
 export const dynamic = 'force-dynamic';
@@ -54,11 +55,7 @@ export default async function InnsiktPage() {
       <div className="flex items-start gap-2 text-sm text-muted-foreground">
         <BarChart3 className="mt-0.5 h-4 w-4 shrink-0 text-brand" aria-hidden />
         <p>
-          Oppdatert {new Date(snapshot.generatedAt).toLocaleString('nb-NO', {
-            dateStyle: 'medium',
-            timeStyle: 'short',
-            timeZone: 'Europe/Oslo',
-          })}{' '}
+          Oppdatert {formatMediumDateTime(snapshot.generatedAt)}{' '}
           · Kun saker med minst {MIN_PUBLIC_AGGREGATE_N} stemmer
         </p>
       </div>

@@ -21,6 +21,7 @@ import {
   Users,
   Vote,
 } from 'lucide-react';
+import { formatDate } from '@/lib/format/date';
 import { formatChunkExcerptForDisplay } from '@/lib/chat/chunk-excerpt';
 import {
   folkBelowThresholdNextStep,
@@ -1280,7 +1281,7 @@ function InnspillStatusCard({ output }: { output: InnspillStatusOutput }) {
       ) : null}
       {output.packagedAt ? (
         <p className="text-xs text-muted-foreground">
-          Pakket {new Date(output.packagedAt).toLocaleDateString('nb-NO')}
+          Pakket {formatDate(output.packagedAt)}
         </p>
       ) : null}
     </ToolCard>

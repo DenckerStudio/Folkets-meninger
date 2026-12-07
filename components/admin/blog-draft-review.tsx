@@ -11,6 +11,7 @@ import {
   type DraftReviewQueue,
 } from '@/components/admin/draft-review-queue-toggle';
 import { EmptyState } from '@/components/dashboard/empty-state';
+import { formatMediumDateTime } from '@/lib/format/date';
 import type { BlogDraftEditSaved } from '@/lib/admin/blog-draft-edit';
 import { BLOG_DRAFT_EDIT_PANEL_DISABLED_NOTE } from '@/lib/admin/blog-draft-edit-fields';
 import {
@@ -205,9 +206,9 @@ export function BlogDraftReview() {
                 <p className="mt-2 text-xs text-muted-foreground">
                   {formatBlogReviewState(draft.reviewState) ?? 'Utkast'}
                   {queue === 'expired' && draft.expiredAt
-                    ? ` · Utløpt ${new Date(draft.expiredAt).toLocaleString('nb-NO')}`
+                    ? ` · Utløpt ${formatMediumDateTime(draft.expiredAt)}`
                     : draft.updatedAt
-                      ? ` · Oppdatert ${new Date(draft.updatedAt).toLocaleString('nb-NO')}`
+                      ? ` · Oppdatert ${formatMediumDateTime(draft.updatedAt)}`
                       : ''}
                 </p>
               </div>

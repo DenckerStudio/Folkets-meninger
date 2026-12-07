@@ -1,3 +1,4 @@
+import { formatDate } from '@/lib/format/date';
 import { createNotification } from '@/lib/notifications';
 import { getServiceSupabase } from '@/lib/supabase';
 import {
@@ -102,7 +103,7 @@ export async function runHearingDeadlineAlerts(args?: {
     const title = getHoringTitle(hearing);
     const deadline = getHoringInnspillDeadline(hearing);
     const body = deadline
-      ? `Innspillsfristen for «${title}» er om ${HEARING_DEADLINE_ALERT_DAYS_BEFORE} dager (${deadline.toLocaleDateString('nb-NO', { timeZone: 'Europe/Oslo' })}).`
+      ? `Innspillsfristen for «${title}» er om ${HEARING_DEADLINE_ALERT_DAYS_BEFORE} dager (${formatDate(deadline)}).`
       : `Innspillsfristen for «${title}» nærmer seg.`;
 
     const result = await createNotification({

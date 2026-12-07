@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  formatDate,
+  osloCalendarDayKey,
+  osloCalendarDaysBetween,
+} from "@/lib/format/date";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -663,13 +668,10 @@ function dayLabel(iso?: string) {
   if (!iso) return "Ukjent dato";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "Ukjent dato";
-  const now = new Date();
-  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const startThat = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const diffDays = Math.round((startToday.getTime() - startThat.getTime()) / 86400000);
+  const diffDays = osloCalendarDaysBetween(date, new Date());
   if (diffDays === 0) return "I dag";
   if (diffDays === 1) return "I går";
-  return date.toLocaleDateString("nb-NO", {
+  return formatDate(date, {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -678,9 +680,7 @@ function dayLabel(iso?: string) {
 
 function dayKey(iso?: string) {
   if (!iso) return "unknown";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "unknown";
-  return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+  return osloCalendarDayKey(iso);
 }
 
 export const NotificationPanel = React.forwardRef<HTMLDivElement, NotificationPanelProps>(

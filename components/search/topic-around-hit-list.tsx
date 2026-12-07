@@ -2,18 +2,14 @@ import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
 import type { TopicAroundSearchItem } from '@/lib/search/topic-around-search';
 import { routes } from '@/lib/routes';
+import { formatDate } from '@/lib/format/date';
 import { cn } from '@/lib/utils';
 
 function formatPublishedAt(iso: string | null): string | null {
   if (!iso) return null;
   const parsed = Date.parse(iso);
   if (!Number.isFinite(parsed)) return null;
-  return new Date(parsed).toLocaleDateString('nb-NO', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'Europe/Oslo',
-  });
+  return formatDate(parsed, { day: 'numeric', month: 'short', year: 'numeric' }) || null;
 }
 
 export function TopicAroundHitList({

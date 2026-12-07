@@ -5,14 +5,14 @@ import { Layers } from 'lucide-react';
 import { AdminBackLink } from '@/components/admin/admin-shell';
 import { PageHeader } from '@/components/page-header';
 import type { AdminEmbeddingCoverage } from '@/lib/admin/embeddings/coverage';
+import { formatMediumDateTime } from '@/lib/format/date';
 const NOT_READY_MESSAGE =
   'Embedding-dekning er ikke klar i databasen ennå. Coolify Expert må kjøre backup og dry-run, deretter den ventende databasemigrasjonen.';
 
 function formatNbDate(iso: string | null): string {
   if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleString('nb-NO', { dateStyle: 'medium', timeStyle: 'short' });
+  const formatted = formatMediumDateTime(iso);
+  return formatted || '—';
 }
 
 function formatInt(n: number): string {

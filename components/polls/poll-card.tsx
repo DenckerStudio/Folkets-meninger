@@ -12,6 +12,7 @@ import { ballotShouldShowDistribution } from '@/lib/polls/ballot-distribution-la
 import { PollDistributionAwaitingAggregateNote } from '@/components/polls/poll-distribution-awaiting-aggregate';
 import { shouldShowPollDistributionAwaitingNote } from '@/lib/polls/poll-distribution-reveal';
 import { routes } from '@/lib/routes';
+import { formatLongDate, formatPollDeadline } from '@/lib/format/date';
 import { cn } from '@/lib/utils';
 
 type PollCardProps = {
@@ -20,30 +21,11 @@ type PollCardProps = {
   hasVoted?: boolean;
 };
 
-function formatPollDeadline(closesAt: string | null): string | null {
-  if (!closesAt) return null;
-  const date = new Date(closesAt);
-  if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleString('nb-NO', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
 export function PollCard({ poll, totals, hasVoted = false }: PollCardProps) {
   const href = routes.poll(poll.id);
   const title = formatPollDisplayTitle(poll.title);
   const deadline = formatPollDeadline(poll.closesAt);
-  const published =
-    poll.createdAt &&
-    new Date(poll.createdAt).toLocaleDateString('nb-NO', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    });
+  const published = poll.createdAt ? formatLongDate(poll.createdAt) : undefined;
   const open = isPollVotingOpen(poll);
   const showDistribution = ballotShouldShowDistribution(totals, open, hasVoted);
   const showAwaitingNote = shouldShowPollDistributionAwaitingNote(open, hasVoted, totals);

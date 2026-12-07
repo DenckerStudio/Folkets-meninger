@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { formatDate } from '@/lib/format/date';
 import type { SakVotering } from '@/lib/alignment/types';
 import {
   aggregatePartyStancesFromVoteringRows,
@@ -98,12 +99,7 @@ function formatVoteringDate(votering: SakVotering): { iso: string | null; label:
   const d = new Date(ms);
   return {
     iso: d.toISOString(),
-    label: d.toLocaleDateString('nb-NO', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      timeZone: 'Europe/Oslo',
-    }),
+    label: formatDate(d, { day: 'numeric', month: 'short', year: 'numeric' }),
   };
 }
 
