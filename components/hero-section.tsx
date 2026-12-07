@@ -1,11 +1,5 @@
-import { unstable_noStore as noStore } from 'next/cache';
-import { fetchLandingOpenPollsSnapshot } from '@/lib/landing/home-data';
-import { HeroSectionClient } from '@/components/hero-section-client';
+import { HeroSectionStatic } from '@/components/hero-section-static';
 
-export default async function HeroSection() {
-  const pollsSnapshot = await fetchLandingOpenPollsSnapshot();
-  if (pollsSnapshot === null) {
-    noStore();
-  }
-  return <HeroSectionClient pollsSnapshot={pollsSnapshot} />;
+export default function HeroSection() {
+  return <HeroSectionStatic />;
 }

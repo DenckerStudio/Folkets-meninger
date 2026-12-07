@@ -10,7 +10,13 @@ import { AnalyticsPageView } from '@/components/analytics/analytics-page-view';
 import { isAnalyticsEnabled } from '@/lib/analytics/flags';
 import { UmamiScript } from '@/lib/analytics/umami-script';
 
-const geist = Geist({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
+const geist = Geist({
+  subsets: ['latin'],
+  variable: '--font-sans',
+  display: 'optional',
+  preload: true,
+  adjustFontFallback: true,
+});
 
 export const metadata: Metadata = {
   metadataBase: getMetadataBase(),

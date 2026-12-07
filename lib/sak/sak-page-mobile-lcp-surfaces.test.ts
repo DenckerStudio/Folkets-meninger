@@ -22,6 +22,10 @@ assert.doesNotMatch(
 
 assert.match(deferredSrc, /fetchSakVoteringer/, 'Deferred henter voteringer');
 
-assert.match(layoutSrc, /display:\s*['"]swap['"]/, 'Root-font skal bruke font-display swap');
+assert.match(
+  layoutSrc,
+  /display:\s*['"](?:swap|optional)['"]/,
+  'Root-font skal bruke font-display swap eller optional',
+);
 
 console.log('lib/sak/sak-page-mobile-lcp-surfaces.test.ts: ok');

@@ -29,61 +29,61 @@ export const revalidate = 300;
 
 export default function LandingPage() {
   return (
-    <LandingExperience>
+    <>
       <JsonLd data={[siteOrganizationJsonLd(), siteWebSiteJsonLd()]} />
       <div className="bg-background pb-8">
         <Suspense fallback={null}>
           <LandingAccountDeletedNotice />
           <LandingExpiredLinkNotice />
         </Suspense>
-        <Suspense fallback={null}>
-          <HeroSection />
-        </Suspense>
-        <div data-landing-section>
-          <LandingHowItWorks />
-        </div>
-
-        <div className="mt-28 flex flex-col gap-28">
+        <HeroSection />
+        <LandingExperience>
           <div data-landing-section>
-            <LandingAbout />
+            <LandingHowItWorks />
           </div>
 
-          <div data-landing-section>
-            <LandingHvaErAnnerledes />
-          </div>
+          <div className="mt-28 flex flex-col gap-28">
+            <div data-landing-section>
+              <LandingAbout />
+            </div>
 
-          <div data-landing-section>
-            <Suspense fallback={null}>
-              <LandingResearchTopicsSection />
-            </Suspense>
-          </div>
+            <div data-landing-section>
+              <LandingHvaErAnnerledes />
+            </div>
 
-          <div data-landing-section>
-            <Suspense fallback={null}>
-              <LandingPopularIssuesSection />
-            </Suspense>
-          </div>
+            <div data-landing-section>
+              <Suspense fallback={null}>
+                <LandingResearchTopicsSection />
+              </Suspense>
+            </div>
 
-          <div data-landing-section>
-            <LandingSectionContainer>
-              <CallToAction
-                title={
-                  <HighlightPhrase
-                    text={LANDING_CTA_TITLE}
-                    highlight={LANDING_CTA_TITLE_KEYWORD}
-                    as="span"
-                  />
-                }
-                subtitle={LANDING_CTA_SUBTITLE}
-                primaryButtonText={LANDING_CTA_PRIMARY}
-                primaryButtonLink={routes.login}
-                secondaryButtonText="Les om hvordan det fungerer"
-                secondaryButtonLink={routes.omOss}
-              />
-            </LandingSectionContainer>
+            <div data-landing-section>
+              <Suspense fallback={null}>
+                <LandingPopularIssuesSection />
+              </Suspense>
+            </div>
+
+            <div data-landing-section>
+              <LandingSectionContainer>
+                <CallToAction
+                  title={
+                    <HighlightPhrase
+                      text={LANDING_CTA_TITLE}
+                      highlight={LANDING_CTA_TITLE_KEYWORD}
+                      as="span"
+                    />
+                  }
+                  subtitle={LANDING_CTA_SUBTITLE}
+                  primaryButtonText={LANDING_CTA_PRIMARY}
+                  primaryButtonLink={routes.login}
+                  secondaryButtonText="Les om hvordan det fungerer"
+                  secondaryButtonLink={routes.omOss}
+                />
+              </LandingSectionContainer>
+            </div>
           </div>
-        </div>
+        </LandingExperience>
       </div>
-    </LandingExperience>
+    </>
   );
 }
