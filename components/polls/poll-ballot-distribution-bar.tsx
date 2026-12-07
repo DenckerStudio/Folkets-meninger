@@ -6,7 +6,7 @@ import {
   pollBallotVoteButtonClassName,
   pollBallotVoteButtonSelectedRing,
 } from '@/lib/polls/ballot-buttons';
-import { pollChoiceLabel } from '@/lib/polls/labels';
+import { POLL_BALLOT_CHOICES, pollChoiceLabel } from '@/lib/polls/labels';
 import { formatPollBallotPercentDisplay, pollBallotPercents } from '@/lib/polls/format';
 import {
   BALLOT_SEGMENT_MIN_WIDTH_REM,
@@ -15,7 +15,6 @@ import {
   formatPollBallotDistributionSummary,
 } from '@/lib/polls/ballot-distribution-layout';
 import type { PollChoice, PollTotals } from '@/lib/polls/types';
-import { POLL_BALLOT_CHOICES } from '@/lib/polls/labels';
 import { PollDistributionAwaitingAggregateNote } from '@/components/polls/poll-distribution-awaiting-aggregate';
 import { shouldShowPollDistributionAwaitingNote } from '@/lib/polls/poll-distribution-reveal';
 import { cn } from '@/lib/utils';
@@ -86,6 +85,8 @@ type PollBallotDistributionBarProps = {
   totals: PollTotals;
   votingOpen: boolean;
   userVote: PollChoice | null;
+  /** Nei → Blank → Ja; default {@link POLL_BALLOT_CHOICES}. */
+  choices?: readonly PollChoice[];
   /** Pre-confirm highlight on `/del` (does not lock other choices). */
   pendingChoice?: PollChoice | null;
   busy?: boolean;
@@ -101,12 +102,14 @@ export function PollBallotDistributionBar({
   votingOpen,
   userVote,
   pendingChoice = null,
+  choices = POLL_BALLOT_CHOICES,
   busy = false,
   disabled = false,
   onVote,
   className,
   compact = false,
 }: PollBallotDistributionBarProps) {
+  const ballotChoices = choices;
   const reveal = ballotShouldShowDistribution(totals, votingOpen, Boolean(userVote));
   const proportional = reveal;
   const showNumbers = reveal;
@@ -115,14 +118,14 @@ export function PollBallotDistributionBar({
   return (
     <div
       role="group"
-      aria-label={`Stem ${POLL_BALLOT_CHOICES.map((c) => pollChoiceLabel(c)).join(', ')}`}
+      aria-label={`Stem ${ballotChoices.map((c) => pollChoiceLabel(c)).join(', ')}`}
       className={cn(
         'flex w-full overflow-x-auto rounded-xl border border-border shadow-sm',
         'min-h-11',
         className,
       )}
     >
-      {POLL_BALLOT_CHOICES.map((choice, index) => {
+      {ballotChoices.map((choice, index) => {
         const selected = userVote === choice || (pendingChoice === choice && !userVote);
         const dimmed = Boolean(userVote) && userVote !== choice;
         const segmentDisabled = disabled || !votingOpen || Boolean(userVote) || busy;
@@ -142,7 +145,7 @@ export function PollBallotDistributionBar({
             className={cn(
               POLL_BALLOT_VOTE_BUTTON_BASE_CLASS,
               'min-h-11 rounded-none border-0 shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-              segmentSurfaceClass(choice, index === 0, index === POLL_BALLOT_CHOICES.length - 1),
+              segmentSurfaceClass(choice, index === 0, index === ballotChoices.length - 1),
               pollBallotVoteButtonSelectedRing(selected),
               compact ? 'text-xs sm:text-sm' : 'py-2',
               dimmed ? 'opacity-60' : '',
