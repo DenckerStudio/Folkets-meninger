@@ -8,6 +8,7 @@ import {
 import { resolveHearingDocumentsForIngest } from '@/lib/stortinget-hearing-document-fetch';
 import { fetchStortingetHoringerLive } from '@/lib/stortinget-horinger';
 import { getServiceSupabase } from '@/lib/supabase';
+import { triggerEmbeddingV2Queue } from '@/lib/trigger-embedding-v2-queue';
 
 export type { HearingDocumentDraft, StortingetHoringsprogram } from '@/lib/stortinget-hearing-export';
 export {
@@ -155,6 +156,10 @@ export async function syncStortingetHearingsToDb(): Promise<SyncHearingsResult> 
       );
       chunksWritten += written;
     }
+  }
+
+  if (chunksWritten > 0) {
+    triggerEmbeddingV2Queue();
   }
 
   return {
