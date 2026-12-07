@@ -48,6 +48,14 @@ BEGIN
   VALUES (v_admin_id, 'admin')
   ON CONFLICT (user_id, role) DO NOTHING;
 
+  INSERT INTO public.users (id, email, name)
+  VALUES (
+    v_admin_id,
+    'ci-ingest-admin@folkets-meninger.test',
+    'CI ingest admin'
+  )
+  ON CONFLICT (id) DO NOTHING;
+
   DELETE FROM public.app_changelog_entries WHERE idempotency_key LIKE 'pr:990%';
 
   SET LOCAL ROLE service_role;

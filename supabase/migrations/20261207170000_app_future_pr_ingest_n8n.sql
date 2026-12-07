@@ -58,6 +58,7 @@ DECLARE
   v_actor uuid;
 BEGIN
   v_actor := public.require_admin_user_id(p_admin_user_id);
+  PERFORM public.ensure_public_user(v_actor);
 
   SELECT * INTO v_row FROM public.app_changelog_entries WHERE id = p_entry_id FOR UPDATE;
   IF NOT FOUND THEN
