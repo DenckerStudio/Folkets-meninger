@@ -16,6 +16,7 @@ import { AnalyticsCollectionDisabled } from '@/components/admin/analytics/analyt
 import { PlatformKeyMetrics } from '@/components/admin/analytics/platform-key-metrics';
 import { PlatformTimeSeriesChart } from '@/components/admin/analytics/platform-time-series-chart';
 import { UmamiVisitsCard } from '@/components/admin/analytics/umami-visits-card';
+import { ResponsiveRankedTable } from '@/components/admin/analytics/responsive-ranked-table';
 import { AdminBackLink } from '@/components/admin/admin-shell';
 import { isAnalyticsEnabled } from '@/lib/analytics/flags';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
@@ -76,33 +77,16 @@ function BlogPathsInline({
     );
   }
   return (
-    <div>
-      <h3 className="mb-3 text-sm font-semibold text-foreground">Bloggstiene</h3>
-      <div className="overflow-x-auto rounded-xl border border-border">
-        <table className="min-w-full text-sm">
-          <thead>
-            <tr className="border-b border-border bg-muted/40 text-left">
-              <th scope="col" className="px-4 py-2.5 font-medium text-muted-foreground">Sti</th>
-              <th scope="col" className="px-4 py-2.5 font-medium text-muted-foreground text-right">
-                Visninger
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {blogPaths.map((row) => (
-              <tr key={row.path} className="border-b border-border last:border-0">
-                <td className="px-4 py-2.5 font-mono text-xs text-foreground sm:text-sm">
-                  {row.path}
-                </td>
-                <td className="px-4 py-2.5 text-right tabular-nums text-foreground">
-                  {row.views.toLocaleString('nb-NO')}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <ResponsiveRankedTable
+      title="Bloggstiene"
+      nameLabel="Sti"
+      valueLabel="Visninger"
+      rows={blogPaths.map((row) => ({
+        id: row.path,
+        name: row.path,
+        value: row.views,
+      }))}
+    />
   );
 }
 
@@ -461,7 +445,7 @@ export default function AdminStatistikkClient({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 max-w-full space-y-6 overflow-x-clip">
       <div>
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
           <BarChart3 className="w-6 h-6 text-brand" aria-hidden />
@@ -490,7 +474,7 @@ export default function AdminStatistikkClient({
       </div>
 
       <div
-        className="flex flex-wrap gap-1 rounded-xl bg-muted/50 p-1"
+        className="-mx-1 flex gap-1 overflow-x-auto rounded-xl bg-muted/50 p-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden"
         role="tablist"
         aria-label="Statistikkfaner"
       >
@@ -506,7 +490,7 @@ export default function AdminStatistikkClient({
               aria-controls={`${tablistId}-${item.id}-panel`}
               onClick={() => setTab(item.id)}
               className={cn(
-                'inline-flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-lg px-2 py-2.5 text-sm font-medium transition-colors sm:min-w-[6.5rem] sm:px-3',
+                'inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg px-3 py-2.5 text-sm font-medium transition-colors sm:min-w-[6.5rem] sm:flex-1',
                 VURDER_FOCUS_RING,
                 selected
                   ? 'bg-card text-brand shadow-sm'

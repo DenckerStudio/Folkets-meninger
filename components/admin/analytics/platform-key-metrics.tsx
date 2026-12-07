@@ -47,7 +47,7 @@ function TrendBadge({ trendLabel, delta }: { trendLabel: string; delta: number }
   return (
     <p
       className={cn(
-        'text-xs font-medium',
+        'text-xs font-medium leading-snug break-words',
         positive && 'text-emerald-600 dark:text-emerald-400',
         negative && 'text-amber-700 dark:text-amber-400',
         !positive && !negative && 'text-muted-foreground',
@@ -67,11 +67,11 @@ export function PlatformKeyMetrics({
   const periods: AdminStatsPeriodDays[] = [7, 30, 90];
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="min-w-0 space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <h2 className="text-sm font-semibold text-foreground">Nøkkeltall</h2>
         <div
-          className="inline-flex rounded-lg border border-border bg-muted/40 p-1"
+          className="-mx-1 flex gap-1 overflow-x-auto rounded-lg border border-border bg-muted/40 p-1 [scrollbar-width:none] sm:mx-0 sm:inline-flex sm:overflow-visible [&::-webkit-scrollbar]:hidden"
           role="group"
           aria-label="Velg periode"
         >
@@ -84,7 +84,7 @@ export function PlatformKeyMetrics({
                 disabled={loading}
                 onClick={() => onPeriodChange(days)}
                 className={cn(
-                  'inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium transition-colors',
+                  'inline-flex min-h-11 shrink-0 items-center rounded-md px-3 text-sm font-medium transition-colors',
                   VURDER_FOCUS_RING,
                   selected
                     ? 'bg-card text-brand shadow-sm'
@@ -98,7 +98,7 @@ export function PlatformKeyMetrics({
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
         {(Object.keys(METRIC_LABELS) as Array<keyof typeof METRIC_LABELS>).map((key) => {
           const labels = METRIC_LABELS[key];
           const metric = data.metrics[key];
@@ -106,15 +106,15 @@ export function PlatformKeyMetrics({
             metric.inPeriod !== null ? formatTrendLabel(metric.inPeriod) : UNAVAILABLE_LABEL;
 
           return (
-            <div key={key} className="rounded-xl border border-border bg-card p-4 shadow-sm">
-              <p className="text-sm font-medium text-muted-foreground">{labels.title}</p>
+            <div key={key} className="min-w-0 rounded-xl border border-border bg-card p-3 shadow-sm sm:p-4">
+              <p className="text-xs font-medium text-muted-foreground sm:text-sm">{labels.title}</p>
               {!metric.available ? (
                 <p className="mt-2 text-lg font-medium text-muted-foreground" role="status">
                   {UNAVAILABLE_LABEL}
                 </p>
               ) : (
                 <>
-                  <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">
+                  <p className="mt-2 text-xl font-semibold tabular-nums text-foreground break-all sm:text-2xl">
                     {metric.periodCount === null ? (
                       <span className="text-lg font-medium text-muted-foreground">{UNAVAILABLE_LABEL}</span>
                     ) : (
