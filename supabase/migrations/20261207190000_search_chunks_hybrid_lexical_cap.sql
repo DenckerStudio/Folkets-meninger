@@ -154,7 +154,7 @@ AS $$
     ORDER BY ann.dist ASC, dc.chunk_index ASC
     LIMIT (SELECT branch_limit FROM params)
   ),
-  issue_sem_scoped AS (
+  issue_sem_scoped_candidates AS MATERIALIZED (
     SELECT
       dc.id,
       dc.issue_id,
@@ -163,10 +163,10 @@ AS $$
       dc.document_id,
       dc.chunk_index,
       dc.content,
+      dc.embedding_v2,
       coalesce(d.title, dc.metadata->>'document_title') AS document_title,
       coalesce(d.document_type, dc.metadata->>'document_kind') AS document_kind,
-      d.source_url,
-      (1 - (dc.embedding_v2 <=> query_embedding))::real AS score_semantic
+      d.source_url
     FROM public.document_chunks dc
     INNER JOIN public.stortinget_issues i ON i.id = dc.issue_id
     LEFT JOIN public.stortinget_issue_documents d
@@ -190,7 +190,22 @@ AS $$
       AND (p.komite IS NULL OR nullif(trim(i.detail_json->'komite'->>'navn'), '') = p.komite)
       AND (p.ferdig IS NULL OR i.ferdigbehandlet IS NOT DISTINCT FROM p.ferdig)
       AND (p.published_after IS NULL OR i.first_seen_at >= p.published_after)
-    ORDER BY dc.embedding_v2 <=> query_embedding, dc.chunk_index ASC
+  ),
+  issue_sem_scoped AS (
+    SELECT
+      c.id,
+      c.issue_id,
+      c.hearing_id,
+      c.hearing_document_id,
+      c.document_id,
+      c.chunk_index,
+      c.content,
+      c.document_title,
+      c.document_kind,
+      c.source_url,
+      (1 - (c.embedding_v2 <=> query_embedding))::real AS score_semantic
+    FROM issue_sem_scoped_candidates c
+    ORDER BY (1 - (c.embedding_v2 <=> query_embedding))::real DESC NULLS LAST, c.chunk_index ASC
     LIMIT (SELECT branch_limit FROM params)
   ),
   issue_sem AS (

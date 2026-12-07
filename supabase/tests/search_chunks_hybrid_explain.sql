@@ -207,14 +207,21 @@ BEGIN
 
   EXECUTE $ex$
     EXPLAIN (ANALYZE, FORMAT JSON)
-    SELECT dc.id
-    FROM public.document_chunks dc
-    INNER JOIN public.stortinget_issues i ON i.id = dc.issue_id
-    WHERE dc.issue_id = ANY ($2::text[])
-      AND dc.hearing_document_id IS NULL
-      AND dc.embedding_v2 IS NOT NULL
-      AND dc.embedding_v2_status = 'ready'
-    ORDER BY dc.embedding_v2 <=> $1::vector, dc.chunk_index ASC
+    WITH candidates AS MATERIALIZED (
+      SELECT
+        dc.id,
+        dc.chunk_index,
+        dc.embedding_v2
+      FROM public.document_chunks dc
+      INNER JOIN public.stortinget_issues i ON i.id = dc.issue_id
+      WHERE dc.issue_id = ANY ($2::text[])
+        AND dc.hearing_document_id IS NULL
+        AND dc.embedding_v2 IS NOT NULL
+        AND dc.embedding_v2_status = 'ready'
+    )
+    SELECT c.id
+    FROM candidates c
+    ORDER BY (1 - (c.embedding_v2 <=> $1::vector))::real DESC NULLS LAST, c.chunk_index ASC
     LIMIT 8
   $ex$
   INTO v_plan
