@@ -83,6 +83,9 @@ should_defer() {
   if [[ "$base" == 20261201120000_embedding_v2_read_paths.sql ]]; then
     return 0
   fi
+  if [[ "$base" == 20261207120000_drop_legacy_embedding_v1.sql ]]; then
+    return 0
+  fi
   return 1
 }
 
@@ -157,6 +160,11 @@ done
 echo "Phase 4b: v2-only read paths (20261201120000; needs document_chunks.embedding_v2) ..."
 if [[ -f supabase/migrations/20261201120000_embedding_v2_read_paths.sql ]]; then
   psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261201120000_embedding_v2_read_paths.sql
+fi
+
+echo "Phase 4c: drop legacy v1 embeddings (20261207120000; after match_issue_document_chunks_v2) ..."
+if [[ -f supabase/migrations/20261207120000_drop_legacy_embedding_v1.sql ]]; then
+  psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261207120000_drop_legacy_embedding_v1.sql
 fi
 
 echo "Phase 5a: embedding v2 queue transactional (26110100–26110400, 27090000, 27100000) ..."
