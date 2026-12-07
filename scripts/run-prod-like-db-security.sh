@@ -162,11 +162,6 @@ if [[ -f supabase/migrations/20261201120000_embedding_v2_read_paths.sql ]]; then
   psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261201120000_embedding_v2_read_paths.sql
 fi
 
-echo "Phase 4c: drop legacy v1 embeddings (20261207120000; after match_issue_document_chunks_v2) ..."
-if [[ -f supabase/migrations/20261207120000_drop_legacy_embedding_v1.sql ]]; then
-  psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261207120000_drop_legacy_embedding_v1.sql
-fi
-
 echo "Phase 5a: embedding v2 queue transactional (26110100–26110400, 27090000, 27100000) ..."
 for f in $(ls -1 supabase/migrations/20261026110[1-4]*.sql supabase/migrations/20261027*.sql 2>/dev/null | sort); do
   echo "  -> $(basename "$f")"
@@ -210,6 +205,11 @@ fi
 echo "Phase 5g: dev_task_proposals (20261111110000 transactional) ..."
 if [[ -f supabase/migrations/20261111110000_dev_task_proposals.sql ]]; then
   psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261111110000_dev_task_proposals.sql
+fi
+
+echo "Phase 5h: drop legacy v1 embeddings (20261207120000; after deferred v2 stack + match_issue_document_chunks_v2) ..."
+if [[ -f supabase/migrations/20261207120000_drop_legacy_embedding_v1.sql ]]; then
+  psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261207120000_drop_legacy_embedding_v1.sql
 fi
 
 echo "Running security-lockdown-defaults.sql (supabase_admin connection) ..."
