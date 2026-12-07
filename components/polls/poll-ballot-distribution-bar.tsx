@@ -182,7 +182,13 @@ export function PollBallotDistributionBarDisplay({
   const summaryId = useId();
   const awaitingNote = shouldShowPollDistributionAwaitingNote(votingOpen, hasVoted, totals);
   if (awaitingNote) {
-    return <PollDistributionAwaitingAggregateNote className={className} />;
+    return (
+      <PollDistributionAwaitingAggregateNote
+        total={totals.total}
+        votingOpen={votingOpen}
+        className={className}
+      />
+    );
   }
 
   const reveal = ballotShouldShowDistribution(totals, votingOpen, hasVoted);

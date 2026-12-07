@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
-import { formatStemmerCount } from '@/lib/norwegian-plural';
+import { PollVoteProgress } from '@/components/polls/poll-vote-progress';
 import { POLL_ENDED_USER_MESSAGE } from '@/lib/polls/format';
 import { PollDistributionAwaitingAggregateNote } from '@/components/polls/poll-distribution-awaiting-aggregate';
 import {
@@ -35,6 +35,7 @@ type PollBallotProps = {
   guestVoteIntent?: boolean;
   /** Fast rekkefølge Nei → Blank → Ja; default {@link POLL_BALLOT_CHOICES}. */
   ballotChoices?: readonly PollChoice[];
+  progressTone?: 'default' | 'hero';
 };
 
 export function PollBallot({
@@ -46,6 +47,7 @@ export function PollBallot({
   compact = false,
   guestVoteIntent = false,
   ballotChoices = POLL_BALLOT_CHOICES,
+  progressTone = 'default',
 }: PollBallotProps) {
   const { user } = useAuth();
   const router = useRouter();
@@ -113,10 +115,20 @@ export function PollBallot({
         />
       ) : null}
       {votingOpen && compact && !hasVoted ? (
-        <p className="mt-2 text-sm text-muted-foreground">{formatStemmerCount(totals.total)}</p>
+        <PollVoteProgress
+          total={totals.total}
+          votingOpen
+          className="mt-2"
+          tone={progressTone}
+        />
       ) : null}
       {votingOpen && shouldShowPollDistributionAwaitingNote(votingOpen, hasVoted, totals) ? (
-        <PollDistributionAwaitingAggregateNote className={compact ? 'mt-2' : 'mt-3'} />
+        <PollDistributionAwaitingAggregateNote
+          total={totals.total}
+          votingOpen
+          className={compact ? 'mt-2' : 'mt-3'}
+          tone={progressTone}
+        />
       ) : null}
       {!votingOpen ? (
         <>

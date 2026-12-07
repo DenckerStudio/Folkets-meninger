@@ -1,8 +1,8 @@
+import { MIN_PUBLIC_AGGREGATE_N } from '@/lib/public-aggregate/constants';
 import { publicAggregateMeetsThreshold } from '@/lib/public-aggregate/threshold';
 import type { PollFylkeTotals, PollFylkeViewerPayload, PollTotals } from '@/lib/polls/types';
 
-export const POLL_DISTRIBUTION_AWAITING_AGGREGATE_MESSAGE =
-  'Fordelingen vises når minst 5 har stemt.';
+export const POLL_DISTRIBUTION_AWAITING_AGGREGATE_MESSAGE = `Fordelingen vises når minst ${MIN_PUBLIC_AGGREGATE_N} har stemt.`;
 
 export const POLL_FYLKE_HIDDEN_UNTIL_VOTE_MESSAGE =
   'Fylkesfordelingen vises når du har stemt.';

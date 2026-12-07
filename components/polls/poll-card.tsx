@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { formatStemmerCount } from '@/lib/norwegian-plural';
+import { PollVoteProgress } from '@/components/polls/poll-vote-progress';
 import { isPollVotingOpen, POLL_ENDED_USER_MESSAGE } from '@/lib/polls/format';
 import { formatPollDisplayTitle } from '@/lib/polls/display-title';
 import {
@@ -68,9 +68,13 @@ export function PollCard({ poll, totals, hasVoted = false }: PollCardProps) {
           className="relative mt-4"
         />
       ) : showAwaitingNote ? (
-        <PollDistributionAwaitingAggregateNote className="relative mt-4" />
+        <PollDistributionAwaitingAggregateNote
+          total={totals.total}
+          votingOpen={open}
+          className="relative mt-4"
+        />
       ) : showOpenStemCountOnly ? (
-        <p className="relative mt-4 text-sm text-muted-foreground">{formatStemmerCount(totals.total)}</p>
+        <PollVoteProgress total={totals.total} votingOpen={open} className="relative mt-4" />
       ) : null}
       <div
         className={cn(
@@ -78,8 +82,8 @@ export function PollCard({ poll, totals, hasVoted = false }: PollCardProps) {
           showOpenStemCountOnly ? 'justify-end' : 'justify-between',
         )}
       >
-        {showOpenStemCountOnly ? null : (
-          <span className="text-muted-foreground">{formatStemmerCount(totals.total)}</span>
+        {showOpenStemCountOnly || showAwaitingNote ? null : (
+          <PollVoteProgress total={totals.total} votingOpen={open} className="text-sm" />
         )}
         <span className="inline-flex min-h-11 items-center font-medium text-brand">Åpne avstemning</span>
       </div>

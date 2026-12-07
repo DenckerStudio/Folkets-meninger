@@ -3,7 +3,8 @@ import { BarChart3 } from 'lucide-react';
 import { PollChoiceResultTiles } from '@/components/polls/poll-choice-result-tiles';
 import { PollDistributionAwaitingAggregateNote } from '@/components/polls/poll-distribution-awaiting-aggregate';
 import { NonRepresentativeNotice } from '@/components/trust/non-representative-notice';
-import { formatStemmerCount } from '@/lib/norwegian-plural';
+import { PollVoteProgress } from '@/components/polls/poll-vote-progress';
+import { pollVoteProgressMessage } from '@/lib/polls/poll-vote-progress';
 import { isPollVotingOpen } from '@/lib/polls/format';
 import {
   pollDistributionRevealAllowed,
@@ -52,9 +53,10 @@ export async function SakStortingetPollAggregate({ sakId }: SakStortingetPollAgg
   const ballotTotals = publicPollBallotInitialTotals(totals, votingOpen, hasVoted);
   const showDistribution = pollDistributionRevealAllowed(votingOpen, hasVoted, totals);
   const showAwaitingNote = shouldShowPollDistributionAwaitingNote(votingOpen, hasVoted, totals);
+  const voteSummary = pollVoteProgressMessage(totals.total, votingOpen);
   const srSummary = showDistribution
-    ? `Avstemningsresultat på Folkets Meninger, ${formatStemmerCount(totals.total)}`
-    : `${formatStemmerCount(totals.total)} på avstemningen`;
+    ? `Avstemningsresultat på Folkets Meninger, ${voteSummary}`
+    : `${voteSummary} på avstemningen`;
 
   return (
     <section
@@ -92,9 +94,13 @@ export async function SakStortingetPollAggregate({ sakId }: SakStortingetPollAgg
           />
         </>
       ) : showAwaitingNote ? (
-        <PollDistributionAwaitingAggregateNote className="mt-4" />
+        <PollDistributionAwaitingAggregateNote
+          total={totals.total}
+          votingOpen={votingOpen}
+          className="mt-4"
+        />
       ) : (
-        <p className="mt-4 text-sm text-muted-foreground">{formatStemmerCount(totals.total)}</p>
+        <PollVoteProgress total={totals.total} votingOpen={votingOpen} className="mt-4" />
       )}
     </section>
   );
