@@ -96,9 +96,9 @@ Mangler én av påkrevde variabler → ingen script-tag, ingen `/stats`-kall, in
 
 ## Hvilke sider måles (fm-web)
 
-**Måles (utdrag):** forsiden, `/blogg`, tillitssider, `/del/*`, `/embed/*`, og utvalgte **liste**-sider under `/dashboard` uten id i stien (f.eks. `/dashboard/utforsk`, `/dashboard/avstemninger`).
+**Måles (utdrag):** forsiden, `/blogg`, tillitssider, `/del/*`, `/embed/*`, og dashboard-sider der konkrete id-er i stien normaliseres til mønsterruter (f.eks. `/dashboard/sak/[id]`).
 
-**Måles ikke:** `/dashboard/admin/*`, `/dashboard/min-side/*`, `/auth/*`, `/profil/*`, `/api/*`, chat/valgomat/innsikt m.m., og dashboard-sider med **id** i URL (sak, avstemning, politiker, meninger, …). Query-strenger sendes aldri til Umami.
+**Måles ikke:** `/dashboard/admin/*`, `/dashboard/min-side/*`, `/auth/*`, `/profil/*`, `/api/*`, chat/valgomat/innsikt/reels m.m. Query sendes ikke unntatt `status` der den er relevant.
 
 ## Førsteparts hendelser (app-databasen) — separat
 

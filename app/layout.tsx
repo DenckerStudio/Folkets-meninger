@@ -8,7 +8,8 @@ import { Geist } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { SITE_NAME, defaultSiteMetadata, getMetadataBase } from '@/lib/seo/metadata';
 import { AnalyticsPageView } from '@/components/analytics/analytics-page-view';
-import { isAnalyticsEnabled } from '@/lib/analytics/flags';
+import { isAnalyticsEnabled, isUmamiEnabled } from '@/lib/analytics/flags';
+import { buildUmamiBeforeSendInline } from '@/lib/analytics/umami-paths';
 import { UmamiScript } from '@/lib/analytics/umami-script';
 
 const geist = Geist({
@@ -36,6 +37,9 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
     <html lang="nb" suppressHydrationWarning className={cn("font-sans", geist.variable)}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        {isUmamiEnabled() ? (
+          <script dangerouslySetInnerHTML={{ __html: buildUmamiBeforeSendInline() }} />
+        ) : null}
       </head>
       <body className="bg-background text-foreground min-h-screen font-sans" suppressHydrationWarning>
         <ThemeProvider>

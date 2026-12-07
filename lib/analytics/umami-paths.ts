@@ -1,88 +1,33 @@
 /**
  * Which URL paths Umami may record. Stricter than first-party /api/analytics/collect.
- * Query strings are never sent (data-exclude-search on the tracker).
+ * Query strings are never sent except `status` (see umami-before-send.ts).
  */
 
-const UUID_SEGMENT =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export {
+  shouldTrackUmamiPathname,
+  UMAMI_NEVER_TRACK_EXACT,
+  UMAMI_NEVER_TRACK_PREFIXES,
+  UMAMI_QUERY_WHITELIST,
+} from '@/lib/analytics/umami-before-send';
 
-function normalizePathname(pathname: string): string {
-  const trimmed = pathname.trim();
-  if (!trimmed || trimmed === '/') {
-    return '/';
-  }
-  const path = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
-  if (path.length > 1 && path.endsWith('/')) {
-    return path.slice(0, -1);
-  }
-  return path;
-}
+import {
+  UMAMI_NEVER_TRACK_EXACT,
+  UMAMI_NEVER_TRACK_PREFIXES,
+  UMAMI_QUERY_WHITELIST,
+} from '@/lib/analytics/umami-before-send';
 
-function segmentLooksLikeSensitiveId(segment: string): boolean {
-  return UUID_SEGMENT.test(segment) || /^\d{4,}$/.test(segment);
-}
+const DASHBOARD_DETAIL_SECTIONS = [
+  'sak',
+  'avstemninger',
+  'politikere',
+  'folkets-meninger',
+  'horinger',
+  'sporsmal',
+];
 
-/** Dashboard list pages without a resource id in the path. */
-const UMAMI_ALLOWED_DASHBOARD_EXACT = new Set([
-  '/dashboard/utforsk',
-  '/dashboard/avstemninger',
-  '/dashboard/politikere',
-  '/dashboard/representanter',
-  '/dashboard/horinger',
-  '/dashboard/kalender',
-  '/dashboard/saksganger',
-  '/dashboard/sporsmal',
-  '/dashboard/folkets-meninger',
-]);
-
-const UMAMI_NEVER_TRACK_PREFIXES = [
-  '/dashboard/admin',
-  '/dashboard/min-side',
-  '/auth',
-  '/profil',
-  '/api',
-  '/stats',
-] as const;
-
-const UMAMI_NEVER_TRACK_EXACT = new Set([
-  '/dashboard',
-  '/dashboard/chat',
-  '/dashboard/valgomat',
-  '/dashboard/innsikt',
-  '/dashboard/appens-fremtid',
-  '/dashboard/stemme-plus',
-]);
-
-export function shouldTrackUmamiPathname(rawPathname: string): boolean {
-  const pathname = normalizePathname(rawPathname);
-
-  if (UMAMI_NEVER_TRACK_EXACT.has(pathname)) {
-    return false;
-  }
-
-  for (const prefix of UMAMI_NEVER_TRACK_PREFIXES) {
-    if (pathname === prefix || pathname.startsWith(`${prefix}/`)) {
-      return false;
-    }
-  }
-
-  if (!pathname.startsWith('/dashboard')) {
-    return true;
-  }
-
-  if (UMAMI_ALLOWED_DASHBOARD_EXACT.has(pathname)) {
-    return true;
-  }
-
-  const parts = pathname.split('/').filter(Boolean);
-  if (parts.length >= 3 && segmentLooksLikeSensitiveId(parts[2]!)) {
-    return false;
-  }
-
-  return false;
-}
+const MASK_SECOND_PREFIXES = ['/del', '/embed', '/dette-snakkes-det-om'];
 
 /** Serialized into the inline before-send handler on window. */
 export function buildUmamiBeforeSendInline(): string {
-  return `window.__fmUmamiBeforeSend=function(type,payload){try{if(!payload||typeof payload.url!=="string"){return payload;}var u=new URL(payload.url,window.location.origin);var p=u.pathname.replace(/\\/+$/,"")||"/";var parts=p.split("/").filter(Boolean);var denyExact=${JSON.stringify([...UMAMI_NEVER_TRACK_EXACT])};if(denyExact.indexOf(p)!==-1){return false;}var denyPrefix=${JSON.stringify([...UMAMI_NEVER_TRACK_PREFIXES])};for(var i=0;i<denyPrefix.length;i++){var pre=denyPrefix[i];if(p===pre||p.indexOf(pre+"/")===0){return false;}}var allowExact=${JSON.stringify([...UMAMI_ALLOWED_DASHBOARD_EXACT])};if(allowExact.indexOf(p)!==-1){return payload;}if(p.indexOf("/dashboard")!==0){return payload;}if(parts.length>=3){var seg=parts[2];var uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;var num=/^\\d{4,}$/;if(uuid.test(seg)||num.test(seg)){return false;}}return false;}catch(e){return false;}};`;
+  return `window.__fmUmamiBeforeSend=function(type,payload){try{if(!payload||typeof payload.url!=="string"){return payload;}var origin=window.location.origin;var denyExact=${JSON.stringify([...UMAMI_NEVER_TRACK_EXACT])};var denyPrefix=${JSON.stringify([...UMAMI_NEVER_TRACK_PREFIXES])};var whitelist=${JSON.stringify([...UMAMI_QUERY_WHITELIST])};var detailSections=${JSON.stringify(DASHBOARD_DETAIL_SECTIONS)};var maskSecond=${JSON.stringify(MASK_SECOND_PREFIXES)};var uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;var num=/^\\d{4,}$/;function normPath(p){var t=p.trim();if(!t||t==="/")return"/";var path=t.indexOf("/")===0?t:"/"+t;if(path.length>1&&path.charAt(path.length-1)==="/")path=path.slice(0,-1);return path;}function sensitive(seg){return uuid.test(seg)||num.test(seg)||seg.indexOf("@")!==-1;}function dropPath(path){if(denyExact.indexOf(path)!==-1)return true;for(var i=0;i<denyPrefix.length;i++){var pre=denyPrefix[i];if(path===pre||path.indexOf(pre+"/")===0)return true;}return false;}function maskPath(path){var parts=path.split("/").filter(Boolean);if(parts.length>=3&&parts[0]==="dashboard"&&detailSections.indexOf(parts[1])!==-1){parts[2]="[id]";}for(var m=0;m<maskSecond.length;m++){var mp=maskSecond[m].split("/").filter(Boolean);var ok=parts.length>=mp.length+1;for(var j=0;ok&&j<mp.length;j++){if(parts[j]!==mp[j])ok=false;}if(ok)parts[mp.length]="[id]";}for(var k=0;k<parts.length;k++){if(k>0&&sensitive(parts[k]))parts[k]="[id]";}return parts.length?"/"+parts.join("/"):"/";}function stripQuery(u){var next=new URL(u.toString());var kept=new URLSearchParams();next.searchParams.forEach(function(v,k){if(whitelist.indexOf(k)!==-1)kept.set(k,v);});next.search=kept.toString()?"?"+kept.toString():"";next.hash="";return next.toString();}function pageUrl(raw){var u=new URL(raw,origin);var p=normPath(u.pathname);if(dropPath(p))return false;u.pathname=maskPath(p);return stripQuery(u);}function refUrl(raw){if(!raw)return"";try{var u=new URL(raw);var p=normPath(u.pathname);if(dropPath(p))return"";if(u.origin!==origin)return u.origin;u.pathname=maskPath(p);return stripQuery(u);}catch(e){return"";}}var url=pageUrl(payload.url);if(url===false)return false;payload.url=url;payload.referrer=refUrl(typeof payload.referrer==="string"?payload.referrer:"");return payload;}catch(e){return false;}};`;
 }
