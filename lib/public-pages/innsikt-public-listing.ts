@@ -1,4 +1,4 @@
-import { buildGovernmentStatsSnapshot } from '@/lib/government-stats/snapshot';
+import { hasAnyQualifyingPublicVoteStatIssue } from '@/lib/government-stats/snapshot';
 import {
   meetsInnsiktListingThreshold,
   MIN_PUBLIC_INNSIKT_ISSUES_FOR_PUBLIC_LISTING,
@@ -6,8 +6,8 @@ import {
 
 /** True when åpen innsikt has at least one sak that passes the public aggregate threshold. */
 export async function hasPublicInnsiktListingContent(): Promise<boolean> {
-  const snapshot = await buildGovernmentStatsSnapshot({ limit: 80 });
-  return meetsInnsiktListingThreshold(snapshot.issues.length);
+  const hasQualifying = await hasAnyQualifyingPublicVoteStatIssue();
+  return meetsInnsiktListingThreshold(hasQualifying ? 1 : 0);
 }
 
 export { MIN_PUBLIC_INNSIKT_ISSUES_FOR_PUBLIC_LISTING };

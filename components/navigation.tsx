@@ -2,7 +2,6 @@
 
 import { usePathname } from 'next/navigation';
 import { Header } from '@/components/ui/header-3';
-import { LandingFooter } from '@/components/landing-footer';
 import { LandingHeader } from '@/components/landing-header';
 import { DashboardNavProvider } from '@/components/dashboard/dashboard-nav-context';
 import { SiteChromeMetrics } from '@/components/layout/site-chrome-metrics';
@@ -10,9 +9,10 @@ import { isDashboardPath, isEmbedPath, isMarketingPath, isPublicProfilePath } fr
 
 type NavigationProps = {
   children: React.ReactNode;
+  marketingFooter?: React.ReactNode;
 };
 
-export function Navigation({ children }: NavigationProps) {
+export function Navigation({ children, marketingFooter }: NavigationProps) {
   const pathname = usePathname();
   if (isEmbedPath(pathname)) {
     return <>{children}</>;
@@ -30,7 +30,7 @@ export function Navigation({ children }: NavigationProps) {
         <Header />
       ) : null}
       <div>{children}</div>
-      {isMarketing ? <LandingFooter /> : null}
+      {isMarketing ? marketingFooter : null}
     </>
   );
 

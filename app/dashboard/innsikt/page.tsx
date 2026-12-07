@@ -18,7 +18,7 @@ import {
 import { historicFolkPercents } from '@/lib/public-aggregate/historic-folk-percents';
 import { POLL_BALLOT_RESULT_BAR_CLASS } from '@/lib/polls/ballot-buttons';
 import { formatMediumDateTime } from '@/lib/format/date';
-import { hasPublicInnsiktListingContent } from '@/lib/public-pages/innsikt-public-listing';
+import { loadCachedPublicListingVisibility } from '@/lib/public-pages/cached-listing-visibility';
 import { buildPageMetadata } from '@/lib/seo/metadata';
 import { routes } from '@/lib/routes';
 
@@ -26,7 +26,8 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 3600;
 
 export async function generateMetadata(): Promise<Metadata> {
-  const indexable = await hasPublicInnsiktListingContent();
+  const visibility = await loadCachedPublicListingVisibility();
+  const indexable = visibility.innsikt;
   return buildPageMetadata({
     title: 'Åpen innsikt',
     description:

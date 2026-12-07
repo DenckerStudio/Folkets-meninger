@@ -6,13 +6,14 @@ import {
 } from '@/lib/opinions/service';
 import type { Metadata } from 'next';
 import { FolketsMeningerClient } from '@/components/opinions/folkets-meninger-client';
-import { hasPublicFolketsMeningerListingContent } from '@/lib/public-pages/folkets-meninger-public-listing';
+import { loadCachedPublicListingVisibility } from '@/lib/public-pages/cached-listing-visibility';
 import { buildPageMetadata } from '@/lib/seo/metadata';
 
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const indexable = await hasPublicFolketsMeningerListingContent();
+  const visibility = await loadCachedPublicListingVisibility();
+  const indexable = visibility.folketsMeninger;
   return buildPageMetadata({
     title: 'Folkets meninger',
     description:
