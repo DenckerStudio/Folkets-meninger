@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { MotionList, MotionListRow } from '@/components/motion/list-row';
 import { ProfileCard } from '@/components/profile/profile-card';
+import { formatDate } from '@/lib/format/date';
 import { routes } from '@/lib/routes';
 
 export type VoteHistoryItem = {
@@ -50,7 +51,7 @@ export function ProfileVoteHistory({ items, loading, error = false }: ProfileVot
                   {item.title || `Sak ${item.stortinget_issue_id}`}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Stemt: {new Date(item.voted_at).toLocaleDateString('nb-NO')}
+                  Stemt: {formatDate(item.voted_at)}
                 </p>
               </Link>
             </MotionListRow>

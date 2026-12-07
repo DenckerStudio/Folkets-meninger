@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { formatDate } from '@/lib/format/date';
 import type { WeeklyOverview } from '@/lib/weekly-overview';
 import { weeklyPeriodLabelMidSentence } from '@/lib/weekly-overview-labels';
 import { routes } from '@/lib/routes';
@@ -216,11 +217,7 @@ export function WeeklyOverviewSections({ overview }: WeeklyOverviewSectionsProps
               if (!row?.updatedAt) return null;
               const date = new Date(row.updatedAt);
               if (Number.isNaN(date.getTime())) return null;
-              return `Oppdatert ${date.toLocaleDateString('nb-NO', {
-                day: 'numeric',
-                month: 'long',
-                timeZone: 'Europe/Oslo',
-              })}`;
+              return `Oppdatert ${formatDate(date, { day: 'numeric', month: 'long' })}`;
             }}
           />
         )}

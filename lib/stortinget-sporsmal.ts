@@ -1,3 +1,4 @@
+import { formatLongDate } from '@/lib/format/date';
 import { parseStortingetDate } from '@/lib/stortinget-horinger';
 import type { SporsmalType } from '@/lib/stortinget';
 
@@ -49,7 +50,7 @@ export function formatSporsmalStatus(status: string | number | undefined): strin
 export function formatSporsmalDate(value: unknown): string | null {
   const date = parseStortingetDate(value ? String(value) : undefined);
   if (!date || date.getFullYear() < 1970) return null;
-  return date.toLocaleDateString('nb-NO', { day: 'numeric', month: 'long', year: 'numeric' });
+  return formatLongDate(date);
 }
 
 export function getSporsmalTitle(item: StortingetSporsmal): string {

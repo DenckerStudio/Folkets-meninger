@@ -1,3 +1,4 @@
+import { formatDate } from '@/lib/format/date';
 import type { NotificationItem, NotificationKind } from '@/components/ui/notification-panel';
 
 export type ApiNotification = {
@@ -32,7 +33,7 @@ function relativeTime(iso: string): string {
   if (hours < 24) return `${hours} t siden`;
   const days = Math.round(hours / 24);
   if (days < 7) return `${days} d siden`;
-  return date.toLocaleDateString('nb-NO', { day: 'numeric', month: 'short' });
+  return formatDate(date, { day: 'numeric', month: 'short' });
 }
 
 export function mapApiNotification(

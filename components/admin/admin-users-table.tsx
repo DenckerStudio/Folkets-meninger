@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDate as formatAppDate } from '@/lib/format/date';
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import {
   flexRender,
@@ -106,13 +107,12 @@ function initialsFor(user: AdminUserRow): string {
 
 function formatDate(value: string | null): string {
   if (!value) return '—';
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return '—';
-  return new Intl.DateTimeFormat('nb-NO', {
+  const formatted = formatAppDate(value, {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
-  }).format(parsed);
+  });
+  return formatted || '—';
 }
 
 function SortIcon({ sorted }: { sorted: false | 'asc' | 'desc' }) {

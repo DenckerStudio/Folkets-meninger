@@ -27,6 +27,7 @@ import {
   redditRelatedIssueLinkLabel,
   redditSnapshotUpdatedLabel,
 } from '@/lib/reddit-signals/format';
+import { createAppDateTimeFormat } from '@/lib/format/date';
 import { cn } from '@/lib/utils';
 
 const cellClass = 'min-w-0 overflow-hidden break-words px-2 py-1.5 align-top text-xs';
@@ -41,12 +42,12 @@ export function splitNbDateTime(iso: string): { date: string; time: string } {
   try {
     const d = new Date(iso);
     return {
-      date: new Intl.DateTimeFormat('nb-NO', {
+      date: createAppDateTimeFormat({
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',
       }).format(d),
-      time: new Intl.DateTimeFormat('nb-NO', {
+      time: createAppDateTimeFormat({
         hour: '2-digit',
         minute: '2-digit',
       }).format(d),
@@ -64,7 +65,7 @@ export function formatOppfangetDateTime(iso: string): string {
 function formatAsOfDate(value: string): string {
   const d = new Date(value.includes('T') ? value : `${value}T12:00:00`);
   if (Number.isNaN(d.getTime())) return value;
-  return new Intl.DateTimeFormat('nb-NO', {
+  return createAppDateTimeFormat({
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',

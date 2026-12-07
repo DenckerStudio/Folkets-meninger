@@ -15,6 +15,7 @@ import {
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
+import { formatDate, formatTime } from '@/lib/format/date';
 import type { HoringStatusKind } from '@/lib/stortinget-horinger';
 
 const WEEKDAYS = ['Man', 'Tir', 'Ons', 'Tor', 'Fre', 'Lør', 'Søn'] as const;
@@ -44,31 +45,18 @@ function kindLabel(kind: KalenderEventKind): string {
 }
 
 function formatTimeNb(iso: string): string {
-  return new Date(iso).toLocaleTimeString('nb-NO', {
-    timeZone: 'Europe/Oslo',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return formatTime(iso, { hour: '2-digit', minute: '2-digit' });
 }
 
 function formatDayHeading(key: string): string {
   const [year, month, day] = key.split('-').map(Number);
   const date = new Date(Date.UTC(year, month - 1, day, 12));
-  return date.toLocaleDateString('nb-NO', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    timeZone: 'Europe/Oslo',
-  });
+  return formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
 function monthTitle(year: number, monthIndex: number): string {
   const date = new Date(Date.UTC(year, monthIndex, 1, 12));
-  return date.toLocaleDateString('nb-NO', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'Europe/Oslo',
-  });
+  return formatDate(date, { month: 'long', year: 'numeric' });
 }
 
 export default function HoringerKalender({

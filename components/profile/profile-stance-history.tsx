@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { MotionList, MotionListRow } from '@/components/motion/list-row';
 import { ProfileCard } from '@/components/profile/profile-card';
+import { formatDate } from '@/lib/format/date';
 import { routes } from '@/lib/routes';
 import { ISSUE_STANCE_LABELS, type StanceHistoryItem } from '@/lib/stances/types';
 
@@ -44,7 +45,7 @@ export function ProfileStanceHistory({ items, loading }: ProfileStanceHistoryPro
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {ISSUE_STANCE_LABELS[item.stance]} ·{' '}
-                  {new Date(item.updated_at).toLocaleDateString('nb-NO')}
+                  {formatDate(item.updated_at)}
                 </p>
               </Link>
             </MotionListRow>

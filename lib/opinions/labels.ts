@@ -1,3 +1,4 @@
+import { formatDate } from '@/lib/format/date';
 import type { OpinionStance, OpinionStanceCounts } from './types';
 
 export const FLAG_BLUE = '#00205B';
@@ -56,11 +57,5 @@ export function addStanceCount(counts: OpinionStanceCounts, stance: OpinionStanc
 }
 
 export function formatOpinionDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleDateString('nb-NO', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
+  return formatDate(iso, { day: 'numeric', month: 'short', year: 'numeric' });
 }

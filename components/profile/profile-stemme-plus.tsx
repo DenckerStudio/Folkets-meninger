@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { HeartHandshake, Loader2 } from 'lucide-react';
+import { formatLongDate } from '@/lib/format/date';
 import { useChatOverlay } from '@/components/chat/chat-overlay-context';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { CivicTick } from '@/components/icons/civic';
@@ -209,11 +210,7 @@ export function ProfileStemmePlus({
           {status.subscription_period_end ? (
             <p className="text-sm text-muted-foreground">
               Gyldig til{' '}
-              {new Date(status.subscription_period_end).toLocaleDateString('nb-NO', {
-                day: 'numeric',
-                month: 'long',
-                year: 'numeric',
-              })}
+              {formatLongDate(status.subscription_period_end)}
             </p>
           ) : null}
           {status.has_stripe_customer ? (

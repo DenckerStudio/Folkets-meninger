@@ -1,3 +1,4 @@
+import { APP_TIME_ZONE } from '@/lib/format/date';
 import { routes } from '@/lib/routes';
 import {
   getHoringApplicationDeadline,
@@ -42,7 +43,7 @@ export type KalenderEventDto = {
 };
 
 const MS_PER_DAY = 86_400_000;
-export const KALENDER_TIMEZONE = 'Europe/Oslo';
+export const KALENDER_TIMEZONE = APP_TIME_ZONE;
 
 export function osloParts(date: Date): { year: number; month: number; day: number } {
   const parts = new Intl.DateTimeFormat('en-GB', {

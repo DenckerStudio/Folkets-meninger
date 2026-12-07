@@ -1,3 +1,10 @@
+import {
+  formatDateTime,
+  formatLongDate,
+  osloCalendarDayNumber,
+  POLL_DEADLINE_DATETIME_OPTIONS,
+} from '@/lib/format/date';
+
 export type StortingetHoringSakInfo = {
   sak_id?: number;
   sak_tittel?: string;
@@ -53,16 +60,8 @@ export function parseStortingetDate(raw: string | undefined): Date | null {
   return d;
 }
 
-/** Norway has one timezone; render every hearing date consistently on server and client. */
-const OSLO_TIME_ZONE = 'Europe/Oslo';
-
 export function formatDateNb(date: Date): string {
-  return date.toLocaleDateString('nb-NO', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: OSLO_TIME_ZONE,
-  });
+  return formatLongDate(date);
 }
 
 export function formatStortingetDate(raw: string | undefined): string | null {
@@ -74,14 +73,7 @@ export function formatStortingetDate(raw: string | undefined): string | null {
 export function formatStortingetDateTime(raw: string | undefined): string | null {
   const date = parseStortingetDate(raw);
   if (!date) return null;
-  return date.toLocaleString('nb-NO', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: OSLO_TIME_ZONE,
-  });
+  return formatDateTime(date, POLL_DEADLINE_DATETIME_OPTIONS);
 }
 
 export async function fetchStortingetHoringerLive(): Promise<StortingetHoring[]> {
@@ -232,23 +224,11 @@ export function getHoringStatusBadgeClass(kind: HoringStatusKind): string {
   }
 }
 
-/** Calendar-day number (days since epoch) of a moment's date in Europe/Oslo. */
-function osloDayNumber(date: Date): number {
-  const formatted = new Intl.DateTimeFormat('en-CA', {
-    timeZone: OSLO_TIME_ZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(date);
-  const [year, month, day] = formatted.split('-').map((part) => Number.parseInt(part, 10));
-  return Math.round(Date.UTC(year, month - 1, day) / 86_400_000);
-}
-
 /** Whole calendar days (in Europe/Oslo) until the deadline. Today = 0. */
 export function getDaysUntilHoringDeadline(hearing: StortingetHoring): number | null {
   const deadline = getHoringInnspillDeadline(hearing);
   if (!deadline) return null;
-  return osloDayNumber(deadline) - osloDayNumber(new Date());
+  return osloCalendarDayNumber(deadline) - osloCalendarDayNumber(new Date());
 }
 
 export function formatInnspillFristFromDays(days: number | null): string | null {

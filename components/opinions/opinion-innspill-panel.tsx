@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { FileSignature, Loader2, Scale } from 'lucide-react';
+import { formatDate } from '@/lib/format/date';
 import { useAuth } from '@/hooks/use-auth';
 import { innspillStatusLabel } from '@/lib/innspill/types';
 import { routes } from '@/lib/routes';
@@ -182,7 +183,7 @@ export function OpinionInnspillPanel({
       ) : null}
       {status === 'packaged' && packagedAt ? (
         <p className="mt-2 text-xs text-muted-foreground">
-          Pakket {new Date(packagedAt).toLocaleDateString('nb-NO')}.
+          Pakket {formatDate(packagedAt)}.
         </p>
       ) : null}
       <p className="mt-2 text-xs text-muted-foreground">

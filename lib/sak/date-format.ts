@@ -3,7 +3,8 @@
  * Stortinget sender datoer som `/Date(ms+tz)/`, `dd.mm.yyyy [hh:mm:ss]` og ISO.
  */
 
-const OSLO_TIME_ZONE = 'Europe/Oslo';
+import { formatDate as formatAppDate } from '@/lib/format/date';
+
 const MIN_PLAUSIBLE_YEAR = 1900;
 const MAX_PLAUSIBLE_YEAR = 2200;
 
@@ -11,7 +12,6 @@ const SAK_DATE_FORMAT: Intl.DateTimeFormatOptions = {
   day: 'numeric',
   month: 'long',
   year: 'numeric',
-  timeZone: OSLO_TIME_ZONE,
 };
 
 function isPlausibleYear(year: number): boolean {
@@ -61,7 +61,7 @@ export function parseSakDate(raw: string | Date | null | undefined): Date | null
 }
 
 export function formatSakDate(date: Date): string {
-  return date.toLocaleDateString('nb-NO', SAK_DATE_FORMAT);
+  return formatAppDate(date, SAK_DATE_FORMAT);
 }
 
 export function formatSakDateFromRaw(raw: string | Date | null | undefined): string | null {
