@@ -49,12 +49,7 @@ export function HeroOpenPollCard({ snapshot, heroPoll }: HeroOpenPollCardProps) 
         {title}
       </h2>
       <div className="mt-4">
-        <NonRepresentativeNotice
-          count={heroPoll.totalsLoadError ? undefined : heroPoll.initialTotals.total}
-          countLabel="stemmer"
-          countLabelSingular="stemme"
-          className="mb-2 text-center text-xs text-[#001433]/70"
-        />
+        <NonRepresentativeNotice className="mb-2 text-center text-xs text-[#001433]/70" />
         {heroPoll.totalsLoadError ? (
           <p className="mb-2 text-center text-xs text-[#001433]/70" role="status">
             Stemmetall er ikke tilgjengelig akkurat nå. Du kan fortsatt stemme.
