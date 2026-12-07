@@ -92,6 +92,9 @@ should_defer() {
   if [[ "$base" == 20261207190100_document_chunks_issue_tsv_gin_concurrent.sql ]]; then
     return 0
   fi
+  if [[ "$base" == 20261207200000_search_chunks_hybrid_lexical_fast.sql ]]; then
+    return 0
+  fi
   if [[ "$base" == 20261111100000_grant_unaccent_execute.sql ]]; then
     return 0
   fi
@@ -252,7 +255,7 @@ if [[ -f supabase/migrations/20261207150100_document_chunks_embedding_v2_issue_h
   unset PGOPTIONS
 fi
 
-echo "Phase 5j: hybrid lexical cap (20261207190000 transactional + 20261207190100 CONCURRENTLY) ..."
+echo "Phase 5j: hybrid lexical (20261207190000 + 20261207190100 CONCURRENTLY + 20261207200000) ..."
 if [[ -f supabase/migrations/20261207190000_search_chunks_hybrid_lexical_cap.sql ]]; then
   psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261207190000_search_chunks_hybrid_lexical_cap.sql
 fi
@@ -260,6 +263,9 @@ if [[ -f supabase/migrations/20261207190100_document_chunks_issue_tsv_gin_concur
   export PGOPTIONS="${PGOPTIONS:--c lock_timeout=30s -c statement_timeout=0 -c maintenance_work_mem=256MB -c max_parallel_maintenance_workers=0}"
   psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261207190100_document_chunks_issue_tsv_gin_concurrent.sql
   unset PGOPTIONS
+fi
+if [[ -f supabase/migrations/20261207200000_search_chunks_hybrid_lexical_fast.sql ]]; then
+  psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261207200000_search_chunks_hybrid_lexical_fast.sql
 fi
 
 echo "Running security-lockdown-defaults.sql (supabase_admin connection) ..."
