@@ -89,6 +89,9 @@ should_defer() {
   if [[ "$base" == 20261201120000_embedding_v2_read_paths.sql ]]; then
     return 0
   fi
+  if [[ "$base" == 20261207120000_drop_legacy_embedding_v1.sql ]]; then
+    return 0
+  fi
   return 1
 }
 
@@ -220,6 +223,11 @@ fi
 echo "Phase 5g: dev_task_proposals (20261111110000 transactional) ..."
 if [[ -f supabase/migrations/20261111110000_dev_task_proposals.sql ]]; then
   psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261111110000_dev_task_proposals.sql
+fi
+
+echo "Phase 5h: drop legacy v1 embeddings (20261207120000; after deferred v2 stack + match_issue_document_chunks_v2) ..."
+if [[ -f supabase/migrations/20261207120000_drop_legacy_embedding_v1.sql ]]; then
+  psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261207120000_drop_legacy_embedding_v1.sql
 fi
 
 echo "Running security-lockdown-defaults.sql (supabase_admin connection) ..."

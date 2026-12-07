@@ -15,7 +15,7 @@ import { fetchVoteringRagSummaryText } from '@/lib/stortinget-votering-rag';
 import { fetchSakVoteringer } from '@/lib/stortinget-voteringer';
 import { chunkDocumentTextBaseline } from '../lib/baseline-chunking';
 import type { EvalVariant } from '../lib/db';
-import { embedBgeM3, embedNomic } from '../lib/embed';
+import { embedBgeM3 } from '../lib/embed';
 import { seedDistractorIssues, loadDistractorManifest } from '../lib/seed-v2-distractors';
 import { v2CorpusConfigPath, v2FixtureBodiesPath, v2SnapshotPath } from '../lib/v2-paths';
 
@@ -253,21 +253,13 @@ export async function seedCorpusV2(pool: pg.Pool, variant: EvalVariant): Promise
           publishedAt: null,
           contentHash: hash,
         });
-        if (variant === 'baseline') {
-          const embedding = await embedNomic(piece.content);
-          await pool.query(
-            `INSERT INTO document_chunks (issue_id, document_id, chunk_index, content, embedding, embedding_status, metadata)
-             VALUES ($1,$2,$3,$4,$5::vector,'ready',$6)`,
-            [issue.id, doc.documentId, chunkIndex, piece.content, `[${embedding.join(',')}]`, JSON.stringify(metadata)],
-          );
-        } else {
+        
           const embeddingV2 = await embedBgeM3(piece.content);
           await pool.query(
-            `INSERT INTO document_chunks (issue_id, document_id, chunk_index, content, embedding_status, metadata, embedding_v2)
+            `INSERT INTO document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status, metadata, embedding_v2)
              VALUES ($1,$2,$3,$4,'ready',$5,$6::vector)`,
             [issue.id, doc.documentId, chunkIndex, piece.content, JSON.stringify(metadata), `[${embeddingV2.join(',')}]`],
           );
-        }
         chunkCount += 1;
       }
     }
@@ -312,7 +304,7 @@ export async function seedCorpusV2(pool: pg.Pool, variant: EvalVariant): Promise
         await pool.query(`DELETE FROM document_chunks WHERE issue_id=$1 AND document_id=$2`, [sakId, docId]);
         const emb = await embedBgeM3(summary);
         await pool.query(
-          `INSERT INTO document_chunks (issue_id, document_id, chunk_index, content, embedding_status, metadata, embedding_v2)
+          `INSERT INTO document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status, metadata, embedding_v2)
            VALUES ($1,$2,0,$3,'ready','{}',$4::vector)`,
           [sakId, docId, summary, `[${emb.join(',')}]`],
         );
@@ -355,7 +347,7 @@ export async function seedCorpusV2(pool: pg.Pool, variant: EvalVariant): Promise
         const piece = chunks[i];
         const emb = await embedBgeM3(piece.content);
         await pool.query(
-          `INSERT INTO document_chunks (issue_id, hearing_id, hearing_document_id, document_id, chunk_index, content, embedding_status, metadata, embedding_v2)
+          `INSERT INTO document_chunks (issue_id, hearing_id, hearing_document_id, document_id, chunk_index, content, embedding_v2_status, metadata, embedding_v2)
            VALUES (NULL,$1,$2,$3,$4,$5,'ready','{}',$6::vector)`,
           [hearingId, hd[0].id, docId, i, piece.content, `[${emb.join(',')}]`],
         );

@@ -13,8 +13,11 @@ const ragQuery = parts.join(' ').slice(0, 1400) || String(sak.issue_title || 'st
 return [{ json: { ...sak, ragQuery } }];`;
 
 export const MAP_EMBEDDING_FOR_RAG_JS = `const sak = $('Build RAG query').first()?.json || {};
-const embItem = $('Ollama embeddings').first()?.json || {};
-const embedding = embItem.embedding;
+const embItem = $('BGE-M3 query embed').first()?.json || {};
+const fromBatch = Array.isArray(embItem.embeddings) && Array.isArray(embItem.embeddings[0])
+  ? embItem.embeddings[0]
+  : null;
+const embedding = fromBatch || embItem.embedding;
 const hasVector = Array.isArray(embedding) && embedding.length > 0;
 const vectorLiteral = hasVector ? '[' + embedding.join(',') + ']' : '';
 return [{

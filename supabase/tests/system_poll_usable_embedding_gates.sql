@@ -11,7 +11,7 @@ DECLARE
   v_poll_id uuid;
   v_cov record;
 BEGIN
-  IF to_regprocedure('public.fm_chunk_has_usable_embedding(public.vector,text,public.vector,text)') IS NULL THEN
+  IF to_regprocedure('public.fm_chunk_has_usable_embedding(public.vector,text)') IS NULL THEN
     RAISE NOTICE 'system_poll_usable_embedding_gates.sql: hopper over (migrasjon 26110100 ikke kjørt)';
     RETURN;
   END IF;
@@ -34,13 +34,13 @@ BEGIN
   DELETE FROM public.document_chunks WHERE issue_id = v_issue_v2;
 
   INSERT INTO public.document_chunks (
-    issue_id, document_id, chunk_index, content, embedding_status, embedding_v2_status, embedding_v2
+    issue_id, document_id, chunk_index, content, embedding_v2_status, embedding_v2
   )
   VALUES (
-    v_issue_v2, v_doc, 0, 'Innhold for system-poll test', 'pending', 'ready', v_vec::vector(1024)
+    v_issue_v2, v_doc, 0, 'Innhold for system-poll test', 'ready', v_vec::vector(1024)
   );
 
-  IF NOT public.fm_chunk_has_usable_embedding(v_vec::vector(1024), 'ready', NULL, 'pending') THEN
+  IF NOT public.fm_chunk_has_usable_embedding(v_vec::vector(1024), 'ready') THEN
     RAISE EXCEPTION 'fm_chunk_has_usable_embedding skulle akseptere v2-only';
   END IF;
 
@@ -75,10 +75,10 @@ BEGIN
   ON CONFLICT (id) DO UPDATE SET status = 'pending', last_synced_at = now();
 
   INSERT INTO public.document_chunks (
-    issue_id, document_id, chunk_index, content, embedding_status, embedding_v2_status, embedding_v2
+    issue_id, document_id, chunk_index, content, embedding_v2_status, embedding_v2
   )
   VALUES (
-    v_issue_block, v_doc, 0, 'blocked', 'pending', 'ready', v_vec::vector(1024)
+    v_issue_block, v_doc, 0, 'blocked', 'ready', v_vec::vector(1024)
   );
 
   v_poll_id := public.create_system_poll_draft(

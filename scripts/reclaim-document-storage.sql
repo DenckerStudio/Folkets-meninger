@@ -26,7 +26,8 @@ WHERE d.content_full_text IS NOT NULL
     FROM public.document_chunks c
     WHERE c.issue_id = d.issue_id
       AND c.document_id = d.document_id
-      AND c.embedding_status = 'ready'
+      AND c.embedding_v2 IS NOT NULL
+      AND c.embedding_v2_status = 'ready'
   );
 
 -- 3) Optional: set chunks_status when column exists (post-migration).
@@ -46,14 +47,15 @@ BEGIN
       FROM public.document_chunks c
       WHERE c.issue_id = d.issue_id
         AND c.document_id = d.document_id
-        AND c.embedding_status = 'ready'
+        AND c.embedding_v2 IS NOT NULL
+        AND c.embedding_v2_status = 'ready'
     )
     AND NOT EXISTS (
       SELECT 1
       FROM public.document_chunks c
       WHERE c.issue_id = d.issue_id
         AND c.document_id = d.document_id
-        AND c.embedding_status = 'pending'
+        AND c.embedding_v2_status = 'pending'
     );
   END IF;
 END $$;

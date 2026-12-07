@@ -118,7 +118,7 @@ const backlogOk = backlogItems.length > 0 && Object.keys(backlog).length > 0;
 
 const missingSummaries = num(pipeline.summary_queue_depth ?? pipeline.missing_summaries);
 const draftPolls = num(pipeline.draft_polls);
-const pendingChunks = num(backlog.pending_v2_total ?? backlog.pending_legacy_total);
+const pendingChunks = num(backlog.pending_v2_total);
 const oldestActive = num(backlog.oldest_pending_active_age_s);
 const failedV2 = num(backlog.failed_v2);
 const pendingV2 = num(backlog.pending_v2_total);

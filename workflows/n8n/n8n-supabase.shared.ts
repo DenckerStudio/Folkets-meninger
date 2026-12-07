@@ -11,10 +11,10 @@ export const FOLKETS_N8N_BASE = 'https://n8n.heyklever.app';
 /** n8n Header Auth (header name X-FM-Webhook-Token) for POST folkets-ai-summary. */
 export const FOLKETS_AI_SUMMARY_WEBHOOK_HEADER_CRED = 'FM AI Summary Webhook Token';
 
-/** Placeholder only — live n8n keeps the real Ollama embeddings URL in the workflow node. */
-export const FOLKETS_OLLAMA_EMBEDDINGS_URL = 'http://127.0.0.1:11434/api/embeddings';
+/** Placeholder — live n8n uses the central bge-m3 embed service (`POST …/api/embed`). */
+export const FOLKETS_BGE_EMBED_URL = 'http://127.0.0.1:11435/api/embed';
 
-export const FOLKETS_OLLAMA_EMBED_MODEL = 'nomic-embed-text:v1.5';
+export const FOLKETS_BGE_EMBED_MODEL = 'bge-m3';
 
 export function rpcUrl(name: string): string {
   return `${FOLKETS_SUPABASE_REST}/rpc/${name}`;

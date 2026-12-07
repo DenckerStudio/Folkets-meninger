@@ -35,4 +35,22 @@ assert.equal(mapped.v2?.models[0]?.modelTag, 'bge-m3');
 assert.equal(mapped.issues?.shareWithoutChunks, 0.2);
 assert.equal(embeddingCoverageNotReady.ready, false);
 
+const v2Only = mapAdminEmbeddingCoverage({
+  generatedAt: '2026-12-07T08:00:00.000Z',
+  v2: {
+    dimension: 1024,
+    ready: 10,
+    pending: 2,
+    failed: 0,
+    missingVector: 1,
+    models: [],
+    lastRunAt: null,
+  },
+  issues: { total: 5, withChunks: 4, withoutChunks: 1, shareWithoutChunks: 0.2 },
+  backlogHealth: { pending_v2_total: 2 },
+});
+assert.equal(v2Only.ready, true);
+assert.equal(v2Only.legacy, null);
+assert.equal(v2Only.v2?.ready, 10);
+
 console.log('lib/admin/embeddings/coverage.test.ts: ok');

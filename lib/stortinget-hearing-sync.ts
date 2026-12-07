@@ -8,6 +8,7 @@ import {
 import { resolveHearingDocumentsForIngest } from '@/lib/stortinget-hearing-document-fetch';
 import { fetchStortingetHoringerLive } from '@/lib/stortinget-horinger';
 import { getServiceSupabase } from '@/lib/supabase';
+import { triggerEmbeddingV2Queue } from '@/lib/trigger-embedding-v2-queue';
 
 export type { HearingDocumentDraft, StortingetHoringsprogram } from '@/lib/stortinget-hearing-export';
 export {
@@ -61,7 +62,7 @@ async function upsertHearingChunks(
     document_id: documentId,
     chunk_index: chunkIndex,
     content,
-    embedding_status: 'pending',
+    embedding_v2_status: 'pending',
     metadata: buildHearingChunkMetadata({
       hearingId,
       documentId,
@@ -77,7 +78,6 @@ async function upsertHearingChunks(
   const payload = rows.map((row) => ({
     chunk_index: row.chunk_index,
     content: row.content,
-    embedding_status: row.embedding_status,
     metadata: row.metadata,
   }));
 
@@ -156,6 +156,10 @@ export async function syncStortingetHearingsToDb(): Promise<SyncHearingsResult> 
       );
       chunksWritten += written;
     }
+  }
+
+  if (chunksWritten > 0) {
+    triggerEmbeddingV2Queue();
   }
 
   return {

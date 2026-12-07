@@ -73,6 +73,8 @@ jobs:
           version: 3.4.0
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - run: supabase db start
+      - name: Lineær migrasjonskjede (drop legacy embedding v1 PL/pgSQL)
+        run: ./scripts/verify-drop-legacy-embedding-v1-linear.sh
       - name: Sikkerhetsvakt prod-lignende uten 140000 og 160000
         run: |
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -c \

@@ -5,7 +5,7 @@ import { chunkDocument } from '@/lib/document-chunking';
 import { buildDocumentChunkMetadata, documentContentHash } from '@/lib/document-chunking';
 import { chunkDocumentTextBaseline } from '../lib/baseline-chunking';
 import type { EvalVariant } from '../lib/db';
-import { embedBgeM3, embedNomic } from '../lib/embed';
+import { embedBgeM3 } from '../lib/embed';
 import type { CorpusSnapshot } from './fetch-fixture-snapshot';
 
 export type SeedCounts = {
@@ -89,21 +89,13 @@ export async function seedFromFixture(pool: pg.Pool, variant: EvalVariant): Prom
           publishedAt: null,
           contentHash: hash,
         });
-        if (variant === 'baseline') {
-          const embedding = await embedNomic(piece.content);
-          await pool.query(
-            `INSERT INTO document_chunks (issue_id, document_id, chunk_index, content, embedding, embedding_status, metadata)
-             VALUES ($1,$2,$3,$4,$5::vector,'ready',$6)`,
-            [id, doc.documentId, chunkIndex, piece.content, `[${embedding.join(',')}]`, JSON.stringify(metadata)],
-          );
-        } else {
+        
           const embeddingV2 = await embedBgeM3(piece.content);
           await pool.query(
-            `INSERT INTO document_chunks (issue_id, document_id, chunk_index, content, embedding_status, metadata, embedding_v2)
+            `INSERT INTO document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status, metadata, embedding_v2)
              VALUES ($1,$2,$3,$4,'ready',$5,$6::vector)`,
             [id, doc.documentId, chunkIndex, piece.content, JSON.stringify(metadata), `[${embeddingV2.join(',')}]`],
           );
-        }
         chunkCount += 1;
       }
     }
@@ -122,17 +114,10 @@ export async function seedFromFixture(pool: pg.Pool, variant: EvalVariant): Prom
   await pool.query(`DELETE FROM document_chunks WHERE issue_id=$1`, [prefix.id]);
   for (let i = 0; i < Math.min(prefixChunks.length, 6); i += 1) {
     const content = typeof prefixChunks[i] === 'string' ? prefixChunks[i] : prefixChunks[i].content;
-    if (variant === 'baseline') {
-      const embedding = await embedNomic(content);
-      await pool.query(
-        `INSERT INTO document_chunks (issue_id, document_id, chunk_index, content, embedding, embedding_status, metadata)
-         VALUES ($1,'prefix-doc',$2,$3,$4::vector,'ready','{}')`,
-        [prefix.id, i, content, `[${embedding.join(',')}]`],
-      );
-    } else {
+    
       const embeddingV2 = await embedBgeM3(content);
       await pool.query(
-        `INSERT INTO document_chunks (issue_id, document_id, chunk_index, content, embedding_status, metadata, embedding_v2)
+        `INSERT INTO document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status, metadata, embedding_v2)
          VALUES ($1,'prefix-doc',$2,$3,'ready','{}',$4::vector)`,
         [prefix.id, i, content, `[${embeddingV2.join(',')}]`],
       );
@@ -184,7 +169,7 @@ export async function seedFromFixture(pool: pg.Pool, variant: EvalVariant): Prom
           const piece = chunks[i];
           const emb = await embedBgeM3(piece.content);
           await pool.query(
-            `INSERT INTO document_chunks (issue_id, hearing_id, hearing_document_id, document_id, chunk_index, content, embedding_status, metadata, embedding_v2)
+            `INSERT INTO document_chunks (issue_id, hearing_id, hearing_document_id, document_id, chunk_index, content, embedding_v2_status, metadata, embedding_v2)
              VALUES (NULL,$1,$2,$3,$4,$5,'ready',$6,$7::vector)`,
             [
               h.id,
@@ -201,7 +186,6 @@ export async function seedFromFixture(pool: pg.Pool, variant: EvalVariant): Prom
             ],
           );
           chunkCount += 1;
-        }
       }
     }
   }

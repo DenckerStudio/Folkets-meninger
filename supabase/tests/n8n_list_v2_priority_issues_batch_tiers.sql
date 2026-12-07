@@ -42,11 +42,11 @@ BEGIN
 
   DELETE FROM public.document_chunks WHERE issue_id IN (v_issue_active, v_issue_other);
 
-  INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_status, embedding_v2_status)
+  INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status)
   VALUES
-    (v_issue_active, v_doc, 0, 'active chunk a', 'pending', 'pending'),
-    (v_issue_active, v_doc, 1, 'active chunk b', 'pending', 'pending'),
-    (v_issue_other, v_doc, 0, 'other chunk', 'pending', 'pending');
+    (v_issue_active, v_doc, 0, 'active chunk a', 'pending'),
+    (v_issue_active, v_doc, 1, 'active chunk b', 'pending'),
+    (v_issue_other, v_doc, 0, 'other chunk', 'pending');
 
   FOREACH v_tier IN ARRAY ARRAY[
     public.fm_embedding_v2_issue_tier(v_issue_active),

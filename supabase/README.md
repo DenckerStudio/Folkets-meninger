@@ -455,7 +455,7 @@ from `.env.example`.
 
 `20260614130000_forum_profiles_points_ai_sources.sql` introduces
 `stortinget_issue_documents`; `20260617120000_sak_documents_rag.sql` adds cached
-HTML/text fields, `document_chunks`, pgvector, and `match_issue_document_chunks`.
+HTML/text fields, `document_chunks`, pgvector, and `match_issue_document_chunks_v2`.
 `20260807112603_document_chunks_storage_efficiency.sql` adds `chunks_status`,
 reclaims cached `content_html`, and clears `content_full_text` once chunks exist.
 
@@ -465,12 +465,11 @@ App-side flow (storage-efficient):
 2. `lib/stortinget-document-ingest.ts` parses document references and fetches
    viewable publication HTML from Stortinget.
 3. Ready documents store a short `text_excerpt` only (no HTML cache). Text is
-   chunked into `document_chunks` (`embedding_status = 'pending'`), then
+   chunked into `document_chunks` (`embedding_v2_status = 'pending'`), then
    `content_full_text` / `content_html` are cleared so chunk text is the single copy.
-4. `N8N_DOCUMENT_EMBEDDINGS_WEBHOOK_URL` is triggered when new chunks are
-   created.
-5. The n8n embedding workflow fills `embedding vector(768)`, marks chunks
-   `ready`, sets `chunks_status = ready`, and clears leftover document bodies.
+4. `triggerEmbeddingV2Queue` nudges the v2 backfill lane when new chunks are created.
+5. `scripts/backfill-embedding-v2.ts` (Coolify one-off) fills `embedding_v2` (bge-m3 / 1024),
+   sets `embedding_v2_status = ready`, updates `chunks_status`, and reclaims document bodies.
 6. Document viewer (`/api/sak/[id]/documents/[docId]/content`) fetches HTML live
    from Stortinget when no legacy `content_html` cache exists.
 
@@ -483,7 +482,7 @@ Use denormalized columns + live list overlays. n8n AI-summary SQL projects a
 trimmed detail context instead of the full JSON blob.
 
 **Important:** n8n is not a vector store. RAG requires embeddings in Postgres
-(`match_issue_document_chunks`). Moving chunk *blobs* into n8n would break
+(`match_issue_document_chunks_v2`). Moving chunk *blobs* into n8n would break
 similarity search.
 
 **Docling ingest (20261022103000):** Requires `stortinget_hearings` (#178) and

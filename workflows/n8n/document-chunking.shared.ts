@@ -5,7 +5,7 @@ export const DOCUMENT_CHUNKING_SPEC_LINES = [
   'Docling Markdown: del på overskrifter og avsnitt, tabeller som enheter (store tabeller deles på rader med gjentatt header).',
   'Mål: ~800–1000 tokens (~3500 tegn), 15 % overlapp, metadata.section_title = overskriftssti.',
   'Re-chunk kun når `stortinget_issue_documents.content_hash` endres; `metadata.content_hash` speiler samme hash.',
-  'Etter re-chunk: kjør `POST /webhook/folkets-document-embeddings` (valgfri `stortinget_issue_id`) eller vent på timeplan.',
+  'Etter re-chunk: vent på v2 backfill (`scripts/backfill-embedding-v2.ts`) eller ingest-nudge (`triggerEmbeddingV2Queue`).',
 ] as const;
 
 export const DOCUMENT_CHUNKING_SPEC = DOCUMENT_CHUNKING_SPEC_LINES.join('\n');
