@@ -36,7 +36,8 @@ DECLARE
     'upsert_content_feedback', 'log_blog_content_feedback',
     'admin_submit_content_feedback',
     'admin_list_ai_summary_queue_gave_up', 'admin_reset_ai_summary_queue_attempts',
-    'insert_analytics_event', 'admin_get_user_metrics', 'admin_get_share_link_stats',
+    'insert_analytics_event', 'admin_get_user_metrics', 'admin_get_platform_metrics',
+    'admin_get_share_link_stats',
     'admin_get_analytics_overview', 'admin_get_http_errors', 'purge_analytics_events_older_than',
     'n8n_upsert_analytics_http_daily',
     'admin_get_kilde_overview', 'admin_get_embedding_coverage',
@@ -81,7 +82,12 @@ BEGIN
            LEFT JOIN pg_depend d ON d.objid=p.oid AND d.deptype='e'
            WHERE p.prosecdef AND d.objid IS NULL AND n.nspname IN ('public','private','audit')
              AND p.proname NOT LIKE 'n8n\_%'
-             AND NOT EXISTS (SELECT 1 FROM unnest(p.proconfig) c WHERE c LIKE 'search_path=%pg_temp') LOOP
+             AND NOT EXISTS (
+               SELECT 1
+               FROM unnest(p.proconfig) c
+               WHERE c LIKE 'search_path=%pg_temp'
+                  OR c IN ('search_path=', 'search_path=""')
+             ) LOOP
     problems := problems || format('SECURITY DEFINER uten herdet search_path: %s', r.sig);
   END LOOP;
 
