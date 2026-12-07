@@ -5,10 +5,13 @@ import { PollBallot } from '@/components/polls/poll-ballot';
 import { useAuth } from '@/hooks/use-auth';
 import type { LandingHeroOpenPoll } from '@/lib/landing/home-data';
 import { redactPollTotalsForViewer } from '@/lib/polls/poll-distribution-reveal';
+import { POLL_BALLOT_BUTTON_ORDER } from '@/lib/polls/ballot-buttons';
 import { readStashedPollChoice, stashPollChoice } from '@/lib/polls/poll-choice-stash';
-import { POLL_BALLOT_CHOICES } from '@/lib/polls/labels';
 import type { PollChoice, PollTotals } from '@/lib/polls/types';
 import { routes } from '@/lib/routes';
+
+/** Nei (rød) → Blank (hvit) → Ja (blå) — samme som {@link POLL_BALLOT_BUTTON_ORDER}. */
+const HERO_BALLOT_CHOICE_ORDER = ['nei', 'blank', 'ja'] as const satisfies typeof POLL_BALLOT_BUTTON_ORDER;
 
 type HeroOpenPollBallotProps = {
   poll: LandingHeroOpenPoll;
@@ -59,7 +62,7 @@ export function HeroOpenPollBallot({ poll }: HeroOpenPollBallotProps) {
       loginNext={routes.home}
       compact
       guestVoteIntent
-      ballotChoices={POLL_BALLOT_CHOICES}
+      ballotChoices={HERO_BALLOT_CHOICE_ORDER}
     />
   );
 }
