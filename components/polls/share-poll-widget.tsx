@@ -27,39 +27,18 @@ import {
   type PollEmbedSize,
   type PollEmbedTheme,
 } from '@/lib/polls/embed';
+import { readStashedPollChoice, stashPollChoice } from '@/lib/polls/poll-choice-stash';
 import {
   buildPollEmbedSnippet,
   buildPollEmbedUrl,
   buildPollPageShareChannelUrl,
   buildPollShareRelativePath,
   buildPollShareText,
-  isPollChoice,
   pollPublicPagePath,
 } from '@/lib/polls/share';
 import type { ShareChannel } from '@/lib/share/targets';
 import { loginWithNext } from '@/lib/safe-redirect';
 import { cn } from '@/lib/utils';
-
-const STORAGE_PREFIX = 'folkets:poll-choice:';
-
-function readStoredChoice(pollId: string): PollChoice | null {
-  try {
-    const value = window.sessionStorage.getItem(`${STORAGE_PREFIX}${pollId}`);
-    return isPollChoice(value) ? value : null;
-  } catch {
-    return null;
-  }
-}
-
-function storeChoice(pollId: string, choice: PollChoice | null): void {
-  try {
-    const key = `${STORAGE_PREFIX}${pollId}`;
-    if (choice) window.sessionStorage.setItem(key, choice);
-    else window.sessionStorage.removeItem(key);
-  } catch {
-    // sessionStorage unavailable (private mode / partitioned iframe) — ignore.
-  }
-}
 
 type SharePollWidgetProps = {
   pollId: string;
@@ -155,7 +134,7 @@ export function SharePollWidget({
   // Restore a choice stashed before the login round-trip (page variant only).
   useEffect(() => {
     if (variant !== 'page' || initialVote || initialChoice) return;
-    const stored = readStoredChoice(pollId);
+    const stored = readStashedPollChoice(pollId);
     if (stored) setPending(stored);
   }, [variant, pollId, initialVote, initialChoice]);
 
@@ -201,7 +180,7 @@ export function SharePollWidget({
         if (data.totals) setTotals(data.totals as PollTotals);
         setUserVote(choice);
         setPending(null);
-        storeChoice(pollId, null);
+        stashPollChoice(pollId, null);
         if (variant === 'embed') {
           window.parent.postMessage({ version: 1, type: 'fm:voted', pollId }, '*');
         }
@@ -230,7 +209,7 @@ export function SharePollWidget({
       return;
     }
 
-    storeChoice(pollId, choice);
+    stashPollChoice(pollId, choice);
     setPending(choice);
 
     if (!user) {

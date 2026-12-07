@@ -18,7 +18,9 @@ import {
   PollBallotDistributionBar,
   PollBallotDistributionBarDisplay,
 } from '@/components/polls/poll-ballot-distribution-bar';
+import { stashPollChoice } from '@/lib/polls/poll-choice-stash';
 import { routes } from '@/lib/routes';
+import { loginWithNext } from '@/lib/safe-redirect';
 import { NonRepresentativeNotice } from '@/components/trust/non-representative-notice';
 import { cn } from '@/lib/utils';
 
@@ -29,6 +31,8 @@ type PollBallotProps = {
   initialVote: PollChoice | null;
   loginNext?: string;
   compact?: boolean;
+  /** La gjester trykke på valg og sendes til innlogging med valget lagret. */
+  guestVoteIntent?: boolean;
 };
 
 export function PollBallot({
@@ -38,6 +42,7 @@ export function PollBallot({
   initialVote,
   loginNext,
   compact = false,
+  guestVoteIntent = false,
 }: PollBallotProps) {
   const { user } = useAuth();
   const router = useRouter();
@@ -51,7 +56,11 @@ export function PollBallot({
   const vote = async (choice: PollChoice) => {
     if (!votingOpen || userVote || busy) return;
     if (!user) {
-      router.push(`${routes.login}?next=${encodeURIComponent(loginNext ?? routes.poll(pollId))}`);
+      const returnPath = loginNext ?? routes.poll(pollId);
+      if (guestVoteIntent) {
+        stashPollChoice(pollId, choice);
+      }
+      router.push(loginWithNext(returnPath));
       return;
     }
     setBusy(true);
@@ -93,7 +102,7 @@ export function PollBallot({
           votingOpen={votingOpen}
           userVote={userVote}
           busy={busy}
-          disabled={!user}
+          disabled={!user && !guestVoteIntent}
           onVote={(choice) => void vote(choice)}
           compact={compact}
           className={compact ? 'mt-0' : 'mt-4'}
@@ -122,10 +131,10 @@ export function PollBallot({
         <p className="mt-3 text-sm text-foreground">
           Du har stemt {pollChoiceLabel(userVote).toLowerCase()} (telles uten navn i statistikken).
         </p>
-      ) : votingOpen && !user ? (
+      ) : votingOpen && !user && !guestVoteIntent ? (
         <p className="mt-3 text-sm text-muted-foreground">
           <Link
-            href={`${routes.login}?next=${encodeURIComponent(loginNext ?? routes.poll(pollId))}`}
+            href={loginWithNext(loginNext ?? routes.poll(pollId))}
             className="inline-flex min-h-11 items-center py-1 font-medium text-brand underline-offset-2 hover:underline"
           >
             Logg inn for å avgi stemme
