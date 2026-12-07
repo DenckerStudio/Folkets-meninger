@@ -1632,5 +1632,16 @@ REVOKE ALL ON FUNCTION public.n8n_embedding_backlog_health() FROM PUBLIC, anon, 
 GRANT EXECUTE ON FUNCTION public.fm_estimate_pending_chunk_count(boolean) TO service_role;
 GRANT EXECUTE ON FUNCTION public.n8n_embedding_backlog_health() TO service_role;
 
+REVOKE ALL ON FUNCTION public.n8n_finalize_document_storage(text, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.reclaim_document_body_storage() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.n8n_list_issues_missing_ai_summary(int) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.n8n_pipeline_health() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.n8n_upsert_docling_document(text, jsonb, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.n8n_finalize_document_storage(text, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.reclaim_document_body_storage() TO service_role;
+GRANT EXECUTE ON FUNCTION public.n8n_list_issues_missing_ai_summary(int) TO service_role;
+GRANT EXECUTE ON FUNCTION public.n8n_pipeline_health() TO service_role;
+GRANT EXECUTE ON FUNCTION public.n8n_upsert_docling_document(text, jsonb, jsonb) TO service_role;
+
 NOTIFY pgrst, 'reload schema';
 COMMIT;
