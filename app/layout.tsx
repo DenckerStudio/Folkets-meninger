@@ -1,7 +1,9 @@
 import type {Metadata, Viewport} from 'next';
 import './globals.css';
 import { AppShell } from '@/components/app-shell';
+import { GuestNavVisibilityProvider } from '@/components/guest-nav-visibility-provider';
 import { ThemeProvider } from '@/components/theme-provider';
+import { loadGuestHiddenNavHrefs } from '@/lib/public-pages/guest-nav-visibility';
 import { THEME_INIT_SCRIPT } from '@/lib/preferences/theme-init-script';
 import { Geist } from "next/font/google";
 import { cn } from "@/lib/utils";
@@ -30,7 +32,9 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
-export default function RootLayout({children}: {children: React.ReactNode}) {
+export default async function RootLayout({children}: {children: React.ReactNode}) {
+  const guestHiddenNavHrefs = await loadGuestHiddenNavHrefs();
+
   return (
     <html lang="nb" suppressHydrationWarning className={cn("font-sans", geist.variable)}>
       <head>
@@ -38,7 +42,9 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
       </head>
       <body className="bg-background text-foreground min-h-screen font-sans" suppressHydrationWarning>
         <ThemeProvider>
-          <AppShell>{children}</AppShell>
+          <GuestNavVisibilityProvider hiddenHrefs={guestHiddenNavHrefs}>
+            <AppShell>{children}</AppShell>
+          </GuestNavVisibilityProvider>
         </ThemeProvider>
         {isAnalyticsEnabled() ? (
           <>

@@ -4,17 +4,23 @@ import {
   listCitizenOpinionsByIssue,
   listSakPickerOptions,
 } from '@/lib/opinions/service';
+import type { Metadata } from 'next';
 import { FolketsMeningerClient } from '@/components/opinions/folkets-meninger-client';
+import { hasPublicFolketsMeningerListingContent } from '@/lib/public-pages/folkets-meninger-public-listing';
 import { buildPageMetadata } from '@/lib/seo/metadata';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = buildPageMetadata({
-  title: 'Folkets meninger',
-  description:
-    'Les og del meninger om Stortingssaker. Ett innlegg per bruker, med for- og imot-punkter.',
-  canonicalPath: '/dashboard/folkets-meninger',
-});
+export async function generateMetadata(): Promise<Metadata> {
+  const indexable = await hasPublicFolketsMeningerListingContent();
+  return buildPageMetadata({
+    title: 'Folkets meninger',
+    description:
+      'Les og del meninger om Stortingssaker. Ett innlegg per bruker, med for- og imot-punkter.',
+    canonicalPath: '/dashboard/folkets-meninger',
+    robots: indexable ? undefined : { index: false, follow: true },
+  });
+}
 
 type PageProps = {
   searchParams?: Promise<{ sak?: string | string[]; compose?: string | string[] }>;

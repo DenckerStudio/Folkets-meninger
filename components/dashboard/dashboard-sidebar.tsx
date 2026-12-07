@@ -6,7 +6,9 @@ import { useMemo } from 'react';
 import { Lock } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useIsAdmin } from '@/hooks/use-is-admin';
-import { dashboardSidebarNavItemsForAdmin } from '@/lib/site-nav-links';
+import { useGuestNavVisibility } from '@/components/guest-nav-visibility-provider';
+import { isHrefHiddenForGuest } from '@/lib/public-pages/guest-nav-visibility';
+import { dashboardSidebarNavItemsForAdmin, type SiteNavLinkItem } from '@/lib/site-nav-links';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
@@ -18,12 +20,16 @@ type DashboardSidebarProps = {
 export default function DashboardSidebar({ variant = 'desktop', onNavigate }: DashboardSidebarProps) {
   const pathname = usePathname() ?? '';
   const { user } = useAuth();
+  const { hiddenHrefs } = useGuestNavVisibility();
   const isAdminUser = useIsAdmin();
+  const isLoggedIn = Boolean(user);
   const isDrawer = variant === 'drawer';
-  const navItems = useMemo(
-    () => dashboardSidebarNavItemsForAdmin(isAdminUser),
-    [isAdminUser],
-  );
+  const navItems = useMemo(() => {
+    const items = dashboardSidebarNavItemsForAdmin(isAdminUser);
+    return items.filter(
+      (item) => !isHrefHiddenForGuest(item.href, hiddenHrefs, isLoggedIn),
+    ) satisfies SiteNavLinkItem[];
+  }, [isAdminUser, hiddenHrefs, isLoggedIn]);
 
   if (isDrawer) {
     return (

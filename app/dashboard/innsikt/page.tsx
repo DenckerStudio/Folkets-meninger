@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { BarChart3, ExternalLink, Info } from 'lucide-react';
 import { DashboardPage } from '@/components/dashboard/dashboard-page';
@@ -17,10 +18,23 @@ import {
 import { historicFolkPercents } from '@/lib/public-aggregate/historic-folk-percents';
 import { POLL_BALLOT_RESULT_BAR_CLASS } from '@/lib/polls/ballot-buttons';
 import { formatMediumDateTime } from '@/lib/format/date';
+import { hasPublicInnsiktListingContent } from '@/lib/public-pages/innsikt-public-listing';
+import { buildPageMetadata } from '@/lib/seo/metadata';
 import { routes } from '@/lib/routes';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 3600;
+
+export async function generateMetadata(): Promise<Metadata> {
+  const indexable = await hasPublicInnsiktListingContent();
+  return buildPageMetadata({
+    title: 'Åpen innsikt',
+    description:
+      'Historiske anonyme Nei/Blank/Ja-tall fra appen. Ingen persondata — kun saker med nok stemmer for å publisere aggregater.',
+    canonicalPath: '/dashboard/innsikt',
+    robots: indexable ? undefined : { index: false, follow: true },
+  });
+}
 
 const HISTORIC_BAR_CLASS: Record<HistoricFolkBallotSide, string> = {
   against: POLL_BALLOT_RESULT_BAR_CLASS.nei,
@@ -68,14 +82,22 @@ export default async function InnsiktPage() {
       {snapshot.issues.length === 0 ? (
         <EmptyState
           title="Ingen offentlig statistikk ennå"
-          description={`Saker vises her når de har fått minst ${MIN_PUBLIC_AGGREGATE_N} anonyme stemmer.`}
+          description={`Vi publiserer aggregater her først når minst én sak har minst ${MIN_PUBLIC_AGGREGATE_N} anonyme stemmer. Inntil da er det ingenting å vise — du kan utforske saker eller stemme på avstemninger.`}
           action={
-            <Link
-              href={routes.utforsk}
-              className="inline-flex min-h-11 items-center rounded-lg font-medium text-brand underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
-            >
-              Utforsk saker →
-            </Link>
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
+              <Link
+                href={routes.utforsk}
+                className="inline-flex min-h-11 items-center rounded-lg font-medium text-brand underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+              >
+                Utforsk saker →
+              </Link>
+              <Link
+                href={routes.avstemninger}
+                className="inline-flex min-h-11 items-center rounded-lg font-medium text-brand underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+              >
+                Se avstemninger →
+              </Link>
+            </div>
           }
         />
       ) : (

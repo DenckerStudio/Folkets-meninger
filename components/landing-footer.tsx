@@ -10,6 +10,8 @@ import { touchTargetLinkClass } from '@/lib/touch-target';
 import { useAuth } from '@/hooks/use-auth';
 import { isAnalyticsEnabled } from '@/lib/analytics/flags';
 import { ANALYTICS_FOOTER_NOTICE } from '@/lib/analytics/collection-notice';
+import { useGuestNavVisibility } from '@/components/guest-nav-visibility-provider';
+import { isHrefHiddenForGuest } from '@/lib/public-pages/guest-nav-visibility';
 import { LANDING_FOOTER_TAGLINE } from '@/lib/landing/homepage-copy';
 
 const platformLinks = [
@@ -43,6 +45,11 @@ const signedInAboutLinks = [
 export function LandingFooter() {
   const year = new Date().getFullYear();
   const { user } = useAuth();
+  const { hiddenHrefs } = useGuestNavVisibility();
+  const isLoggedIn = Boolean(user);
+  const visiblePlatformLinks = platformLinks.filter(
+    (link) => !isHrefHiddenForGuest(link.href, hiddenHrefs, isLoggedIn),
+  );
   const aboutLinks = user ? signedInAboutLinks : signedOutAboutLinks;
   const showAnalyticsNotice = isAnalyticsEnabled();
 
@@ -76,7 +83,7 @@ export function LandingFooter() {
           <div>
             <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-[#ba0c2f]">Plattform</h2>
             <ul className="mt-4 space-y-3">
-              {platformLinks.map((link) => (
+              {visiblePlatformLinks.map((link) => (
                 <li key={link.href}>
                   <Link
                     href={link.href}
