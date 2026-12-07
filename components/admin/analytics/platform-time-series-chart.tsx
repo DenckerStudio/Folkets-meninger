@@ -22,7 +22,8 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 
-const SERIES_OPTIONS: Array<{ key: Exclude<PlatformMetricKey, 'users'>; label: string; color: string }> = [
+const SERIES_OPTIONS: Array<{ key: PlatformMetricKey; label: string; color: string }> = [
+  { key: 'users', label: 'Nye brukere', color: 'hsl(var(--chart-1, 262 83% 58%))' },
   { key: 'votes', label: 'Stemmer', color: 'hsl(var(--chart-2, 142 76% 36%))' },
   { key: 'stances', label: 'Meninger', color: 'hsl(var(--chart-3, 221 83% 53%))' },
   { key: 'issues', label: 'Saker', color: 'hsl(var(--chart-4, 25 95% 53%))' },
@@ -35,18 +36,27 @@ type PlatformTimeSeriesChartProps = {
 
 export function PlatformTimeSeriesChart({ series, periodDays }: PlatformTimeSeriesChartProps) {
   const isMobile = useIsMobile();
-  const [active, setActive] = useState<Array<Exclude<PlatformMetricKey, 'users'>>>([
-    'votes',
-    'stances',
-  ]);
+  const usersSeriesAvailable = series.some((point) => point.users !== null);
+  const [active, setActive] = useState<PlatformMetricKey[]>(
+    usersSeriesAvailable ? ['users', 'votes'] : ['votes', 'stances'],
+  );
   const granularity = resolveSeriesGranularity(periodDays);
   const granularityLabel = granularity === 'day' ? 'per dag' : 'per uke';
   const xInterval = chartXAxisTickInterval(series.length, isMobile);
+
+  const visibleOptions = useMemo(
+    () =>
+      SERIES_OPTIONS.filter(
+        (option) => option.key !== 'users' || usersSeriesAvailable,
+      ),
+    [usersSeriesAvailable],
+  );
 
   const chartData = useMemo(
     () =>
       series.map((point) => ({
         name: point.label,
+        users: point.users ?? 0,
         votes: point.votes,
         stances: point.stances,
         issues: point.issues,
@@ -55,7 +65,11 @@ export function PlatformTimeSeriesChart({ series, periodDays }: PlatformTimeSeri
   );
 
   const allZero = series.every(
-    (point) => point.votes === 0 && point.stances === 0 && point.issues === 0,
+    (point) =>
+      (point.users ?? 0) === 0 &&
+      point.votes === 0 &&
+      point.stances === 0 &&
+      point.issues === 0,
   );
 
   if (allZero) {
@@ -73,7 +87,7 @@ export function PlatformTimeSeriesChart({ series, periodDays }: PlatformTimeSeri
         role="group"
         aria-label="Velg serier i diagrammet"
       >
-        {SERIES_OPTIONS.map((option) => {
+        {visibleOptions.map((option) => {
           const selected = active.includes(option.key);
           return (
             <button
@@ -127,7 +141,7 @@ export function PlatformTimeSeriesChart({ series, periodDays }: PlatformTimeSeri
               }}
             />
             {!isMobile ? <Legend /> : null}
-            {SERIES_OPTIONS.filter((o) => active.includes(o.key)).map((option) => (
+            {visibleOptions.filter((o) => active.includes(o.key)).map((option) => (
               <Line
                 key={option.key}
                 type="monotone"
@@ -143,8 +157,7 @@ export function PlatformTimeSeriesChart({ series, periodDays }: PlatformTimeSeri
         </ResponsiveContainer>
       </div>
       <p className="text-xs text-muted-foreground">
-        Utvikling {granularityLabel} for stemmer, meninger og saker (kun aggregerte tall). Nye
-        brukere per bøtte krever utvidet admin-RPC og vises ikke her.
+        Utvikling {granularityLabel} — kun aggregerte tall{usersSeriesAvailable ? ', inkl. nye brukere' : ''}.
       </p>
     </div>
   );

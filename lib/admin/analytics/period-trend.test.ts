@@ -35,7 +35,10 @@ assert.deepEqual(computePeriodTrend(3, 0), {
 });
 
 assert.match(formatTrendLabel(computePeriodTrend(3, 0)), /Ny aktivitet/);
-assert.match(formatTrendLabel(computePeriodTrend(11, 10)), /10/);
+assert.equal(formatTrendLabel(computePeriodTrend(20, 10)), '+100 % mot forrige periode');
+assert.equal(formatTrendLabel(computePeriodTrend(542, 6)), '+536 mot forrige periode');
+assert.doesNotMatch(formatTrendLabel(computePeriodTrend(542, 6)), /%/);
+assert.equal(formatTrendLabel(computePeriodTrend(11, 9)), '+2 mot forrige periode');
 
 assert.equal(resolveSeriesGranularity(7), 'day');
 assert.equal(resolveSeriesGranularity(30), 'day');

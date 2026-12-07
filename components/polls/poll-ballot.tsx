@@ -22,6 +22,7 @@ import { stashPollChoice } from '@/lib/polls/poll-choice-stash';
 import { routes } from '@/lib/routes';
 import { loginWithNext } from '@/lib/safe-redirect';
 import { NonRepresentativeNotice } from '@/components/trust/non-representative-notice';
+import { PollMethodologyLink } from '@/components/trust/poll-methodology-link';
 import { cn } from '@/lib/utils';
 
 type PollBallotProps = {
@@ -99,6 +100,7 @@ export function PollBallot({
             {pollBallotRunningTextPhraseSentenceStart()}. Stemmen telles i samlet statistikk uten navn.
           </p>
           <NonRepresentativeNotice count={totals.total} countLabel="stemmer" countLabelSingular="stemme" className="mt-2" />
+          <PollMethodologyLink className="mt-2" />
         </>
       )}
       {votingOpen ? (
