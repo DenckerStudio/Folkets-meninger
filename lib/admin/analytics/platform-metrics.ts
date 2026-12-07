@@ -9,38 +9,34 @@ import {
   computePeriodTrend,
   periodWindowBounds,
   type AdminStatsPeriodDays,
-  type PeriodTrend,
 } from '@/lib/admin/analytics/period-trend';
-import { loadAdminAnalyticsOverview, type AdminAnalyticsOverview } from '@/lib/admin/analytics/overview';
+import { loadAdminAnalyticsOverview } from '@/lib/admin/analytics/overview';
 import { mapWithConcurrency } from '@/lib/admin/analytics/async-pool';
+import {
+  mapPlatformMetricsRpcPayload,
+  parsePlatformMetricsRpcPayload,
+} from '@/lib/admin/analytics/platform-metrics.shared';
+import type {
+  AdminPlatformMetrics,
+  PlatformMetricKey,
+  PlatformMetricSummary,
+  PlatformSeriesPoint,
+} from '@/lib/admin/analytics/platform-metrics.types';
+
+export type {
+  AdminPlatformMetrics,
+  PlatformMetricKey,
+  PlatformMetricSummary,
+  PlatformSeriesPoint,
+} from '@/lib/admin/analytics/platform-metrics.types';
+
+export {
+  mapPlatformMetricsRpcPayload,
+  mapRpcMetricSummary,
+  mergePlatformSeriesFromRpc,
+} from '@/lib/admin/analytics/platform-metrics.shared';
 
 export const PLATFORM_SERIES_BUCKET_CONCURRENCY = 6;
-
-export type PlatformMetricKey = 'users' | 'votes' | 'stances' | 'issues';
-
-export type PlatformSeriesPoint = {
-  key: string;
-  label: string;
-  users: number | null;
-  votes: number;
-  stances: number;
-  issues: number;
-};
-
-export type PlatformMetricSummary = {
-  available: boolean;
-  total: number;
-  periodCount: number | null;
-  inPeriod: PeriodTrend | null;
-};
-
-export type AdminPlatformMetrics = {
-  ready: boolean;
-  periodDays: AdminStatsPeriodDays;
-  generatedAt: string;
-  metrics: Record<PlatformMetricKey, PlatformMetricSummary>;
-  series: PlatformSeriesPoint[];
-};
 
 type CountSource = {
   table: string;
@@ -90,23 +86,21 @@ function unavailableMetric(): PlatformMetricSummary {
 }
 
 function userMetricFromOverview(
-  user: AdminAnalyticsOverview['user'],
+  totalRegistered: number,
+  newLast7Days: number,
   periodDays: AdminStatsPeriodDays,
 ): PlatformMetricSummary {
-  if (!user) {
-    return unavailableMetric();
-  }
   if (periodDays === 7) {
     return {
       available: true,
-      total: user.totalRegistered,
-      periodCount: user.newLast7Days,
+      total: totalRegistered,
+      periodCount: newLast7Days,
       inPeriod: null,
     };
   }
   return {
     available: true,
-    total: user.totalRegistered,
+    total: totalRegistered,
     periodCount: null,
     inPeriod: null,
   };
@@ -137,7 +131,7 @@ async function loadCountMetricSummary(
   }
 }
 
-async function loadSeries(
+async function loadSeriesFallback(
   service: SupabaseClient,
   periodDays: AdminStatsPeriodDays,
   now: Date,
@@ -179,6 +173,48 @@ const EMPTY_METRICS: Record<PlatformMetricKey, PlatformMetricSummary> = {
   issues: unavailableMetric(),
 };
 
+async function loadPlatformMetricsFromRpc(
+  service: SupabaseClient,
+  adminUserId: string,
+  periodDays: AdminStatsPeriodDays,
+  now: Date,
+): Promise<AdminPlatformMetrics | null> {
+  const { data, error } = await service.rpc('admin_get_platform_metrics', {
+    p_admin_user_id: adminUserId,
+    p_period_days: periodDays,
+  });
+  if (error) {
+    return null;
+  }
+  const payload = parsePlatformMetricsRpcPayload(data, periodDays);
+  if (!payload) return null;
+  return mapPlatformMetricsRpcPayload(payload, now);
+}
+
+async function loadAdminPlatformMetricsFallback(
+  service: SupabaseClient,
+  totalRegistered: number,
+  newLast7Days: number,
+  periodDays: AdminStatsPeriodDays,
+  now: Date,
+): Promise<Omit<AdminPlatformMetrics, 'ready'>> {
+  const users = userMetricFromOverview(totalRegistered, newLast7Days, periodDays);
+
+  const [votes, stances, issues, series] = await Promise.all([
+    loadCountMetricSummary(service, 'votes', periodDays, now),
+    loadCountMetricSummary(service, 'stances', periodDays, now),
+    loadCountMetricSummary(service, 'issues', periodDays, now),
+    loadSeriesFallback(service, periodDays, now),
+  ]);
+
+  return {
+    periodDays,
+    generatedAt: now.toISOString(),
+    metrics: { users, votes, stances, issues },
+    series,
+  };
+}
+
 async function loadAdminPlatformMetricsUncached(
   adminUserId: string,
   periodDays: AdminStatsPeriodDays,
@@ -196,21 +232,22 @@ async function loadAdminPlatformMetricsUncached(
 
   const service = getServiceSupabase();
   const now = new Date();
-  const users = userMetricFromOverview(overview.user, periodDays);
+  const fromRpc = await loadPlatformMetricsFromRpc(service, adminUserId, periodDays, now);
+  if (fromRpc) {
+    return fromRpc;
+  }
 
-  const [votes, stances, issues, series] = await Promise.all([
-    loadCountMetricSummary(service, 'votes', periodDays, now),
-    loadCountMetricSummary(service, 'stances', periodDays, now),
-    loadCountMetricSummary(service, 'issues', periodDays, now),
-    loadSeries(service, periodDays, now),
-  ]);
+  const fallback = await loadAdminPlatformMetricsFallback(
+    service,
+    overview.user.totalRegistered,
+    overview.user.newLast7Days,
+    periodDays,
+    now,
+  );
 
   return {
     ready: true,
-    periodDays,
-    generatedAt: now.toISOString(),
-    metrics: { users, votes, stances, issues },
-    series,
+    ...fallback,
   };
 }
 

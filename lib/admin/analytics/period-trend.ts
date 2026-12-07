@@ -9,6 +9,9 @@ export type PeriodTrend = {
   percentChange: number | null;
 };
 
+/** Under dette vises absolutt endring i stedet for prosent (unngår villedende bulk-import-trender). */
+export const MIN_PREVIOUS_COUNT_FOR_PERCENT_TREND = 10;
+
 export function isAdminStatsPeriodDays(value: number): value is AdminStatsPeriodDays {
   return (ADMIN_STATS_PERIOD_OPTIONS as readonly number[]).includes(value);
 }
@@ -34,8 +37,16 @@ export function formatTrendLabel(trend: PeriodTrend): string {
   if (trend.previous === 0 && trend.current > 0) {
     return 'Ny aktivitet i perioden';
   }
+  if (trend.delta === 0) {
+    return 'Uendret mot forrige periode';
+  }
+  if (trend.previous < MIN_PREVIOUS_COUNT_FOR_PERCENT_TREND) {
+    const sign = trend.delta > 0 ? '+' : '';
+    return `${sign}${trend.delta.toLocaleString('nb-NO')} mot forrige periode`;
+  }
   if (trend.percentChange === null) {
-    return trend.delta === 0 ? 'Uendret mot forrige periode' : `${trend.delta >= 0 ? '+' : ''}${trend.delta}`;
+    const sign = trend.delta > 0 ? '+' : '';
+    return `${sign}${trend.delta.toLocaleString('nb-NO')} mot forrige periode`;
   }
   const sign = trend.percentChange > 0 ? '+' : '';
   return `${sign}${trend.percentChange.toLocaleString('nb-NO')} % mot forrige periode`;
