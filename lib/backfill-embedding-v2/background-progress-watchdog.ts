@@ -7,10 +7,15 @@ export const TIER0_STARVATION_LOG_PREFIX =
 export const DEFAULT_BACKGROUND_PROGRESS_WATCHDOG_MS = 900_000;
 export const DEFAULT_TIER0_STARVATION_MS = 1_800_000;
 
+export const BACKGROUND_BATCH_IN_FLIGHT_LOG_PREFIX =
+  '[backfill-v2] background-batch henger for lenge';
+
 export type BackgroundProgressWatchdog = {
   touchBackgroundSave: () => void;
   touchFastLaneSave: () => void;
   noteBackgroundClaimAttempt: () => void;
+  noteBackgroundBatchStarted: () => void;
+  noteBackgroundBatchAborted: () => void;
   setBackgroundPending: (pending: boolean) => void;
   setTier0Pending: (tier0: boolean) => void;
   setPaused: (paused: boolean) => void;
@@ -41,6 +46,8 @@ export function createBackgroundProgressWatchdog(
 
   let lastBackgroundSaveMs = now();
   let lastFastLaneSaveMs = now();
+  let lastBackgroundBatchStartedMs = 0;
+  let backgroundBatchInFlight = false;
   let backgroundPending = true;
   let tier0Pending = false;
   let sharedPaused = false;
@@ -68,6 +75,16 @@ export function createBackgroundProgressWatchdog(
     if (!backgroundPending) {
       return;
     }
+    if (backgroundBatchInFlight) {
+      const inFlightMs = now() - lastBackgroundBatchStartedMs;
+      if (inFlightMs >= options.timeoutMs) {
+        log(
+          `${BACKGROUND_BATCH_IN_FLIGHT_LOG_PREFIX} på ${Math.round(inFlightMs / 1000)}s uten lagring (grense ${Math.round(options.timeoutMs / 1000)}s) — avslutter med kode 2 for restart`,
+        );
+        exit(2);
+      }
+      return;
+    }
     const elapsed = now() - lastBackgroundSaveMs;
     if (elapsed >= options.timeoutMs) {
       log(
@@ -79,6 +96,7 @@ export function createBackgroundProgressWatchdog(
 
   return {
     touchBackgroundSave: () => {
+      backgroundBatchInFlight = false;
       resetBackgroundTimer();
     },
     touchFastLaneSave: () => {
@@ -89,6 +107,13 @@ export function createBackgroundProgressWatchdog(
         backgroundPending = true;
         resetBackgroundTimer();
       }
+    },
+    noteBackgroundBatchStarted: () => {
+      backgroundBatchInFlight = true;
+      lastBackgroundBatchStartedMs = now();
+    },
+    noteBackgroundBatchAborted: () => {
+      backgroundBatchInFlight = false;
     },
     setBackgroundPending: (pending: boolean) => {
       const was = backgroundPending;
