@@ -10,7 +10,6 @@ export async function idleWait(
   ms: number,
   hooks: WatchdogIdleHooks = {},
 ): Promise<void> {
-  hooks.touch?.();
   hooks.pause?.();
   try {
     await sleep(ms);

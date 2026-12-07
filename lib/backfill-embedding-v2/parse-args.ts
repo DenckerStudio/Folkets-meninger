@@ -4,7 +4,10 @@ import {
   DEFAULT_BACKGROUND_PROGRESS_WATCHDOG_MS,
   DEFAULT_TIER0_STARVATION_MS,
 } from './background-progress-watchdog';
+import { DEFAULT_BATCH_HEARTBEAT_MS } from './batch-heartbeat';
+import { DEFAULT_BATCH_DEADLINE_MS, DEFAULT_BATCH_MAX_ATTEMPTS } from './batch-runner';
 import {
+  DEFAULT_BATCH_IN_FLIGHT_MS,
   DEFAULT_DB_RPC_TIMEOUT_MS,
   DEFAULT_EMBED_HTTP_TIMEOUT_MS,
   DEFAULT_PROGRESS_WATCHDOG_MS,
@@ -29,6 +32,10 @@ export type BackfillCli = {
   embedHttpTimeoutMs: number;
   dbRpcTimeoutMs: number;
   progressWatchdogMs: number;
+  batchInFlightWatchdogMs: number;
+  batchHeartbeatMs: number;
+  batchDeadlineMs: number;
+  batchMaxAttempts: number;
   backgroundProgressWatchdogMs: number;
   tier0StarvationMs: number;
 };
@@ -141,6 +148,34 @@ export function parseBackfillArgv(argv: string[]): BackfillCli {
     DEFAULT_PROGRESS_WATCHDOG_MS,
     'progress watchdog ms ≥ 1',
   );
+  const batchInFlightWatchdogMs = readPositiveIntMs(
+    argv,
+    '--batch-in-flight-ms',
+    'EMBED_BACKFILL_BATCH_IN_FLIGHT_MS',
+    DEFAULT_BATCH_IN_FLIGHT_MS,
+    'batch in-flight watchdog ms ≥ 1',
+  );
+  const batchHeartbeatMs = readPositiveIntMs(
+    argv,
+    '--batch-heartbeat-ms',
+    'EMBED_BACKFILL_BATCH_HEARTBEAT_MS',
+    DEFAULT_BATCH_HEARTBEAT_MS,
+    'batch heartbeat ms ≥ 1',
+  );
+  const batchDeadlineMs = readPositiveIntMs(
+    argv,
+    '--batch-deadline-ms',
+    'EMBED_BACKFILL_BATCH_DEADLINE_MS',
+    DEFAULT_BATCH_DEADLINE_MS,
+    'batch deadline ms ≥ 1',
+  );
+  const batchMaxAttempts = readPositiveIntMs(
+    argv,
+    '--batch-max-attempts',
+    'EMBED_BACKFILL_BATCH_MAX_ATTEMPTS',
+    DEFAULT_BATCH_MAX_ATTEMPTS,
+    'batch max attempts ≥ 1',
+  );
   const backgroundProgressWatchdogMs = readPositiveIntMs(
     argv,
     '--background-progress-watchdog-ms',
@@ -174,6 +209,10 @@ export function parseBackfillArgv(argv: string[]): BackfillCli {
     embedHttpTimeoutMs,
     dbRpcTimeoutMs,
     progressWatchdogMs,
+    batchInFlightWatchdogMs,
+    batchHeartbeatMs,
+    batchDeadlineMs,
+    batchMaxAttempts,
     backgroundProgressWatchdogMs,
     tier0StarvationMs,
   };

@@ -19,6 +19,9 @@ import { checkEmbedUrlsAtStartup } from './urls';
 import { safeErrorMessage, collectEndpointSecrets } from './secrets';
 import { idleWait } from './idle-wait';
 import type { BackgroundEmptyQueueLog } from './background-empty-queue-log';
+import { resolveBatchGuardsFromEnv } from './batch-guards-env';
+import { runBatchWithGuards } from './batch-runner';
+import type { WorkerWatchdogHandle } from './progress-watchdog';
 
 export type ClaimedChunk = {
   id: string;
@@ -53,10 +56,17 @@ export type WorkerDeps = {
   onBackgroundBatchSaved?: () => void;
   onFastLaneBatchSaved?: () => void;
   onBackgroundClaimAttempt?: () => void;
+  onBackgroundBatchStarted?: () => void;
+  onBackgroundBatchAborted?: () => void;
   onBackgroundPending?: (pending: boolean) => void;
   pauseWatchdog?: () => void;
   resumeWatchdog?: () => void;
+  /** Full stall-handle (markBatchStarted) — valgfritt til script deployer det. */
+  workerWatchdog?: WorkerWatchdogHandle;
   backgroundEmptyQueueLog?: BackgroundEmptyQueueLog;
+  batchHeartbeatMs?: number;
+  batchDeadlineMs?: number;
+  batchMaxAttempts?: number;
 };
 
 export function buildWorkerId(endpointName: string): string {
@@ -83,9 +93,28 @@ export async function runEndpointWorkerLoop(
   let batchesThisMinute = 0;
   let minuteStarted = Date.now();
   let completedBatches = 0;
+  const envGuards = resolveBatchGuardsFromEnv();
+  const batchHeartbeatMs = deps.batchHeartbeatMs ?? envGuards.batchHeartbeatMs;
+  const batchDeadlineMs = deps.batchDeadlineMs ?? envGuards.batchDeadlineMs;
+  const batchMaxAttempts = deps.batchMaxAttempts ?? envGuards.batchMaxAttempts;
+
+  const markBatchStarted = (): void => {
+    deps.workerWatchdog?.markBatchStarted();
+  };
+
+  const markBatchAborted = (laneForBackground?: 'fast' | 'background'): void => {
+    deps.workerWatchdog?.markBatchAborted();
+    if (laneForBackground === 'background') {
+      deps.onBackgroundBatchAborted?.();
+    }
+  };
+
+  const markBatchCompleted = (): void => {
+    deps.onProgress?.();
+    deps.workerWatchdog?.markBatchCompleted();
+  };
 
   const idleHooks = {
-    touch: deps.onProgress,
     pause: deps.pauseWatchdog,
     resume: deps.resumeWatchdog,
   };
@@ -179,7 +208,6 @@ export async function runEndpointWorkerLoop(
       if (lane === 'background') {
         deps.backgroundEmptyQueueLog?.maybeLogEmptyBackgroundQueue();
       }
-      deps.onProgress?.();
       await idle(deps.shared.tier0Pending && lane === 'fast' ? 60_000 : 5000);
       continue;
     }
@@ -191,70 +219,95 @@ export async function runEndpointWorkerLoop(
       await releaseWorkerClaims(deps.supabase, deps.workerId);
       batchesThisMinute += 1;
       completedBatches += 1;
-      deps.onProgress?.();
+      markBatchCompleted();
       continue;
     }
 
     const probe =
       deps.probeBeforeBatch || (busyPauseEnabled && urlCheck.chatInstance) ? '·' : null;
 
+    const batchNo = completedBatches + 1;
+    if (lane === 'background') {
+      deps.onBackgroundBatchStarted?.();
+    }
+    markBatchStarted();
+
     try {
-      const { vectors, latencyMs, reportedModel } = await fetchEmbedBatchForEndpoint(
-        deps.endpoint,
-        embedRows,
+      await runBatchWithGuards(
         {
-          probeText: probe,
-          httpTimeoutMs: deps.embedHttpTimeoutMs,
+          deadlineMs: batchDeadlineMs,
+          heartbeatMs: batchHeartbeatMs,
+          maxAttempts: batchMaxAttempts,
+          log: deps.log,
+          heartbeatCtx: {
+            endpoint: deps.endpoint.name,
+            lane,
+            batchNo,
+            processedTotal: completedBatches,
+          },
         },
-      );
-      latency.record(latencyMs);
+        async () => {
+          const { vectors, latencyMs, reportedModel } = await fetchEmbedBatchForEndpoint(
+            deps.endpoint,
+            embedRows,
+            {
+              probeText: probe,
+              httpTimeoutMs: deps.embedHttpTimeoutMs,
+            },
+          );
+          latency.record(latencyMs);
 
-      const modelTag = resolveEmbeddingV2ModelTag({
-        provider: deps.endpoint.provider,
-        cliModelTag: deps.endpoint.modelTag,
-        apiReportedModel: reportedModel,
-      });
+          const modelTag = resolveEmbeddingV2ModelTag({
+            provider: deps.endpoint.provider,
+            cliModelTag: deps.endpoint.modelTag,
+            apiReportedModel: reportedModel,
+          });
 
-      const savePayload = buildSaveRows(embedRows, vectors);
-      const { data: saveResult, error: saveError } = await deps.supabase.rpc(
-        'save_embeddings_v2',
-        {
-          p_rows: savePayload,
-          p_model: modelTag,
-          p_force: false,
-          p_worker: deps.workerId,
-          p_lease_s: deps.leaseSeconds,
+          const savePayload = buildSaveRows(embedRows, vectors);
+          const { data: saveResult, error: saveError } = await deps.supabase.rpc(
+            'save_embeddings_v2',
+            {
+              p_rows: savePayload,
+              p_model: modelTag,
+              p_force: false,
+              p_worker: deps.workerId,
+              p_lease_s: deps.leaseSeconds,
+            },
+          );
+
+          if (saveError) {
+            throw saveError;
+          }
+
+          deps.health.recordSuccess();
+          batchesThisMinute += 1;
+          completedBatches += 1;
+          const savedCount = saveResult?.saved ?? 0;
+          if (typeof savedCount === 'number' && savedCount > 0) {
+            markBatchCompleted();
+            if (lane === 'background') {
+              deps.backgroundEmptyQueueLog?.resetThrottle();
+              deps.onBackgroundBatchSaved?.();
+            } else if (lane === 'fast') {
+              deps.onFastLaneBatchSaved?.();
+            }
+          } else {
+            markBatchAborted(lane);
+          }
+          deps.log(
+            JSON.stringify({
+              endpoint: deps.endpoint.name,
+              lane,
+              saved: saveResult?.saved ?? null,
+              skipped: saveResult?.skipped ?? null,
+              latencyMs,
+              modelTag,
+            }),
+          );
         },
-      );
-
-      if (saveError) {
-        throw saveError;
-      }
-
-      deps.health.recordSuccess();
-      batchesThisMinute += 1;
-      completedBatches += 1;
-      const savedCount = saveResult?.saved ?? 0;
-      if (typeof savedCount === 'number' && savedCount > 0) {
-        deps.onProgress?.();
-        if (lane === 'background') {
-          deps.backgroundEmptyQueueLog?.resetThrottle();
-          deps.onBackgroundBatchSaved?.();
-        } else if (lane === 'fast') {
-          deps.onFastLaneBatchSaved?.();
-        }
-      }
-      deps.log(
-        JSON.stringify({
-          endpoint: deps.endpoint.name,
-          lane,
-          saved: saveResult?.saved ?? null,
-          skipped: saveResult?.skipped ?? null,
-          latencyMs,
-          modelTag,
-        }),
       );
     } catch (err) {
+      markBatchAborted(lane);
       deps.health.recordFailure();
       deps.log(
         `[${deps.endpoint.name}] batch feilet: ${safeErrorMessage(err, deps.secrets)}`,

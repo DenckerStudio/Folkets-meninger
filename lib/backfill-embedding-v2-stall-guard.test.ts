@@ -15,6 +15,7 @@ function makeRegistry(
   calls: Array<() => void>,
   options: {
     timeoutMs: number;
+    batchInFlightMs?: number;
     exit: (code: number) => never;
     log?: (line: string) => void;
     pollMs?: number;
@@ -27,6 +28,7 @@ function makeRegistry(
 
   return createWorkerWatchdogRegistry({
     timeoutMs: options.timeoutMs,
+    batchInFlightMs: options.batchInFlightMs ?? 600,
     now,
     setIntervalFn,
     clearIntervalFn: () => {},
@@ -211,8 +213,48 @@ function testParseTimeoutDefaults(): void {
   assert.equal(cli.embedHttpTimeoutMs, 60_000);
   assert.equal(cli.dbRpcTimeoutMs, 30_000);
   assert.equal(cli.progressWatchdogMs, 600_000);
+  assert.equal(cli.batchInFlightWatchdogMs, 300_000);
+  assert.equal(cli.batchHeartbeatMs, 60_000);
+  assert.equal(cli.batchDeadlineMs, 300_000);
+  assert.equal(cli.batchMaxAttempts, 3);
   assert.equal(cli.backgroundProgressWatchdogMs, DEFAULT_BACKGROUND_PROGRESS_WATCHDOG_MS);
   assert.equal(cli.tier0StarvationMs, DEFAULT_TIER0_STARVATION_MS);
+}
+
+function testEmptyQueueTouchDoesNotMaskInFlightStall(): void {
+  let now = 0;
+  const logs: string[] = [];
+  let exitCode: number | null = null;
+  const calls: Array<() => void> = [];
+
+  const registry = makeRegistry(
+    () => now,
+    calls,
+    {
+      timeoutMs: 9_999_999,
+      log: (line) => logs.push(line),
+      exit: (code) => {
+        exitCode = code;
+        throw new Error('exit');
+      },
+      pollMs: 100,
+    },
+  );
+
+  const worker = registry.registerWorker('server');
+  registry.start();
+  worker.markBatchStarted();
+
+  let threw = false;
+  try {
+    now = 700;
+    calls[0]!();
+  } catch {
+    threw = true;
+  }
+  assert.equal(threw, true);
+  assert.equal(exitCode, 2);
+  assert.ok(logs.some((line) => line.includes('[server]')));
 }
 
 async function main(): Promise<void> {
@@ -221,6 +263,7 @@ async function main(): Promise<void> {
   testParseTimeoutDefaults();
   testCoordinatorLoopDoesNotMaskHungEmbed();
   testIdleWorkerDoesNotMaskHungPeer();
+  testEmptyQueueTouchDoesNotMaskInFlightStall();
   await testIdleFastLaneWaitDoesNotExitAsync();
   console.log('backfill-embedding-v2-stall-guard.test.ts: ok');
 }
