@@ -10,13 +10,14 @@ import {
   utforskSortOptionsForQuery,
 } from './utforsk-explore-display';
 
-function sak(id: string, date: string, votes = 0): SakListItem {
+function sak(id: string, date: string, votes = 0, lastUpdatedAt?: string | null): SakListItem {
   return {
     id,
     title: `Sak ${id}`,
     summary: '',
     category: '',
     date,
+    lastUpdatedAt: lastUpdatedAt ?? null,
     votes: { for: 0, against: 0, abstain: 0, total: votes },
     status: 'pending',
     sakKind: null,
@@ -87,5 +88,15 @@ const sortedEngagement = sortUtforskIssues(
   rank,
 );
 assert.equal(sortedEngagement[0]?.id, '2');
+
+const nyesteWithTimestamps = sortUtforskIssues(
+  [
+    sak('1', '2025-06-01', 0, '2025-06-01T10:00:00.000Z'),
+    sak('2', '2025-06-01', 0, '2025-06-01T20:00:00.000Z'),
+  ],
+  'Nyeste først',
+  null,
+);
+assert.deepEqual(nyesteWithTimestamps.map((i) => i.id), ['2', '1']);
 
 console.log('lib/search/utforsk-explore-display.test.ts: ok');

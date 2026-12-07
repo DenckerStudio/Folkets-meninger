@@ -6,10 +6,10 @@ import { ArrowRight, Calendar, Clock, Filter, MapPin, Search } from 'lucide-reac
 import type { StortingetHoring } from '@/lib/stortinget-horinger';
 import {
   compareHoringerByInnspillDeadline,
+  compareHoringerByStartDateDesc,
   formatHoringDeadlineSummary,
   formatHoringInnspillFristLabel,
   formatStortingetDateTime,
-  getHoringStartDate,
   isHoringInnspillDeadlineWithinDays,
   getHoringStatusBadgeClass,
   getHoringStatusKind,
@@ -77,11 +77,7 @@ export default function HoringerList({ hearings }: HoringerListProps) {
     if (sortBy === 'frist') {
       return [...matched].sort((a, b) => compareHoringerByInnspillDeadline(a, b));
     }
-    return [...matched].sort((a, b) => {
-      const aStart = getHoringStartDate(a)?.getTime() ?? 0;
-      const bStart = getHoringStartDate(b)?.getTime() ?? 0;
-      return bStart - aStart;
-    });
+    return [...matched].sort(compareHoringerByStartDateDesc);
   }, [hearings, search, statusFilter, committeeFilter, sortBy, deadlineFilter]);
 
   return (

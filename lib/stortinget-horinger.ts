@@ -284,6 +284,21 @@ export function compareHoringerByInnspillDeadline(
   return getHoringTitle(a).localeCompare(getHoringTitle(b), 'nb');
 }
 
+/** Nyeste høring først etter starttidspunkt; manglende dato sist; stabil id-tie-break. */
+export function compareHoringerByStartDateDesc(a: StortingetHoring, b: StortingetHoring): number {
+  const aMs = getHoringStartDate(a)?.getTime() ?? null;
+  const bMs = getHoringStartDate(b)?.getTime() ?? null;
+  const aHas = aMs !== null;
+  const bHas = bMs !== null;
+  if (!aHas && !bHas) {
+    return String(b.id ?? '').localeCompare(String(a.id ?? ''), 'nb');
+  }
+  if (!aHas) return 1;
+  if (!bHas) return -1;
+  if (bMs !== aMs) return bMs - aMs;
+  return String(b.id ?? '').localeCompare(String(a.id ?? ''), 'nb');
+}
+
 export function formatHoringDeadlineSummary(hearing: StortingetHoring): string {
   const deadline = getHoringInnspillDeadline(hearing);
   if (deadline) {

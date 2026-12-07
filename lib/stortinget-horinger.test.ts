@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   compareHoringerByInnspillDeadline,
+  compareHoringerByStartDateDesc,
   findHoringerForSak,
   formatInnspillFristFromDays,
   formatHoringInnspillFristLabel,
@@ -132,5 +133,13 @@ assert.equal(formatInnspillFristFromDays(-1), 'Fristen har gått ut');
 assert.equal(isHoringInnspillDeadlineWithinDays(openSoon, 2000), true);
 assert.equal(isHoringInnspillDeadlineWithinDays(openSoon, 7), false);
 assert.equal(isHoringInnspillDeadlineWithinDays(hearing10005766, 7), false);
+
+const newerStart = { id: '20', horing_status: 'Planlagt', start_dato: '/Date(1900000000000+0200)/' };
+const olderStart = { id: '10', horing_status: 'Planlagt', start_dato: validMs };
+const noStart = { id: '5', horing_status: 'Planlagt', start_dato: '/Date(-62135596800000)/' };
+assert.deepEqual(
+  [olderStart, newerStart, noStart].sort(compareHoringerByStartDateDesc).map((h) => h.id),
+  ['20', '10', '5'],
+);
 
 console.log('stortinget-horinger.test.ts: ok');

@@ -168,6 +168,7 @@ function mapDbRowToListItem(row: DbIssueRow, votes: SakVoteTotals = EMPTY_VOTES)
     summary: row.summary || '',
     category,
     date: row.last_updated_at?.split('T')[0] ?? '',
+    lastUpdatedAt: row.last_updated_at ?? null,
     votes,
     status,
     stortingetNumericStatus:
@@ -270,8 +271,11 @@ function applyOverlaysToSaker(
     sak.status = cached.status;
     sak.votingOpen = cached.votingOpen;
     sak.votingDaysLeft = cached.votingDaysLeft;
-    if (!sak.date && cached.lastUpdatedAt) {
-      sak.date = cached.lastUpdatedAt.split('T')[0];
+    if (cached.lastUpdatedAt) {
+      sak.lastUpdatedAt = cached.lastUpdatedAt;
+      if (!sak.date) {
+        sak.date = cached.lastUpdatedAt.split('T')[0];
+      }
     }
   }
 }
