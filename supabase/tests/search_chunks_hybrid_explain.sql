@@ -43,6 +43,33 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION pg_temp.assert_issue_lexical_plan_ok(p_plan jsonb, p_max_nested_loops int)
+RETURNS void
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v_node jsonb;
+  v_loops int;
+BEGIN
+  FOR v_node IN
+    SELECT jsonb_path_query(p_plan, '$.** ? (@."Node Type" == "Nested Loop")')
+  LOOP
+    v_loops := coalesce((v_node->>'Actual Loops')::int, 0);
+    IF v_loops > p_max_nested_loops
+      AND jsonb_path_exists(
+        v_node,
+        '$.Plans[*] ? (@."Relation Name" == "document_chunks")'::jsonpath
+      )
+    THEN
+      RAISE EXCEPTION
+        'leksikalsk FTS: nested loop over document_chunks med loops=% (maks %)',
+        v_loops,
+        p_max_nested_loops;
+    END IF;
+  END LOOP;
+END;
+$$;
+
 DO $$
 DECLARE
   v_fn regprocedure;
@@ -266,6 +293,47 @@ BEGIN
   IF v_plan_text ILIKE '%document_chunks_content_trgm_idx%' THEN
     RAISE EXCEPTION 'forventet ingen content_trgm_idx med embedding, fikk: %', left(v_plan_text, 800);
   END IF;
+
+  EXECUTE $ex$
+    EXPLAIN (ANALYZE, FORMAT JSON)
+    WITH params AS (
+      SELECT
+        websearch_to_tsquery('norwegian', $1) AS tsq,
+        to_tsquery('norwegian', 'forurensning:*') AS tsq_prefix,
+        LEAST(8 * 3, 72)::int AS fts_prefetch_limit,
+        LEAST(8 * 2, 48)::int AS branch_limit
+    ),
+    issue_lex_fts_ranked AS MATERIALIZED (
+      SELECT
+        dc.id,
+        dc.issue_id,
+        dc.document_id,
+        dc.chunk_index,
+        greatest(
+          coalesce(ts_rank_cd(dc.tsv, p.tsq), 0),
+          coalesce(ts_rank_cd(dc.tsv, p.tsq_prefix), 0)
+        )::real AS score_lexical
+      FROM public.document_chunks dc
+      CROSS JOIN params p
+      WHERE dc.hearing_document_id IS NULL
+        AND (
+          (p.tsq IS NOT NULL AND dc.tsv @@ p.tsq)
+          OR (p.tsq_prefix IS NOT NULL AND dc.tsv @@ p.tsq_prefix)
+        )
+      ORDER BY score_lexical DESC, dc.chunk_index ASC
+      LIMIT (SELECT fts_prefetch_limit FROM params)
+    )
+    SELECT r.id
+    FROM issue_lex_fts_ranked r
+    INNER JOIN public.document_chunks dc ON dc.id = r.id
+    INNER JOIN public.stortinget_issues i ON i.id = r.issue_id
+    ORDER BY r.score_lexical DESC, r.chunk_index ASC
+    LIMIT (SELECT branch_limit FROM params)
+  $ex$
+  INTO v_plan
+  USING v_long_query;
+
+  PERFORM pg_temp.assert_issue_lexical_plan_ok(v_plan, 72);
 END $hybrid_plan$;
 
 ROLLBACK;
