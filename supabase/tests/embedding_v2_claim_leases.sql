@@ -61,12 +61,12 @@ BEGIN
 
   DELETE FROM public.document_chunks WHERE issue_id = v_issue;
 
-  INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status, embedding_v2_status)
-  VALUES (v_issue, v_doc, 0, 'lease chunk a', 'pending', 'pending')
+  INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status)
+  VALUES (v_issue, v_doc, 0, 'lease chunk a', 'pending')
   RETURNING id INTO v_id1;
 
-  INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status, embedding_v2_status)
-  VALUES (v_issue, v_doc, 1, 'lease chunk b', 'pending', 'pending')
+  INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status)
+  VALUES (v_issue, v_doc, 1, 'lease chunk b', 'pending')
   RETURNING id INTO v_id2;
 
   IF (SELECT count(*) FROM public.n8n_claim_chunks_missing_v2('background', 10, 'worker-a', 300)) <> 2 THEN
@@ -178,11 +178,11 @@ BEGIN
       'embed-v2-order-t2b'
     );
 
-    INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status, embedding_v2_status)
+    INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status)
     VALUES
-      ('embed-v2-fast-tier0', 'doc-fast', 0, 'fast lane', 'pending', 'pending'),
-      ('embed-v2-order-t2a', 'doc-t2a', 0, 'tier2 hoved', 'pending', 'pending'),
-      ('embed-v2-order-t2b', 'doc-t2b', 0, 'tier2 innst', 'pending', 'pending');
+      ('embed-v2-fast-tier0', 'doc-fast', 0, 'fast lane', 'pending'),
+      ('embed-v2-order-t2a', 'doc-t2a', 0, 'tier2 hoved', 'pending'),
+      ('embed-v2-order-t2b', 'doc-t2b', 0, 'tier2 innst', 'pending');
 
     DELETE FROM public.document_chunks
     WHERE embedding_v2 IS NULL
@@ -280,12 +280,12 @@ BEGIN
 
     -- has_pending via «ghost» (ikke claimbar pga attempts); kun whitespace er discoverybare
     INSERT INTO public.document_chunks (
-      issue_id, document_id, chunk_index, content, embedding_v2_status, embedding_v2_status, embedding_v2_attempts
+      issue_id, document_id, chunk_index, content, embedding_v2_status, embedding_v2_attempts
     )
     VALUES
-      ('embed-v2-pg-hi-ws', 'doc-hi', 0, 'ghost has_pending', 'pending', 'pending', 3),
-      ('embed-v2-pg-hi-ws', 'doc-hi', 1, '', 'pending', 'pending', 0),
-      ('embed-v2-pg-lo-good--referatsak', 'doc-lo', 0, 'tier2 innst', 'pending', 'pending', 0);
+      ('embed-v2-pg-hi-ws', 'doc-hi', 0, 'ghost has_pending', 'pending', 3),
+      ('embed-v2-pg-hi-ws', 'doc-hi', 1, '', 'pending', 0),
+      ('embed-v2-pg-lo-good--referatsak', 'doc-lo', 0, 'tier2 innst', 'pending', 0);
 
     v_tier_hi := coalesce(
       (SELECT coalesce(t.tier, 99) FROM public.fm_embedding_v2_issue_tiers(ARRAY['embed-v2-pg-hi-ws']) t LIMIT 1),
@@ -336,8 +336,8 @@ BEGIN
       VALUES (v_pg_fixture_id, 'd', 'D', 'innstilling', 'ready', 'pending')
       ON CONFLICT DO NOTHING;
 
-      INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status, embedding_v2_status)
-      VALUES (v_pg_fixture_id, 'd', 0, '', 'pending', 'pending');
+      INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status)
+      VALUES (v_pg_fixture_id, 'd', 0, '', 'pending');
     END LOOP;
 
     INSERT INTO public.stortinget_issues (id, title, last_synced_at, ferdigbehandlet, detail_json)
@@ -358,8 +358,8 @@ BEGIN
     VALUES ('embed-v2-pg-ws-good', 'dg', 'G', 'innstilling', 'ready', 'pending')
     ON CONFLICT DO NOTHING;
 
-    INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status, embedding_v2_status)
-    VALUES ('embed-v2-pg-ws-good', 'dg', 0, 'embed me', 'pending', 'pending');
+    INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status)
+    VALUES ('embed-v2-pg-ws-good', 'dg', 0, 'embed me', 'pending');
 
     DELETE FROM public.document_chunks
     WHERE embedding_v2 IS NULL
@@ -389,12 +389,12 @@ BEGIN
     END IF;
 
     -- (d) Leased rad hoppes over; neste embeddbare returneres
-    INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status, embedding_v2_status)
-    VALUES ('embed-v2-pg-ws-good', 'dg', 0, 'first locked', 'pending', 'pending')
+    INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status)
+    VALUES ('embed-v2-pg-ws-good', 'dg', 0, 'first locked', 'pending')
     RETURNING id INTO v_id1;
 
-    INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status, embedding_v2_status)
-    VALUES ('embed-v2-pg-ws-good', 'dg', 1, 'second free', 'pending', 'pending')
+    INSERT INTO public.document_chunks (issue_id, document_id, chunk_index, content, embedding_v2_status)
+    VALUES ('embed-v2-pg-ws-good', 'dg', 1, 'second free', 'pending')
     RETURNING id INTO v_id2;
 
     UPDATE public.document_chunks

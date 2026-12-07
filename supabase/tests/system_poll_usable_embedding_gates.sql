@@ -75,10 +75,10 @@ BEGIN
   ON CONFLICT (id) DO UPDATE SET status = 'pending', last_synced_at = now();
 
   INSERT INTO public.document_chunks (
-    issue_id, document_id, chunk_index, content, embedding_v2_status, embedding_v2_status, embedding_v2
+    issue_id, document_id, chunk_index, content, embedding_v2_status, embedding_v2
   )
   VALUES (
-    v_issue_block, v_doc, 0, 'blocked', 'pending', 'ready', v_vec::vector(1024)
+    v_issue_block, v_doc, 0, 'blocked', 'ready', v_vec::vector(1024)
   );
 
   v_poll_id := public.create_system_poll_draft(
