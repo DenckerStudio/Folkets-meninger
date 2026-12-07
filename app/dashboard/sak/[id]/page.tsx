@@ -32,6 +32,7 @@ import { SakOpenPollStickySlot } from '@/components/sak/sak-open-poll-sticky-slo
 import { SAK_PAGE_TYPE_LABELS, sakShareDescription } from '@/lib/sak/sak-page-presentation';
 import { cn } from '@/lib/utils';
 import { SakPageDeferred } from './sak-page-deferred';
+import StanceSection from './stance-section';
 
 export const dynamic = 'force-dynamic';
 
@@ -225,16 +226,19 @@ export default async function SakPage({
         {!isDedicatedResearchSak && statusHighlight ? (
           <SakStatusCard sakId={sak.id} highlight={statusHighlight} />
         ) : null}
+        {!isDedicatedResearchSak ? <SakKortFortalt summary={storedSummary} /> : null}
+        <StanceSection
+          sakId={sak.id}
+          sakTitle={officialTitle}
+          sakSummary={descriptionToShow || officialTitle}
+        />
         {!isDedicatedResearchSak ? (
-          <>
-            <SakKortFortalt summary={storedSummary} />
-            <SakAiSummaryDeferred
-              sakId={sak.id}
-              initialSummary={storedSummary}
-              leadShownAbove={publicSakSummaryLead(storedSummary)}
-              stortingetPageUrl={`https://www.stortinget.no/no/Saker-og-publikasjoner/Saker/Sak/?p=${sak.id}`}
-            />
-          </>
+          <SakAiSummaryDeferred
+            sakId={sak.id}
+            initialSummary={storedSummary}
+            leadShownAbove={publicSakSummaryLead(storedSummary)}
+            stortingetPageUrl={`https://www.stortinget.no/no/Saker-og-publikasjoner/Saker/Sak/?p=${sak.id}`}
+          />
         ) : null}
         {sak.henvisning || henvisning ? (
           <p className="text-sm text-muted-foreground">{sak.henvisning || henvisning}</p>

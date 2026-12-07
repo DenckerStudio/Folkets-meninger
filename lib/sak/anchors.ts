@@ -4,6 +4,11 @@ export const SAK_OVERSIKT_INNSTILLING_ANCHOR_ID = 'sak-oversikt-innstilling';
 export const SAK_ARGUMENTER_SECTION_ANCHOR_ID = 'sak-argumenter';
 export const SAK_TITTEL_ANCHOR_ID = 'sak-tittel';
 export const SAK_OFFISIELL_BESKRIVELSE_ANCHOR_ID = 'sak-offisiell-beskrivelse';
+export const SAK_STANCE_SECTION_ANCHOR_ID = 'sak-holdning';
+
+export function sakStanceSectionHeadingId(): string {
+  return `${SAK_STANCE_SECTION_ANCHOR_ID}-overskrift`;
+}
 
 export function sakPageTabPanelId(tabId: SakPageTabId): string {
   return `sak-fane-${tabId}`;
