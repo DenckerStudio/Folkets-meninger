@@ -42,6 +42,7 @@ assert.doesNotMatch(explore, /Åpne for stemmer/);
 
 const header = read('components/ui/header-3.tsx');
 assert.match(header, /inDashboard \? null : \(/);
-assert.match(header, /Gå til Utforsk/);
+assert.match(header, /Folkets Meninger – til Utforsk/);
+assert.match(header, /Folkets Meninger – til forsiden/);
 
 console.log('dashboard/dashboard-clarity.test.ts: ok');

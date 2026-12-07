@@ -37,4 +37,8 @@ assert.doesNotMatch(sortBlock, /role="tab"/);
 assert.doesNotMatch(sortBlock, /role="tablist"/);
 assert.doesNotMatch(sortBlock, /aria-selected=/);
 
+assert.doesNotMatch(exploreSrc, /aria-label=\{`Les sak:/);
+assert.doesNotMatch(exploreSrc, /searchSessionEligible/);
+assert.match(exploreSrc, /resolvedActiveSearchSort/);
+
 console.log('dashboard/interaction-resilience.test.ts: ok');

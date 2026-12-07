@@ -114,7 +114,6 @@ export default function ExploreClient({
   const [selectedSakKind, setSelectedSakKind] = useState(UTFORSK_DEFAULT_SAK_KIND);
   const [selectedAiLabels, setSelectedAiLabels] = useState<string[]>([]);
   const [activeSearchSort, setActiveSearchSort] = useState<UtforskSortOption | null>(null);
-  const [searchSessionEligible, setSearchSessionEligible] = useState(false);
 
   const displayedUserStances = user ? userStances : {};
   const activeAiLabels = selectedAiLabels;
@@ -128,20 +127,14 @@ export default function ExploreClient({
     () => (hybridSearchEligible ? trimmedSearchQuery : ''),
     [hybridSearchEligible, trimmedSearchQuery],
   );
+  const resolvedActiveSearchSort = hybridSearchEligible
+    ? (activeSearchSort ?? UTFORSK_DEFAULT_SEARCH_SESSION_SORT)
+    : null;
   const effectiveSortBy = useMemo(
-    () => resolveUtforskEffectiveSort(hybridSearchEligible, activeSearchSort, sortBy),
-    [hybridSearchEligible, activeSearchSort, sortBy],
+    () => resolveUtforskEffectiveSort(hybridSearchEligible, resolvedActiveSearchSort, sortBy),
+    [hybridSearchEligible, resolvedActiveSearchSort, sortBy],
   );
   const sortOptions = utforskSortOptionsForQuery(hybridSearchEligible);
-
-  if (searchSessionEligible !== hybridSearchEligible) {
-    setSearchSessionEligible(hybridSearchEligible);
-    if (hybridSearchEligible) {
-      setActiveSearchSort(UTFORSK_DEFAULT_SEARCH_SESSION_SORT);
-    } else {
-      setActiveSearchSort(null);
-    }
-  }
 
   const showHybridSearchIndicator =
     hybridSearchEligible && hybridSearchPending && committedHybridQuery !== trimmedSearchQuery;
@@ -619,7 +612,6 @@ export default function ExploreClient({
                     <Link
                       href={`/dashboard/sak/${issue.id}`}
                       className="block px-6 pb-4 group"
-                      aria-label={`Les sak: ${issue.title}`}
                     >
                       <h2 className="text-xl font-semibold text-foreground mb-2 group-hover:text-brand transition-colors">
                         {issue.title}
@@ -658,11 +650,6 @@ export default function ExploreClient({
                       <Link
                         href={routes.sak(String(issue.id))}
                         className="inline-flex shrink-0 items-center justify-center rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-foreground hover:bg-brand/90"
-                        aria-label={
-                          displayedUserStances[String(issue.id)]
-                            ? `Se sak: ${issue.title}`
-                            : `Marker holdning på sak: ${issue.title}`
-                        }
                       >
                         {displayedUserStances[String(issue.id)] ? 'Se sak' : 'Marker holdning'}
                         <ArrowRight className="ml-1.5 w-4 h-4" />

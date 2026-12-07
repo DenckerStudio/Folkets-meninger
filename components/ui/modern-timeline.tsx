@@ -35,7 +35,7 @@ const STATUS_LABEL: Record<TimelineStatus, string> = {
 const STATUS_CLASS: Record<TimelineStatus, string> = {
   completed: 'text-[#00205b] bg-[#00205b]/[0.08]',
   current: 'text-[#ba0c2f] bg-[#ba0c2f]/[0.1]',
-  upcoming: 'text-[#001433]/55 bg-[#001433]/[0.05]',
+  upcoming: 'text-[#001433]/65 bg-[#001433]/[0.05]',
 };
 
 const DOT_CLASS: Record<TimelineStatus, string> = {
