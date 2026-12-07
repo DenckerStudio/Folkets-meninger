@@ -1,15 +1,21 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { BarChart3, Download } from 'lucide-react';
 import type { AdminAnalyticsOverview } from '@/lib/admin/analytics/overview';
 import type { AdminHttpErrorsOverview } from '@/lib/admin/analytics/http-errors';
+import type { AdminPlatformMetrics } from '@/lib/admin/analytics/platform-metrics';
+import type { AdminStatsPeriodDays } from '@/lib/admin/analytics/period-trend';
+import type { UmamiAdminStatsResult } from '@/lib/admin/analytics/umami-admin-stats';
 import { OverviewCards } from '@/components/admin/analytics/overview-cards';
 import { ShareLinksTable } from '@/components/admin/analytics/share-links-table';
 import { TrafficTable } from '@/components/admin/analytics/traffic-table';
 import { ErrorsPanel } from '@/components/admin/analytics/errors-panel';
 import { AnalyticsCollectionDisabled } from '@/components/admin/analytics/analytics-collection-disabled';
+import { PlatformKeyMetrics } from '@/components/admin/analytics/platform-key-metrics';
+import { PlatformTimeSeriesChart } from '@/components/admin/analytics/platform-time-series-chart';
+import { UmamiVisitsCard } from '@/components/admin/analytics/umami-visits-card';
 import { AdminBackLink } from '@/components/admin/admin-shell';
 import { isAnalyticsEnabled } from '@/lib/analytics/flags';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
@@ -24,7 +30,6 @@ const STAT_TABS = [
   { id: 'oversikt', label: 'Oversikt' },
   { id: 'trafikk', label: 'Trafikk' },
   { id: 'deling', label: 'Deling' },
-  { id: 'blogg', label: 'Blogg' },
   { id: 'feil', label: 'Feil' },
   { id: 'eksport', label: 'Eksport' },
 ] as const;
@@ -35,6 +40,11 @@ type LoadState =
   | { status: 'loading' }
   | { status: 'error' }
   | { status: 'ready'; data: AdminAnalyticsOverview };
+
+type PlatformLoadState =
+  | { status: 'loading' }
+  | { status: 'error' }
+  | { status: 'ready'; data: AdminPlatformMetrics };
 
 function AnalyticsNotReady() {
   return (
@@ -48,7 +58,7 @@ function AnalyticsNotReady() {
   );
 }
 
-function BlogPathsTable({
+function BlogPathsInline({
   blogPaths,
   collectionEnabled,
 }: {
@@ -56,9 +66,8 @@ function BlogPathsTable({
   collectionEnabled: boolean;
 }) {
   if (!collectionEnabled) {
-    return <AnalyticsCollectionDisabled />;
+    return null;
   }
-
   if (blogPaths.length === 0) {
     return (
       <p className="text-sm text-muted-foreground" role="status">
@@ -66,31 +75,33 @@ function BlogPathsTable({
       </p>
     );
   }
-
   return (
-    <div className="overflow-x-auto rounded-xl border border-border">
-      <table className="min-w-full text-sm">
-        <thead>
-          <tr className="border-b border-border bg-muted/40 text-left">
-            <th scope="col" className="px-4 py-2.5 font-medium text-muted-foreground">Sti</th>
-            <th scope="col" className="px-4 py-2.5 font-medium text-muted-foreground text-right">
-              Visninger
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {blogPaths.map((row) => (
-            <tr key={row.path} className="border-b border-border last:border-0">
-              <td className="px-4 py-2.5 font-mono text-xs text-foreground sm:text-sm">
-                {row.path}
-              </td>
-              <td className="px-4 py-2.5 text-right tabular-nums text-foreground">
-                {row.views.toLocaleString('nb-NO')}
-              </td>
+    <div>
+      <h3 className="mb-3 text-sm font-semibold text-foreground">Bloggstiene</h3>
+      <div className="overflow-x-auto rounded-xl border border-border">
+        <table className="min-w-full text-sm">
+          <thead>
+            <tr className="border-b border-border bg-muted/40 text-left">
+              <th scope="col" className="px-4 py-2.5 font-medium text-muted-foreground">Sti</th>
+              <th scope="col" className="px-4 py-2.5 font-medium text-muted-foreground text-right">
+                Visninger
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {blogPaths.map((row) => (
+              <tr key={row.path} className="border-b border-border last:border-0">
+                <td className="px-4 py-2.5 font-mono text-xs text-foreground sm:text-sm">
+                  {row.path}
+                </td>
+                <td className="px-4 py-2.5 text-right tabular-nums text-foreground">
+                  {row.views.toLocaleString('nb-NO')}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -144,21 +155,102 @@ function ExportPanel({
   );
 }
 
+type UmamiLoadState =
+  | { status: 'loading' }
+  | { status: 'ready'; data: UmamiAdminStatsResult };
+
+function OversiktPanel({
+  platformState,
+  periodDays,
+  onPeriodChange,
+  loadState,
+  umamiState,
+}: {
+  platformState: PlatformLoadState;
+  periodDays: AdminStatsPeriodDays;
+  onPeriodChange: (days: AdminStatsPeriodDays) => void;
+  loadState: LoadState;
+  umamiState: UmamiLoadState;
+}) {
+  const trafficCollectionEnabled = isAnalyticsEnabled();
+
+  return (
+    <div className="space-y-8">
+      <UmamiVisitsCard
+        umami={umamiState.status === 'loading' ? umamiState : umamiState.data}
+        periodDays={periodDays}
+      />
+
+      {platformState.status === 'loading' ? (
+        <p className="text-sm text-muted-foreground" role="status">
+          Laster plattformtall …
+        </p>
+      ) : null}
+      {platformState.status === 'error' ? (
+        <p className="text-sm text-destructive" role="alert">
+          Kunne ikke laste plattformtall.
+        </p>
+      ) : null}
+      {platformState.status === 'ready' && platformState.data.ready ? (
+        <div className="space-y-6">
+          <PlatformKeyMetrics
+            data={platformState.data}
+            periodDays={periodDays}
+            onPeriodChange={onPeriodChange}
+            loading={false}
+          />
+          <hr className="border-border" />
+          <div className="space-y-3">
+            <h2 className="text-sm font-semibold text-foreground">Utvikling over tid</h2>
+            <PlatformTimeSeriesChart
+              series={platformState.data.series}
+              periodDays={platformState.data.periodDays}
+            />
+          </div>
+        </div>
+      ) : null}
+      {platformState.status === 'ready' && !platformState.data.ready ? <AnalyticsNotReady /> : null}
+
+      {loadState.status === 'ready' && loadState.data.ready && loadState.data.user && loadState.data.traffic ? (
+        <hr className="border-border" />
+      ) : null}
+      {loadState.status === 'ready' && loadState.data.ready && loadState.data.user && loadState.data.traffic ? (
+        trafficCollectionEnabled ? (
+          <OverviewCards user={loadState.data.user} traffic={loadState.data.traffic} />
+        ) : (
+          <div className="space-y-4">
+            <AnalyticsCollectionDisabled />
+            <OverviewCards user={loadState.data.user} traffic={loadState.data.traffic} />
+          </div>
+        )
+      ) : null}
+    </div>
+  );
+}
+
 function StatTabPanel({
   tab,
   loadState,
+  platformState,
+  periodDays,
+  onPeriodChange,
   downloading,
   onDownloadCsv,
   edgeState,
+  umamiState,
 }: {
   tab: StatTabId;
   loadState: LoadState;
+  platformState: PlatformLoadState;
+  periodDays: AdminStatsPeriodDays;
+  onPeriodChange: (days: AdminStatsPeriodDays) => void;
   downloading: boolean;
   onDownloadCsv: () => void;
   edgeState:
     | { status: 'loading' }
     | { status: 'error' }
     | { status: 'ready'; data: AdminHttpErrorsOverview };
+  umamiState: UmamiLoadState;
 }) {
   const trafficCollectionEnabled = isAnalyticsEnabled();
 
@@ -189,6 +281,18 @@ function StatTabPanel({
     );
   }
 
+  if (tab === 'oversikt') {
+    return (
+      <OversiktPanel
+        platformState={platformState}
+        periodDays={periodDays}
+        onPeriodChange={onPeriodChange}
+        loadState={loadState}
+        umamiState={umamiState}
+      />
+    );
+  }
+
   if (loadState.status === 'loading') {
     return (
       <p className="text-sm text-muted-foreground" role="status">
@@ -212,40 +316,25 @@ function StatTabPanel({
   }
 
   switch (tab) {
-    case 'oversikt':
-      if (!data.user || !data.traffic) {
-        return <AnalyticsNotReady />;
-      }
-      return (
-        <OverviewCards
-          user={data.user}
-          traffic={data.traffic}
-          trafficCollectionEnabled={trafficCollectionEnabled}
-        />
-      );
     case 'trafikk':
       if (!data.traffic) {
         return <AnalyticsNotReady />;
       }
       return (
-        <TrafficTable
-          topPaths={data.traffic.topPaths}
-          channels={data.traffic.channels}
-          collectionEnabled={trafficCollectionEnabled}
-        />
+        <div className="space-y-8">
+          <TrafficTable
+            topPaths={data.traffic.topPaths}
+            channels={data.traffic.channels}
+            collectionEnabled={trafficCollectionEnabled}
+          />
+          <BlogPathsInline
+            blogPaths={data.traffic.blogPaths}
+            collectionEnabled={trafficCollectionEnabled}
+          />
+        </div>
       );
     case 'deling':
       return <ShareLinksTable links={data.links} />;
-    case 'blogg':
-      if (!data.traffic) {
-        return <AnalyticsNotReady />;
-      }
-      return (
-        <BlogPathsTable
-          blogPaths={data.traffic.blogPaths}
-          collectionEnabled={trafficCollectionEnabled}
-        />
-      );
     default: {
       const unreachable: never = tab;
       return unreachable;
@@ -265,9 +354,46 @@ export default function AdminStatistikkClient({
 }) {
   const tablistId = useId();
   const [tab, setTab] = useState<StatTabId>('oversikt');
+  const [periodDays, setPeriodDays] = useState<AdminStatsPeriodDays>(30);
   const [loadState, setLoadState] = useState<LoadState>({ status: 'loading' });
+  const [platformState, setPlatformState] = useState<PlatformLoadState>({ status: 'loading' });
   const [edgeState, setEdgeState] = useState<EdgeLoadState>({ status: 'loading' });
+  const [umamiState, setUmamiState] = useState<UmamiLoadState>({ status: 'loading' });
   const [downloading, setDownloading] = useState(false);
+
+  const loadUmami = useCallback(async (days: AdminStatsPeriodDays) => {
+    setUmamiState({ status: 'loading' });
+    try {
+      const res = await fetch(`/api/admin/analytics/umami?days=${days}`, {
+        credentials: 'same-origin',
+      });
+      if (!res.ok) {
+        setUmamiState({ status: 'ready', data: { status: 'error' } });
+        return;
+      }
+      const data = (await res.json()) as UmamiAdminStatsResult;
+      setUmamiState({ status: 'ready', data });
+    } catch {
+      setUmamiState({ status: 'ready', data: { status: 'error' } });
+    }
+  }, []);
+
+  const loadPlatform = useCallback(async (days: AdminStatsPeriodDays) => {
+    setPlatformState({ status: 'loading' });
+    try {
+      const res = await fetch(`/api/admin/analytics/platform?days=${days}`, {
+        credentials: 'same-origin',
+      });
+      if (!res.ok) {
+        setPlatformState({ status: 'error' });
+        return;
+      }
+      const data = (await res.json()) as AdminPlatformMetrics;
+      setPlatformState({ status: 'ready', data });
+    } catch {
+      setPlatformState({ status: 'error' });
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -312,6 +438,11 @@ export default function AdminStatistikkClient({
     };
   }, []);
 
+  useEffect(() => {
+    void loadPlatform(periodDays);
+    void loadUmami(periodDays);
+  }, [loadPlatform, loadUmami, periodDays]);
+
   const downloadCsv = async () => {
     setDownloading(true);
     try {
@@ -337,8 +468,7 @@ export default function AdminStatistikkClient({
           Statistikk
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Besøk, deling, feilkoder og brukertall for admin. Myndighetseksport finnes under fanen
-          Eksport.
+          Plattformtall fra databasen, besøk og deling. Myndighetseksport finnes under fanen Eksport.
         </p>
         {umamiAdminUrl ? (
           <p className="mt-2 text-sm">
@@ -397,9 +527,13 @@ export default function AdminStatistikkClient({
         <StatTabPanel
           tab={tab}
           loadState={loadState}
+          platformState={platformState}
+          periodDays={periodDays}
+          onPeriodChange={setPeriodDays}
           downloading={downloading}
           onDownloadCsv={downloadCsv}
           edgeState={edgeState}
+          umamiState={umamiState}
         />
       </section>
 
