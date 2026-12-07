@@ -13,6 +13,7 @@ const SECURITY_HEADERS = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
 ] as const;
 
+// Umami loads via same-origin /stats/* proxy — no extra script-src or connect-src hosts for analytics.
 const DEFAULT_CSP =
   "default-src 'self'; base-uri 'self'; form-action 'self'; " +
   "frame-ancestors 'self'; object-src 'none'; " +
