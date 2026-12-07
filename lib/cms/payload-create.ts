@@ -35,6 +35,20 @@ export function parsePayloadCreatePostResponse(body: unknown): PayloadCreatePost
   };
 }
 
+/** Map CMS HTTP status to fm-web status for POST /api/ops/blog/drafts (n8n treats 5xx as infra). */
+export function resolvePayloadCreateFailureStatus(cmsStatus: number, hasValidation: boolean): number {
+  if (hasValidation) {
+    return cmsStatus >= 400 && cmsStatus < 500 ? cmsStatus : 422;
+  }
+  if (cmsStatus >= 400 && cmsStatus < 500) {
+    return cmsStatus;
+  }
+  if (cmsStatus >= 500) {
+    return 502;
+  }
+  return 502;
+}
+
 export function formatPayloadValidationMessage(body: unknown): string | null {
   if (!isRecord(body)) return null;
 
@@ -98,16 +112,17 @@ export async function payloadCreatePost(
         status: res.status,
         errors: isRecord(parsed) && Array.isArray(parsed.errors) ? parsed.errors : undefined,
       });
+      const status = resolvePayloadCreateFailureStatus(res.status, Boolean(validation));
       if (validation) {
         return {
           ok: false,
-          status: 502,
+          status,
           error: `CMS avviste utkastet: ${validation}`,
         };
       }
       return {
         ok: false,
-        status: 502,
+        status,
         error: 'CMS avviste utkastet',
       };
     }
