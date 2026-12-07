@@ -9,6 +9,40 @@
 
 CREATE TEMP TABLE IF NOT EXISTS search_chunks_hybrid_explain_zero (embedding vector(1024));
 
+CREATE OR REPLACE FUNCTION pg_temp.assert_open_ann_plan_ok(p_plan jsonb, p_index_name text)
+RETURNS void
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v_node jsonb;
+  v_hnsw_loops int := 0;
+  v_hnsw_found boolean := false;
+BEGIN
+  FOR v_node IN
+    SELECT jsonb_path_query(p_plan, '$.** ? (@."Node Type" == "Seq Scan" && @."Relation Name" == "document_chunks")')
+  LOOP
+    IF coalesce((v_node->>'Actual Loops')::int, 0) > 1 THEN
+      RAISE EXCEPTION 'åpen ANN-plan: seq scan på document_chunks med Actual Loops=%', v_node->>'Actual Loops';
+    END IF;
+  END LOOP;
+
+  FOR v_node IN
+    SELECT jsonb_path_query(
+      p_plan,
+      '$.** ? (@."Index Name" == $name)'::jsonpath,
+      jsonb_build_object('name', to_jsonb(p_index_name))
+    )
+  LOOP
+    v_hnsw_found := true;
+    v_hnsw_loops := greatest(v_hnsw_loops, coalesce((v_node->>'Actual Loops')::int, 0));
+  END LOOP;
+
+  IF NOT v_hnsw_found OR v_hnsw_loops <> 1 THEN
+    RAISE EXCEPTION 'åpen ANN-plan: forventet Actual Loops=1 på %, fant=% loops=%', p_index_name, v_hnsw_found, v_hnsw_loops;
+  END IF;
+END;
+$$;
+
 DO $$
 DECLARE
   v_fn regprocedure;
@@ -121,19 +155,19 @@ BEGIN
   RAISE NOTICE 'search_chunks_hybrid_explain.sql: ok (rows=%)', v_rows;
 END $$;
 
--- Plan: semantisk gren (samme som search_chunks_hybrid) må bruke issue-HNSW, ikke seq scan.
--- SECURITY DEFINER gir Function Scan på hele hybrid-kallet — vi EXPLAIN-er ANN-delspørringene verbatim.
 BEGIN;
 
 DO $hybrid_plan$
 DECLARE
-  v_plan text := '';
-  v_line record;
+  v_plan jsonb;
   v_zero vector(1024);
   v_long_query text :=
     'klima miljø forurensning politikk Norge parlamentet debatt lang tekst som ikke skal trigge content trgm';
   v_index_name text := 'document_chunks_embedding_v2_issue_hnsw_idx';
-  v_case record;
+  v_hnsw_loops int := 0;
+  v_plan_text text := '';
+  v_line record;
+  v_node jsonb;
 BEGIN
   SELECT embedding INTO v_zero FROM search_chunks_hybrid_explain_zero LIMIT 1;
   IF v_zero IS NULL THEN
@@ -145,57 +179,61 @@ BEGIN
   PERFORM set_config('enable_seqscan', 'off', true);
   PERFORM set_config('enable_bitmapscan', 'off', true);
 
-  FOR v_case IN
-    SELECT NULL::text[] AS issue_ids, 'open'::text AS branch
-    UNION ALL
-    SELECT ARRAY['hybrid-explain-issue']::text[] AS issue_ids, 'scoped'::text AS branch
+  EXECUTE $ex$
+    EXPLAIN (ANALYZE, FORMAT JSON)
+    WITH ann AS MATERIALIZED (
+      SELECT
+        dc.id,
+        (dc.embedding_v2 <=> $1::vector) AS dist
+      FROM public.document_chunks dc
+      WHERE dc.hearing_document_id IS NULL
+        AND dc.embedding_v2 IS NOT NULL
+        AND dc.embedding_v2_status = 'ready'
+      ORDER BY dc.embedding_v2 <=> $1::vector
+      LIMIT 64
+    )
+    SELECT
+      dc.id
+    FROM ann
+    INNER JOIN public.document_chunks dc ON dc.id = ann.id
+    INNER JOIN public.stortinget_issues i ON i.id = dc.issue_id
+    ORDER BY ann.dist ASC, dc.chunk_index ASC
+    LIMIT 8
+  $ex$
+  INTO v_plan
+  USING v_zero;
+
+  PERFORM pg_temp.assert_open_ann_plan_ok(v_plan, v_index_name);
+
+  EXECUTE $ex$
+    EXPLAIN (ANALYZE, FORMAT JSON)
+    SELECT dc.id
+    FROM public.document_chunks dc
+    INNER JOIN public.stortinget_issues i ON i.id = dc.issue_id
+    WHERE dc.issue_id = ANY ($2::text[])
+      AND dc.hearing_document_id IS NULL
+      AND dc.embedding_v2 IS NOT NULL
+      AND dc.embedding_v2_status = 'ready'
+    ORDER BY dc.embedding_v2 <=> $1::vector, dc.chunk_index ASC
+    LIMIT 8
+  $ex$
+  INTO v_plan
+  USING v_zero, ARRAY['hybrid-explain-issue']::text[];
+
+  FOR v_node IN
+    SELECT jsonb_path_query(
+      v_plan,
+      '$.** ? (@."Index Name" == $name)'::jsonpath,
+      jsonb_build_object('name', to_jsonb(v_index_name))
+    )
   LOOP
-    v_plan := '';
-    IF v_case.issue_ids IS NULL THEN
-      FOR v_line IN
-        EXECUTE $ex$
-          EXPLAIN (FORMAT TEXT)
-          SELECT dc.id
-          FROM public.document_chunks dc
-          WHERE dc.hearing_document_id IS NULL
-            AND dc.embedding_v2 IS NOT NULL
-            AND dc.embedding_v2_status = 'ready'
-          ORDER BY dc.embedding_v2 <=> $1::vector
-          LIMIT 64
-        $ex$
-        USING v_zero
-      LOOP
-        v_plan := v_plan || v_line."QUERY PLAN" || E'\n';
-      END LOOP;
-    ELSE
-      FOR v_line IN
-        EXECUTE $ex$
-          EXPLAIN (FORMAT TEXT)
-          SELECT dc.id
-          FROM public.document_chunks dc
-          WHERE dc.issue_id = ANY ($2::text[])
-            AND dc.hearing_document_id IS NULL
-            AND dc.embedding_v2 IS NOT NULL
-            AND dc.embedding_v2_status = 'ready'
-          ORDER BY dc.embedding_v2 <=> $1::vector
-          LIMIT 64
-        $ex$
-        USING v_zero, v_case.issue_ids
-      LOOP
-        v_plan := v_plan || v_line."QUERY PLAN" || E'\n';
-      END LOOP;
-    END IF;
-
-    IF v_plan NOT ILIKE ('%' || v_index_name || '%') THEN
-      RAISE EXCEPTION 'forventet % i ANN-plan (%), fikk: %', v_index_name, v_case.branch, left(v_plan, 800);
-    END IF;
-
-    IF v_plan ILIKE '%Seq Scan on%document_chunks%' THEN
-      RAISE EXCEPTION 'forventet ingen seq scan på document_chunks (%), fikk: %', v_case.branch, left(v_plan, 800);
-    END IF;
+    v_hnsw_loops := greatest(v_hnsw_loops, coalesce((v_node->>'Actual Loops')::int, 0));
   END LOOP;
 
-  v_plan := '';
+  IF v_hnsw_loops > 0 THEN
+    RAISE EXCEPTION 'scoped plan skal ikke bruke issue HNSW (loops=%)', v_hnsw_loops;
+  END IF;
+
   FOR v_line IN
     EXECUTE $ex$
       EXPLAIN (FORMAT TEXT)
@@ -215,11 +253,11 @@ BEGIN
     $ex$
     USING v_long_query, v_zero
   LOOP
-    v_plan := v_plan || v_line."QUERY PLAN" || E'\n';
+    v_plan_text := v_plan_text || v_line."QUERY PLAN" || E'\n';
   END LOOP;
 
-  IF v_plan ILIKE '%document_chunks_content_trgm_idx%' THEN
-    RAISE EXCEPTION 'forventet ingen content_trgm_idx med embedding, fikk: %', left(v_plan, 800);
+  IF v_plan_text ILIKE '%document_chunks_content_trgm_idx%' THEN
+    RAISE EXCEPTION 'forventet ingen content_trgm_idx med embedding, fikk: %', left(v_plan_text, 800);
   END IF;
 END $hybrid_plan$;
 
