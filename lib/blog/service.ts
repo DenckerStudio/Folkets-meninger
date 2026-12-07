@@ -29,6 +29,7 @@ import {
   normalizeBlueskyText,
 } from '@/lib/blog/text-limits';
 import { logBloggCmsReadFailure } from '@/lib/blog/cms-read-log';
+import { buildPayloadRelatedIdRows } from '@/lib/cms/payload-related-ids';
 
 const POST_DEPTH = 2;
 const BLOG_READ_CACHE = { allowIsrCache: true, revalidate: 3600 } as const;
@@ -310,8 +311,8 @@ export async function createBlogDraft(input: CreateBlogDraftInput): Promise<Crea
     excerpt,
     bodyMarkdown: input.body_md,
     category: categoryId,
-    relatedSakIds: relatedSakIds.map((id) => ({ id })),
-    relatedHoringIds: relatedHoringIds.map((id) => ({ id })),
+    relatedSakIds: buildPayloadRelatedIdRows(slug, relatedSakIds),
+    relatedHoringIds: buildPayloadRelatedIdRows(slug, relatedHoringIds),
     suggestedTags: suggested.map((value) => ({ value })),
     sourceEvent,
     origin: 'n8n',

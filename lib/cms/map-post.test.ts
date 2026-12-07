@@ -42,6 +42,17 @@ const withSources = mapPayloadPostToPublic({
 assert.equal(withSources.sources.length, 1);
 assert.equal(withSources.sources[0]?.index, 1);
 
+const relatedIds = mapPayloadPostToPublic({
+  id: '8',
+  slug: 'relatert',
+  title: 'T',
+  excerpt: 'E',
+  relatedSakIds: [{ id: '103102' }, { id: 'min-slug::200365' }],
+  relatedHoringIds: [{ id: '10005964' }],
+} as PayloadPost);
+assert.deepEqual(relatedIds.related_sak_ids, ['103102', '200365']);
+assert.deepEqual(relatedIds.related_horing_ids, ['10005964']);
+
 const noBodyMarkdown = mapPayloadPostToPublic({
   id: '7',
   slug: 'uten-body',
