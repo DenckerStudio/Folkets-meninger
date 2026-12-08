@@ -2,6 +2,7 @@ import { formatDate } from '@/lib/format/date';
 import type { AdminAnalyticsOverview } from '@/lib/admin/analytics/overview';
 import type { AdminHttpErrorsOverview } from '@/lib/admin/analytics/http-errors';
 import { AnalyticsCollectionDisabled } from '@/components/admin/analytics/analytics-collection-disabled';
+import { ResponsiveRankedTable } from '@/components/admin/analytics/responsive-ranked-table';
 
 type AppErrorRow = NonNullable<AdminAnalyticsOverview['traffic']>['topAppErrors'][number];
 
@@ -45,7 +46,7 @@ export function ErrorsPanel({
   edgeError,
 }: ErrorsPanelProps) {
   return (
-    <div className="space-y-8">
+    <div className="min-w-0 space-y-8">
       <section className="space-y-3">
         <div>
           <h2 className="text-base font-semibold text-foreground">Fra serveren</h2>
@@ -80,108 +81,101 @@ export function ErrorsPanel({
               {edge.errorRowCountBot.toLocaleString('nb-NO')} (bot)
             </p>
             {edge.statusClasses.length > 0 ? (
-              <div className="overflow-x-auto rounded-xl border border-border">
-                <table className="min-w-full text-sm">
-                  <caption className="sr-only">Statusklasser fra serveren</caption>
-                  <thead>
-                    <tr className="border-b border-border bg-muted/40 text-left">
-                      <th scope="col" className="px-4 py-2.5 font-medium text-muted-foreground">
-                        Statusklasse
-                      </th>
-                      <th
-                        scope="col"
-                        className="px-4 py-2.5 text-right font-medium text-muted-foreground"
-                      >
-                        Antall
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {edge.statusClasses.map((row) => (
-                      <tr key={row.statusClass} className="border-b border-border last:border-0">
-                        <td className="px-4 py-2.5 text-foreground">{row.statusClass}</td>
-                        <td className="px-4 py-2.5 text-right tabular-nums text-foreground">
-                          {row.requestCount.toLocaleString('nb-NO')}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <ResponsiveRankedTable
+                title="Statusklasser fra serveren"
+                nameLabel="Statusklasse"
+                valueLabel="Antall"
+                nameMono={false}
+                rows={edge.statusClasses.map((row) => ({
+                  id: row.statusClass,
+                  name: row.statusClass,
+                  value: row.requestCount,
+                }))}
+              />
             ) : (
               <p className="text-sm text-muted-foreground" role="status">
                 Ingen rader fra serveren ennå.
               </p>
             )}
             {edge.fiveXxByDay.length > 0 ? (
-              <div className="overflow-x-auto rounded-xl border border-border">
-                <table className="min-w-full text-sm">
-                  <caption className="sr-only">5xx per dag fra serveren</caption>
-                  <thead>
-                    <tr className="border-b border-border bg-muted/40 text-left">
-                      <th scope="col" className="px-4 py-2.5 font-medium text-muted-foreground">
-                        Dato
-                      </th>
-                      <th
-                        scope="col"
-                        className="px-4 py-2.5 text-right font-medium text-muted-foreground"
-                      >
-                        5xx
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {edge.fiveXxByDay.map((row) => (
-                      <tr key={row.bucketDate} className="border-b border-border last:border-0">
-                        <td className="px-4 py-2.5 text-foreground">
-                          {formatBucketDateNb(row.bucketDate)}
-                        </td>
-                        <td className="px-4 py-2.5 text-right tabular-nums text-foreground">
-                          {row.requestCount.toLocaleString('nb-NO')}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <ResponsiveRankedTable
+                title="5xx per dag fra serveren"
+                nameLabel="Dato"
+                valueLabel="5xx"
+                nameMono={false}
+                rows={edge.fiveXxByDay.map((row) => ({
+                  id: row.bucketDate,
+                  name: formatBucketDateNb(row.bucketDate),
+                  value: row.requestCount,
+                }))}
+              />
             ) : null}
             {edge.top404.length > 0 ? (
-              <div className="overflow-x-auto rounded-xl border border-border">
-                <table className="min-w-full text-sm">
-                  <caption className="sr-only">Topp 404 fra serveren</caption>
-                  <thead>
-                    <tr className="border-b border-border bg-muted/40 text-left">
-                      <th scope="col" className="px-4 py-2.5 font-medium text-muted-foreground">
-                        Sti
-                      </th>
-                      <th scope="col" className="px-4 py-2.5 font-medium text-muted-foreground">
-                        Vert
-                      </th>
-                      <th
-                        scope="col"
-                        className="px-4 py-2.5 text-right font-medium text-muted-foreground"
-                      >
-                        404
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {edge.top404.map((row) => (
-                      <tr
-                        key={`${row.host}:${row.pathTemplate}`}
-                        className="border-b border-border last:border-0"
-                      >
-                        <td className="px-4 py-2.5 font-mono text-xs text-foreground sm:text-sm">
+              <div>
+                <h3 className="mb-3 text-sm font-semibold text-foreground">Topp 404 fra serveren</h3>
+                <ul className="divide-y divide-border rounded-xl border border-border sm:hidden">
+                  {edge.top404.map((row) => (
+                    <li
+                      key={`${row.host}:${row.pathTemplate}`}
+                      className="space-y-1 px-3 py-3"
+                    >
+                      <div className="flex min-h-11 items-center justify-between gap-3">
+                        <p
+                          className="min-w-0 flex-1 truncate font-mono text-xs text-foreground"
+                          title={row.pathTemplate}
+                        >
                           {row.pathTemplate}
-                        </td>
-                        <td className="px-4 py-2.5 text-muted-foreground">{row.host || '—'}</td>
-                        <td className="px-4 py-2.5 text-right tabular-nums text-foreground">
+                        </p>
+                        <p className="shrink-0 text-sm font-medium tabular-nums text-foreground">
                           {row.requestCount.toLocaleString('nb-NO')}
-                        </td>
+                        </p>
+                      </div>
+                      <p className="truncate text-xs text-muted-foreground" title={row.host || '—'}>
+                        {row.host || '—'}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+                <div className="hidden overflow-x-auto rounded-xl border border-border sm:block">
+                  <table className="min-w-full text-sm">
+                    <caption className="sr-only">Topp 404 fra serveren</caption>
+                    <thead>
+                      <tr className="border-b border-border bg-muted/40 text-left">
+                        <th scope="col" className="px-4 py-2.5 font-medium text-muted-foreground">
+                          Sti
+                        </th>
+                        <th scope="col" className="px-4 py-2.5 font-medium text-muted-foreground">
+                          Vert
+                        </th>
+                        <th
+                          scope="col"
+                          className="px-4 py-2.5 text-right font-medium text-muted-foreground"
+                        >
+                          404
+                        </th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {edge.top404.map((row) => (
+                        <tr
+                          key={`${row.host}:${row.pathTemplate}`}
+                          className="border-b border-border last:border-0"
+                        >
+                          <td
+                            className="max-w-[20rem] truncate px-4 py-2.5 font-mono text-xs text-foreground sm:text-sm"
+                            title={row.pathTemplate}
+                          >
+                            {row.pathTemplate}
+                          </td>
+                          <td className="px-4 py-2.5 text-muted-foreground">{row.host || '—'}</td>
+                          <td className="px-4 py-2.5 text-right tabular-nums text-foreground">
+                            {row.requestCount.toLocaleString('nb-NO')}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             ) : null}
           </div>
@@ -221,42 +215,66 @@ export function ErrorsPanel({
           </p>
         ) : null}
         {collectionEnabled && appReady && appErrors.length > 0 ? (
-          <div className="overflow-x-auto rounded-xl border border-border">
-            <table className="min-w-full text-sm">
-              <caption className="sr-only">Topp app-feil siste 30 dager</caption>
-              <thead>
-                <tr className="border-b border-border bg-muted/40 text-left">
-                  <th scope="col" className="px-4 py-2.5 font-medium text-muted-foreground">
-                    Sti
-                  </th>
-                  <th scope="col" className="px-4 py-2.5 font-medium text-muted-foreground">
-                    Status
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-4 py-2.5 text-right font-medium text-muted-foreground"
-                  >
-                    Antall
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {appErrors.map((row) => (
-                  <tr
-                    key={`${row.path}:${row.status}`}
-                    className="border-b border-border last:border-0"
-                  >
-                    <td className="px-4 py-2.5 font-mono text-xs text-foreground sm:text-sm">
+          <div>
+            <h3 className="mb-3 text-sm font-semibold text-foreground">Topp app-feil siste 30 dager</h3>
+            <ul className="divide-y divide-border rounded-xl border border-border sm:hidden">
+              {appErrors.map((row) => (
+                <li key={`${row.path}:${row.status}`} className="space-y-1 px-3 py-3">
+                  <div className="flex min-h-11 items-center justify-between gap-3">
+                    <p
+                      className="min-w-0 flex-1 truncate font-mono text-xs text-foreground"
+                      title={row.path}
+                    >
                       {row.path}
-                    </td>
-                    <td className="px-4 py-2.5 tabular-nums text-foreground">{row.status}</td>
-                    <td className="px-4 py-2.5 text-right tabular-nums text-foreground">
+                    </p>
+                    <p className="shrink-0 text-sm font-medium tabular-nums text-foreground">
                       {row.count.toLocaleString('nb-NO')}
-                    </td>
+                    </p>
+                  </div>
+                  <p className="text-xs text-muted-foreground">Status {row.status}</p>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto rounded-xl border border-border sm:block">
+              <table className="min-w-full text-sm">
+                <caption className="sr-only">Topp app-feil siste 30 dager</caption>
+                <thead>
+                  <tr className="border-b border-border bg-muted/40 text-left">
+                    <th scope="col" className="px-4 py-2.5 font-medium text-muted-foreground">
+                      Sti
+                    </th>
+                    <th scope="col" className="px-4 py-2.5 font-medium text-muted-foreground">
+                      Status
+                    </th>
+                    <th
+                      scope="col"
+                      className="px-4 py-2.5 text-right font-medium text-muted-foreground"
+                    >
+                      Antall
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {appErrors.map((row) => (
+                    <tr
+                      key={`${row.path}:${row.status}`}
+                      className="border-b border-border last:border-0"
+                    >
+                      <td
+                        className="max-w-[20rem] truncate px-4 py-2.5 font-mono text-xs text-foreground sm:text-sm"
+                        title={row.path}
+                      >
+                        {row.path}
+                      </td>
+                      <td className="px-4 py-2.5 tabular-nums text-foreground">{row.status}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums text-foreground">
+                        {row.count.toLocaleString('nb-NO')}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         ) : null}
       </section>

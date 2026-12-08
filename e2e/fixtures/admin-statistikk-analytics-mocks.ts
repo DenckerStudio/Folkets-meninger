@@ -1,0 +1,111 @@
+const longPath =
+  '/dashboard/sak/very-long-path-segment-that-should-truncate-with-ellipsis-on-mobile-viewports';
+
+export const mockAdminOverview = {
+  ready: true,
+  user: {
+    totalRegistered: 12840,
+    newLast7Days: 42,
+    signedInLast30Days: 890,
+    inactiveApprox: 3200,
+    inactiveDaysThreshold: 90,
+    stemmePlus: 115,
+  },
+  links: [
+    {
+      id: 'link-1',
+      code: 'FM-DEL-XY12',
+      targetKind: 'poll',
+      targetId: 'poll-abc-123456789012345',
+      label: null,
+      createdAt: '2026-12-01T10:00:00Z',
+      creatorEmail: 'redaktor@folkets-meninger.no',
+      clicks: 256,
+    },
+  ],
+  traffic: {
+    pageViews: 45200,
+    uniqueVisitors: 9800,
+    pollLandings: 1200,
+    shareClicks: 430,
+    topPaths: [
+      { path: longPath, views: 9001 },
+      { path: '/dashboard/folkets-meninger', views: 4400 },
+    ],
+    channels: [
+      { bucket: 'direct', views: 5000 },
+      { bucket: 'search', views: 2100 },
+    ],
+    blogPaths: [{ path: '/blogg/lang-artikkel-med-veldig-lang-slug-for-mobil', views: 88 }],
+    topAppErrors: [{ path: '/api/missing', status: 404, count: 12 }],
+  },
+};
+
+export const mockAdminPlatform = {
+  ready: true,
+  periodDays: 30,
+  generatedAt: '2026-12-07T12:00:00.000Z',
+  metrics: {
+    users: {
+      available: true,
+      total: 12840,
+      periodCount: 120,
+      inPeriod: { current: 120, previous: 95, delta: 25, percentChange: 26.3 },
+    },
+    votes: {
+      available: true,
+      total: 55000,
+      periodCount: 1800,
+      inPeriod: { current: 1800, previous: 1600, delta: 200, percentChange: 12.5 },
+    },
+    stances: {
+      available: true,
+      total: 8200,
+      periodCount: 240,
+      inPeriod: { current: 240, previous: 200, delta: 40, percentChange: 20 },
+    },
+    issues: {
+      available: true,
+      total: 2400,
+      periodCount: 18,
+      inPeriod: { current: 18, previous: 22, delta: -4, percentChange: -18.2 },
+    },
+  },
+  series: Array.from({ length: 30 }, (_, index) => ({
+    key: `2026-11-${String(index + 1).padStart(2, '0')}`,
+    label: `${index + 1}. nov.`,
+    users: null,
+    votes: (index % 5) + 3,
+    stances: (index % 4) + 2,
+    issues: index % 3,
+  })),
+};
+
+export const mockAdminHttpErrors = {
+  ready: true,
+  days: 30,
+  source: 'traefik',
+  errorRowCountHuman: 40,
+  errorRowCountBot: 12,
+  top404: [{ pathTemplate: longPath, host: 'www.folkets-meninger.no', requestCount: 9 }],
+  statusClasses: [{ statusClass: '4xx', requestCount: 40 }],
+  fiveXxByDay: [{ bucketDate: '2026-12-06', requestCount: 2 }],
+};
+
+export const mockAdminUmami = {
+  status: 'ready' as const,
+  periodDays: 30 as const,
+  data: {
+    visits: 12000,
+    pageViews: 34000,
+    uniqueVisitors: 8500,
+    topPages: [
+      { path: longPath, views: 2200 },
+      { path: '/', views: 1800 },
+    ],
+    topSources: [
+      { source: 'https://www.google.com/search?q=folkets+meninger+very+long+query', views: 500 },
+      { source: 'direct', views: 900 },
+    ],
+  },
+};

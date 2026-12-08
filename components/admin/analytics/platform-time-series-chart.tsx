@@ -14,6 +14,11 @@ import {
 import type { AdminPlatformMetrics, PlatformMetricKey } from '@/lib/admin/analytics/platform-metrics';
 import type { AdminStatsPeriodDays } from '@/lib/admin/analytics/period-trend';
 import { resolveSeriesGranularity } from '@/lib/admin/analytics/period-trend';
+import {
+  chartXAxisTickInterval,
+  compactChartAxisLabel,
+} from '@/lib/admin/statistikk/chart-axis-label';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 
@@ -30,12 +35,14 @@ type PlatformTimeSeriesChartProps = {
 };
 
 export function PlatformTimeSeriesChart({ series, periodDays }: PlatformTimeSeriesChartProps) {
+  const isMobile = useIsMobile();
   const usersSeriesAvailable = series.some((point) => point.users !== null);
   const [active, setActive] = useState<PlatformMetricKey[]>(
     usersSeriesAvailable ? ['users', 'votes'] : ['votes', 'stances'],
   );
   const granularity = resolveSeriesGranularity(periodDays);
   const granularityLabel = granularity === 'day' ? 'per dag' : 'per uke';
+  const xInterval = chartXAxisTickInterval(series.length, isMobile);
 
   const visibleOptions = useMemo(
     () =>
@@ -74,8 +81,12 @@ export function PlatformTimeSeriesChart({ series, periodDays }: PlatformTimeSeri
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Velg serier i diagrammet">
+    <div className="min-w-0 space-y-3">
+      <div
+        className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden"
+        role="group"
+        aria-label="Velg serier i diagrammet"
+      >
         {visibleOptions.map((option) => {
           const selected = active.includes(option.key);
           return (
@@ -93,7 +104,7 @@ export function PlatformTimeSeriesChart({ series, periodDays }: PlatformTimeSeri
                 });
               }}
               className={cn(
-                'inline-flex min-h-11 items-center rounded-lg border px-3 text-sm font-medium transition-colors',
+                'inline-flex min-h-11 shrink-0 items-center rounded-lg border px-3 text-sm font-medium transition-colors',
                 VURDER_FOCUS_RING,
                 selected
                   ? 'border-brand/40 bg-brand/10 text-foreground'
@@ -105,20 +116,31 @@ export function PlatformTimeSeriesChart({ series, periodDays }: PlatformTimeSeri
           );
         })}
       </div>
-      <div className="h-64 w-full min-w-0 rounded-xl border border-border bg-card p-2 sm:h-72 sm:p-4">
+      <div className="h-64 w-full min-w-0 max-w-full overflow-hidden rounded-xl border border-border bg-card p-2 sm:h-72 sm:p-4">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <LineChart
+            data={chartData}
+            margin={{ top: 8, right: isMobile ? 4 : 8, left: 0, bottom: isMobile ? 4 : 0 }}
+          >
             <CartesianGrid strokeDasharray="3 3" className="stroke-border/60" />
-            <XAxis dataKey="name" tick={{ fontSize: 11 }} interval="preserveStartEnd" />
-            <YAxis allowDecimals={false} tick={{ fontSize: 11 }} width={36} />
+            <XAxis
+              dataKey="name"
+              tick={{ fontSize: isMobile ? 10 : 11 }}
+              interval={xInterval}
+              tickFormatter={(value: string) =>
+                isMobile ? compactChartAxisLabel(String(value)) : String(value)
+              }
+            />
+            <YAxis allowDecimals={false} tick={{ fontSize: isMobile ? 10 : 11 }} width={isMobile ? 28 : 36} />
             <Tooltip
+              labelFormatter={(value) => String(value)}
               contentStyle={{
                 background: 'hsl(var(--card))',
                 border: '1px solid hsl(var(--border))',
                 borderRadius: '0.75rem',
               }}
             />
-            <Legend />
+            {!isMobile ? <Legend /> : null}
             {visibleOptions.filter((o) => active.includes(o.key)).map((option) => (
               <Line
                 key={option.key}
