@@ -135,7 +135,12 @@ BEGIN
 
   SELECT publication_status INTO v_pub FROM public.app_changelog_entries WHERE id = v_id;
   IF v_pub <> 'draft' THEN
-    RAISE EXCEPTION 'admin avpublisering skulle stå som draft';
+    RAISE EXCEPTION 'admin avpublisering skulle stå som draft, fikk %', v_pub;
+  END IF;
+
+  SELECT publication_status INTO v_pub FROM public.app_changelog_entries WHERE idempotency_key = 'pr:99001';
+  IF v_pub <> 'draft' THEN
+    RAISE EXCEPTION 'ingest med p_publish=true skal aldri publisere (forventet draft, fikk %)', v_pub;
   END IF;
 
   v_result := public.ingest_pr_app_future(

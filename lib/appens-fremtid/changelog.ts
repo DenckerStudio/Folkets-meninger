@@ -8,7 +8,11 @@ export function isChangelogPublished(entry: ChangelogEntry): boolean {
   return new Date(at).getTime() <= Date.now();
 }
 
-export function changelogPublishLabel(entry: ChangelogEntry): 'Publisert' | 'Utkast' {
+export function changelogPublishLabel(entry: ChangelogEntry): string {
+  if (entry.publicationStatus === 'postponed') return 'Utsatt';
+  if (entry.publicationStatus === 'merged' || entry.publicationStatus === 'discarded') {
+    return entry.publicationStatus === 'merged' ? 'Slått sammen' : 'Forkastet';
+  }
   return isChangelogPublished(entry) ? 'Publisert' : 'Utkast';
 }
 

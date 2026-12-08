@@ -48,7 +48,13 @@ export type SuggestionRecord = {
   myVote: SuggestionVote | null;
 };
 
-export const CHANGELOG_PUBLICATION_STATUSES = ['draft', 'published'] as const;
+export const CHANGELOG_PUBLICATION_STATUSES = [
+  'draft',
+  'published',
+  'postponed',
+  'discarded',
+  'merged',
+] as const;
 export type ChangelogPublicationStatus = (typeof CHANGELOG_PUBLICATION_STATUSES)[number];
 
 export type ChangelogEntry = {
@@ -59,6 +65,9 @@ export type ChangelogEntry = {
   publishedAt: string | null;
   publicationStatus: ChangelogPublicationStatus;
   sourcePr: number | null;
+  sourcePrNumbers: number[] | null;
+  sourcePrMergedAt: string | null;
+  postponedUntil: string | null;
   ingestSource: 'pr_field' | 'ai' | null;
   reviewNote: string | null;
   prUrl: string | null;
