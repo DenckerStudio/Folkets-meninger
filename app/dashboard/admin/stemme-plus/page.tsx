@@ -1,11 +1,9 @@
-import { StemmePlusAdmin } from '@/components/admin/stemme-plus-admin';
-import { requireAdminPage } from '@/lib/admin/gate';
-import { routes } from '@/lib/routes';
-import { isStripeCheckoutConfigured } from '@/lib/stripe/config';
+import { legacyAdminPageRedirect } from '@/lib/admin/legacy-admin-page';
 
-export const dynamic = 'force-dynamic';
-
-export default async function AdminStemmePlusPage() {
-  await requireAdminPage(routes.adminStemmePlus);
-  return <StemmePlusAdmin checkoutConfigured={isStripeCheckoutConfigured()} />;
+export default async function LegacyAdminStemmePlusPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  await legacyAdminPageRedirect('/dashboard/admin/stemme-plus', await searchParams);
 }

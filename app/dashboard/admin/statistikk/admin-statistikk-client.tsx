@@ -348,8 +348,10 @@ type EdgeLoadState =
 
 export default function AdminStatistikkClient({
   umamiAdminUrl = null,
+  embedded = false,
 }: {
   umamiAdminUrl?: string | null;
+  embedded?: boolean;
 }) {
   const tablistId = useId();
   const [tab, setTab] = useState<StatTabId>('oversikt');
@@ -481,32 +483,55 @@ export default function AdminStatistikkClient({
 
   return (
     <div className="min-w-0 max-w-full space-y-6 overflow-x-clip">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
-          <BarChart3 className="w-6 h-6 text-brand" aria-hidden />
-          Statistikk
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1">
+      {embedded ? (
+        <p className="text-sm text-muted-foreground">
           Plattformtall fra databasen, besøk og deling. Myndighetseksport finnes under fanen Eksport.
+          {umamiAdminUrl ? (
+            <>
+              {' '}
+              <a
+                href={umamiAdminUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(
+                  'font-medium text-brand underline-offset-4 hover:underline',
+                  VURDER_FOCUS_RING,
+                )}
+              >
+                Åpne trafikk i Umami
+                <span className="sr-only"> (åpnes i ny fane)</span>
+              </a>
+            </>
+          ) : null}
         </p>
-        {umamiAdminUrl ? (
-          <p className="mt-2 text-sm">
-            <a
-              href={umamiAdminUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(
-                'font-medium text-brand underline-offset-4 hover:underline',
-                VURDER_FOCUS_RING,
-              )}
-            >
-              Åpne detaljert trafikk i Umami
-              <span aria-hidden="true"> ↗</span>
-              <span className="sr-only"> (åpnes i ny fane)</span>
-            </a>
+      ) : (
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
+            <BarChart3 className="h-6 w-6 text-brand" aria-hidden />
+            Statistikk
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Plattformtall fra databasen, besøk og deling. Myndighetseksport finnes under fanen Eksport.
           </p>
-        ) : null}
-      </div>
+          {umamiAdminUrl ? (
+            <p className="mt-2 text-sm">
+              <a
+                href={umamiAdminUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(
+                  'font-medium text-brand underline-offset-4 hover:underline',
+                  VURDER_FOCUS_RING,
+                )}
+              >
+                Åpne detaljert trafikk i Umami
+                <span aria-hidden="true"> ↗</span>
+                <span className="sr-only"> (åpnes i ny fane)</span>
+              </a>
+            </p>
+          ) : null}
+        </div>
+      )}
 
       <div
         className="-mx-1 flex gap-1 overflow-x-auto rounded-xl bg-muted/50 p-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden"
@@ -557,7 +582,7 @@ export default function AdminStatistikkClient({
         />
       </section>
 
-      <AdminBackLink />
+      {embedded ? null : <AdminBackLink />}
     </div>
   );
 }

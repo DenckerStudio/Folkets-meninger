@@ -1,0 +1,196 @@
+import { routes } from '@/lib/routes';
+
+/** Payload category for «Om Folkets Meninger» (seeded in cms). */
+export const ABOUT_BLOG_INBOX_CATEGORY_SLUG = 'om-folkets-meninger';
+
+/** Kanoniske admin-hub-ruter etter moderniseringen. */
+export const adminHubRoutes = {
+  oversikt: routes.admin,
+  godkjenning: `${routes.admin}/godkjenning`,
+  innhold: {
+    sak: `${routes.admin}/innhold/sak-avstemninger`,
+    blogg: `${routes.admin}/innhold/blogg`,
+    innspill: `${routes.admin}/innhold/innspill`,
+  },
+  brukere: {
+    liste: `${routes.admin}/brukere`,
+    stemmePlus: `${routes.admin}/brukere/stemme-plus`,
+  },
+  data: {
+    research: `${routes.admin}/data/research`,
+    researchCluster: (id: string) =>
+      `${routes.admin}/data/research/${encodeURIComponent(id)}`,
+    researchTopic: (id: string) =>
+      `${routes.admin}/data/research/topics/${encodeURIComponent(id)}`,
+    kilder: `${routes.admin}/data/kilder`,
+    embeddings: `${routes.admin}/data/embeddings`,
+    appensFremtid: `${routes.admin}/data/appens-fremtid`,
+  },
+} as const;
+
+export type GodkjenningInboxType =
+  | 'alle'
+  | 'systemutkast'
+  | 'blogginnlegg'
+  | 'om-folkets-meninger'
+  | 'sammendrag'
+  | 'sak-utkast'
+  | 'oversettelser'
+  | 'innspill-forslag';
+
+export const GODKJENNING_TYPE_LABELS: Record<Exclude<GodkjenningInboxType, 'alle'>, string> = {
+  systemutkast: 'Systemutkast',
+  blogginnlegg: 'Blogginnlegg',
+  'om-folkets-meninger': 'Om Folkets Meninger',
+  sammendrag: 'Sammendrag',
+  'sak-utkast': 'Sak-utkast',
+  oversettelser: 'Oversettelser',
+  'innspill-forslag': 'Innspill-forslag',
+};
+
+export function parseGodkjenningType(value: string | null | undefined): GodkjenningInboxType {
+  switch (value) {
+    case 'systemutkast':
+    case 'blogginnlegg':
+    case 'om-folkets-meninger':
+    case 'sammendrag':
+    case 'sak-utkast':
+    case 'oversettelser':
+    case 'innspill-forslag':
+    case 'alle':
+      return value;
+    default:
+      return 'alle';
+  }
+}
+
+export function godkjenningHref(type?: GodkjenningInboxType, extra?: Record<string, string>): string {
+  const params = new URLSearchParams();
+  if (type && type !== 'alle') params.set('type', type);
+  if (extra) {
+    for (const [key, value] of Object.entries(extra)) {
+      const trimmed = value.trim();
+      if (trimmed) params.set(key, trimmed);
+    }
+  }
+  const qs = params.toString();
+  return qs ? `${adminHubRoutes.godkjenning}?${qs}` : adminHubRoutes.godkjenning;
+}
+
+function vurderFaneToGodkjenningType(fane: string | null): Exclude<GodkjenningInboxType, 'alle'> {
+  switch (fane) {
+    case 'blogg':
+      return 'blogginnlegg';
+    case 'sammendrag':
+      return 'sammendrag';
+    case 'sak-utkast':
+      return 'sak-utkast';
+    case 'oversettelser':
+      return 'oversettelser';
+    case 'reels':
+    default:
+      return 'systemutkast';
+  }
+}
+
+export function mapVurderQueryToGodkjenning(search: string): string {
+  const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+  const mapped = new URLSearchParams();
+  mapped.set('type', vurderFaneToGodkjenningType(params.get('fane')));
+  const pollId = params.get('pollId')?.trim();
+  if (pollId) mapped.set('pollId', pollId);
+  const id = params.get('id')?.trim();
+  if (id) mapped.set('id', id);
+  return `${adminHubRoutes.godkjenning}?${mapped.toString()}`;
+}
+
+export type AdminLegacyRedirect = {
+  /** Path without query (must start with /dashboard/admin). */
+  sourcePath: string;
+  /** Fixed destination path (query handled separately when preserveQuery is true). */
+  destinationPath: string;
+  preserveQuery?: boolean;
+  /** Remap query string (e.g. vurder ?fane=). */
+  remapSearch?: (search: string) => string;
+};
+
+/** Legacy path → ny rute (uten query). Brukes i next.config og enhetstester. */
+export const ADMIN_LEGACY_PATH_REDIRECTS: readonly AdminLegacyRedirect[] = [
+  { sourcePath: '/dashboard/admin/statistikk', destinationPath: adminHubRoutes.oversikt },
+  {
+    sourcePath: '/dashboard/admin/vurder',
+    destinationPath: adminHubRoutes.godkjenning,
+    preserveQuery: true,
+    remapSearch: mapVurderQueryToGodkjenning,
+  },
+  {
+    sourcePath: '/dashboard/admin/reels',
+    destinationPath: adminHubRoutes.godkjenning,
+    preserveQuery: true,
+    remapSearch: () => godkjenningHref('systemutkast'),
+  },
+  { sourcePath: '/dashboard/admin/sak', destinationPath: adminHubRoutes.innhold.sak },
+  {
+    sourcePath: '/dashboard/admin/blogg',
+    destinationPath: adminHubRoutes.innhold.blogg,
+  },
+  { sourcePath: '/dashboard/admin/innspill', destinationPath: adminHubRoutes.innhold.innspill },
+  {
+    sourcePath: '/dashboard/admin/stemme-plus',
+    destinationPath: adminHubRoutes.brukere.stemmePlus,
+  },
+  { sourcePath: '/dashboard/admin/research', destinationPath: adminHubRoutes.data.research },
+  {
+    sourcePath: '/dashboard/admin/kilder',
+    destinationPath: adminHubRoutes.data.kilder,
+  },
+  {
+    sourcePath: '/dashboard/admin/embeddings',
+    destinationPath: adminHubRoutes.data.embeddings,
+  },
+  {
+    sourcePath: '/dashboard/admin/forslag',
+    destinationPath: adminHubRoutes.data.appensFremtid,
+  },
+  {
+    sourcePath: '/dashboard/admin/oppgaver',
+    destinationPath: adminHubRoutes.oversikt,
+  },
+] as const;
+
+export function resolveAdminLegacyRedirect(
+  pathname: string,
+  search: string,
+): string | null {
+  const normalized = pathname.replace(/\/+$/, '') || '/';
+
+  const exact = ADMIN_LEGACY_PATH_REDIRECTS.find((row) => row.sourcePath === normalized);
+  const match =
+    exact ??
+    ADMIN_LEGACY_PATH_REDIRECTS.find((row) => {
+      if (row.sourcePath === '/dashboard/admin') return false;
+      return normalized.startsWith(`${row.sourcePath}/`);
+    });
+
+  if (!match) return null;
+
+  if (match.remapSearch && search) {
+    return match.remapSearch(search);
+  }
+
+  let dest = match.destinationPath;
+  if (normalized !== match.sourcePath && normalized.startsWith(`${match.sourcePath}/`)) {
+    const suffix = normalized.slice(match.sourcePath.length);
+    dest = `${match.destinationPath.replace(/\/+$/, '')}${suffix}`;
+  }
+
+  if (match.preserveQuery && search && !match.remapSearch) {
+    return `${dest}${search.startsWith('?') ? search : `?${search}`}`;
+  }
+
+  return dest;
+}
+
+export function aboutBlogCategoryMatches(categorySlug: string | null | undefined): boolean {
+  return categorySlug?.trim() === ABOUT_BLOG_INBOX_CATEGORY_SLUG;
+}

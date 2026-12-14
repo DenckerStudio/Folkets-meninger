@@ -4,6 +4,7 @@ import {
   buildOppfangetListQueryString,
   parseOppfangetFilters,
 } from '@/lib/admin/oppfanget/query';
+import { routes } from '@/lib/routes';
 
 assert.equal(buildOppfangetListQueryString({}, null), '');
 assert.equal(buildOppfangetListQueryString({ q: 'test' }, null), 'q=test');
@@ -11,13 +12,13 @@ assert.equal(buildOppfangetListQueryString({}, 'mock'), 'preview=mock');
 
 assert.equal(
   buildOppfangetAdminPath({ q: 'zzz' }, 'mock'),
-  '/dashboard/admin/research?q=zzz&preview=mock',
+  `${routes.adminResearch}?q=zzz&preview=mock`,
 );
 assert.equal(
   buildOppfangetAdminPath({}, 'mock'),
-  '/dashboard/admin/research?preview=mock',
+  `${routes.adminResearch}?preview=mock`,
 );
-assert.equal(buildOppfangetAdminPath({}, null), '/dashboard/admin/research');
+assert.equal(buildOppfangetAdminPath({}, null), routes.adminResearch);
 
 assert.deepEqual(
   parseOppfangetFilters({

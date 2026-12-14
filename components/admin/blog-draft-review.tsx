@@ -52,7 +52,12 @@ function DraftListSkeleton() {
   );
 }
 
-export function BlogDraftReview() {
+type BlogDraftReviewProps = {
+  /** Ekskluder utkast i denne Payload-kategorien (f.eks. om-folkets-meninger). */
+  excludeCategorySlug?: string | null;
+};
+
+export function BlogDraftReview({ excludeCategorySlug }: BlogDraftReviewProps = {}) {
   const [queue, setQueue] = useState<DraftReviewQueue>('pending');
   const [drafts, setDrafts] = useState<BlogDraftReviewItem[]>([]);
   const [cmsConfigured, setCmsConfigured] = useState(true);
@@ -81,7 +86,12 @@ export function BlogDraftReview() {
           setError(typeof json.error === 'string' ? json.error : 'Kunne ikke laste utkast.');
           return;
         }
-        setDrafts(json.drafts ?? []);
+        const rows = json.drafts ?? [];
+        setDrafts(
+          excludeCategorySlug
+            ? rows.filter((row) => row.categorySlug !== excludeCategorySlug)
+            : rows,
+        );
         setCmsConfigured(json.cmsConfigured !== false);
         setEditEnabled((prev) => nextEditEnabledState(prev, json.editEnabled));
       } catch {

@@ -1,10 +1,9 @@
-import { requireAdminPage } from '@/lib/admin/gate';
-import { routes } from '@/lib/routes';
-import AdminInnspillClient from './admin-innspill-client';
+import { legacyAdminPageRedirect } from '@/lib/admin/legacy-admin-page';
 
-export const dynamic = 'force-dynamic';
-
-export default async function AdminInnspillPage() {
-  await requireAdminPage(routes.adminInnspill);
-  return <AdminInnspillClient />;
+export default async function LegacyAdminInnspillPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  await legacyAdminPageRedirect('/dashboard/admin/innspill', await searchParams);
 }

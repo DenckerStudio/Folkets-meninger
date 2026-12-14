@@ -1,13 +1,9 @@
-import { Suspense } from 'react';
-import { requireAdminPage } from '@/lib/admin/gate';
-import { routes } from '@/lib/routes';
-import AdminVurderClient, { VurderPageSkeleton } from './admin-vurder-client';
+import { legacyAdminPageRedirect } from '@/lib/admin/legacy-admin-page';
 
-export default async function AdminVurderPage() {
-  await requireAdminPage(routes.adminVurder);
-  return (
-    <Suspense fallback={<VurderPageSkeleton />}>
-      <AdminVurderClient />
-    </Suspense>
-  );
+export default async function LegacyAdminVurderPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  await legacyAdminPageRedirect('/dashboard/admin/vurder', await searchParams);
 }

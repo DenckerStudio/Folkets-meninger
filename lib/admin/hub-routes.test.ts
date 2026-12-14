@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import {
+  ADMIN_LEGACY_PATH_REDIRECTS,
+  adminHubRoutes,
+  mapVurderQueryToGodkjenning,
+  resolveAdminLegacyRedirect,
+} from '@/lib/admin/hub-routes';
+import { routes } from '@/lib/routes';
+
+for (const row of ADMIN_LEGACY_PATH_REDIRECTS) {
+  const search = row.sourcePath === '/dashboard/admin/vurder' ? '?fane=blogg&pollId=x' : '';
+  const dest = resolveAdminLegacyRedirect(row.sourcePath, search);
+  assert.ok(dest, `expected redirect for ${row.sourcePath}`);
+  assert.notEqual(dest, row.sourcePath);
+}
+
+assert.equal(resolveAdminLegacyRedirect('/dashboard/admin/statistikk', ''), routes.admin);
+assert.equal(
+  resolveAdminLegacyRedirect('/dashboard/admin/sak', ''),
+  adminHubRoutes.innhold.sak,
+);
+assert.equal(
+  resolveAdminLegacyRedirect('/dashboard/admin/sak/abc-123', ''),
+  `${adminHubRoutes.innhold.sak}/abc-123`,
+);
+assert.equal(
+  resolveAdminLegacyRedirect('/dashboard/admin/research/cluster-1', ''),
+  `${adminHubRoutes.data.research}/cluster-1`,
+);
+assert.equal(
+  mapVurderQueryToGodkjenning('?fane=sammendrag'),
+  `${adminHubRoutes.godkjenning}?type=sammendrag`,
+);
+assert.match(
+  mapVurderQueryToGodkjenning('?fane=reels&pollId=p1'),
+  /type=systemutkast/,
+);
+assert.match(mapVurderQueryToGodkjenning('?fane=reels&pollId=p1'), /pollId=p1/);
+
+console.log('lib/admin/hub-routes.test.ts: ok');

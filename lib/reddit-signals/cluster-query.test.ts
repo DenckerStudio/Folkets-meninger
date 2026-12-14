@@ -5,6 +5,7 @@ import {
   parseRedditClusterFilters,
 } from '@/lib/reddit-signals/cluster-query';
 import { isRedditTemaerView } from '@/lib/reddit-signals/research-view';
+import { routes } from '@/lib/routes';
 
 const filters = parseRedditClusterFilters({
   view: 'temaer',
@@ -26,7 +27,7 @@ assert.match(qs, /sort=growth24h/);
 
 assert.equal(
   buildRedditTemaerAdminPath(filters),
-  `/dashboard/admin/research?${buildRedditTemaerQueryString(filters)}`,
+  `${routes.adminResearch}?${buildRedditTemaerQueryString(filters)}`,
 );
 
 console.log('lib/reddit-signals/cluster-query.test.ts: ok');

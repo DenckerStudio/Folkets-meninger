@@ -1,20 +1,20 @@
 import type { ComponentType } from 'react';
 import {
   BarChart3,
-  Bell,
   BookOpen,
   ClipboardCheck,
-  Columns3,
   Gavel,
   Inbox,
-  LayoutDashboard,
   Layers,
+  Columns3,
+  LayoutDashboard,
   Lightbulb,
   PenLine,
   Radar,
   Users,
 } from 'lucide-react';
-import { CivicBubble, CivicHeart } from '@/components/icons/civic';
+import { CivicHeart } from '@/components/icons/civic';
+import { adminHubRoutes, godkjenningHref } from '@/lib/admin/hub-routes';
 import { routes } from '@/lib/routes';
 
 /** Ekstern Vikunja-instans for admin-oppgaver. */
@@ -27,142 +27,159 @@ export type AdminNavItem = {
   id: string;
   title: string;
   description: string;
-  /** Når satt: vis antall i navigasjonen (server-hentet). */
   badgeCountKey?: string;
   href?: string;
-  /** Når satt: åpnes i ny fane med `rel="noopener noreferrer"`. */
   external?: boolean;
-  /** Når `external`: tilgjengelig aria-label (inkl. hint om ny fane). */
   externalAriaLabel?: string;
   icon: ComponentType<{ className?: string }>;
   status: 'active' | 'coming';
 };
 
-export const adminNavItems: AdminNavItem[] = [
+export type AdminHubNavSection = {
+  id: string;
+  label: string;
+  items: AdminNavItem[];
+};
+
+/** Toppnivå i sidemenyen (fem områder + ekstern oppgavelenke). */
+export const adminHubSections: AdminHubNavSection[] = [
   {
-    id: 'appens-fremtid',
-    title: 'Appens fremtid',
-    description: 'Forslag, endringslogg og veikart',
-    href: routes.adminForslag,
-    icon: Lightbulb,
-    status: 'active',
+    id: 'oversikt',
+    label: 'Oversikt',
+    items: [
+      {
+        id: 'oversikt',
+        title: 'Oversikt',
+        description: 'Nøkkeltall, trender og snarveier',
+        href: adminHubRoutes.oversikt,
+        icon: LayoutDashboard,
+        status: 'active',
+      },
+    ],
   },
   {
-    id: 'innspill',
-    title: 'Innspill',
-    description: 'Meldinger fra kontaktskjemaet',
-    href: routes.adminInnspill,
-    icon: Inbox,
-    status: 'active',
-    badgeCountKey: 'site_feedback_ny',
+    id: 'godkjenning',
+    label: 'Til godkjenning',
+    items: [
+      {
+        id: 'godkjenning',
+        title: 'Til godkjenning',
+        description: 'Felles innboks for utkast og forslag',
+        href: adminHubRoutes.godkjenning,
+        icon: ClipboardCheck,
+        status: 'active',
+        badgeCountKey: 'godkjenning_pending',
+      },
+    ],
   },
   {
-    id: 'research',
-    title: 'Research',
-    description: 'Saker og aksjoner vi har fanget opp, med kilder',
-    href: routes.adminResearch,
-    icon: Radar,
-    status: 'active',
-  },
-  {
-    id: 'kilder',
-    title: 'Kilder',
-    description: 'Dokumenter, tekstbiter og oppfangede kilder',
-    href: routes.adminKilder,
-    icon: BookOpen,
-    status: 'active',
-  },
-  {
-    id: 'embeddings',
-    title: 'Embeddings',
-    description: 'Dekning og kø for tekstvektorer',
-    href: routes.adminEmbeddings,
-    icon: Layers,
-    status: 'active',
-  },
-  {
-    id: 'reels',
-    title: 'Systemutkast',
-    description: 'Historikk og kø for avviklede system-Reels',
-    href: routes.adminReels,
-    icon: CivicBubble,
-    status: 'active',
-  },
-  {
-    id: 'vurder',
-    title: 'Vurder',
-    description: 'Systemutkast, blogginnlegg og sammendrag',
-    href: routes.adminVurder,
-    icon: ClipboardCheck,
-    status: 'active',
-  },
-  {
-    id: 'om-folkets-meninger',
-    title: 'Om Folkets Meninger',
-    description: 'Lag utkast om tjenesten',
-    href: routes.adminBlogg,
-    icon: PenLine,
-    status: 'active',
-  },
-  {
-    id: 'sak-avstemning',
-    title: 'Sak-avstemninger',
-    description: 'Opprett og rediger avstemninger på Stortingssaker',
-    href: routes.adminSak,
-    icon: Gavel,
-    status: 'active',
-  },
-  {
-    id: 'oppgaver',
-    title: 'Oppgaver',
-    description: 'Åpnes i Vikunja',
-    href: ADMIN_OPPGAVER_VIKUNJA_URL,
-    external: true,
-    externalAriaLabel: ADMIN_OPPGAVER_VIKUNJA_ARIA_LABEL,
-    icon: Columns3,
-    status: 'active',
-  },
-  {
-    id: 'statistikk',
-    title: 'Statistikk',
-    description: 'Anonyme stemmetall og CSV-eksport',
-    href: routes.adminStats,
-    icon: BarChart3,
-    status: 'active',
+    id: 'innhold',
+    label: 'Innhold',
+    items: [
+      {
+        id: 'sak-avstemning',
+        title: 'Sak-avstemninger',
+        description: 'Opprett og rediger avstemninger på Stortingssaker',
+        href: adminHubRoutes.innhold.sak,
+        icon: Gavel,
+        status: 'active',
+      },
+      {
+        id: 'blogg',
+        title: 'Blogg',
+        description: 'Om Folkets Meninger og blogginnhold',
+        href: adminHubRoutes.innhold.blogg,
+        icon: PenLine,
+        status: 'active',
+      },
+      {
+        id: 'innspill',
+        title: 'Innspill',
+        description: 'Meldinger fra kontaktskjemaet',
+        href: adminHubRoutes.innhold.innspill,
+        icon: Inbox,
+        status: 'active',
+        badgeCountKey: 'site_feedback_ny',
+      },
+    ],
   },
   {
     id: 'brukere',
-    title: 'Brukere',
-    description: 'Roller og tilganger for administratorer',
-    href: routes.adminBrukere,
-    icon: Users,
-    status: 'active',
+    label: 'Brukere',
+    items: [
+      {
+        id: 'brukere',
+        title: 'Brukere',
+        description: 'Roller og tilganger for administratorer',
+        href: adminHubRoutes.brukere.liste,
+        icon: Users,
+        status: 'active',
+      },
+      {
+        id: 'stemme-plus',
+        title: 'Stemme+',
+        description: 'Manuell tildeling av støttemedlemskap',
+        href: adminHubRoutes.brukere.stemmePlus,
+        icon: CivicHeart,
+        status: 'active',
+      },
+    ],
   },
   {
-    id: 'stemme-plus',
-    title: 'Stemme+',
-    description: 'Manuell tildeling av støttemedlemskap',
-    href: routes.adminStemmePlus,
-    icon: CivicHeart,
-    status: 'active',
-  },
-  {
-    id: 'varsler',
-    title: 'Varsler',
-    description: 'Utsendelser og varsling til brukere',
-    icon: Bell,
-    status: 'coming',
+    id: 'data',
+    label: 'Data og AI',
+    items: [
+      {
+        id: 'research',
+        title: 'Research',
+        description: 'Saker og aksjoner vi har fanget opp',
+        href: adminHubRoutes.data.research,
+        icon: Radar,
+        status: 'active',
+      },
+      {
+        id: 'kilder',
+        title: 'Kilder',
+        description: 'Dokumenter, tekstbiter og oppfangede kilder',
+        href: adminHubRoutes.data.kilder,
+        icon: BookOpen,
+        status: 'active',
+      },
+      {
+        id: 'embeddings',
+        title: 'Embeddings',
+        description: 'Dekning og kø for tekstvektorer',
+        href: adminHubRoutes.data.embeddings,
+        icon: Layers,
+        status: 'active',
+      },
+      {
+        id: 'appens-fremtid',
+        title: 'Appens fremtid',
+        description: 'Forslag, endringslogg og veikart',
+        href: adminHubRoutes.data.appensFremtid,
+        icon: Lightbulb,
+        status: 'active',
+      },
+    ],
   },
 ];
 
-export const adminHubNavItem: AdminNavItem = {
-  id: 'oversikt',
-  title: 'Oversikt',
-  description: 'Admin-hub og verktøy',
-  href: routes.admin,
-  icon: LayoutDashboard,
+export const adminHubExternalNavItem: AdminNavItem = {
+  id: 'oppgaver',
+  title: 'Oppgaver',
+  description: 'Åpnes i Vikunja',
+  href: ADMIN_OPPGAVER_VIKUNJA_URL,
+  external: true,
+  externalAriaLabel: ADMIN_OPPGAVER_VIKUNJA_ARIA_LABEL,
+  icon: Columns3,
   status: 'active',
 };
+
+/** Flatt liste for kommandomeny og bakoverkompatible tester. */
+export const adminNavItems: AdminNavItem[] = adminHubSections.flatMap((section) => section.items);
+
+export const adminHubNavItem: AdminNavItem = adminHubSections[0]!.items[0]!;
 
 export function isAdminPath(pathname: string): boolean {
   return pathname === routes.admin || pathname.startsWith(`${routes.admin}/`);
@@ -172,5 +189,48 @@ export function adminNavIsActive(pathname: string, href: string): boolean {
   if (href === routes.admin) {
     return pathname === routes.admin;
   }
+  if (href === adminHubRoutes.godkjenning) {
+    return pathname === adminHubRoutes.godkjenning;
+  }
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function adminCommandActions(): Array<{
+  id: string;
+  label: string;
+  href: string;
+  keywords: string[];
+}> {
+  return [
+    {
+      id: 'cmd-godkjenning',
+      label: 'Gå til godkjenning',
+      href: adminHubRoutes.godkjenning,
+      keywords: ['vurder', 'innboks', 'utkast'],
+    },
+    {
+      id: 'cmd-godkjenning-system',
+      label: 'Godkjenn systemutkast',
+      href: godkjenningHref('systemutkast'),
+      keywords: ['reels', 'system'],
+    },
+    {
+      id: 'cmd-innhold-blogg',
+      label: 'Nytt bloggutkast',
+      href: adminHubRoutes.innhold.blogg,
+      keywords: ['om folkets meninger', 'blogg'],
+    },
+    {
+      id: 'cmd-innhold-innspill',
+      label: 'Innspill-innboks',
+      href: adminHubRoutes.innhold.innspill,
+      keywords: ['kontakt', 'tilbakemelding'],
+    },
+    {
+      id: 'cmd-data-research',
+      label: 'Åpne research',
+      href: adminHubRoutes.data.research,
+      keywords: ['signaler', 'oppfanget'],
+    },
+  ];
 }
