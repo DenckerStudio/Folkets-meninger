@@ -150,6 +150,14 @@ export const Posts: CollectionConfig = {
       ],
     },
     {
+      name: 'argumentMap',
+      type: 'json',
+      admin: {
+        readOnly: true,
+        description: 'Argumentkart fra n8n (for/mot og hyppighet). Settes via fm-web ops-API.',
+      },
+    },
+    {
       name: 'publishedAt',
       type: 'date',
       admin: { date: { pickerAppearance: 'dayAndTime' } },

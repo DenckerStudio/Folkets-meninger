@@ -1,3 +1,7 @@
+import {
+  normalizeBlogArgumentMapSnapshot,
+  parseBlogArgumentMapInput,
+} from '@/lib/blog/argument-map';
 import { resolveBlueskyTextForNewDraft } from '@/lib/blog/bluesky-draft';
 import { isValidBlogSlug, normalizeBlogSlug } from '@/lib/blog/slug';
 import type { CreateBlogDraftInput } from '@/lib/blog/service';
@@ -89,6 +93,19 @@ export function parseCreateBlogDraftBody(
     return { ok: false, error: 'review_note må være en streng' };
   }
 
+  let argumentMap: CreateBlogDraftInput['argumentMap'];
+  if (!('argumentMap' in record)) {
+    argumentMap = undefined;
+  } else if (record.argumentMap === null || record.argumentMap === undefined) {
+    argumentMap = undefined;
+  } else {
+    const parsedArgumentMap = parseBlogArgumentMapInput(record.argumentMap);
+    if (!parsedArgumentMap.ok) {
+      return { ok: false, error: `argumentMap: ${parsedArgumentMap.error}` };
+    }
+    argumentMap = normalizeBlogArgumentMapSnapshot(parsedArgumentMap.snapshot);
+  }
+
   return {
     ok: true,
     input: {
@@ -104,6 +121,7 @@ export function parseCreateBlogDraftBody(
       source_event,
       review_note,
       bluesky_text: resolveBlueskyTextForNewDraft(excerpt, blueskyRaw, source_event),
+      argumentMap,
       ai: aiRecord
         ? {
             model_family:

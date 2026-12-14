@@ -1,3 +1,5 @@
+import type { BlogArgumentMapSnapshot } from '@/lib/blog/argument-map';
+import { parseBlogArgumentMapInput } from '@/lib/blog/argument-map';
 import { adminBlogPostUrl } from '@/lib/blog/urls';
 import type { BlogDraftEditSaved } from '@/lib/admin/blog-draft-edit';
 import { resolvePayloadCategorySlug } from '@/lib/admin/blog-review-category';
@@ -19,6 +21,7 @@ export type BlogDraftReviewItem = {
   restoredAt: string | null;
   payloadAdminUrl: string | null;
   categorySlug: string | null;
+  argumentMap: BlogArgumentMapSnapshot | null;
 };
 
 /** Query flags for admin review lists — always read Payload draft versions. */
@@ -49,6 +52,10 @@ function mapBlogDraftReviewItem(post: PayloadPost): BlogDraftReviewItem {
     restoredAt: post.restoredAt ?? null,
     payloadAdminUrl: adminBlogPostUrl(String(post.id)),
     categorySlug: resolvePayloadCategorySlug(post.category),
+    argumentMap: (() => {
+      const parsed = parseBlogArgumentMapInput(post.argumentMap);
+      return parsed.ok ? parsed.snapshot : null;
+    })(),
   };
 }
 
