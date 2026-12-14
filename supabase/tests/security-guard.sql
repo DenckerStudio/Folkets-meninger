@@ -40,6 +40,8 @@ DECLARE
     'admin_list_unpublished_app_changelog_entries', 'admin_merge_app_changelog_entries',
     'admin_edit_app_changelog_entry', 'admin_publish_app_changelog_entry',
     'admin_discard_app_changelog_entry', 'admin_postpone_app_changelog_entry',
+    'admin_list_published_app_changelog_entries', 'admin_edit_published_app_changelog_entry',
+    'admin_unpublish_app_changelog_entry',
     'admin_get_share_link_stats',
     'admin_get_analytics_overview', 'admin_get_http_errors', 'purge_analytics_events_older_than',
     'n8n_upsert_analytics_http_daily',

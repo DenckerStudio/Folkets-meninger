@@ -174,6 +174,43 @@ export async function postponeAppChangelogEntry(
   return String(data);
 }
 
+export async function listPublishedAppChangelogEntries(adminUserId: string): Promise<ChangelogEntry[]> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return [];
+  const service = getServiceSupabase();
+  const { data, error } = await service.rpc('admin_list_published_app_changelog_entries', {
+    p_admin_user_id: adminUserId,
+  });
+  if (error) throw error;
+  return mapChangelog(data);
+}
+
+export async function editPublishedAppChangelogEntry(
+  adminUserId: string,
+  entryId: string,
+  title: string,
+  body: string,
+): Promise<string> {
+  const service = getServiceSupabase();
+  const { data, error } = await service.rpc('admin_edit_published_app_changelog_entry', {
+    p_admin_user_id: adminUserId,
+    p_entry_id: entryId,
+    p_title: title,
+    p_body: body,
+  });
+  if (error) throw error;
+  return String(data);
+}
+
+export async function unpublishAppChangelogEntry(adminUserId: string, entryId: string): Promise<string> {
+  const service = getServiceSupabase();
+  const { data, error } = await service.rpc('admin_unpublish_app_changelog_entry', {
+    p_admin_user_id: adminUserId,
+    p_entry_id: entryId,
+  });
+  if (error) throw error;
+  return String(data);
+}
+
 async function listRoadmapFromTable(
   client: ReturnType<typeof getAnonSupabase>,
 ): Promise<RoadmapItem[] | null> {

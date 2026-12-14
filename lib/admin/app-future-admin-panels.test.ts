@@ -17,9 +17,10 @@ assert.match(adminForslag, /setRoadmapPanelError/);
 assert.match(adminForslag, /changelogLoadError/);
 assert.match(adminForslag, /roadmapLoadError/);
 
-assert.match(changelog, /aria-label=\{`Rediger «\$\{entry\.title\}»`\}/);
-assert.match(changelog, /Publisering feilet/);
-assert.match(changelog, /Innlegget er avpublisert og lagret som utkast/);
+const changelogPublished = read('components/admin/app-future/changelog-published-panel.tsx');
+assert.match(changelogPublished, /aria-label=\{`Rediger «\$\{entry\.title\}»`\}/);
+assert.match(changelogPublished, /api\/admin\/changelog\/published/);
+assert.match(changelogPublished, /Avpubliser/);
 assert.match(changelog, /loadFailed/);
 
 assert.match(roadmap, /persistOrder\(next, \{ title: moved\.title, direction \}\)/);

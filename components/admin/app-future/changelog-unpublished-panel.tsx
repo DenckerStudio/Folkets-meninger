@@ -40,6 +40,13 @@ const VIEW_TABS = [
 
 type ViewTab = (typeof VIEW_TABS)[number]['id'];
 
+export type PublishedPanelContext = {
+  entries: ChangelogEntry[];
+  loadError: string;
+  reload: () => void;
+  pending: boolean;
+};
+
 type EditorMode = 'merge' | 'edit' | null;
 
 type EditorDraft = {
@@ -59,7 +66,6 @@ function prHref(entry: ChangelogEntry, pr: number): string {
 }
 
 export function ChangelogUnpublishedWorkflow({
-  publishedEntries,
   pending,
   loadFailed,
   onChanged,
@@ -67,18 +73,20 @@ export function ChangelogUnpublishedWorkflow({
   startTransition,
   renderPublished,
 }: {
-  publishedEntries: ChangelogEntry[];
   pending: boolean;
   loadFailed?: boolean;
   onChanged: () => void;
   onError: (error: string) => void;
   startTransition: TransitionStartFunction;
-  renderPublished: () => ReactNode;
+  renderPublished: (ctx: PublishedPanelContext) => ReactNode;
 }) {
   const { message, variant, toast } = useAdminToast();
   const [view, setView] = useState<ViewTab>('unpublished');
   const [unpublished, setUnpublished] = useState<ChangelogEntry[]>([]);
   const [unpublishedLoadError, setUnpublishedLoadError] = useState('');
+  const [published, setPublished] = useState<ChangelogEntry[]>([]);
+  const [publishedLoadError, setPublishedLoadError] = useState('');
+  const [publishedLoading, setPublishedLoading] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [editor, setEditor] = useState<EditorDraft>(emptyEditor);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -108,11 +116,38 @@ export function ChangelogUnpublishedWorkflow({
     });
   }, [startTransition]);
 
+  const loadPublished = useCallback(() => {
+    startTransition(async () => {
+      setPublishedLoading(true);
+      const res = await fetch('/api/admin/changelog/published');
+      const data = (await res.json().catch(() => ({}))) as {
+        entries?: ChangelogEntry[];
+        error?: string;
+      };
+      setPublishedLoading(false);
+      if (!res.ok) {
+        setPublishedLoadError(
+          typeof data.error === 'string' ? data.error : 'Kunne ikke laste publiserte oppføringer.',
+        );
+        setPublished([]);
+        return;
+      }
+      setPublishedLoadError('');
+      setPublished(Array.isArray(data.entries) ? data.entries : []);
+    });
+  }, [startTransition]);
+
   useEffect(() => {
     if (view === 'unpublished') {
       loadUnpublished();
     }
   }, [view, loadUnpublished]);
+
+  useEffect(() => {
+    if (view === 'published') {
+      loadPublished();
+    }
+  }, [view, loadPublished]);
 
   const selectedEntries = useMemo(
     () => unpublished.filter((entry) => selected.has(entry.id)),
@@ -234,7 +269,14 @@ export function ChangelogUnpublishedWorkflow({
     <div className="space-y-6">
       <SectionTabs items={VIEW_TABS} value={view} onChange={setView} label="Endringslogg-visning" />
 
-      {view === 'published' ? renderPublished() : null}
+      {view === 'published'
+        ? renderPublished({
+            entries: published,
+            loadError: publishedLoadError,
+            reload: loadPublished,
+            pending: publishedLoading,
+          })
+        : null}
 
       {view === 'unpublished' ? (
         <div className="space-y-4">
