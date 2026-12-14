@@ -24,7 +24,7 @@ export const routes = {
   politikerHub: `${DASHBOARD_PREFIX}/politiker-hub`,
   saksganger: `${DASHBOARD_PREFIX}/saksganger`,
   sporsmal: `${DASHBOARD_PREFIX}/sporsmal`,
-  omOss: '/#om-oss',
+  omOss: '/om-oss',
   personvern: '/personvern',
   vilkar: '/vilkar',
   omAi: '/om/ai',
@@ -181,6 +181,7 @@ export function isMarketingPath(pathname: string): boolean {
   return (
     pathname === routes.home ||
     pathname === routes.innspill ||
+    pathname === routes.omOss ||
     pathname === routes.newsletter ||
     pathname === routes.newsletterConfirmed ||
     pathname === routes.newsletterUnsubscribed ||
