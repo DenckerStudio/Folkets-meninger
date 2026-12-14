@@ -123,6 +123,7 @@ export function buildBriefBodyMarkdownFromOutput(output: ResearchTopicBriefOutpu
 
 export function pickBlogExcerptFromBody(bodyMarkdown: string, title: string): string {
   const plain = bodyMarkdown
+    .replace(/^#{1,6}\s+Dagens regler\s*$/gim, '')
     .replace(/^#+\s+/gm, '')
     .replace(/\*\*/g, '')
     .replace(/\[([A-D])\]/g, '')
