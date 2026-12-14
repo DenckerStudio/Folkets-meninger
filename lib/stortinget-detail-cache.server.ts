@@ -61,7 +61,7 @@ export async function getSakIssueMeta(sakId: string): Promise<SakIssueMeta | nul
     const service = getServiceSupabase();
     const { data } = await service
       .from('stortinget_issues')
-      .select('status, ferdigbehandlet, voting_closes_at, last_updated_at')
+      .select('status, ferdigbehandlet, voting_closes_at, last_updated_at, short_title')
       .eq('id', sakId)
       .maybeSingle();
 
@@ -78,6 +78,7 @@ export async function getSakIssueMeta(sakId: string): Promise<SakIssueMeta | nul
           ? data.ferdigbehandlet
           : null,
       votingClosesAt: data.voting_closes_at ?? null,
+      shortTitle: typeof data.short_title === 'string' ? data.short_title.trim() || null : null,
     };
   } catch {
     return null;

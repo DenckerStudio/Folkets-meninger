@@ -42,6 +42,7 @@ function buildBundleFromTitleSummary(
     status: issueMetaPartial?.status ?? 'pending',
     ferdigbehandlet: issueMetaPartial?.ferdigbehandlet ?? null,
     votingClosesAt: issueMetaPartial?.votingClosesAt ?? null,
+    shortTitle: issueMetaPartial?.shortTitle ?? null,
   };
 
   const sak: SakListItem = {
@@ -115,7 +116,7 @@ export async function getDedicatedResearchTopicSakBundle(
   const service = getServiceSupabase();
   const { data, error } = await service
     .from('stortinget_issues')
-    .select('title, summary, status, ferdigbehandlet, voting_closes_at, last_updated_at')
+    .select('title, summary, status, ferdigbehandlet, voting_closes_at, last_updated_at, short_title')
     .eq('id', sakId)
     .maybeSingle();
 
@@ -140,6 +141,7 @@ export async function getDedicatedResearchTopicSakBundle(
     ferdigbehandlet:
       typeof data.ferdigbehandlet === 'boolean' ? data.ferdigbehandlet : null,
     votingClosesAt: data.voting_closes_at ?? null,
+    shortTitle: typeof data.short_title === 'string' ? data.short_title.trim() || null : null,
   };
 
   return buildBundleFromTitleSummary(sakId, title, summary || title, issueMeta);
