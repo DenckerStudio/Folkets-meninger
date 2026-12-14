@@ -66,4 +66,26 @@ const groups = groupSakDocumentsByKind(documents);
 assert.equal(groups[0]?.kind, 'lovforslag');
 assert.equal(groups[0]?.label, SAK_DOCUMENT_KIND_LABELS.lovforslag);
 
+{
+  const mismatchedReferat = parseSakDocuments({
+    id: 200376,
+    publikasjon_referanse_liste: [
+      {
+        eksport_id: 'refh-202526-09-30',
+        lenke_tekst: 'Stortingsreferat 30.09.2026',
+        lenke_url:
+          '//www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2025-2026/refs-202526-09-30/referatsaker/',
+        type: 10,
+        undertype: 'storting',
+      },
+    ],
+  });
+  assert.equal(mismatchedReferat.length, 1);
+  const doc = mismatchedReferat[0];
+  assert.ok(doc);
+  assert.equal(doc.exportId, 'refs-202526-09-30');
+  assert.equal(doc.kind, 'referat');
+  assert.equal(doc.id, 'refs-202526-09-30--referatsaker');
+}
+
 console.log('stortinget-documents.test.ts: ok');

@@ -1,5 +1,6 @@
 import { createHash } from 'crypto';
 import type { StortingetSakDetail } from '@/lib/stortinget';
+import { resolvePublicationExportId } from '@/lib/stortinget-publication-url';
 
 export type SakDocumentKind =
   | 'lovforslag'
@@ -80,6 +81,7 @@ function classifyDocumentKind(ref: RawPublikasjonReferanse): SakDocumentKind {
   if (exportId.startsWith('prop') || exportId.startsWith('prp')) return 'lovforslag';
   if (exportId.startsWith('dok8')) return 'representantforslag';
   if (exportId.startsWith('inns')) return 'innstilling';
+  if (exportId.startsWith('refh')) return 'horing';
   if (exportId.startsWith('refs') || exportId.startsWith('refe')) return 'referat';
 
   const undertype = ref.undertype?.toLowerCase() ?? '';
@@ -103,7 +105,10 @@ function classifyDocumentKind(ref: RawPublikasjonReferanse): SakDocumentKind {
 }
 
 function deriveDocumentId(ref: RawPublikasjonReferanse, index: number): string {
-  const exportId = ref.eksport_id?.trim();
+  const exportId = resolvePublicationExportId({
+    eksportId: ref.eksport_id,
+    lenkeUrl: ref.lenke_url,
+  });
   const sourceUrl = normalizeSourceUrl(ref.lenke_url);
   const title = ref.lenke_tekst?.trim();
 
@@ -136,8 +141,11 @@ export function parseSakDocuments(detail: StortingetSakDetail | null | undefined
     if (seen.has(id)) return;
     seen.add(id);
 
-    const exportId = ref.eksport_id?.trim() || null;
-    const kind = classifyDocumentKind(ref);
+    const exportId = resolvePublicationExportId({
+      eksportId: ref.eksport_id,
+      lenkeUrl: ref.lenke_url,
+    });
+    const kind = classifyDocumentKind({ ...ref, eksport_id: exportId });
     const sourceUrl = normalizeSourceUrl(ref.lenke_url);
     const documentType =
       typeof ref.type === 'number'
