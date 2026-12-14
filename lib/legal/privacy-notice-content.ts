@@ -1,7 +1,7 @@
 import { MIN_ACCOUNT_AGE_YEARS } from '@/lib/legal/account-age';
 import { MIN_PUBLIC_AGGREGATE_N } from '@/lib/public-aggregate/constants';
 
-export const PRIVACY_NOTICE_UPDATED = '7. desember 2026';
+export const PRIVACY_NOTICE_UPDATED = '14. desember 2026';
 
 export const PRIVACY_PROCESSING_TABLE = [
   {
@@ -83,3 +83,7 @@ export const PRIVACY_COOKIES =
   'Vi bruker informasjonskapsler som er nødvendige for innlogging, og lokal lagring for tema, omvisning, utkast, konsekvenskalkulator og chat-samtaler i nettleseren. Besøksstatistikk med Umami er cookieless (ingen analysekapsler eller persistente identifikatorer i nettleseren) og kjører på våre egne servere i Norge. Umami brukes ikke til å lagre IP-adresser eller kjenne deg igjen på tvers av besøk.';
 
 export const PRIVACY_AGE = `Du må være minst ${MIN_ACCOUNT_AGE_YEARS} år for å opprette konto. Vi gjennomfører ikke aldersverifisering utover det du bekrefter ved registrering.`;
+
+/** Intern temabasert argumentanalyse — skal godkjennes av Mathias før merge (FD-69). */
+export const PRIVACY_ARGUMENT_MAP_ANALYSIS =
+  'Offentlige kommentarer på plattformen analyseres internt og anonymisert for å lage oversikter over argumenter per tema. Rådata som brukes i analysen slettes etter 30 dager.';

@@ -11,6 +11,7 @@ import {
   Lightbulb,
   PenLine,
   Radar,
+  Scale,
   Users,
 } from 'lucide-react';
 import { CivicHeart } from '@/components/icons/civic';
@@ -135,6 +136,14 @@ export const adminHubSections: AdminHubNavSection[] = [
         description: 'Saker og aksjoner vi har fanget opp',
         href: adminHubRoutes.data.research,
         icon: Radar,
+        status: 'active',
+      },
+      {
+        id: 'argumentkart',
+        title: 'Argumentkart',
+        description: 'Ukentlige argumentoversikter per tema',
+        href: adminHubRoutes.data.researchArgumentkart,
+        icon: Scale,
         status: 'active',
       },
       {
