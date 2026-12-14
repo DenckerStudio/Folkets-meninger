@@ -159,10 +159,12 @@ export default async function InnsiktPage() {
       )}
 
       <p className="text-sm text-muted-foreground">
-        Maskinlesbar data:{' '}
-        <a href="/api/public/vote-stats" className="inline-flex min-h-11 items-center break-all text-brand hover:underline">
-          /api/public/vote-stats
-        </a>
+        <Link
+          href={routes.apneData}
+          className="inline-flex min-h-11 items-center font-medium text-brand underline-offset-2 hover:underline"
+        >
+          Dokumentasjon for åpent stemmetall-API →
+        </Link>
       </p>
     </DashboardPage>
   );

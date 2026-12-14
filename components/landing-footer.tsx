@@ -29,6 +29,7 @@ const trustLinks = [
   { href: routes.vilkar, label: 'Brukervilkår' },
   { href: routes.omAi, label: 'AI og modeller' },
   { href: routes.omMetode, label: 'Metode for avstemninger' },
+  { href: routes.apneData, label: 'Åpne data (API)' },
 ] as const;
 
 const signedOutAboutLinks = [
