@@ -56,7 +56,7 @@ function ArgumentList({
           {items.map((item) => (
             <li key={item.id} className="rounded-xl border border-border bg-card px-3 py-3 text-sm shadow-sm">
               <p className="leading-relaxed text-foreground">{item.text}</p>
-              <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+              <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
                 <span>{item.source.label}</span>
                 {item.supportCount ? (
                   <span className="tabular-nums">· {item.supportCount} liknende punkter</span>

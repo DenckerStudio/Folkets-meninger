@@ -60,7 +60,7 @@ export function SakStickyPollLine({
           />
         </div>
         {totalsLoadError ? (
-          <p className="text-xs text-muted-foreground" role="status">
+          <p className="text-sm text-muted-foreground" role="status">
             Stemmetall er ikke tilgjengelig akkurat nå. Du kan fortsatt stemme.
           </p>
         ) : null}
