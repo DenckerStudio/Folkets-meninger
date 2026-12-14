@@ -139,7 +139,7 @@ export function SakFolketsViljeVsStortinget({
           </div>
 
           {model.voteringTema ? (
-            <p className="text-xs text-muted-foreground">Voteringstema: {model.voteringTema}</p>
+            <p className="text-sm text-muted-foreground">Voteringstema: {model.voteringTema}</p>
           ) : null}
         </div>
       )}
@@ -178,14 +178,14 @@ function PollLegend({
 }) {
   return (
     <>
-      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium">
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-medium">
         {rows.map((row) => (
           <span key={row.label} className={cn(row.className)}>
             {row.label} {row.value}%
           </span>
         ))}
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">
+      <p className="mt-1 text-sm text-muted-foreground">
         {formatStemmerCount(total)}
         {note ? ` · ${note}` : ''}
       </p>
@@ -207,7 +207,7 @@ function StortingLegend({
   absent: string | null;
 }) {
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium">
+    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-medium">
       <span className="text-emerald-700 dark:text-emerald-300">
         {forLabel} {forPercent}%
       </span>
