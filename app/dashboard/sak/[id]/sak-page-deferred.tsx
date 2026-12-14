@@ -294,7 +294,7 @@ export async function SakPageDeferred({
                         <div>
                           <div className="text-sm font-medium text-foreground">{f.fornavn} {f.etternavn}</div>
                           {f.parti?.navn && (
-                            <div className="text-xs text-muted-foreground">{f.parti.navn}</div>
+                            <div className="text-sm text-muted-foreground">{f.parti.navn}</div>
                           )}
                         </div>
                       </>
@@ -351,7 +351,7 @@ export async function SakPageDeferred({
                         <div>
                           <div className="text-sm font-medium text-foreground">{s.fornavn} {s.etternavn}</div>
                           {s.parti?.navn && (
-                            <div className="text-xs text-muted-foreground">{s.parti.navn}</div>
+                            <div className="text-sm text-muted-foreground">{s.parti.navn}</div>
                           )}
                         </div>
                       </>
@@ -400,7 +400,7 @@ export async function SakPageDeferred({
                               {relSak.korttittel || relSak.tittel}
                             </div>
                             {rel.relasjonstype ? (
-                              <div className="mt-1 text-xs text-muted-foreground">{rel.relasjonstype}</div>
+                              <div className="mt-1 text-sm text-muted-foreground">{rel.relasjonstype}</div>
                             ) : null}
                           </Link>
                         );

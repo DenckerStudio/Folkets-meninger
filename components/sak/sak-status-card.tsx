@@ -32,7 +32,7 @@ export function SakStatusCard({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <SakProcessingBadge status={highlight.statusKind} size="sm" />
         {highlight.decisionDateLabel ? (
-          <span className="text-xs text-muted-foreground tabular-nums">
+          <span className="text-sm text-muted-foreground tabular-nums">
             Behandlet {highlight.decisionDateLabel}
           </span>
         ) : null}

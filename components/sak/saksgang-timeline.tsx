@@ -125,7 +125,7 @@ export function SaksgangTimeline({ saksgangName, steps, ferdigbehandlet, embedde
                 {meaningfulEvents.length > 0 ? (
                   <div className="mt-1.5 space-y-1">
                     {meaningfulEvents.map((evt, j) => (
-                      <div key={`${evt.label}-${j}`} className="flex flex-wrap items-baseline gap-2 text-xs">
+                      <div key={`${evt.label}-${j}`} className="flex flex-wrap items-baseline gap-2 text-sm">
                         {evt.label ? (
                           <EventLabel eventId={evt.id} label={evt.label} showTooltips={showTooltips} />
                         ) : null}
