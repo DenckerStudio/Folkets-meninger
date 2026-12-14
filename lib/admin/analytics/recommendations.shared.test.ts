@@ -62,6 +62,7 @@ const metricsLine = formatRecommendationMetricsLine(
   },
   7,
 );
+assert.ok(metricsLine);
 assert.match(metricsLine, /1.234 visninger siste 7 d \(\+12 %\)/);
 assert.match(metricsLine, /9.000 visninger siste 30 d/);
 
