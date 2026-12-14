@@ -8,7 +8,10 @@ const nav = adminNavItems.find((item) => item.id === 'sak-avstemning');
 assert.ok(nav, 'admin-nav har sak-avstemning');
 assert.equal(nav?.href, routes.adminSak);
 
-const pageSrc = readFileSync(join(process.cwd(), 'app/dashboard/admin/sak/page.tsx'), 'utf8');
+const pageSrc = readFileSync(
+  join(process.cwd(), 'app/dashboard/admin/innhold/sak-avstemninger/page.tsx'),
+  'utf8',
+);
 assert.match(pageSrc, /listAdminSakPollIndex/);
 assert.match(pageSrc, /routes\.adminSakPoll/);
 

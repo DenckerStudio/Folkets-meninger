@@ -1,5 +1,6 @@
 import { adminBlogPostUrl } from '@/lib/blog/urls';
 import type { BlogDraftEditSaved } from '@/lib/admin/blog-draft-edit';
+import { resolvePayloadCategorySlug } from '@/lib/admin/blog-review-category';
 import { payloadPatchPost } from '@/lib/cms/payload-update';
 import { payloadFetchList } from '@/lib/cms/payload-client';
 import type { PayloadPost } from '@/lib/cms/types';
@@ -17,6 +18,7 @@ export type BlogDraftReviewItem = {
   expiredAt: string | null;
   restoredAt: string | null;
   payloadAdminUrl: string | null;
+  categorySlug: string | null;
 };
 
 /** Query flags for admin review lists — always read Payload draft versions. */
@@ -46,6 +48,7 @@ function mapBlogDraftReviewItem(post: PayloadPost): BlogDraftReviewItem {
     expiredAt: post.expiredAt ?? null,
     restoredAt: post.restoredAt ?? null,
     payloadAdminUrl: adminBlogPostUrl(String(post.id)),
+    categorySlug: resolvePayloadCategorySlug(post.category),
   };
 }
 

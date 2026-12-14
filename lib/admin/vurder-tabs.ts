@@ -1,4 +1,4 @@
-import { routes } from '@/lib/routes';
+import { godkjenningHref, type GodkjenningInboxType } from '@/lib/admin/hub-routes';
 
 export const VURDER_TABS = [
   { id: 'reels', label: 'Systemutkast' },
@@ -9,6 +9,14 @@ export const VURDER_TABS = [
 ] as const;
 
 export type VurderTabId = (typeof VURDER_TABS)[number]['id'];
+
+const VURDER_TAB_TO_GODKJENNING: Record<VurderTabId, Exclude<GodkjenningInboxType, 'alle'>> = {
+  reels: 'systemutkast',
+  blogg: 'blogginnlegg',
+  sammendrag: 'sammendrag',
+  'sak-utkast': 'sak-utkast',
+  oversettelser: 'oversettelser',
+};
 
 export function parseVurderTab(value: string | null | undefined): VurderTabId {
   switch (value) {
@@ -24,9 +32,8 @@ export function parseVurderTab(value: string | null | undefined): VurderTabId {
 }
 
 export function adminVurderHref(tab: VurderTabId, pollId?: string): string {
-  const params = new URLSearchParams();
-  params.set('fane', tab);
+  const extra: Record<string, string> = {};
   const id = pollId?.trim();
-  if (id) params.set('pollId', id);
-  return `${routes.adminVurder}?${params.toString()}`;
+  if (id) extra.pollId = id;
+  return godkjenningHref(VURDER_TAB_TO_GODKJENNING[tab], extra);
 }

@@ -23,22 +23,19 @@ const adminPages = listAdminPageFiles(adminPagesDir).sort();
 for (const absPath of adminPages) {
   const rel = absPath.slice(root.length + 1);
   const source = readFileSync(absPath, 'utf8');
-  assert.match(
-    source,
-    /\bawait requireAdminPage\(/,
-    `${rel} must call await requireAdminPage() before other server work`,
+  const hasGate =
+    /\bawait requireAdminPage\(/.test(source) || /\blegacyAdminPageRedirect\(/.test(source);
+  assert.ok(
+    hasGate,
+    `${rel} must call await requireAdminPage() or legacyAdminPageRedirect() before other server work`,
   );
 }
 
 const reelsPage = readFileSync(join(root, 'app/dashboard/admin/reels/page.tsx'), 'utf8');
-const reelsRequireAt = reelsPage.indexOf('await requireAdminPage');
-const reelsListAt = reelsPage.indexOf('await listSystemPollDrafts');
-assert.ok(reelsRequireAt >= 0 && reelsRequireAt < reelsListAt);
+assert.match(reelsPage, /legacyAdminPageRedirect\('\/dashboard\/admin\/reels'/);
 
 const statsPage = readFileSync(join(root, 'app/dashboard/admin/statistikk/page.tsx'), 'utf8');
-const statsRequireAt = statsPage.indexOf('await requireAdminPage');
-const statsEnvAt = statsPage.indexOf('process.env.UMAMI_ADMIN_URL');
-assert.ok(statsRequireAt >= 0 && statsRequireAt < statsEnvAt);
+assert.match(statsPage, /legacyAdminPageRedirect\('\/dashboard\/admin\/statistikk'/);
 
 const middleware = readFileSync(join(root, 'middleware.ts'), 'utf8');
 assert.match(middleware, /isAdminPath\(pathname\)/);

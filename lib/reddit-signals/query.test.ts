@@ -5,6 +5,7 @@ import {
   isRedditSignalsView,
   parseRedditSignalsFilters,
 } from '@/lib/reddit-signals/query';
+import { routes } from '@/lib/routes';
 
 const base = parseRedditSignalsFilters({});
 assert.equal(base.sort, 'engagement');
@@ -42,7 +43,7 @@ assert.match(qs, /sort=reply_worth/);
 
 assert.equal(
   buildRedditSignalsAdminPath(parsed),
-  `/dashboard/admin/research?${buildRedditSignalsQueryString(parsed)}`,
+  `${routes.adminResearch}?${buildRedditSignalsQueryString(parsed)}`,
 );
 
 console.log('lib/reddit-signals/query.test.ts: ok');

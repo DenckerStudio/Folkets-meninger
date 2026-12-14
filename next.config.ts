@@ -83,12 +83,63 @@ const nextConfig: NextConfig = {
       { source: '/sporsmal', destination: '/dashboard/sporsmal', permanent: true },
       {
         source: '/dashboard/admin/oppfanget',
-        destination: '/dashboard/admin/research',
+        destination: '/dashboard/admin/data/research',
         permanent: true,
       },
       {
         source: '/dashboard/admin/oppfanget/:path*',
-        destination: '/dashboard/admin/research/:path*',
+        destination: '/dashboard/admin/data/research/:path*',
+        permanent: true,
+      },
+      { source: '/dashboard/admin/statistikk', destination: '/dashboard/admin', permanent: true },
+      {
+        source: '/dashboard/admin/sak',
+        destination: '/dashboard/admin/innhold/sak-avstemninger',
+        permanent: true,
+      },
+      {
+        source: '/dashboard/admin/sak/:path*',
+        destination: '/dashboard/admin/innhold/sak-avstemninger/:path*',
+        permanent: true,
+      },
+      {
+        source: '/dashboard/admin/blogg',
+        destination: '/dashboard/admin/innhold/blogg',
+        permanent: true,
+      },
+      {
+        source: '/dashboard/admin/innspill',
+        destination: '/dashboard/admin/innhold/innspill',
+        permanent: true,
+      },
+      {
+        source: '/dashboard/admin/stemme-plus',
+        destination: '/dashboard/admin/brukere/stemme-plus',
+        permanent: true,
+      },
+      {
+        source: '/dashboard/admin/research',
+        destination: '/dashboard/admin/data/research',
+        permanent: true,
+      },
+      {
+        source: '/dashboard/admin/research/:path*',
+        destination: '/dashboard/admin/data/research/:path*',
+        permanent: true,
+      },
+      {
+        source: '/dashboard/admin/kilder',
+        destination: '/dashboard/admin/data/kilder',
+        permanent: true,
+      },
+      {
+        source: '/dashboard/admin/embeddings',
+        destination: '/dashboard/admin/data/embeddings',
+        permanent: true,
+      },
+      {
+        source: '/dashboard/admin/forslag',
+        destination: '/dashboard/admin/data/appens-fremtid',
         permanent: true,
       },
     ];
