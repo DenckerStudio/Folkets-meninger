@@ -14,13 +14,13 @@ DELETE FROM public.stortinget_issue_documents
 WHERE issue_id IN ('200376', '200404')
   AND document_id LIKE 'refh-202526-09-30%';
 
--- Tving ny AI-kilde/sammendrag når dokumentene er re-ingestet (n8n).
-UPDATE public.issue_ai_summaries
+-- Tving ny AI-kilde når dokumentene er re-ingestet (app + n8n).
+UPDATE public.stortinget_issues
 SET
   ai_summary_source_context = NULL,
   ai_summary_source_json = NULL,
   ai_summary_source_hash = NULL,
   ai_summary_source_updated_at = NULL
-WHERE stortinget_issue_id IN ('200376', '200404');
+WHERE id IN ('200376', '200404');
 
 COMMIT;
