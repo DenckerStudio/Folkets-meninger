@@ -3,7 +3,10 @@ import {
   blogDraftBodyEmbedsSourceList,
   sanitizeBlogDraftBodyMarkdown,
 } from '@/lib/blog/blog-draft-body';
-import { buildBriefBodyMarkdownFromOutput } from '@/lib/admin/research/topic-blog-draft-body';
+import {
+  buildBriefBodyMarkdownFromOutput,
+  pickBlogExcerptFromBody,
+} from '@/lib/admin/research/topic-blog-draft-body';
 
 const raw = `## Dagens regler
 
@@ -45,5 +48,9 @@ const briefBody = buildBriefBodyMarkdownFromOutput(
 );
 
 assert.doesNotMatch(briefBody, /^## Kilder/m);
+
+const excerpt = pickBlogExcerptFromBody('## Dagens regler\n\nSkatten er 1 %.', 'Tittel');
+assert.doesNotMatch(excerpt, /^Dagens regler/i);
+assert.match(excerpt, /Skatten er 1 %/);
 
 console.log('lib/blog/blog-draft-body.test.ts ok');

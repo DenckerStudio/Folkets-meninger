@@ -101,7 +101,7 @@ export function buildResearchTopicNeutralSummary(output: unknown): ResearchTopic
   if (!sectionIsEmpty(brief.current_rules)) {
     const rules = linesFromStringItems(brief.current_rules.items);
     if (rules.length > 0) {
-      chunks.push(`Dette gjelder i dag: ${rules.join(' ')}`);
+      chunks.push(rules.join(' '));
     }
   }
 

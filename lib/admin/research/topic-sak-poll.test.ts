@@ -75,6 +75,7 @@ assert.equal(buildResearchTopicPublicTitle({ ...baseOutput, topic_title: undefin
 const summary = buildResearchTopicNeutralSummary(baseOutput);
 assert.equal(summary.hasContent, true);
 assert.match(summary.text, /formueskatt/i);
+assert.doesNotMatch(summary.text, /Dette gjelder i dag/i);
 assert.doesNotMatch(summary.text.toLowerCase(), /reddit/);
 
 const emptyBrief = buildResearchTopicNeutralSummary({
