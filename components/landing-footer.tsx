@@ -24,6 +24,7 @@ const platformLinks = [
 
 const trustLinks = [
   { href: routes.hvaErAnnerledes, label: 'Hva er annerledes' },
+  { href: routes.faq, label: 'Vanlige spørsmål' },
   { href: routes.stemmePlus, label: 'Stemme+' },
   { href: routes.personvern, label: 'Personvern' },
   { href: routes.vilkar, label: 'Brukervilkår' },

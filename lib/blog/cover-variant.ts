@@ -23,7 +23,7 @@ export function blogCoverVariantStyle(variant: BlogCoverVariant): BlogCoverVaria
     case 1:
       return { backgroundColor: '#ba0c2f', color: '#ffffff', borderColor: null };
     case 2:
-      return { backgroundColor: '#ffffff', color: '#00205b', borderColor: '#00205b' };
+      return { backgroundColor: '#ffffff', color: '#00205b', borderColor: null };
     default: {
       const _exhaustive: never = variant;
       return _exhaustive;

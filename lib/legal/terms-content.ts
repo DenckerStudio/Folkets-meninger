@@ -1,12 +1,10 @@
 import { MIN_ACCOUNT_AGE_YEARS } from '@/lib/legal/account-age';
-import { formatDataControllerBlock } from '@/lib/legal/controller';
+import { DATA_CONTROLLER } from '@/lib/legal/controller';
 
 export const TERMS_UPDATED = '17. oktober 2026';
 
 export function buildTermsIntro(): string {
-  const controller = formatDataControllerBlock();
-  const who = controller ?? 'Folkets Meninger';
-  return `${who} tilbyr en uavhengig plattform for å følge Stortinget og dele meninger. Ved å opprette konto godtar du disse vilkårene.`;
+  return `${DATA_CONTROLLER.responsibleName} tilbyr en uavhengig plattform for å følge Stortinget og dele meninger. Ved å opprette konto godtar du disse vilkårene.`;
 }
 
 export const TERMS_SECTIONS = [

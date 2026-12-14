@@ -23,7 +23,7 @@ export default async function BloggIndexPage() {
   return (
     <BlogIndexView
       title="Forklart: Stortinget, høringer og din stemme"
-      intro="Korte artikler om saker, høringer og hvordan du kan delta — uten persondata i teksten."
+      intro="Korte artikler om saker, høringer og hvordan du kan delta."
       categories={categories}
       featured={featured}
       posts={posts}
