@@ -23,6 +23,16 @@ function normalizeRow(row: Record<string, unknown>): SiteFeedbackAdminRow | null
     status: status as SiteFeedbackAdminRow['status'],
     handled_at: typeof row.handled_at === 'string' ? row.handled_at : null,
     handled_by: typeof row.handled_by === 'string' ? row.handled_by : null,
+    suggested_category:
+      typeof row.suggested_category === 'string' ? row.suggested_category : null,
+    suggested_duplicate_of:
+      typeof row.suggested_duplicate_of === 'string' ? row.suggested_duplicate_of : null,
+    suggested_spam: typeof row.suggested_spam === 'boolean' ? row.suggested_spam : null,
+    suggested_privacy_flag:
+      typeof row.suggested_privacy_flag === 'boolean' ? row.suggested_privacy_flag : null,
+    suggestion_model:
+      typeof row.suggestion_model === 'string' ? row.suggestion_model : null,
+    suggested_at: typeof row.suggested_at === 'string' ? row.suggested_at : null,
   };
 }
 

@@ -29,6 +29,8 @@ import { SakStatusCard } from '@/components/sak/sak-status-card';
 import { SakAiSummaryDeferred } from '@/components/sak/sak-ai-summary-deferred';
 import { SakPageDeferredFallback } from '@/components/sak/sak-page-deferred-fallback';
 import { SakOpenPollStickySlot } from '@/components/sak/sak-open-poll-sticky-slot';
+import { resolveSakMetadataDescription } from '@/lib/issue-content-drafts/metadata-description';
+import { getPublishedIssueSeoDescription } from '@/lib/issue-content-drafts/published-seo.server';
 import { SAK_PAGE_TYPE_LABELS, sakShareDescription } from '@/lib/sak/sak-page-presentation';
 import {
   resolveSakTitleDisplay,
@@ -63,7 +65,9 @@ export async function generateMetadata({
     officialTitle: resolveStortingetOfficialTitle({ tittel: detail.tittel, sakTitle: sak.title }),
   });
   const title = (titleDisplay.heading || 'Stortingssak').trim();
-  const description = sakShareDescription(sak, detail, title);
+  const fallbackDescription = sakShareDescription(sak, detail, title);
+  const publishedSeo = await getPublishedIssueSeoDescription(id);
+  const description = resolveSakMetadataDescription(publishedSeo, fallbackDescription);
 
   const keywords = [
     ...(detail.emne_liste ?? []).map((emne) => emne.navn),
