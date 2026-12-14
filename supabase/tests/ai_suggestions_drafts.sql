@@ -178,10 +178,10 @@ BEGIN
 
   DELETE FROM public.issue_translations WHERE issue_id = v_topic_issue;
   DELETE FROM public.issue_content_drafts WHERE issue_id = v_issue_id;
-  DELETE FROM public.site_feedback WHERE id = v_feedback_id;
 
   RESET ROLE;
 
+  DELETE FROM public.site_feedback WHERE id = v_feedback_id;
   DELETE FROM public.stortinget_issues WHERE id IN (v_issue_id, v_topic_issue);
 
   RAISE NOTICE 'ai_suggestions_drafts.sql: ok';
