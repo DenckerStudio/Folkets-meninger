@@ -26,6 +26,7 @@ const baseRow: BlogDraftReviewItem = {
   restoredAt: null,
   payloadAdminUrl: 'https://cms.example.test/admin/collections/posts/post-1',
   categorySlug: null,
+  argumentMap: null,
 };
 
 const saved = {

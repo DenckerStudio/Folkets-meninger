@@ -48,6 +48,8 @@ export type PayloadMedia = {
   };
 };
 
+import type { BlogArgumentMapSnapshot } from '@/lib/blog/argument-map';
+
 export type PayloadPost = {
   id: string;
   slug: string;
@@ -68,6 +70,7 @@ export type PayloadPost = {
   relatedSakIds?: Array<{ id: string }> | null;
   relatedHoringIds?: Array<{ id: string }> | null;
   sources?: Array<{ label: string; url: string; id?: string }> | null;
+  argumentMap?: BlogArgumentMapSnapshot | null;
   heroImage?: PayloadMedia | string | null;
   ai?: {
     assisted?: boolean | null;

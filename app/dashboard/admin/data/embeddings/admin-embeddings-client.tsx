@@ -6,8 +6,7 @@ import { AdminBackLink } from '@/components/admin/admin-shell';
 import { PageHeader } from '@/components/page-header';
 import type { AdminEmbeddingCoverage } from '@/lib/admin/embeddings/coverage';
 import { formatMediumDateTime } from '@/lib/format/date';
-const NOT_READY_MESSAGE =
-  'Embedding-dekning er ikke tilgjengelig i databasen ennå. Kontakt drift hvis dette vedvarer etter oppdatert database.';
+const NOT_READY_MESSAGE = 'Embedding-dekning er ikke tilgjengelig akkurat nå.';
 
 function formatNbDate(iso: string | null): string {
   if (!iso) return '—';

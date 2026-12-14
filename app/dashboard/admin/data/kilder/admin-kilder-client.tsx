@@ -10,8 +10,7 @@ import {
   adminRagDocumentTypeLabel,
 } from '@/lib/admin/kilder/source-type-labels';
 import { formatMediumDateTime } from '@/lib/format/date';
-const NOT_READY_MESSAGE =
-  'Kildeoversikten er ikke tilgjengelig i databasen ennå. Kontakt drift hvis dette vedvarer etter oppdatert database.';
+const NOT_READY_MESSAGE = 'Kildeoversikten er ikke tilgjengelig akkurat nå.';
 
 function formatNbDate(iso: string | null): string {
   if (!iso) return '—';
