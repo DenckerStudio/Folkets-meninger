@@ -30,6 +30,10 @@ import { SakAiSummaryDeferred } from '@/components/sak/sak-ai-summary-deferred';
 import { SakPageDeferredFallback } from '@/components/sak/sak-page-deferred-fallback';
 import { SakOpenPollStickySlot } from '@/components/sak/sak-open-poll-sticky-slot';
 import { SAK_PAGE_TYPE_LABELS, sakShareDescription } from '@/lib/sak/sak-page-presentation';
+import {
+  resolveSakTitleDisplay,
+  resolveStortingetOfficialTitle,
+} from '@/lib/sak/sak-title-display';
 import { cn } from '@/lib/utils';
 import { SakPageDeferred } from './sak-page-deferred';
 import StanceSection from './stance-section';
@@ -53,8 +57,12 @@ export async function generateMetadata({
     });
   }
 
-  const { sak, detail } = bundle;
-  const title = (detail.korttittel || detail.tittel || sak.title || 'Stortingssak').trim();
+  const { sak, detail, issueMeta } = bundle;
+  const titleDisplay = resolveSakTitleDisplay({
+    shortTitle: issueMeta?.shortTitle,
+    officialTitle: resolveStortingetOfficialTitle({ tittel: detail.tittel, sakTitle: sak.title }),
+  });
+  const title = (titleDisplay.heading || 'Stortingssak').trim();
   const description = sakShareDescription(sak, detail, title);
 
   const keywords = [
@@ -131,10 +139,15 @@ export default async function SakPage({
         typeof detailedContent?.dokumentgruppe === 'number' ? detailedContent.dokumentgruppe : null,
     });
 
-  const officialTitle = (detailedContent?.korttittel || detailedContent?.tittel || sak.title).trim();
-  const officialDescription = (detailedContent?.tittel || sak.summary || '').trim();
-  const descriptionToShow =
-    officialDescription && officialDescription !== officialTitle ? officialDescription : '';
+  const titleDisplay = resolveSakTitleDisplay({
+    shortTitle: issueMeta?.shortTitle,
+    officialTitle: resolveStortingetOfficialTitle({
+      tittel: detailedContent?.tittel,
+      sakTitle: sak.title,
+    }),
+  });
+  const pageHeading = titleDisplay.heading || 'Stortingssak';
+  const officialTitleUnderHeading = titleDisplay.officialTitle;
 
   const sakType =
     detailedContent?.type != null
@@ -172,8 +185,8 @@ export default async function SakPage({
         <BackButton fallbackHref={routes.utforsk} />
         <SakPageActions
           sakId={sak.id}
-          title={officialTitle}
-          description={sakShareDescription(sak, detailedContent, officialTitle)}
+          title={pageHeading}
+          description={sakShareDescription(sak, detailedContent, pageHeading)}
           className="sm:justify-end"
         />
       </div>
@@ -216,12 +229,13 @@ export default async function SakPage({
           id="sak-tittel"
           className="text-balance text-xl font-semibold tracking-tight break-words text-foreground sm:text-2xl"
         >
-          {officialTitle}
+          {pageHeading}
         </h1>
-        {descriptionToShow ? (
-          <p id="sak-offisiell-beskrivelse" className="text-sm leading-relaxed text-muted-foreground">
-            {descriptionToShow}
-          </p>
+        {officialTitleUnderHeading ? (
+          <div className="space-y-1" id="sak-offisiell-tittel">
+            <p className="text-sm font-medium text-muted-foreground">Offisiell tittel</p>
+            <p className="text-sm leading-relaxed text-muted-foreground">{officialTitleUnderHeading}</p>
+          </div>
         ) : null}
         {!isDedicatedResearchSak && statusHighlight ? (
           <SakStatusCard sakId={sak.id} highlight={statusHighlight} />
@@ -229,8 +243,8 @@ export default async function SakPage({
         {!isDedicatedResearchSak ? <SakKortFortalt summary={storedSummary} /> : null}
         <StanceSection
           sakId={sak.id}
-          sakTitle={officialTitle}
-          sakSummary={descriptionToShow || officialTitle}
+          sakTitle={pageHeading}
+          sakSummary={officialTitleUnderHeading || pageHeading}
         />
         {!isDedicatedResearchSak ? (
           <SakAiSummaryDeferred

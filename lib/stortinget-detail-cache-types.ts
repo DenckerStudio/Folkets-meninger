@@ -5,4 +5,5 @@ export type SakIssueMeta = {
   status: ReturnType<typeof resolveSakListStatus>;
   ferdigbehandlet: boolean | null;
   votingClosesAt: string | null;
+  shortTitle: string | null;
 };
