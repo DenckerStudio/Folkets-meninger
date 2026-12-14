@@ -129,6 +129,9 @@ for f in $(ls -1 supabase/migrations/*.sql | sort); do
   psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f "$f"
 done
 
+echo "Running site_feedback_inbox.sql ..."
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/site_feedback_inbox.sql
+
 echo "Dropping prod-drift tables before 150000 ..."
 psql "$DB_URL" -v ON_ERROR_STOP=1 -q <<'SQL'
 DROP TABLE IF EXISTS public.opinion_innspill_endorsements CASCADE;
