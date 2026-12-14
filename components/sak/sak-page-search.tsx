@@ -159,7 +159,7 @@ export function SakPageSearch({ corpus, className }: { corpus: SakPageSearchCorp
                   className={cn(HIT_BUTTON_CLASS, index === resolvedActiveIndex && 'bg-muted/60')}
                 >
                   <span className="font-medium text-foreground">{hit.label}</span>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-sm text-muted-foreground">
                     {KIND_LABEL[hit.kind]} · {hit.snippet.slice(0, 120)}
                   </span>
                 </button>

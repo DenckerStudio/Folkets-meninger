@@ -298,7 +298,7 @@ export function AlignmentScore({
               Brukere av Folkets Meninger
             </h3>
             {folkAggregatePublic ? (
-              <span className="text-xs text-muted-foreground">{formatStemmerCount(comparison.folk.total)}</span>
+              <span className="text-sm text-muted-foreground">{formatStemmerCount(comparison.folk.total)}</span>
             ) : null}
           </div>
           {folkAggregatePublic ? (
@@ -346,7 +346,7 @@ export function AlignmentScore({
           <div className="mb-2 flex items-baseline justify-between gap-2">
             <h3 className="text-sm font-medium uppercase tracking-wider text-muted-foreground">Stortinget</h3>
             {comparison.stortinget ? (
-              <span className="text-xs text-muted-foreground">
+              <span className="text-sm text-muted-foreground">
                 {comparison.stortinget.decided === 1 ? '1 avgitt stemme' : `${comparison.stortinget.decided} avgitte stemmer`}
               </span>
             ) : null}
@@ -388,7 +388,7 @@ export function AlignmentScore({
       </div>
 
       {comparison.votering?.votering_tema ? (
-        <p className="mt-5 text-xs text-muted-foreground">
+        <p className="mt-5 text-sm text-muted-foreground">
           Voteringstema: {comparison.votering.votering_tema}
           {comparison.otherVoteringCount > 0
             ? ` · ${comparison.otherVoteringCount} andre voteringer i saken`
@@ -397,7 +397,7 @@ export function AlignmentScore({
       ) : null}
 
       {comparison.verdict === 'insufficient' ? (
-        <p className="mt-3 text-xs text-muted-foreground">
+        <p className="mt-3 text-sm text-muted-foreground">
           Samsvars-score vises når minst {MIN_PUBLIC_AGGREGATE_N} anonyme stemmer er avgitt.
         </p>
       ) : null}
