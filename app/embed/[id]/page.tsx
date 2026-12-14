@@ -13,6 +13,7 @@ import {
   isPollVotingOpen,
 } from '@/lib/polls/service';
 import { redactPollTotalsForViewer } from '@/lib/polls/poll-distribution-reveal';
+import { stripFixedSummaryOpening } from '@/lib/format/summary-opening';
 import { parsePollEmbedOptions } from '@/lib/polls/embed';
 import { resolvePublicPollSharePage } from '@/lib/polls/retired-system';
 import { buildPollShareRelativePath, buildPollShareUrl, isShareablePoll } from '@/lib/polls/share';
@@ -94,6 +95,7 @@ export default async function PollEmbedPage({ params, searchParams }: PageProps)
   const openOnSite = buildPollShareRelativePath(poll.id, { ref: 'embed' });
   const researchTopicId = await getResearchTopicIdForPoll(poll.id);
   const sakLink = resolvePollSourceSakLink(poll.stortingetIssueId, { researchTopicId });
+  const neutralSummary = stripFixedSummaryOpening(poll.neutralSummary);
 
   return (
     <div lang="nb">
@@ -124,9 +126,9 @@ export default async function PollEmbedPage({ params, searchParams }: PageProps)
           >
             {poll.title}
           </h1>
-          {!compact && poll.neutralSummary ? (
+          {!compact && neutralSummary ? (
             <p className="text-sm leading-relaxed text-muted-foreground">
-              {poll.neutralSummary.trim().slice(0, 240)}
+              {neutralSummary.slice(0, 240)}
             </p>
           ) : null}
 

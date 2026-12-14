@@ -8,6 +8,7 @@ import {
   buildPageMetadata,
   truncateDescription,
 } from '@/lib/seo/metadata';
+import { stripFixedSummaryOpening } from '@/lib/format/summary-opening';
 import { formatPollDisplayTitle } from '@/lib/polls/display-title';
 import { isPollVotingOpen } from '@/lib/polls/format';
 import { pollBallotRunningTextPhrase } from '@/lib/polls/ballot-buttons';
@@ -43,13 +44,14 @@ export function delOpenGraphImageUrl(pollId: string, totals: PollTotals): string
 
 export function buildPollDetailPageMetadata(poll: PollRecord, totals: PollTotals): Metadata {
   const title = formatPollDisplayTitle(poll.title);
+  const neutralSummary = stripFixedSummaryOpening(poll.neutralSummary);
   const ogTotals = redactPollTotalsForViewer(totals, isPollVotingOpen(poll), false);
   const imageUrl = pollOpenGraphImageUrl(poll.id, ogTotals);
   const imageAlt = pollOgImageAlt(poll.title, ogTotals);
   const base = buildPageMetadata({
     title,
     description: truncateDescription(
-      poll.neutralSummary || `${title} — stem ${pollBallotRunningTextPhrase()}.`,
+      neutralSummary || `${title} — stem ${pollBallotRunningTextPhrase()}.`,
     ),
     canonicalPath: routes.poll(poll.id),
     images: [imageUrl],
@@ -160,10 +162,12 @@ export function buildDelSharePageMetadata({ poll, pollId, totals }: DelShareMeta
   const shareable = Boolean(poll && isShareablePoll(poll));
 
   const title = shareable && poll ? poll.title : SITE_NAME;
+  const neutralSummary =
+    shareable && poll ? stripFixedSummaryOpening(poll.neutralSummary) : '';
   const description =
     shareable && poll
-      ? poll.neutralSummary.trim()
-        ? truncateDescription(poll.neutralSummary, 155)
+      ? neutralSummary
+        ? truncateDescription(neutralSummary, 155)
         : `Stem ${pollBallotRunningTextPhrase()}. Se hva andre mener på Folkets Meninger.`
       : DEFAULT_DESCRIPTION;
 
