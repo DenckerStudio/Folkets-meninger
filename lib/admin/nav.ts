@@ -6,6 +6,7 @@ import {
   ClipboardCheck,
   Columns3,
   Gavel,
+  Inbox,
   LayoutDashboard,
   Layers,
   Lightbulb,
@@ -26,6 +27,8 @@ export type AdminNavItem = {
   id: string;
   title: string;
   description: string;
+  /** Når satt: vis antall i navigasjonen (server-hentet). */
+  badgeCountKey?: string;
   href?: string;
   /** Når satt: åpnes i ny fane med `rel="noopener noreferrer"`. */
   external?: boolean;
@@ -43,6 +46,15 @@ export const adminNavItems: AdminNavItem[] = [
     href: routes.adminForslag,
     icon: Lightbulb,
     status: 'active',
+  },
+  {
+    id: 'innspill',
+    title: 'Innspill',
+    description: 'Meldinger fra kontaktskjemaet',
+    href: routes.adminInnspill,
+    icon: Inbox,
+    status: 'active',
+    badgeCountKey: 'site_feedback_ny',
   },
   {
     id: 'research',

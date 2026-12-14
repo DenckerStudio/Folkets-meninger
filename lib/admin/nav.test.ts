@@ -13,6 +13,12 @@ assert.equal(forslag.title, 'Appens fremtid');
 assert.equal(forslag.status, 'active');
 assert.equal(forslag.href, routes.adminForslag);
 
+const innspill = adminNavItems.find((item) => item.id === 'innspill');
+assert.ok(innspill);
+assert.equal(innspill.title, 'Innspill');
+assert.equal(innspill.href, routes.adminInnspill);
+assert.equal(innspill.badgeCountKey, 'site_feedback_ny');
+
 const brukere = adminNavItems.find((item) => item.id === 'brukere');
 assert.ok(brukere);
 assert.equal(brukere.status, 'active');

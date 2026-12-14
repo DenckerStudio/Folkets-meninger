@@ -30,9 +30,20 @@ function adminNavLinkClass(active: boolean): string {
 
 type AdminShellProps = {
   children: React.ReactNode;
+  /** Antall per `badgeCountKey` på admin-nav (f.eks. uleste innspill). */
+  navBadgeCounts?: Record<string, number>;
 };
 
-export function AdminShell({ children }: AdminShellProps) {
+function AdminNavBadge({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span className="inline-flex min-h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-xs font-semibold tabular-nums text-white">
+      {count > 99 ? '99+' : count}
+    </span>
+  );
+}
+
+export function AdminShell({ children, navBadgeCounts = {} }: AdminShellProps) {
   const pathname = usePathname() ?? '';
 
   return (
@@ -71,6 +82,10 @@ export function AdminShell({ children }: AdminShellProps) {
               </a>
             );
           }
+          const badgeCount =
+            item.badgeCountKey && navBadgeCounts[item.badgeCountKey]
+              ? navBadgeCounts[item.badgeCountKey]
+              : 0;
           return (
             <Link
               key={item.id}
@@ -80,6 +95,7 @@ export function AdminShell({ children }: AdminShellProps) {
             >
               <Icon className="h-4 w-4 shrink-0" aria-hidden />
               {item.title}
+              <AdminNavBadge count={badgeCount ?? 0} />
             </Link>
           );
         })}

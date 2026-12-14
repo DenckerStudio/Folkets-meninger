@@ -59,6 +59,7 @@ export const routes = {
   adminStats: `${DASHBOARD_PREFIX}/admin/statistikk`,
   adminReels: `${DASHBOARD_PREFIX}/admin/reels`,
   adminForslag: `${DASHBOARD_PREFIX}/admin/forslag`,
+  adminInnspill: `${DASHBOARD_PREFIX}/admin/innspill`,
   adminBrukere: `${DASHBOARD_PREFIX}/admin/brukere`,
   adminStemmePlus: `${DASHBOARD_PREFIX}/admin/stemme-plus`,
   adminResearch: `${DASHBOARD_PREFIX}/admin/research`,
