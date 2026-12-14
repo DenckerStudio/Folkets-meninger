@@ -22,6 +22,12 @@ const sampleRow: SiteFeedbackAdminRow = {
   status: 'ny',
   handled_at: null,
   handled_by: null,
+  suggested_category: null,
+  suggested_duplicate_of: null,
+  suggested_spam: null,
+  suggested_privacy_flag: null,
+  suggestion_model: null,
+  suggested_at: null,
 };
 
 function makeDeps(overrides: Partial<AdminSiteFeedbackApiDeps> = {}): {

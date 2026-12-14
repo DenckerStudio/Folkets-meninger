@@ -11,6 +11,12 @@ export type SiteFeedbackAdminRow = {
   status: SiteFeedbackStatus;
   handled_at: string | null;
   handled_by: string | null;
+  suggested_category: string | null;
+  suggested_duplicate_of: string | null;
+  suggested_spam: boolean | null;
+  suggested_privacy_flag: boolean | null;
+  suggestion_model: string | null;
+  suggested_at: string | null;
 };
 
 export type SiteFeedbackListResult = {

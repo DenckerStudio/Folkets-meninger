@@ -6,6 +6,8 @@ import { ClipboardCheck } from 'lucide-react';
 import { AdminBackLink } from '@/components/admin/admin-shell';
 import { AiSummaryReview } from '@/components/admin/ai-summary-review';
 import { BlogDraftReview } from '@/components/admin/blog-draft-review';
+import { IssueContentDraftReview } from '@/components/admin/issue-content-draft-review';
+import { IssueTranslationReview } from '@/components/admin/issue-translation-review';
 import { ReelDraftReview } from '@/components/admin/reel-draft-review';
 import { parseVurderTab, VURDER_TABS, type VurderTabId } from '@/lib/admin/vurder-tabs';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
@@ -30,6 +32,10 @@ function VurderPanel({ tab }: { tab: VurderTabId }) {
       return <BlogDraftReview />;
     case 'sammendrag':
       return <AiSummaryReview />;
+    case 'sak-utkast':
+      return <IssueContentDraftReview />;
+    case 'oversettelser':
+      return <IssueTranslationReview />;
     default: {
       const unreachable: never = tab;
       return unreachable;

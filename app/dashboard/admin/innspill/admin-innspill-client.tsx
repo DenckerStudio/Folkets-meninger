@@ -1,7 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
-import { Inbox, ShieldAlert } from 'lucide-react';
+import { Inbox, Lightbulb, ShieldAlert } from 'lucide-react';
 import { AdminBackLink } from '@/components/admin/admin-shell';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/dashboard/empty-state';
@@ -20,7 +21,12 @@ import {
   isPersonvernResponseOverdue,
   personvernResponseDeadlineLabel,
 } from '@/lib/admin/site-feedback/personvern-deadline';
+import {
+  formatSuggestedCategory,
+  siteFeedbackHasSuggestion,
+} from '@/lib/admin/site-feedback/suggestion-display';
 import type { SiteFeedbackAdminRow, SiteFeedbackListResult } from '@/lib/admin/site-feedback/types';
+import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
 type StatusFilter = 'all' | SiteFeedbackStatus;
@@ -171,6 +177,7 @@ export default function AdminInnspillClient() {
             return (
             <li
               key={item.id}
+              id={`innspill-${item.id}`}
               className={cn(
                 'rounded-xl border bg-card p-4 shadow-sm',
                 isPersonvern
@@ -242,6 +249,50 @@ export default function AdminInnspillClient() {
                 </p>
               ) : null}
               <p className="mt-3 whitespace-pre-wrap text-sm text-foreground">{item.message}</p>
+
+              {siteFeedbackHasSuggestion(item) ? (
+                <div className="mt-4 space-y-2 rounded-lg border border-dashed border-border bg-muted/40 p-3 text-sm text-foreground">
+                  <p className="flex items-center gap-2 font-medium text-foreground">
+                    <Lightbulb className="h-4 w-4 text-brand" aria-hidden />
+                    Forslag
+                  </p>
+                  {item.suggested_category ? (
+                    <p>
+                      <span className="text-muted-foreground">Foreslått kategori: </span>
+                      {formatSuggestedCategory(item.suggested_category)}
+                    </p>
+                  ) : null}
+                  {item.suggested_duplicate_of ? (
+                    <p>
+                      <span className="text-muted-foreground">Mulig duplikat: </span>
+                      <Link
+                        href={`${routes.adminInnspill}#innspill-${item.suggested_duplicate_of}`}
+                        className="min-h-11 underline-offset-4 hover:underline"
+                      >
+                        Vis innspill
+                      </Link>
+                    </p>
+                  ) : null}
+                  {item.suggested_spam !== null ? (
+                    <p>
+                      <span className="text-muted-foreground">Spam: </span>
+                      {item.suggested_spam ? 'Ja' : 'Nei'}
+                    </p>
+                  ) : null}
+                  {item.suggested_privacy_flag !== null ? (
+                    <p>
+                      <span className="text-muted-foreground">Personvern: </span>
+                      {item.suggested_privacy_flag ? 'Ja' : 'Nei'}
+                    </p>
+                  ) : null}
+                  {item.suggested_at ? (
+                    <p className="text-muted-foreground">
+                      Mottatt {formatWhen(item.suggested_at)}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+
               <div className="mt-4 flex flex-wrap gap-2">
                 {item.status !== 'lest' && item.status !== 'besvart' ? (
                   <Button

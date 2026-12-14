@@ -8,6 +8,8 @@ assert.equal(parseVurderTab('ukjent'), 'reels');
 assert.equal(parseVurderTab('reels'), 'reels');
 assert.equal(parseVurderTab('blogg'), 'blogg');
 assert.equal(parseVurderTab('sammendrag'), 'sammendrag');
+assert.equal(parseVurderTab('sak-utkast'), 'sak-utkast');
+assert.equal(parseVurderTab('oversettelser'), 'oversettelser');
 
 assert.equal(adminVurderHref('blogg'), '/dashboard/admin/vurder?fane=blogg');
 assert.equal(
