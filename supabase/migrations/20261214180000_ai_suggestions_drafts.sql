@@ -270,7 +270,7 @@ BEGIN
   v_quality_reason := nullif(btrim(coalesce(p_quality_reason, '')), '');
   v_neutrality_reason := nullif(btrim(coalesce(p_neutrality_reason, '')), '');
 
-  INSERT INTO public.issue_content_drafts (issue_id, updated_at)
+  INSERT INTO issue_content_drafts (issue_id, updated_at)
   VALUES (v_issue_id, now())
   ON CONFLICT (issue_id) DO NOTHING;
 
@@ -355,7 +355,7 @@ BEGIN
   v_summary := nullif(btrim(coalesce(p_summary, '')), '');
   v_model := nullif(btrim(coalesce(p_model, '')), '');
 
-  INSERT INTO public.issue_translations (
+  INSERT INTO issue_translations (
     issue_id,
     lang,
     title,
