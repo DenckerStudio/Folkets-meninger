@@ -92,6 +92,63 @@ export const mockAdminHttpErrors = {
   fiveXxByDay: [{ bucketDate: '2026-12-06', requestCount: 2 }],
 };
 
+export const mockAdminRecommendations = {
+  ready: true,
+  snapshot: {
+    id: '00000000-0000-4000-8000-00000000e2e1',
+    runDate: '2026-12-14',
+    generatedAt: '2026-12-14T06:00:00+01:00',
+    storedAt: '2026-12-14T05:05:00.000Z',
+    periodDays: 7,
+    model: 'e2e-mock-local-model',
+    sourceSummary: null,
+    items: [
+      {
+        kind: 'blog_topic' as const,
+        title: 'Strømpris og energipolitikk',
+        reason:
+          'Flere bloggartikler om energi fikk markant flere visninger siste uke, uten at temaet er løftet i redaksjonell kalender.',
+        priority: 1 as const,
+        metrics: {
+          pageviews: 1234,
+          visitors: null,
+          changePct: 12,
+          previousPageviews: null,
+          pageviews30d: 9000,
+          visitors30d: null,
+        },
+        links: [
+          { label: 'Blogg', path: '/blogg' },
+          { label: 'Artikkel', path: '/blogg/strompris-lang-slug-som-kan-brytes-pa-mobil' },
+        ],
+      },
+      {
+        kind: 'issue' as const,
+        title: 'Prop. 133 L',
+        reason: 'Saken har jevn trafikk fra søk og deling.',
+        priority: 2 as const,
+        metrics: {
+          pageviews: 640,
+          visitors: null,
+          changePct: null,
+          previousPageviews: null,
+          pageviews30d: null,
+          visitors30d: null,
+        },
+        links: [{ label: 'Saken', path: '/saker/103102' }],
+      },
+      {
+        kind: 'trend' as const,
+        title: 'Bolig og utleie',
+        reason: 'Økende interesse på tvers av stier med «bolig» i URL.',
+        priority: 2 as const,
+        metrics: null,
+        links: [],
+      },
+    ],
+  },
+};
+
 export const mockAdminUmami = {
   status: 'ready' as const,
   periodDays: 30 as const,

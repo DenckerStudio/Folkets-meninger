@@ -16,6 +16,11 @@ import { AnalyticsCollectionDisabled } from '@/components/admin/analytics/analyt
 import { PlatformKeyMetrics } from '@/components/admin/analytics/platform-key-metrics';
 import { PlatformTimeSeriesChart } from '@/components/admin/analytics/platform-time-series-chart';
 import { UmamiVisitsCard } from '@/components/admin/analytics/umami-visits-card';
+import {
+  AdminRecommendationsCard,
+  type AdminRecommendationsCardState,
+} from '@/components/admin/analytics/admin-recommendations-card';
+import type { AdminRecommendationsLoadResult } from '@/lib/admin/analytics/recommendations.types';
 import { ResponsiveRankedTable } from '@/components/admin/analytics/responsive-ranked-table';
 import { AdminBackLink } from '@/components/admin/admin-shell';
 import { isAnalyticsEnabled } from '@/lib/analytics/flags';
@@ -143,27 +148,34 @@ type UmamiLoadState =
   | { status: 'loading' }
   | { status: 'ready'; data: UmamiAdminStatsResult };
 
+type RecommendationsLoadState = AdminRecommendationsCardState;
+
 function OversiktPanel({
   platformState,
   periodDays,
   onPeriodChange,
   loadState,
   umamiState,
+  recommendationsState,
 }: {
   platformState: PlatformLoadState;
   periodDays: AdminStatsPeriodDays;
   onPeriodChange: (days: AdminStatsPeriodDays) => void;
   loadState: LoadState;
   umamiState: UmamiLoadState;
+  recommendationsState: RecommendationsLoadState;
 }) {
   const trafficCollectionEnabled = isAnalyticsEnabled();
 
   return (
-    <div className="space-y-8">
-      <UmamiVisitsCard
-        umami={umamiState.status === 'loading' ? umamiState : umamiState.data}
-        periodDays={periodDays}
-      />
+    <div className="space-y-6">
+      <div className="grid min-w-0 gap-4 xl:grid-cols-2">
+        <UmamiVisitsCard
+          umami={umamiState.status === 'loading' ? umamiState : umamiState.data}
+          periodDays={periodDays}
+        />
+        <AdminRecommendationsCard state={recommendationsState} />
+      </div>
 
       {platformState.status === 'loading' ? (
         <p className="text-sm text-muted-foreground" role="status">
@@ -222,6 +234,7 @@ function StatTabPanel({
   onDownloadCsv,
   edgeState,
   umamiState,
+  recommendationsState,
 }: {
   tab: StatTabId;
   loadState: LoadState;
@@ -235,6 +248,7 @@ function StatTabPanel({
     | { status: 'error' }
     | { status: 'ready'; data: AdminHttpErrorsOverview };
   umamiState: UmamiLoadState;
+  recommendationsState: RecommendationsLoadState;
 }) {
   const trafficCollectionEnabled = isAnalyticsEnabled();
 
@@ -273,6 +287,7 @@ function StatTabPanel({
         onPeriodChange={onPeriodChange}
         loadState={loadState}
         umamiState={umamiState}
+        recommendationsState={recommendationsState}
       />
     );
   }
@@ -343,6 +358,8 @@ export default function AdminStatistikkClient({
   const [platformState, setPlatformState] = useState<PlatformLoadState>({ status: 'loading' });
   const [edgeState, setEdgeState] = useState<EdgeLoadState>({ status: 'loading' });
   const [umamiState, setUmamiState] = useState<UmamiLoadState>({ status: 'loading' });
+  const [recommendationsState, setRecommendationsState] =
+    useState<RecommendationsLoadState>({ status: 'loading' });
   const [downloading, setDownloading] = useState(false);
 
   const loadUmami = useCallback(async (days: AdminStatsPeriodDays) => {
@@ -359,6 +376,23 @@ export default function AdminStatistikkClient({
       setUmamiState({ status: 'ready', data });
     } catch {
       setUmamiState({ status: 'ready', data: { status: 'error' } });
+    }
+  }, []);
+
+  const loadRecommendations = useCallback(async () => {
+    setRecommendationsState({ status: 'loading' });
+    try {
+      const res = await fetch('/api/admin/analytics/recommendations', {
+        credentials: 'same-origin',
+      });
+      if (!res.ok) {
+        setRecommendationsState({ status: 'error' });
+        return;
+      }
+      const data = (await res.json()) as AdminRecommendationsLoadResult;
+      setRecommendationsState(data);
+    } catch {
+      setRecommendationsState({ status: 'error' });
     }
   }, []);
 
@@ -416,11 +450,12 @@ export default function AdminStatistikkClient({
 
     void load();
     void loadEdge();
+    void loadRecommendations();
 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadRecommendations]);
 
   useEffect(() => {
     void loadPlatform(periodDays);
@@ -518,6 +553,7 @@ export default function AdminStatistikkClient({
           onDownloadCsv={downloadCsv}
           edgeState={edgeState}
           umamiState={umamiState}
+          recommendationsState={recommendationsState}
         />
       </section>
 

@@ -6,6 +6,7 @@ import {
   mockAdminOverview,
   mockAdminPlatform,
   mockAdminUmami,
+  mockAdminRecommendations,
 } from './fixtures/admin-statistikk-analytics-mocks';
 
 const ARTIFACT_DIR = '/opt/cursor/artifacts';
@@ -31,6 +32,13 @@ async function mockAnalyticsApis(page: Page) {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(mockAdminUmami),
+    });
+  });
+  await page.route('**/api/admin/analytics/recommendations', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(mockAdminRecommendations),
     });
   });
   await page.route('**/api/admin/analytics/http-errors?**', async (route) => {
@@ -116,6 +124,8 @@ async function openStatistikkAsAdmin(page: Page) {
   await expect(page.getByRole('heading', { name: 'Statistikk' })).toBeVisible();
   await expect(page.getByText('Laster plattformtall')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Besøk (Umami)' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Anbefalinger' })).toBeVisible();
+  await expect(page.getByText('Strømpris og energipolitikk')).toBeVisible();
   return true;
 }
 
