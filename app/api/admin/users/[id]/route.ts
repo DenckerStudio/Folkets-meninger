@@ -129,7 +129,7 @@ export async function DELETE(request: Request, context: RouteContext) {
       if (pgError.code === 'PGRST202') {
         return NextResponse.json(
           {
-            error: 'Brukeradmin er ikke tilgjengelig ennå (database-migrasjon mangler)',
+            error: 'Brukeradmin er ikke tilgjengelig akkurat nå.',
           },
           { status: 503 },
         );

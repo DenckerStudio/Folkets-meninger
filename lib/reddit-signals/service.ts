@@ -141,8 +141,7 @@ export async function listRedditSignalsForAdmin(
         filteredTotal: 0,
         previewFixture: false,
         tableMissing: true,
-        tableMissingMessage:
-          'Signaltabellen er ikke tilgjengelig ennå. En administrator må kjøre den ventende databasemigrasjonen.',
+        tableMissingMessage: 'Signallisten er ikke tilgjengelig akkurat nå.',
       };
     }
     throw error;

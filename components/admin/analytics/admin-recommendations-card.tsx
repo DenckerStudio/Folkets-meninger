@@ -53,15 +53,7 @@ export function AdminRecommendationsCard({ state }: AdminRecommendationsCardProp
   const load = state;
 
   if (!load.ready) {
-    return (
-      <div className="min-w-0 rounded-xl border border-dashed border-border bg-muted/20 p-4">
-        <h2 className="text-sm font-semibold text-foreground">Anbefalinger</h2>
-        <p className="mt-2 text-sm text-muted-foreground" role="status">
-          Anbefalinger er ikke tilgjengelig i databasen ennå. En administrator må kjøre den ventende
-          migrasjonen før de vises her.
-        </p>
-      </div>
-    );
+    return null;
   }
 
   const snapshot = load.snapshot;

@@ -77,25 +77,16 @@ export function StemmePlusAdmin({ checkoutConfigured: serverCheckoutConfigured }
     });
   };
 
-  const stripeNotice = checkoutConfigured
-    ? ''
-    : ' Betaling med Stripe er ikke slått på i dette miljøet.';
-
   return (
     <div className="space-y-6">
       <PageHeader
         as="h2"
         title="Stemme+"
-        description={`Tildel eller fjern Stemme+ (${STEMME_PLUS_MONTHLY_PRICE_NOK} kr/mnd).${stripeNotice}`}
+        description={`Tildel eller fjern Stemme+ (${STEMME_PLUS_MONTHLY_PRICE_NOK} kr/mnd).`}
       />
 
       <p className="text-sm text-muted-foreground">
         Aktive støttespillere: <span className="font-semibold text-foreground">{supporters.length}</span>
-        {!checkoutConfigured ? (
-          <span className="ml-2 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-200">
-            Stripe ikke konfigurert
-          </span>
-        ) : null}
       </p>
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}

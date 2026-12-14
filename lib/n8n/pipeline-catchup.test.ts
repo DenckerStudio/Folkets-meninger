@@ -45,7 +45,7 @@ assert.equal(
 );
 assert.equal(
   pipelineCatchupUserMessage({ health: false, embeddingsIssuesTriggered: 0 }),
-  'Ingen oppfrisking ble startet. Helsesjekken for pipelinen er ikke konfigurert i dette miljøet.',
+  'Ingen oppfrisking ble startet.',
 );
 assert.match(
   pipelineCatchupUserMessage(undefined),

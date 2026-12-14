@@ -9,7 +9,7 @@ export const OPPFANGET_FILTER_EMPTY_DESCRIPTION =
   'Prøv å endre eller fjerne filtervalgene.';
 export const OPPFANGET_REDDIT_EMPTY_TITLE = 'Ingen Reddit-signaler';
 export const OPPFANGET_REDDIT_EMPTY_DESCRIPTION =
-  'Reddit-henting er ikke aktivert ennå.';
+  'Ingen Reddit-signaler å vise ennå.';
 
 export function shouldShowOppfangetRedditTypeEmpty(
   data: OppfangetListResponse | null,

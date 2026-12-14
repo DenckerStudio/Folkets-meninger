@@ -10,9 +10,6 @@ import {
   adminRagDocumentTypeLabel,
 } from '@/lib/admin/kilder/source-type-labels';
 import { formatMediumDateTime } from '@/lib/format/date';
-const NOT_READY_MESSAGE =
-  'Kildeoversikten er ikke klar i databasen ennå. Coolify Expert må kjøre backup og dry-run, deretter den ventende databasemigrasjonen.';
-
 function formatNbDate(iso: string | null): string {
   if (!iso) return '—';
   const formatted = formatMediumDateTime(iso);
@@ -40,14 +37,7 @@ export default function AdminKilderClient({ initialData }: Props) {
         />
       </div>
 
-      {!initialData.ready ? (
-        <p
-          role="status"
-          className="rounded-xl border border-border bg-muted/40 p-4 text-sm text-foreground"
-        >
-          {NOT_READY_MESSAGE}
-        </p>
-      ) : (
+      {initialData.ready ? (
         <>
           <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-xl border border-border bg-card p-4">
@@ -217,7 +207,7 @@ export default function AdminKilderClient({ initialData }: Props) {
             )}
           </section>
         </>
-      )}
+      ) : null}
     </div>
   );
 }

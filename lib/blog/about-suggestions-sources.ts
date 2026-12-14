@@ -190,7 +190,6 @@ export async function loadAboutSuggestionSources(): Promise<AboutSuggestionSourc
   let cmsState: AboutSuggestionCmsState = 'ok';
   if (published.state === 'unconfigured') {
     cmsState = 'unconfigured';
-    notes.push('Bloggen er ikke koblet til fra denne serveren, så forslagene er ikke sjekket mot publiserte om-innlegg.');
   } else if (published.state === 'failed') {
     cmsState = 'failed';
     notes.push('Kunne ikke lese publiserte om-innlegg. Forslagene kan derfor gjenta noe som allerede er skrevet.');
@@ -225,9 +224,7 @@ export async function loadAboutSuggestionSources(): Promise<AboutSuggestionSourc
   if (research.note) notes.push(research.note);
 
   const web = await loadWeb();
-  if (!web.configured) {
-    notes.push('Nettsøk er ikke satt opp på serveren. Forslagene under bruker bare data vi allerede har.');
-  } else if (web.error) {
+  if (web.error && web.configured) {
     notes.push('Nettsøk svarte ikke. De andre forslagene er likevel med.');
   }
 

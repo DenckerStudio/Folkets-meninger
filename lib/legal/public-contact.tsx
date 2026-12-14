@@ -18,7 +18,7 @@ type PublicResponsibleBlockProps = {
   contactClassName?: string;
 };
 
-/** Behandlingsansvarlig med navn og e-post — uten ENK/org.nr. */
+/** Behandlingsansvarlig med navn og e-post for offentlige sider. */
 export function PublicResponsibleBlock({
   className,
   contactClassName = 'font-medium text-brand underline',

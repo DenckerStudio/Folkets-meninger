@@ -12,7 +12,7 @@ import {
 import { getServiceSupabase } from '@/lib/supabase';
 
 export const ABOUT_SUGGESTIONS_TABLE_MISSING_MESSAGE =
-  'Forslagstabellen er ikke lagt inn i databasen ennå. Du kan fortsatt lage utkast nedenfor.';
+  'Lagrede forslag er ikke tilgjengelig akkurat nå. Du kan fortsatt lage utkast nedenfor.';
 
 const TABLE = 'about_blog_suggestions';
 

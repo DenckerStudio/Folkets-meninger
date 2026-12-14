@@ -115,12 +115,6 @@ export function MinSideVarslerPage() {
           title="Varsler"
           description="E-post og app-innstillinger. Bjellen i toppmenyen påvirkes ikke her."
         />
-        <ProfileCard title="Push-varsler" description="Kommer senere.">
-          <p className="text-sm text-muted-foreground">
-            Push-varsler er ikke slått på i appen ennå. Du får fortsatt varsler i appen via bjellen
-            når det er aktivitet å vise.
-          </p>
-        </ProfileCard>
         <ProfileNotifications
           emailEnabled={data.notifEmailEnabled}
           onEmailEnabledChange={data.onNotifEmailChange}

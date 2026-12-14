@@ -33,7 +33,7 @@ export async function POST(request: Request) {
 
     if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
       return NextResponse.json(
-        { error: 'Holdninger er ikke konfigurert på serveren (mangler service role key).' },
+        { error: 'Kunne ikke lagre holdningen akkurat nå. Prøv igjen senere.' },
         { status: 503 },
       );
     }

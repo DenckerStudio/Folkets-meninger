@@ -192,7 +192,7 @@ export function AdminUsersTable() {
             setLoadError(
               typeof data.error === 'string'
                 ? data.error
-                : 'Brukeradmin er ikke tilgjengelig ennå (database-migrasjon mangler)',
+                : 'Brukeradmin er ikke tilgjengelig akkurat nå.',
             );
             return;
           }

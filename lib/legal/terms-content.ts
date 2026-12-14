@@ -25,7 +25,7 @@ export const TERMS_SECTIONS = [
   {
     title: 'Stemme+',
     body:
-      'Valgfritt abonnement kan tilbys mot betaling når betalingsløsning er aktivert. Pris og innhold fremgår i appen før kjøp.',
+      'Valgfritt abonnement Stemme+ kan kjøpes i appen. Pris og innhold fremgår før kjøp.',
   },
   {
     title: 'Ansvarsfraskrivelse',

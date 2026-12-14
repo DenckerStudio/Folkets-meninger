@@ -92,7 +92,7 @@ export async function listAdminUsers(
   if (error) {
     if (isMissingRpc(error)) {
       throw new AdminUsersServiceError(
-        'Brukeradmin er ikke tilgjengelig ennå (database-migrasjon mangler)',
+        'Brukeradmin er ikke tilgjengelig akkurat nå.',
         'misconfigured',
       );
     }
@@ -179,7 +179,7 @@ async function assertMutationAllowed(
   if (error) {
     if (isMissingRpc(error)) {
       throw new AdminUsersServiceError(
-        'Brukeradmin er ikke tilgjengelig ennå (database-migrasjon mangler)',
+        'Brukeradmin er ikke tilgjengelig akkurat nå.',
         'misconfigured',
       );
     }
@@ -227,7 +227,7 @@ async function anonymizeUser(adminUserId: string, targetUserId: string): Promise
   if (error) {
     if (isMissingRpc(error)) {
       throw new AdminUsersServiceError(
-        'Brukeradmin er ikke tilgjengelig ennå (database-migrasjon mangler)',
+        'Brukeradmin er ikke tilgjengelig akkurat nå.',
         'misconfigured',
       );
     }

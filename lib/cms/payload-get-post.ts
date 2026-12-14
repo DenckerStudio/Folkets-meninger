@@ -26,7 +26,7 @@ export async function payloadGetPostById(
   const base = getCmsBaseUrl();
   const key = options?.apiKey ?? getCmsEditorKey();
   if (!base || !key) {
-    return { ok: false, status: 503, error: 'Redigering i admin er ikke satt opp ennå. Bruk lenken til Payload.' };
+    return { ok: false, status: 503, error: 'Bloggredaksjonen er ikke tilgjengelig akkurat nå.' };
   }
 
   const draftQuery = options?.draft ? '?draft=true' : '';

@@ -12,5 +12,5 @@ export function pipelineCatchupUserMessage(
   if (health || embeddingsTriggered) {
     return 'Oppfrisking er startet. Køene oppdateres i bakgrunnen.';
   }
-  return 'Ingen oppfrisking ble startet. Helsesjekken for pipelinen er ikke konfigurert i dette miljøet.';
+  return 'Ingen oppfrisking ble startet.';
 }

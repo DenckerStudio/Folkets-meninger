@@ -37,7 +37,7 @@ export const TRUST_COOLIFY_STACK: SubprocessorRow[] = [
     purpose:
       'Planlagte jobber som henter og oppdaterer data fra Stortinget, lager AI-sammendrag, forbereder søk i dokumenter og systemgenererte avstemninger.',
     hosting: 'Egne servere i Norge.',
-    codeRef: 'workflows/n8n/, .env.example (N8N_*_WEBHOOK_URL)',
+    codeRef: 'workflows/n8n/',
   },
   {
     name: 'Språkmodell (eget oppsett)',
@@ -50,7 +50,7 @@ export const TRUST_COOLIFY_STACK: SubprocessorRow[] = [
     name: 'Kildesøk på nettet',
     purpose: 'Hjelper Stemme+-chat med å finne oppdaterte kilder utenfor Stortingets åpne data.',
     hosting: 'Egne servere i Norge.',
-    codeRef: 'lib/chat/searxng.ts, .env.example',
+    codeRef: 'lib/chat/searxng.ts',
   },
 ];
 
@@ -59,7 +59,7 @@ export const TRUST_THIRD_PARTY_PROVIDERS: SubprocessorRow[] = [
   {
     name: 'Stripe',
     purpose:
-      'Valgfritt abonnement Stemme+ (betaling, kundeportal og kvitteringer) når betaling er aktivert.',
+      'Valgfritt abonnement Stemme+ (betaling, kundeportal og kvitteringer).',
     hosting: 'Stripe (internasjonal betalingsplattform; typisk USA/EU avhengig av produkt og DPA).',
     codeRef: 'app/api/stemme-plus/, app/api/webhooks/stripe/, lib/stripe/',
   },
@@ -77,9 +77,9 @@ export const TRUST_THIRD_PARTY_PROVIDERS: SubprocessorRow[] = [
   },
   {
     name: 'E-postleverandør',
-    purpose: 'Velkomst- og varsel-e-post når e-postvarsler er aktivert.',
+    purpose: 'Velkomst- og varsel-e-post du har slått på i innstillingene.',
     hosting: 'Avhenger av valgt e-postleverandør.',
-    codeRef: '.env.example, lib/email/',
+    codeRef: 'lib/email/',
   },
   {
     name: 'Brukerens egen LLM-leverandør (BYOK)',

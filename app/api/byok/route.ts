@@ -53,7 +53,7 @@ export async function POST(request: Request) {
 
   if (!byokStorageReady()) {
     return NextResponse.json(
-      { error: 'Lagring av nøkler er ikke konfigurert (mangler BYOK_ENCRYPTION_KEY).' },
+      { error: 'Lagring av nøkler er ikke tilgjengelig akkurat nå.' },
       { status: 503 },
     );
   }
@@ -134,7 +134,7 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof ByokEncryptionNotConfiguredError) {
       return NextResponse.json(
-        { error: 'Lagring av nøkler er ikke konfigurert.' },
+        { error: 'Lagring av nøkler er ikke tilgjengelig akkurat nå.' },
         { status: 503 },
       );
     }
@@ -152,7 +152,7 @@ export async function PATCH(request: Request) {
 
   if (!byokStorageReady()) {
     return NextResponse.json(
-      { error: 'Lagring av nøkler er ikke konfigurert (mangler BYOK_ENCRYPTION_KEY).' },
+      { error: 'Lagring av nøkler er ikke tilgjengelig akkurat nå.' },
       { status: 503 },
     );
   }

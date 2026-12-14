@@ -6,9 +6,6 @@ import { AdminBackLink } from '@/components/admin/admin-shell';
 import { PageHeader } from '@/components/page-header';
 import type { AdminEmbeddingCoverage } from '@/lib/admin/embeddings/coverage';
 import { formatMediumDateTime } from '@/lib/format/date';
-const NOT_READY_MESSAGE =
-  'Embedding-dekning er ikke klar i databasen ennå. Coolify Expert må kjøre backup og dry-run, deretter den ventende databasemigrasjonen.';
-
 function formatNbDate(iso: string | null): string {
   if (!iso) return '—';
   const formatted = formatMediumDateTime(iso);
@@ -88,14 +85,7 @@ export default function AdminEmbeddingsClient({ initialData }: Props) {
         />
       </div>
 
-      {!initialData.ready ? (
-        <p
-          role="status"
-          className="rounded-xl border border-border bg-muted/40 p-4 text-sm text-foreground"
-        >
-          {NOT_READY_MESSAGE}
-        </p>
-      ) : (
+      {initialData.ready ? (
         <>
           <p className="text-sm text-muted-foreground">
             Generert {formatNbDate(initialData.generatedAt)}. Tallene er lesetilgang mot produksjonsdata.
@@ -194,7 +184,7 @@ export default function AdminEmbeddingsClient({ initialData }: Props) {
             </section>
           ) : null}
         </>
-      )}
+      ) : null}
     </div>
   );
 }

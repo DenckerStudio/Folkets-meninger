@@ -16,7 +16,7 @@ export async function POST() {
     return NextResponse.json(
       {
         configured: false,
-        error: 'Stripe-betaling er ikke konfigurert ennå. Admin kan tildele Stemme+ for testing.',
+        error: 'Betaling er ikke tilgjengelig akkurat nå. Prøv igjen senere.',
       },
       { status: 503 },
     );

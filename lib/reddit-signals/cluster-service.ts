@@ -72,7 +72,7 @@ async function loadClustersFromDb(): Promise<{
         unclusteredCount: 0,
         viewMissing: true,
         viewMissingMessage:
-          'Klyngevisningen er ikke tilgjengelig ennå. En administrator må kjøre den ventende databasemigrasjonen.',
+          'Klyngevisningen er ikke tilgjengelig akkurat nå.',
       };
     }
     return {
