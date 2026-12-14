@@ -51,6 +51,7 @@ export const postPublishHooks: CollectionAfterChangeHook = async ({
   const webhookUrl = process.env.BLOG_PUBLISHED_WEBHOOK_URL?.trim();
   const webhookSecret = process.env.BLOG_WEBHOOK_SIGNING_SECRET?.trim();
   if (webhookUrl && webhookSecret) {
+    const blueskyText = (post.social?.blueskyText ?? '').trim();
     const payload = {
       event: 'post.published',
       id: String(post.id),
@@ -60,7 +61,8 @@ export const postPublishHooks: CollectionAfterChangeHook = async ({
       url: `${webBase}/blogg/${encodeURIComponent(slug)}`,
       tags: tagNames(post.tags),
       ogImageUrl: `${webBase}/blogg/${encodeURIComponent(slug)}/opengraph-image`,
-      blueskyText: post.social?.blueskyText ?? '',
+      shareOnBluesky: blueskyText.length > 0,
+      blueskyText,
       publishedAt: post.publishedAt ?? new Date().toISOString(),
     };
     const body = JSON.stringify(payload);

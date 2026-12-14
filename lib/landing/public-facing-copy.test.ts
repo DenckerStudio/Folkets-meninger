@@ -32,6 +32,7 @@ const BANNED_PHRASES = [
   'når betaling er aktivert',
   'når betalingsløsning er aktivert',
   'når e-postvarsler er aktivert',
+  'uten persondata i teksten',
   'uten persondata',
   'enkeltpersonforetak',
   'org.nr',

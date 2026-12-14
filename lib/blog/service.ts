@@ -23,11 +23,8 @@ import {
   cmsBlogOpsSocialPosted,
   type BlogPostCmsStatus,
 } from '@/lib/cms/blog-ops-client';
-import {
-  normalizeBlogExcerpt,
-  normalizeBlogTitle,
-  normalizeBlueskyText,
-} from '@/lib/blog/text-limits';
+import { resolveBlueskyTextForNewDraft } from '@/lib/blog/bluesky-draft';
+import { normalizeBlogExcerpt, normalizeBlogTitle } from '@/lib/blog/text-limits';
 import { logBloggCmsReadFailure } from '@/lib/blog/cms-read-log';
 import { buildPayloadRelatedIdRows } from '@/lib/cms/payload-related-ids';
 
@@ -303,7 +300,11 @@ export async function createBlogDraft(input: CreateBlogDraftInput): Promise<Crea
     .slice(0, 8);
 
   const excerpt = normalizeBlogExcerpt(input.excerpt);
-  const blueskyText = normalizeBlueskyText(excerpt, input.bluesky_text);
+  const blueskyText = resolveBlueskyTextForNewDraft(
+    excerpt,
+    input.bluesky_text,
+    sourceEvent,
+  );
 
   const body = {
     slug,
