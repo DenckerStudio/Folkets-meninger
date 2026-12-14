@@ -65,14 +65,32 @@ BEGIN
   END IF;
 
   v_result := public.n8n_set_issue_content_draft(
-    'missing-issue', 'quality', true, 'x', false, NULL, NULL, NULL, NULL, 'm'
+    'missing-issue',
+    'quality',
+    true,
+    'x',
+    false,
+    NULL::text,
+    NULL::text[],
+    NULL::text[],
+    NULL::text,
+    'm'
   );
   IF coalesce(v_result ->> 'ok', 'true') = 'true' THEN
     RAISE EXCEPTION 'manglende sak skulle feile';
   END IF;
 
   v_result := public.n8n_set_issue_content_draft(
-    v_issue_id, 'nope', true, 'x', false, NULL, NULL, NULL, NULL, 'm'
+    v_issue_id,
+    'nope',
+    true,
+    'x',
+    false,
+    NULL::text,
+    NULL::text[],
+    NULL::text[],
+    NULL::text,
+    'm'
   );
   IF coalesce(v_result ->> 'error', '') <> 'invalid_kind' THEN
     RAISE EXCEPTION 'ugyldig kind skulle feile, fikk %', v_result;
@@ -84,10 +102,10 @@ BEGIN
     true,
     'Mangler kilder',
     false,
-    NULL,
-    NULL,
-    NULL,
-    NULL,
+    NULL::text,
+    NULL::text[],
+    NULL::text[],
+    NULL::text,
     'gemma-quality'
   );
   IF coalesce((v_result ->> 'ok')::boolean, false) IS NOT TRUE THEN
@@ -97,12 +115,13 @@ BEGIN
   v_result := public.n8n_set_issue_content_draft(
     v_issue_id,
     'tags',
-    NULL,
-    NULL,
-    NULL,
-    NULL,
+    NULL::boolean,
+    NULL::text,
+    NULL::boolean,
+    NULL::text,
     ARRAY['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i']::text[],
-    NULL,
+    NULL::text[],
+    NULL::text,
     'gemma-tags'
   );
   IF coalesce(v_result ->> 'error', '') <> 'too_many_tags' THEN
@@ -112,13 +131,13 @@ BEGIN
   v_result := public.n8n_set_issue_content_draft(
     v_issue_id,
     'tags',
-    NULL,
-    NULL,
-    NULL,
-    NULL,
+    NULL::boolean,
+    NULL::text,
+    NULL::boolean,
+    NULL::text,
     ARRAY['energi', 'klima']::text[],
     ARRAY[v_issue_id]::text[],
-    NULL,
+    NULL::text,
     'gemma-tags'
   );
   IF coalesce((v_result ->> 'ok')::boolean, false) IS NOT TRUE THEN
@@ -137,12 +156,12 @@ BEGIN
   v_result := public.n8n_set_issue_content_draft(
     v_issue_id,
     'seo',
-    NULL,
-    NULL,
-    NULL,
-    NULL,
-    NULL,
-    NULL,
+    NULL::boolean,
+    NULL::text,
+    NULL::boolean,
+    NULL::text,
+    NULL::text[],
+    NULL::text[],
     'Kort SEO for CI-testen.',
     'gemma-seo'
   );
