@@ -346,6 +346,18 @@ type EdgeLoadState =
   | { status: 'error' }
   | { status: 'ready'; data: AdminHttpErrorsOverview };
 
+function normalizedUmamiAdminHref(value: string | null | undefined): string | null {
+  const trimmed = value?.trim();
+  if (!trimmed) return null;
+  try {
+    const url = new URL(trimmed);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
 export default function AdminStatistikkClient({
   umamiAdminUrl = null,
   embedded = false,
@@ -353,6 +365,7 @@ export default function AdminStatistikkClient({
   umamiAdminUrl?: string | null;
   embedded?: boolean;
 }) {
+  const umamiHref = normalizedUmamiAdminHref(umamiAdminUrl);
   const tablistId = useId();
   const [tab, setTab] = useState<StatTabId>('oversikt');
   const [periodDays, setPeriodDays] = useState<AdminStatsPeriodDays>(30);
@@ -486,11 +499,11 @@ export default function AdminStatistikkClient({
       {embedded ? (
         <p className="text-sm text-muted-foreground">
           Plattformtall fra databasen, besøk og deling. Myndighetseksport finnes under fanen Eksport.
-          {umamiAdminUrl ? (
+          {umamiHref ? (
             <>
               {' '}
               <a
-                href={umamiAdminUrl}
+                href={umamiHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={cn(
@@ -499,7 +512,10 @@ export default function AdminStatistikkClient({
                 )}
               >
                 Åpne trafikk i Umami
-                <span className="sr-only"> (åpnes i ny fane)</span>
+                <span className="sr-only">
+                  {' '}
+                  (åpnes i ny fane med detaljert trafikk i Umami)
+                </span>
               </a>
             </>
           ) : null}
@@ -507,16 +523,16 @@ export default function AdminStatistikkClient({
       ) : (
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
-            <BarChart3 className="h-6 w-6 text-brand" aria-hidden />
+            <BarChart3 className="w-6 h-6 text-brand" aria-hidden />
             Statistikk
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Plattformtall fra databasen, besøk og deling. Myndighetseksport finnes under fanen Eksport.
           </p>
-          {umamiAdminUrl ? (
+          {umamiHref ? (
             <p className="mt-2 text-sm">
               <a
-                href={umamiAdminUrl}
+                href={umamiHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={cn(
@@ -526,7 +542,10 @@ export default function AdminStatistikkClient({
               >
                 Åpne detaljert trafikk i Umami
                 <span aria-hidden="true"> ↗</span>
-                <span className="sr-only"> (åpnes i ny fane)</span>
+                <span className="sr-only">
+                  {' '}
+                  (åpnes i ny fane med detaljert trafikk i Umami)
+                </span>
               </a>
             </p>
           ) : null}
