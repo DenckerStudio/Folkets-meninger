@@ -54,37 +54,37 @@ export function UmamiVisitsCard({ umami, periodDays }: UmamiVisitsCardProps) {
   const { data } = umami;
 
   return (
-    <div className="min-w-0 space-y-6 rounded-xl border border-border bg-card p-4 shadow-sm">
+    <div className="min-w-0 space-y-4 rounded-xl border border-border bg-card p-4 shadow-sm">
       <div>
         <h2 className="text-sm font-semibold text-foreground">Besøk (Umami)</h2>
-        <p className="mt-1 text-xs text-muted-foreground">
+        <p className="mt-0.5 text-xs text-muted-foreground">
           Siste {periodDays} dager — anonyme aggregater fra Umami.
         </p>
       </div>
 
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <dl className="grid grid-cols-3 gap-2">
         <div className="min-w-0">
-          <dt className="text-xs text-muted-foreground">Besøk</dt>
-          <dd className="text-lg font-semibold tabular-nums text-foreground break-all sm:text-xl">
+          <dt className="text-[11px] text-muted-foreground">Besøk</dt>
+          <dd className="text-base font-semibold tabular-nums text-foreground break-all">
             {data.visits.toLocaleString('nb-NO')}
           </dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-xs text-muted-foreground">Sidevisninger</dt>
-          <dd className="text-lg font-semibold tabular-nums text-foreground break-all sm:text-xl">
+          <dt className="text-[11px] text-muted-foreground">Sidevisninger</dt>
+          <dd className="text-base font-semibold tabular-nums text-foreground break-all">
             {data.pageViews.toLocaleString('nb-NO')}
           </dd>
         </div>
-        <div className="col-span-2 min-w-0 sm:col-span-1">
-          <dt className="text-xs text-muted-foreground">Unike besøkende</dt>
-          <dd className="text-lg font-semibold tabular-nums text-foreground break-all sm:text-xl">
+        <div className="min-w-0">
+          <dt className="text-[11px] text-muted-foreground">Unike</dt>
+          <dd className="text-base font-semibold tabular-nums text-foreground break-all">
             {data.uniqueVisitors.toLocaleString('nb-NO')}
           </dd>
         </div>
       </dl>
 
       {data.visits === 0 && data.pageViews === 0 && data.uniqueVisitors === 0 ? (
-        <p className="text-sm text-muted-foreground" role="status">
+        <p className="text-xs text-muted-foreground" role="status">
           Ingen besøk registrert i perioden.
         </p>
       ) : null}
