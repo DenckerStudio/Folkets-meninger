@@ -342,7 +342,7 @@ export function ImpactCalculator({
                 </ul>
               ) : null}
 
-              <p className="text-xs leading-relaxed text-muted-foreground">{result.disclaimer}</p>
+              <p className="text-sm leading-relaxed text-muted-foreground">{result.disclaimer}</p>
             </motion.div>
           ) : null}
         </AnimatePresence>

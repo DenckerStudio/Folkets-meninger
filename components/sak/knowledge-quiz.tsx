@@ -234,7 +234,7 @@ export function KnowledgeQuiz({ sakId, variant = 'default' }: { sakId: string; v
           {contextNote ? (
             <p
               className={cn(
-                'mt-2 text-xs',
+                'mt-2 text-sm',
                 quiz.contextLevel === 'minimal'
                   ? 'text-amber-700 dark:text-amber-300'
                   : 'text-muted-foreground',
@@ -255,7 +255,7 @@ export function KnowledgeQuiz({ sakId, variant = 'default' }: { sakId: string; v
 
       {!reviewing && !alreadyPassed ? (
         <div className="mt-5">
-          <div className="mb-4 flex items-center justify-between gap-3 text-xs text-muted-foreground">
+          <div className="mb-4 flex items-center justify-between gap-3 text-sm text-muted-foreground">
             <span>
               Spørsmål {step + 1} av {quiz.questions.length}
             </span>
@@ -297,7 +297,7 @@ export function KnowledgeQuiz({ sakId, variant = 'default' }: { sakId: string; v
                 <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
                   {QUIZ_KIND_LABELS[question.kind as KnowledgeQuizQuestionKind]}
                 </span>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-sm text-muted-foreground">
                   {result?.correctByQuestion?.[question.id] ? 'Riktig' : 'Feil'}
                 </span>
               </div>

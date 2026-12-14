@@ -357,7 +357,7 @@ export function SakDocumentsSection({
                       className="flex w-full items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 px-4 py-3 text-left transition-colors hover:border-brand/40 hover:bg-brand/5"
                     >
                       <span className="min-w-0 text-sm font-medium break-words text-foreground">{sakDocumentDisplayTitle(doc.title)}</span>
-                      <span className="shrink-0 text-xs text-muted-foreground">
+                      <span className="shrink-0 text-sm text-muted-foreground">
                         {doc.ingestStatus === 'pending' && hasPending && pendingTimedOut
                           ? 'Se dokument'
                           : statusLabel(doc.ingestStatus, doc.viewable)}
@@ -371,7 +371,7 @@ export function SakDocumentsSection({
         </div>
 
         {hasPending && pendingTimedOut ? (
-          <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+          <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
             Noen dokumenter bruker fortsatt lengre tid enn vanlig. Du kan åpne dem her, eller{' '}
             <a
               href={`${STORTINGET_SAK_URL}${sakId}`}
