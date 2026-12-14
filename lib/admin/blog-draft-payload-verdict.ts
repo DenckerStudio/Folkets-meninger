@@ -1,4 +1,6 @@
 import { BLOG_DRAFT_EDIT_NOT_CONFIGURED_MESSAGE } from '@/lib/admin/blog-draft-edit-fields';
+import { resolveBlueskyTextOnAdminPublish } from '@/lib/blog/bluesky-draft';
+import { defaultShareOnBlueskyOnPublish } from '@/lib/blog/milestone-source-event';
 import { payloadGetPostById } from '@/lib/cms/payload-get-post';
 import { getCmsEditorKey } from '@/lib/cms/payload-client';
 import { payloadPatchPost, type PayloadPatchPostResult } from '@/lib/cms/payload-update';
@@ -13,6 +15,10 @@ export type BlogDraftPayloadVerdictDeps = {
   getPost?: typeof payloadGetPostById;
   patchPost?: typeof payloadPatchPost;
   editorKey?: string | null;
+};
+
+export type BlogDraftApproveOptions = {
+  shareOnBluesky?: boolean;
 };
 
 function cmsErrorMessage(result: { status: number; error: string }): string {
@@ -81,6 +87,7 @@ export async function applyBlogDraftPayloadVerdict(
   postId: string,
   verdict: ContentFeedbackVerdict,
   deps: BlogDraftPayloadVerdictDeps = {},
+  approveOptions?: BlogDraftApproveOptions,
 ): Promise<BlogDraftPayloadVerdictResult> {
   if (!getCmsEditorKey() && !deps.editorKey) {
     return { ok: false, status: 503, error: BLOG_DRAFT_EDIT_NOT_CONFIGURED_MESSAGE };
@@ -99,11 +106,20 @@ export async function applyBlogDraftPayloadVerdict(
       return { ok: true, slug, idempotent: true };
     }
 
+    const shareOnBluesky =
+      approveOptions?.shareOnBluesky ?? defaultShareOnBlueskyOnPublish(doc.sourceEvent);
+    const blueskyText = resolveBlueskyTextOnAdminPublish(
+      doc.excerpt,
+      doc.social?.blueskyText,
+      shareOnBluesky,
+    );
+
     const patch = await patchPost(
       postId,
       {
         _status: 'published',
         review: { state: 'godkjent' },
+        social: { blueskyText },
       },
       deps,
     );

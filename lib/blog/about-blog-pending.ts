@@ -1,5 +1,6 @@
 import { adminBlogPostUrl } from '@/lib/blog/urls';
 import { ABOUT_BLOG_CATEGORY_SLUG } from '@/lib/blog/about-blog';
+import { isMilestoneBlogSourceEvent } from '@/lib/blog/milestone-source-event';
 import { payloadFetchList, isCmsConfigured } from '@/lib/cms/payload-client';
 import type { PayloadCategory, PayloadPost } from '@/lib/cms/types';
 
@@ -8,6 +9,8 @@ export type AboutBlogPendingDraft = {
   slug: string;
   title: string;
   excerpt: string;
+  sourceEvent: string | null;
+  isMilestone: boolean;
   reviewState: string | null;
   updatedAt: string | null;
   payloadAdminUrl: string | null;
@@ -21,11 +24,14 @@ const LIST_QUERY = {
 } as const;
 
 export function mapAboutBlogPendingDraft(post: PayloadPost): AboutBlogPendingDraft {
+  const sourceEvent = post.sourceEvent?.trim() || null;
   return {
     id: String(post.id),
     slug: post.slug,
     title: post.title,
     excerpt: post.excerpt,
+    sourceEvent,
+    isMilestone: isMilestoneBlogSourceEvent(sourceEvent),
     reviewState: post.review?.state ? String(post.review.state) : null,
     updatedAt: post.updatedAt ?? null,
     payloadAdminUrl: adminBlogPostUrl(String(post.id)),

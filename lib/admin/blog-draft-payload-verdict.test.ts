@@ -86,6 +86,7 @@ void (async () => {
       assert.equal(id, '42');
       assert.equal(body._status, 'published');
       assert.deepEqual(body.review, { state: 'godkjent' });
+      assert.deepEqual(body.social, { blueskyText: 'Ingress' });
       return { ok: true, id, doc: draftPost({ _status: 'published', review: { state: 'godkjent' } }) };
     }),
   );
@@ -143,6 +144,32 @@ void (async () => {
   if (!patchFail.ok) {
     assert.match(patchFail.error, /Blogg-CMS avviste/);
   }
+
+  let milestonePatch: Record<string, unknown> | null = null;
+  const milestoneOff = await applyBlogDraftPayloadVerdict(
+    '42',
+    'approve',
+    depsWithPost(
+      draftPost({
+        sourceEvent: 'milestone:test',
+        social: { blueskyText: '' },
+      }),
+      (_id, body) => {
+        milestonePatch = body;
+        return {
+          ok: true,
+          id: '42',
+          doc: draftPost({ _status: 'published', review: { state: 'godkjent' } }),
+        };
+      },
+    ),
+    { shareOnBluesky: false },
+  );
+  assert.equal(milestoneOff.ok, true);
+  assert.ok(milestonePatch);
+  assert.deepEqual((milestonePatch as Record<string, unknown>).social, {
+    blueskyText: '',
+  });
 
   console.log('lib/admin/blog-draft-payload-verdict.test.ts ok');
 })();
