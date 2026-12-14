@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ExternalLink, Loader2 } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { formatBlogDate } from '@/lib/blog/format';
 import { cn } from '@/lib/utils';
 
@@ -12,6 +13,7 @@ type PendingDraft = {
   slug: string;
   title: string;
   excerpt: string;
+  is_milestone: boolean;
   review_state: string | null;
   updated_at: string | null;
   admin_url: string | null;
@@ -24,11 +26,13 @@ function parseDraft(raw: unknown): PendingDraft | null {
     return null;
   }
   const adminUrl = typeof row.admin_url === 'string' && /^https?:\/\//.test(row.admin_url) ? row.admin_url : null;
+  const isMilestone = row.is_milestone === true;
   return {
     id: row.id,
     slug: row.slug,
     title: row.title,
     excerpt: typeof row.excerpt === 'string' ? row.excerpt : '',
+    is_milestone: isMilestone,
     review_state: typeof row.review_state === 'string' ? row.review_state : null,
     updated_at: typeof row.updated_at === 'string' ? row.updated_at : null,
     admin_url: adminUrl,
@@ -41,6 +45,7 @@ export function AboutBlogPendingPanel({ publicCategoryHref }: { publicCategoryHr
   const [cmsConfigured, setCmsConfigured] = useState(true);
   const [lookupFailed, setLookupFailed] = useState(false);
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [shareOnBluesky, setShareOnBluesky] = useState<Record<string, boolean>>({});
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
 
@@ -81,6 +86,18 @@ export function AboutBlogPendingPanel({ publicCategoryHref }: { publicCategoryHr
     void refresh();
   }, [refresh]);
 
+  useEffect(() => {
+    setShareOnBluesky((current) => {
+      const next = { ...current };
+      for (const draft of drafts) {
+        if (next[draft.id] === undefined) {
+          next[draft.id] = !draft.is_milestone;
+        }
+      }
+      return next;
+    });
+  }, [drafts]);
+
   const runAction = async (draft: PendingDraft, action: 'publish' | 'discard') => {
     const confirmMessage =
       action === 'publish'
@@ -95,7 +112,13 @@ export function AboutBlogPendingPanel({ publicCategoryHref }: { publicCategoryHr
       const res = await fetch('/api/admin/blog/about-pending', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: draft.id, action }),
+        body: JSON.stringify({
+          id: draft.id,
+          action,
+          ...(action === 'publish'
+            ? { share_on_bluesky: shareOnBluesky[draft.id] ?? !draft.is_milestone }
+            : {}),
+        }),
       });
       const body = (await res.json().catch(() => ({}))) as { message?: string; ok?: boolean };
       if (!res.ok) {
@@ -194,7 +217,23 @@ export function AboutBlogPendingPanel({ publicCategoryHref }: { publicCategoryHr
                     {draft.updated_at ? `Oppdatert ${formatBlogDate(draft.updated_at)}` : draft.slug}
                   </p>
                 </div>
-                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+                <div className="flex flex-col gap-3 sm:items-end">
+                  <label
+                    className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-foreground"
+                    htmlFor={`share-bluesky-${draft.id}`}
+                  >
+                    <Checkbox
+                      id={`share-bluesky-${draft.id}`}
+                      checked={shareOnBluesky[draft.id] ?? !draft.is_milestone}
+                      disabled={busy || pendingId !== null}
+                      onCheckedChange={(checked) =>
+                        setShareOnBluesky((current) => ({ ...current, [draft.id]: checked }))
+                      }
+                      aria-describedby={`share-bluesky-desc-${draft.id}`}
+                    />
+                    <span id={`share-bluesky-desc-${draft.id}`}>Del på Bluesky</span>
+                  </label>
+                  <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
                   <button
                     type="button"
                     disabled={busy || pendingId !== null}
@@ -226,6 +265,7 @@ export function AboutBlogPendingPanel({ publicCategoryHref }: { publicCategoryHr
                       <ExternalLink className="size-3.5 shrink-0" aria-hidden />
                     </a>
                   ) : null}
+                  </div>
                 </div>
               </li>
             );

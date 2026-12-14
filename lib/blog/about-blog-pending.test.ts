@@ -26,5 +26,18 @@ const mapped = mapAboutBlogPendingDraft({
 assert.equal(mapped.id, '1');
 assert.equal(mapped.slug, 'om-oss');
 assert.equal(mapped.reviewState, 'ny');
+assert.equal(mapped.isMilestone, false);
+
+const milestone = mapAboutBlogPendingDraft({
+  id: '2',
+  slug: 'milepael',
+  title: 'Milepæl',
+  excerpt: 'Ingress',
+  sourceEvent: 'milestone:test',
+  _status: 'draft',
+  review: { state: 'til_vurdering' },
+} as PayloadPost);
+assert.equal(milestone.isMilestone, true);
+assert.equal(milestone.sourceEvent, 'milestone:test');
 
 console.log('lib/blog/about-blog-pending.test.ts ok');

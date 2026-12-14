@@ -45,18 +45,9 @@ export const LANDING_BENEFITS_TITLE = 'Én konto. Din mening mellom valgene.';
 export const LANDING_BENEFITS_TITLE_KEYWORD = 'mening';
 
 export const LANDING_BENEFITS_LINES = [
-  {
-    text: 'Si meningen din om det Stortinget faktisk behandler.',
-    highlight: 'meningen',
-  },
-  {
-    text: 'Behold meningen din uten navn i statistikken.',
-    highlight: 'meningen',
-  },
-  {
-    text: 'Se om folket og Stortinget er enige — når nok har deltatt.',
-    highlight: 'enige',
-  },
+  'Si meningen din om det Stortinget faktisk behandler.',
+  'Behold meningen din uten navn i statistikken.',
+  'Se om folket og Stortinget er enige — når nok har deltatt.',
 ] as const;
 
 export const LANDING_CTA_TITLE = 'Vil du at meningen din skal synes?';

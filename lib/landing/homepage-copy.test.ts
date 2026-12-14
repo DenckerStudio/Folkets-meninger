@@ -6,6 +6,7 @@ import {
   HOW_IT_WORKS_TITLE,
   LANDING_BENEFITS_LINES,
   LANDING_BENEFITS_TITLE,
+  LANDING_BENEFITS_TITLE_KEYWORD,
   LANDING_CTA_SUBTITLE,
   LANDING_CTA_TITLE,
   LANDING_FOOTER_TAGLINE,
@@ -29,7 +30,7 @@ const copyBlob = [
   LANDING_HERO_PRIMARY_CTA,
   LANDING_HERO_SUBHEAD,
   ...HOW_IT_WORKS_STEPS.flatMap((step) => [step.title, step.description]),
-  ...LANDING_BENEFITS_LINES.map((line) => line.text),
+  ...LANDING_BENEFITS_LINES,
 ].join('\n');
 
 assert.doesNotMatch(copyBlob, /din stemme/i);
@@ -38,8 +39,6 @@ assert.doesNotMatch(copyBlob, /Stem mellom valgene/);
 assert.match(HOW_IT_WORKS_TITLE, /Fra din mening til Stortinget/);
 assert.match(LANDING_HERO_H1_LINE_2, /Din mening mellom valgene/);
 
-for (const line of LANDING_BENEFITS_LINES) {
-  assert.ok(splitHighlightPhrase(line.text, line.highlight), `missing highlight in: ${line.text}`);
-}
+assert.equal(splitHighlightPhrase(LANDING_BENEFITS_TITLE, LANDING_BENEFITS_TITLE_KEYWORD)?.match, 'mening');
 
 console.log('landing/homepage-copy.test.ts: ok');

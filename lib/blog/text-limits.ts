@@ -37,9 +37,19 @@ export function normalizeBlogExcerpt(raw: string): string {
 }
 
 export function normalizeBlueskyText(excerpt: string, blueskyRaw?: string | null): string {
+  if (blueskyRaw !== undefined) {
+    if (blueskyRaw === null || blueskyRaw.trim() === '') {
+      return '';
+    }
+    const clipped = truncateToGraphemes(blueskyRaw.trim(), BLOG_BLUESKY_MAX);
+    if (graphemeCount(clipped) > BLOG_BLUESKY_MAX) {
+      throw new Error(`bluesky_text kan være maks ${BLOG_BLUESKY_MAX} grafemer`);
+    }
+    return clipped;
+  }
+
   const fallback = normalizeBlogExcerpt(excerpt);
-  const source = (blueskyRaw?.trim() || fallback).trim();
-  const clipped = truncateToGraphemes(source, BLOG_BLUESKY_MAX);
+  const clipped = truncateToGraphemes(fallback, BLOG_BLUESKY_MAX);
   if (graphemeCount(clipped) > BLOG_BLUESKY_MAX) {
     throw new Error(`bluesky_text kan være maks ${BLOG_BLUESKY_MAX} grafemer`);
   }

@@ -33,6 +33,24 @@ const longBluesky = parseCreateBlogDraftBody({
 });
 assert.equal(longBluesky.ok, false);
 
+const explicitEmptyBluesky = parseCreateBlogDraftBody({
+  ...base,
+  bluesky_text: '',
+});
+assert.equal(explicitEmptyBluesky.ok, true);
+if (explicitEmptyBluesky.ok) {
+  assert.equal(explicitEmptyBluesky.input.bluesky_text, '');
+}
+
+const milestoneBlog = parseCreateBlogDraftBody({
+  ...base,
+  source_event: 'milestone:2026-q1',
+});
+assert.equal(milestoneBlog.ok, true);
+if (milestoneBlog.ok) {
+  assert.equal(milestoneBlog.input.bluesky_text, '');
+}
+
 const researchBlog = parseCreateBlogDraftBody({
   ...base,
   category: 'forklart',
