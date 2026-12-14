@@ -17,11 +17,10 @@ import {
 import { AdminInnspillForslagPanel } from '@/components/admin/admin-innspill-forslag-panel';
 import { AboutBlogPendingPanel } from '@/components/admin/about-blog-pending-panel';
 import { ABOUT_BLOG_INBOX_CATEGORY_SLUG } from '@/lib/admin/hub-routes';
-import { ABOUT_BLOG_CATEGORY_SLUG } from '@/lib/blog/about-blog';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
-const aboutBlogPublicCategoryHref = `${routes.blogg}/tema/${ABOUT_BLOG_CATEGORY_SLUG}`;
+const aboutBlogPublicCategoryHref = `${routes.blogg}/tema/${ABOUT_BLOG_INBOX_CATEGORY_SLUG}`;
 
 const TYPE_OPTIONS: Array<{ value: GodkjenningInboxType; label: string }> = [
   { value: 'alle', label: 'Alle typer' },
