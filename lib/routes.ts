@@ -32,6 +32,13 @@ export const routes = {
   stemmePlus: '/stemme-plus',
   hvaErAnnerledes: '/#hva-er-annerledes',
   innspill: '/innspill',
+  newsletter: '/nyhetsbrev',
+  newsletterConfirmed: '/nyhetsbrev/bekreftet',
+  newsletterUnsubscribed: '/nyhetsbrev/avmeldt',
+  newsletterInvalid: '/nyhetsbrev/ugyldig',
+  newsletterSubscribeApi: '/api/newsletter/subscribe',
+  newsletterConfirmApi: '/api/newsletter/confirm',
+  newsletterUnsubscribeApi: '/api/newsletter/unsubscribe',
   detteSnakkesDetOm: '/dette-snakkes-det-om',
   denneUka: '/denne-uka',
   detteSnakkesDetOmTopic: (id: string) =>
@@ -173,6 +180,10 @@ export function isMarketingPath(pathname: string): boolean {
   return (
     pathname === routes.home ||
     pathname === routes.innspill ||
+    pathname === routes.newsletter ||
+    pathname === routes.newsletterConfirmed ||
+    pathname === routes.newsletterUnsubscribed ||
+    pathname === routes.newsletterInvalid ||
     pathname === routes.personvern ||
     pathname === routes.vilkar ||
     pathname === routes.omAi ||
