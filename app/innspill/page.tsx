@@ -27,17 +27,6 @@ export default async function InnspillPage({ searchParams }: InnspillPageProps) 
       </div>
 
       <InnspillForm initialCategory={params.kategori} initialPagePath={params.side} />
-
-      <p className="text-center text-sm text-[#001433]/50">
-        Du kan også nå oss på{' '}
-        <a
-          href="mailto:kontakt@folkets-meninger.no"
-          className="font-medium text-[#00205b] underline-offset-2 hover:text-[#ba0c2f] hover:underline"
-        >
-          kontakt@folkets-meninger.no
-        </a>
-        .
-      </p>
     </div>
   );
 }

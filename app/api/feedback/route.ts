@@ -2,12 +2,11 @@ import { NextResponse } from 'next/server';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { getServiceSupabase } from '@/lib/supabase';
 import { getServerSupabase } from '@/lib/supabase-server';
+import { isSiteFeedbackCategory } from '@/lib/feedback/site-feedback-categories';
 import { sendSiteFeedbackEmail } from '@/lib/email/nodemailer';
 import { trustedClientIp } from '@/lib/trusted-client-ip';
 
 export const dynamic = 'force-dynamic';
-
-const CATEGORIES = new Set(['idé', 'feil', 'spørsmål', 'skjevhet', 'annet']);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(request: Request) {
@@ -42,7 +41,7 @@ export async function POST(request: Request) {
     typeof body.message === 'string' ? body.message.trim().slice(0, 4000) : '';
   const categoryRaw =
     typeof body.category === 'string' ? body.category.trim() : 'annet';
-  const category = CATEGORIES.has(categoryRaw) ? categoryRaw : 'annet';
+  const category = isSiteFeedbackCategory(categoryRaw) ? categoryRaw : 'annet';
   const pagePath =
     typeof body.page_path === 'string' ? body.page_path.trim().slice(0, 200) : '/innspill';
 
@@ -86,13 +85,12 @@ export async function POST(request: Request) {
 
   let emailed = false;
   try {
-    await sendSiteFeedbackEmail({
+    emailed = await sendSiteFeedbackEmail({
       name: name || null,
       email,
       category,
       message,
     });
-    emailed = true;
   } catch (emailError) {
     console.warn(
       '[feedback] email skipped',

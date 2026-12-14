@@ -1,8 +1,10 @@
+import { routes } from '@/lib/routes';
+
 /** Behandlingsansvarlig (vist på /personvern og /vilkar). */
 export const DATA_CONTROLLER = {
   legalName: 'Dencker (enkeltpersonforetak)',
   orgNumber: '934538498',
-  privacyEmail: 'kontakt@folkets-meninger.no',
+  privacyContactPath: `${routes.innspill}?kategori=personvern`,
 };
 
 export function isDataControllerConfigured(): boolean {

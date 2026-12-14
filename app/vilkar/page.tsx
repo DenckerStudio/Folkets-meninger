@@ -24,9 +24,9 @@ export default function VilkarPage() {
       {controllerBlock ? (
         <p className="mt-4 text-sm leading-relaxed">
           Tjenesten drives av {controllerBlock}. Kontakt:{' '}
-          <a className="font-medium text-[#00205b] underline" href={`mailto:${DATA_CONTROLLER.privacyEmail}`}>
-            {DATA_CONTROLLER.privacyEmail}
-          </a>
+          <Link className="font-medium text-[#00205b] underline" href={DATA_CONTROLLER.privacyContactPath}>
+            kontaktskjemaet for personvern
+          </Link>
           .
         </p>
       ) : null}
