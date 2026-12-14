@@ -1,7 +1,12 @@
 import nodemailer, { type Transporter } from 'nodemailer';
 import { formatDateTime } from '@/lib/format/date';
 import { digestEmailSubject } from '@/lib/notifications/digest';
-import { getSmtpConfig } from '@/lib/email/smtp-config';
+import { getSmtpConfig, isSmtpConfigured } from '@/lib/email/smtp-config';
+import { buildNewsletterConfirmationEmailContent } from '@/lib/newsletter/confirmation-email-content';
+import {
+  newsletterConfirmApiUrl,
+  newsletterUnsubscribeApiUrl,
+} from '@/lib/newsletter/urls';
 import type { DigestFrequency } from '@/lib/notifications/channels';
 import type { PreparedDigest } from '@/lib/notifications/enrichment';
 import { STEMME_PLUS_MONTHLY_PRICE_NOK } from '@/lib/stemme-plus/constants';
@@ -151,6 +156,48 @@ export type SiteFeedbackEmailInput = {
   category: string;
   message: string;
 };
+
+export type NewsletterConfirmationEmailInput = {
+  to: string;
+  confirmToken: string;
+  unsubscribeToken: string;
+};
+
+/** Best-effort double opt-in for nyhetsbrev. Requires SMTP env. */
+export async function sendNewsletterConfirmationEmail(
+  input: NewsletterConfirmationEmailInput,
+): Promise<boolean> {
+  if (!isSmtpConfigured()) {
+    return false;
+  }
+
+  const confirmUrl = newsletterConfirmApiUrl(input.confirmToken);
+  const unsubscribeUrl = newsletterUnsubscribeApiUrl(input.unsubscribeToken);
+  const content = buildNewsletterConfirmationEmailContent({ confirmUrl, unsubscribeUrl });
+
+  try {
+    const transporter = getTransporter();
+    const { from } = getSmtpConfig();
+    await transporter.sendMail({
+      from,
+      to: input.to,
+      subject: content.subject,
+      html: content.html,
+      text: content.text,
+      headers: {
+        'List-Unsubscribe': `<${content.listUnsubscribe}>`,
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+      },
+    });
+    return true;
+  } catch (err) {
+    console.warn(
+      '[newsletter] confirmation email skipped',
+      err instanceof Error ? err.message : err,
+    );
+    return false;
+  }
+}
 
 /** Best-effort notify inbox for public “Gi innspill” form. Requires SMTP + FEEDBACK_INBOX_EMAIL. */
 export async function sendSiteFeedbackEmail(input: SiteFeedbackEmailInput): Promise<boolean> {

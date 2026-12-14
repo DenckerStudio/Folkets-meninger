@@ -122,6 +122,7 @@ export const config = {
     '/api/sak/:path*/knowledge',
     '/api/opinions/:path*',
     '/api/feedback',
+    '/api/newsletter/subscribe',
     '/api/suggestions',
     '/api/suggestions/:path*',
     '/api/chat',
