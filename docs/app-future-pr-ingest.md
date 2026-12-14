@@ -82,6 +82,9 @@ Kun **service_role**; kalles fra `/api/admin/changelog/unpublished` etter `requi
 | `admin_publish_app_changelog_entry` | Publiser (`published_at = now()`) |
 | `admin_discard_app_changelog_entry` | `discarded` (skjult, ikke slettet) |
 | `admin_postpone_app_changelog_entry` | `postponed` (+ valgfri `postponed_until`) |
+| `admin_list_published_app_changelog_entries` | `published` (admin-visning) |
+| `admin_edit_published_app_changelog_entry` | Rediger tittel/tekst på publisert (`published_at` uendret) |
+| `admin_unpublish_app_changelog_entry` | `draft` + `unpublished_at`; ingest rører ikke raden |
 
 Sammenslåtte oppføringer lagrer `source_pr_numbers int[]`. Offentlig liste (`list_public_app_changelog_entries`)
 viser fortsatt bare `published`.
