@@ -190,6 +190,8 @@ async function main() {
     await renderBlogPostOgImage(
       'Grunnlovsforslag om uavhengig offentlig påtale',
       'Kort ingress med æøå for typografi.',
+      'grunnlovsforslag-uavhengig-påtale',
+      'Politikk',
     ),
   );
 

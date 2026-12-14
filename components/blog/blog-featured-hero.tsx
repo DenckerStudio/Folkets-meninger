@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { BlogCardCover } from '@/components/blog/blog-card-cover';
 import { Badge } from '@/components/ui/badge';
 import { formatBlogDate } from '@/lib/blog/format';
 import type { BlogPostPublic } from '@/lib/blog/types';
@@ -26,9 +27,12 @@ export function BlogFeaturedHero({ post }: BlogFeaturedHeroProps) {
             sizes="(max-width: 1024px) 100vw, 50vw"
           />
         ) : (
-          <div className="flex h-full min-h-[220px] items-center justify-center text-sm text-[#001433]/50">
-            Utvalgt innlegg
-          </div>
+          <BlogCardCover
+            title={post.title}
+            category={post.category_name ?? 'Blogg'}
+            slug={post.slug}
+            size="hero"
+          />
         )}
       </div>
       <div className="flex flex-col justify-center gap-4 p-6 sm:p-8">

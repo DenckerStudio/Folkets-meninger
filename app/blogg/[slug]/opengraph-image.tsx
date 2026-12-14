@@ -3,7 +3,7 @@ import {
   BLOG_OG_CONTENT_TYPE,
   BLOG_OG_SIZE,
   renderBlogCmsUnavailableOgImage,
-  renderBlogPostOgImage,
+  renderBlogPostOgImageForPost,
 } from '@/lib/blog/og-image';
 import { blogCmsOrUnavailable } from '@/lib/blog/cms-read-runtime';
 import { getPublishedBlogPostBySlug } from '@/lib/blog/service';
@@ -30,7 +30,7 @@ export default async function Image({ params }: ImageProps) {
       return await renderBlogCmsUnavailableOgImage();
     }
     if (!loaded.data) notFound();
-    return await renderBlogPostOgImage(loaded.data.title, loaded.data.excerpt);
+    return await renderBlogPostOgImageForPost(loaded.data);
   } catch (error) {
     if (error instanceof CmsFetchError) {
       return await renderBlogCmsUnavailableOgImage();
