@@ -87,7 +87,7 @@ export default function PoliticianResponseForm({ sakId }: { sakId?: string }) {
         className="w-full border border-border rounded-xl p-4 bg-background text-foreground outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand mb-2 text-sm"
         placeholder="Skriv din forklaring her…"
       ></textarea>
-      <div className="flex items-center justify-between mb-4 text-xs text-muted-foreground">
+      <div className="flex items-center justify-between mb-4 text-sm text-muted-foreground">
         <span>{response.length}/4000 tegn</span>
         {errorMessage ? <span className="text-destructive">{errorMessage}</span> : null}
       </div>

@@ -72,7 +72,7 @@ function SegmentContent({ choice, showNumbers, count, percent }: SegmentContentP
     <span className="flex w-full max-w-full flex-col items-center justify-center gap-0.5 px-1 py-0.5 text-center leading-snug">
       <span className="text-xs font-bold sm:text-sm">{label}</span>
       {showNumbers && percent != null ? (
-        <span className="w-full text-center text-[0.65rem] font-normal leading-snug opacity-95 sm:text-xs">
+        <span className="w-full text-center text-xs font-normal leading-snug opacity-95">
           <span className="block break-words">{formatPollBallotPercentDisplay(percent)}</span>
           <span className="block break-words">{count}</span>
         </span>
