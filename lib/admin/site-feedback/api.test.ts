@@ -70,6 +70,7 @@ async function testGate403() {
   const route = readFileSync(join(process.cwd(), 'app/api/admin/innspill/route.ts'), 'utf8');
   assert.match(route, /handleAdminSiteFeedbackGet\(request\)/);
   assert.match(route, /handleAdminSiteFeedbackPatch\(request\)/);
+  assert.doesNotMatch(route, /adminSiteFeedbackApiDeps/);
   assert.equal(adminSiteFeedbackApiDeps.requireAdmin, requireAdmin);
 }
 
