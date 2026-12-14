@@ -157,20 +157,23 @@ All on **Coolify, server `klever`**:
   secret **kun** `CMS_CONTENT_FEEDBACK_WEBHOOK_SECRET`). CMS trenger `FM_WEB_URL` (ingen fallback).
   fm-cms pinnes manuelt i Coolify — ekspert må oppdatere pin og env ved deploy.
   Blogg redigeres i Payload (`CMS_URL`/admin), ikke i fm-web admin-hub.
-- **«Om Folkets Meninger»-utkast**: kategorien `om-folkets-meninger` fylles fra
-  `/dashboard/admin/blogg` (`POST /api/admin/blog/about-draft`, `lib/blog/about-draft.ts`).
-  Admin oppgir tittel og valgfri vinkling; `ANSWER_LLM` skriver brødtekst ut fra forsideteksten i
-  `lib/landing/om-content.ts`, og `createBlogDraft` lagrer et Payload-utkast med
-  `source_event: about:<uuid>`. Redaktør publiserer i Payload. Øvrige generatorer bruker `forklart`.
-  About-v1-reglene i `lib/blog/about-draft.ts` gjelder fortsatt for brødteksten.
-- **Forslag til om-innlegg**: samme side viser «Foreslåtte innlegg» over skjemaet
+- **«Om Folkets Meninger» på bloggen**: kategorien `om-folkets-meninger` viser publiserte innlegg
+  som andre temaer. Utkast til kategorien lages av n8n utenfor repoet (ikke app-serverens
+  `ANSWER_LLM`). Admin godkjenner på `/dashboard/admin/blogg`: `GET`/`PATCH
+  `/api/admin/blog/about-pending` leser Payload `posts` med `draft: true`,
+  `where[_status][equals]=draft`, `where[review.state][in]=til_vurdering,ny` og
+  `where[category][equals]` = id for slug `om-folkets-meninger` (fra Payload `categories`).
+  `PATCH` med `publish`/`discard` bruker `applyBlogDraftPayloadVerdict` (samme som
+  blogg-vurdering). Forbudte uttrykk i om-innlegg styres av `findForbiddenAboutTerms` i
+  `lib/blog/about-blog.ts` (samme regler som AGENTS.md «Never do this»).
+- **Forslag til om-innlegg**: `/dashboard/admin/blogg` viser «Foreslåtte innlegg»
   (`GET`/`POST /api/admin/blog/suggestions`). Motoren i `lib/blog/about-suggestions*.ts` bruker
   Om-teksten, endringslogg, veikart, about:-utkast og publiserte innlegg i `om-folkets-meninger`,
   pluss produktrelevante research-klynger. Valgfritt SearXNG-søk gir bare vinkler. Uten
   `SEARXNG_BASE_URL` sier siden fra og viser likevel de interne forslagene. Treff fra eget
-  domene droppes. Reddit er interessesignal, ikke fakta. «Bruk forslaget», «Avvis» og «Utsett»
-  lagres i `about_blog_suggestions` (migrasjon `20261121180000`, manuell apply, ikke kjørt mot
-  prod herfra). Mangler tabellen, feiler forslagsfeltet ærlig og utkastskjemaet virker.
+  domene droppes. Reddit er interessesignal, ikke fakta. «Avvis» og «Utsett» lagres i
+  `about_blog_suggestions` (migrasjon `20261121180000`, manuell apply, ikke kjørt mot
+  prod herfra). Mangler tabellen, feiler forslagsfeltet ærlig.
   `research_topics.title` og omtale-URL-er eksponeres ikke på offentlige API-er.
 - **Blog ISR / build**: runtime CMS failures on `/blogg` throw so ISR keeps the last good HTML.
   During `next build`, if CMS is down, blog index routes render «midlertidig utilgjengelig» via

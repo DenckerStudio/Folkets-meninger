@@ -1,4 +1,4 @@
-import { ABOUT_BLOG_CATEGORY_SLUG, findForbiddenAboutTerms } from '@/lib/blog/about-draft';
+import { ABOUT_BLOG_CATEGORY_SLUG, findForbiddenAboutTerms } from '@/lib/blog/about-blog';
 import {
   createAboutSuggestion,
   type AboutSuggestion,

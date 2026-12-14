@@ -3,20 +3,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
-import {
-  ABOUT_BLOG_SUGGESTION_CONSUMED_MESSAGE,
-  ABOUT_BLOG_SUGGESTION_PICKED_MESSAGE,
-  shouldShowAboutSuggestionsEmptyState,
-} from '@/lib/admin/about-blog-panels';
+import { shouldShowAboutSuggestionsEmptyState } from '@/lib/admin/about-blog-panels';
 import { cn } from '@/lib/utils';
 
-export type AboutSuggestionChoice = {
+type SuggestionCard = {
   key: string;
   title: string;
   angle: string;
-};
-
-type SuggestionCard = AboutSuggestionChoice & {
+} & {
   reason: string;
   sourceLabel: string;
   relatedTitle: string | null;
@@ -61,22 +55,7 @@ function notesFrom(body: SuggestionsPayload): string[] {
   return body.notes.filter((note): note is string => typeof note === 'string' && note.trim().length > 0);
 }
 
-export type AboutSuggestionDraftOutcome = {
-  suggestionKey: string;
-  ok: boolean;
-};
-
-export function AboutBlogSuggestionsPanel({
-  onUse,
-  draftOutcome = null,
-  onDraftOutcomeHandled,
-  clearUsedMessageSignal = 0,
-}: {
-  onUse: (suggestion: AboutSuggestionChoice) => void;
-  draftOutcome?: AboutSuggestionDraftOutcome | null;
-  onDraftOutcomeHandled?: () => void;
-  clearUsedMessageSignal?: number;
-}) {
+export function AboutBlogSuggestionsPanel() {
   const [suggestions, setSuggestions] = useState<SuggestionCard[]>([]);
   const [notes, setNotes] = useState<string[]>([]);
   const [hasHistory, setHasHistory] = useState(false);
@@ -85,8 +64,6 @@ export function AboutBlogSuggestionsPanel({
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const [tableMessage, setTableMessage] = useState('');
   const [error, setError] = useState('');
-  const [usedMessage, setUsedMessage] = useState('');
-
   const applyPayload = useCallback((body: SuggestionsPayload) => {
     const cards = Array.isArray(body.suggestions)
       ? body.suggestions.map(parseCard).filter((card): card is SuggestionCard => card !== null)
@@ -131,28 +108,10 @@ export function AboutBlogSuggestionsPanel({
     void load();
   }, [load]);
 
-  useEffect(() => {
-    if (!draftOutcome) return;
-    if (draftOutcome.ok) {
-      setSuggestions((current) => current.filter((row) => row.key !== draftOutcome.suggestionKey));
-      setUsedMessage(ABOUT_BLOG_SUGGESTION_CONSUMED_MESSAGE);
-      void load();
-    } else {
-      setUsedMessage('');
-    }
-    onDraftOutcomeHandled?.();
-  }, [draftOutcome, load, onDraftOutcomeHandled]);
-
-  useEffect(() => {
-    if (clearUsedMessageSignal === 0) return;
-    setUsedMessage('');
-  }, [clearUsedMessageSignal]);
-
   const refresh = async () => {
     if (refreshing || pendingKey) return;
     setRefreshing(true);
     setError('');
-    setUsedMessage('');
     try {
       const res = await fetch('/api/admin/blog/suggestions', {
         method: 'POST',
@@ -177,18 +136,10 @@ export function AboutBlogSuggestionsPanel({
     }
   };
 
-  const pick = (item: SuggestionCard) => {
-    if (busy) return;
-    onUse({ key: item.key, title: item.title, angle: item.angle });
-    setUsedMessage(ABOUT_BLOG_SUGGESTION_PICKED_MESSAGE);
-    setError('');
-  };
-
   const act = async (action: 'dismiss' | 'snooze', item: SuggestionCard) => {
     if (pendingKey || refreshing) return;
     setPendingKey(item.key);
     setError('');
-    setUsedMessage('');
     try {
       const res = await fetch('/api/admin/blog/suggestions', {
         method: 'POST',
@@ -279,12 +230,6 @@ export function AboutBlogSuggestionsPanel({
           </button>
         </div>
       ) : null}
-      {usedMessage ? (
-        <p className="text-sm text-foreground" role="status">
-          {usedMessage}
-        </p>
-      ) : null}
-
       {loading ? (
         <div className="space-y-2" role="status" aria-busy="true" aria-label="Laster forslag">
           <div className="h-24 animate-pulse rounded-xl bg-muted" />
@@ -330,14 +275,6 @@ export function AboutBlogSuggestionsPanel({
                   </a>
                 ) : null}
                 <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => pick(item)}
-                    className={cn(buttonVariants({ variant: 'default' }), 'min-h-11 px-3')}
-                  >
-                    Bruk forslaget
-                  </button>
                   <button
                     type="button"
                     disabled={busy}

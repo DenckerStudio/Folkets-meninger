@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { findForbiddenAboutTerms } from '@/lib/blog/about-draft';
+import { findForbiddenAboutTerms } from '@/lib/blog/about-blog';
 import {
   buildChangelogSuggestions,
   buildCoverageSuggestions,
