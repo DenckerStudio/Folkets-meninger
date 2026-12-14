@@ -1,5 +1,5 @@
 import { listAppChangelogEntries, listAppRoadmapItems } from '@/lib/admin/app-future';
-import { ABOUT_BLOG_CATEGORY_SLUG, listAboutBlogDrafts } from '@/lib/blog/about-draft';
+import { ABOUT_BLOG_CATEGORY_SLUG, listAboutBlogDrafts } from '@/lib/blog/about-blog';
 import type {
   AboutChangelogSignal,
   AboutRoadmapSignal,

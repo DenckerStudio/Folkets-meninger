@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { ABOUT_BLOG_CATEGORY_SLUG } from '@/lib/blog/about-draft';
+import { ABOUT_BLOG_CATEGORY_SLUG } from '@/lib/blog/about-blog';
 import {
   ABOUT_RESEARCH_DRAFT_CATEGORY,
   buildResearchAboutSuggestions,
