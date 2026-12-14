@@ -29,6 +29,7 @@ export const routes = {
   vilkar: '/vilkar',
   omAi: '/om/ai',
   omMetode: '/om/metode',
+  apneData: '/apne-data',
   stemmePlus: '/stemme-plus',
   hvaErAnnerledes: '/#hva-er-annerledes',
   innspill: '/innspill',
@@ -188,6 +189,7 @@ export function isMarketingPath(pathname: string): boolean {
     pathname === routes.vilkar ||
     pathname === routes.omAi ||
     pathname === routes.omMetode ||
+    pathname === routes.apneData ||
     pathname === routes.stemmePlus ||
     pathname === routes.blogg ||
     pathname.startsWith(`${routes.blogg}/`)
