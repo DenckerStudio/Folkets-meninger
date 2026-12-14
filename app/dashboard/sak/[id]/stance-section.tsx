@@ -11,6 +11,7 @@ import { PoliticalConsentDialog } from '@/components/consent/political-consent-d
 import { usePoliticalConsent } from '@/hooks/use-political-consent';
 import { pollBallotSlugPhrase } from '@/lib/polls/ballot-buttons';
 import { SAK_STANCE_SECTION_ANCHOR_ID, sakStanceSectionHeadingId } from '@/lib/sak/anchors';
+import { SakNextStepCard } from '@/components/sak/sak-next-step-card';
 
 interface StanceSectionProps {
   sakId: string;
@@ -238,6 +239,10 @@ export default function StanceSection({
           </motion.div>
         )}
       </AnimatePresence>
+
+      {userStance ? (
+        <SakNextStepCard sakId={sakId} title={sakTitle} summary={sakSummary} />
+      ) : null}
 
       <p className="mt-4 text-center text-sm text-muted-foreground">
         Nasjonale {pollBallotSlugPhrase()}-avstemninger opprettes når en mening i Folkets meninger får nok popularitet.
