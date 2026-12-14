@@ -47,7 +47,9 @@ BEGIN
       RAISE EXCEPTION 'insert (%): forventet status ny, fikk %', v_cat, v_status;
     END IF;
 
+    RESET ROLE;
     DELETE FROM public.site_feedback WHERE id = v_id;
+    SET LOCAL ROLE service_role;
   END LOOP;
 END;
 $$;
