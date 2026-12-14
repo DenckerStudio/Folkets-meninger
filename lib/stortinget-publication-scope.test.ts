@@ -99,6 +99,83 @@ const compoundMeetingHtml = `
   assert.doesNotMatch(voteringPlain, /Epstein-kommisjon/);
 }
 
+const refs0930Excerpt = `
+<div class='strtngt_sakreferat'>
+  <ul class='strtngt_liste type_fri'>
+    <li class='strtngt_pkt'><p class='strtngt_a'>9. (538) Endringer i regnskapsloven mv. (forenkling) (Prop. 106 L (2025–2026))</p><p class='strtngt_a'>Enst.: Sendes finanskomiteen.</p></li>
+    <li class='strtngt_pkt'><p class='strtngt_a'>13. (542) Endringer i verdipapirhandelloven (europeiske grønne obligasjoner) og samtykke til godkjenning av EØS-komiteens beslutning nr. 243/2025 om innlemmelse i EØS-avtalen av forordning (EU) 2023/2631 (Prop. 105 LS (2025–2026))</p><p class='strtngt_a'>Enst.: Sendes finanskomiteen.</p></li>
+    <li class='strtngt_pkt'><p class='strtngt_a'>18. (547) Datatilsynets og Personvernnemndas årsrapportar for 2025 (Meld. St. 13 (2025–2026))</p><p class='strtngt_a'>Enst.: Sendes justiskomiteen.</p></li>
+    <li class='strtngt_pkt'><p class='strtngt_a'>19. (548) Endringer i utlendingsloven (familiegjenforening med barn m.m.) (Prop. 108 L (2025–2026))</p><p class='strtngt_a'>Enst.: Sendes kommunal- og forvaltningskomiteen.</p></li>
+  </ul>
+</div>
+`;
+
+{
+  const referatUrl =
+    '//www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2025-2026/refs-202526-09-30/referatsaker/';
+
+  const scoped370 = scopeStortingetPublicationHtml(refs0930Excerpt, {
+    sourceUrl: referatUrl,
+    issueId: '200370',
+    detail: {
+      id: 200370,
+      henvisning: 'Prop. 108 L (2025–2026), Innst. 64 L (2026-2027), Lovvedtak 3 (2026-2027)',
+      korttittel: 'Endringer i utlendingsloven (familiegjenforening med barn m.m.)',
+    },
+  });
+  assert.ok(scoped370);
+  const plain370 = htmlToPlainText(scoped370);
+  assert.match(plain370, /Prop\. 108 L/);
+  assert.match(plain370, /familiegjenforening/);
+  assert.doesNotMatch(plain370, /verdipapirhandel/);
+
+  const scoped372 = scopeStortingetPublicationHtml(refs0930Excerpt, {
+    sourceUrl: referatUrl,
+    issueId: '200372',
+    detail: {
+      id: 200372,
+      henvisning: 'Prop. 105 LS (2025–2026), Innst. 77 L (2026-2027), Lovvedtak 7 (2026-2027)',
+    },
+  });
+  assert.ok(scoped372);
+  const plain372 = htmlToPlainText(scoped372);
+  assert.match(plain372, /Prop\. 105 LS/);
+  assert.match(plain372, /grønne obligasjoner/);
+  assert.doesNotMatch(plain372, /utlendingsloven/);
+
+  const scoped389 = scopeStortingetPublicationHtml(refs0930Excerpt, {
+    sourceUrl: referatUrl,
+    issueId: '200389',
+    detail: {
+      id: 200389,
+      henvisning: 'Meld. St. 13 (2025–2026), Innst. 41 S (2026-2027)',
+    },
+  });
+  assert.ok(scoped389);
+  assert.match(htmlToPlainText(scoped389), /Meld\. St\. 13/);
+
+  const wrongSak = scopeStortingetPublicationHtml(refs0930Excerpt, {
+    sourceUrl: referatUrl,
+    issueId: '200373',
+    detail: {
+      id: 200373,
+      henvisning: 'Prop. 106 L (2025–2026), Innst. 47 L (2026-2027), Lovvedtak 5 (2026-2027)',
+    },
+  });
+  assert.ok(wrongSak);
+  assert.doesNotMatch(htmlToPlainText(wrongSak), /108 L/);
+  assert.doesNotMatch(htmlToPlainText(wrongSak), /utlendingsloven/);
+
+  assert.equal(
+    scopeStortingetPublicationHtml(refs0930Excerpt, {
+      sourceUrl: referatUrl,
+      issueId: '999999',
+      detail: { id: 999999, henvisning: 'Prop. 999 L (2025–2026)' },
+    }),
+    null,
+  );
+}
+
 try {
   const liveHtml = readFileSync('/tmp/refs.html', 'utf8');
   const fullPlain = htmlToPlainText(liveHtml);
