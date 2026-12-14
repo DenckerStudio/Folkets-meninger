@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { BlogCardCover } from '@/components/blog/blog-card-cover';
 import { Badge } from '@/components/ui/badge';
 import { formatBlogDate } from '@/lib/blog/format';
 import type { BlogPostListItem } from '@/lib/blog/types';
@@ -26,7 +27,14 @@ export function BlogPostGrid({ posts }: BlogPostGridProps) {
                   className="object-cover"
                   sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                 />
-              ) : null}
+              ) : (
+                <BlogCardCover
+                  title={post.title}
+                  category={post.category_name ?? 'Blogg'}
+                  slug={post.slug}
+                  size="card"
+                />
+              )}
             </div>
             <div className="flex flex-1 flex-col p-5">
               <p className="text-xs text-[#001433]/60">
