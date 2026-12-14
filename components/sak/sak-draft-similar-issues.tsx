@@ -1,0 +1,40 @@
+import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
+import { SakSectionHeading } from '@/components/sak/sak-meta';
+import type { PublishedSimilarIssueLink } from '@/lib/issue-content-drafts/similar-issue-links.server';
+import { cn } from '@/lib/utils';
+
+export function SakDraftSimilarIssues({ items }: { items: readonly PublishedSimilarIssueLink[] }) {
+  if (items.length === 0) return null;
+
+  return (
+    <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
+      <SakSectionHeading
+        title="Lignende saker"
+        icon="file-text"
+        iconClassName="h-5 w-5 text-brand"
+      />
+      <ul className="mt-4 space-y-2">
+        {items.map((item) => (
+          <li key={item.id}>
+            <Link
+              href={item.href}
+              className={cn(
+                'group flex min-h-11 items-start justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3 py-3 transition-colors',
+                'hover:border-brand/30 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2',
+              )}
+            >
+              <span className="min-w-0 break-words text-sm font-medium text-foreground [overflow-wrap:anywhere] group-hover:text-brand">
+                {item.title}
+              </span>
+              <ArrowRight
+                className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground group-hover:text-brand"
+                aria-hidden
+              />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
