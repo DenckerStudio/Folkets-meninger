@@ -3,9 +3,17 @@ import { TrustDocLayout } from '@/components/trust/trust-doc-layout';
 import { buildPageMetadata } from '@/lib/seo/metadata';
 import { routes } from '@/lib/routes';
 import {
+  OM_DATA_SOURCES,
+  OM_HOSTING_PUBLIC_DETAIL,
+  OM_MODELS_PUBLIC_FOLLOWUP,
+  OM_MODELS_PUBLIC_INTRO,
+  OM_RESPONSIBLE_SHORT,
+} from '@/lib/landing/om-content';
+import {
   formatStemmePlusMonthlyPrice,
   STEMME_PLUS_NON_INFLUENCE_NOTE,
 } from '@/lib/stemme-plus/public-page';
+import { TRUST_HOSTING_SUMMARY } from '@/lib/trust/subprocessors';
 
 export const metadata = buildPageMetadata({
   title: 'Om oss',
@@ -26,8 +34,8 @@ export default function OmOssPage() {
     >
       <section className="space-y-3 text-sm leading-relaxed text-foreground">
         <h2 className="text-xl font-bold text-foreground">Hvem står bak</h2>
+        <p>{OM_RESPONSIBLE_SHORT}</p>
         <p>
-          Folkets Meninger drives og utvikles av Mathias Dencker, som er ansvarlig for tjenesten.
           Vi er ikke en offentlig myndighet og presenterer ikke meningsmålinger på vegne av hele
           Norge.
         </p>
@@ -87,6 +95,48 @@ export default function OmOssPage() {
         <p>
           Vi kan ikke garantere svar på alle henvendelser, men feil som påvirker tillit eller
           sikkerhet prioriteres.
+        </p>
+      </section>
+
+      <section className="space-y-3 text-sm leading-relaxed text-foreground">
+        <h2 className="text-xl font-bold text-foreground">Datakilder</h2>
+        <p>Saker, voteringer, høringer og dokumenter hentes fra Stortingets åpne kilder.</p>
+        <ul className="list-disc space-y-3 pl-5">
+          {OM_DATA_SOURCES.map((source) => (
+            <li key={source.label}>
+              <a
+                href={source.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-brand underline"
+              >
+                {source.label}
+              </a>
+              <span className="text-muted-foreground"> — {source.note}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="space-y-3 text-sm leading-relaxed text-foreground">
+        <h2 className="text-xl font-bold text-foreground">Modeller og sammendrag</h2>
+        <p>{OM_MODELS_PUBLIC_INTRO}</p>
+        <p>{OM_MODELS_PUBLIC_FOLLOWUP}</p>
+        <p>
+          <Link className="font-medium text-brand underline" href={routes.omAi}>
+            Les mer om modeller og sammendrag
+          </Link>
+        </p>
+      </section>
+
+      <section className="space-y-3 text-sm leading-relaxed text-foreground">
+        <h2 className="text-xl font-bold text-foreground">Personvern og drift</h2>
+        <p>{TRUST_HOSTING_SUMMARY}</p>
+        <p>{OM_HOSTING_PUBLIC_DETAIL}</p>
+        <p>
+          <Link className="font-medium text-brand underline" href={routes.personvern}>
+            Personvernerklæring og underleverandører
+          </Link>
         </p>
       </section>
 

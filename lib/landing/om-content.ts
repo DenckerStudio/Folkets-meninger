@@ -1,12 +1,7 @@
-import { MIN_PUBLIC_AGGREGATE_N } from '@/lib/public-aggregate/constants';
-import { formatDataControllerBlock } from '@/lib/legal/controller';
 import { STANCE_AGGREGATE_DISCLOSURE } from '@/lib/copy/stance-privacy';
 import { pollBallotAltTextPhrase, pollBallotRunningTextPhrase } from '@/lib/polls/ballot-buttons';
-import {
-  STEMME_PLUS_BENEFITS,
-  STEMME_PLUS_MONTHLY_PRICE_NOK,
-  STEMME_PLUS_NON_INFLUENCE_NOTE,
-} from '@/lib/stemme-plus/constants';
+import { STEMME_PLUS_BENEFITS, STEMME_PLUS_NON_INFLUENCE_NOTE } from '@/lib/stemme-plus/constants';
+import { formatStemmePlusMonthlyPrice } from '@/lib/stemme-plus/public-page';
 import { TRUST_HOSTING_SUMMARY } from '@/lib/trust/subprocessors';
 import { routes } from '@/lib/routes';
 
@@ -29,7 +24,8 @@ export const OM_WHY_POINTS = [
   },
   {
     title: 'Sammenlign med vedtak',
-    body: `På sakssider viser vi «Folkets vilje vs. Stortinget» når voteringer finnes og minst ${MIN_PUBLIC_AGGREGATE_N} stemmer er avgitt i appen (samlet, uten navn).`,
+    body:
+      'På sakssider kan du sammenligne hva brukere i appen har stemt med Stortingets vedtak når voteringer finnes og nok har deltatt. Tallene er samlet og uten navn.',
   },
 ] as const;
 
@@ -52,7 +48,7 @@ export const OM_PROCESS_STEPS = [
   },
   {
     title: 'Valgomat 2.0',
-    body: 'På Min side kan du markere holdninger og se partimatch basert på det du har stemt — når partidata finnes i appen.',
+    body: 'På Min side kan du markere holdninger og se partimatch basert på det du har stemt, der vi har partidata i appen.',
   },
 ] as const;
 
@@ -74,6 +70,20 @@ export const OM_DATA_SOURCES = [
   },
 ] as const;
 
+export const OM_RESPONSIBLE_SHORT =
+  'Mathias Dencker er ansvarlig for Folkets Meninger. Tjenesten er ikke knyttet til Regjeringen eller Stortinget.';
+
+export const OM_MODELS_PUBLIC_INTRO =
+  'Vi bruker språkmodeller som kjører på egne servere i Norge til å lage korte sammendrag av saker og til å finne relevante dokumenter i sakens dokumenter.';
+
+export const OM_MODELS_PUBLIC_FOLLOWUP =
+  'Sammendragene er tydelig merket i appen og lenker til kildene på stortinget.no. Konsekvens-teksten på sakssider bygger på dokumentutdrag og lagrede sammendrag — uten å spørre en språkmodell på nytt.';
+
+export const OM_HOSTING_PUBLIC_DETAIL =
+  'Holdninger og avstemninger lagres på kontoen din. Offentlige tall er bare anonyme aggregater. Du kan be om innsyn og sletting via innspill-skjemaet eller under Min side.';
+
+const stemmePlusPriceLabel = formatStemmePlusMonthlyPrice();
+
 export const OM_FAQ = [
   {
     id: 'representativitet',
@@ -90,19 +100,19 @@ export const OM_FAQ = [
   {
     id: 'hvem',
     question: 'Hvem står bak Folkets Meninger?',
-    answer: `Folkets Meninger drives av ${formatDataControllerBlock() ?? 'Dencker (enkeltpersonforetak), org.nr. 934538498'}. Vi er ikke knyttet til Regjeringen eller Stortinget. Kontakt oss via kontaktskjemaet på ${routes.innspill} hvis du vil vite mer.`,
+    answer: `${OM_RESPONSIBLE_SHORT} Ta kontakt via innspill-siden (${routes.innspill}) om du lurer på noe.`,
   },
   {
     id: 'finansiering',
     question: 'Hvordan finansieres dette?',
-    answer: `Grunnfunksjonene er gratis. Valgfritt Stemme+ (${STEMME_PLUS_MONTHLY_PRICE_NOK} kr/mnd når betaling er aktivert) gir støttemerke, rikere varsler og chat med din egen språkmodellnøkkel. ${STEMME_PLUS_NON_INFLUENCE_NOTE}`,
+    answer: `Grunnfunksjonene er gratis. Valgfritt Stemme+ (${stemmePlusPriceLabel}) gir støttemerke, rikere varsler og chat med din egen språkmodellnøkkel. ${STEMME_PLUS_NON_INFLUENCE_NOTE}`,
   },
 ] as const;
 
 export const OM_FREE_FEATURES = [
   'Les saker, dokumenter og høringer',
   'Stem på saker og avstemninger (innlogging)',
-  'Folkets meninger og offentlig statistikk med ærlige terskler',
+  'Folkets meninger og offentlig statistikk — med tydelig merking når tallene ikke er representative',
 ] as const;
 
 export const OM_STEMME_PLUS_FEATURES = [...STEMME_PLUS_BENEFITS] as const;

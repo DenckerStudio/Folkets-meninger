@@ -37,6 +37,7 @@ export function TrustDocLayout({
             <Link href={routes.omMetode} className="hover:text-brand/80">Metode for avstemninger</Link>
             <Link href={routes.omAi} className="hover:text-brand/80">AI og modeller</Link>
             <Link href={routes.omOss} className="hover:text-brand/80">Om oss</Link>
+            <Link href={routes.faq} className="hover:text-brand/80">Vanlige spørsmål</Link>
             <Link href={routes.innspill} className="hover:text-brand/80">Gi innspill</Link>
           </nav>
           <div className="mt-10 space-y-6 text-muted-foreground">{children}</div>

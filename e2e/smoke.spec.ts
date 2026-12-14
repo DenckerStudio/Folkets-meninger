@@ -18,6 +18,14 @@ test.describe('Folkets Meninger smoke', () => {
     await expect(page.getByRole('heading', { name: 'Om Folkets Meninger', level: 1 })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Hvem står bak' })).toBeVisible();
     await expect(page.getByText(/Mathias Dencker/i)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Modeller og sammendrag' })).toBeVisible();
+  });
+
+  test('faq page loads', async ({ page }) => {
+    const res = await page.goto('/faq');
+    expect(res?.status()).toBeLessThan(500);
+    await expect(page.getByRole('heading', { name: 'Spørsmål vi ofte får', level: 1 })).toBeVisible();
+    await expect(page.getByText(/Hvem står bak Folkets Meninger/i)).toBeVisible();
   });
 
   test('public sak route responds', async ({ page }) => {
