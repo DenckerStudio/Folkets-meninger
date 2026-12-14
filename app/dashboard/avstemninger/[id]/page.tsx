@@ -34,6 +34,7 @@ import { isShareablePoll } from '@/lib/polls/share';
 import { isSharePollsEnabled } from '@/lib/polls/share-flag';
 import { resolvePollSourceSakLink } from '@/lib/polls/stortinget-issue-link';
 import { routes } from '@/lib/routes';
+import { stripFixedSummaryOpening } from '@/lib/format/summary-opening';
 import { truncateDescription } from '@/lib/seo/metadata';
 
 export const dynamic = 'force-dynamic';
@@ -101,6 +102,7 @@ export default async function PollDetailPage({ params }: PageProps) {
   const researchTopicId = await getResearchTopicIdForPoll(poll.id);
   const sakLink = resolvePollSourceSakLink(poll.stortingetIssueId, { researchTopicId });
   const sourceUrls = poll.sourceUrls.filter((source) => !sakLink || source.url !== sakLink.href);
+  const neutralSummary = stripFixedSummaryOpening(poll.neutralSummary);
 
   return (
     <DashboardPage className="mx-auto max-w-3xl space-y-5 sm:space-y-6">
@@ -122,8 +124,8 @@ export default async function PollDetailPage({ params }: PageProps) {
             pollId={poll.id}
             title={formatPollDisplayTitle(poll.title)}
             description={
-              poll.neutralSummary
-                ? truncateDescription(poll.neutralSummary)
+              neutralSummary
+                ? truncateDescription(neutralSummary)
                 : `Stem ${pollBallotRunningTextPhrase()}. Se hva andre mener på Folkets Meninger.`
             }
             sharePageEnabled={sharePageEnabled}
@@ -131,8 +133,8 @@ export default async function PollDetailPage({ params }: PageProps) {
         ) : null}
       </div>
       <PageHeader title={formatPollDisplayTitle(poll.title)} />
-      {poll.neutralSummary ? (
-        <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{poll.neutralSummary}</p>
+      {neutralSummary ? (
+        <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{neutralSummary}</p>
       ) : null}
       {sakLink ? (
         <p className="flex flex-wrap items-center gap-x-1 text-sm">

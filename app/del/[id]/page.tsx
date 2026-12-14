@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { PollShareLandingBeacon } from '@/components/analytics/poll-share-landing-beacon';
 import { SharePollWidget } from '@/components/polls/share-poll-widget';
 import { isAnalyticsEnabled } from '@/lib/analytics/flags';
+import { stripFixedSummaryOpening } from '@/lib/format/summary-opening';
 import { truncateDescription } from '@/lib/seo/metadata';
 import { buildDelSharePageMetadata, buildDisabledDelSharePageMetadata, buildRetiredDelSharePageMetadata } from '@/lib/polls/page-metadata';
 import {
@@ -103,7 +104,7 @@ export default async function SharePollPage({ params, searchParams }: PageProps)
   const researchTopicId = await getResearchTopicIdForPoll(poll.id);
   const sakLink = resolvePollSourceSakLink(poll.stortingetIssueId, { researchTopicId });
 
-  const summary = poll.neutralSummary.trim();
+  const summary = stripFixedSummaryOpening(poll.neutralSummary);
   const truncatedSummary = summary ? truncateDescription(summary, 160) : '';
   const summaryIsTruncated = truncatedSummary !== summary;
 

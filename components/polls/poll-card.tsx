@@ -14,6 +14,7 @@ import { shouldShowPollDistributionAwaitingNote } from '@/lib/polls/poll-distrib
 import { PollMethodologyLink } from '@/components/trust/poll-methodology-link';
 import { routes } from '@/lib/routes';
 import { formatLongDate, formatPollDeadline } from '@/lib/format/date';
+import { stripFixedSummaryOpening } from '@/lib/format/summary-opening';
 import { cn } from '@/lib/utils';
 
 type PollCardProps = {
@@ -31,6 +32,7 @@ export function PollCard({ poll, totals, hasVoted = false }: PollCardProps) {
   const showDistribution = ballotShouldShowDistribution(totals, open, hasVoted);
   const showAwaitingNote = shouldShowPollDistributionAwaitingNote(open, hasVoted, totals);
   const showOpenStemCountOnly = open && !hasVoted;
+  const neutralSummary = stripFixedSummaryOpening(poll.neutralSummary);
 
   return (
     <article className="relative rounded-2xl border border-border bg-card p-5 shadow-sm transition-shadow hover:shadow-md">
@@ -55,8 +57,8 @@ export function PollCard({ poll, totals, hasVoted = false }: PollCardProps) {
       <h2 className="relative mt-3 text-lg font-semibold text-foreground">
         <span className="hover:text-brand">{title}</span>
       </h2>
-      {poll.neutralSummary ? (
-        <p className="relative mt-2 line-clamp-3 text-sm text-muted-foreground">{poll.neutralSummary}</p>
+      {neutralSummary ? (
+        <p className="relative mt-2 line-clamp-3 text-sm text-muted-foreground">{neutralSummary}</p>
       ) : null}
       {!open ? (
         <p className="relative mt-3 text-sm font-medium text-foreground">{POLL_ENDED_USER_MESSAGE}</p>
