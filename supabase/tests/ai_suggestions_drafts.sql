@@ -29,11 +29,20 @@ BEGIN
 
   SELECT has_function_privilege(
     'service_role',
-    'public.n8n_set_issue_content_draft(text, text, boolean, text, boolean, text, text[], text[], text, text)',
+    'public.n8n_set_issue_content_draft(text, text, boolean, text, boolean, text, text[], text[], text, text, boolean, boolean, boolean)',
     'EXECUTE'
   ) INTO v_has_execute;
   IF NOT v_has_execute THEN
     RAISE EXCEPTION 'service_role mangler EXECUTE på n8n_set_issue_content_draft';
+  END IF;
+
+  SELECT has_function_privilege(
+    'service_role',
+    'public.n8n_set_issue_translation(text, text, text, text, text, boolean)',
+    'EXECUTE'
+  ) INTO v_has_execute;
+  IF NOT v_has_execute THEN
+    RAISE EXCEPTION 'service_role mangler EXECUTE på n8n_set_issue_translation';
   END IF;
 
   INSERT INTO public.stortinget_issues (id, title, summary, last_synced_at)
@@ -169,11 +178,87 @@ BEGIN
     RAISE EXCEPTION 'seo draft feilet: %', v_result;
   END IF;
 
+  BEGIN
+    PERFORM public.n8n_set_issue_translation(
+      v_topic_issue, 'en', 'Title', 'Summary', 'gemma'
+    );
+    RAISE EXCEPTION 'en som p_lang skulle raise exception';
+  EXCEPTION
+    WHEN raise_exception THEN
+      NULL;
+  END;
+
   v_result := public.n8n_set_issue_translation(
-    v_topic_issue, 'en', 'Title', 'Summary', 'gemma'
+    v_topic_issue, 'nn', 'Tittel nn', 'Samandrag', 'gemma', true
   );
   IF coalesce((v_result ->> 'ok')::boolean, false) IS NOT TRUE THEN
-    RAISE EXCEPTION 'issue_translation feilet: %', v_result;
+    RAISE EXCEPTION 'issue_translation nn feilet: %', v_result;
+  END IF;
+
+  IF (
+    SELECT published
+    FROM public.issue_translations
+    WHERE issue_id = v_topic_issue AND lang = 'nn'
+  ) IS NOT TRUE THEN
+    RAISE EXCEPTION 'nn oversettelse skulle være published=true';
+  END IF;
+
+  v_result := public.n8n_set_issue_translation(
+    v_topic_issue, 'nn', 'Oppdatert nn', 'Samandrag', 'gemma', NULL::boolean
+  );
+  IF coalesce((v_result ->> 'ok')::boolean, false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'issue_translation nn upsert feilet: %', v_result;
+  END IF;
+
+  IF (
+    SELECT published
+    FROM public.issue_translations
+    WHERE issue_id = v_topic_issue AND lang = 'nn'
+  ) IS NOT TRUE THEN
+    RAISE EXCEPTION 'published skulle være uendret (true) ved p_published NULL';
+  END IF;
+
+  v_result := public.n8n_set_issue_content_draft(
+    v_issue_id,
+    'quality',
+    true,
+    NULL::text,
+    false,
+    'Skal fjernes',
+    NULL::text[],
+    NULL::text[],
+    NULL::text,
+    'gemma-quality',
+    true,
+    true,
+    true
+  );
+  IF coalesce((v_result ->> 'ok')::boolean, false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'quality draft med clear_reasons/clear_seo feilet: %', v_result;
+  END IF;
+
+  IF (
+    SELECT quality_reason
+    FROM public.issue_content_drafts
+    WHERE issue_id = v_issue_id
+  ) IS NOT NULL THEN
+    RAISE EXCEPTION 'p_clear_reasons skulle nullstille quality_reason';
+  END IF;
+
+  IF (
+    SELECT published
+    FROM public.issue_content_drafts
+    WHERE issue_id = v_issue_id
+  ) IS NOT TRUE THEN
+    RAISE EXCEPTION 'p_published=true skulle sette draft published';
+  END IF;
+
+  IF (
+    SELECT seo_description
+    FROM public.issue_content_drafts
+    WHERE issue_id = v_issue_id
+  ) IS NOT NULL THEN
+    RAISE EXCEPTION 'p_clear_seo skulle nullstille seo_description';
   END IF;
 
   DELETE FROM public.issue_translations WHERE issue_id = v_topic_issue;
