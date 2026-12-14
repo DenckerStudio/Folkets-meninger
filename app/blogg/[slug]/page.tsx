@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
+import { BlogArgumentMap } from '@/components/blog/argument-map';
 import { BlogArticleBody } from '@/components/blog/blog-article-body';
 import { BlogPostSources } from '@/components/blog/blog-post-sources';
 import { BlogAuthorBox } from '@/components/blog/blog-author-box';
@@ -164,6 +165,7 @@ export default async function BlogPostPage({ params }: PageProps) {
           </aside>
 
           <div className="min-w-0 space-y-8" data-landing-section>
+            {post.argument_map ? <BlogArgumentMap snapshot={post.argument_map} /> : null}
             <BlogArticleBody
               markdown={post.body_md}
               className="prose-lg"

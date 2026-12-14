@@ -1,6 +1,7 @@
 import type { BlogCategory, BlogPostPublic, BlogPostListItem } from '@/lib/blog/types';
 import type { PayloadAuthor, PayloadCategory, PayloadMedia, PayloadPost, PayloadTag } from '@/lib/cms/types';
 import { getCmsBaseUrl } from '@/lib/cms/payload-client';
+import { parseBlogArgumentMapInput } from '@/lib/blog/argument-map';
 import { sanitizeBlogDraftBodyMarkdown } from '@/lib/blog/blog-draft-body';
 import { mapPayloadSourcesToPublic } from '@/lib/blog/public-post-sources';
 import { BLOG_AUTHOR_LABEL } from '@/lib/blog/types';
@@ -37,6 +38,12 @@ export function sortPayloadPostsByDisplayDate<T extends { publishedAt?: string |
   docs: T[],
 ): T[] {
   return docs.slice().sort((a, b) => payloadPostSortTimestamp(b) - payloadPostSortTimestamp(a));
+}
+
+function mapPayloadArgumentMap(value: unknown): BlogPostPublic['argument_map'] {
+  if (value == null) return null;
+  const parsed = parseBlogArgumentMapInput(value);
+  return parsed.ok ? parsed.snapshot : null;
 }
 
 function mediaUrl(media: PayloadMedia | string | null | undefined): string | null {
@@ -92,6 +99,7 @@ export function mapPayloadPostToPublic(post: PayloadPost): BlogPostPublic {
     seo_description: post.seo?.metaDescription ?? null,
     author_label: authors[0]?.name ?? BLOG_AUTHOR_LABEL,
     sources: publicSources,
+    argument_map: mapPayloadArgumentMap(post.argumentMap),
   };
 }
 

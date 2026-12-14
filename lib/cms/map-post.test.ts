@@ -30,6 +30,7 @@ const mapped = mapPayloadPostToPublic({
 
 assert.equal(mapped.published_at, '2026-03-15T12:00:00.000Z');
 assert.deepEqual(mapped.sources, []);
+assert.equal(mapped.argument_map, null);
 
 const withSources = mapPayloadPostToPublic({
   id: '6',
@@ -60,5 +61,21 @@ const noBodyMarkdown = mapPayloadPostToPublic({
   excerpt: 'E',
 } as PayloadPost);
 assert.equal(noBodyMarkdown.reading_time_minutes, 1);
+
+const withArgumentMap = mapPayloadPostToPublic({
+  id: '9',
+  slug: 'kart',
+  title: 'T',
+  excerpt: 'E',
+  argumentMap: {
+    theme: 'Test',
+    week_start: '2026-12-08',
+    arguments_for: [{ argument: 'Ja', count: 2, delta: 2 }],
+    arguments_against: [],
+    source_counts: { horingssvar: 0, stortinget: 1, rss: 0, kommentarer: 1 },
+    generated_at: '2026-12-14T10:00:00.000Z',
+  },
+} as PayloadPost);
+assert.equal(withArgumentMap.argument_map?.theme, 'Test');
 
 console.log('lib/cms/map-post.test.ts ok');

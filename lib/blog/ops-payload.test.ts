@@ -64,6 +64,28 @@ if (researchBlog.ok) {
   assert.equal(researchBlog.input.review_note, 'Fra research-utkast');
 }
 
+const withArgumentMap = parseCreateBlogDraftBody({
+  ...base,
+  argumentMap: {
+    theme: 'Klima',
+    week_start: '2026-12-01',
+    arguments_for: [{ argument: 'Raskere omstilling', count: 4, delta: 4 }],
+    arguments_against: [],
+    source_counts: { horingssvar: 0, stortinget: 2, rss: 1, kommentarer: 1 },
+    generated_at: '2026-12-14T08:00:00.000Z',
+  },
+});
+assert.equal(withArgumentMap.ok, true);
+if (withArgumentMap.ok) {
+  assert.equal(withArgumentMap.input.argumentMap?.theme, 'Klima');
+}
+
+const badArgumentMap = parseCreateBlogDraftBody({
+  ...base,
+  argumentMap: { theme: 'X', week_start: 'not-a-date' },
+});
+assert.equal(badArgumentMap.ok, false);
+
 const social = parseSocialPostedBody({ slug: 'test-innlegg', bluesky_uri: 'at://x' });
 assert.equal(social.ok, true);
 

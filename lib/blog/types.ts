@@ -1,3 +1,5 @@
+import type { BlogArgumentMapSnapshot } from '@/lib/blog/argument-map';
+
 export const BLOG_AUTHOR_LABEL = 'Folkets Meninger';
 
 export type BlogPostSourcePublic = {
@@ -38,6 +40,7 @@ export type BlogPostPublic = {
   seo_description: string | null;
   author_label: string;
   sources: BlogPostSourcePublic[];
+  argument_map: BlogArgumentMapSnapshot | null;
 };
 
 export type BlogPostListItem = BlogPostPublic & { id: string };

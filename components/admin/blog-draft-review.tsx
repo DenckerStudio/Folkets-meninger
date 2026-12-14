@@ -20,6 +20,7 @@ import {
   markDraftSaveSuccessVisible,
   nextEditEnabledState,
 } from '@/lib/admin/blog-draft-edit-panel-state';
+import { blogArgumentMapWeekLabel } from '@/lib/blog/argument-map';
 import { formatBlogReviewState } from '@/lib/admin/blog-review-labels';
 import {
   blogDraftReviewItemForReopen,
@@ -276,6 +277,17 @@ export function BlogDraftReview({ excludeCategorySlug }: BlogDraftReviewProps = 
               <p className="mt-3 text-sm text-emerald-700 dark:text-emerald-400" role="status">
                 {BLOG_DRAFT_SAVE_SUCCESS_MESSAGE}
               </p>
+            ) : null}
+            {draft.argumentMap ? (
+              <details className="mt-3 rounded-xl border border-border bg-muted/20 p-3 text-sm">
+                <summary className="cursor-pointer font-medium text-foreground">
+                  Argumentkart ({draft.argumentMap.theme} ·{' '}
+                  {blogArgumentMapWeekLabel(draft.argumentMap.week_start)})
+                </summary>
+                <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words text-xs text-muted-foreground">
+                  {JSON.stringify(draft.argumentMap, null, 2)}
+                </pre>
+              </details>
             ) : null}
             {editingId === draft.id ? (
               <BlogDraftEditPanel

@@ -26,6 +26,7 @@ import {
 import { resolveBlueskyTextForNewDraft } from '@/lib/blog/bluesky-draft';
 import { normalizeBlogExcerpt, normalizeBlogTitle } from '@/lib/blog/text-limits';
 import { logBloggCmsReadFailure } from '@/lib/blog/cms-read-log';
+import type { BlogArgumentMapSnapshot } from '@/lib/blog/argument-map';
 import { buildPayloadRelatedIdRows } from '@/lib/cms/payload-related-ids';
 
 const POST_DEPTH = 2;
@@ -212,6 +213,7 @@ export type CreateBlogDraftInput = {
   review_note?: string;
   bluesky_text?: string;
   sources?: Array<{ label: string; url: string }>;
+  argumentMap?: BlogArgumentMapSnapshot;
   ai?: { model_family?: string; prompt_version?: string; generated_at?: string };
 };
 
@@ -332,6 +334,7 @@ export async function createBlogDraft(input: CreateBlogDraftInput): Promise<Crea
       ...(input.review_note ? { note: input.review_note } : {}),
     },
     ...(input.sources?.length ? { sources: input.sources } : {}),
+    ...(input.argumentMap ? { argumentMap: input.argumentMap } : {}),
   };
 
   const created = await payloadCreatePost('/api/posts?draft=true', body);

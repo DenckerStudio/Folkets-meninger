@@ -3,6 +3,7 @@ import * as migration_20261018_130000_payload_391_users_auth from './20261018_13
 import * as migration_20261020_120000_users_account_lock_columns from './20261020_120000_users_account_lock_columns';
 import * as migration_20261020_150000_content_feedback_send_job from './20261020_150000_content_feedback_send_job';
 import * as migration_20261027_120000_posts_expired_at from './20261027_120000_posts_expired_at';
+import * as migration_20261215_040000_posts_argument_map from './20261215_040000_posts_argument_map';
 
 export const migrations = [
   {
@@ -29,5 +30,10 @@ export const migrations = [
     up: migration_20261027_120000_posts_expired_at.up,
     down: migration_20261027_120000_posts_expired_at.down,
     name: '20261027_120000_posts_expired_at',
+  },
+  {
+    up: migration_20261215_040000_posts_argument_map.up,
+    down: migration_20261215_040000_posts_argument_map.down,
+    name: '20261215_040000_posts_argument_map',
   },
 ];
