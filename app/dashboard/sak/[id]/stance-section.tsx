@@ -239,7 +239,7 @@ export default function StanceSection({
         )}
       </AnimatePresence>
 
-      <p className="mt-4 text-center text-xs text-muted-foreground">
+      <p className="mt-4 text-center text-sm text-muted-foreground">
         Nasjonale {pollBallotSlugPhrase()}-avstemninger opprettes når en mening i Folkets meninger får nok popularitet.
         Se{' '}
         <Link href={routes.avstemninger} className="font-medium text-brand hover:underline">

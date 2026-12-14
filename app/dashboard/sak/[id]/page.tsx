@@ -206,7 +206,7 @@ export default async function SakPage({
             </span>
           ) : null}
           {lastUpdatedLabel ? (
-            <span className="w-full text-xs text-muted-foreground sm:ml-auto sm:w-auto whitespace-nowrap">
+            <span className="w-full text-sm text-muted-foreground sm:ml-auto sm:w-auto whitespace-nowrap">
               Sist oppdatert: {lastUpdatedLabel}
             </span>
           ) : null}
