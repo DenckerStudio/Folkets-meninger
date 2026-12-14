@@ -20,8 +20,8 @@ type PageProps = {
 };
 
 export default async function AdminSakPollPage({ params }: PageProps) {
-  await requireAdminPage(routes.admin);
   const { id } = await params;
+  await requireAdminPage(routes.adminSakPoll(id.trim()));
   const bundle = await getSakPageBundle(id.trim());
   if (!bundle) notFound();
 

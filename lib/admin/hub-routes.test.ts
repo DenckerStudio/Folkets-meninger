@@ -21,7 +21,7 @@ assert.equal(
 );
 assert.equal(
   resolveAdminLegacyRedirect('/dashboard/admin/sak/abc-123', ''),
-  `${adminHubRoutes.innhold.sak}/abc-123`,
+  '/dashboard/admin/innhold/sak-avstemninger/abc-123',
 );
 assert.equal(
   resolveAdminLegacyRedirect('/dashboard/admin/research/cluster-1', ''),
