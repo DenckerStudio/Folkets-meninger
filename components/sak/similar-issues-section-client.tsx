@@ -31,9 +31,9 @@ function SimilarSakRow({
         <div className="break-words text-sm font-medium text-foreground [overflow-wrap:anywhere] group-hover:text-brand">
           {item.title}
         </div>
-        {meta ? <div className="mt-1 text-xs font-medium text-foreground/80">{meta}</div> : null}
+        {meta ? <div className="mt-1 text-sm font-medium text-foreground/80">{meta}</div> : null}
         {reasons.length > 0 ? (
-          <div className="mt-0.5 text-xs text-muted-foreground">{reasons.join(' · ')}</div>
+          <div className="mt-0.5 text-sm text-muted-foreground">{reasons.join(' · ')}</div>
         ) : null}
       </div>
       <ArrowRight

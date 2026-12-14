@@ -81,7 +81,7 @@ export async function SakMeningerSection({ sakId }: { sakId: string }) {
               );
             })}
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
             {FLAG_STANCES.map((stance) => (
               <span key={stance}>
                 <span
@@ -112,7 +112,7 @@ export async function SakMeningerSection({ sakId }: { sakId: string }) {
                       >
                         {stanceLabel(opinion.stance)}
                       </span>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-sm text-muted-foreground">
                         {formatOpinionDate(opinion.createdAt)}
                       </span>
                     </div>

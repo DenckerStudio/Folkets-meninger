@@ -54,7 +54,7 @@ export function SakDocumentsToolbar({
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex min-h-11 flex-wrap items-center gap-2 rounded-lg border border-border bg-background px-2 py-1 focus-within:ring-2 focus-within:ring-brand/40 focus-within:ring-offset-2 focus-within:ring-offset-background">
-          <label htmlFor={filterId} className="text-xs font-medium text-muted-foreground">
+          <label htmlFor={filterId} className="text-sm font-medium text-muted-foreground">
             Type
           </label>
           <select id={filterId} value={filter} onChange={(event) => onFilterChange(event.target.value as SakDocumentFilterValue)} className={FILTER_SELECT_CLASS}>
@@ -65,7 +65,7 @@ export function SakDocumentsToolbar({
             ))}
           </select>
         </div>
-        <span className="text-xs tabular-nums text-muted-foreground">{resultCount} treff</span>
+        <span className="text-sm tabular-nums text-muted-foreground">{resultCount} treff</span>
       </div>
     </div>
   );
