@@ -110,3 +110,5 @@ Body (PostgREST):
 
 Server henter siste rad via `admin_get_latest_recommendations(p_admin_user_id)` med `service_role`
 etter `requireAdmin()` — aldri fra nettleseren med service-nøkkel.
+
+Se også `docs/security-allowlist.md` for EXECUTE-rettigheter.
