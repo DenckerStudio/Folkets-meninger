@@ -36,6 +36,14 @@ BEGIN
     RAISE EXCEPTION 'service_role mangler EXECUTE på n8n_set_issue_content_draft';
   END IF;
 
+  INSERT INTO public.stortinget_issues (id, title, summary, last_synced_at)
+  VALUES (v_issue_id, 'CI sak ai forslag', 'Sammendrag', now())
+  ON CONFLICT (id) DO NOTHING;
+
+  INSERT INTO public.stortinget_issues (id, title, summary, last_synced_at)
+  VALUES (v_topic_issue, 'CI research sak', 'Sammendrag', now())
+  ON CONFLICT (id) DO NOTHING;
+
   SET LOCAL ROLE service_role;
 
   INSERT INTO public.site_feedback (email, category, message, status)
@@ -55,14 +63,6 @@ BEGIN
   IF coalesce((v_result ->> 'ok')::boolean, false) IS NOT TRUE THEN
     RAISE EXCEPTION 'feedback suggestion feilet: %', v_result;
   END IF;
-
-  INSERT INTO public.stortinget_issues (id, title, summary, last_synced_at)
-  VALUES (v_issue_id, 'CI sak ai forslag', 'Sammendrag', now())
-  ON CONFLICT (id) DO NOTHING;
-
-  INSERT INTO public.stortinget_issues (id, title, summary, last_synced_at)
-  VALUES (v_topic_issue, 'CI research sak', 'Sammendrag', now())
-  ON CONFLICT (id) DO NOTHING;
 
   v_result := public.n8n_set_issue_content_draft(
     'missing-issue', 'quality', true, 'x', false, NULL, NULL, NULL, NULL, 'm'
@@ -159,10 +159,11 @@ BEGIN
 
   DELETE FROM public.issue_translations WHERE issue_id = v_topic_issue;
   DELETE FROM public.issue_content_drafts WHERE issue_id = v_issue_id;
-  DELETE FROM public.stortinget_issues WHERE id IN (v_issue_id, v_topic_issue);
   DELETE FROM public.site_feedback WHERE id = v_feedback_id;
 
   RESET ROLE;
+
+  DELETE FROM public.stortinget_issues WHERE id IN (v_issue_id, v_topic_issue);
 
   RAISE NOTICE 'ai_suggestions_drafts.sql: ok';
 END;
