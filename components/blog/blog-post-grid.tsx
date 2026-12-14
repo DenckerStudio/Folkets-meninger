@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { BlogCardCover } from '@/components/blog/blog-card-cover';
 import { Badge } from '@/components/ui/badge';
 import { formatBlogDate } from '@/lib/blog/format';
+import { stripFixedSummaryOpening } from '@/lib/format/summary-opening';
 import type { BlogPostListItem } from '@/lib/blog/types';
 import { blogPostPath } from '@/lib/blog/urls';
 
@@ -15,7 +16,9 @@ export function BlogPostGrid({ posts }: BlogPostGridProps) {
 
   return (
     <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-      {posts.map((post) => (
+      {posts.map((post) => {
+        const excerpt = stripFixedSummaryOpening(post.excerpt);
+        return (
         <li key={post.id} data-landing-section>
           <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#00205b]/10 bg-white shadow-sm transition-colors hover:border-[#ba0c2f]/25">
             <div className="relative aspect-[16/9] bg-[#00205b]/5">
@@ -46,8 +49,8 @@ export function BlogPostGrid({ posts }: BlogPostGridProps) {
                   {post.title}
                 </Link>
               </h2>
-              {post.excerpt ? (
-                <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-[#001433]/70">{post.excerpt}</p>
+              {excerpt ? (
+                <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-[#001433]/70">{excerpt}</p>
               ) : null}
               {post.tags[0] ? (
                 <div className="mt-4">
@@ -57,7 +60,8 @@ export function BlogPostGrid({ posts }: BlogPostGridProps) {
             </div>
           </article>
         </li>
-      ))}
+      );
+      })}
     </ul>
   );
 }

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { formatBlogDate } from '@/lib/blog/format';
+import { stripFixedSummaryOpening } from '@/lib/format/summary-opening';
 import { blogPostPath } from '@/lib/blog/urls';
 import { BLOG_AUTHOR_LABEL, type BlogPostPublic } from '@/lib/blog/types';
 
@@ -26,7 +27,9 @@ export function BlogPostList({ posts }: BlogPostListProps) {
 
   return (
     <ul className="space-y-6">
-      {posts.map((post) => (
+      {posts.map((post) => {
+        const excerpt = stripFixedSummaryOpening(post.excerpt);
+        return (
         <li key={post.slug} data-landing-section>
           <article className="rounded-2xl border border-[#00205b]/10 bg-white p-6 shadow-sm transition-colors hover:border-[#ba0c2f]/25">
             <div className="flex flex-wrap items-center gap-2 text-xs text-[#001433]/55">
@@ -39,8 +42,8 @@ export function BlogPostList({ posts }: BlogPostListProps) {
                 {post.title}
               </Link>
             </h2>
-            {post.excerpt ? (
-              <p className="mt-3 text-base leading-relaxed text-[#001433]/70">{post.excerpt}</p>
+            {excerpt ? (
+              <p className="mt-3 text-base leading-relaxed text-[#001433]/70">{excerpt}</p>
             ) : null}
             {post.tags.length > 0 ? (
               <div className="mt-4 flex flex-wrap gap-2">
@@ -59,7 +62,8 @@ export function BlogPostList({ posts }: BlogPostListProps) {
             </Link>
           </article>
         </li>
-      ))}
+      );
+      })}
     </ul>
   );
 }
