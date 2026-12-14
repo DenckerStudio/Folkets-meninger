@@ -6,10 +6,7 @@ import {
   TRUST_HOSTING_SUMMARY,
   TRUST_THIRD_PARTY_PROVIDERS,
 } from '@/lib/trust/subprocessors';
-import {
-  DATA_CONTROLLER,
-  formatDataControllerBlock,
-} from '@/lib/legal/controller';
+import { PrivacyInnspillLink, PublicResponsibleBlock } from '@/lib/legal/public-contact';
 import {
   PRIVACY_AGE,
   PRIVACY_COMPLAINT,
@@ -53,8 +50,6 @@ function SubprocessorList({ rows }: { rows: SubprocessorRow[] }) {
 }
 
 export default function PersonvernPage() {
-  const controllerBlock = formatDataControllerBlock();
-
   return (
     <TrustDocLayout
       title="Personvernerklæring"
@@ -62,24 +57,10 @@ export default function PersonvernPage() {
     >
       <section className="space-y-3 text-sm leading-relaxed">
         <h2 className="text-xl font-bold text-foreground">1. Hvem er ansvarlig?</h2>
-        {controllerBlock ? (
-          <p>{controllerBlock} er behandlingsansvarlig.</p>
-        ) : (
-          <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-foreground">
-            Behandlingsansvarlig (juridisk navn og org.nr.) publiseres her når opplysningene er
-            registrert.             Kontakt oss om personvern via{' '}
-            <Link className="font-medium underline" href={DATA_CONTROLLER.privacyContactPath}>
-              kontaktskjemaet for personvern
-            </Link>
-            .
-          </p>
-        )}
+        <PublicResponsibleBlock />
         <p>
-          Kontakt om personvern:{' '}
-          <Link className="font-medium text-brand underline" href={DATA_CONTROLLER.privacyContactPath}>
-            kontaktskjemaet for personvern
-          </Link>
-          .
+          For personvernhenvendelser kan du også bruke{' '}
+          <PrivacyInnspillLink />.
         </p>
       </section>
 

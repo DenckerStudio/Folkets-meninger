@@ -1,21 +1,12 @@
 import { routes } from '@/lib/routes';
 
-/** Behandlingsansvarlig (vist på /personvern og /vilkar). */
+/** Offentlig behandlingsansvarlig — vises på /personvern, /vilkar og tilsvarende. */
 export const DATA_CONTROLLER = {
-  legalName: 'Dencker (enkeltpersonforetak)',
-  orgNumber: '934538498',
+  responsibleName: 'Mathias Dencker',
+  contactEmail: 'kontakt@folkets-meninger.no',
   privacyContactPath: `${routes.innspill}?kategori=personvern`,
-};
+} as const;
 
-export function isDataControllerConfigured(): boolean {
-  return Boolean(
-    DATA_CONTROLLER.legalName.trim() && DATA_CONTROLLER.orgNumber.trim(),
-  );
-}
-
-export function formatDataControllerBlock(): string | null {
-  if (!isDataControllerConfigured()) {
-    return null;
-  }
-  return `${DATA_CONTROLLER.legalName.trim()}, org.nr. ${DATA_CONTROLLER.orgNumber.trim()}`;
+export function formatPublicResponsibleLine(): string {
+  return `${DATA_CONTROLLER.responsibleName}, ${DATA_CONTROLLER.contactEmail}`;
 }

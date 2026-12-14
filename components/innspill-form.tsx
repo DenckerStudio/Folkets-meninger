@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { MessageSquarePlus } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 const CATEGORIES = [
   { value: 'idé', label: 'Idé / ønske' },
@@ -24,9 +25,15 @@ type Status = 'idle' | 'submitting' | 'success' | 'error';
 type InnspillFormProps = {
   initialCategory?: string;
   initialPagePath?: string;
+  /** When true, omits outer card chrome (used on /innspill page layout). */
+  embedded?: boolean;
 };
 
-export function InnspillForm({ initialCategory, initialPagePath }: InnspillFormProps = {}) {
+export function InnspillForm({
+  initialCategory,
+  initialPagePath,
+  embedded = false,
+}: InnspillFormProps = {}) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [category, setCategory] = useState<FeedbackCategory>(parseInitialCategory(initialCategory));
@@ -72,7 +79,12 @@ export function InnspillForm({ initialCategory, initialPagePath }: InnspillFormP
 
   if (status === 'success') {
     return (
-      <div className="rounded-2xl border border-[#00205b]/12 bg-white p-8 text-center sm:p-10">
+      <div
+        className={cn(
+          'text-center',
+          embedded ? 'py-4' : 'rounded-2xl border border-[#00205b]/12 bg-white p-8 sm:p-10',
+        )}
+      >
         <div className="mx-auto mb-4 inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#00205b]/[0.06] text-[#00205b]">
           <MessageSquarePlus className="h-6 w-6" aria-hidden />
         </div>
@@ -94,7 +106,10 @@ export function InnspillForm({ initialCategory, initialPagePath }: InnspillFormP
   return (
     <form
       onSubmit={handleSubmit}
-      className="relative rounded-2xl border border-[#00205b]/12 bg-white p-6 sm:p-8 space-y-5"
+      className={cn(
+        'relative space-y-5',
+        embedded ? 'pt-1' : 'rounded-2xl border border-[#00205b]/12 bg-white p-6 sm:p-8',
+      )}
       noValidate
     >
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
