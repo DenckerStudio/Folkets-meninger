@@ -1,4 +1,4 @@
-import { aboutBlogSourceEvent } from '@/lib/blog/about-draft';
+import { aboutBlogSourceEvent } from '@/lib/blog/about-blog';
 import type { AboutSuggestionFeedback } from '@/lib/blog/about-suggestions';
 import {
   feedbackFromStored,

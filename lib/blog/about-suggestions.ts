@@ -1,5 +1,5 @@
 import { roadmapStatusLabel, type RoadmapStatus } from '@/lib/appens-fremtid/constants';
-import { findForbiddenAboutTerms, ABOUT_BLOG_TITLE_MIN } from '@/lib/blog/about-draft';
+import { findForbiddenAboutTerms, ABOUT_BLOG_TITLE_MIN } from '@/lib/blog/about-blog';
 import { BLOG_TITLE_MAX } from '@/lib/blog/text-limits';
 import {
   OM_FAQ,

@@ -15,9 +15,13 @@ import {
   type GodkjenningInboxType,
 } from '@/lib/admin/hub-routes';
 import { AdminInnspillForslagPanel } from '@/components/admin/admin-innspill-forslag-panel';
-import { AboutBlogDraftInboxPanel } from '@/components/admin/about-blog-draft-inbox-panel';
+import { AboutBlogPendingPanel } from '@/components/admin/about-blog-pending-panel';
 import { ABOUT_BLOG_INBOX_CATEGORY_SLUG } from '@/lib/admin/hub-routes';
+import { ABOUT_BLOG_CATEGORY_SLUG } from '@/lib/blog/about-blog';
+import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
+
+const aboutBlogPublicCategoryHref = `${routes.blogg}/tema/${ABOUT_BLOG_CATEGORY_SLUG}`;
 
 const TYPE_OPTIONS: Array<{ value: GodkjenningInboxType; label: string }> = [
   { value: 'alle', label: 'Alle typer' },
@@ -35,7 +39,7 @@ function GodkjenningPanel({ type }: { type: GodkjenningInboxType }) {
     case 'blogginnlegg':
       return <BlogDraftReview excludeCategorySlug={ABOUT_BLOG_INBOX_CATEGORY_SLUG} />;
     case 'om-folkets-meninger':
-      return <AboutBlogDraftInboxPanel />;
+      return <AboutBlogPendingPanel publicCategoryHref={aboutBlogPublicCategoryHref} />;
     case 'sammendrag':
       return <AiSummaryReview />;
     case 'sak-utkast':
@@ -57,7 +61,7 @@ function GodkjenningPanel({ type }: { type: GodkjenningInboxType }) {
           </section>
           <section className="space-y-4">
             <h2 className="text-lg font-semibold text-foreground">Om Folkets Meninger</h2>
-            <AboutBlogDraftInboxPanel />
+            <AboutBlogPendingPanel publicCategoryHref={aboutBlogPublicCategoryHref} />
           </section>
           <section className="space-y-4">
             <h2 className="text-lg font-semibold text-foreground">Sammendrag</h2>
