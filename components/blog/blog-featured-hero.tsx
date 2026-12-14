@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { BlogCardCover } from '@/components/blog/blog-card-cover';
 import { Badge } from '@/components/ui/badge';
 import { formatBlogDate } from '@/lib/blog/format';
+import { stripFixedSummaryOpening } from '@/lib/format/summary-opening';
 import type { BlogPostPublic } from '@/lib/blog/types';
 import { blogPostPath } from '@/lib/blog/urls';
 
@@ -11,6 +12,8 @@ type BlogFeaturedHeroProps = {
 };
 
 export function BlogFeaturedHero({ post }: BlogFeaturedHeroProps) {
+  const excerpt = stripFixedSummaryOpening(post.excerpt);
+
   return (
     <article
       className="grid overflow-hidden rounded-3xl border border-[#00205b]/10 bg-white shadow-sm lg:grid-cols-2"
@@ -53,7 +56,7 @@ export function BlogFeaturedHero({ post }: BlogFeaturedHeroProps) {
             {post.title}
           </Link>
         </h2>
-        {post.excerpt ? <p className="text-base leading-relaxed text-[#001433]/70">{post.excerpt}</p> : null}
+        {excerpt ? <p className="text-base leading-relaxed text-[#001433]/70">{excerpt}</p> : null}
         <p className="text-sm text-[#001433]/60">
           {post.author_label} · {formatBlogDate(post.published_at)} · {post.reading_time_minutes} min
         </p>

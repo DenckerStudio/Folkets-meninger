@@ -29,6 +29,7 @@ import {
 } from '@/lib/blog/service';
 import { blogCitationMapFromPostSources } from '@/lib/blog/public-post-sources';
 import { blogIndexPath, blogPostOgImagePath, blogPostPath } from '@/lib/blog/urls';
+import { stripFixedSummaryOpening } from '@/lib/format/summary-opening';
 import { absoluteUrl, buildPageMetadata, truncateDescription } from '@/lib/seo/metadata';
 import { blogGenerateStaticParams } from '@/lib/blog/route-segment';
 import { routes } from '@/lib/routes';
@@ -58,7 +59,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
     return buildPageMetadata({
     title: post.seo_title || post.title,
-    description: truncateDescription(post.seo_description || post.excerpt || post.title),
+    description: truncateDescription(
+      stripFixedSummaryOpening(post.seo_description || post.excerpt || '') || post.title,
+    ),
     canonicalPath: blogPostPath(post.slug),
     openGraphType: 'article',
     keywords: post.tags,

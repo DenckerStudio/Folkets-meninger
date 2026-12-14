@@ -1,4 +1,5 @@
 import type { StortingetSakDetail } from '@/lib/stortinget';
+import { stripFixedSummaryOpening } from '@/lib/format/summary-opening';
 import { truncateDescription } from '@/lib/seo/metadata';
 
 export const SAK_PAGE_TYPE_LABELS: Record<number, string> = {
@@ -15,14 +16,16 @@ export function sakShareDescription(
   detail: StortingetSakDetail,
   title: string,
 ): string {
-  const source = (
-    sak.summary ||
-    detail.innstillingstekst ||
-    detail.kortvedtak ||
-    detail.vedtakstekst ||
-    detail.tittel ||
-    ''
-  ).trim();
+  const source = stripFixedSummaryOpening(
+    (
+      sak.summary ||
+      detail.innstillingstekst ||
+      detail.kortvedtak ||
+      detail.vedtakstekst ||
+      detail.tittel ||
+      ''
+    ).trim(),
+  );
   return source
     ? truncateDescription(source)
     : `Les om saken «${truncateDescription(title, 90)}» på Folkets Meninger.`;
