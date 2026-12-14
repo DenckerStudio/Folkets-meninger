@@ -152,11 +152,15 @@ export type SiteFeedbackEmailInput = {
   message: string;
 };
 
-/** Best-effort notify inbox for public “Gi innspill” form. Requires SMTP env. */
-export async function sendSiteFeedbackEmail(input: SiteFeedbackEmailInput) {
+/** Best-effort notify inbox for public “Gi innspill” form. Requires SMTP + FEEDBACK_INBOX_EMAIL. */
+export async function sendSiteFeedbackEmail(input: SiteFeedbackEmailInput): Promise<boolean> {
+  const to = process.env.FEEDBACK_INBOX_EMAIL?.trim();
+  if (!to) {
+    return false;
+  }
+
   const transporter = getTransporter();
   const { from } = getSmtpConfig();
-  const to = process.env.FEEDBACK_INBOX_EMAIL?.trim() || 'kontakt@folkets-meninger.no';
 
   const subject = `[Innspill] ${input.category} — ${input.email}`;
   const html = `
@@ -176,6 +180,8 @@ export async function sendSiteFeedbackEmail(input: SiteFeedbackEmailInput) {
     subject,
     html,
   });
+
+  return true;
 }
 
 export type OpsNotificationEmailInput = {

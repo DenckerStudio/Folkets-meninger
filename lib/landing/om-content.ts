@@ -1,5 +1,5 @@
 import { MIN_PUBLIC_AGGREGATE_N } from '@/lib/public-aggregate/constants';
-import { DATA_CONTROLLER, formatDataControllerBlock } from '@/lib/legal/controller';
+import { formatDataControllerBlock } from '@/lib/legal/controller';
 import { STANCE_AGGREGATE_DISCLOSURE } from '@/lib/copy/stance-privacy';
 import { pollBallotAltTextPhrase, pollBallotRunningTextPhrase } from '@/lib/polls/ballot-buttons';
 import {
@@ -90,7 +90,7 @@ export const OM_FAQ = [
   {
     id: 'hvem',
     question: 'Hvem står bak Folkets Meninger?',
-    answer: `Folkets Meninger drives av ${formatDataControllerBlock() ?? 'Dencker (enkeltpersonforetak), org.nr. 934538498'}. Vi er ikke knyttet til Regjeringen eller Stortinget. Kontakt oss via innspill-skjemaet eller ${DATA_CONTROLLER.privacyEmail} hvis du vil vite mer.`,
+    answer: `Folkets Meninger drives av ${formatDataControllerBlock() ?? 'Dencker (enkeltpersonforetak), org.nr. 934538498'}. Vi er ikke knyttet til Regjeringen eller Stortinget. Kontakt oss via kontaktskjemaet på ${routes.innspill} hvis du vil vite mer.`,
   },
   {
     id: 'finansiering',

@@ -27,7 +27,7 @@ const originalOps = process.env.OPS_ALERT_EMAIL;
 const originalFeedback = process.env.FEEDBACK_INBOX_EMAIL;
 delete process.env.OPS_ALERT_EMAIL;
 delete process.env.FEEDBACK_INBOX_EMAIL;
-assert.equal(opsAlertRecipient(), 'kontakt@folkets-meninger.no');
+assert.equal(opsAlertRecipient(), 'folkets-meninger@mail.grokbot.com');
 process.env.OPS_ALERT_EMAIL = 'ops@folkets-meninger.no';
 assert.equal(opsAlertRecipient(), 'ops@folkets-meninger.no');
 if (originalOps === undefined) delete process.env.OPS_ALERT_EMAIL;

@@ -8,6 +8,7 @@ const CATEGORIES = [
   { value: 'feil', label: 'Feil / bug' },
   { value: 'spørsmål', label: 'Spørsmål' },
   { value: 'skjevhet', label: 'Skjevhet / nøytralitet' },
+  { value: 'personvern', label: 'Personvern / innsyn og sletting' },
   { value: 'annet', label: 'Annet' },
 ] as const;
 
