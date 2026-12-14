@@ -10,6 +10,11 @@ import { cn } from '@/lib/utils';
 import { routes } from '@/lib/routes';
 import { touchTargetLinkClass } from '@/lib/touch-target';
 import { useAuth } from '@/hooks/use-auth';
+import {
+  LandingMobileMenu,
+  LandingMobileMenuPanel,
+  LandingMobileMenuProvider,
+} from '@/components/landing-mobile-menu';
 
 function useScroll(threshold: number) {
   const [scrolled, setScrolled] = React.useState(false);
@@ -34,27 +39,28 @@ export function LandingHeader() {
       data-site-chrome
       data-site-chrome-variant="landing"
       className={cn(
-        'sticky top-0 z-[70] isolate w-full overflow-x-clip bg-white pt-[env(safe-area-inset-top,0px)]',
+        'relative sticky top-0 z-[70] isolate w-full overflow-x-clip bg-white pt-[env(safe-area-inset-top,0px)]',
         scrolled ? 'shadow-sm backdrop-blur-lg' : '',
       )}
     >
-      <nav
-        aria-label="Hovednavigasjon"
-        className="relative z-[71] mx-auto flex h-16 w-full max-w-7xl min-w-0 items-center justify-between gap-2 px-3 sm:px-6 lg:px-8"
-      >
-        <Link
-          href={routes.home}
-          aria-label="Folkets Meninger – til forsiden"
-          className="min-w-0 shrink rounded-md p-1 transition-opacity hover:opacity-90"
+      <LandingMobileMenuProvider>
+        <nav
+          aria-label="Hovednavigasjon"
+          className="relative z-[71] mx-auto flex h-16 w-full max-w-7xl min-w-0 items-center justify-between gap-2 px-3 sm:px-6 lg:px-8"
         >
-          <LandingLogo clipId="fs-header-bubble" animate={pathname === '/'} className="max-h-9 w-auto max-w-[min(52vw,11rem)] sm:max-h-none sm:max-w-none" />
-        </Link>
-        <div className="relative z-[72] flex shrink-0 items-center gap-1 sm:gap-3">
+          <Link
+            href={routes.home}
+            aria-label="Folkets Meninger – til forsiden"
+            className="min-w-0 shrink rounded-md p-1 transition-opacity hover:opacity-90"
+          >
+            <LandingLogo clipId="fs-header-bubble" animate={pathname === '/'} className="max-h-9 w-auto max-w-[min(52vw,11rem)] sm:max-h-none sm:max-w-none" />
+          </Link>
+          <div className="relative z-[72] flex shrink-0 items-center gap-1 sm:gap-3">
           <Link
             href={routes.blogg}
             className={cn(
-              'hidden whitespace-nowrap sm:inline-flex px-3 text-sm font-medium text-[#001433]/65 transition-colors hover:text-[#ba0c2f]',
               touchTargetLinkClass,
+              'hidden whitespace-nowrap px-3 text-sm font-medium text-[#001433]/65 transition-colors hover:text-[#ba0c2f] md:inline-flex',
             )}
           >
             Blogg
@@ -68,8 +74,8 @@ export function LandingHeader() {
               window.history.replaceState(null, '', '/#om-oss');
             }}
             className={cn(
-              'hidden whitespace-nowrap sm:inline-flex px-3 text-sm font-medium text-[#001433]/65 transition-colors hover:text-[#ba0c2f]',
               touchTargetLinkClass,
+              'hidden whitespace-nowrap px-3 text-sm font-medium text-[#001433]/65 transition-colors hover:text-[#ba0c2f] md:inline-flex',
             )}
           >
             Om oss
@@ -79,11 +85,10 @@ export function LandingHeader() {
               href={routes.dashboard}
               className={cn(
                 touchTargetLinkClass,
-                'justify-center whitespace-nowrap rounded-full bg-[#00205b] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#ba0c2f]',
+                'hidden md:inline-flex justify-center whitespace-nowrap rounded-full bg-[#00205b] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#ba0c2f]',
               )}
             >
-              <span className="sm:hidden">Dashboard</span>
-              <span className="hidden sm:inline">Gå til dashboard</span>
+              Gå til dashboard
             </Link>
           ) : (
             <>
@@ -92,26 +97,28 @@ export function LandingHeader() {
                 aria-label="Logg inn"
                 className={cn(
                   touchTargetLinkClass,
-                  'gap-1.5 whitespace-nowrap rounded-full border border-[#00205b]/15 bg-white px-3 text-sm font-semibold text-[#00205b] transition-colors hover:border-[#00205b]/40 hover:bg-[#00205b]/[0.04] sm:px-4',
+                  'hidden md:inline-flex gap-1.5 whitespace-nowrap rounded-full border border-[#00205b]/15 bg-white px-3 text-sm font-semibold text-[#00205b] transition-colors hover:border-[#00205b]/40 hover:bg-[#00205b]/[0.04] sm:px-4',
                 )}
               >
                 <LogIn className="size-4 shrink-0" />
-                <span className="hidden min-[400px]:inline">Logg inn</span>
+                Logg inn
               </Link>
               <Link
                 href={routes.utforsk}
                 className={cn(
                   touchTargetLinkClass,
-                  'justify-center whitespace-nowrap rounded-full bg-[#00205b] px-3 text-sm font-semibold text-white transition-colors hover:bg-[#ba0c2f] sm:px-4',
+                  'hidden md:inline-flex justify-center whitespace-nowrap rounded-full bg-[#00205b] px-3 text-sm font-semibold text-white transition-colors hover:bg-[#ba0c2f] sm:px-4',
                 )}
               >
-                <span className="sm:hidden">Utforsk</span>
-                <span className="hidden sm:inline">Utforsk saker</span>
+                Utforsk saker
               </Link>
             </>
           )}
-        </div>
-      </nav>
+            <LandingMobileMenu />
+          </div>
+        </nav>
+        <LandingMobileMenuPanel />
+      </LandingMobileMenuProvider>
       <FlagStripe animate={pathname === '/'} />
     </header>
   );
