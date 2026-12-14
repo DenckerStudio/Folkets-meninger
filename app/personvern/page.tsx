@@ -111,6 +111,26 @@ export default function PersonvernPage() {
           Navn og e-post er påkrevd ved registrering for å opprette konto. Uten dette kan du ikke bruke
           innloggede funksjoner.
         </p>
+        <h3 className="text-lg font-semibold text-foreground pt-2">Nyhetsbrev uten konto</h3>
+        <p>
+          Du kan melde deg på nyhetsbrev med bare e-postadresse på{' '}
+          <Link href={routes.newsletter} className="font-medium text-brand underline">
+            nyhetsbrev-siden
+          </Link>
+          . Vi lagrer e-postadressen, status for påmelding (venter på bekreftelse, bekreftet eller
+          avmeldt) og tekniske, krypterte «fingeravtrykk» av bekreftelses- og avmeldingslenker — ikke
+          selve lenkene i klartekst. Formålet er å sende nyhetsbrev du har bedt om. Behandlingsgrunnlaget
+          er samtykke, som du kan trekke tilbake ved avmelding (lenke i hver e-post) eller ved å melde
+          deg på igjen etter avmelding. Opplysningene lagres til du melder deg av, eller inntil vi
+          sletter dem på forespørsel. Innsyn, retting eller sletting av nyhetsbrev-data kan du be om via{' '}
+          <Link
+            href={`${routes.innspill}?kategori=personvern`}
+            className="font-medium text-brand underline"
+          >
+            innspillsskjemaet med kategori personvern
+          </Link>
+          .
+        </p>
       </section>
 
       <section className="space-y-2 text-sm leading-relaxed">
