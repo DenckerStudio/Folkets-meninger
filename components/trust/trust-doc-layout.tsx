@@ -13,16 +13,19 @@ type TrustDocLayoutProps = {
   relatedNavAriaLabel?: string;
 };
 
-export function TrustDocLayout({
-  eyebrow = 'Tillit og åpenhet',
+function TrustDocHeroBand({
+  eyebrow,
   title,
   description,
-  children,
-  className,
-  relatedNavAriaLabel = 'Tillit og åpenhet – relaterte sider',
-}: TrustDocLayoutProps) {
+  relatedNavAriaLabel,
+}: {
+  eyebrow: string;
+  title: string;
+  description: string;
+  relatedNavAriaLabel: string;
+}) {
   return (
-    <div className={cn('pb-16 pt-6', className)}>
+    <div className="border-b border-[#00205b]/10 bg-[#f7f8fb]/90 pb-10 pt-6">
       <LandingSectionContainer>
         <div className="mx-auto max-w-3xl">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand">{eyebrow}</p>
@@ -40,7 +43,31 @@ export function TrustDocLayout({
             <Link href={routes.faq} className="hover:text-brand/80">Vanlige spørsmål</Link>
             <Link href={routes.innspill} className="hover:text-brand/80">Gi innspill</Link>
           </nav>
-          <div className="mt-10 space-y-6 text-muted-foreground">{children}</div>
+        </div>
+      </LandingSectionContainer>
+    </div>
+  );
+}
+
+export function TrustDocLayout({
+  eyebrow = 'Tillit og åpenhet',
+  title,
+  description,
+  children,
+  className,
+  relatedNavAriaLabel = 'Tillit og åpenhet – relaterte sider',
+}: TrustDocLayoutProps) {
+  return (
+    <div className={cn('pb-16', className)}>
+      <TrustDocHeroBand
+        eyebrow={eyebrow}
+        title={title}
+        description={description}
+        relatedNavAriaLabel={relatedNavAriaLabel}
+      />
+      <LandingSectionContainer>
+        <div className="mx-auto max-w-3xl pt-10">
+          <div className="space-y-6 text-muted-foreground">{children}</div>
         </div>
       </LandingSectionContainer>
     </div>
