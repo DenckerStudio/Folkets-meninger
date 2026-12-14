@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { HeartHandshake, Loader2 } from 'lucide-react';
 import { formatLongDate } from '@/lib/format/date';
 import { useChatOverlay } from '@/components/chat/chat-overlay-context';
-import { EmptyState } from '@/components/dashboard/empty-state';
 import { CivicTick } from '@/components/icons/civic';
 import { ByokSettings, type ByokMetaView } from '@/components/profile/byok-settings';
 import { ProfileCard } from '@/components/profile/profile-card';
@@ -90,8 +89,6 @@ export function ProfileStemmePlus({
   const price = status?.monthly_price_nok ?? STEMME_PLUS_MONTHLY_PRICE_NOK;
   const checkoutConfigured =
     status != null ? status.checkout_configured : serverCheckoutConfigured;
-  const showPaymentUnavailableNotice = !isActive && !loading && !checkoutConfigured;
-
   const startCheckout = async () => {
     setCheckoutBusy(true);
     setError(null);
@@ -248,12 +245,6 @@ export function ProfileStemmePlus({
               {checkoutBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               Bli Stemme+ — {price} kr/mnd
             </Button>
-          ) : showPaymentUnavailableNotice ? (
-            <EmptyState
-              className="py-6"
-              title="Betaling åpner snart"
-              description={`Du kan snart bli Stemme+ for ${price} kr/mnd rett her. Følg med – vi gir beskjed når betalingen er klar.`}
-            />
           ) : null}
         </div>
       )}

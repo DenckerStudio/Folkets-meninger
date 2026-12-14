@@ -17,7 +17,7 @@ export async function GET() {
   }
 
   if (!byokStorageReady()) {
-    return NextResponse.json({ models: [], error: 'Nøkkel-lagring er ikke konfigurert.' });
+    return NextResponse.json({ models: [], error: 'Nøkkellagring er ikke tilgjengelig akkurat nå.' });
   }
 
   const meta = await getByokMeta(gate.userId);

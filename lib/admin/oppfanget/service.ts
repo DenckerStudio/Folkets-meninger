@@ -360,8 +360,7 @@ export async function listOppfangetForAdmin(
             avvist: 0,
           },
           tableMissing: true,
-          tableMissingMessage:
-            'Research-listen er ikke klar i databasen ennå. En administrator må kjøre den ventende databasemigrasjonen før nye signaler kan vises her.',
+          tableMissingMessage: 'Research-listen er ikke tilgjengelig akkurat nå.',
           previewMock: false,
           redditSignalTotal: 0,
         };

@@ -632,7 +632,7 @@ export async function retrieveSakContext(args: {
       issue: null,
       summary: null,
       chunks: [],
-      note: 'Sakdata er ikke konfigurert i dette miljøet.',
+      note: 'Sakdata er ikke tilgjengelig akkurat nå.',
     };
   }
 
@@ -703,7 +703,7 @@ export async function retrieveTopicContext(args: {
   const supabase = await resolveChatRagClient(args.client);
   const query = (args.query ?? '').trim();
   if (!supabase || !query) {
-    return { query, saker: [], note: 'Sakdata er ikke konfigurert i dette miljøet.' };
+    return { query, saker: [], note: 'Sakdata er ikke tilgjengelig akkurat nå.' };
   }
 
   const limit = Math.min(Math.max(args.limit ?? MAX_TOPIC_SAKER, 1), 5);

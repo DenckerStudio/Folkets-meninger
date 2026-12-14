@@ -13,14 +13,12 @@ import {
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { formatMediumDateTime } from '@/lib/format/date';
 import type { BlogDraftEditSaved } from '@/lib/admin/blog-draft-edit';
-import { BLOG_DRAFT_EDIT_PANEL_DISABLED_NOTE } from '@/lib/admin/blog-draft-edit-fields';
 import {
   BLOG_DRAFT_SAVE_SUCCESS_MESSAGE,
   clearDraftSaveSuccess,
   isDraftSaveSuccessVisible,
   markDraftSaveSuccessVisible,
   nextEditEnabledState,
-  shouldShowBlogDraftEditDisabledNote,
 } from '@/lib/admin/blog-draft-edit-panel-state';
 import { formatBlogReviewState } from '@/lib/admin/blog-review-labels';
 import {
@@ -151,23 +149,6 @@ export function BlogDraftReview() {
           ? 'Utkast som venter på vurdering før de kan publiseres i bloggen. Utkast utløper etter 72 timer.'
           : 'Utløpte bloggutkast kan gjenopprettes til vurderingskøen.'}
       </p>
-      {!cmsConfigured ? (
-        <EmptyState
-          title="Blogg er ikke tilgjengelig"
-          description="Bloggsystemet er ikke koblet til ennå."
-          className="py-8"
-        />
-      ) : null}
-      {shouldShowBlogDraftEditDisabledNote({
-        initialLoad,
-        queue,
-        cmsConfigured,
-        editEnabled,
-      }) ? (
-        <p className="text-sm text-muted-foreground" role="status">
-          {BLOG_DRAFT_EDIT_PANEL_DISABLED_NOTE}
-        </p>
-      ) : null}
       {error ? (
         <p className="text-sm text-destructive" role="alert">
           {error}

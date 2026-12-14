@@ -47,7 +47,7 @@ function sources(): AboutSuggestionSourceBundle {
     searxngConfigured: false,
     webError: null,
     cmsState: 'ok',
-    notes: ['Nettsøk er ikke satt opp på serveren. Forslagene under bruker bare data vi allerede har.'],
+    notes: [],
   };
 }
 
@@ -148,7 +148,7 @@ async function testListAndMissingTable() {
   const listed = await handleAboutSuggestionsList(deps);
   assert.equal(listed.status, 200);
   assert.equal(listed.body.searxng_configured, false);
-  assert.match(JSON.stringify(listed.body.notes), /Nettsøk er ikke satt opp/);
+  assert.deepEqual(listed.body.notes, []);
   const rows = listed.body.suggestions as Array<{ key: string; source_label: string }>;
   assert.equal(rows[0]?.key, suggestion.key);
   assert.equal(rows[0]?.source_label, 'Dekning');

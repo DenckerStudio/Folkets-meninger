@@ -134,23 +134,14 @@ export function ResearchMoreSourcesPanel({ scope }: { scope: Scope }) {
     return null;
   }
 
-  const stortingetOnlyHint =
-    !webSearchEnabled && configLoaded
-      ? 'Nettsøk er ikke aktivert (WEB_SEARCH_URL). Viser kun Stortinget-dokumenter.'
-      : null;
-
   return (
     <section className="rounded-xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <h2 className="text-sm font-semibold text-foreground">Finn flere kilder</h2>
-          {stortingetOnlyHint ? (
-            <p className="text-xs text-muted-foreground">{stortingetOnlyHint}</p>
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              Søketekst bygges på server fra offentlige felt – ikke fra fritekst.
-            </p>
-          )}
+          <p className="text-xs text-muted-foreground">
+            Søketekst bygges på server fra offentlige felt – ikke fra fritekst.
+          </p>
         </div>
         <button
           type="button"

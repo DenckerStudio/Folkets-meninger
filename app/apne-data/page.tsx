@@ -67,7 +67,7 @@ export default function ApneDataPage() {
   return (
     <TrustDocLayout
       title="Åpent API for historiske stemmetall"
-      description="Maskinlesbar JSON for samme aggregater som vises under Åpen innsikt — historiske anonyme Nei/Blank/Ja-stemmer, uten persondata."
+      description="Maskinlesbar JSON for samme aggregater som vises under Åpen innsikt — historiske anonyme Nei/Blank/Ja-stemmer."
       relatedNavAriaLabel="Åpne data – relaterte tillitssider"
     >
       <aside

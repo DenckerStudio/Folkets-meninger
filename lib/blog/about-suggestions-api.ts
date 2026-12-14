@@ -121,7 +121,7 @@ async function activeOpenSuggestions(
 
 function searxngNote(configured: boolean): string[] {
   if (configured) return [];
-  return ['Nettsøk er ikke satt opp på serveren. Forslagene under bruker bare data vi allerede har.'];
+  return [];
 }
 
 export async function handleAboutSuggestionsList(

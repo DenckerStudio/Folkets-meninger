@@ -45,8 +45,12 @@ export function ErrorsPanel({
   edgeLoading,
   edgeError,
 }: ErrorsPanelProps) {
+  const showServerErrors = edgeLoading || edgeError || Boolean(edge?.ready);
+  const showAppErrors = collectionEnabled && (appLoading || appError || appReady);
+
   return (
     <div className="min-w-0 space-y-8">
+      {showServerErrors ? (
       <section className="space-y-3">
         <div>
           <h2 className="text-base font-semibold text-foreground">Fra serveren</h2>
@@ -63,14 +67,6 @@ export function ErrorsPanel({
         {edgeError ? (
           <p className="text-sm text-destructive" role="alert">
             Kunne ikke laste serverstatistikk.
-          </p>
-        ) : null}
-        {edge && !edge.ready ? (
-          <p
-            className="rounded-xl border border-border bg-muted/40 p-4 text-sm text-foreground"
-            role="status"
-          >
-            Feilstatistikk fra serveren er ikke satt opp ennå.
           </p>
         ) : null}
         {edge?.ready ? (
@@ -181,7 +177,9 @@ export function ErrorsPanel({
           </div>
         ) : null}
       </section>
+      ) : null}
 
+      {showAppErrors ? (
       <section className="space-y-3">
         <div>
           <h2 className="text-base font-semibold text-foreground">Fra app</h2>
@@ -190,31 +188,22 @@ export function ErrorsPanel({
             servertrafikk.
           </p>
         </div>
-        {!collectionEnabled ? <AnalyticsCollectionDisabled /> : null}
-        {collectionEnabled && appLoading ? (
+        {appLoading ? (
           <p className="text-sm text-muted-foreground" role="status">
             Laster app-feil …
           </p>
         ) : null}
-        {collectionEnabled && appError ? (
+        {appError ? (
           <p className="text-sm text-destructive" role="alert">
             Kunne ikke laste app-feil.
           </p>
         ) : null}
-        {collectionEnabled && !appLoading && !appError && !appReady ? (
-          <p
-            className="rounded-xl border border-border bg-muted/40 p-4 text-sm text-foreground"
-            role="status"
-          >
-            App-feilstatistikk er ikke klar i databasen ennå.
-          </p>
-        ) : null}
-        {collectionEnabled && appReady && appErrors.length === 0 ? (
+        {appReady && appErrors.length === 0 ? (
           <p className="text-sm text-muted-foreground" role="status">
             Ingen app-feil registrert siste 30 dager.
           </p>
         ) : null}
-        {collectionEnabled && appReady && appErrors.length > 0 ? (
+        {appReady && appErrors.length > 0 ? (
           <div>
             <h3 className="mb-3 text-sm font-semibold text-foreground">Topp app-feil siste 30 dager</h3>
             <ul className="divide-y divide-border rounded-xl border border-border sm:hidden">
@@ -278,6 +267,7 @@ export function ErrorsPanel({
           </div>
         ) : null}
       </section>
+      ) : null}
     </div>
   );
 }

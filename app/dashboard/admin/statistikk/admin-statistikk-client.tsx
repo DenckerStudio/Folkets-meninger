@@ -29,9 +29,6 @@ import { PUBLIC_STATS_DISCLAIMER } from '@/lib/government-stats/snapshot';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
-const NOT_READY_MESSAGE =
-  'Statistikken er ikke klar i databasen ennå. En administrator må kjøre den ventende databasemigrasjonen før tallene vises her.';
-
 const STAT_TABS = [
   { id: 'oversikt', label: 'Oversikt' },
   { id: 'trafikk', label: 'Trafikk' },
@@ -51,18 +48,6 @@ type PlatformLoadState =
   | { status: 'loading' }
   | { status: 'error' }
   | { status: 'ready'; data: AdminPlatformMetrics };
-
-function AnalyticsNotReady() {
-  return (
-    <p
-      role="status"
-      aria-live="polite"
-      className="rounded-xl border border-border bg-muted/40 p-4 text-sm text-foreground"
-    >
-      {NOT_READY_MESSAGE}
-    </p>
-  );
-}
 
 function BlogPathsInline({
   blogPaths,
@@ -205,7 +190,6 @@ function OversiktPanel({
           </div>
         </div>
       ) : null}
-      {platformState.status === 'ready' && !platformState.data.ready ? <AnalyticsNotReady /> : null}
 
       {loadState.status === 'ready' && loadState.data.ready && loadState.data.user && loadState.data.traffic ? (
         <hr className="border-border" />
@@ -311,13 +295,13 @@ function StatTabPanel({
   const { data } = loadState;
 
   if (!data.ready) {
-    return <AnalyticsNotReady />;
+    return null;
   }
 
   switch (tab) {
     case 'trafikk':
       if (!data.traffic) {
-        return <AnalyticsNotReady />;
+        return null;
       }
       return (
         <div className="space-y-8">

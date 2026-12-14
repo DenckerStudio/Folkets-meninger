@@ -6,10 +6,10 @@ export type BlogDraftEditFieldKey = 'title' | 'excerpt' | 'bodyMarkdown';
 export type BlogDraftEditFieldErrors = Partial<Record<BlogDraftEditFieldKey, string>>;
 
 export const BLOG_DRAFT_EDIT_NOT_CONFIGURED_MESSAGE =
-  'Redigering i admin er ikke satt opp ennå.';
+  'Redigering i admin er ikke tilgjengelig akkurat nå.';
 
 export const BLOG_DRAFT_EDIT_PANEL_DISABLED_NOTE =
-  'Redigering i admin er ikke satt opp ennå. Bruk lenken til Payload.';
+  'Redigering i admin er ikke tilgjengelig her. Åpne bloggredaksjonen for å rette teksten.';
 
 const trimmedMin = (message: string) =>
   z

@@ -118,7 +118,7 @@ export async function loadRedditLearningStatsForAdmin(
         rows: [],
         viewMissing: true,
         viewMissingMessage:
-          'Statistikkvisningen er ikke tilgjengelig ennå. En administrator må kjøre den ventende databasemigrasjonen.',
+          'Statistikkvisningen er ikke tilgjengelig akkurat nå.',
         loadError: false,
         loadErrorMessage: null,
       };

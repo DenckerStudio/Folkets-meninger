@@ -147,7 +147,7 @@ export async function createStemmePlusCheckoutSession(args: {
   if (!config.checkoutConfigured || !config.secretKey || !config.priceId) {
     return {
       status: 503,
-      error: 'Stripe-betaling er ikke konfigurert ennå. Admin kan tildele Stemme+ for testing.',
+      error: 'Betaling er ikke tilgjengelig akkurat nå. Prøv igjen senere.',
     };
   }
 
@@ -181,7 +181,7 @@ export async function createBillingPortalSession(args: {
 }): Promise<{ url: string } | { error: string; status: number }> {
   const config = getStripeRuntimeConfig();
   if (!config.secretKey) {
-    return { status: 503, error: 'Stripe-kundeportal er ikke konfigurert' };
+    return { status: 503, error: 'Abonnementsportalen er ikke tilgjengelig akkurat nå.' };
   }
   const baseUrl = getStemmePlusAppBaseUrl();
   const stripe = new Stripe(config.secretKey);
