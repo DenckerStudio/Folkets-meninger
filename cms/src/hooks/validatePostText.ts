@@ -56,6 +56,7 @@ export const validatePostText: CollectionBeforeValidateHook = ({ data, operation
   return data;
 };
 
+/** Keep in sync with `lib/blog/draft-social-text.ts` (fm-web). */
 export function normalizeDraftSocialText(
   excerpt: string,
   blueskyText?: string | null,

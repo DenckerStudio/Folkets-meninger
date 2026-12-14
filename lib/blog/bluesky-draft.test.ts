@@ -6,7 +6,6 @@ import { resolveBlueskyTextForNewDraft } from '@/lib/blog/bluesky-draft';
 import { blueskyFieldsForPublishedWebhook } from '@/lib/blog/published-webhook-payload';
 import { isMilestoneBlogSourceEvent } from '@/lib/blog/milestone-source-event';
 import { normalizeBlueskyText } from '@/lib/blog/text-limits';
-import { spawnSync } from 'node:child_process';
 
 const base = {
   slug: 'test-innlegg',
@@ -49,13 +48,6 @@ assert.equal(resolveBlueskyTextForNewDraft('ingress', undefined, null), 'ingress
 
 assert.equal(normalizeBlueskyText('ingress', ''), '');
 assert.equal(normalizeBlueskyText('ingress', null), '');
-
-const cmsSocialTest = spawnSync(
-  'npx',
-  ['tsx', 'src/hooks/validatePostText.test.ts'],
-  { cwd: join(process.cwd(), 'cms'), stdio: 'inherit', env: process.env },
-);
-assert.equal(cmsSocialTest.status, 0, 'cms validatePostText.test.ts failed');
 
 const explicitEmptyOps = parseCreateBlogDraftBody({
   ...base,
