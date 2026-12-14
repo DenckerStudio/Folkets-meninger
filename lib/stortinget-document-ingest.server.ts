@@ -5,7 +5,9 @@ import {
   chunkDocument,
   documentContentHash,
 } from '@/lib/document-chunking';
+import { htmlToPlainText } from '@/lib/html-document';
 import { fetchPublikasjonHtml } from '@/lib/stortinget-publikasjon';
+import { parsePublicationPageScope, scopeStortingetPublicationHtml } from '@/lib/stortinget-publication-scope';
 import { parseSakDocuments, type SakDocumentRef } from '@/lib/stortinget-documents';
 import type { StortingetSakDetail } from '@/lib/stortinget';
 import { getServiceSupabase } from '@/lib/supabase';
@@ -257,13 +259,14 @@ async function ingestOneDocument(args: {
   service: ReturnType<typeof getServiceSupabase>;
   issueId: string;
   document: SakDocumentRef;
+  detail: StortingetSakDetail | null | undefined;
   issueContext: {
     sesjon: string | null;
     komite: string | null;
     publishedAt: string | null;
   };
 }): Promise<{ status: 'ready' | 'external_only' | 'failed'; chunksCreated: number }> {
-  const { service, issueId, document, issueContext } = args;
+  const { service, issueId, document, detail, issueContext } = args;
 
   if (!document.viewable || !document.exportId) {
     await upsertStortingetIssueDocument(service, issueId, document.id, {
@@ -304,8 +307,57 @@ async function ingestOneDocument(args: {
     return { status: 'failed', chunksCreated: 0 };
   }
 
-  const hash = contentHash(fetched.plainText);
-  const excerpt = fetched.plainText.slice(0, 3_000);
+  const pageScope = parsePublicationPageScope(document.sourceUrl);
+  const scopedHtml =
+    pageScope.kind === 'full'
+      ? fetched.html
+      : scopeStortingetPublicationHtml(fetched.html, {
+          sourceUrl: document.sourceUrl,
+          issueId,
+          detail,
+        });
+
+  if (!scopedHtml) {
+    await upsertStortingetIssueDocument(service, issueId, document.id, {
+      issue_id: issueId,
+      document_id: document.id,
+      title: document.title,
+      document_type: document.documentType,
+      source_url: document.sourceUrl,
+      text_excerpt: null,
+      content_html: null,
+      content_full_text: null,
+      mime_type: null,
+      ingest_status: 'failed',
+      chunks_status: 'none',
+      content_hash: contentHash(`${document.exportId}:unscoped`),
+      fetched_at: new Date().toISOString(),
+    });
+    return { status: 'failed', chunksCreated: 0 };
+  }
+
+  const plainText = htmlToPlainText(scopedHtml);
+  if (!plainText) {
+    await upsertStortingetIssueDocument(service, issueId, document.id, {
+      issue_id: issueId,
+      document_id: document.id,
+      title: document.title,
+      document_type: document.documentType,
+      source_url: document.sourceUrl,
+      text_excerpt: null,
+      content_html: null,
+      content_full_text: null,
+      mime_type: null,
+      ingest_status: 'failed',
+      chunks_status: 'none',
+      content_hash: contentHash(`${document.exportId}:empty`),
+      fetched_at: new Date().toISOString(),
+    });
+    return { status: 'failed', chunksCreated: 0 };
+  }
+
+  const hash = contentHash(plainText);
+  const excerpt = plainText.slice(0, 3_000);
 
   await upsertStortingetIssueDocument(service, issueId, document.id, {
     issue_id: issueId,
@@ -315,7 +367,7 @@ async function ingestOneDocument(args: {
     source_url: document.sourceUrl,
     text_excerpt: excerpt,
     content_html: null,
-    content_full_text: fetched.plainText,
+    content_full_text: plainText,
     mime_type: fetched.mimeType,
     ingest_status: 'ready',
     chunks_status: 'pending',
@@ -327,7 +379,7 @@ async function ingestOneDocument(args: {
     service,
     issueId,
     document,
-    bodyText: fetched.plainText,
+    bodyText: plainText,
     contentHash: hash,
     issueContext,
   });
@@ -389,7 +441,7 @@ export async function ingestSakDocuments(
       continue;
     }
 
-    const status = await ingestOneDocument({ service, issueId, document, issueContext });
+    const status = await ingestOneDocument({ service, issueId, document, detail, issueContext });
     result.processed += 1;
     if (status.status === 'ready') {
       result.ready += 1;
