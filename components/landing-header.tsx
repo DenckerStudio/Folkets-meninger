@@ -65,21 +65,15 @@ export function LandingHeader() {
           >
             Blogg
           </Link>
-          <a
+          <Link
             href={routes.omOss}
-            onClick={(event) => {
-              if (window.location.pathname !== '/') return;
-              event.preventDefault();
-              document.getElementById('om-oss')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              window.history.replaceState(null, '', '/#om-oss');
-            }}
             className={cn(
               touchTargetLinkClass,
               'hidden whitespace-nowrap px-3 text-sm font-medium text-[#001433]/65 transition-colors hover:text-[#ba0c2f] md:inline-flex',
             )}
           >
             Om oss
-          </a>
+          </Link>
           {user ? (
             <Link
               href={routes.dashboard}

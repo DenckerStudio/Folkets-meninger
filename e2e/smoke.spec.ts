@@ -12,6 +12,14 @@ test.describe('Folkets Meninger smoke', () => {
     await expect(page.getByText(/BankID|MinID/i)).toHaveCount(0);
   });
 
+  test('om-oss page loads with about content', async ({ page }) => {
+    const res = await page.goto('/om-oss');
+    expect(res?.status()).toBeLessThan(500);
+    await expect(page.getByRole('heading', { name: 'Om Folkets Meninger', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Hvem står bak' })).toBeVisible();
+    await expect(page.getByText(/Mathias Dencker/i)).toBeVisible();
+  });
+
   test('public sak route responds', async ({ page }) => {
     const res = await page.goto('/dashboard/sak/200329');
     expect(res?.status()).toBeLessThan(500);

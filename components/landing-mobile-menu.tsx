@@ -26,11 +26,6 @@ function useLandingMobileMenu() {
   return ctx;
 }
 
-function scrollToOmOssOnHome() {
-  document.getElementById('om-oss')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  window.history.replaceState(null, '', '/#om-oss');
-}
-
 export function LandingMobileMenuProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -100,7 +95,6 @@ export function LandingMobileMenu() {
 }
 
 export function LandingMobileMenuPanel() {
-  const pathname = usePathname();
   const { user } = useAuth();
   const { open, setOpen, panelId } = useLandingMobileMenu();
   const links = landingMenuLinks(Boolean(user));
@@ -115,43 +109,19 @@ export function LandingMobileMenuPanel() {
       className="absolute left-0 right-0 top-full z-[72] border-b border-[#00205b]/10 bg-white shadow-sm md:hidden"
     >
       <nav aria-label="Mobilmeny" className="mx-auto flex w-full max-w-7xl flex-col px-3 py-2 sm:px-6">
-        {links.map((link) => {
-          if (link.key === 'om-oss') {
-            return (
-              <a
-                key={link.key}
-                href={link.href}
-                className={cn(
-                  touchTargetLinkClass,
-                  'w-full px-2 text-base font-medium text-[#001433]/80 transition-colors hover:text-[#ba0c2f]',
-                )}
-                onClick={(event) => {
-                  if (pathname === '/') {
-                    event.preventDefault();
-                    scrollToOmOssOnHome();
-                  }
-                  close();
-                }}
-              >
-                {link.label}
-              </a>
-            );
-          }
-
-          return (
-            <Link
-              key={link.key}
-              href={link.href}
-              className={cn(
-                touchTargetLinkClass,
-                'w-full px-2 text-base font-medium text-[#001433]/80 transition-colors hover:text-[#ba0c2f]',
-              )}
-              onClick={close}
-            >
-              {link.label}
-            </Link>
-          );
-        })}
+        {links.map((link) => (
+          <Link
+            key={link.key}
+            href={link.href}
+            className={cn(
+              touchTargetLinkClass,
+              'w-full px-2 text-base font-medium text-[#001433]/80 transition-colors hover:text-[#ba0c2f]',
+            )}
+            onClick={close}
+          >
+            {link.label}
+          </Link>
+        ))}
       </nav>
     </div>
   );
