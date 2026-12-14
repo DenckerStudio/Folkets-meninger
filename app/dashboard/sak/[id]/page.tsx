@@ -29,8 +29,18 @@ import { SakStatusCard } from '@/components/sak/sak-status-card';
 import { SakAiSummaryDeferred } from '@/components/sak/sak-ai-summary-deferred';
 import { SakPageDeferredFallback } from '@/components/sak/sak-page-deferred-fallback';
 import { SakOpenPollStickySlot } from '@/components/sak/sak-open-poll-sticky-slot';
+import { SakDraftSimilarIssues } from '@/components/sak/sak-draft-similar-issues';
+import { SakPublishedTags } from '@/components/sak/sak-published-tags';
+import { SakSprakValg } from '@/components/sak/sak-sprak-valg';
 import { resolveSakMetadataDescription } from '@/lib/issue-content-drafts/metadata-description';
-import { getPublishedIssueSeoDescription } from '@/lib/issue-content-drafts/published-seo.server';
+import {
+  getPublishedIssuePublicContent,
+  getPublishedIssueSeoDescription,
+} from '@/lib/issue-content-drafts/published-seo.server';
+import { loadPublishedSimilarIssueLinks } from '@/lib/issue-content-drafts/similar-issue-links.server';
+import { parseSakSprakParam } from '@/lib/issue-translations/parse-sprak-param';
+import { getPublishedIssueTranslations } from '@/lib/issue-translations/published.server';
+import { resolveSakSprakView } from '@/lib/issue-translations/resolve-sak-sprak-view';
 import { SAK_PAGE_TYPE_LABELS, sakShareDescription } from '@/lib/sak/sak-page-presentation';
 import {
   resolveSakTitleDisplay,
@@ -60,11 +70,18 @@ export async function generateMetadata({
   }
 
   const { sak, detail, issueMeta } = bundle;
-  const titleDisplay = resolveSakTitleDisplay({
+  const baseTitleDisplay = resolveSakTitleDisplay({
     shortTitle: issueMeta?.shortTitle,
     officialTitle: resolveStortingetOfficialTitle({ tittel: detail.tittel, sakTitle: sak.title }),
   });
-  const title = (titleDisplay.heading || 'Stortingssak').trim();
+  const translations = await getPublishedIssueTranslations(id);
+  const sprakView = resolveSakSprakView({
+    requestedSprak: null,
+    publishedNb: translations.publishedNb,
+    publishedNn: translations.publishedNn,
+    originalTitleDisplay: baseTitleDisplay,
+  });
+  const title = (sprakView.heading || 'Stortingssak').trim();
   const fallbackDescription = sakShareDescription(sak, detail, title);
   const publishedSeo = await getPublishedIssueSeoDescription(id);
   const description = resolveSakMetadataDescription(publishedSeo, fallbackDescription);
@@ -94,10 +111,15 @@ export default async function SakPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams?: Promise<{ dokument?: string | string[]; fane?: string | string[] }>;
+  searchParams?: Promise<{
+    dokument?: string | string[];
+    fane?: string | string[];
+    sprak?: string | string[];
+  }>;
 }) {
   const resolvedParams = await params;
   const resolvedSearch = searchParams ? await searchParams : undefined;
+  const requestedSprak = parseSakSprakParam(resolvedSearch?.sprak);
   const dokumentParam = resolvedSearch?.dokument;
   const initialDocumentId =
     typeof dokumentParam === 'string' ? dokumentParam.trim() : undefined;
@@ -119,15 +141,22 @@ export default async function SakPage({
   const isDedicatedResearchSak = isResearchTopicDedicatedIssueId(sak.id);
   const supabase = await getServerSupabase();
 
-  const [summaryRead, linkedHearings, openStortingetPoll] = await Promise.all([
-    isDedicatedResearchSak
-      ? Promise.resolve({ status: 'ok' as const, summary: null })
-      : readAiSummaryFromDb(sak.id),
-    isDedicatedResearchSak
-      ? Promise.resolve([])
-      : fetchStortingetHoringerForSak(sak.id).catch(() => []),
-    findOpenStortingetPollForIssue(sak.id, supabase),
-  ]);
+  const [summaryRead, linkedHearings, openStortingetPoll, publishedContent, issueTranslations] =
+    await Promise.all([
+      isDedicatedResearchSak
+        ? Promise.resolve({ status: 'ok' as const, summary: null })
+        : readAiSummaryFromDb(sak.id),
+      isDedicatedResearchSak
+        ? Promise.resolve([])
+        : fetchStortingetHoringerForSak(sak.id).catch(() => []),
+      findOpenStortingetPollForIssue(sak.id, supabase),
+      getPublishedIssuePublicContent(sak.id),
+      getPublishedIssueTranslations(sak.id),
+    ]);
+
+  const similarIssueLinks = publishedContent?.similarIssueIds.length
+    ? await loadPublishedSimilarIssueLinks(publishedContent.similarIssueIds)
+    : [];
 
   const storedSummary = summaryRead.status === 'ok' ? summaryRead.summary : null;
   const henvisning = detailedContent?.henvisning;
@@ -143,15 +172,21 @@ export default async function SakPage({
         typeof detailedContent?.dokumentgruppe === 'number' ? detailedContent.dokumentgruppe : null,
     });
 
-  const titleDisplay = resolveSakTitleDisplay({
+  const baseTitleDisplay = resolveSakTitleDisplay({
     shortTitle: issueMeta?.shortTitle,
     officialTitle: resolveStortingetOfficialTitle({
       tittel: detailedContent?.tittel,
       sakTitle: sak.title,
     }),
   });
-  const pageHeading = titleDisplay.heading || 'Stortingssak';
-  const officialTitleUnderHeading = titleDisplay.officialTitle;
+  const sprakView = resolveSakSprakView({
+    requestedSprak,
+    publishedNb: issueTranslations.publishedNb,
+    publishedNn: issueTranslations.publishedNn,
+    originalTitleDisplay: baseTitleDisplay,
+  });
+  const pageHeading = sprakView.heading || 'Stortingssak';
+  const officialTitleUnderHeading = sprakView.officialTitle;
 
   const sakType =
     detailedContent?.type != null
@@ -235,6 +270,15 @@ export default async function SakPage({
         >
           {pageHeading}
         </h1>
+        <Suspense fallback={null}>
+          <SakSprakValg
+            showMachineTranslatedLabel={sprakView.showMachineTranslatedLabel}
+            alternate={sprakView.alternate}
+          />
+        </Suspense>
+        {publishedContent?.tags.length ? (
+          <SakPublishedTags tags={publishedContent.tags} />
+        ) : null}
         {officialTitleUnderHeading ? (
           <div className="space-y-1" id="sak-offisiell-tittel">
             <p className="text-sm font-medium text-muted-foreground">Offisiell tittel</p>
@@ -260,6 +304,9 @@ export default async function SakPage({
         ) : null}
         {sak.henvisning || henvisning ? (
           <p className="text-sm text-muted-foreground">{sak.henvisning || henvisning}</p>
+        ) : null}
+        {similarIssueLinks.length > 0 ? (
+          <SakDraftSimilarIssues items={similarIssueLinks} />
         ) : null}
       </div>
 
