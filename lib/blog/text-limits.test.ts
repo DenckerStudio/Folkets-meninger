@@ -20,6 +20,10 @@ const clipped = normalizeBlueskyText('kort', emojiHeavy);
 assert.ok(graphemeCount(clipped) <= 300);
 assert.ok(clipped.length > 0);
 
+assert.equal(normalizeBlueskyText('fallback-ingress', ''), '');
+assert.equal(normalizeBlueskyText('fallback-ingress', null), '');
+assert.equal(normalizeBlueskyText('fallback-ingress'), 'fallback-ingress');
+
 assert.equal(validateBlueskyGraphemes('hei'), null);
 assert.ok(validateBlueskyGraphemes(emojiHeavy));
 

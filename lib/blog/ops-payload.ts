@@ -1,3 +1,4 @@
+import { resolveBlueskyTextForNewDraft } from '@/lib/blog/bluesky-draft';
 import { isValidBlogSlug, normalizeBlogSlug } from '@/lib/blog/slug';
 import type { CreateBlogDraftInput } from '@/lib/blog/service';
 import {
@@ -5,7 +6,6 @@ import {
   BLOG_TITLE_MAX,
   normalizeBlogExcerpt,
   normalizeBlogTitle,
-  normalizeBlueskyText,
   validateBlueskyGraphemes,
 } from '@/lib/blog/text-limits';
 
@@ -46,11 +46,19 @@ export function parseCreateBlogDraftBody(
   }
   if (!body_md.trim()) return { ok: false, error: 'body_md er påkrevd' };
 
-  const bluesky_raw =
-    typeof record.bluesky_text === 'string' ? record.bluesky_text.trim() : '';
-  if (bluesky_raw) {
-    const blueskyError = validateBlueskyGraphemes(bluesky_raw);
-    if (blueskyError) return { ok: false, error: blueskyError };
+  let blueskyRaw: string | null | undefined;
+  if (!('bluesky_text' in record)) {
+    blueskyRaw = undefined;
+  } else if (record.bluesky_text === null) {
+    blueskyRaw = null;
+  } else if (typeof record.bluesky_text === 'string') {
+    blueskyRaw = record.bluesky_text.trim();
+    if (blueskyRaw) {
+      const blueskyError = validateBlueskyGraphemes(blueskyRaw);
+      if (blueskyError) return { ok: false, error: blueskyError };
+    }
+  } else {
+    return { ok: false, error: 'bluesky_text må være en streng eller null' };
   }
 
   const source_event =
@@ -95,9 +103,7 @@ export function parseCreateBlogDraftBody(
       related_horing_ids: asStringArray(record.related_horing_ids, 8),
       source_event,
       review_note,
-      bluesky_text: bluesky_raw
-        ? normalizeBlueskyText(excerpt, bluesky_raw)
-        : normalizeBlueskyText(excerpt),
+      bluesky_text: resolveBlueskyTextForNewDraft(excerpt, blueskyRaw, source_event),
       ai: aiRecord
         ? {
             model_family:

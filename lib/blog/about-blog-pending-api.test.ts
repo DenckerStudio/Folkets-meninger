@@ -12,6 +12,8 @@ const draftRow: AboutBlogPendingDraft = {
   slug: 'hvorfor-folkets-meninger',
   title: 'Hvorfor Folkets Meninger',
   excerpt: 'Kort ingress',
+  sourceEvent: 'milestone:q1',
+  isMilestone: true,
   reviewState: 'til_vurdering',
   updatedAt: '2026-12-01T10:00:00.000Z',
   payloadAdminUrl: 'https://cms.example.test/admin/collections/posts/7',
@@ -36,16 +38,20 @@ async function testList() {
 async function testPublish() {
   let verdict: string | null = null;
   let revalidated: string | null = null;
-  const result = await handleAboutBlogPendingAction(patch({ id: '7', action: 'publish' }), {
+  const result = await handleAboutBlogPendingAction(
+    patch({ id: '7', action: 'publish', share_on_bluesky: false }),
+    {
     requireAdmin: async () => ({ ok: true, userId: 'admin-1' }),
-    applyVerdict: async (_id, v) => {
+    applyVerdict: async (_id, v, _deps, approveOptions) => {
       verdict = v;
+      assert.equal(approveOptions?.shareOnBluesky, false);
       return { ok: true, slug: draftRow.slug, idempotent: false };
     },
     revalidate: (slug) => {
       revalidated = slug;
     },
-  });
+    },
+  );
   assert.equal(result.status, 200);
   assert.equal(verdict, 'approve');
   assert.equal(revalidated, draftRow.slug);
@@ -78,6 +84,7 @@ const panelSrc = readFileSync(
 );
 assert.match(panelSrc, /Publiser/);
 assert.match(panelSrc, /Forkast/);
+assert.match(panelSrc, /Del på Bluesky/);
 assert.doesNotMatch(panelSrc, /Lag utkast/);
 assert.doesNotMatch(panelSrc, /Tekstgenerering/);
 
