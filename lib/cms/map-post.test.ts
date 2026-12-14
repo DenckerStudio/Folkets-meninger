@@ -67,6 +67,7 @@ const withArgumentMap = mapPayloadPostToPublic({
   slug: 'kart',
   title: 'T',
   excerpt: 'E',
+  bodyMarkdown: 'body',
   argumentMap: {
     theme: 'Test',
     week_start: '2026-12-08',
