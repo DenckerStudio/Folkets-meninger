@@ -30,6 +30,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { isAdminActive } from "@/lib/site-nav-links";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
+import { useSiteMobileChromeOptional } from "@/components/site/site-mobile-chrome-context";
 
 type ProfileMenuEntry = {
   id: string;
@@ -43,6 +44,10 @@ type ProfileMenuDropdownProps = {
   className?: string;
   trigger?: "icon" | "account" | "avatar";
   user?: User | null;
+  /** Coordinates open state with the public mobile sidenav overlay. */
+  chromeManaged?: boolean;
+  /** Render only the mobile sheet/logout dialog (trigger lives elsewhere). */
+  headlessChrome?: boolean;
 };
 
 function ProfileMenuItems({
@@ -122,15 +127,41 @@ export function ProfileMenuDropdown({
   className,
   trigger = "icon",
   user = null,
+  chromeManaged = false,
+  headlessChrome = false,
 }: ProfileMenuDropdownProps) {
   const router = useRouter();
+  const mobileChrome = useSiteMobileChromeOptional();
   const pathname = usePathname() ?? "";
   const isAdminUser = useIsAdmin();
   const isMobile = useIsMobile();
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
   const useAccountSheet = isMobile && trigger === "account";
+
+  const sheetOpenState =
+    chromeManaged && mobileChrome ? mobileChrome.profileMenuOpen : sheetOpen;
+  const setSheetOpenState = (open: boolean) => {
+    if (chromeManaged && mobileChrome) {
+      mobileChrome.notifyProfileMenuOpenChange(open);
+      return;
+    }
+    setSheetOpen(open);
+  };
+
+  const openProfileFromAccount = () => {
+    if (chromeManaged && mobileChrome) {
+      mobileChrome.openProfileMenu();
+      return;
+    }
+    setSheetOpen(true);
+  };
+
+  const closeChromePanels = () => {
+    mobileChrome?.closeAllPanels();
+  };
 
   const onMinSide = isMinSidePath(pathname);
   const activeSection = onMinSide ? resolveMinSideSectionId(pathname) : null;
@@ -180,12 +211,15 @@ export function ProfileMenuDropdown({
 
   const handleSelect = (id: string) => {
     if (id === "logout") {
-      setSheetOpen(false);
+      setSheetOpenState(false);
+      closeChromePanels();
       setLogoutOpen(true);
       return;
     }
 
-    setSheetOpen(false);
+    setSheetOpenState(false);
+    setDropdownOpen(false);
+    closeChromePanels();
 
     if (id === "admin") {
       router.push(routes.admin);
@@ -240,30 +274,42 @@ export function ProfileMenuDropdown({
       </div>
     ) : null;
 
-  if (useAccountSheet) {
-    return (
-      <>
+  if (headlessChrome && !useAccountSheet) {
+    return null;
+  }
+
+  const accountSheet = (
+    <>
+      {headlessChrome ? null : (
         <button
           type="button"
           className={cn(triggerClassName, className)}
           aria-haspopup="menu"
-          aria-expanded={sheetOpen}
+          aria-expanded={sheetOpenState}
           aria-label="Profilmeny"
-          onClick={() => setSheetOpen(true)}
+          onClick={openProfileFromAccount}
         >
           {triggerNode}
         </button>
-        <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-          <SheetContent side="right" className="w-[min(88vw,320px)] gap-0 p-0 sm:max-w-sm">
-            <SheetHeader className="border-b border-border px-4 py-3 text-left">
-              <SheetTitle className="text-base">Profilmeny</SheetTitle>
-              {headerBlock}
-            </SheetHeader>
-            <div className="overflow-y-auto p-3 pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
-              <ProfileMenuSheetItems items={items} activeItemId={activeItemId} onSelect={handleSelect} />
-            </div>
-          </SheetContent>
-        </Sheet>
+      )}
+      <Sheet open={sheetOpenState} onOpenChange={setSheetOpenState}>
+        <SheetContent side="right" className="z-[90] w-[min(88vw,320px)] gap-0 p-0 sm:max-w-sm">
+          <SheetHeader className="border-b border-border px-4 py-3 text-left">
+            <SheetTitle className="text-base">Profilmeny</SheetTitle>
+            {headerBlock}
+          </SheetHeader>
+          <div className="overflow-y-auto p-3 pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
+            <ProfileMenuSheetItems items={items} activeItemId={activeItemId} onSelect={handleSelect} />
+          </div>
+        </SheetContent>
+      </Sheet>
+    </>
+  );
+
+  if (useAccountSheet) {
+    return (
+      <>
+        {accountSheet}
         <Dialog
           open={logoutOpen}
           onClose={() => {
@@ -300,16 +346,37 @@ export function ProfileMenuDropdown({
     );
   }
 
+  const dropdownOpenState =
+    chromeManaged && mobileChrome && isMobile ? mobileChrome.profileMenuOpen : dropdownOpen;
+  const onDropdownOpenChange = (open: boolean) => {
+    if (chromeManaged && mobileChrome && isMobile) {
+      mobileChrome.notifyProfileMenuOpenChange(open);
+      return;
+    }
+    if (isMobile && mobileChrome && open) {
+      mobileChrome.openProfileMenu();
+      return;
+    }
+    if (isMobile && mobileChrome && !open) {
+      mobileChrome.closeAllPanels();
+    }
+    setDropdownOpen(open);
+  };
+
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu open={isMobile ? dropdownOpenState : undefined} onOpenChange={onDropdownOpenChange}>
         <DropdownMenuTrigger
           className={cn(triggerClassName, className)}
           aria-label="Profilmeny"
         >
           {triggerNode ?? <UserCircle className="size-5" aria-hidden />}
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" sideOffset={8} className="z-[90] w-[min(calc(100vw-2rem),280px)]">
+        <DropdownMenuContent
+          align="end"
+          sideOffset={8}
+          className="z-[90] w-[min(calc(100vw-2rem),280px)]"
+        >
           <DropdownMenuGroup role="menu">
             {headerBlock ? (
               <>

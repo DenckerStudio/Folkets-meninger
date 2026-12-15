@@ -1,15 +1,26 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Menu, X } from 'lucide-react';
-import type { PrimaryNavLink } from '@/lib/site-nav-links';
+import { Lock, LogIn, Menu, X } from 'lucide-react';
+import type { SiteNavLinkItem } from '@/lib/site-nav-links';
+import { dashboardSidebarNavItemsForAdmin } from '@/lib/site-nav-links';
 import { cn } from '@/lib/utils';
 import { touchTargetIconButtonClass, touchTargetLinkClass } from '@/lib/touch-target';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 import { useBodyOverlayFlag } from '@/hooks/use-body-overlay';
+import { useAuth } from '@/hooks/use-auth';
+import { useIsAdmin } from '@/hooks/use-is-admin';
+import { useGuestNavVisibility } from '@/components/guest-nav-visibility-provider';
+import { isHrefHiddenForGuest } from '@/lib/public-pages/guest-nav-visibility';
+import { useSiteMobileChrome } from '@/components/site/site-mobile-chrome-context';
+import { ProfileMenuAccountTrigger } from '@/components/profile/profile-menu-account-trigger';
+import { loginWithNext } from '@/lib/safe-redirect';
+import { getProfileDisplayName } from '@/lib/profile/user-display';
+import { readNavPreviewMode } from '@/lib/site/nav-preview-fixture';
 
 const PANEL_EASE = [0.32, 0.72, 0, 1] as const;
 
@@ -23,30 +34,48 @@ function getFocusableElements(root: HTMLElement | null): HTMLElement[] {
   );
 }
 
+function useIsMounted() {
+  return useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
+}
+
 type AppPublicMobileNavProps = {
-  links: PrimaryNavLink[];
   className?: string;
 };
 
-export function AppPublicMobileNav({ links, className }: AppPublicMobileNavProps) {
-  const pathname = usePathname();
-  const [open, setOpen] = useState(false);
-  const [prevPathname, setPrevPathname] = useState(pathname);
+export function AppPublicMobileNav({ className }: AppPublicMobileNavProps) {
+  const pathname = usePathname() ?? '';
+  const searchParams = useSearchParams();
+  const navPreview = readNavPreviewMode(searchParams.get('navPreview'));
+  const { user, loading: authLoading } = useAuth();
+  const isAdminUser = useIsAdmin();
+  const { hiddenHrefs } = useGuestNavVisibility();
+  const isLoggedIn = Boolean(user);
+  const loginHref = loginWithNext(pathname);
+  const isMounted = useIsMounted();
+
+  const { publicNavOpen, closePublicNav, togglePublicNav, openProfileMenu, openPublicNav } =
+    useSiteMobileChrome();
   const panelId = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const reducedMotion = usePrefersReducedMotion();
-  useBodyOverlayFlag(open);
+  useBodyOverlayFlag(publicNavOpen);
 
-  if (pathname !== prevPathname) {
-    setPrevPathname(pathname);
-    setOpen(false);
-  }
+  const navItems = useMemo(() => {
+    const items = dashboardSidebarNavItemsForAdmin(isAdminUser);
+    return items.filter(
+      (item) => !isHrefHiddenForGuest(item.href, hiddenHrefs, isLoggedIn),
+    ) satisfies SiteNavLinkItem[];
+  }, [isAdminUser, hiddenHrefs, isLoggedIn]);
 
-  const close = useCallback(() => setOpen(false), []);
+  const close = useCallback(() => closePublicNav(), [closePublicNav]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!publicNavOpen) return;
 
     const closeButton = panelRef.current?.querySelector<HTMLButtonElement>('[data-sheet-close]');
     closeButton?.focus();
@@ -59,10 +88,10 @@ export function AppPublicMobileNav({ links, className }: AppPublicMobileNavProps
       if (e.key !== 'Tab') return;
       const panel = panelRef.current;
       if (!panel) return;
-      const items = getFocusableElements(panel);
-      if (items.length === 0) return;
-      const first = items[0];
-      const last = items[items.length - 1];
+      const focusables = getFocusableElements(panel);
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
       const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const inside = active != null && panel.contains(active);
       if (e.shiftKey && (!inside || active === first)) {
@@ -81,122 +110,166 @@ export function AppPublicMobileNav({ links, className }: AppPublicMobileNavProps
       document.body.style.overflow = prevOverflow;
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [open, close]);
+  }, [publicNavOpen, close]);
 
   useEffect(() => {
-    if (!open) {
+    if (navPreview === 'profile-open') {
+      openProfileMenu();
+    }
+  }, [navPreview, openProfileMenu]);
+
+  useEffect(() => {
+    if (navPreview === 'guest' || navPreview === 'logged-in') {
+      openPublicNav();
+    }
+  }, [navPreview, openPublicNav]);
+
+  useEffect(() => {
+    if (!publicNavOpen) {
       const id = window.requestAnimationFrame(() => toggleRef.current?.focus());
       return () => window.cancelAnimationFrame(id);
     }
     return undefined;
-  }, [open]);
+  }, [publicNavOpen]);
 
   const panelTransition = reducedMotion
     ? { duration: 0 }
     : { type: 'tween' as const, duration: 0.28, ease: PANEL_EASE };
   const backdropTransition = reducedMotion ? { duration: 0 } : { duration: 0.2, ease: PANEL_EASE };
 
-  return (
-    <div className={cn('md:hidden', className)}>
-      <button
-        ref={toggleRef}
-        type="button"
-        className={cn(
-          touchTargetIconButtonClass,
-          'relative rounded-full border border-input bg-background text-foreground transition-colors hover:bg-accent hover:text-accent-foreground',
-        )}
-        aria-label={open ? 'Lukk meny' : 'Åpne meny'}
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <span className="relative flex size-5 items-center justify-center" aria-hidden>
-          <Menu
-            className={cn(
-              'absolute size-5 transition-all duration-200',
-              open ? 'scale-75 opacity-0 rotate-90' : 'scale-100 opacity-100 rotate-0',
-              reducedMotion && open && 'opacity-0',
-              reducedMotion && !open && 'opacity-100',
-            )}
+  const drawer = (
+    <AnimatePresence>
+      {publicNavOpen ? (
+        <div className="fixed inset-0 z-[80] md:hidden" role="presentation">
+          <motion.button
+            type="button"
+            className="absolute inset-0 bg-overlay/50 supports-backdrop-filter:backdrop-blur-[2px]"
+            aria-label="Lukk meny"
+            onClick={close}
+            initial={reducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reducedMotion ? undefined : { opacity: 0 }}
+            transition={backdropTransition}
           />
-          <X
-            className={cn(
-              'absolute size-5 transition-all duration-200',
-              open ? 'scale-100 opacity-100 rotate-0' : 'scale-75 opacity-0 -rotate-90',
-              reducedMotion && !open && 'opacity-0',
-              reducedMotion && open && 'opacity-100',
-            )}
-          />
-        </span>
-      </button>
-
-      <AnimatePresence>
-        {open ? (
-          <div className="fixed inset-0 z-[80]" role="presentation">
-            <motion.button
-              type="button"
-              className="absolute inset-0 bg-overlay/50 supports-backdrop-filter:backdrop-blur-[2px]"
-              aria-label="Lukk meny"
-              onClick={close}
-              initial={reducedMotion ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={reducedMotion ? undefined : { opacity: 0 }}
-              transition={backdropTransition}
-            />
-            <motion.nav
-              ref={panelRef}
-              id={panelId}
-              role="dialog"
-              aria-modal="true"
-              aria-label="Hovedmeny"
-              className="absolute inset-y-0 right-0 flex w-[min(88vw,320px)] flex-col border-l border-border bg-popover shadow-2xl"
-              initial={reducedMotion ? false : { x: '100%' }}
-              animate={{ x: 0 }}
-              exit={reducedMotion ? undefined : { x: '100%' }}
-              transition={panelTransition}
-            >
-              <div className="flex items-center justify-between border-b border-border px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top,0px))]">
-                <span className="text-sm font-semibold text-foreground">Meny</span>
+          <motion.nav
+            ref={panelRef}
+            id={panelId}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Hovedmeny"
+            className="absolute inset-y-0 right-0 flex w-[min(88vw,320px)] flex-col border-l border-border bg-popover shadow-2xl"
+            initial={reducedMotion ? false : { x: '100%' }}
+            animate={{ x: 0 }}
+            exit={reducedMotion ? undefined : { x: '100%' }}
+            transition={panelTransition}
+          >
+            <div className="flex items-center justify-between border-b border-border px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top,0px))]">
+              <span className="text-sm font-semibold text-foreground">Meny</span>
+              <button
+                type="button"
+                data-sheet-close
+                onClick={close}
+                className={cn(
+                  touchTargetIconButtonClass,
+                  'rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground',
+                )}
+                aria-label="Lukk"
+              >
+                <X className="size-5" aria-hidden />
+              </button>
+            </div>
+            <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-0.5 overflow-y-auto overscroll-contain p-3">
+              {navItems.map((item, index) => {
+                const active = item.isActive?.(pathname) ?? false;
+                const Icon = item.icon;
+                const motionProps = reducedMotion
+                  ? {}
+                  : {
+                      initial: { opacity: 0, x: 12 } as const,
+                      animate: { opacity: 1, x: 0 } as const,
+                      transition: { delay: 0.05 + index * 0.025, duration: 0.22, ease: PANEL_EASE },
+                    };
+                return (
+                  <motion.li key={item.href} {...motionProps}>
+                    <Link
+                      href={item.href}
+                      onClick={close}
+                      className={cn(
+                        touchTargetLinkClass,
+                        'flex w-full items-center gap-3 rounded-xl border-l-[3px] px-3 text-[0.9375rem] font-medium transition-colors',
+                        active
+                          ? 'border-brand bg-brand/10 text-brand'
+                          : 'border-transparent text-foreground hover:bg-muted/70',
+                      )}
+                      aria-current={active ? 'page' : undefined}
+                    >
+                      <Icon className="h-[1.125rem] w-[1.125rem] shrink-0" aria-hidden />
+                      <span className="flex-1">{item.title}</span>
+                      {!user && item.loginRequired ? (
+                        <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                      ) : null}
+                    </Link>
+                  </motion.li>
+                );
+              })}
+            </ul>
+            <div className="shrink-0 border-t border-border px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
+              <p className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                Konto
+              </p>
+              {authLoading ? (
+                <div className="h-11 w-full animate-pulse rounded-xl bg-muted/60" aria-hidden />
+              ) : !user ? (
+                <Link
+                  href={loginHref}
+                  onClick={close}
+                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-muted/50"
+                >
+                  <LogIn className="h-4 w-4 shrink-0" aria-hidden />
+                  Logg inn
+                </Link>
+              ) : (
                 <button
                   type="button"
-                  data-sheet-close
-                  onClick={close}
-                  className={cn(
-                    touchTargetIconButtonClass,
-                    'rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground',
-                  )}
-                  aria-label="Lukk"
+                  className="inline-flex w-full min-w-0 border-0 bg-transparent p-0 text-left"
+                  aria-haspopup="menu"
+                  aria-label={`Profilmeny for ${getProfileDisplayName(user)}`}
+                  onClick={() => {
+                    close();
+                    openProfileMenu();
+                  }}
                 >
-                  <X className="size-5" aria-hidden />
+                  <ProfileMenuAccountTrigger user={user} />
                 </button>
-              </div>
-              <ul className="m-0 flex list-none flex-col gap-0.5 p-3 pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
-                {links.map((link) => {
-                  const active = link.isActive(pathname ?? '');
-                  return (
-                    <li key={link.href}>
-                      <Link
-                        href={link.href}
-                        onClick={close}
-                        className={cn(
-                          touchTargetLinkClass,
-                          'w-full rounded-xl px-3 text-base font-medium transition-colors',
-                          active
-                            ? 'bg-brand/10 text-brand'
-                            : 'text-foreground hover:bg-muted',
-                        )}
-                        aria-current={active ? 'page' : undefined}
-                      >
-                        {link.label}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </motion.nav>
-          </div>
-        ) : null}
-      </AnimatePresence>
-    </div>
+              )}
+            </div>
+          </motion.nav>
+        </div>
+      ) : null}
+    </AnimatePresence>
+  );
+
+  return (
+    <>
+      <div className={cn('md:hidden', className)}>
+        {publicNavOpen ? null : (
+          <button
+            ref={toggleRef}
+            type="button"
+            className={cn(
+              touchTargetIconButtonClass,
+              'relative rounded-full border border-input bg-background text-foreground transition-colors hover:bg-accent hover:text-accent-foreground',
+            )}
+            aria-label="Åpne meny"
+            aria-expanded={publicNavOpen}
+            aria-controls={panelId}
+            onClick={togglePublicNav}
+          >
+            <Menu className="size-5" aria-hidden />
+          </button>
+        )}
+      </div>
+      {isMounted ? createPortal(drawer, document.body) : null}
+    </>
   );
 }
