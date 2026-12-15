@@ -1,10 +1,11 @@
 import { createBrowserClient } from "@supabase/ssr";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { getPublicSupabaseAnonKey } from "@/lib/supabase-public-env";
 
 export function getBrowserSupabase() {
   return createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    getPublicSupabaseAnonKey()
   );
 }
 
@@ -27,6 +28,6 @@ export function getServiceSupabase(): SupabaseClient {
 export function getAnonSupabase(): SupabaseClient {
   return createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    getPublicSupabaseAnonKey()
   );
 }
