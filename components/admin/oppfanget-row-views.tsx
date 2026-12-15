@@ -23,6 +23,10 @@ import { adminReelDraftUrl } from '@/lib/admin/research/labels';
 import { routes } from '@/lib/routes';
 import { formatOppfangetSourcePublisher } from '@/lib/admin/oppfanget/source-display';
 import {
+  ResearchOppfangetClusterRelatedNav,
+  ResearchOppfangetRedditRelatedNav,
+} from '@/components/admin/research-related-nav';
+import {
   RedditEngagementMeta,
   RedditSubredditBadge,
   redditRelatedIssueLinkLabel,
@@ -215,9 +219,11 @@ function RedditTitleCell({ row, desktopTable = false }: { row: OppfangetRedditRo
 function RedditDesktopRow({
   row,
   topicSnapshot,
+  devPreview,
 }: {
   row: OppfangetRedditRow;
   topicSnapshot?: ResearchTopicSnapshot | null;
+  devPreview?: string;
 }) {
   return (
     <tr key={row.id} className="group hover:bg-muted/20">
@@ -239,13 +245,20 @@ function RedditDesktopRow({
       <td className={cn(cellClass, 'text-muted-foreground')}>—</td>
       <td className={cellClass}>—</td>
       <td className={cellClass}>
-        <ResearchTopicUseFindingButton
-          sourceKind="reddit"
-          redditSignalId={row.id}
-          title={row.title}
-          initialSnapshot={topicSnapshot}
-          compact
-        />
+        <div className="space-y-2">
+          <ResearchOppfangetRedditRelatedNav
+            signalId={row.id}
+            researchTopicId={topicSnapshot?.topicId}
+            devPreview={devPreview}
+          />
+          <ResearchTopicUseFindingButton
+            sourceKind="reddit"
+            redditSignalId={row.id}
+            title={row.title}
+            initialSnapshot={topicSnapshot}
+            compact
+          />
+        </div>
       </td>
       <td
         className={cn(
@@ -260,9 +273,11 @@ function RedditDesktopRow({
 function RedditMobileCard({
   row,
   topicSnapshot,
+  devPreview,
 }: {
   row: OppfangetRedditRow;
   topicSnapshot?: ResearchTopicSnapshot | null;
+  devPreview?: string;
 }) {
   return (
     <li key={row.id} className="rounded-xl border border-border bg-card p-4 text-sm shadow-sm">
@@ -290,8 +305,13 @@ function RedditMobileCard({
           <dd className="mt-0.5 text-foreground">{redditSnapshotUpdatedLabel(row.snapshotAt)}</dd>
         </div>
         <div>
-          <dt className="font-medium text-muted-foreground">Tema-brief</dt>
-          <dd className="mt-1">
+          <dt className="font-medium text-muted-foreground">Koblinger</dt>
+          <dd className="mt-1 space-y-2">
+            <ResearchOppfangetRedditRelatedNav
+              signalId={row.id}
+              researchTopicId={topicSnapshot?.topicId}
+              devPreview={devPreview}
+            />
             <ResearchTopicUseFindingButton
               sourceKind="reddit"
               redditSignalId={row.id}
@@ -382,12 +402,14 @@ export function OppfangetDesktopTable({
   researchBriefsByCluster = {},
   researchTopicsByCluster = {},
   researchTopicsByRedditId = {},
+  devPreview,
 }: {
   rows: OppfangetRow[];
   adminUserId?: string;
   researchBriefsByCluster?: Record<string, ResearchBriefsByKind>;
   researchTopicsByCluster?: Record<string, ResearchTopicSnapshot>;
   researchTopicsByRedditId?: Record<string, ResearchTopicSnapshot>;
+  devPreview?: string;
 }) {
   const statusCell = cn(cellClass, 'w-28 max-w-[7rem] pr-3');
   const headBase = 'px-2 py-1.5 font-medium';
@@ -437,11 +459,19 @@ export function OppfangetDesktopTable({
                   key={row.id}
                   row={row}
                   topicSnapshot={researchTopicsByRedditId[row.id]}
+                  devPreview={devPreview}
                 />
               ) : (
               <tr key={row.id} className="group hover:bg-muted/20">
                 <td className={cellClass}>
                   <TitleCell row={row} showTypeMeta desktopTable />
+                  <div className="mt-2">
+                    <ResearchOppfangetClusterRelatedNav
+                      clusterId={row.id}
+                      researchTopicId={researchTopicsByCluster[row.id]?.topicId}
+                      devPreview={devPreview}
+                    />
+                  </div>
                 </td>
                 <td className={statusCell}>
                   <StatusBadge row={row} />
@@ -489,12 +519,14 @@ export function OppfangetMobileCards({
   researchBriefsByCluster = {},
   researchTopicsByCluster = {},
   researchTopicsByRedditId = {},
+  devPreview,
 }: {
   rows: OppfangetRow[];
   adminUserId?: string;
   researchBriefsByCluster?: Record<string, ResearchBriefsByKind>;
   researchTopicsByCluster?: Record<string, ResearchTopicSnapshot>;
   researchTopicsByRedditId?: Record<string, ResearchTopicSnapshot>;
+  devPreview?: string;
 }) {
   return (
     <ul className="space-y-3 sm:hidden">
@@ -505,6 +537,7 @@ export function OppfangetMobileCards({
               key={row.id}
               row={row}
               topicSnapshot={researchTopicsByRedditId[row.id]}
+              devPreview={devPreview}
             />
           );
         }
@@ -563,8 +596,13 @@ export function OppfangetMobileCards({
                 </dd>
               </div>
               <div>
-                <dt className="font-medium text-muted-foreground">Tema-brief</dt>
-                <dd className="mt-1">
+                <dt className="font-medium text-muted-foreground">Koblinger</dt>
+                <dd className="mt-1 space-y-2">
+                  <ResearchOppfangetClusterRelatedNav
+                    clusterId={row.id}
+                    researchTopicId={researchTopicsByCluster[row.id]?.topicId}
+                    devPreview={devPreview}
+                  />
                   <ResearchTopicUseFindingButton
                     sourceKind="cluster"
                     clusterId={row.id}

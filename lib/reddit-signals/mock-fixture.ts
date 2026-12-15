@@ -1,3 +1,4 @@
+import { researchSeriousnessFromSignalFields } from '@/lib/research/seriousness-score';
 import type { RedditSignalAdminRow } from '@/lib/reddit-signals/types';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -21,7 +22,7 @@ export function buildRedditSignalsFixtureList(): { rows: RedditSignalAdminRow[] 
     { capturedAt: isoHoursAgo(4), score: 210, numComments: 34, numCrossposts: null },
   ];
 
-  const rows: RedditSignalAdminRow[] = [
+  const rawRows = [
     {
       id: '00000000-0000-4000-8000-000000000101',
       redditId: 'fixture01',
@@ -163,6 +164,15 @@ export function buildRedditSignalsFixtureList(): { rows: RedditSignalAdminRow[] 
       snapshots: snapshotsA,
     },
   ];
+
+  const rows = rawRows.map((row) => ({
+    ...row,
+    seriousnessScore: researchSeriousnessFromSignalFields(
+      row.score,
+      row.contention,
+      row.aiRelevance,
+    ),
+  })) as RedditSignalAdminRow[];
 
   return { rows };
 }

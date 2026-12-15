@@ -73,5 +73,6 @@ export function mapRedditClusterStatsRow(row: RedditClusterStatsDbRow): RedditCl
     subreddits,
     statusCounts,
     lastSeenAt: row.last_seen_at,
+    seriousnessScore: 0,
   };
 }

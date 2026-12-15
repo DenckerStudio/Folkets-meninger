@@ -54,6 +54,10 @@ export default async function AdminResearchPage({ searchParams }: PageProps) {
             tableMissing: true,
             tableMissingMessage: 'Kunne ikke hente temaklynger akkurat nå.',
           };
+    const { byClusterId: researchTopicsByCluster } = await getResearchTopicSnapshotsBySources({
+      clusterIds: clusterData.clusters.map((c) => c.clusterId),
+      redditSignalIds: [],
+    });
     const learningStats =
       learningResult.status === 'fulfilled'
         ? learningResult.value
@@ -71,6 +75,7 @@ export default async function AdminResearchPage({ searchParams }: PageProps) {
         learningStats={learningStats}
         devPreview={preview}
         spikeBadgeActive={spikeBadgeActive}
+        researchTopicsByCluster={researchTopicsByCluster}
       />
     );
   }

@@ -27,6 +27,8 @@ export type OppfangetFilterInput = {
   dateFrom?: string;
   dateTo?: string;
   q?: string;
+  /** Vis bare ett oppfanget debatt-innlegg (signal-id). */
+  signalId?: string;
 };
 
 export function hasActiveOppfangetFilters(filters: OppfangetFilterInput): boolean {
@@ -36,7 +38,8 @@ export function hasActiveOppfangetFilters(filters: OppfangetFilterInput): boolea
       (filters.source ?? '').trim() ||
       filters.dateFrom ||
       filters.dateTo ||
-      (filters.q ?? '').trim(),
+      (filters.q ?? '').trim() ||
+      (filters.signalId ?? '').trim(),
   );
 }
 
@@ -165,6 +168,8 @@ export function filterOppfangetRows<T extends OppfangetFilterableRow>(
   filters: OppfangetFilterInput,
 ): T[] {
   return rows.filter((row) => {
+    const signalFilter = (filters.signalId ?? '').trim();
+    if (signalFilter && row.id !== signalFilter) return false;
     if (filters.type && rowDisplayType(row) !== filters.type) return false;
     if (!matchesStatusFilter(row, filters.status)) return false;
     if (!matchesSource(row, filters.source ?? '')) return false;

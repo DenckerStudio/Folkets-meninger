@@ -36,6 +36,7 @@ assert.deepEqual(
     dateFrom: '2026-01-01',
     dateTo: '2026-12-31',
     q: 'demonstrasjon',
+    signalId: '',
   },
 );
 
@@ -48,6 +49,7 @@ assert.deepEqual(parseOppfangetFilters({ type: 'not-a-type', status: 'bogus' }),
   dateFrom: '',
   dateTo: '',
   q: '',
+  signalId: '',
 });
 
 assert.deepEqual(parseOppfangetFilters({ type: ['melding'] }), {
@@ -57,7 +59,11 @@ assert.deepEqual(parseOppfangetFilters({ type: ['melding'] }), {
   dateFrom: '',
   dateTo: '',
   q: '',
+  signalId: '',
 });
+
+assert.equal(parseOppfangetFilters({ signal: 'sig-1' }).signalId, 'sig-1');
+assert.match(buildOppfangetListQueryString({ signalId: 'sig-1' }), /signal=sig-1/);
 
 assert.equal(
   buildOppfangetListQueryString({

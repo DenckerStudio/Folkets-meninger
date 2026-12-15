@@ -10,6 +10,11 @@ import {
   mapRedditClusterStatsRow,
   type RedditClusterStatsDbRow,
 } from '@/lib/reddit-signals/cluster-db-map';
+import {
+  aggregateSeriousnessByClusterId,
+  applySeriousnessToClusterSummaries,
+  type RedditClusterSeriousnessDbRow,
+} from '@/lib/reddit-signals/cluster-seriousness';
 import type {
   RedditClusterListFilters,
   RedditClusterListResponse,
@@ -87,6 +92,22 @@ async function loadClustersFromDb(): Promise<{
   const clusters = ((statsResult.data ?? []) as RedditClusterStatsDbRow[]).map(
     mapRedditClusterStatsRow,
   );
+
+  const clusterIds = clusters.map((c) => c.clusterId);
+  if (clusterIds.length > 0) {
+    const { data: signalRows, error: signalError } = await supabase
+      .from('reddit_signals')
+      .select('cluster_id, score, contention, ai_relevance')
+      .in('cluster_id', clusterIds);
+    if (!signalError && signalRows) {
+      const seriousnessByClusterId = aggregateSeriousnessByClusterId(
+        signalRows as RedditClusterSeriousnessDbRow[],
+      );
+      const enriched = applySeriousnessToClusterSummaries(clusters, seriousnessByClusterId);
+      clusters.length = 0;
+      clusters.push(...enriched);
+    }
+  }
 
   const meta = metaResult.data as
     | { total_clusters: number; unclustered_signals: number }

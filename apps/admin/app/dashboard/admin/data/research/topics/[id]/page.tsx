@@ -3,7 +3,10 @@ import { notFound } from 'next/navigation';
 import { ResearchTopicBriefView } from '@/components/admin/research-topic-brief-view';
 import { requireAdminPage } from '@/lib/admin/gate';
 import { researchTopicRowDisplayTitle } from '@/lib/admin/research/topic-brief-schema';
-import { getResearchTopicById } from '@/lib/admin/research/topic-service';
+import {
+  getResearchTopicById,
+  loadResearchTopicSeriousnessSummary,
+} from '@/lib/admin/research/topic-service';
 import { routes } from '@/lib/routes';
 import { getServerSupabase } from '@/lib/supabase-server';
 import { UserAnnotationHost } from '@/components/user-annotations/user-annotation-host';
@@ -19,6 +22,7 @@ export default async function AdminResearchTopicPage({ params }: PageProps) {
   const { id } = await params;
   const topic = await getResearchTopicById(id.trim());
   if (!topic) notFound();
+  const seriousnessSummary = await loadResearchTopicSeriousnessSummary(topic);
 
   const pageTitle = researchTopicRowDisplayTitle({
     status: topic.status,
@@ -52,7 +56,7 @@ export default async function AdminResearchTopicPage({ params }: PageProps) {
         ) : null}
       </div>
 
-      <ResearchTopicBriefView topic={topic} />
+      <ResearchTopicBriefView topic={topic} seriousnessSummary={seriousnessSummary} />
 
       <Link
         href={routes.adminResearch}

@@ -40,6 +40,8 @@ export type RedditClusterSummary = {
   subreddits: RedditSignalSubreddit[];
   statusCounts: RedditClusterStatusCounts;
   lastSeenAt: string;
+  /** Gjennomsnittlig seriøsitetsscore for signaler i klyngen (0–100). */
+  seriousnessScore: number;
 };
 
 export type RedditClusterListResponse = {

@@ -55,6 +55,7 @@ export function parseRedditSignalsFilters(
     subreddit: parseSubreddit(pick('subreddit')),
     topic: pick('topic').trim(),
     cluster: pick('cluster').trim(),
+    signalId: pick('signal').trim(),
     minScore: parseOptionalInt(pick('minScore')),
     minComments: parseOptionalInt(pick('minComments')),
     minRelevance: parseOptionalInt(pick('minRelevance')),
@@ -76,6 +77,7 @@ export function buildRedditSignalsQueryString(
   if (filters.subreddit) params.set('subreddit', filters.subreddit);
   if (filters.topic) params.set('topic', filters.topic);
   if (filters.cluster) params.set('cluster', filters.cluster);
+  if (filters.signalId) params.set('signal', filters.signalId);
   if (filters.minScore !== null) params.set('minScore', String(filters.minScore));
   if (filters.minComments !== null) params.set('minComments', String(filters.minComments));
   if (filters.minRelevance !== null) params.set('minRelevance', String(filters.minRelevance));

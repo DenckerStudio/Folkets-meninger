@@ -35,6 +35,11 @@ import {
   REDDIT_SIGNAL_STATUS_LABELS,
 } from '@/lib/reddit-signals/labels';
 import { REDDIT_SIGNALS_LIST_LIMIT } from '@/lib/reddit-signals/admin-map';
+import {
+  RESEARCH_SIGNAL_METRIC_DESCRIPTIONS,
+  ResearchMetricChip,
+} from '@/components/admin/research-metric-chip';
+import { ResearchSignalRelatedNav } from '@/components/admin/research-related-nav';
 import { RedditSubredditBadge, formatRedditContention } from '@/lib/reddit-signals/format';
 import { isReplyWorthSuggested } from '@/lib/reddit-signals/reply-worth-gate';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
@@ -72,15 +77,6 @@ const fieldClass =
   'min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 const labelClass = 'text-xs font-medium text-muted-foreground';
-
-function MetricChip({ label, value }: { label: string; value: string }) {
-  return (
-    <span className={chipClass} title={label}>
-      <span className="sr-only">{label}: </span>
-      {value}
-    </span>
-  );
-}
 
 function StatusBadge({ status }: { status: RedditSignalAdminRow['status'] }) {
   return (
@@ -279,12 +275,15 @@ function RedditSignalRow({
   topicSnapshot,
   onUpdated,
   spikeHighlight,
+  devPreview,
 }: {
   row: RedditSignalAdminRow;
   topicSnapshot?: ResearchTopicSnapshot | null;
   onUpdated: () => void;
   spikeHighlight: boolean;
+  devPreview?: string;
 }) {
+  const topicId = topicSnapshot?.topicId ?? row.researchTopicId;
   return (
     <article className="rounded-xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -336,28 +335,58 @@ function RedditSignalRow({
       </div>
 
       <div className="mt-3 flex flex-wrap gap-1.5">
-        <MetricChip label="Poeng" value={row.score.toLocaleString('nb-NO')} />
-        <MetricChip label="Upvote-andel" value={formatRatio(row.upvoteRatio)} />
-        <MetricChip label="Kommentarer" value={row.numComments.toLocaleString('nb-NO')} />
-        <MetricChip
+        <ResearchMetricChip
+          label="Poeng"
+          value={row.score.toLocaleString('nb-NO')}
+          description={RESEARCH_SIGNAL_METRIC_DESCRIPTIONS.score}
+        />
+        <ResearchMetricChip
+          label="Andel opp"
+          value={formatRatio(row.upvoteRatio)}
+          description={RESEARCH_SIGNAL_METRIC_DESCRIPTIONS.upvoteRatio}
+        />
+        <ResearchMetricChip
+          label="Kommentarer"
+          value={row.numComments.toLocaleString('nb-NO')}
+          description={RESEARCH_SIGNAL_METRIC_DESCRIPTIONS.comments}
+        />
+        <ResearchMetricChip
           label="Kryssposter"
           value={(row.numCrossposts ?? 0).toLocaleString('nb-NO')}
+          description={RESEARCH_SIGNAL_METRIC_DESCRIPTIONS.crossposts}
         />
-        <MetricChip
+        <ResearchMetricChip
           label="Kommentarer per poeng"
           value={formatRedditContention(row.contention)}
+          description={RESEARCH_SIGNAL_METRIC_DESCRIPTIONS.contention}
         />
-        <MetricChip
+        <ResearchMetricChip
           label="Engasjement"
           value={row.engagement.toLocaleString('nb-NO')}
+          description={RESEARCH_SIGNAL_METRIC_DESCRIPTIONS.engagement}
         />
-        <MetricChip
+        <ResearchMetricChip
           label="Vekst 24 t"
           value={
             row.growth24h === null
               ? '—'
               : `${row.growth24h >= 0 ? '+' : ''}${row.growth24h.toLocaleString('nb-NO')}`
           }
+          description={RESEARCH_SIGNAL_METRIC_DESCRIPTIONS.growth24h}
+        />
+        <ResearchMetricChip
+          label="Seriøsitet"
+          value={`${row.seriousnessScore}`}
+          description={RESEARCH_SIGNAL_METRIC_DESCRIPTIONS.seriousness}
+        />
+      </div>
+
+      <div className="mt-3">
+        <ResearchSignalRelatedNav
+          signalId={row.id}
+          clusterId={row.clusterId}
+          researchTopicId={topicId}
+          devPreview={devPreview}
         />
       </div>
 
@@ -454,6 +483,7 @@ export default function RedditSignalsClient({
       spikeFocus: initialFilters.spikeFocus,
       sort,
       cluster: clusterFilter,
+      signalId: initialFilters.signalId,
     }),
     [
       subreddit,
@@ -466,6 +496,7 @@ export default function RedditSignalsClient({
       hideRemoved,
       onlySak,
       initialFilters.spikeFocus,
+      initialFilters.signalId,
       sort,
       clusterFilter,
     ],
@@ -505,6 +536,7 @@ export default function RedditSignalsClient({
       subreddit: '',
       topic: '',
       cluster: '',
+      signalId: '',
       minScore: null,
       minComments: null,
       minRelevance: null,
@@ -758,6 +790,7 @@ export default function RedditSignalsClient({
               topicSnapshot={researchTopicsBySignalId[row.id]}
               onUpdated={refreshList}
               spikeHighlight={rowIsListedInSpikeBadge(row, spikeBadge)}
+              devPreview={devPreview}
             />
           ))}
         </div>
