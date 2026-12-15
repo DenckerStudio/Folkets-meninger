@@ -31,6 +31,7 @@ function KildeAnchor({
     return (
       <a href={link.href} target="_blank" rel="noopener noreferrer" className={merged}>
         {label}
+        <span className="sr-only"> (åpnes i ny fane)</span>
         <ExternalLink className="size-3.5 shrink-0" aria-hidden />
       </a>
     );
