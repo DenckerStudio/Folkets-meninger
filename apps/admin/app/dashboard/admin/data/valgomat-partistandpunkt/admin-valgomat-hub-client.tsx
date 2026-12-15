@@ -9,17 +9,7 @@ import { cn } from '@/lib/utils';
 import type { ValgomatPartyPositionAdminListResponse } from '@/lib/valgomat/party-positions/admin-service';
 import type { ValgomatPartyPositionStatusFilter } from '@/lib/valgomat/party-positions/admin-schema';
 import type { ValgomatPastandAdminListResponse } from '@/lib/valgomat/party-positions/pastander-admin-service';
-
-export type ValgomatAdminView = 'partistandpunkt' | 'pastander';
-
-const TABS: Array<{ id: ValgomatAdminView; label: string }> = [
-  { id: 'partistandpunkt', label: 'Partistandpunkt' },
-  { id: 'pastander', label: 'Påstander' },
-];
-
-export function parseValgomatAdminView(value: string | null | undefined): ValgomatAdminView {
-  return value === 'pastander' ? 'pastander' : 'partistandpunkt';
-}
+import { TABS, type ValgomatAdminView } from './valgomat-admin-view';
 
 export default function AdminValgomatHubClient({
   view,

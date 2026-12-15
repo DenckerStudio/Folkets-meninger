@@ -1,6 +1,5 @@
-import AdminValgomatHubClient, {
-  parseValgomatAdminView,
-} from './admin-valgomat-hub-client';
+import AdminValgomatHubClient from './admin-valgomat-hub-client';
+import { parseValgomatAdminView } from './valgomat-admin-view';
 import { requireAdminPage } from '@/lib/admin/gate';
 import { parseValgomatPartyPositionListQuery } from '@/lib/valgomat/party-positions/admin-schema';
 import { listValgomatPartyPositionsForAdmin } from '@/lib/valgomat/party-positions/admin-service';
