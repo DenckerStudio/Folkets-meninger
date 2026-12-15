@@ -5,6 +5,7 @@ import { parseBlogArgumentMapInput } from '@/lib/blog/argument-map';
 import { sanitizeBlogDraftBodyMarkdown } from '@/lib/blog/blog-draft-body';
 import { mapPayloadSourcesToPublic } from '@/lib/blog/public-post-sources';
 import { BLOG_AUTHOR_LABEL } from '@/lib/blog/types';
+import { stripModelNamesFromPublicDisplayText } from '@/lib/ai/public-display-text';
 import { decodePayloadRelatedEntityIds } from '@/lib/cms/payload-related-ids';
 
 function resolveRelation<T extends { id?: string }>(value: T | string | null | undefined): T | null {
@@ -67,13 +68,14 @@ export function mapPayloadPostToPublic(post: PayloadPost): BlogPostPublic {
 
   const publicSources = mapPayloadSourcesToPublic(post.sources);
   const rawBody = post.bodyMarkdown ?? '';
-  const body_md =
-    publicSources.length > 0 ? sanitizeBlogDraftBodyMarkdown(rawBody) : rawBody;
+  const body_md = stripModelNamesFromPublicDisplayText(
+    publicSources.length > 0 ? sanitizeBlogDraftBodyMarkdown(rawBody) : rawBody,
+  );
 
   return {
     slug: post.slug,
-    title: post.title,
-    excerpt: post.excerpt,
+    title: stripModelNamesFromPublicDisplayText(post.title),
+    excerpt: stripModelNamesFromPublicDisplayText(post.excerpt),
     body_md,
     tags,
     related_sak_ids: decodePayloadRelatedEntityIds(post.relatedSakIds),
@@ -91,12 +93,12 @@ export function mapPayloadPostToPublic(post: PayloadPost): BlogPostPublic {
       slug: author.slug,
       kind: author.kind ?? 'organization',
       role: author.role ?? null,
-      bio: author.bio ?? null,
+      bio: stripModelNamesFromPublicDisplayText(author.bio ?? null) || null,
     })),
     ai_assisted: Boolean(post.ai?.assisted),
-    ai_model_family: post.ai?.modelFamily ?? null,
-    seo_title: post.seo?.metaTitle ?? null,
-    seo_description: post.seo?.metaDescription ?? null,
+    seo_title: stripModelNamesFromPublicDisplayText(post.seo?.metaTitle ?? null) || null,
+    seo_description:
+      stripModelNamesFromPublicDisplayText(post.seo?.metaDescription ?? null) || null,
     author_label: authors[0]?.name ?? BLOG_AUTHOR_LABEL,
     sources: publicSources,
     argument_map: mapPayloadArgumentMap(post.argumentMap),

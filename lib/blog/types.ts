@@ -35,7 +35,6 @@ export type BlogPostPublic = {
   reading_time_minutes: number;
   authors: BlogAuthorSummary[];
   ai_assisted: boolean;
-  ai_model_family: string | null;
   seo_title: string | null;
   seo_description: string | null;
   author_label: string;
