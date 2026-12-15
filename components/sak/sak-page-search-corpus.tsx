@@ -1,6 +1,5 @@
-import { getIssueOpinionSummary, listCitizenOpinionsByIssue } from '@/lib/opinions/service';
-import { buildSakArgumentsBundle } from '@/lib/sak/arguments/build-arguments';
-import { loadSakMerknadChunks } from '@/lib/sak/arguments/load-merknad-chunks';
+import { listCitizenOpinionsByIssue } from '@/lib/opinions/service';
+import { loadSakArgumentsBundle } from '@/lib/sak/arguments/load-sak-arguments';
 import { SakPageSearchHost } from '@/components/sak/sak-page-search-host';
 import type { SakPageSearchCorpus } from '@/components/sak/sak-page-search';
 import type { SakDocumentRef } from '@/lib/stortinget-documents';
@@ -18,23 +17,10 @@ export async function SakPageSearchCorpus({
   documents: readonly Pick<SakDocumentRef, 'id' | 'title'>[];
   innstillingstekst: string | null | undefined;
 }) {
-  const [merknadChunks, opinionSummary, opinions] = await Promise.all([
-    loadSakMerknadChunks(sakId),
-    getIssueOpinionSummary(sakId, 0).catch(() => ({
-      total: 0,
-      counts: { for: 0, blank: 0, imot: 0 },
-      latest: [],
-    })),
+  const [sakArguments, opinions] = await Promise.all([
+    loadSakArgumentsBundle(sakId),
     listCitizenOpinionsByIssue(sakId, 80).catch(() => []),
   ]);
-
-  const bundle = buildSakArgumentsBundle({
-    sakId,
-    innstillingstekst,
-    merknadChunks,
-    opinions,
-    totalOpinions: opinionSummary.total,
-  });
 
   const corpus: SakPageSearchCorpus = {
     title,
@@ -46,7 +32,7 @@ export async function SakPageSearchCorpus({
       body: opinion.body,
     })),
     innstillingSnippet: innstillingstekst?.trim() ? innstillingstekst.trim() : null,
-    argumentSnippets: [...bundle.for, ...bundle.mot].map((item) => ({
+    argumentSnippets: [...sakArguments.for, ...sakArguments.mot].map((item) => ({
       id: item.id,
       text: item.text,
       side: item.side,

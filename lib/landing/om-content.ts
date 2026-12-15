@@ -1,4 +1,4 @@
-import { STANCE_AGGREGATE_DISCLOSURE } from '@/lib/copy/stance-privacy';
+import { STANCE_PRIVACY_BASE } from '@/lib/copy/stance-privacy';
 import { pollBallotAltTextPhrase, pollBallotRunningTextPhrase } from '@/lib/polls/ballot-buttons';
 import { STEMME_PLUS_BENEFITS, STEMME_PLUS_NON_INFLUENCE_NOTE } from '@/lib/stemme-plus/constants';
 import { formatStemmePlusMonthlyPrice } from '@/lib/stemme-plus/public-page';
@@ -36,7 +36,7 @@ export const OM_PROCESS_STEPS = [
   },
   {
     title: 'Stem og skriv',
-    body: `Logg inn for å markere holdning på saker, delta i avstemninger og publisere meninger. ${STANCE_AGGREGATE_DISCLOSURE}`,
+    body: `Logg inn for å markere holdning på saker, delta i avstemninger og publisere meninger. ${STANCE_PRIVACY_BASE}`,
   },
   {
     title: 'Høringer',
