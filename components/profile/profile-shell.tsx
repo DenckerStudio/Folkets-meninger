@@ -323,7 +323,13 @@ function ProfileShellAuthenticated({
             onSignOut={onSignOut}
           />
           <ProfileFylkePicker fylkeCode={fylkeCode} onSaved={onFylkeSaved} />
-          <ProfileOverview showAdminLink={isAdminUser} />
+          <ProfileOverview
+            showAdminLink={isAdminUser}
+            engagedStanceCount={
+              stanceHistory.filter((item) => item.stance !== 'ikke_interessert').length
+            }
+            loading={historyLoading}
+          />
         </>
       ) : (
         <div className="min-w-0 space-y-6">
@@ -336,30 +342,30 @@ function ProfileShellAuthenticated({
             />
           </div>
 
-          {activeTab === 'historikk' && (
-            <ProfileStanceHistory items={stanceHistory} loading={historyLoading} />
+          {activeTab === 'mine-holdninger' && (
+            <>
+              <ProfileFylkePicker fylkeCode={fylkeCode} onSaved={onFylkeSaved} />
+              <ProfileStanceHistory items={stanceHistory} loading={historyLoading} />
+            </>
           )}
-          {activeTab === 'valgomat' && (
+          {activeTab === 'partiene' && (
             <ProfileValgomat
               stanceCount={stanceHistory.filter((item) => item.stance !== 'ikke_interessert').length}
             />
           )}
-          {activeTab === 'innstillinger' && (
-            <>
-              <ProfileFylkePicker fylkeCode={fylkeCode} onSaved={onFylkeSaved} />
-              <ProfileInterests
-                interestCategories={interestCategories}
-                onCategoriesChange={onCategoriesChange}
-                interestLabels={interestLabels}
-                onLabelsChange={onLabelsChange}
-                saving={categoriesSaving}
-                labelsSaving={labelsSaving}
-                onSave={onCategoriesSave}
-                onLabelsSave={onLabelsSave}
-              />
-            </>
+          {activeTab === 'hjertesaker' && (
+            <ProfileInterests
+              interestCategories={interestCategories}
+              onCategoriesChange={onCategoriesChange}
+              interestLabels={interestLabels}
+              onLabelsChange={onLabelsChange}
+              saving={categoriesSaving}
+              labelsSaving={labelsSaving}
+              onSave={onCategoriesSave}
+              onLabelsSave={onLabelsSave}
+            />
           )}
-          {activeTab === 'preferanser' && (
+          {activeTab === 'innstillinger' && (
             <div className="space-y-6">
               <ProfileAppPreferences />
               <ProfileNotifications
@@ -371,15 +377,14 @@ function ProfileShellAuthenticated({
                 onSave={onNotifSave}
                 isStemmePlus={isStemmePlus}
               />
+              <ProfileStemmePlus
+                checkoutConfigured={stemmePlusCheckoutConfigured}
+                isAdmin={viewerIsAdmin}
+                showByok
+              />
+              <ProfilePrivacy userId={user.id} />
             </div>
           )}
-          {activeTab === 'stemme-plus' && (
-            <ProfileStemmePlus
-              checkoutConfigured={stemmePlusCheckoutConfigured}
-              isAdmin={viewerIsAdmin}
-            />
-          )}
-          {activeTab === 'min-data' && <ProfilePrivacy userId={user.id} />}
         </div>
       )}
     </DashboardPage>

@@ -23,7 +23,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Dialog } from "@/components/ui/dialog";
-import { MIN_SIDE_NAV_ITEMS, isMinSidePath, resolveMinSideSectionId } from "@/lib/min-side/sections";
+import { isMinSidePath, resolveMinSideSectionId } from "@/lib/min-side/sections";
 import { buildProfileMenuEntries, type ProfileMenuEntry } from "@/lib/profile/profile-menu-entries";
 import { useIsAdmin } from "@/hooks/use-is-admin";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -187,9 +187,9 @@ export function ProfileMenuDropdown({
       return;
     }
 
-    const section = MIN_SIDE_NAV_ITEMS.find((item) => item.id === id);
-    if (section) {
-      router.push(section.href);
+    const entry = items.find((item) => item.id === id);
+    if (entry?.href) {
+      router.push(entry.href);
     }
   };
 

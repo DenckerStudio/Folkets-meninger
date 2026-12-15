@@ -1,15 +1,23 @@
 import type { LucideIcon } from 'lucide-react';
-import {
-  Bell,
-  FileText,
-  HeartHandshake,
-  KeyRound,
-  LayoutDashboard,
-  Shield,
-} from 'lucide-react';
+import { FileText, Heart, LayoutDashboard, PieChart } from 'lucide-react';
 import { routes } from '@/lib/routes';
+import {
+  MIN_SIDE_SETTINGS_DEL_PARAM,
+  minSideSettingsHref,
+  type MinSideSettingsSectionId,
+} from '@/lib/min-side/settings';
+import { isValgomatProfileTabEnabled } from '@/lib/min-side/valgomat-profile-tab';
 
-export type MinSideSectionId =
+export type MinSideMainTabId =
+  | 'paavirkning'
+  | 'mine-holdninger'
+  | 'hjertesaker'
+  | 'partiene';
+
+export type MinSideSectionId = MinSideMainTabId | 'innstillinger';
+
+/** Accepted by `minSideSectionHref` for backwards-compatible links. */
+export type MinSideLegacySectionId =
   | 'oversikt'
   | 'stemmer-og-meninger'
   | 'varsler'
@@ -17,8 +25,10 @@ export type MinSideSectionId =
   | 'nokler'
   | 'personvern';
 
+export type MinSideNavTarget = MinSideSectionId | MinSideLegacySectionId;
+
 export type MinSideNavItem = {
-  id: MinSideSectionId;
+  id: MinSideMainTabId;
   label: string;
   description: string;
   href: string;
@@ -27,96 +37,140 @@ export type MinSideNavItem = {
 
 const minSideBase = routes.minSide;
 
-export const MIN_SIDE_NAV_ITEMS: MinSideNavItem[] = [
+type MinSideMainTabDef = {
+  id: MinSideMainTabId;
+  label: string;
+  description: string;
+  path: string;
+  icon: LucideIcon;
+};
+
+const MIN_SIDE_MAIN_TAB_DEFS: MinSideMainTabDef[] = [
   {
-    id: 'oversikt',
-    label: 'Oversikt',
-    description: 'Nøkkeltall og snarveier',
-    href: minSideBase,
+    id: 'paavirkning',
+    label: 'Min påvirkning',
+    description: 'Det du har bidratt med så langt',
+    path: '',
     icon: LayoutDashboard,
   },
   {
-    id: 'stemmer-og-meninger',
-    label: 'Mine stemmer og meninger',
-    description: 'Holdninger, valgomat og hjertesaker',
-    href: `${minSideBase}/stemmer-og-meninger`,
+    id: 'mine-holdninger',
+    label: 'Mine holdninger',
+    description: 'Holdninger og avstemninger',
+    path: '/mine-holdninger',
     icon: FileText,
   },
   {
-    id: 'varsler',
-    label: 'Varsler',
-    description: 'E-post og app-innstillinger',
-    href: `${minSideBase}/varsler`,
-    icon: Bell,
+    id: 'hjertesaker',
+    label: 'Hjertesaker',
+    description: 'Temaer du følger ekstra',
+    path: '/hjertesaker',
+    icon: Heart,
   },
   {
-    id: 'stemme-plus',
-    label: 'Stemme+',
-    description: 'Abonnement og fordeler',
-    href: `${minSideBase}/stemme-plus`,
-    icon: HeartHandshake,
-  },
-  {
-    id: 'nokler',
-    label: 'Språkmodellnøkkel',
-    description: 'Din egen modell for chat',
-    href: `${minSideBase}/nokler`,
-    icon: KeyRound,
-  },
-  {
-    id: 'personvern',
-    label: 'Personvern og konto',
-    description: 'Data, samtykke og konto',
-    href: `${minSideBase}/personvern`,
-    icon: Shield,
+    id: 'partiene',
+    label: 'Partiene nærmest deg',
+    description: 'Partimatch fra holdningene dine',
+    path: '/partiene',
+    icon: PieChart,
   },
 ];
 
-export function minSideSectionHref(id: MinSideSectionId): string {
-  const item = MIN_SIDE_NAV_ITEMS.find((entry) => entry.id === id);
-  return item?.href ?? minSideBase;
+function mainTabHref(id: MinSideMainTabId): string {
+  const def = MIN_SIDE_MAIN_TAB_DEFS.find((entry) => entry.id === id);
+  if (!def) return minSideBase;
+  return def.path ? `${minSideBase}${def.path}` : minSideBase;
+}
+
+export function buildMinSideMainNavItems(): MinSideNavItem[] {
+  return MIN_SIDE_MAIN_TAB_DEFS.filter(
+    (entry) => entry.id !== 'partiene' || isValgomatProfileTabEnabled(),
+  ).map((entry) => ({
+    id: entry.id,
+    label: entry.label,
+    description: entry.description,
+    icon: entry.icon,
+    href: entry.path ? `${minSideBase}${entry.path}` : minSideBase,
+  }));
+}
+
+/** @deprecated Use `buildMinSideMainNavItems` — kept for tests that import the constant name. */
+export const MIN_SIDE_NAV_ITEMS: MinSideNavItem[] = buildMinSideMainNavItems();
+
+export function minSideInnstillingerHref(): string {
+  return `${minSideBase}/innstillinger`;
+}
+
+export function minSideSectionHref(id: MinSideNavTarget): string {
+  switch (id) {
+    case 'paavirkning':
+    case 'oversikt':
+      return minSideBase;
+    case 'mine-holdninger':
+    case 'stemmer-og-meninger':
+      return mainTabHref('mine-holdninger');
+    case 'hjertesaker':
+      return mainTabHref('hjertesaker');
+    case 'partiene':
+      return mainTabHref('partiene');
+    case 'innstillinger':
+      return minSideInnstillingerHref();
+    case 'varsler':
+      return minSideSettingsHref('varsler');
+    case 'stemme-plus':
+    case 'nokler':
+      return minSideSettingsHref('stemme-plus');
+    case 'personvern':
+      return minSideSettingsHref('personvern');
+    default: {
+      const _exhaustive: never = id;
+      return _exhaustive;
+    }
+  }
 }
 
 export function resolveMinSideSectionId(pathname: string): MinSideSectionId {
-  const normalized = pathname.replace(/\/$/, '') || routes.minSide;
-  if (normalized === routes.minSide) return 'oversikt';
-  for (const item of MIN_SIDE_NAV_ITEMS) {
-    if (item.id !== 'oversikt' && normalized.startsWith(item.href)) {
-      return item.id;
-    }
-  }
-  return 'oversikt';
+  const normalized = pathname.replace(/\/$/, '') || minSideBase;
+  if (normalized === minSideBase) return 'paavirkning';
+  if (normalized.startsWith(`${minSideBase}/innstillinger`)) return 'innstillinger';
+  if (normalized.startsWith(mainTabHref('mine-holdninger'))) return 'mine-holdninger';
+  if (normalized.startsWith(mainTabHref('hjertesaker'))) return 'hjertesaker';
+  if (normalized.startsWith(mainTabHref('partiene'))) return 'partiene';
+  if (normalized === `${minSideBase}/varsler`) return 'innstillinger';
+  if (normalized === `${minSideBase}/stemme-plus`) return 'innstillinger';
+  if (normalized === `${minSideBase}/nokler`) return 'innstillinger';
+  if (normalized === `${minSideBase}/personvern`) return 'innstillinger';
+  if (normalized === `${minSideBase}/stemmer-og-meninger`) return 'mine-holdninger';
+  return 'paavirkning';
 }
 
-/** Legacy `?tab=` on `/dashboard/min-side` → section path. */
-const LEGACY_TAB_TO_SECTION: Record<string, MinSideSectionId> = {
-  historikk: 'stemmer-og-meninger',
-  valgomat: 'stemmer-og-meninger',
-  innstillinger: 'stemmer-og-meninger',
-  preferanser: 'varsler',
-  varsler: 'varsler',
-  'stemme-plus': 'stemme-plus',
-  'min-data': 'personvern',
+/** Legacy `?tab=` on `/dashboard/min-side` → canonical path. */
+const LEGACY_TAB_TO_PATH: Record<string, string> = {
+  historikk: mainTabHref('mine-holdninger'),
+  valgomat: mainTabHref('partiene'),
+  innstillinger: mainTabHref('hjertesaker'),
+  preferanser: minSideSettingsHref('preferanser'),
+  varsler: minSideSettingsHref('varsler'),
+  'stemme-plus': minSideSettingsHref('stemme-plus'),
+  nokler: minSideSettingsHref('stemme-plus'),
+  'min-data': minSideSettingsHref('personvern'),
+  personvern: minSideSettingsHref('personvern'),
+  'stemmer-og-meninger': mainTabHref('mine-holdninger'),
 };
 
 export function legacyTabRedirectPath(tab: string | null): string | null {
   if (!tab) return null;
-  const section = LEGACY_TAB_TO_SECTION[tab];
-  if (!section) return null;
-  return minSideSectionHref(section);
+  return LEGACY_TAB_TO_PATH[tab] ?? null;
 }
 
-const LEGACY_PASSTHROUGH_PARAMS = ['tour', 'checkout'] as const;
+const LEGACY_PASSTHROUGH_PARAMS = ['tour', 'checkout', MIN_SIDE_SETTINGS_DEL_PARAM] as const;
 
-/** Server-side redirect for `/dashboard/min-side?tab=…` (avoids oversikt flash). */
-export function legacyMinSideRedirectFromSearchParams(
+function appendPassthroughParams(
+  targetPath: string,
   params: Record<string, string | string[] | undefined>,
-): string | null {
-  const tab = typeof params.tab === 'string' ? params.tab : null;
-  const targetPath = legacyTabRedirectPath(tab);
-  if (!targetPath) return null;
-
-  const search = new URLSearchParams();
+): string {
+  const [path, existingQs] = targetPath.split('?');
+  const search = new URLSearchParams(existingQs ?? '');
   for (const key of LEGACY_PASSTHROUGH_PARAMS) {
     const raw = params[key];
     if (typeof raw === 'string' && raw.length > 0) {
@@ -124,9 +178,38 @@ export function legacyMinSideRedirectFromSearchParams(
     }
   }
   const qs = search.toString();
-  return qs ? `${targetPath}?${qs}` : targetPath;
+  return qs ? `${path}?${qs}` : path;
+}
+
+/** Server-side redirect for `/dashboard/min-side?tab=…` (avoids overview flash). */
+export function legacyMinSideRedirectFromSearchParams(
+  params: Record<string, string | string[] | undefined>,
+): string | null {
+  const tab = typeof params.tab === 'string' ? params.tab : null;
+  const targetPath = legacyTabRedirectPath(tab);
+  if (!targetPath) return null;
+  return appendPassthroughParams(targetPath, params);
 }
 
 export function isMinSidePath(pathname: string): boolean {
   return pathname === routes.minSide || pathname.startsWith(`${routes.minSide}/`);
+}
+
+export function legacyProfileTabToSettingsSection(
+  tab: string,
+): MinSideSettingsSectionId | null {
+  switch (tab) {
+    case 'preferanser':
+      return 'preferanser';
+    case 'varsler':
+      return 'varsler';
+    case 'stemme-plus':
+    case 'nokler':
+      return 'stemme-plus';
+    case 'min-data':
+    case 'personvern':
+      return 'personvern';
+    default:
+      return null;
+  }
 }

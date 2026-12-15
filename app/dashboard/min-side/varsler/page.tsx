@@ -1,5 +1,6 @@
-import { MinSideVarslerPage } from '@/components/min-side/min-side-section-pages';
+import { redirect } from 'next/navigation';
 
-export default function MinSideVarslerRoutePage() {
-  return <MinSideVarslerPage />;
+/** Legacy-lenke, beholdt som redirect. */
+export default function MinSideVarslerRedirect() {
+  redirect('/dashboard/min-side/innstillinger?del=varsler');
 }
