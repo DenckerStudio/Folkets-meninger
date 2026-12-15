@@ -88,6 +88,7 @@ export const routes = {
   adminEmbeddings: `${DASHBOARD_PREFIX}/admin/data/embeddings`,
   adminValgomatPartistandpunkt: `${DASHBOARD_PREFIX}/admin/data/valgomat-partistandpunkt`,
   adminSak: `${DASHBOARD_PREFIX}/admin/innhold/sak-avstemninger`,
+  adminPollThresholdCandidates: `${DASHBOARD_PREFIX}/admin/innhold/terskel-kandidater`,
   adminSakPoll: (id: string) =>
     `${DASHBOARD_PREFIX}/admin/innhold/sak-avstemninger/${encodeURIComponent(id)}`,
   innsikt: `${DASHBOARD_PREFIX}/innsikt`,

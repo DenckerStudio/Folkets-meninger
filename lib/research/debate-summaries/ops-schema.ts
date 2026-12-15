@@ -14,6 +14,8 @@ const debateArgumentSchema = z.object({
 const debateStandpointSchema = z.object({
   label: z.string().trim().min(1).max(500),
   approx_comment_count: z.string().trim().min(1).max(40),
+  /** Valgfri andel (0–100) for uenighetskriteriet ved avstemningsterskel. */
+  share_pct: z.number().min(0).max(100).optional(),
   arguments_for: z.array(debateArgumentSchema).max(24).optional().default([]),
   arguments_against: z.array(debateArgumentSchema).max(24).optional().default([]),
 });
@@ -39,6 +41,8 @@ export const upsertDebateSummaryBodySchema = z
       .trim()
       .regex(ISO_DATE_RE, 'period_end må være YYYY-MM-DD'),
     standpoints: z.array(debateStandpointSchema).min(1).max(12),
+    /** Antall kommentarer analysert for andeler (uenighetskriteriet). */
+    analyzed_comment_count: z.number().int().min(0).optional(),
     model: z.string().trim().min(1).max(200).optional().nullable(),
     run_id: z.string().trim().min(1).max(200).optional().nullable(),
   })
@@ -137,6 +141,9 @@ export function toDebateSummaryRpcPayload(input: UpsertDebateSummaryBody): Recor
     period_start: input.period_start,
     period_end: input.period_end,
     standpoints: input.standpoints,
+    ...(input.analyzed_comment_count != null
+      ? { analyzed_comment_count: input.analyzed_comment_count }
+      : {}),
     ...(input.model != null ? { model: input.model } : {}),
     ...(input.run_id != null ? { run_id: input.run_id } : {}),
   };

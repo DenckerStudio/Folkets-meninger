@@ -79,4 +79,22 @@ const bothSources = parseUpsertDebateSummaryBody({
 });
 assert.equal(bothSources.ok, false);
 
+const withMetrics = parseUpsertDebateSummaryBody({
+  ...validPayload(),
+  analyzed_comment_count: 42,
+  standpoints: [
+    {
+      ...validPayload().standpoints[0],
+      share_pct: 55.5,
+    },
+  ],
+});
+assert.equal(withMetrics.ok, true);
+if (withMetrics.ok) {
+  const payload = toDebateSummaryRpcPayload(withMetrics.input);
+  assert.equal(payload.analyzed_comment_count, 42);
+  const stands = payload.standpoints as Array<{ share_pct?: number }>;
+  assert.equal(stands[0]?.share_pct, 55.5);
+}
+
 console.log('lib/research/debate-summaries/ops-schema.test.ts ok');
