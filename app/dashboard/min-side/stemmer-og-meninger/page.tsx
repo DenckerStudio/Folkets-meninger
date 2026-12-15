@@ -1,5 +1,6 @@
-import { MinSideStemmerPage } from '@/components/min-side/min-side-section-pages';
+import { redirect } from 'next/navigation';
+import { minSideSectionHref } from '@/lib/min-side/sections';
 
-export default function MinSideStemmerOgMeningerPage() {
-  return <MinSideStemmerPage />;
+export default function MinSideStemmerOgMeningerRedirect() {
+  redirect(minSideSectionHref('stemmer-og-meninger'));
 }

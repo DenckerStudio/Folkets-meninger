@@ -1,5 +1,6 @@
-import { MinSideVarslerPage } from '@/components/min-side/min-side-section-pages';
+import { redirect } from 'next/navigation';
+import { minSideSectionHref } from '@/lib/min-side/sections';
 
-export default function MinSideVarslerRoutePage() {
-  return <MinSideVarslerPage />;
+export default function MinSideVarslerRedirect() {
+  redirect(minSideSectionHref('varsler'));
 }

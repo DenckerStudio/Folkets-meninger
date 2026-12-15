@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import type { User } from '@supabase/supabase-js';
 import type { MinSideOverviewSnapshot, OverviewStat } from '@/lib/min-side/overview';
-import { MIN_SIDE_NAV_ITEMS, minSideSectionHref } from '@/lib/min-side/sections';
+import { minSideSectionHref } from '@/lib/min-side/sections';
 import { ADMIN_URL, routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 import { MinSideOverviewIdentity } from '@/components/min-side/min-side-overview-identity';
+import { EmptyState } from '@/components/dashboard/empty-state';
 import type { EarnedBadge } from '@/lib/knowledge/types';
 import type { UserPointsProgress } from '@/lib/user-points-levels';
 
@@ -25,16 +26,6 @@ function formatNumber(stat: OverviewStat<number>): { value: string; hint?: strin
     return { value: '–', hint: UNAVAILABLE_LABEL };
   }
   return { value: String(stat.value) };
-}
-
-function formatBoolean(stat: OverviewStat<boolean>): { value: string; hint?: string } {
-  if (stat.status === 'unavailable') {
-    return { value: '–', hint: UNAVAILABLE_LABEL };
-  }
-  return {
-    value: stat.value ? 'Aktiv' : 'Ikke aktiv',
-    hint: stat.value ? 'Medlemskap på plass' : 'Se fordeler og abonnement',
-  };
 }
 
 function StatCard({
@@ -64,8 +55,19 @@ export function MinSideOverviewPanel({
   isStemmePlus,
   showAdminLink = false,
 }: MinSideOverviewPanelProps) {
+  const engagedCount =
+    snapshot?.stanceCount.status === 'ok' ? snapshot.stanceCount.value : null;
+
   return (
     <div className="space-y-6">
+      <div className="space-y-1">
+        <h2 className="text-xl font-bold text-foreground">Min påvirkning</h2>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          Et første bilde av det du har bidratt med. Mer detaljert påvirkning kommer i en senere
+          oppdatering.
+        </p>
+      </div>
+
       <MinSideOverviewIdentity
         user={user}
         points={points}
@@ -78,49 +80,37 @@ export function MinSideOverviewPanel({
         <p className="rounded-xl border border-border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
           Nøkkeltall er midlertidig utilgjengelig.
         </p>
+      ) : engagedCount === 0 &&
+        snapshot.pollVoteCount.status === 'ok' &&
+        snapshot.pollVoteCount.value === 0 ? (
+        <EmptyState
+          title="Ingen påvirkning registrert ennå"
+          description="Når du markerer holdning på saker eller stemmer i avstemninger, vises tallene dine her."
+          action={
+            <Link
+              href={minSideSectionHref('mine-holdninger')}
+              className="inline-flex min-h-11 items-center rounded-xl bg-brand px-6 py-3 text-sm font-medium text-brand-foreground hover:bg-brand/90"
+            >
+              Utforsk saker
+            </Link>
+          }
+        />
       ) : (
-        <StatGrid snapshot={snapshot} />
+        <ImpactStatGrid snapshot={snapshot} />
       )}
-
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-foreground">Snarveier</h2>
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {MIN_SIDE_NAV_ITEMS.filter((item) => item.id !== 'oversikt').map((item) => {
-            const Icon = item.icon;
-            return (
-              <li key={item.id}>
-                <Link
-                  href={item.href}
-                  className={cn(
-                    'flex min-h-11 items-start gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm transition-colors',
-                    'hover:border-brand/30 hover:bg-brand/[0.03]',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2',
-                  )}
-                >
-                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
-                    <Icon className="h-4 w-4" aria-hidden />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold text-foreground">{item.label}</span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">{item.description}</span>
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
 
       <section className="flex flex-wrap gap-3">
         <Link
-          href={minSideSectionHref('stemmer-og-meninger')}
+          href={minSideSectionHref('mine-holdninger')}
           className="inline-flex min-h-11 items-center rounded-xl bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-brand/90"
         >
-          Se stemmer og meninger
+          Mine holdninger
         </Link>
         <Link
           href={routes.saker}
-          className="inline-flex min-h-11 items-center rounded-xl border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-muted"
+          className={cn(
+            'inline-flex min-h-11 items-center rounded-xl border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-muted',
+          )}
         >
           Saker
         </Link>
@@ -139,12 +129,10 @@ export function MinSideOverviewPanel({
   );
 }
 
-function StatGrid({ snapshot }: { snapshot: MinSideOverviewSnapshot }) {
+function ImpactStatGrid({ snapshot }: { snapshot: MinSideOverviewSnapshot }) {
   const stance = formatNumber(snapshot.stanceCount);
   const polls = formatNumber(snapshot.pollVoteCount);
   const opinions = formatNumber(snapshot.opinionCount);
-  const valgomatCount = formatNumber(snapshot.valgomatStanceCount);
-  const stemmePlus = formatBoolean(snapshot.stemmePlusActive);
 
   const stemmerSum =
     stance.value !== '–' && polls.value !== '–'
@@ -156,31 +144,17 @@ function StatGrid({ snapshot }: { snapshot: MinSideOverviewSnapshot }) {
           : '–';
 
   const stemmerHint =
-    stance.hint || polls.hint
-      ? UNAVAILABLE_LABEL
-      : 'Saker og avstemninger';
-
-  let valgomatHint = valgomatCount.hint;
-  if (!valgomatHint && snapshot.valgomatReady.status === 'ok') {
-    if (snapshot.valgomatReady.value) {
-      valgomatHint = 'Partimatch klar';
-    } else if (snapshot.valgomatStanceCount.status === 'ok' && snapshot.valgomatStanceCount.value > 0) {
-      const comparable =
-        snapshot.valgomatComparableIssues.status === 'ok'
-          ? snapshot.valgomatComparableIssues.value
-          : 0;
-      valgomatHint = `${comparable} saker med partidata`;
-    } else {
-      valgomatHint = 'Ingen holdninger ennå';
-    }
-  }
+    stance.hint || polls.hint ? UNAVAILABLE_LABEL : 'Saker og avstemninger';
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       <StatCard label="Stemmer og holdninger" value={stemmerSum} hint={stemmerHint} />
       <StatCard label="Meninger" value={opinions.value} hint={opinions.hint ?? 'Publiserte innlegg'} />
-      <StatCard label="Valgomat" value={valgomatCount.value} hint={valgomatHint} />
-      <StatCard label="Stemme+" value={stemmePlus.value} hint={stemmePlus.hint} />
+      <StatCard
+        label="Holdninger på saker"
+        value={stance.value}
+        hint={stance.hint ?? 'Unike saker du har tatt stilling til'}
+      />
     </div>
   );
 }

@@ -61,14 +61,14 @@ export function ProfilePrivacy({
           description="Permanent sletting i tråd med GDPR. Dette kan ikke angres."
         >
           <p className="text-sm text-muted-foreground">
-            Kontosletting gjør du på Min side under Personvern og konto.
+            Kontosletting gjør du under Innstillinger → Personvern og konto.
           </p>
           <p className="mt-3">
             <Link
               href={minSideSectionHref('personvern')}
               className="inline-flex min-h-11 items-center font-medium text-brand underline-offset-4 hover:underline"
             >
-              Gå til Personvern og konto
+              Gå til personvern og konto
             </Link>
           </p>
         </ProfileCard>
