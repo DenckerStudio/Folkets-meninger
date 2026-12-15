@@ -93,11 +93,22 @@ export const routes = {
   chat: `${DASHBOARD_PREFIX}/chat`,
 } as const;
 
-/**
- * Canonical admin hub URL — change here when admin moves (e.g. fm-admin.heyklever.app).
- * Inntil videre peker den på dashboard-admin i fm-web.
- */
-export const ADMIN_URL = routes.admin;
+/** Ekstern admin-hub (lenkes fra profilmenyen; fm-web beholder `/dashboard/admin`). */
+export const ADMIN_URL = 'https://fm-admin.heyklever.app';
+
+export function isExternalHref(href: string): boolean {
+  return /^https?:\/\//i.test(href);
+}
+
+/** Åpne ekstern URL uten Next.js prefetch (bruk i stedet for `router.push` på ADMIN_URL). */
+export function openExternalHref(href: string, options?: { newTab?: boolean }): void {
+  if (typeof window === 'undefined') return;
+  if (options?.newTab ?? true) {
+    window.open(href, '_blank', 'noopener,noreferrer');
+    return;
+  }
+  window.location.assign(href);
+}
 
 export function isDashboardPath(pathname: string): boolean {
   return pathname === DASHBOARD_PREFIX || pathname.startsWith(`${DASHBOARD_PREFIX}/`);

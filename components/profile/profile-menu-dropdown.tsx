@@ -28,7 +28,7 @@ import { buildProfileMenuEntries, type ProfileMenuEntry } from "@/lib/profile/pr
 import { useIsAdmin } from "@/hooks/use-is-admin";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { isAdminActive } from "@/lib/site-nav-links";
-import { ADMIN_URL } from "@/lib/routes";
+import { ADMIN_URL, openExternalHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { useSiteMobileChromeOptional } from "@/components/site/site-mobile-chrome-context";
 
@@ -183,7 +183,7 @@ export function ProfileMenuDropdown({
     closeChromePanels();
 
     if (id === "admin") {
-      router.push(ADMIN_URL);
+      openExternalHref(ADMIN_URL);
       return;
     }
 

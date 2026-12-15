@@ -117,8 +117,10 @@ test('sidebar does not include admin for admins or members', () => {
   );
 });
 
-test('admin profile target uses ADMIN_URL', () => {
+test('admin profile target uses external ADMIN_URL', () => {
   assert.equal(adminProfileNavItem.href, ADMIN_URL);
+  assert.notEqual(ADMIN_URL, routes.admin);
+  assert.match(ADMIN_URL, /^https:\/\//);
   assert.equal(adminProfileNavItem.isActive?.(routes.admin), true);
   assert.equal(adminProfileNavItem.isActive?.(`${routes.admin}/reels`), true);
   assert.equal(adminProfileNavItem.isActive?.(routes.minSide), false);
