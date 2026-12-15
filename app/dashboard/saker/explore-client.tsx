@@ -155,7 +155,7 @@ export default function ExploreClient({
       hybridAbortRef.current = controller;
       setHybridSearchPending(true);
 
-      const url = `/api/dashboard/saker/issue-search?q=${encodeURIComponent(queryForRequest)}`;
+      const url = `/api/dashboard/utforsk/issue-search?q=${encodeURIComponent(queryForRequest)}`;
       fetch(url, { credentials: 'same-origin', signal: controller.signal })
         .then((res) => (res.ok || res.status === 429 ? res.json() : null))
         .then((payload: { issueIds?: string[] | null } | null) => {

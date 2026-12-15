@@ -32,7 +32,7 @@ if (!denied.ok) {
   assert.ok(denied.retryAfterSeconds >= 1);
 }
 
-const policy = getRateLimitPolicy('/api/dashboard/saker/issue-search', 'GET');
+const policy = getRateLimitPolicy('/api/dashboard/utforsk/issue-search', 'GET');
 assert.ok(policy);
 assert.equal(policy!.limit, UTFORSK_ISSUE_SEARCH_IP_LIMIT);
 assert.equal(policy!.windowMs, UTFORSK_ISSUE_SEARCH_IP_WINDOW_MS);

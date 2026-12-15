@@ -127,7 +127,7 @@ export const config = {
     '/api/suggestions/:path*',
     '/api/chat',
     '/api/chat/:path*',
-    '/api/dashboard/saker/issue-search',
+    '/api/dashboard/utforsk/issue-search',
     '/api/byok',
     '/api/polls',
     '/del/:path*',

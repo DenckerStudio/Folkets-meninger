@@ -38,7 +38,7 @@ export function Header() {
     return headerPrimaryNavLinks(isLoggedIn);
   }, [inDashboard, isLoggedIn]);
 
-  const showPublicMobileNav = !inDashboard || !isLoggedIn;
+  const showPublicMobileNav = !inDashboard;
 
   const handleSignOut = async () => {
     const { getBrowserSupabase } = await import('@/lib/supabase');
@@ -113,7 +113,7 @@ export function Header() {
             </>
           )}
           {showPublicMobileNav ? <AppPublicMobileNav links={primaryLinks} /> : null}
-          {inDashboard && isLoggedIn ? (
+          {inDashboard ? (
             <DashboardNavMenuButton
               className={cn(
                 touchTargetIconButtonClass,

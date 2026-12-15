@@ -49,10 +49,13 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      { source: '/utforsk/reels', destination: '/dashboard/avstemninger', permanent: true },
+      { source: '/utforsk', destination: '/dashboard/saker', permanent: true },
+      { source: '/utforsk/:path*', destination: '/dashboard/saker/:path*', permanent: true },
+      { source: '/saker/reels', destination: '/dashboard/avstemninger', permanent: true },
       { source: '/saker', destination: '/dashboard/saker', permanent: true },
       { source: '/saker/:path*', destination: '/dashboard/saker/:path*', permanent: true },
-      { source: '/utforsk', destination: '/saker', permanent: true },
-      { source: '/utforsk/:path*', destination: '/saker/:path*', permanent: true },
+      { source: '/dashboard/utforsk/reels', destination: '/dashboard/avstemninger', permanent: true },
       { source: '/dashboard/utforsk', destination: '/dashboard/saker', permanent: true },
       { source: '/dashboard/utforsk/:path*', destination: '/dashboard/saker/:path*', permanent: true },
       { source: '/min-side', destination: '/dashboard/min-side', permanent: true },
