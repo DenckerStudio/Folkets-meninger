@@ -12,6 +12,7 @@ import { ensurePublicUser } from '@/lib/ensure-public-user';
 import { userHasPublicIdentityInDb } from '@/lib/identity/require-public-identity';
 import { shouldStartSignupOnboarding } from '@/lib/onboarding';
 import { routes } from '@/lib/routes';
+import { getPublicSupabaseAnonKey } from '@/lib/supabase-public-env';
 
 function requiresPublicIdentity(pathname: string): boolean {
   return pathname.startsWith(`${routes.horinger}/`) || pathname.startsWith('/dashboard/horinger/');
@@ -26,7 +27,7 @@ export async function GET(request: Request) {
     const cookieStore = await cookies();
     const supabase = createServerClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      getPublicSupabaseAnonKey(),
       {
         cookies: {
           getAll() {

@@ -16,13 +16,19 @@ cd apps/admin && npm run test:unit
 
 Kopier `.env.example` til `.env.local` og fyll inn variabelnavn (ingen hemmeligheter i repo).
 
-## Nødvendige miljøvariabler
+## Miljøvariabler
 
-Se `.env.example`. Minimum for innlogging og rollesjekk:
+Se `.env.example` — **samme variabelnavn som fm-web** der det er delt logikk (n8n, Umami, Stortinget, Stripe).
+
+**Påkrevd for innlogging og rollesjekk:**
 
 - `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY` (eller `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`)
-- `SUPABASE_SERVICE_ROLE_KEY` (server-only, for admin-tjenester som i dag)
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` (valgfri reserve: `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`)
+- `SUPABASE_SERVICE_ROLE_KEY` (server-only)
+
+**Valgfritt** (appen bygger og starter uten dem; paneler viser rolig bokmål-melding): bl.a.
+`STORTINGET_PERIODE_ID`, `STRIPE_SECRET_KEY`, Umami-variabler (`UMAMI_INTERNAL_URL`, …), og n8n-webhooks
+(`N8N_AI_SUMMARY_WEBHOOK_*`, `N8N_RESEARCH_WEBHOOK_*`).
 
 ## Docker / Coolify
 
@@ -31,7 +37,7 @@ Se `.env.example`. Minimum for innlogging og rollesjekk:
 | **Build context** | Repoenrot (`.` ) |
 | **Dockerfile** | `apps/admin/Dockerfile` |
 | **Port** | `3002` |
-| **Healthcheck** | `GET /api/health` → HTTP 200, body `{"ok":true}` |
+| **Healthcheck** | `GET /api/health` → HTTP 200, body `{"ok":true}` (Dockerfile: Node `fetch`, ikke curl) |
 
 ```bash
 docker build -f apps/admin/Dockerfile -t fm-admin .
