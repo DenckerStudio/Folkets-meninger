@@ -3,6 +3,7 @@ import { ExternalLink } from 'lucide-react';
 import type { TopicAroundSearchItem } from '@/lib/search/topic-around-search';
 import { routes } from '@/lib/routes';
 import { formatDate } from '@/lib/format/date';
+import { resolvePublicKildeLink } from '@/lib/sources/public-kilde-link';
 import { cn } from '@/lib/utils';
 
 function formatPublishedAt(iso: string | null): string | null {
@@ -28,6 +29,10 @@ export function TopicAroundHitList({
         const docLabel = item.documentTitle
           ? `${item.documentTitle}${item.documentKind ? ` (${item.documentKind})` : ''}`
           : 'Stortinget-dokument';
+        const kildeLink = resolvePublicKildeLink({
+          issueId: item.issueId,
+          storedUrl: item.sourceUrl,
+        });
 
         return (
           <li
@@ -57,16 +62,19 @@ export function TopicAroundHitList({
               </blockquote>
             ) : null}
             <div className="mt-2 text-xs">
-              {item.sourceUrl ? (
-                <a
-                  href={item.sourceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center gap-1 font-medium text-brand hover:underline"
-                >
-                  {docLabel}
-                  <ExternalLink className="size-3.5" aria-hidden />
-                </a>
+              {kildeLink ? (
+                <span className="text-muted-foreground">
+                  Kilde:{' '}
+                  <a
+                    href={kildeLink.href}
+                    target={kildeLink.external ? '_blank' : undefined}
+                    rel={kildeLink.external ? 'noopener noreferrer' : undefined}
+                    className="inline-flex min-h-11 items-center gap-1 font-medium text-brand hover:underline"
+                  >
+                    {docLabel}
+                    {kildeLink.external ? <ExternalLink className="size-3.5" aria-hidden /> : null}
+                  </a>
+                </span>
               ) : (
                 <span className="text-muted-foreground">Kilde: {docLabel}</span>
               )}

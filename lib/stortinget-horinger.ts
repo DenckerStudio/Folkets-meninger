@@ -376,6 +376,10 @@ export function getStortingetSakUrl(sakId: string | number): string {
   return `https://www.stortinget.no/no/Saker-og-publikasjoner/Saker/Sak/?p=${encodeURIComponent(String(sakId))}`;
 }
 
+export function getStortingetHoringPageUrl(hearingId: string): string {
+  return `https://www.stortinget.no/no/Hva-skjer-pa-Stortinget/Horing/?p=${encodeURIComponent(hearingId)}`;
+}
+
 export function findHoringerForSak(hearings: StortingetHoring[], sakId: string): StortingetHoring[] {
   const id = String(sakId);
   return hearings.filter((hearing) =>

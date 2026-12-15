@@ -50,9 +50,7 @@ function sha256(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex');
 }
 
-export function getStortingetHoringPageUrl(hearingId: string): string {
-  return `https://www.stortinget.no/no/Hva-skjer-pa-Stortinget/Horing/?p=${encodeURIComponent(hearingId)}`;
-}
+export { getStortingetHoringPageUrl } from '@/lib/stortinget-horinger';
 
 export function getHoringsprogramApiUrl(hearingId: string): string {
   return `https://data.stortinget.no/eksport/horingsprogram?horingid=${encodeURIComponent(hearingId)}&format=json`;

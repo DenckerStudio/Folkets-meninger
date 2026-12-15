@@ -1185,7 +1185,18 @@ function ImpactCard({ output }: { output: ImpactOutput }) {
             ? `Sikkerhet: ${CONFIDENCE_LABELS[output.confidence] ?? output.confidence}`
             : ''}
           {output.confidence && output.source?.label ? ' · ' : ''}
-          {output.source?.label ? `Kilde: ${output.source.label}` : ''}
+          {output.source?.label ? (
+            <>
+              Kilde:{' '}
+              {output.issueId ? (
+                <Link href={routes.sak(output.issueId)} className="font-medium text-brand hover:underline">
+                  {output.source.label}
+                </Link>
+              ) : (
+                output.source.label
+              )}
+            </>
+          ) : null}
         </p>
       ) : null}
       {output.note ? <p className="text-xs text-muted-foreground">{output.note}</p> : null}

@@ -5,6 +5,7 @@ import {
   type AiSummaryV2,
   type TopicCard,
 } from '@/lib/ai-summary/types';
+import { stripModelNamesFromPublicDisplayText } from '@/lib/ai/public-display-text';
 
 export type SakSummaryReady =
   | ({ version: 2 } & AiSummaryV2 & { cached?: boolean })
@@ -82,9 +83,9 @@ export function publicSakSummaryLead(summary: AiSummary | null): string | null {
   if (!ready) return null;
   switch (ready.version) {
     case 2:
-      return ready.narrative.trim();
+      return stripModelNamesFromPublicDisplayText(ready.narrative.trim());
     case 1:
-      return ready.hva.trim();
+      return stripModelNamesFromPublicDisplayText(ready.hva.trim());
     default: {
       const unreachable: never = ready;
       return unreachable;

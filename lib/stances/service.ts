@@ -5,12 +5,28 @@ import {
   type StanceHistoryItem,
   type StanceSignals,
 } from '@/lib/stances/types';
+import {
+  fetchIssueStancesLocked,
+  STANCE_LOCKED_PUBLIC_MESSAGE,
+} from '@/lib/stances/issue-stance-locked';
 
 export class StanceServiceError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'StanceServiceError';
   }
+}
+
+export class StanceLockedError extends StanceServiceError {
+  constructor(message: string = STANCE_LOCKED_PUBLIC_MESSAGE) {
+    super(message);
+    this.name = 'StanceLockedError';
+  }
+}
+
+function isStanceLockedRpcMessage(message: string): boolean {
+  const lower = message.toLowerCase();
+  return lower.includes('stance_locked') || lower.includes('avsluttet');
 }
 
 export async function setIssueStance(
@@ -30,6 +46,9 @@ export async function setIssueStance(
   });
 
   if (error) {
+    if (isStanceLockedRpcMessage(error.message)) {
+      throw new StanceLockedError();
+    }
     throw new StanceServiceError(error.message);
   }
 
@@ -39,6 +58,8 @@ export async function setIssueStance(
 
   return stance;
 }
+
+export { fetchIssueStancesLocked };
 
 export async function getUserStanceOnIssue(
   service: SupabaseClient,
