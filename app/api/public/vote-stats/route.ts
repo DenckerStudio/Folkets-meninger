@@ -3,9 +3,20 @@ import {
   buildGovernmentStatsSnapshot,
   GOVERNMENT_STATS_MIN_VOTES,
 } from '@/lib/government-stats/snapshot';
+import {
+  VOTE_STATS_LICENSE_JSON,
+  voteStatsOpenApiResponseHeaders,
+} from '@/lib/trust/vote-stats-open-api';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 3600;
+
+function jsonWithLicense(body: Record<string, unknown>) {
+  return NextResponse.json(
+    { ...body, license: VOTE_STATS_LICENSE_JSON },
+    { headers: voteStatsOpenApiResponseHeaders() },
+  );
+}
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -20,7 +31,7 @@ export async function GET(request: Request) {
   if (issueId) {
     const row = snapshot.issues.find((i) => i.stortingetIssueId === issueId);
     if (!row) {
-      return NextResponse.json({
+      return jsonWithLicense({
         stortinget_issue_id: issueId,
         sufficient_data: false,
         min_votes_threshold: GOVERNMENT_STATS_MIN_VOTES,
@@ -29,12 +40,12 @@ export async function GET(request: Request) {
         generated_at: snapshot.generatedAt,
       });
     }
-    return NextResponse.json({
+    return jsonWithLicense({
       ...row,
       disclaimer: snapshot.disclaimer,
       generated_at: snapshot.generatedAt,
     });
   }
 
-  return NextResponse.json(snapshot);
+  return jsonWithLicense({ ...snapshot });
 }

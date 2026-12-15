@@ -16,11 +16,41 @@ export const VOTE_STATS_API_DISCLAIMER = PUBLIC_STATS_DISCLAIMER;
 export const VOTE_STATS_REPRESENTATIVITY_NOTE =
   'Stemmene kommer fra brukere som selv har valgt å delta på Folkets Meninger. Tallene er ikke et representativt utvalg av befolkningen og er ingen offisiell meningsmåling.';
 
+/** Full license title (NLOD 2.0). */
+export const VOTE_STATS_LICENSE_NAME = 'Norsk lisens for offentlige data (NLOD) 2.0';
+
+export const VOTE_STATS_LICENSE_URL = 'https://data.norge.no/nlod/no/2.0';
+
+/** Required attribution when reusing open vote-stats data. */
+export const VOTE_STATS_LICENSE_ATTRIBUTION = 'Folkets Meninger';
+
+/** Short identifier for the X-License response header. */
+export const VOTE_STATS_LICENSE_IDENTIFIER = 'NLOD-2.0';
+
+export const VOTE_STATS_LICENSE_LINK_HEADER =
+  `<${VOTE_STATS_LICENSE_URL}>; rel="license"` as const;
+
+/** License block included on all public vote-stats JSON responses. */
+export const VOTE_STATS_LICENSE_JSON = {
+  identifier: VOTE_STATS_LICENSE_IDENTIFIER,
+  name: VOTE_STATS_LICENSE_NAME,
+  url: VOTE_STATS_LICENSE_URL,
+  attribution: VOTE_STATS_LICENSE_ATTRIBUTION,
+} as const;
+
+export function voteStatsOpenApiResponseHeaders(): Readonly<Record<string, string>> {
+  return {
+    Link: VOTE_STATS_LICENSE_LINK_HEADER,
+    'X-License': VOTE_STATS_LICENSE_IDENTIFIER,
+  };
+}
+
 /** Example JSON for documentation only — not live data. */
 export const VOTE_STATS_EXAMPLE_LIST_RESPONSE = {
   generatedAt: '2026-12-14T12:00:00.000Z',
   minVotesThreshold: 5,
   disclaimer: PUBLIC_STATS_DISCLAIMER,
+  license: VOTE_STATS_LICENSE_JSON,
   issues: [
     {
       stortingetIssueId: '000000',
@@ -45,4 +75,5 @@ export const VOTE_STATS_EXAMPLE_INSUFFICIENT_RESPONSE = {
   message: 'Utilstrekkelig datagrunnlag',
   disclaimer: PUBLIC_STATS_DISCLAIMER,
   generated_at: '2026-12-14T12:00:00.000Z',
+  license: VOTE_STATS_LICENSE_JSON,
 } as const;

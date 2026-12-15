@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { User } from '@supabase/supabase-js';
 import type { MinSideOverviewSnapshot, OverviewStat } from '@/lib/min-side/overview';
 import { MIN_SIDE_NAV_ITEMS, minSideSectionHref } from '@/lib/min-side/sections';
-import { routes } from '@/lib/routes';
+import { ADMIN_URL, routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 import { MinSideOverviewIdentity } from '@/components/min-side/min-side-overview-identity';
 import type { EarnedBadge } from '@/lib/knowledge/types';
@@ -126,7 +126,9 @@ export function MinSideOverviewPanel({
         </Link>
         {showAdminLink ? (
           <Link
-            href={routes.admin}
+            href={ADMIN_URL}
+            target="_blank"
+            rel="noopener noreferrer"
             className="inline-flex min-h-11 items-center rounded-xl border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-muted"
           >
             Admin-hub

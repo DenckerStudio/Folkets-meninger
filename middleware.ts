@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { checkRateLimit, getRateLimitPolicy } from '@/lib/rate-limit';
 import {
   dashboardIndexRedirect,
+  fmWebAdminExternalUrl,
   isPublicDashboardAvstemningPath,
   isPublicDashboardChatPath,
   isPublicDashboardFolketsMeningerPath,
@@ -17,11 +18,7 @@ import {
   routes,
 } from '@/lib/routes';
 import { isAdminPath } from '@/lib/admin/nav';
-import {
-  isMiddlewareUserAdmin,
-  refreshSessionCookies,
-  resolveMiddlewareUser,
-} from '@/lib/supabase-middleware';
+import { refreshSessionCookies, resolveMiddlewareUser } from '@/lib/supabase-middleware';
 import { trustedClientIp } from '@/lib/trusted-client-ip';
 
 async function applyRateLimit(request: NextRequest, pathname: string): Promise<NextResponse | null> {
@@ -58,6 +55,13 @@ export async function middleware(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = indexRedirect;
     return NextResponse.redirect(url);
+  }
+
+  if (isAdminPath(pathname)) {
+    return NextResponse.redirect(
+      fmWebAdminExternalUrl(pathname, request.nextUrl.search),
+      308,
+    );
   }
 
   if (pathname.startsWith('/api/') || isPublicShareImagePath(pathname)) {
@@ -98,16 +102,6 @@ export async function middleware(request: NextRequest) {
     loginUrl.search = '';
     loginUrl.searchParams.set('next', `${pathname}${request.nextUrl.search}`);
     return NextResponse.redirect(loginUrl);
-  }
-
-  if (isAdminPath(pathname)) {
-    const admin = await isMiddlewareUserAdmin(supabase, user.id);
-    if (!admin) {
-      const url = request.nextUrl.clone();
-      url.pathname = routes.saker;
-      url.search = '';
-      return NextResponse.redirect(url);
-    }
   }
 
   return response;

@@ -6,7 +6,7 @@ import { validateRejectionDetail } from '@/lib/content-feedback/validation';
 import { sanitizeSnapshotInput } from '@/lib/content-feedback/snapshot';
 
 const routeSrc = readFileSync(
-  join(process.cwd(), 'app/api/admin/content-feedback/route.ts'),
+  join(process.cwd(), 'apps/admin/app/api/admin/content-feedback/route.ts'),
   'utf8',
 );
 const serviceSrc = readFileSync(join(process.cwd(), 'lib/content-feedback/service.ts'), 'utf8');
