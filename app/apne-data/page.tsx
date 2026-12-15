@@ -107,7 +107,8 @@ export default function ApneDataPage() {
         </p>
         <p className="mt-2 text-sm leading-relaxed">
           <strong className="font-semibold text-foreground">Lisensheadere:</strong>{' '}
-          <code className="font-mono text-xs">Link</code> (rel=&quot;license&quot;) og{' '}
+          <code className="font-mono text-xs">Link</code> (
+          <code className="font-mono text-xs">{'rel="license"'}</code>) og{' '}
           <code className="font-mono text-xs">X-License</code> — se{' '}
           <a
             href="#lisens"
