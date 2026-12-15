@@ -6,7 +6,8 @@ import { routes } from '@/lib/routes';
 
 export const metadata = buildPageMetadata({
   title: 'AI og modeller',
-  description: 'Hvilke modeller Folkets Meninger bruker, hvor de kjører, og hva som er regelbasert.',
+  description:
+    'Hvordan Folkets Meninger bruker lokale språkmodeller og regelbasert behandling, med redaksjonell gjennomgang av sammendrag.',
   canonicalPath: routes.omAi,
 });
 
@@ -26,14 +27,19 @@ export default function OmAiPage() {
       </section>
 
       <section>
-        <h2 className="text-xl font-bold text-foreground">Slik brukes AI</h2>
+        <h2 className="text-xl font-bold text-foreground">Slik brukes automatisert tekstbehandling</h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          Saksammendrag lages med lokale språkmodeller på egne servere og gjennomgås av redaksjonen før det
+          publiseres som blogg eller vises der vi markerer det tydelig. Tekniske modellnavn vises ikke
+          offentlig.
+        </p>
         <p className="mt-2 text-xs text-muted-foreground">Tabellen kan scrolles sidelengs på smale skjermer.</p>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[32rem] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
                 <th className="py-2 pr-3 font-semibold">Funksjon</th>
-                <th className="py-2 pr-3 font-semibold">Modell</th>
+                <th className="py-2 pr-3 font-semibold">Behandling</th>
                 <th className="py-2 pr-3 font-semibold">Hvor</th>
               </tr>
             </thead>

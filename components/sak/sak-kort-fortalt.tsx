@@ -5,6 +5,7 @@ import type { AiSummary } from '@/lib/ai-summary/types';
 import { isAiSummaryV2 } from '@/lib/ai-summary/types';
 import { sakSummaryReadyFromStored } from '@/lib/ai-summary/sak-summary-fetch';
 import { isDisplayableAiSummaryKostnad } from '@/lib/ai-summary/display-kostnad';
+import { sanitizeAiSummaryForPublicDisplay } from '@/lib/ai-summary/public-display';
 import { cleanForslagForDisplay } from '@/lib/ai-summary/forslag';
 
 function FactBlock({
@@ -39,7 +40,7 @@ export function SakKortFortalt({
   vedtakText?: string | null;
   className?: string;
 }) {
-  const ready = sakSummaryReadyFromStored(summary);
+  const ready = sakSummaryReadyFromStored(sanitizeAiSummaryForPublicDisplay(summary));
   const vedtak = vedtakText?.trim() ?? '';
   const hasVedtak = vedtak.length > 0;
 

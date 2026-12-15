@@ -45,6 +45,7 @@ import {
   type SummaryLoadState,
 } from '@/lib/ai-summary/sak-summary-dialog-state';
 import type { AiSummaryLegacy, AiSummaryV2 } from '@/lib/ai-summary/types';
+import { sanitizeAiSummaryForPublicDisplay } from '@/lib/ai-summary/public-display';
 import { cleanForslagForDisplay } from '@/lib/ai-summary/forslag';
 import { isSummaryLeadAlreadyShown } from '@/lib/ai-summary/lead-dedupe';
 
@@ -497,12 +498,13 @@ function FactTile({
 }
 
 function V2Summary({ data }: { data: AiSummaryV2 }) {
-  const forslag = cleanForslagForDisplay(data.forslag);
+  const safe = sanitizeAiSummaryForPublicDisplay(data) as AiSummaryV2;
+  const forslag = cleanForslagForDisplay(safe.forslag);
   return (
     <div className="min-w-0 space-y-4">
-      {data.labels.length > 0 ? (
+      {safe.labels.length > 0 ? (
         <div className="flex flex-wrap gap-2">
-          {data.labels.map((label) => (
+          {safe.labels.map((label) => (
             <span
               key={label}
               className="inline-flex max-w-full rounded-full border border-border bg-card px-3 py-1 text-xs font-medium break-words text-foreground"
@@ -513,8 +515,8 @@ function V2Summary({ data }: { data: AiSummaryV2 }) {
         </div>
       ) : null}
 
-      {data.narrative ? (
-        <p className="text-base leading-relaxed break-words text-foreground">{data.narrative}</p>
+      {safe.narrative ? (
+        <p className="text-base leading-relaxed break-words text-foreground">{safe.narrative}</p>
       ) : null}
 
       {forslag.length > 0 ? (
@@ -533,25 +535,25 @@ function V2Summary({ data }: { data: AiSummaryV2 }) {
       ) : null}
 
       <FactTileGrid>
-        {data.who_affected.trim() ? (
-          <FactTile icon={Users} label="Hvem berøres?" text={data.who_affected} />
+        {safe.who_affected.trim() ? (
+          <FactTile icon={Users} label="Hvem berøres?" text={safe.who_affected} />
         ) : null}
-        {data.how_affected.trim() ? (
+        {safe.how_affected.trim() ? (
           <FactTile
             icon={HandHeart}
             label="Hvordan berøres de?"
-            text={data.how_affected}
+            text={safe.how_affected}
             bodyClassName="whitespace-pre-line"
           />
         ) : null}
-        {isDisplayableAiSummaryKostnad(data.kostnad) ? (
-          <FactTile icon={CircleDollarSign} label="Økonomi og kostnad" text={data.kostnad!} />
+        {isDisplayableAiSummaryKostnad(safe.kostnad) ? (
+          <FactTile icon={CircleDollarSign} label="Økonomi og kostnad" text={safe.kostnad!} />
         ) : null}
       </FactTileGrid>
 
-      {data.topic_cards.length > 0 ? (
+      {safe.topic_cards.length > 0 ? (
         <div className="grid gap-3 md:grid-cols-3">
-          {data.topic_cards.map((card) => (
+          {safe.topic_cards.map((card) => (
             <FactTile key={card.title} icon={FileText} label={card.title} text={card.body} />
           ))}
         </div>
@@ -561,15 +563,16 @@ function V2Summary({ data }: { data: AiSummaryV2 }) {
 }
 
 function LegacySummary({ data }: { data: AiSummaryLegacy }) {
+  const safe = sanitizeAiSummaryForPublicDisplay(data) as AiSummaryLegacy;
   return (
     <div className="min-w-0 space-y-4">
-      {data.hva.trim() ? (
-        <p className="text-base leading-relaxed break-words text-foreground">{data.hva}</p>
+      {safe.hva.trim() ? (
+        <p className="text-base leading-relaxed break-words text-foreground">{safe.hva}</p>
       ) : null}
       <FactTileGrid>
-        <FactTile icon={Users} label="Hvem berøres?" text={data.hvem} />
-        {isDisplayableAiSummaryKostnad(data.kostnad) ? (
-          <FactTile icon={CircleDollarSign} label="Økonomi og kostnad" text={data.kostnad} />
+        <FactTile icon={Users} label="Hvem berøres?" text={safe.hvem} />
+        {isDisplayableAiSummaryKostnad(safe.kostnad) ? (
+          <FactTile icon={CircleDollarSign} label="Økonomi og kostnad" text={safe.kostnad} />
         ) : null}
       </FactTileGrid>
     </div>

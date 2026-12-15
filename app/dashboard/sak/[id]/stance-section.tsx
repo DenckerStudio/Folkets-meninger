@@ -10,6 +10,7 @@ import { routes } from '@/lib/routes';
 import { PoliticalConsentDialog } from '@/components/consent/political-consent-dialog';
 import { usePoliticalConsent } from '@/hooks/use-political-consent';
 import { pollBallotSlugPhrase } from '@/lib/polls/ballot-buttons';
+import { STANCE_LOCKED_UI_HEADING } from '@/lib/stances/issue-stance-locked';
 import { SAK_STANCE_SECTION_ANCHOR_ID, sakStanceSectionHeadingId } from '@/lib/sak/anchors';
 import { SakNextStepCard } from '@/components/sak/sak-next-step-card';
 
@@ -27,6 +28,7 @@ export default function StanceSection({
   onStanceSaved,
 }: StanceSectionProps) {
   const [userStance, setUserStance] = useState<IssueStance | null>(null);
+  const [stancesLocked, setStancesLocked] = useState(false);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -44,6 +46,9 @@ export default function StanceSection({
         const data = await res.json();
         if (cancelled) return;
 
+        if (typeof data.stancesLocked === 'boolean') {
+          setStancesLocked(data.stancesLocked);
+        }
         if (data.stance && ['enig', 'uenig', 'ikke_interessert'].includes(data.stance)) {
           const stance = data.stance as IssueStance;
           setUserStance(stance);
@@ -81,6 +86,12 @@ export default function StanceSection({
       const data = await res.json();
 
       if (!res.ok) {
+        if (data.code === 'STANCE_LOCKED') {
+          setStancesLocked(true);
+          setError(data.error || 'Saken er avsluttet – du kan ikke endre holdningen.');
+          setIsSubmitting(false);
+          return;
+        }
         if (data.code === 'POLITICAL_CONSENT_REQUIRED') {
           setPendingStance(stance);
           setConsentOpen(true);
@@ -121,7 +132,7 @@ export default function StanceSection({
     await submitStance(stance);
   };
 
-  const canChoose = !isSubmitting && (!user || !isLoading);
+  const canChoose = !stancesLocked && !isSubmitting && (!user || !isLoading);
 
   return (
     <section
@@ -136,10 +147,16 @@ export default function StanceSection({
       >
         Hva er din holdning?
       </h2>
-      <p className="mb-6 text-center text-sm text-muted-foreground">
-        Marker om du er enig, uenig eller ikke interessert. Holdningen lagres på kontoen din og brukes til
-        valgomat og hjertesaker. Andre ser bare samlet statistikk — aldri ditt navn.
-      </p>
+      {stancesLocked ? (
+        <p className="mb-6 text-center text-sm font-medium text-muted-foreground" role="status">
+          {STANCE_LOCKED_UI_HEADING}
+        </p>
+      ) : (
+        <p className="mb-6 text-center text-sm text-muted-foreground">
+          Marker om du er enig, uenig eller ikke interessert. Holdningen lagres på kontoen din og brukes til
+          valgomat og hjertesaker. Andre ser bare samlet statistikk — aldri ditt navn.
+        </p>
+      )}
 
       {isLoading && user && (
         <p className="mb-4 text-center text-sm text-muted-foreground">Laster din holdning…</p>
@@ -229,7 +246,7 @@ export default function StanceSection({
       </div>
 
       <AnimatePresence>
-        {userStance && (
+        {userStance && !stancesLocked ? (
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -237,10 +254,19 @@ export default function StanceSection({
           >
             Lagret: {ISSUE_STANCE_LABELS[userStance]}. Du kan endre valget når som helst.
           </motion.div>
-        )}
+        ) : null}
+        {userStance && stancesLocked ? (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-2 text-center text-sm font-medium text-foreground"
+          >
+            Din holdning: {ISSUE_STANCE_LABELS[userStance]}
+          </motion.div>
+        ) : null}
       </AnimatePresence>
 
-      {userStance ? (
+      {userStance && !stancesLocked ? (
         <SakNextStepCard sakId={sakId} title={sakTitle} summary={sakSummary} />
       ) : null}
 
