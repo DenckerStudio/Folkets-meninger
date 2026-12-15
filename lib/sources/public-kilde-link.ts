@@ -1,7 +1,6 @@
 import { routes } from '@/lib/routes';
 import { isResearchTopicDedicatedIssueId } from '@/lib/sak/research-topic-dedicated-issue';
-import { getStortingetHoringPageUrl } from '@/lib/stortinget-hearing-export';
-import { getStortingetSakUrl } from '@/lib/stortinget-horinger';
+import { getStortingetHoringPageUrl, getStortingetSakUrl } from '@/lib/stortinget-horinger';
 
 export type ResolvedPublicKildeLink = {
   href: string;

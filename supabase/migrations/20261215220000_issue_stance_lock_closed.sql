@@ -4,23 +4,29 @@ BEGIN;
 
 CREATE OR REPLACE FUNCTION public.is_issue_stance_locked(p_issue_id text)
 RETURNS boolean
-LANGUAGE sql
+LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
-  SELECT
-    EXISTS (
-      SELECT 1
-      FROM public.stortinget_issues i
-      WHERE i.id = p_issue_id
-        AND (
-          i.status = 'closed'
-          OR i.ferdigbehandlet IS TRUE
-          OR (i.voting_closes_at IS NOT NULL AND i.voting_closes_at <= now())
-        )
-    )
-    OR (
+DECLARE
+  v_issue_locked boolean;
+  v_hearing_locked boolean := false;
+BEGIN
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.stortinget_issues i
+    WHERE i.id = p_issue_id
+      AND (
+        i.status = 'closed'
+        OR i.ferdigbehandlet IS TRUE
+        OR (i.voting_closes_at IS NOT NULL AND i.voting_closes_at <= now())
+      )
+  )
+  INTO v_issue_locked;
+
+  IF to_regclass('public.stortinget_hearings') IS NOT NULL THEN
+    SELECT (
       EXISTS (
         SELECT 1
         FROM public.stortinget_hearings h
@@ -49,7 +55,12 @@ AS $$
             )
           )
       )
-    );
+    )
+    INTO v_hearing_locked;
+  END IF;
+
+  RETURN v_issue_locked OR v_hearing_locked;
+END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.issue_stances_reject_when_locked()

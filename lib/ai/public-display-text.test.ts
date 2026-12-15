@@ -19,6 +19,11 @@ assert.equal(
 assert.equal(stripModelNamesFromPublicDisplayText('Uendret vanlig setning.'), 'Uendret vanlig setning.');
 
 assert.equal(
+  stripModelNamesFromPublicDisplayText('Ingress med gemma4 og (qwen3.5) i parentes.'),
+  'Ingress med i parentes.',
+);
+
+assert.equal(
   stripModelNamesFromPublicDisplayText('Skjult for admin', { isAdmin: true }),
   'Skjult for admin',
 );

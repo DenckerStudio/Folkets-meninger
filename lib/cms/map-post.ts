@@ -74,7 +74,7 @@ export function mapPayloadPostToPublic(post: PayloadPost): BlogPostPublic {
 
   return {
     slug: post.slug,
-    title: post.title,
+    title: stripModelNamesFromPublicDisplayText(post.title),
     excerpt: stripModelNamesFromPublicDisplayText(post.excerpt),
     body_md,
     tags,
@@ -96,8 +96,9 @@ export function mapPayloadPostToPublic(post: PayloadPost): BlogPostPublic {
       bio: stripModelNamesFromPublicDisplayText(author.bio ?? null) || null,
     })),
     ai_assisted: Boolean(post.ai?.assisted),
-    seo_title: post.seo?.metaTitle ?? null,
-    seo_description: post.seo?.metaDescription ?? null,
+    seo_title: stripModelNamesFromPublicDisplayText(post.seo?.metaTitle ?? null) || null,
+    seo_description:
+      stripModelNamesFromPublicDisplayText(post.seo?.metaDescription ?? null) || null,
     author_label: authors[0]?.name ?? BLOG_AUTHOR_LABEL,
     sources: publicSources,
     argument_map: mapPayloadArgumentMap(post.argumentMap),
