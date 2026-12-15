@@ -266,7 +266,7 @@ export default function ApneDataPage() {
             className="inline-flex min-h-11 items-center font-medium text-brand underline-offset-2 hover:underline"
             rel="license"
           >
-            {VOTE_STATS_LICENSE_URL}
+            Digitaliseringsdirektoratets nettside
           </a>
         </p>
         <p className="mt-3 text-sm leading-relaxed">
