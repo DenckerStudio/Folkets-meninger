@@ -11,11 +11,17 @@ import { Select } from '@/components/ui/select';
 import type {
   AdminResearchArgumentMapsView,
   ArgumentMapArgumentRow,
+  ArgumentMapSourceLink,
+  ArgumentMapWeeklySummary,
 } from '@/lib/admin/research/argument-maps/types';
 import { formatMediumDateTime } from '@/lib/format/date';
+import {
+  argumentSourceTypeLabel,
+  resolveArgumentSourceHref,
+} from '@/lib/research/argument-maps/source-href';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import type { ArgumentMapSuggestedIssue } from '@/lib/admin/research/argument-maps/types';
-import { routes } from '@/lib/routes';
+import { isExternalHref, routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
 const ARGUMENTKART_GUIDE = (
@@ -202,6 +208,14 @@ export default function AdminArgumentkartClient({ initialView }: Props) {
                     ) : null}
                   </dl>
 
+                  {map.issueId ? (
+                    <WeeklySummarySection
+                      issueId={map.issueId}
+                      summary={view.weeklySummary}
+                      tableMissing={view.weeklySummaryTableMissing}
+                    />
+                  ) : null}
+
                   <section className="space-y-3">
                     <h3 className="text-lg font-semibold text-foreground">Kildefordeling</h3>
                     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -373,6 +387,87 @@ function SuggestedIssueRow({ item }: { item: ArgumentMapSuggestedIssue }) {
   );
 }
 
+function WeeklySummarySection({
+  issueId,
+  summary,
+  tableMissing,
+}: {
+  issueId: string;
+  summary: ArgumentMapWeeklySummary | null;
+  tableMissing: boolean;
+}) {
+  if (tableMissing) {
+    return (
+      <section className="space-y-3">
+        <h3 className="text-lg font-semibold text-foreground">Ukessammendrag for sak</h3>
+        <p role="status" className="text-sm text-muted-foreground">
+          Ukessammendrag er ikke tilgjengelig i databasen ennå.
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="space-y-3">
+      <h3 className="text-lg font-semibold text-foreground">Ukessammendrag for sak {issueId}</h3>
+      {!summary ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          Ingen ukessammendrag er lagret for denne saken og uken ennå.
+        </p>
+      ) : (
+        <article className="space-y-3 rounded-xl border border-border bg-card p-4">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span>
+              Uke{' '}
+              <span className="font-medium text-foreground tabular-nums">{summary.isoWeek}</span>
+            </span>
+            <span aria-hidden>·</span>
+            <span>
+              Generert{' '}
+              {formatMediumDateTime(summary.generatedAt) || summary.generatedAt}
+            </span>
+            <span className="rounded-full border border-border bg-muted/50 px-2 py-0.5 font-medium text-foreground">
+              Utkast
+            </span>
+          </div>
+          <p className="text-sm leading-relaxed text-foreground whitespace-pre-wrap">
+            {summary.summary}
+          </p>
+        </article>
+      )}
+    </section>
+  );
+}
+
+function ArgumentSourceLinks({ sources }: { sources: ArgumentMapSourceLink[] }) {
+  if (sources.length === 0) return null;
+  return (
+    <ul className="mt-2 space-y-1">
+      {sources.map((source) => {
+        const href = resolveArgumentSourceHref(source.sourceType, source.url);
+        const external = isExternalHref(href);
+        const label = argumentSourceTypeLabel(source.sourceType);
+        const linkClass =
+          'inline-flex min-h-11 max-w-full items-center text-sm font-medium text-brand underline-offset-2 hover:underline';
+        return (
+          <li key={`${source.sourceType}-${href}-${source.title.slice(0, 24)}`}>
+            <span className="text-xs text-muted-foreground">{label}: </span>
+            {external ? (
+              <a href={href} className={linkClass} target="_blank" rel="noopener noreferrer">
+                {source.title}
+              </a>
+            ) : (
+              <PublicSiteLink href={href} className={linkClass}>
+                {source.title}
+              </PublicSiteLink>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function ArgumentColumn({ title, rows }: { title: string; rows: ArgumentMapArgumentRow[] }) {
   return (
     <section className="space-y-3">
@@ -385,20 +480,22 @@ function ArgumentColumn({ title, rows }: { title: string; rows: ArgumentMapArgum
         <ul className="space-y-2">
           {rows.map((row) => (
             <li
-              key={`${row.argument}-${row.count}`}
+              key={`${row.argument}-${row.innleggCount}`}
               className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card p-4"
             >
               <div className="min-w-0 space-y-1">
                 <p className="text-sm text-foreground">{row.argument}</p>
-                {row.sourceTypes && row.sourceTypes.length > 0 ? (
+                <ArgumentSourceLinks sources={row.sources} />
+                {row.sourceTypes && row.sourceTypes.length > 0 && row.sources.length === 0 ? (
                   <p className="text-xs text-muted-foreground">
                     Kildetyper: {row.sourceTypes.join(', ')}
                   </p>
                 ) : null}
               </div>
               <div className="shrink-0 text-right">
+                <p className="text-xs text-muted-foreground">Innlegg</p>
                 <p className="text-lg font-semibold tabular-nums text-foreground">
-                  {formatInt(row.count)}
+                  {formatInt(row.innleggCount)}
                 </p>
                 <DeltaBadge delta={row.delta} />
               </div>
