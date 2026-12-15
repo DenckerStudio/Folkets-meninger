@@ -32,6 +32,8 @@ const opinions = Array.from({ length: 6 }, (_, index) => ({
   authorUserId: 'u1',
   authorName: null,
   authorInitials: 'AB',
+  systemGenerated: false,
+  sourceLabel: null,
   counts: { for: 1, imot: 0, blank: 0, total: 1 },
 }));
 

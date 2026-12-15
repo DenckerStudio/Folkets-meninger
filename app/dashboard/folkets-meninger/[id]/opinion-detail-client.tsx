@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/dashboard/empty-state';
 import { OpinionInnspillPanel } from '@/components/opinions/opinion-innspill-panel';
 import { OpinionReportButton } from '@/components/opinions/opinion-report-button';
 import { OpinionShareButton } from '@/components/opinions/opinion-share-button';
+import { OpinionAuthorLabel } from '@/components/opinions/opinion-author-label';
 import { OpinionPointsList } from '@/components/opinions/opinion-points-list';
 import { StanceExpandModal } from '@/components/opinions/stance-expand-modal';
 import { useAuth } from '@/hooks/use-auth';
@@ -97,9 +98,7 @@ export function OpinionDetailClient({ opinion, isAuthor, innspill }: OpinionDeta
             <span className="text-xs text-muted-foreground">{formatOpinionDate(opinion.createdAt)}</span>
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">{opinion.title}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {opinion.authorName ? `Delt av ${opinion.authorName}` : 'Delt av en innbygger'}
-          </p>
+          <OpinionAuthorLabel opinion={opinion} className="mt-2" />
           <OpinionPointsList points={opinion.points} className="mt-4" />
           {opinion.body.trim() ? (
             <p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed text-foreground">{opinion.body}</p>

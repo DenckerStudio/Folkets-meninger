@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
+import { OpinionAuthorLabel } from '@/components/opinions/opinion-author-label';
 import { OpinionPointsList } from '@/components/opinions/opinion-points-list';
 import { OpinionShareButton } from '@/components/opinions/opinion-share-button';
 import { formatOpinionDate, stanceLabel, STANCE_VISUAL } from '@/lib/opinions/labels';
@@ -57,15 +58,7 @@ export function OpinionCard({ opinion }: OpinionCardProps) {
       </Link>
 
       <div className="flex flex-col justify-between gap-3 border-t border-border bg-muted/40 px-6 py-4 sm:flex-row sm:items-center">
-        <p className="text-sm text-muted-foreground">
-          {opinion.authorName ? (
-            <>
-              Delt av <span className="font-medium text-foreground">{opinion.authorName}</span>
-            </>
-          ) : (
-            'Delt av en innbygger'
-          )}
-        </p>
+        <OpinionAuthorLabel opinion={opinion} />
         <div className="flex shrink-0 items-center gap-2">
           <OpinionShareButton opinion={opinion} />
           <Link
