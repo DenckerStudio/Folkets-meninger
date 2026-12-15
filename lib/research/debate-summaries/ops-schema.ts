@@ -11,6 +11,11 @@ const debateArgumentSchema = z.object({
   approx_comment_count: z.string().trim().min(1).max(40).optional(),
 });
 
+const lovhenvisningSchema = z.object({
+  tekst: z.string().trim().min(1).max(2000),
+  usikker: z.boolean(),
+});
+
 const debateStandpointSchema = z.object({
   label: z.string().trim().min(1).max(500),
   approx_comment_count: z.string().trim().min(1).max(40),
@@ -43,6 +48,11 @@ export const upsertDebateSummaryBodySchema = z
     standpoints: z.array(debateStandpointSchema).min(1).max(12),
     /** Antall kommentarer analysert for andeler (uenighetskriteriet). */
     analyzed_comment_count: z.number().int().min(0).optional(),
+    /** Klassifisering: ønske om endring i lov eller regel (n8n). */
+    endringsonske: z.boolean().optional(),
+    /** Samlet engasjementstall for vekkerklokke/terskel. */
+    engasjement: z.number().int().min(0).optional(),
+    lovhenvisning: lovhenvisningSchema.optional(),
     model: z.string().trim().min(1).max(200).optional().nullable(),
     run_id: z.string().trim().min(1).max(200).optional().nullable(),
   })
@@ -144,6 +154,9 @@ export function toDebateSummaryRpcPayload(input: UpsertDebateSummaryBody): Recor
     ...(input.analyzed_comment_count != null
       ? { analyzed_comment_count: input.analyzed_comment_count }
       : {}),
+    ...(input.endringsonske != null ? { endringsonske: input.endringsonske } : {}),
+    ...(input.engasjement != null ? { engasjement: input.engasjement } : {}),
+    ...(input.lovhenvisning != null ? { lovhenvisning: input.lovhenvisning } : {}),
     ...(input.model != null ? { model: input.model } : {}),
     ...(input.run_id != null ? { run_id: input.run_id } : {}),
   };

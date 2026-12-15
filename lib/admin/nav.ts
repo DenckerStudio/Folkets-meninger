@@ -95,6 +95,14 @@ export const adminHubSections: AdminHubNavSection[] = [
         status: 'active',
       },
       {
+        id: 'vekkerklokke-rapport',
+        title: 'Rapportutkast (vekkerklokke)',
+        description: 'Utkast til Stortingsrapport — sendes kun manuelt av Mathias',
+        href: adminHubRoutes.innhold.vekkerklokkeRapporter,
+        icon: Radar,
+        status: 'active',
+      },
+      {
         id: 'blogg',
         title: 'Blogg',
         description: 'Om Folkets Meninger og blogginnhold',

@@ -97,4 +97,17 @@ if (withMetrics.ok) {
   assert.equal(stands[0]?.share_pct, 55.5);
 }
 
+const withWakeupFields = parseUpsertDebateSummaryBody({
+  ...validPayload(),
+  endringsonske: true,
+  engasjement: 410,
+  lovhenvisning: { tekst: 'Vegtrafikkloven § 3', usikker: false },
+});
+assert.equal(withWakeupFields.ok, true);
+if (withWakeupFields.ok) {
+  const payload = toDebateSummaryRpcPayload(withWakeupFields.input);
+  assert.equal(payload.endringsonske, true);
+  assert.equal(payload.engasjement, 410);
+}
+
 console.log('lib/research/debate-summaries/ops-schema.test.ts ok');
