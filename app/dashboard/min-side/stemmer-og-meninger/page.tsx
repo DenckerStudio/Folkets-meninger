@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
-import { minSideSectionHref } from '@/lib/min-side/sections';
 
+/** Legacy-lenke, beholdt som redirect. */
 export default function MinSideStemmerOgMeningerRedirect() {
-  redirect(minSideSectionHref('stemmer-og-meninger'));
+  redirect('/dashboard/min-side/mine-holdninger');
 }

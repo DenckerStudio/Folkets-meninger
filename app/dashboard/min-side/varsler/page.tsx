@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
-import { minSideSectionHref } from '@/lib/min-side/sections';
 
+/** Legacy-lenke, beholdt som redirect. */
 export default function MinSideVarslerRedirect() {
-  redirect(minSideSectionHref('varsler'));
+  redirect('/dashboard/min-side/innstillinger?del=varsler');
 }
