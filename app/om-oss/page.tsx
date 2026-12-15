@@ -9,7 +9,6 @@ import {
   OM_MODELS_PUBLIC_INTRO,
   OM_RESPONSIBLE_SHORT,
 } from '@/lib/landing/om-content';
-import { PublicContactEmail } from '@/lib/legal/public-contact';
 import {
   formatStemmePlusMonthlyPrice,
   STEMME_PLUS_NON_INFLUENCE_NOTE,
@@ -144,9 +143,7 @@ export default function OmOssPage() {
       <section className="space-y-3 text-sm leading-relaxed text-foreground">
         <h2 className="text-xl font-bold text-foreground">Kontakt</h2>
         <p>
-          Skriv til{' '}
-          <PublicContactEmail className="font-medium text-brand underline" />{' '}
-          eller bruk{' '}
+          Kontakt oss via{' '}
           <Link className="font-medium text-brand underline" href={routes.innspill}>
             kontaktskjemaet på Gi innspill
           </Link>

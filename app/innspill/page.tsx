@@ -1,6 +1,5 @@
 import { InnspillForm } from '@/components/innspill-form';
 import { LandingSectionContainer } from '@/components/landing-section-container';
-import { PublicContactEmail } from '@/lib/legal/public-contact';
 import { INNSPILL_PAGE_INTRO, INNSPILL_PAGE_POINTS } from '@/lib/innspill/public-page-copy';
 import { buildPageMetadata } from '@/lib/seo/metadata';
 
@@ -39,14 +38,6 @@ export default async function InnspillPage({ searchParams }: InnspillPageProps) 
                   <li key={point}>{point}</li>
                 ))}
               </ul>
-            </div>
-            <div className="rounded-2xl border border-[#00205b]/10 bg-white/70 p-5 text-sm leading-relaxed text-[#001433]/75">
-              <p className="font-semibold text-[#001433]">E-post</p>
-              <p className="mt-2">
-                Du kan også skrive til{' '}
-                <PublicContactEmail className="font-medium text-[#00205b] underline-offset-2 hover:text-[#ba0c2f] hover:underline" />
-                .
-              </p>
             </div>
           </div>
 
