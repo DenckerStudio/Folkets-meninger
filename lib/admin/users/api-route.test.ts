@@ -17,9 +17,9 @@ const migration = readFileSync(
   'utf-8',
 );
 
-const listRoute = readFileSync(join(process.cwd(), 'apps/admin/app/api/admin/users/route.ts'), 'utf-8');
+const listRoute = readFileSync(join(process.cwd(), 'app/api/admin/users/route.ts'), 'utf-8');
 const detailRoute = readFileSync(
-  join(process.cwd(), 'apps/admin/app/api/admin/users/[id]/route.ts'),
+  join(process.cwd(), 'app/api/admin/users/[id]/route.ts'),
   'utf-8',
 );
 

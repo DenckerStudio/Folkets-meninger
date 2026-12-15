@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { ResearchBriefStatusBadge } from '@/components/admin/research-brief-status-badge';
 import { ResearchRowActions } from '@/components/admin/research-row-actions';
-import { formatOppfangetDateTime } from '@/components/admin/oppfanget-row-views';
+import { formatOppfangetDateTime } from '@/app/dashboard/admin/oppfanget/oppfanget-row-views';
 import { formatOppfangetSourcePublisher } from '@/lib/admin/oppfanget/source-display';
 import type { OppfangetClusterRow } from '@/lib/admin/oppfanget/types';
 import { formatResearchBriefError } from '@/lib/admin/research/error-messages';

@@ -20,7 +20,7 @@ function restoreEnv() {
 }
 
 const routeSrc = readFileSync(
-  join(process.cwd(), 'apps/admin/app/api/admin/blog-drafts/route.ts'),
+  join(process.cwd(), 'app/api/admin/blog-drafts/route.ts'),
   'utf8',
 );
 assert.match(routeSrc, /editEnabled: isBlogDraftEditConfigured\(\)/);

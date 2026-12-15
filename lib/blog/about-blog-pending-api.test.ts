@@ -72,7 +72,7 @@ async function testDiscard() {
 }
 
 const routeSrc = readFileSync(
-  join(process.cwd(), 'apps/admin/app/api/admin/blog/about-pending/route.ts'),
+  join(process.cwd(), 'app/api/admin/blog/about-pending/route.ts'),
   'utf8',
 );
 assert.match(routeSrc, /handleAboutBlogPendingList/);

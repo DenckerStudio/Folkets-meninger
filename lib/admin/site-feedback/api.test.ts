@@ -73,7 +73,7 @@ async function testGate403() {
   assert.equal(patched.status, 403);
   assert.equal(calls.updates.length, 0);
 
-  const route = readFileSync(join(process.cwd(), 'apps/admin/app/api/admin/innspill/route.ts'), 'utf8');
+  const route = readFileSync(join(process.cwd(), 'app/api/admin/innspill/route.ts'), 'utf8');
   assert.match(route, /handleAdminSiteFeedbackGet\(request\)/);
   assert.match(route, /handleAdminSiteFeedbackPatch\(request\)/);
   assert.doesNotMatch(route, /adminSiteFeedbackApiDeps/);
