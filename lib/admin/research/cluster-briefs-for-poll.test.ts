@@ -12,7 +12,7 @@ async function run(): Promise<void> {
   const briefsRoute = readFileSync(
     join(
       process.cwd(),
-      'apps/admin/app/api/admin/research/clusters/[clusterId]/briefs/route.ts',
+      'app/api/admin/research/clusters/[clusterId]/briefs/route.ts',
     ),
     'utf-8',
   );

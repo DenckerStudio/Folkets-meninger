@@ -28,7 +28,7 @@ assert.match(
 assert.match(src, /N8N_PIPELINE_HEALTH_WEBHOOK_URL/);
 
 const routeSrc = readFileSync(
-  join(process.cwd(), 'apps/admin/app/api/admin/pipeline-health/route.ts'),
+  join(process.cwd(), 'app/api/admin/pipeline-health/route.ts'),
   'utf8',
 );
 assert.match(routeSrc, /after\(/);
@@ -53,7 +53,7 @@ assert.match(
 );
 
 const reelsSrc = readFileSync(
-  join(process.cwd(), 'apps/admin/app/dashboard/admin/reels/admin-reels-client.tsx'),
+  join(process.cwd(), 'app/dashboard/admin/reels/admin-reels-client.tsx'),
   'utf8',
 );
 assert.match(reelsSrc, /pipeline-catchup-user-message/);

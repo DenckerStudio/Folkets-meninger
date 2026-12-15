@@ -57,7 +57,7 @@ assert.equal(
 );
 
 const client = readFileSync(
-  join(process.cwd(), 'apps/admin/app/dashboard/admin/oppfanget/admin-oppfanget-client.tsx'),
+  join(process.cwd(), 'app/dashboard/admin/oppfanget/admin-oppfanget-client.tsx'),
   'utf-8',
 );
 assert.match(client, /OPPFANGET_PIPELINE_EMPTY_TITLE/);

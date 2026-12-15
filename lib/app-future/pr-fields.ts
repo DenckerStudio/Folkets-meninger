@@ -27,8 +27,8 @@ const INTERNAL_ONLY_PREFIXES = [
   'evals/',
   'scripts/',
   '.github/',
-  'apps/admin/app/dashboard/admin/',
-  'apps/admin/app/api/admin/',
+  'app/dashboard/admin/',
+  'app/api/admin/',
 ] as const;
 
 const INTERNAL_FILE_GLOBS = [
