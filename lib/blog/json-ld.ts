@@ -1,3 +1,4 @@
+import { stripModelNamesFromPublicDisplayText } from '@/lib/ai/public-display-text';
 import { blogPostOgImagePath } from '@/lib/blog/urls';
 import { blogIndexPath, blogPostCanonicalUrl, blogPostPath } from '@/lib/blog/urls';
 import type { BlogPostPublic } from '@/lib/blog/types';
@@ -35,8 +36,8 @@ export function blogArticleJsonLd(post: BlogPostPublic): Record<string, unknown>
   return {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
-    headline: post.title,
-    description: post.excerpt,
+    headline: stripModelNamesFromPublicDisplayText(post.title),
+    description: stripModelNamesFromPublicDisplayText(post.excerpt),
     image: [image],
     inLanguage: SITE_LOCALE.replace('_', '-'),
     author: authorJsonLd(post),

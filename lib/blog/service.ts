@@ -322,7 +322,9 @@ export async function createBlogDraft(input: CreateBlogDraftInput): Promise<Crea
     _status: 'draft',
     ai: {
       assisted: true,
-      modelFamily: input.ai?.model_family ?? 'gemma4',
+      ...(input.ai?.model_family?.trim()
+        ? { modelFamily: input.ai.model_family.trim() }
+        : {}),
       promptVersion: input.ai?.prompt_version ?? null,
       generatedAt: input.ai?.generated_at ?? new Date().toISOString(),
     },
