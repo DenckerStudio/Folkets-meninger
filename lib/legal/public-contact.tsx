@@ -1,32 +1,23 @@
 import Link from 'next/link';
 import { DATA_CONTROLLER } from '@/lib/legal/controller';
 
-type PublicContactEmailProps = {
-  className?: string;
-};
-
-export function PublicContactEmail({ className }: PublicContactEmailProps) {
-  return (
-    <a className={className} href={`mailto:${DATA_CONTROLLER.contactEmail}`}>
-      {DATA_CONTROLLER.contactEmail}
-    </a>
-  );
-}
-
 type PublicResponsibleBlockProps = {
   className?: string;
-  contactClassName?: string;
+  linkClassName?: string;
 };
 
-/** Behandlingsansvarlig med navn og e-post for offentlige sider. */
+/** Behandlingsansvarlig med lenke til personvern-kontakt for offentlige sider. */
 export function PublicResponsibleBlock({
   className,
-  contactClassName = 'font-medium text-brand underline',
+  linkClassName = 'font-medium text-brand underline',
 }: PublicResponsibleBlockProps) {
   return (
     <p className={className}>
-      {DATA_CONTROLLER.responsibleName} er behandlingsansvarlig. Kontakt:{' '}
-      <PublicContactEmail className={contactClassName} />.
+      {DATA_CONTROLLER.responsibleName} er behandlingsansvarlig. Kontakt oss via{' '}
+      <Link className={linkClassName} href={DATA_CONTROLLER.privacyContactPath}>
+        kontaktskjemaet (personvern)
+      </Link>
+      .
     </p>
   );
 }
