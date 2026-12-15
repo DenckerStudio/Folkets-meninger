@@ -31,10 +31,11 @@ export function stripModelNamesFromPublicDisplayText(
   }
   out = out.replace(TRAILING_MODEL_CLAUSE, '');
   out = out.replace(INLINE_MODEL_TOKEN, '');
-  out = out.replace(/\s+([,.;])/g, '$1');
-  out = out.replace(/\bmed\s+og\b/gi, 'med');
-  out = out.replace(/\s+og\s+(?=[,.;]|$)/gi, ' ');
-  out = out.replace(/\s{2,}/g, ' ');
-  out = out.replace(/\s{2,}/g, ' ');
+  // Horizontal whitespace only — preserve newlines for markdown body_md.
+  out = out.replace(/[^\S\n]+([,.;])/g, '$1');
+  out = out.replace(/\bmed[ \t]+og\b/gi, 'med');
+  out = out.replace(/[^\S\n]+og[^\S\n]+(?=[,.;]|$)/gi, ' ');
+  out = out.replace(/[^\S\n]{2,}/g, ' ');
+  out = out.replace(/[^\S\n]{2,}/g, ' ');
   return out.trim();
 }

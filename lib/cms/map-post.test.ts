@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mapPayloadPostToPublic, resolvePayloadPublishedAt } from '@/lib/cms/map-post';
 import type { PayloadPost } from '@/lib/cms/types';
+import { parseMarkdown } from '@/lib/chat/markdown';
 
 assert.equal(
   resolvePayloadPublishedAt({
@@ -78,5 +79,39 @@ const withArgumentMap = mapPayloadPostToPublic({
   },
 } as PayloadPost);
 assert.equal(withArgumentMap.argument_map?.theme, 'Test');
+
+const bodyMarkdown = `## Hva foreslås
+
+Tekst her.
+
+- Punkt A
+- Punkt B`;
+
+const mappedBlogBody = mapPayloadPostToPublic({
+  id: '10',
+  slug: 'markdown-body',
+  title: 'T',
+  excerpt: 'E',
+  bodyMarkdown,
+} as PayloadPost);
+
+assert.equal(mappedBlogBody.body_md, bodyMarkdown, 'body_md beholder markdown-linjeskift');
+
+const blocks = parseMarkdown(mappedBlogBody.body_md);
+assert.ok(blocks.some((b) => b.type === 'heading' && b.level === 2));
+assert.ok(blocks.some((b) => b.type === 'list' && !b.ordered));
+
+const mappedWithModel = mapPayloadPostToPublic({
+  id: '11',
+  slug: 'markdown-model',
+  title: 'T',
+  excerpt: 'E',
+  bodyMarkdown: `## Tittel\n\nTekst med qwen3.5 her.\n\n- Liste`,
+} as PayloadPost);
+
+assert.equal(mappedWithModel.body_md, '## Tittel\n\nTekst med her.\n\n- Liste');
+const blocksAfterStrip = parseMarkdown(mappedWithModel.body_md);
+assert.ok(blocksAfterStrip.some((b) => b.type === 'heading' && b.level === 2));
+assert.ok(blocksAfterStrip.some((b) => b.type === 'list'));
 
 console.log('lib/cms/map-post.test.ts ok');

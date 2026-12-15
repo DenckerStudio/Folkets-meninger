@@ -33,4 +33,46 @@ assert.equal(
   'Utkast laget med AI-støtte, gjennomgått og godkjent av redaksjonen.',
 );
 
+const markdownBody = `Intro avsnitt.
+
+## Hva foreslås
+
+Tekst under overskrift.
+
+- Første punkt
+- Andre punkt
+
+1. Første nummer
+2. Andre nummer
+
+\`\`\`ts
+const x = 1;
+\`\`\`
+
+Etter kode.`;
+
+assert.equal(
+  stripModelNamesFromPublicDisplayText(markdownBody),
+  markdownBody,
+  'markdown uten modellnavn skal beholde alle linjeskift',
+);
+
+const markdownWithModel = `## Overskrift
+
+Avsnitt med gemma4:27b inline.
+
+- Punkt én
+- Punkt to`;
+
+assert.equal(
+  stripModelNamesFromPublicDisplayText(markdownWithModel),
+  `## Overskrift
+
+Avsnitt med inline.
+
+- Punkt én
+- Punkt to`,
+  'modellnavn fjernes per linje uten å kollapse linjeskift',
+);
+
 console.log('lib/ai/public-display-text.test.ts: ok');
