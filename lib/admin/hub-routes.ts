@@ -25,6 +25,7 @@ export const adminHubRoutes = {
       `${routes.admin}/data/research/topics/${encodeURIComponent(id)}`,
     kilder: `${routes.admin}/data/kilder`,
     embeddings: `${routes.admin}/data/embeddings`,
+    valgomatPartistandpunkt: routes.adminValgomatPartistandpunkt,
     appensFremtid: `${routes.admin}/data/appens-fremtid`,
   },
 } as const;

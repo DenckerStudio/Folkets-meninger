@@ -9,6 +9,7 @@ import {
   Columns3,
   LayoutDashboard,
   Lightbulb,
+  ListChecks,
   PenLine,
   Radar,
   Scale,
@@ -160,6 +161,14 @@ export const adminHubSections: AdminHubNavSection[] = [
         description: 'Dekning og kø for tekstvektorer',
         href: adminHubRoutes.data.embeddings,
         icon: Layers,
+        status: 'active',
+      },
+      {
+        id: 'valgomat-partistandpunkt',
+        title: 'Valgomat — partistandpunkt',
+        description: 'Godkjenn eller avvis kildebelagte partistandpunkt',
+        href: adminHubRoutes.data.valgomatPartistandpunkt,
+        icon: ListChecks,
         status: 'active',
       },
       {
