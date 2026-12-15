@@ -15,11 +15,11 @@ const panelSrc = readFileSync(
   'utf8',
 );
 const reelsSrc = readFileSync(
-  join(process.cwd(), 'app/dashboard/admin/reels/admin-reels-client.tsx'),
+  join(process.cwd(), 'apps/admin/app/dashboard/admin/reels/admin-reels-client.tsx'),
   'utf8',
 );
 const vurderSrc = readFileSync(
-  join(process.cwd(), 'app/dashboard/admin/vurder/admin-vurder-client.tsx'),
+  join(process.cwd(), 'apps/admin/app/dashboard/admin/vurder/admin-vurder-client.tsx'),
   'utf8',
 );
 

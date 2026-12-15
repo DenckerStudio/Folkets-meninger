@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { parseResetAiSummaryQueueBody } from '@/lib/content-feedback/ai-summary-queue-admin';
 
 const routeSrc = readFileSync(
-  join(process.cwd(), 'app/api/admin/ai-summary-queue/route.ts'),
+  join(process.cwd(), 'apps/admin/app/api/admin/ai-summary-queue/route.ts'),
   'utf8',
 );
 const pipelineHealthWorkflow = readFileSync(

@@ -9,7 +9,7 @@ assert.ok(nav, 'admin-nav har sak-avstemning');
 assert.equal(nav?.href, routes.adminSak);
 
 const pageSrc = readFileSync(
-  join(process.cwd(), 'app/dashboard/admin/innhold/sak-avstemninger/page.tsx'),
+  join(process.cwd(), 'apps/admin/app/dashboard/admin/innhold/sak-avstemninger/page.tsx'),
   'utf8',
 );
 assert.match(pageSrc, /listAdminSakPollIndex/);

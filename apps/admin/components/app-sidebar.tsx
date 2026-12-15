@@ -1,0 +1,42 @@
+"use client"
+
+import type { ComponentProps } from "react"
+import Link from "next/link"
+import { Shield } from "lucide-react"
+import { AdminHubNav } from "@/admin-components/admin-hub-nav"
+import {
+  Sidebar,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarRail,
+} from "@/components/ui/sidebar"
+import { adminHubRoutes } from "@/lib/admin/hub-routes"
+
+type AppSidebarProps = ComponentProps<typeof Sidebar> & {
+  navBadgeCounts?: Record<string, number>
+}
+
+export function AppSidebar({ navBadgeCounts, ...props }: AppSidebarProps) {
+  return (
+    <Sidebar collapsible="icon" className="border-r border-border" {...props}>
+      <SidebarHeader className="border-b border-border px-3 py-3">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              size="lg"
+              className="min-h-11"
+              render={<Link href={adminHubRoutes.oversikt} />}
+            >
+              <Shield className="size-5 shrink-0 text-brand" aria-hidden />
+              <span className="text-base font-semibold tracking-tight">Admin</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+      <AdminHubNav navBadgeCounts={navBadgeCounts} />
+      <SidebarRail />
+    </Sidebar>
+  )
+}

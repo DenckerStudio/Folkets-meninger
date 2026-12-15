@@ -134,6 +134,18 @@ jobs:
         run: npm run test:unit
         env:
           CI: true
+      - name: fm-admin lint, typecheck og tester
+        working-directory: apps/admin
+        run: |
+          npm run lint
+          npm run typecheck
+          npm run test:unit
+      - name: fm-admin build
+        working-directory: apps/admin
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ env.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ env.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: npm run build
       - name: fm-cms unit tests
         working-directory: cms
         run: |

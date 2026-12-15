@@ -1,0 +1,591 @@
+'use client';
+
+import { useCallback, useEffect, useId, useState } from 'react';
+import Link from 'next/link';
+import { BarChart3, Download } from 'lucide-react';
+import type { AdminAnalyticsOverview } from '@/lib/admin/analytics/overview';
+import type { AdminHttpErrorsOverview } from '@/lib/admin/analytics/http-errors';
+import type { AdminPlatformMetrics } from '@/lib/admin/analytics/platform-metrics';
+import type { AdminStatsPeriodDays } from '@/lib/admin/analytics/period-trend';
+import type { UmamiAdminStatsResult } from '@/lib/admin/analytics/umami-admin-stats';
+import { OverviewCards } from '@/components/admin/analytics/overview-cards';
+import { ShareLinksTable } from '@/components/admin/analytics/share-links-table';
+import { TrafficTable } from '@/components/admin/analytics/traffic-table';
+import { ErrorsPanel } from '@/components/admin/analytics/errors-panel';
+import { AnalyticsCollectionDisabled } from '@/components/admin/analytics/analytics-collection-disabled';
+import { PlatformKeyMetrics } from '@/components/admin/analytics/platform-key-metrics';
+import { PlatformTimeSeriesChart } from '@/components/admin/analytics/platform-time-series-chart';
+import { UmamiVisitsCard } from '@/components/admin/analytics/umami-visits-card';
+import {
+  AdminRecommendationsCard,
+  type AdminRecommendationsCardState,
+} from '@/components/admin/analytics/admin-recommendations-card';
+import type { AdminRecommendationsLoadResult } from '@/lib/admin/analytics/recommendations.types';
+import { ResponsiveRankedTable } from '@/components/admin/analytics/responsive-ranked-table';
+import { AdminBackLink } from '@/admin-components/admin-app-shell';
+import { isAnalyticsEnabled } from '@/lib/analytics/flags';
+import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
+import { PUBLIC_STATS_DISCLAIMER } from '@/lib/government-stats/snapshot';
+import { routes } from '@/lib/routes';
+import { cn } from '@/lib/utils';
+
+const STAT_TABS = [
+  { id: 'oversikt', label: 'Oversikt' },
+  { id: 'trafikk', label: 'Trafikk' },
+  { id: 'deling', label: 'Deling' },
+  { id: 'feil', label: 'Feil' },
+  { id: 'eksport', label: 'Eksport' },
+] as const;
+
+type StatTabId = (typeof STAT_TABS)[number]['id'];
+
+type LoadState =
+  | { status: 'loading' }
+  | { status: 'error' }
+  | { status: 'ready'; data: AdminAnalyticsOverview };
+
+type PlatformLoadState =
+  | { status: 'loading' }
+  | { status: 'error' }
+  | { status: 'ready'; data: AdminPlatformMetrics };
+
+function BlogPathsInline({
+  blogPaths,
+  collectionEnabled,
+}: {
+  blogPaths: NonNullable<AdminAnalyticsOverview['traffic']>['blogPaths'];
+  collectionEnabled: boolean;
+}) {
+  if (!collectionEnabled) {
+    return null;
+  }
+  if (blogPaths.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground" role="status">
+        Ingen bloggvisninger ennå.
+      </p>
+    );
+  }
+  return (
+    <ResponsiveRankedTable
+      title="Bloggstiene"
+      nameLabel="Sti"
+      valueLabel="Visninger"
+      rows={blogPaths.map((row) => ({
+        id: row.path,
+        name: row.path,
+        value: row.views,
+      }))}
+    />
+  );
+}
+
+function ExportPanel({
+  downloading,
+  onDownloadCsv,
+}: {
+  downloading: boolean;
+  onDownloadCsv: () => void;
+}) {
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl border border-border bg-muted/40 p-4 text-sm text-foreground">
+        {PUBLIC_STATS_DISCLAIMER}
+      </div>
+
+      <div className="flex flex-wrap gap-3">
+        <button
+          type="button"
+          onClick={onDownloadCsv}
+          disabled={downloading}
+          className={cn(
+            'inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:bg-brand/90 disabled:opacity-50',
+            VURDER_FOCUS_RING,
+          )}
+        >
+          <Download className="w-4 h-4" />
+          {downloading ? 'Laster ned…' : 'Last ned CSV'}
+        </button>
+        <a
+          href="/api/admin/government-stats/export?format=json&limit=200"
+          className={cn(
+            'inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted/50',
+            VURDER_FOCUS_RING,
+          )}
+        >
+          JSON (krever innlogging)
+        </a>
+        <Link
+          href={routes.innsikt}
+          className={cn(
+            'inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted/50',
+            VURDER_FOCUS_RING,
+          )}
+        >
+          Offentlig innsikt-side →
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+type UmamiLoadState =
+  | { status: 'loading' }
+  | { status: 'ready'; data: UmamiAdminStatsResult };
+
+type RecommendationsLoadState = AdminRecommendationsCardState;
+
+function OversiktPanel({
+  platformState,
+  periodDays,
+  onPeriodChange,
+  loadState,
+  umamiState,
+  recommendationsState,
+}: {
+  platformState: PlatformLoadState;
+  periodDays: AdminStatsPeriodDays;
+  onPeriodChange: (days: AdminStatsPeriodDays) => void;
+  loadState: LoadState;
+  umamiState: UmamiLoadState;
+  recommendationsState: RecommendationsLoadState;
+}) {
+  const trafficCollectionEnabled = isAnalyticsEnabled();
+
+  return (
+    <div className="space-y-6">
+      <div className="grid min-w-0 gap-4 xl:grid-cols-2">
+        <UmamiVisitsCard
+          umami={umamiState.status === 'loading' ? umamiState : umamiState.data}
+          periodDays={periodDays}
+        />
+        <AdminRecommendationsCard state={recommendationsState} />
+      </div>
+
+      {platformState.status === 'loading' ? (
+        <p className="text-sm text-muted-foreground" role="status">
+          Laster plattformtall …
+        </p>
+      ) : null}
+      {platformState.status === 'error' ? (
+        <p className="text-sm text-destructive" role="alert">
+          Kunne ikke laste plattformtall.
+        </p>
+      ) : null}
+      {platformState.status === 'ready' && platformState.data.ready ? (
+        <div className="space-y-6">
+          <PlatformKeyMetrics
+            data={platformState.data}
+            periodDays={periodDays}
+            onPeriodChange={onPeriodChange}
+            loading={false}
+          />
+          <hr className="border-border" />
+          <div className="space-y-3">
+            <h2 className="text-sm font-semibold text-foreground">Utvikling over tid</h2>
+            <PlatformTimeSeriesChart
+              series={platformState.data.series}
+              periodDays={platformState.data.periodDays}
+            />
+          </div>
+        </div>
+      ) : null}
+
+      {loadState.status === 'ready' && loadState.data.ready && loadState.data.user && loadState.data.traffic ? (
+        <hr className="border-border" />
+      ) : null}
+      {loadState.status === 'ready' && loadState.data.ready && loadState.data.user && loadState.data.traffic ? (
+        trafficCollectionEnabled ? (
+          <OverviewCards user={loadState.data.user} traffic={loadState.data.traffic} />
+        ) : (
+          <div className="space-y-4">
+            <AnalyticsCollectionDisabled />
+            <OverviewCards user={loadState.data.user} traffic={loadState.data.traffic} />
+          </div>
+        )
+      ) : null}
+    </div>
+  );
+}
+
+function StatTabPanel({
+  tab,
+  loadState,
+  platformState,
+  periodDays,
+  onPeriodChange,
+  downloading,
+  onDownloadCsv,
+  edgeState,
+  umamiState,
+  recommendationsState,
+}: {
+  tab: StatTabId;
+  loadState: LoadState;
+  platformState: PlatformLoadState;
+  periodDays: AdminStatsPeriodDays;
+  onPeriodChange: (days: AdminStatsPeriodDays) => void;
+  downloading: boolean;
+  onDownloadCsv: () => void;
+  edgeState:
+    | { status: 'loading' }
+    | { status: 'error' }
+    | { status: 'ready'; data: AdminHttpErrorsOverview };
+  umamiState: UmamiLoadState;
+  recommendationsState: RecommendationsLoadState;
+}) {
+  const trafficCollectionEnabled = isAnalyticsEnabled();
+
+  if (tab === 'eksport') {
+    return <ExportPanel downloading={downloading} onDownloadCsv={onDownloadCsv} />;
+  }
+
+  if (tab === 'feil') {
+    const appLoading = loadState.status === 'loading';
+    const appError = loadState.status === 'error';
+    const appReady =
+      loadState.status === 'ready' && Boolean(loadState.data.ready && loadState.data.traffic);
+    const appErrors =
+      loadState.status === 'ready' && loadState.data.ready && loadState.data.traffic
+        ? loadState.data.traffic.topAppErrors
+        : [];
+    return (
+      <ErrorsPanel
+        collectionEnabled={trafficCollectionEnabled}
+        appLoading={appLoading}
+        appError={appError}
+        appReady={appReady}
+        appErrors={appErrors}
+        edge={edgeState.status === 'ready' ? edgeState.data : null}
+        edgeLoading={edgeState.status === 'loading'}
+        edgeError={edgeState.status === 'error'}
+      />
+    );
+  }
+
+  if (tab === 'oversikt') {
+    return (
+      <OversiktPanel
+        platformState={platformState}
+        periodDays={periodDays}
+        onPeriodChange={onPeriodChange}
+        loadState={loadState}
+        umamiState={umamiState}
+        recommendationsState={recommendationsState}
+      />
+    );
+  }
+
+  if (loadState.status === 'loading') {
+    return (
+      <p className="text-sm text-muted-foreground" role="status">
+        Laster statistikk …
+      </p>
+    );
+  }
+
+  if (loadState.status === 'error') {
+    return (
+      <p className="text-sm text-destructive" role="alert">
+        Kunne ikke laste statistikk.
+      </p>
+    );
+  }
+
+  const { data } = loadState;
+
+  if (!data.ready) {
+    return null;
+  }
+
+  switch (tab) {
+    case 'trafikk':
+      if (!data.traffic) {
+        return null;
+      }
+      return (
+        <div className="space-y-8">
+          <TrafficTable
+            topPaths={data.traffic.topPaths}
+            channels={data.traffic.channels}
+            collectionEnabled={trafficCollectionEnabled}
+          />
+          <BlogPathsInline
+            blogPaths={data.traffic.blogPaths}
+            collectionEnabled={trafficCollectionEnabled}
+          />
+        </div>
+      );
+    case 'deling':
+      return <ShareLinksTable links={data.links} />;
+    default: {
+      const unreachable: never = tab;
+      return unreachable;
+    }
+  }
+}
+
+type EdgeLoadState =
+  | { status: 'loading' }
+  | { status: 'error' }
+  | { status: 'ready'; data: AdminHttpErrorsOverview };
+
+function normalizedUmamiAdminHref(value: string | null | undefined): string | null {
+  const trimmed = value?.trim();
+  if (!trimmed) return null;
+  try {
+    const url = new URL(trimmed);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+export default function AdminStatistikkClient({
+  umamiAdminUrl = null,
+  embedded = false,
+}: {
+  umamiAdminUrl?: string | null;
+  embedded?: boolean;
+}) {
+  const umamiHref = normalizedUmamiAdminHref(umamiAdminUrl);
+  const tablistId = useId();
+  const [tab, setTab] = useState<StatTabId>('oversikt');
+  const [periodDays, setPeriodDays] = useState<AdminStatsPeriodDays>(30);
+  const [loadState, setLoadState] = useState<LoadState>({ status: 'loading' });
+  const [platformState, setPlatformState] = useState<PlatformLoadState>({ status: 'loading' });
+  const [edgeState, setEdgeState] = useState<EdgeLoadState>({ status: 'loading' });
+  const [umamiState, setUmamiState] = useState<UmamiLoadState>({ status: 'loading' });
+  const [recommendationsState, setRecommendationsState] =
+    useState<RecommendationsLoadState>({ status: 'loading' });
+  const [downloading, setDownloading] = useState(false);
+
+  const loadUmami = useCallback(async (days: AdminStatsPeriodDays) => {
+    setUmamiState({ status: 'loading' });
+    try {
+      const res = await fetch(`/api/admin/analytics/umami?days=${days}`, {
+        credentials: 'same-origin',
+      });
+      if (!res.ok) {
+        setUmamiState({ status: 'ready', data: { status: 'error' } });
+        return;
+      }
+      const data = (await res.json()) as UmamiAdminStatsResult;
+      setUmamiState({ status: 'ready', data });
+    } catch {
+      setUmamiState({ status: 'ready', data: { status: 'error' } });
+    }
+  }, []);
+
+  const loadRecommendations = useCallback(async () => {
+    setRecommendationsState({ status: 'loading' });
+    try {
+      const res = await fetch('/api/admin/analytics/recommendations', {
+        credentials: 'same-origin',
+      });
+      if (!res.ok) {
+        setRecommendationsState({ status: 'error' });
+        return;
+      }
+      const data = (await res.json()) as AdminRecommendationsLoadResult;
+      setRecommendationsState(data);
+    } catch {
+      setRecommendationsState({ status: 'error' });
+    }
+  }, []);
+
+  const loadPlatform = useCallback(async (days: AdminStatsPeriodDays) => {
+    setPlatformState({ status: 'loading' });
+    try {
+      const res = await fetch(`/api/admin/analytics/platform?days=${days}`, {
+        credentials: 'same-origin',
+      });
+      if (!res.ok) {
+        setPlatformState({ status: 'error' });
+        return;
+      }
+      const data = (await res.json()) as AdminPlatformMetrics;
+      setPlatformState({ status: 'ready', data });
+    } catch {
+      setPlatformState({ status: 'error' });
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      setLoadState({ status: 'loading' });
+      try {
+        const res = await fetch('/api/admin/analytics/overview', { credentials: 'same-origin' });
+        if (!res.ok) {
+          if (!cancelled) setLoadState({ status: 'error' });
+          return;
+        }
+        const data = (await res.json()) as AdminAnalyticsOverview;
+        if (!cancelled) setLoadState({ status: 'ready', data });
+      } catch {
+        if (!cancelled) setLoadState({ status: 'error' });
+      }
+    }
+
+    async function loadEdge() {
+      setEdgeState({ status: 'loading' });
+      try {
+        const res = await fetch('/api/admin/analytics/http-errors?days=30', {
+          credentials: 'same-origin',
+        });
+        if (!res.ok) {
+          if (!cancelled) setEdgeState({ status: 'error' });
+          return;
+        }
+        const data = (await res.json()) as AdminHttpErrorsOverview;
+        if (!cancelled) setEdgeState({ status: 'ready', data });
+      } catch {
+        if (!cancelled) setEdgeState({ status: 'error' });
+      }
+    }
+
+    void load();
+    void loadEdge();
+    void loadRecommendations();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [loadRecommendations]);
+
+  useEffect(() => {
+    void loadPlatform(periodDays);
+    void loadUmami(periodDays);
+  }, [loadPlatform, loadUmami, periodDays]);
+
+  const downloadCsv = async () => {
+    setDownloading(true);
+    try {
+      const res = await fetch('/api/admin/government-stats/export?format=csv&limit=200');
+      if (!res.ok) return;
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `folkets-meninger-statistikk-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  return (
+    <div className="min-w-0 max-w-full space-y-6 overflow-x-clip">
+      {embedded ? (
+        <p className="text-sm text-muted-foreground">
+          Plattformtall fra databasen, besøk og deling. Myndighetseksport finnes under fanen Eksport.
+          {umamiHref ? (
+            <>
+              {' '}
+              <a
+                href={umamiHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(
+                  'font-medium text-brand underline-offset-4 hover:underline',
+                  VURDER_FOCUS_RING,
+                )}
+              >
+                Åpne trafikk i Umami
+                <span className="sr-only">
+                  {' '}
+                  (åpnes i ny fane med detaljert trafikk i Umami)
+                </span>
+              </a>
+            </>
+          ) : null}
+        </p>
+      ) : (
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
+            <BarChart3 className="w-6 h-6 text-brand" aria-hidden />
+            Statistikk
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Plattformtall fra databasen, besøk og deling. Myndighetseksport finnes under fanen Eksport.
+          </p>
+          {umamiHref ? (
+            <p className="mt-2 text-sm">
+              <a
+                href={umamiHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(
+                  'font-medium text-brand underline-offset-4 hover:underline',
+                  VURDER_FOCUS_RING,
+                )}
+              >
+                Åpne detaljert trafikk i Umami
+                <span aria-hidden="true"> ↗</span>
+                <span className="sr-only">
+                  {' '}
+                  (åpnes i ny fane med detaljert trafikk i Umami)
+                </span>
+              </a>
+            </p>
+          ) : null}
+        </div>
+      )}
+
+      <div
+        className="-mx-1 flex gap-1 overflow-x-auto rounded-xl bg-muted/50 p-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden"
+        role="tablist"
+        aria-label="Statistikkfaner"
+      >
+        {STAT_TABS.map((item) => {
+          const selected = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              id={`${tablistId}-${item.id}`}
+              role="tab"
+              aria-selected={selected}
+              aria-controls={`${tablistId}-${item.id}-panel`}
+              onClick={() => setTab(item.id)}
+              className={cn(
+                'inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg px-3 py-2.5 text-sm font-medium transition-colors sm:min-w-[6.5rem] sm:flex-1',
+                VURDER_FOCUS_RING,
+                selected
+                  ? 'bg-card text-brand shadow-sm'
+                  : 'text-muted-foreground hover:bg-card/60 hover:text-foreground',
+              )}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <section
+        id={`${tablistId}-${tab}-panel`}
+        role="tabpanel"
+        aria-labelledby={`${tablistId}-${tab}`}
+      >
+        <StatTabPanel
+          tab={tab}
+          loadState={loadState}
+          platformState={platformState}
+          periodDays={periodDays}
+          onPeriodChange={setPeriodDays}
+          downloading={downloading}
+          onDownloadCsv={downloadCsv}
+          edgeState={edgeState}
+          umamiState={umamiState}
+          recommendationsState={recommendationsState}
+        />
+      </section>
+
+      {embedded ? null : <AdminBackLink />}
+    </div>
+  );
+}

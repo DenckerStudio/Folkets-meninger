@@ -17,7 +17,7 @@ assert.match(footer, /showAnalyticsNotice/);
 assert.doesNotMatch(footer, /Vi teller besøk anonymt på vår egen server\.\{' '\}/);
 
 const statistikkClient = readFileSync(
-  join(process.cwd(), 'app/dashboard/admin/statistikk/admin-statistikk-client.tsx'),
+  join(process.cwd(), 'apps/admin/app/dashboard/admin/statistikk/admin-statistikk-client.tsx'),
   'utf8',
 );
 assert.match(statistikkClient, /isAnalyticsEnabled\(\)/);
