@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { PublicSiteLink } from '@/components/admin/public-site-link';
 import { useCallback, useEffect, useState, useTransition } from 'react';
 import { Languages } from 'lucide-react';
 import { formatWhen } from '@/components/appens-fremtid/format';
@@ -75,12 +76,12 @@ export function IssueTranslationReview() {
                 ) : null}
               </div>
               <p className="mt-2 text-sm font-medium text-foreground">
-                <Link
+                <PublicSiteLink
                   href={routes.sak(item.issueId)}
                   className="min-h-11 underline-offset-4 hover:underline"
                 >
                   {item.issueTitle ?? item.issueId}
-                </Link>
+                </PublicSiteLink>
               </p>
               {item.title ? (
                 <p className="mt-2 text-sm text-foreground">

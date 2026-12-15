@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { PublicSiteLink } from '@/components/admin/public-site-link';
 import { ExternalLink, Loader2 } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -151,12 +152,12 @@ export function AboutBlogPendingPanel({ publicCategoryHref }: { publicCategoryHr
             forkast hvis den ikke skal ut.
           </p>
         </div>
-        <Link
+        <PublicSiteLink
           href={publicCategoryHref}
           className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
           Se temaet på bloggen
-        </Link>
+        </PublicSiteLink>
       </div>
 
       {lookupFailed ? (

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
+import { PublicSiteLink } from '@/components/admin/public-site-link';
 import { useRouter } from 'next/navigation';
 import { ExternalLink, Loader2, Radar } from 'lucide-react';
 import { AdminBackLink } from '@/components/admin/admin-shell';
@@ -362,9 +363,12 @@ function RedditSignalRow({
 
       <div className="mt-3 flex flex-wrap gap-3 text-xs text-muted-foreground">
         {row.stortingetIssueId ? (
-          <Link href={routes.sak(row.stortingetIssueId)} className="min-h-11 text-brand hover:underline">
+          <PublicSiteLink
+            href={routes.sak(row.stortingetIssueId)}
+            className="min-h-11 text-brand hover:underline"
+          >
             {row.relatedIssueTitle ?? `Sak ${row.stortingetIssueId}`}
-          </Link>
+          </PublicSiteLink>
         ) : (
           <span>Ingen sak koblet</span>
         )}

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { PublicSiteLink } from '@/components/admin/public-site-link';
 import { AlertTriangle, ExternalLink } from 'lucide-react';
 import { formatOppfangetConfidence } from '@/lib/admin/oppfanget/format-confidence';
 import {
@@ -154,13 +155,13 @@ function PollLinkCell({ row, mobile = false }: { row: OppfangetClusterRow; mobil
       ? 'Utkast'
       : 'Avstemning';
   return (
-    <Link
+    <PublicSiteLink
       href={link}
       className={mobile ? mobileTextLinkClass : cn(tapLinkClass, 'font-medium')}
       aria-label={isDraft ? 'Åpne utkast' : 'Åpne avstemning'}
     >
       {label}
-    </Link>
+    </PublicSiteLink>
   );
 }
 
@@ -170,9 +171,12 @@ function RedditRelatedIssueCell({ row }: { row: OppfangetRedditRow }) {
   }
   const label = redditRelatedIssueLinkLabel(row);
   return (
-    <Link href={routes.sak(row.relatedIssueId)} className={cn(tapLinkClass, 'text-xs font-medium')}>
+    <PublicSiteLink
+      href={routes.sak(row.relatedIssueId)}
+      className={cn(tapLinkClass, 'text-xs font-medium')}
+    >
       {label}
-    </Link>
+    </PublicSiteLink>
   );
 }
 

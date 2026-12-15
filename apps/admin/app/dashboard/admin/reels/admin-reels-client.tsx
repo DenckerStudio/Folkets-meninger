@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
+import { PublicSiteLink } from '@/components/admin/public-site-link';
 import { AlertCircle, CheckCircle2, Loader2, X } from 'lucide-react';
 import { CivicBubble } from '@/components/icons/civic';
 import { pollDraftGenerationStatusLabel } from '@/lib/admin/poll-draft-generation';
@@ -385,7 +386,7 @@ export default function AdminReelsClient({
                     </p>
                   </div>
                   <div className="flex shrink-0 gap-2">
-                    <Link
+                    <PublicSiteLink
                       href={routes.sak(row.issueId)}
                       className={cn(
                         'inline-flex min-h-11 items-center rounded-lg border border-border px-3 py-2 text-xs font-medium text-foreground hover:bg-muted/50',
@@ -393,7 +394,7 @@ export default function AdminReelsClient({
                       )}
                     >
                       Åpne sak
-                    </Link>
+                    </PublicSiteLink>
                     <button
                       type="button"
                       ref={(el) => {
@@ -545,7 +546,7 @@ export default function AdminReelsClient({
           Vurder utkast
         </Link>
         {!SYSTEM_REELS_RETIRED ? (
-          <Link
+          <PublicSiteLink
             href={routes.saker}
             className={cn(
               'inline-flex min-h-11 items-center font-medium text-brand hover:underline',
@@ -553,9 +554,9 @@ export default function AdminReelsClient({
             )}
           >
             Offentlig Reels-feed
-          </Link>
+          </PublicSiteLink>
         ) : (
-          <Link
+          <PublicSiteLink
             href={routes.avstemninger}
             className={cn(
               'inline-flex min-h-11 items-center font-medium text-brand hover:underline',
@@ -563,7 +564,7 @@ export default function AdminReelsClient({
             )}
           >
             Avstemninger
-          </Link>
+          </PublicSiteLink>
         )}
         <AdminBackLink />
       </div>

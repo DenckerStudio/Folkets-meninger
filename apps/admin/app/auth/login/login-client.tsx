@@ -10,6 +10,7 @@ import { labelForLoginNext } from '@/lib/login-next-label';
 import { toRelativeNext } from '@/lib/safe-redirect';
 import { routes } from '@/lib/routes';
 import Link from 'next/link';
+import { PublicSiteLink } from '@/components/admin/public-site-link';
 
 export default function LoginClient() {
   const [isLoading, setIsLoading] = useState(false);
@@ -256,12 +257,12 @@ export default function LoginClient() {
     <div className="flex flex-col px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
       <FadeIn delay={0.1}>
         <div className="sm:mx-auto sm:w-full sm:max-w-md">
-          <Link
+          <PublicSiteLink
             href={routes.home}
             className="inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground hover:text-brand"
           >
             ← Til forsiden
-          </Link>
+          </PublicSiteLink>
           <div className="flex justify-center">
             <div className="w-16 h-16 bg-brand/10 rounded-2xl flex items-center justify-center">
               <ShieldCheck className="w-8 h-8 text-brand" />
@@ -422,12 +423,12 @@ export default function LoginClient() {
                 </div>
                 {!isRegister ? (
                   <p className="mt-2 text-right">
-                    <Link
+                    <PublicSiteLink
                       href={routes.glemtPassord}
                       className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:text-brand/80"
                     >
                       Glemt passord?
-                    </Link>
+                    </PublicSiteLink>
                   </p>
                 ) : null}
               </div>
@@ -444,8 +445,15 @@ export default function LoginClient() {
                   <span className="space-y-1">
                     <span className="block">Jeg bekrefter at jeg er 16 år eller eldre</span>
                     <span className="block text-xs text-muted-foreground">
-                      Les vår <Link href={routes.personvern} className="underline hover:text-brand">personvernerklæring</Link>{' '}
-                      og <Link href={routes.vilkar} className="underline hover:text-brand">brukervilkår</Link>.
+                      Les vår{' '}
+                      <PublicSiteLink href={routes.personvern} className="underline hover:text-brand">
+                        personvernerklæring
+                      </PublicSiteLink>{' '}
+                      og{' '}
+                      <PublicSiteLink href={routes.vilkar} className="underline hover:text-brand">
+                        brukervilkår
+                      </PublicSiteLink>
+                      .
                     </span>
                   </span>
                 </label>

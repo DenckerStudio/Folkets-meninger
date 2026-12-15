@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { PublicSiteLink } from '@/components/admin/public-site-link';
 import {
   formatRecommendationMetricsLine,
   formatRecommendationsGeneratedAtOslo,
@@ -110,7 +110,7 @@ export function AdminRecommendationsCard({ state }: AdminRecommendationsCardProp
                         <ul className="mt-3 flex min-w-0 flex-wrap gap-2">
                           {item.links.map((link) => (
                             <li key={`${itemKey}-${link.path}`}>
-                              <Link
+                              <PublicSiteLink
                                 href={link.path}
                                 className={cn(
                                   'inline-flex min-h-11 min-w-0 max-w-full items-center rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-brand hover:bg-muted/50',
@@ -118,7 +118,7 @@ export function AdminRecommendationsCard({ state }: AdminRecommendationsCardProp
                                 )}
                               >
                                 <span className="truncate">{link.label}</span>
-                              </Link>
+                              </PublicSiteLink>
                             </li>
                           ))}
                         </ul>
