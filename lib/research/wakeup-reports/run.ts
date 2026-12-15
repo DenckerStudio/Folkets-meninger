@@ -5,6 +5,8 @@ import {
 import { evaluateResearchTopicForWakeup } from '@/lib/research/wakeup-reports/evaluate-topic';
 import { buildWakeupReportRequestId } from '@/lib/research/wakeup-reports/request-id';
 import { postWakeupReportWebhook } from '@/lib/research/wakeup-reports/webhook';
+import { checkResearchTopicFreshness } from '@/lib/freshness/gate';
+import { wakeupPassesResearchException } from '@/lib/freshness/research-exception';
 import { getServiceSupabase } from '@/lib/supabase';
 
 export type WakeupReportRunResult = {
@@ -12,6 +14,7 @@ export type WakeupReportRunResult = {
   webhooksTriggered: number;
   skippedAlreadyDispatched: number;
   skippedNotEligible: number;
+  skippedStale: number;
 };
 
 async function loadDispatchedRequestIds(requestIds: string[]): Promise<Set<string>> {
@@ -64,6 +67,7 @@ export async function runWakeupReportCheck(args?: {
     webhooksTriggered: 0,
     skippedAlreadyDispatched: 0,
     skippedNotEligible: 0,
+    skippedStale: 0,
   };
 
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return empty;
@@ -93,6 +97,7 @@ export async function runWakeupReportCheck(args?: {
   let webhooksTriggered = 0;
   let skippedAlreadyDispatched = 0;
   let skippedNotEligible = 0;
+  let skippedStale = 0;
 
   for (const topic of topicRows) {
     const topicId = String(topic.id);
@@ -114,6 +119,18 @@ export async function runWakeupReportCheck(args?: {
 
     if (ctx.evaluation.agreement.status !== 'pass') {
       skippedNotEligible += 1;
+      continue;
+    }
+
+    const freshness = await checkResearchTopicFreshness({
+      scope: 'wakeup_report',
+      topic: ctx.topic,
+      issueId: ctx.issueId,
+      passes_research_threshold: wakeupPassesResearchException(ctx.evaluation),
+      now,
+    });
+    if (!freshness.allowed) {
+      skippedStale += 1;
       continue;
     }
 
@@ -153,5 +170,6 @@ export async function runWakeupReportCheck(args?: {
     webhooksTriggered,
     skippedAlreadyDispatched,
     skippedNotEligible,
+    skippedStale,
   };
 }

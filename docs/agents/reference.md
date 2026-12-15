@@ -237,6 +237,15 @@ infra/               coolify/ (cms.md + historical plan), searxng/
   `poll_votes`, encrypted receipts. Choices are `ja`/`nei`/`blank`. Voting requires login.
   Stortinget-aligned polls on Utforsk remain; the n8n/Ollama Reels pipeline is off.
 - Fylke breakdowns only count `users.fylke_code` when `fylke_verified` is true.
+- **Avstemningsvarsel (terskel)** og **vekkerklokke** bruker felles ferskhet i
+  `lib/freshness/`: sak/tema med siste aktivitet eldre enn **90** dager gir ikke varsel
+  eller rapportutkast med mindre unntak (ny relatert aktivitet siste **30** dager via
+  kategori, `research_topics.cluster_id`, `topic_external_signals.related_issue_ids`
+  eller votering i cachet `detail_json`; tema som allerede passerer eksisterende
+  terskelvurdering; nye brukermeninger siste 30 dager). Standardgrenser:
+  `lib/freshness/config.ts`. n8n: `POST /api/ops/freshness-check` (`x-cron-secret`, batch
+  1–100, ingen DB-skriving). Dedikert voteringstabell finnes ikke — votering i saksgang
+  fra cachet `detail_json` (ikke live Stortinget-API i cron-løkken).
 
 ### Høringer
 

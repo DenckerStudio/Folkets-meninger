@@ -9,6 +9,8 @@ import { buildPollThresholdDraftText } from '@/lib/polls/threshold/draft';
 import { evaluateResearchTopicForThreshold } from '@/lib/polls/threshold/evaluate-topic';
 import { isoWeekStartUtc } from '@/lib/polls/threshold/signals';
 import type { PollThresholdCriterionResult } from '@/lib/polls/threshold/types';
+import { checkResearchTopicFreshness } from '@/lib/freshness/gate';
+import { pollThresholdPassesResearchException } from '@/lib/freshness/research-exception';
 import { getServiceSupabase } from '@/lib/supabase';
 
 export const POLL_THRESHOLD_ALERT_TYPE = 'poll_threshold_candidate';
@@ -19,6 +21,7 @@ export type PollThresholdRunResult = {
   alertsSent: number;
   draftsCreated: number;
   skippedCap: number;
+  skippedStale: number;
 };
 
 async function countAlertsThisWeek(weekStart: string): Promise<number> {
@@ -142,6 +145,7 @@ export async function runPollThresholdCheck(args?: {
     alertsSent: 0,
     draftsCreated: 0,
     skippedCap: 0,
+    skippedStale: 0,
   };
 
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return empty;
@@ -205,9 +209,22 @@ export async function runPollThresholdCheck(args?: {
 
   let alertsSent = 0;
   let draftsCreated = 0;
+  let skippedStale = 0;
 
   for (const ctx of alertQueue) {
     if (alertsThisWeek >= config.maxAlertsPerWeek) break;
+
+    const freshness = await checkResearchTopicFreshness({
+      scope: 'poll_threshold',
+      topic: ctx.topic,
+      issueId: ctx.issueId,
+      passes_research_threshold: pollThresholdPassesResearchException(ctx.evaluation),
+      now,
+    });
+    if (!freshness.allowed) {
+      skippedStale += 1;
+      continue;
+    }
 
     const draftText = buildPollThresholdDraftText({
       topic: ctx.topic,
@@ -258,5 +275,6 @@ export async function runPollThresholdCheck(args?: {
     alertsSent,
     draftsCreated,
     skippedCap: alertsThisWeek >= config.maxAlertsPerWeek ? 1 : 0,
+    skippedStale,
   };
 }
