@@ -21,7 +21,7 @@ export function useReelVote(item: SystemReelFeedItem) {
   const vote = async (choice: PollChoice) => {
     if (!votingOpen || userVote || busy) return false;
     if (!user) {
-      router.push(`${routes.login}?next=${encodeURIComponent(routes.utforskReels(item.poll.id))}`);
+      router.push(`${routes.login}?next=${encodeURIComponent(routes.sakerReels(item.poll.id))}`);
       return false;
     }
     setBusy(true);

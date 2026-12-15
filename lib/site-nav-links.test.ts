@@ -45,8 +45,8 @@ test('logged-in header adds Min side; guests keep core only', () => {
 });
 
 test('utforsk is active on sak pages and reels', () => {
-  assert.equal(isUtforskActive(routes.utforsk), true);
-  assert.equal(isUtforskActive(`${routes.utforsk}/reels`), true);
+  assert.equal(isUtforskActive(routes.saker), true);
+  assert.equal(isUtforskActive(`${routes.saker}/reels`), true);
   assert.equal(isUtforskActive(`${DASHBOARD_PREFIX}/sak/123`), true);
 });
 
@@ -97,7 +97,7 @@ test('avstemninger is item index 2 in dashboard sidebar; politiker-hub still abs
 test('dashboard sidebar has exact title order', () => {
   const expectedTitles = [
     'Folkets meninger',
-    'Utforsk',
+    'Saker',
     'Avstemninger',
     'Høringer',
     'Politikere',

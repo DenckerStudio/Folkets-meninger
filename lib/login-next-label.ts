@@ -2,7 +2,7 @@ import { DASHBOARD_PREFIX, routes } from '@/lib/routes';
 
 const EXACT_LABELS: Record<string, string> = {
   [routes.dashboard]: 'dashboardet',
-  [routes.utforsk]: 'Utforsk',
+  [routes.saker]: 'Saker',
   [routes.folketsMeninger]: 'Folkets meninger',
   [routes.avstemninger]: 'Avstemninger',
   [routes.horinger]: 'Høringer',

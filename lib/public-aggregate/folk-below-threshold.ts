@@ -21,7 +21,7 @@ export function folkBelowThresholdNextStep(openPollId: string | null | undefined
   }
   return {
     kind: 'explore',
-    href: routes.utforsk,
-    label: 'Utforsk saker →',
+    href: routes.saker,
+    label: 'Saker →',
   };
 }

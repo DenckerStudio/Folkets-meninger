@@ -189,7 +189,7 @@ export function postOnboardingDestination(
   const dest =
     cleaned.startsWith('/dashboard') || cleaned.startsWith('/del')
       ? cleaned
-      : '/dashboard/utforsk';
+      : '/dashboard/saker';
   if (!options?.startTour) return dest;
   const sep = dest.includes('?') ? '&' : '?';
   return `${dest}${sep}${PRODUCT_TOUR_QUERY}=1`;
@@ -200,8 +200,8 @@ export function onboardingPathWithNext(nextPath: string): string {
 }
 
 export function utforskWithTour(startTour = true): string {
-  if (!startTour) return '/dashboard/utforsk';
-  return `/dashboard/utforsk?${PRODUCT_TOUR_QUERY}=1`;
+  if (!startTour) return '/dashboard/saker';
+  return `/dashboard/saker?${PRODUCT_TOUR_QUERY}=1`;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -225,7 +225,7 @@ export type ProductTourStep = {
 export const PRODUCT_TOUR_STEPS: readonly ProductTourStep[] = [
   {
     id: 'utforsk',
-    title: 'Utforsk saker',
+    title: 'Saker',
     body: 'Her finner du lovforslag og representantforslag fra Stortinget. Åpne en sak for å lese, følge og stemme.',
     selector: '[data-tour="utforsk"]',
     placement: 'right',

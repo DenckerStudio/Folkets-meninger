@@ -7,7 +7,7 @@ const notice = readFileSync(
   'utf8',
 );
 const embed = readFileSync(join(process.cwd(), 'app/embed/[id]/page.tsx'), 'utf8');
-const utforsk = readFileSync(join(process.cwd(), 'app/dashboard/utforsk/explore-client.tsx'), 'utf8');
+const utforsk = readFileSync(join(process.cwd(), 'app/dashboard/saker/explore-client.tsx'), 'utf8');
 
 assert.match(notice, /linkOpensInNewTab/);
 assert.match(notice, /target="_blank"/);

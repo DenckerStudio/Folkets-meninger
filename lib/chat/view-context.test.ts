@@ -17,7 +17,7 @@ test('resolveChatView detects sak, mening, politiker, reel and horing ids', () =
 });
 
 test('resolveChatView handles list routes and query strings', () => {
-  assert.deepEqual(resolveChatView('/dashboard/utforsk'), { kind: 'utforsk', id: null });
+  assert.deepEqual(resolveChatView('/dashboard/saker'), { kind: 'utforsk', id: null });
   assert.deepEqual(resolveChatView('/dashboard/folkets-meninger'), {
     kind: 'folkets-meninger',
     id: null,

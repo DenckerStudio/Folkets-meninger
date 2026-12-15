@@ -182,6 +182,7 @@ export function DashboardNavProvider({ children }: { children: React.ReactNode }
 
 export function DashboardNavMenuButton({ className }: { className?: string }) {
   const nav = useDashboardNavOptional();
+  const reducedMotion = usePrefersReducedMotion();
   if (!nav) return null;
 
   // Hide the header toggle while the drawer is open so it never floats above
@@ -195,8 +196,24 @@ export function DashboardNavMenuButton({ className }: { className?: string }) {
       onClick={nav.toggle}
       className={cn('min-h-[44px] min-w-[44px]', className)}
       aria-label="Åpne meny"
+      aria-expanded={nav.open}
     >
-      <Menu className="h-5 w-5" />
+      <span className="relative flex h-5 w-5 items-center justify-center" aria-hidden>
+        <Menu
+          className={cn(
+            'absolute h-5 w-5 transition-all duration-200',
+            nav.open ? 'scale-75 opacity-0 rotate-90' : 'scale-100 opacity-100 rotate-0',
+            reducedMotion && nav.open && 'opacity-0',
+          )}
+        />
+        <X
+          className={cn(
+            'absolute h-5 w-5 transition-all duration-200',
+            nav.open ? 'scale-100 opacity-100 rotate-0' : 'scale-75 opacity-0 -rotate-90',
+            reducedMotion && !nav.open && 'opacity-0',
+          )}
+        />
+      </span>
     </button>
   );
 }

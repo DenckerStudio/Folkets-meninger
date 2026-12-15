@@ -29,7 +29,7 @@ export default function DialogSamplesSharePage() {
       <ShareDialog
         open={open}
         onClose={() => setOpen(false)}
-        url="https://www.folkets-meninger.no/dashboard/utforsk"
+        url="https://www.folkets-meninger.no/dashboard/saker"
         title="Skal Norge satse mer på karbonfangst?"
         description="Et eksempel på forhåndsvisning i delingsdialogen."
         previewImageUrl="/opengraph-image"

@@ -34,7 +34,7 @@ async function withMockShare(
 const input = {
   title: 'Tittel',
   text: 'Tekst',
-  url: '/dashboard/utforsk',
+  url: '/dashboard/saker',
 };
 
 void (async () => {

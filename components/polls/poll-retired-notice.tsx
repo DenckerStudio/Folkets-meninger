@@ -36,12 +36,12 @@ export function PollRetiredNotice({
   const bare = variant === 'bare';
 
   const actionLink = linkOpensInNewTab ? (
-    <a href={routes.utforsk} target="_blank" rel="noopener noreferrer" className={linkClassName}>
-      Utforsk saker
+    <a href={routes.saker} target="_blank" rel="noopener noreferrer" className={linkClassName}>
+      Saker
     </a>
   ) : (
-    <Link href={routes.utforsk} className={linkClassName}>
-      Utforsk saker
+    <Link href={routes.saker} className={linkClassName}>
+      Saker
     </Link>
   );
 

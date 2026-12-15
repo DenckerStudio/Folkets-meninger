@@ -31,8 +31,8 @@ export const OM_WHY_POINTS = [
 
 export const OM_PROCESS_STEPS = [
   {
-    title: 'Utforsk saker',
-    body: 'Se aktuelle og behandlede saker på Utforsk og åpne sakssider med dokumenter og AI-sammendrag når det finnes.',
+    title: 'Saker',
+    body: 'Se aktuelle og behandlede saker i Saker og åpne sakssider med dokumenter og AI-sammendrag når det finnes.',
   },
   {
     title: 'Stem og skriv',
@@ -44,7 +44,7 @@ export const OM_PROCESS_STEPS = [
   },
   {
     title: 'Avstemninger',
-    body: `${pollBallotAltTextPhrase()}-avstemninger på Utforsk knyttet til saker fra Stortinget. Du må være innlogget for å stemme.`,
+    body: `${pollBallotAltTextPhrase()}-avstemninger i Saker knyttet til saker fra Stortinget. Du må være innlogget for å stemme.`,
   },
   {
     title: 'Valgomat 2.0',

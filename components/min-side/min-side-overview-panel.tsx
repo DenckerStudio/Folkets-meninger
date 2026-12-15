@@ -119,10 +119,10 @@ export function MinSideOverviewPanel({
           Se stemmer og meninger
         </Link>
         <Link
-          href={routes.utforsk}
+          href={routes.saker}
           className="inline-flex min-h-11 items-center rounded-xl border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-muted"
         >
-          Utforsk saker
+          Saker
         </Link>
         {showAdminLink ? (
           <Link

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense } from 'react';
+import React, { Suspense, useMemo } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -14,6 +14,8 @@ import { touchTargetIconButtonClass, touchTargetLinkClass } from '@/lib/touch-ta
 import { DashboardNavMenuButton } from '@/components/dashboard/dashboard-nav-context';
 import { ProfileMenuDropdown } from '@/components/profile/profile-menu-dropdown';
 import { NotificationsBell } from '@/components/notifications/notifications-bell';
+import { SiteHeaderPrimaryNav } from '@/components/site/site-header-primary-nav';
+import { AppPublicMobileNav } from '@/components/site/app-public-mobile-nav';
 
 export function Header() {
   const scrolled = useScroll(10);
@@ -26,15 +28,24 @@ export function Header() {
   const logoHref = isPublicProfilePath(pathname)
     ? routes.home
     : isLoggedIn
-      ? routes.utforsk
+      ? routes.saker
       : routes.home;
+
+  const primaryLinks = useMemo(() => {
+    if (inDashboard && isLoggedIn) {
+      return [loggedInHeaderNavLink];
+    }
+    return headerPrimaryNavLinks(isLoggedIn);
+  }, [inDashboard, isLoggedIn]);
+
+  const showPublicMobileNav = !inDashboard || !isLoggedIn;
+
   const handleSignOut = async () => {
     const { getBrowserSupabase } = await import('@/lib/supabase');
     await getBrowserSupabase().auth.signOut();
     router.push(routes.home);
     router.refresh();
   };
-
 
   return (
     <header
@@ -45,58 +56,28 @@ export function Header() {
         scrolled ? 'border-border shadow-sm backdrop-blur-lg' : 'border-border/60',
       )}
     >
-      <nav className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-2 sm:gap-3">
+      <nav
+        className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8"
+        aria-label="Hovednavigasjon"
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
           <Link
             href={logoHref}
-            className="rounded-md p-1 transition-opacity hover:opacity-90"
+            className="shrink-0 rounded-md p-1 transition-opacity hover:opacity-90"
             aria-label={
               logoHref === routes.home
                 ? 'Folkets Meninger – til forsiden'
-                : 'Folkets Meninger – til Utforsk'
+                : 'Folkets Meninger – til Saker'
             }
           >
             <FolketsMeningerLogo />
           </Link>
-          {!inDashboard || isLoggedIn ? (
-            <nav className="ml-2 hidden items-center gap-1 md:flex" aria-label="Hovedmeny">
-              {!inDashboard
-                ? headerPrimaryNavLinks(isLoggedIn).map((link) => {
-                    const active = link.isActive(pathname ?? '');
-                    return (
-                      <Link
-                        key={link.href}
-                        href={link.href}
-                        className={cn(
-                          touchTargetLinkClass,
-                          'rounded-lg px-3 text-sm font-medium transition-colors',
-                          active
-                            ? 'bg-brand/10 text-brand'
-                            : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                        )}
-                      >
-                        {link.label}
-                      </Link>
-                    );
-                  })
-                : (
-                    <Link
-                      href={loggedInHeaderNavLink.href}
-                      className={cn(
-                        touchTargetLinkClass,
-                        'rounded-lg px-3 text-sm font-medium transition-colors',
-                        loggedInHeaderNavLink.isActive(pathname ?? '')
-                          ? 'bg-brand/10 text-brand'
-                          : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                      )}
-                    >
-                      {loggedInHeaderNavLink.label}
-                    </Link>
-                  )}
-            </nav>
-          ) : null}
+          <SiteHeaderPrimaryNav
+            links={primaryLinks}
+            className="ml-1 hidden md:flex"
+          />
         </div>
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           <NotificationsBell enabled={isLoggedIn} loginHref={loginHref} />
           {isLoggedIn ? (
             <div className={cn(inDashboard ? 'hidden md:block' : 'block')}>
@@ -131,7 +112,8 @@ export function Header() {
               )}
             </>
           )}
-          {inDashboard ? (
+          {showPublicMobileNav ? <AppPublicMobileNav links={primaryLinks} /> : null}
+          {inDashboard && isLoggedIn ? (
             <DashboardNavMenuButton
               className={cn(
                 touchTargetIconButtonClass,

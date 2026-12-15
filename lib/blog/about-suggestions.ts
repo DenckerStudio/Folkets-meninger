@@ -237,7 +237,7 @@ function coverageSeeds(): CoverageSeed[] {
   };
 
   const process: CoverageSeed[] = [
-    { key: 'dekning:prosess:utforsk', title: 'Utforsk saker', phrases: ['utforsk'] },
+    { key: 'dekning:prosess:utforsk', title: 'Saker', phrases: ['utforsk'] },
     { key: 'dekning:prosess:stem', title: 'Stem og skriv', phrases: ['holdning'] },
     { key: 'dekning:prosess:horinger', title: 'Høringer', phrases: ['høring'] },
     { key: 'dekning:prosess:avstemninger', title: 'Avstemninger', phrases: ['avstemning'] },

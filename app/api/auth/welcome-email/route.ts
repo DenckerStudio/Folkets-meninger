@@ -75,7 +75,7 @@ export async function POST(request: Request) {
       channel: 'categories',
       title: 'Velkommen til Folkets Meninger',
       body: 'Takk for at du registrerte deg.',
-      url: '/dashboard/utforsk',
+      url: '/dashboard/saker',
       data: {},
       emailed_at: new Date().toISOString(),
     });

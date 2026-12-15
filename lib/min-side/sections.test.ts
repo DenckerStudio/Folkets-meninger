@@ -37,7 +37,7 @@ test('legacy tab query maps to section hrefs', () => {
 test('isMinSidePath covers overview and nested routes', () => {
   assert.equal(isMinSidePath(routes.minSide), true);
   assert.equal(isMinSidePath(`${routes.minSide}/personvern`), true);
-  assert.equal(isMinSidePath(routes.utforsk), false);
+  assert.equal(isMinSidePath(routes.saker), false);
 });
 
 test('legacy searchParams redirect preserves checkout and tour', () => {

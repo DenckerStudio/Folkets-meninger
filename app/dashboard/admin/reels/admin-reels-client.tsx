@@ -546,7 +546,7 @@ export default function AdminReelsClient({
         </Link>
         {!SYSTEM_REELS_RETIRED ? (
           <Link
-            href={routes.utforsk}
+            href={routes.saker}
             className={cn(
               'inline-flex min-h-11 items-center font-medium text-brand hover:underline',
               VURDER_FOCUS_RING,

@@ -13,7 +13,7 @@ mkdirSync(outDir, { recursive: true });
 async function run() {
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-  await page.goto(`${baseUrl}/dashboard/utforsk`, { waitUntil: 'networkidle' });
+  await page.goto(`${baseUrl}/dashboard/saker`, { waitUntil: 'networkidle' });
 
   const reelsCta = page.getByRole('button', { name: /Reels/i }).first();
   if ((await reelsCta.count()) === 0) {

@@ -166,7 +166,7 @@ test.describe('Chat orb overlay', () => {
 
   test('login next preserves chat+sak deep link', async ({ page }) => {
     test.setTimeout(90_000);
-    await page.goto('/dashboard/utforsk?chat=1&sak=200417');
+    await page.goto('/dashboard/saker?chat=1&sak=200417');
     const panel = await waitForGuestChatPanel(page);
     const login = panel.getByRole('link', { name: 'Logg inn' });
     const href = await login.getAttribute('href');
@@ -175,7 +175,7 @@ test.describe('Chat orb overlay', () => {
     expect(url.pathname).toBe('/auth/login');
     const next = url.searchParams.get('next');
     expect(next).toBeTruthy();
-    expect(next).toContain('/dashboard/utforsk');
+    expect(next).toContain('/dashboard/saker');
     expect(next).toContain('chat=1');
     expect(next).toContain('sak=200417');
   });
@@ -190,14 +190,14 @@ test.describe('Chat orb overlay', () => {
 
   test('Utforsk hides Stemme+ pill for guests; chat via deep link', async ({ page }) => {
     test.setTimeout(90_000);
-    await page.goto('/dashboard/utforsk');
-    await expect(page.getByRole('heading', { name: 'Utforsk saker' })).toBeVisible({ timeout: 90_000 });
+    await page.goto('/dashboard/saker');
+    await expect(page.getByRole('heading', { name: 'Saker' })).toBeVisible({ timeout: 90_000 });
 
     await expect(page.getByRole('button', { name: 'Åpne Stemme+' })).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: 'Dashbordmeny' }).getByRole('link', { name: 'Chat' })).toHaveCount(0);
     await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
 
-    await page.goto('/dashboard/utforsk?chat=1');
+    await page.goto('/dashboard/saker?chat=1');
     const panel = await waitForGuestChatPanel(page);
     await expect(page.getByRole('heading', { name: 'Chat', exact: true })).toBeVisible();
     await expect(panel.getByText('Logg inn for å bruke chat')).toBeVisible();

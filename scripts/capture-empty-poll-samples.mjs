@@ -92,8 +92,8 @@ async function captureRetiredFallback(page, variant, theme, vp, file) {
   const linkHtml = cssLinks.map((href) => `<link rel="stylesheet" href="${href}" />`).join('\n');
   const cta =
     variant === 'embed'
-      ? `<a href="${baseUrl}/dashboard/utforsk" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground">Utforsk saker</a>`
-      : `<a href="${baseUrl}/dashboard/utforsk" class="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground">Utforsk saker</a>`;
+      ? `<a href="${baseUrl}/dashboard/saker" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground">Utforsk saker</a>`
+      : `<a href="${baseUrl}/dashboard/saker" class="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground">Utforsk saker</a>`;
 
   const bare = variant === 'embed';
   const noticeInner = `

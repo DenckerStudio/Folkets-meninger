@@ -49,7 +49,7 @@ const mapped = mapAdminAnalyticsOverview({
     uniqueVisitors: 200,
     pollLandings: 50,
     shareClicks: 12,
-    topPaths: [{ path: '/dashboard/utforsk', views: 400 }],
+    topPaths: [{ path: '/dashboard/saker', views: 400 }],
     channels: [{ bucket: 'direct', views: 300 }],
     blogPaths: [{ path: '/blogg/foo', views: 20 }],
     topAppErrors: [{ path: '/dashboard/sak/:id', status: 404, count: 3 }],
@@ -64,7 +64,7 @@ assert.equal(mapped.links[0]?.targetKind, 'poll');
 assert.equal(mapped.links[0]?.creatorEmail, 'admin@example.com');
 assert.equal(mapped.links[0]?.clicks, 7);
 assert.equal(mapped.traffic?.pageViews, 1000);
-assert.equal(mapped.traffic?.topPaths[0]?.path, '/dashboard/utforsk');
+assert.equal(mapped.traffic?.topPaths[0]?.path, '/dashboard/saker');
 assert.equal(mapped.traffic?.channels[0]?.bucket, 'direct');
 assert.equal(mapped.traffic?.blogPaths[0]?.views, 20);
 assert.equal(mapped.traffic?.topAppErrors[0]?.status, 404);

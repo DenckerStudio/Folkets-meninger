@@ -71,7 +71,7 @@ export function ResetPasswordClient() {
         setError(updateError.message);
         return;
       }
-      router.push(routes.utforsk);
+      router.push(routes.saker);
       router.refresh();
     } catch {
       setError('Kunne ikke oppdatere passordet. Prøv igjen.');

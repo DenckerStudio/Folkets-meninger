@@ -37,10 +37,13 @@ export const isFolketsMeningerActive: NavIsActive = (pathname) =>
   pathname === routes.folketsMeninger ||
   pathname.startsWith(`${routes.folketsMeninger}/`);
 
-export const isUtforskActive: NavIsActive = (pathname) =>
-  pathname === routes.utforsk ||
-  pathname.startsWith(`${routes.utforsk}/`) ||
+export const isSakerActive: NavIsActive = (pathname) =>
+  pathname === routes.saker ||
+  pathname.startsWith(`${routes.saker}/`) ||
   pathname.startsWith(`${DASHBOARD_PREFIX}/sak/`);
+
+/** @deprecated Use `isSakerActive`. */
+export const isUtforskActive = isSakerActive;
 
 export const isPolitikereActive: NavIsActive = (pathname) =>
   pathname.startsWith(routes.politikere) || pathname.startsWith(routes.representanter);
@@ -83,10 +86,10 @@ export const coreNavItems: SiteNavLinkItem[] = [
     isActive: isFolketsMeningerActive,
   },
   {
-    title: 'Utforsk',
-    href: routes.utforsk,
+    title: 'Saker',
+    href: routes.saker,
     icon: Search,
-    isActive: isUtforskActive,
+    isActive: isSakerActive,
   },
   {
     title: 'Avstemninger',

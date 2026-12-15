@@ -98,7 +98,7 @@ async function captureViewport(viewport, suffix) {
   const minSidePath = path.join(ARTIFACTS, `${PREFIX}_min_side_${suffix}.png`);
   await page.screenshot({ path: minSidePath, fullPage: false });
 
-  await page.goto(`${BASE}/dashboard/utforsk`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${BASE}/dashboard/saker`, { waitUntil: 'domcontentloaded' });
   const header = page.locator('[data-site-chrome]');
   const navPath = path.join(ARTIFACTS, `${PREFIX}_header_nav_${suffix}.png`);
   await header.screenshot({ path: navPath });

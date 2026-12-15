@@ -6,9 +6,9 @@ import ExploreClient from './explore-client';
 export const dynamic = 'force-dynamic';
 
 export const metadata = buildPageMetadata({
-  title: 'Utforsk',
-  description: 'Utforsk Stortingssaker. Les saksgang, dokumenter og si din mening.',
-  canonicalPath: '/dashboard/utforsk',
+  title: 'Saker',
+  description: 'Se Stortingssaker. Les saksgang, dokumenter og si din mening.',
+  canonicalPath: '/dashboard/saker',
 });
 
 export default async function ExplorePage() {

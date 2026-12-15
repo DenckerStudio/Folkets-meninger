@@ -64,6 +64,6 @@ export async function requireAdminPage(nextPath: string = routes.admin): Promise
 
   const admin = await isAdmin(user.id, user.email);
   if (!admin) {
-    redirect(routes.utforsk);
+    redirect(routes.saker);
   }
 }

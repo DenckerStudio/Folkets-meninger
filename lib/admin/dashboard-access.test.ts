@@ -40,16 +40,16 @@ assert.match(statsPage, /legacyAdminPageRedirect\('\/dashboard\/admin\/statistik
 const middleware = readFileSync(join(root, 'middleware.ts'), 'utf8');
 assert.match(middleware, /isAdminPath\(pathname\)/);
 assert.match(middleware, /isMiddlewareUserAdmin\(supabase, user\.id\)/);
-assert.match(middleware, /url\.pathname = routes\.utforsk/);
+assert.match(middleware, /url\.pathname = routes\.saker/);
 
 const meRoute = readFileSync(join(root, 'app/api/admin/me/route.ts'), 'utf8');
 assert.match(meRoute, /status:\s*401/);
 assert.match(meRoute, /\{ admin \}/);
 
 const gate = readFileSync(join(root, 'lib/admin/gate.ts'), 'utf8');
-assert.match(gate, /redirect\(routes\.utforsk\)/);
+assert.match(gate, /redirect\(routes\.saker\)/);
 
-assert.equal(routes.utforsk, '/dashboard/utforsk');
+assert.equal(routes.saker, '/dashboard/saker');
 
 console.log(
   `admin/dashboard-access.test.ts: ok (${adminPages.length} admin pages, middleware + /api/admin/me)`,

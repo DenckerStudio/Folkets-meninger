@@ -105,7 +105,7 @@ export function getRateLimitPolicy(
   if (pathname.startsWith('/api/chat')) {
     return { limit: 20, windowMs: 60_000 };
   }
-  if (pathname.startsWith('/api/dashboard/utforsk/issue-search')) {
+  if (pathname.startsWith('/api/dashboard/saker/issue-search')) {
     return { limit: 30, windowMs: 60_000 };
   }
   if (/^\/api\/admin\/research\/(topics|issues)\/[^/]+\/more-sources/.test(pathname)) {

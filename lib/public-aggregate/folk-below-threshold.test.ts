@@ -15,6 +15,6 @@ assert.match(pollStep.label, /Nei\/Blank\/Ja/);
 
 const exploreStep = folkBelowThresholdNextStep(null);
 assert.equal(exploreStep.kind, 'explore');
-assert.equal(exploreStep.href, routes.utforsk);
+assert.equal(exploreStep.href, routes.saker);
 
 console.log('lib/public-aggregate/folk-below-threshold.test.ts: ok');

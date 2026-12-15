@@ -14,8 +14,8 @@ delete process.env.NEXT_PUBLIC_APP_URL;
 delete process.env.NEXT_PUBLIC_SITE_URL;
 
 try {
-  assert.equal(resolveAuthCallbackNext('//evil.com'), routes.utforsk);
-  assert.equal(resolveAuthCallbackNext('https://evil.com'), routes.utforsk);
+  assert.equal(resolveAuthCallbackNext('//evil.com'), routes.saker);
+  assert.equal(resolveAuthCallbackNext('https://evil.com'), routes.saker);
 
   const failure = buildAuthCallbackFailureRedirect();
   assert.equal(failure.origin, DEFAULT_SITE_URL);
@@ -24,13 +24,13 @@ try {
   assert.doesNotMatch(failure.href, /localhost/i);
   assert.equal(failure.pathname + failure.search, AUTH_CALLBACK_LOGIN_FAILED_PATH);
 
-  const success = buildAuthCallbackSuccessRedirect('/dashboard/utforsk');
+  const success = buildAuthCallbackSuccessRedirect('/dashboard/saker');
   assert.equal(success.origin, DEFAULT_SITE_URL);
-  assert.equal(success.pathname, '/dashboard/utforsk');
+  assert.equal(success.pathname, '/dashboard/saker');
   assert.doesNotMatch(success.href, /localhost/i);
 
   const evilNext = buildAuthCallbackSuccessRedirect(resolveAuthCallbackNext('https://evil.com'));
-  assert.equal(evilNext.pathname, routes.utforsk);
+  assert.equal(evilNext.pathname, routes.saker);
 } finally {
   if (prevApp === undefined) delete process.env.NEXT_PUBLIC_APP_URL;
   else process.env.NEXT_PUBLIC_APP_URL = prevApp;

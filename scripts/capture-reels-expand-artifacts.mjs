@@ -7,7 +7,7 @@ const PREFIX = process.argv[2] || 'after';
 const BASE = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000';
 
 async function openVoteFace(page) {
-  await page.goto(`${BASE}/dashboard/utforsk/reels?preview=mock`, { waitUntil: 'networkidle', timeout: 120_000 });
+  await page.goto(`${BASE}/dashboard/saker/reels?preview=mock`, { waitUntil: 'networkidle', timeout: 120_000 });
   const reelsDialog = page.getByRole('dialog', { name: 'Reels' });
   await reelsDialog.waitFor({ state: 'visible', timeout: 120_000 });
 

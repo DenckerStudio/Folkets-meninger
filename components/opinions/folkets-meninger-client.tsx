@@ -173,10 +173,10 @@ export function FolketsMeningerClient({
                 opinions.length === 0 && !issueId ? (
                   <div className="flex flex-wrap gap-x-4 gap-y-2">
                     <Link
-                      href={routes.utforsk}
+                      href={routes.saker}
                       className="inline-flex min-h-11 items-center rounded-lg font-medium text-brand underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
                     >
-                      Utforsk saker →
+                      Saker →
                     </Link>
                     <Link
                       href={routes.avstemninger}

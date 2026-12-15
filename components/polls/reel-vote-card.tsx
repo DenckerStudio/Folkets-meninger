@@ -90,7 +90,7 @@ function ReelVoteFace({
         ) : !user ? (
           <p className="mb-2 text-sm text-white/80">
             <Link
-              href={`${routes.login}?next=${encodeURIComponent(routes.utforskReels(item.poll.id))}`}
+              href={`${routes.login}?next=${encodeURIComponent(routes.sakerReels(item.poll.id))}`}
               className="inline-flex min-h-11 items-center py-1 font-semibold text-white underline decoration-white/50 underline-offset-2 hover:decoration-white"
             >
               Logg inn for å avgi stemme

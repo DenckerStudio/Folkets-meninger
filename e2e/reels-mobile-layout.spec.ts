@@ -32,8 +32,8 @@ test.describe('Reels mobile/tablet layout', () => {
     test(`vote buttons stay in view at ${viewport.name}`, async ({ page }) => {
       test.setTimeout(90_000);
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
-      await page.goto('/dashboard/utforsk');
-      await expect(page.getByRole('heading', { name: 'Utforsk saker' })).toBeVisible({
+      await page.goto('/dashboard/saker');
+      await expect(page.getByRole('heading', { name: 'Saker' })).toBeVisible({
         timeout: 90_000,
       });
 

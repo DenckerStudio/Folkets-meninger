@@ -49,7 +49,7 @@ test('chat query opens the overlay for 1 or open', () => {
 test('issueIdFromPathname reads /dashboard/sak/[id]', () => {
   assert.equal(issueIdFromPathname('/dashboard/sak/200365'), '200365');
   assert.equal(issueIdFromPathname('/dashboard/sak/200365?chat=1'), '200365');
-  assert.equal(issueIdFromPathname('/dashboard/utforsk'), null);
+  assert.equal(issueIdFromPathname('/dashboard/saker'), null);
   assert.equal(issueIdFromPathname('/dashboard/sak/200365/dokumenter'), null);
   assert.equal(issueIdFromPathname(null), null);
 });
@@ -61,12 +61,12 @@ test('chatDeepLinkQuery keeps optional sak', () => {
 
 test('buildChatLoginNextPath keeps chat reopen + optional sak', () => {
   assert.equal(
-    buildChatLoginNextPath('/dashboard/utforsk', null),
-    '/dashboard/utforsk?chat=1',
+    buildChatLoginNextPath('/dashboard/saker', null),
+    '/dashboard/saker?chat=1',
   );
   assert.equal(
-    buildChatLoginNextPath('/dashboard/utforsk', '200417'),
-    '/dashboard/utforsk?chat=1&sak=200417',
+    buildChatLoginNextPath('/dashboard/saker', '200417'),
+    '/dashboard/saker?chat=1&sak=200417',
   );
   assert.equal(
     buildChatLoginNextPath('/dashboard/sak/200417', '200417'),
@@ -74,25 +74,25 @@ test('buildChatLoginNextPath keeps chat reopen + optional sak', () => {
   );
   // Strip accidental query on pathname input
   assert.equal(
-    buildChatLoginNextPath('/dashboard/utforsk?foo=1', '104'),
-    '/dashboard/utforsk?chat=1&sak=104',
+    buildChatLoginNextPath('/dashboard/saker?foo=1', '104'),
+    '/dashboard/saker?chat=1&sak=104',
   );
 });
 
 test('chatLoginHref uses loginWithNext and keeps overlay reopen', () => {
   assert.equal(
-    chatLoginHref('/dashboard/utforsk', null),
-    loginWithNext('/dashboard/utforsk?chat=1'),
+    chatLoginHref('/dashboard/saker', null),
+    loginWithNext('/dashboard/saker?chat=1'),
   );
   assert.equal(
-    chatLoginHref('/dashboard/utforsk', '200417'),
-    loginWithNext('/dashboard/utforsk?chat=1&sak=200417'),
+    chatLoginHref('/dashboard/saker', '200417'),
+    loginWithNext('/dashboard/saker?chat=1&sak=200417'),
   );
   assert.equal(
     chatLoginHref('/dashboard/sak/200417', '200417'),
     loginWithNext('/dashboard/sak/200417?chat=1&sak=200417'),
   );
-  assert.equal(chatLoginHref('https://evil.example', '200417'), loginWithNext(routes.utforsk));
-  assert.equal(chatLoginHref('//evil.example', '200417'), loginWithNext(routes.utforsk));
-  assert.equal(chatLoginHref(routes.login, '200417'), loginWithNext(routes.utforsk));
+  assert.equal(chatLoginHref('https://evil.example', '200417'), loginWithNext(routes.saker));
+  assert.equal(chatLoginHref('//evil.example', '200417'), loginWithNext(routes.saker));
+  assert.equal(chatLoginHref(routes.login, '200417'), loginWithNext(routes.saker));
 });

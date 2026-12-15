@@ -10,7 +10,7 @@ const tracked = [
   '/innspill',
   '/del/abc',
   '/embed/poll-id',
-  '/dashboard/utforsk',
+  '/dashboard/saker',
   '/dashboard/avstemninger',
   '/dashboard/politikere',
   '/dashboard/horinger',
@@ -41,7 +41,7 @@ const notTracked = [
   '/dashboard/chat',
   '/dashboard/valgomat',
   '/dashboard/innsikt',
-  '/dashboard/utforsk/reels',
+  '/dashboard/saker/reels',
 ];
 
 for (const path of notTracked) {

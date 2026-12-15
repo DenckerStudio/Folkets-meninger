@@ -78,10 +78,10 @@ export function ValgomatPanel() {
           Marker holdning (enig eller uenig) på saker for å se hjertesaker og partisamsvar.
         </p>
         <Link
-          href={routes.utforsk}
+          href={routes.saker}
           className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:text-brand/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
         >
-          Utforsk saker →
+          Saker →
         </Link>
       </div>
     );
@@ -113,10 +113,10 @@ export function ValgomatPanel() {
         <div className="space-y-3 text-sm text-muted-foreground">
           <p>Ingen sammenlignbare partivoteringer ennå for sakene du har markert.</p>
           <Link
-            href={routes.utforsk}
+            href={routes.saker}
             className="inline-flex min-h-11 items-center font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
           >
-            Utforsk saker →
+            Saker →
           </Link>
         </div>
       )}

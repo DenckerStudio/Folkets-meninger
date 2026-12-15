@@ -8,8 +8,8 @@ import {
   routes,
 } from '../routes';
 
-assert.equal(dashboardIndexRedirect(routes.dashboard), routes.utforsk);
-assert.equal(dashboardIndexRedirect(routes.utforsk), null);
+assert.equal(dashboardIndexRedirect(routes.dashboard), routes.saker);
+assert.equal(dashboardIndexRedirect(routes.saker), null);
 assert.equal(dashboardIndexRedirect(routes.minSide), null);
 assert.equal(dashboardIndexRedirect(routes.innsikt), null);
 assert.equal(dashboardIndexRedirect(`${routes.dashboard}/`), null);
@@ -36,13 +36,13 @@ assert.doesNotMatch(kalender, /x-forwarded-host|x-forwarded-proto/);
 assert.doesNotMatch(kalender, /next\/headers/);
 assert.match(kalender, /resolveKalenderSiteOrigin\(\)/);
 
-const explore = read('app/dashboard/utforsk/explore-client.tsx');
+const explore = read('app/dashboard/saker/explore-client.tsx');
 assert.doesNotMatch(explore, /ikke representative/);
 assert.doesNotMatch(explore, /Åpne for stemmer/);
 
 const header = read('components/ui/header-3.tsx');
 assert.match(header, /inDashboard \? null : \(/);
-assert.match(header, /Folkets Meninger – til Utforsk/);
+assert.match(header, /Folkets Meninger – til Saker/);
 assert.match(header, /Folkets Meninger – til forsiden/);
 
 console.log('dashboard/dashboard-clarity.test.ts: ok');

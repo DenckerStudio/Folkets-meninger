@@ -20,7 +20,7 @@ function isLoginPath(path: string): boolean {
 
 /** Prevent open redirects after OAuth — only allow same-origin relative paths. */
 export function sanitizePostLoginPath(next: string | null | undefined): string {
-  const fallback = routes.utforsk;
+  const fallback = routes.saker;
   if (!next || typeof next !== 'string') return fallback;
 
   const trimmed = next.trim();
@@ -45,7 +45,7 @@ const ABSOLUTE_URL_PATTERN = /^[a-z][a-z0-9+.-]*:\/\//i;
  * redirect that dumps the user back on the default landing page.
  */
 export function toRelativeNext(next: string | null | undefined): string {
-  const fallback = routes.utforsk;
+  const fallback = routes.saker;
   if (!next || typeof next !== 'string') return fallback;
 
   const trimmed = next.trim();
@@ -68,6 +68,6 @@ export function toRelativeNext(next: string | null | undefined): string {
 /** Login URL with a sanitized `next` return path. Never emits an open redirect. */
 export function loginWithNext(next?: string | null): string {
   const safe = toRelativeNext(next);
-  const dest = isLoginPath(safe) ? routes.utforsk : safe;
+  const dest = isLoginPath(safe) ? routes.saker : safe;
   return `${routes.login}?next=${encodeURIComponent(dest)}`;
 }
