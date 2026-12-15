@@ -171,7 +171,7 @@ export default function PersonvernPage() {
           <Link href={routes.omAi} className="font-medium text-brand underline">
             AI og modeller
           </Link>{' '}
-          for plattformens AI-sammendrag og systempoll-utkast.
+          for plattformens AI-sammendrag.
         </p>
       </section>
 
