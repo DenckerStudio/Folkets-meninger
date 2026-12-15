@@ -5,7 +5,6 @@ import { usePathname } from 'next/navigation';
 import { useMemo } from 'react';
 import { Lock } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
-import { useIsAdmin } from '@/hooks/use-is-admin';
 import { useGuestNavVisibility } from '@/components/guest-nav-visibility-provider';
 import {
   Tooltip,
@@ -13,7 +12,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { isHrefHiddenForGuest } from '@/lib/public-pages/guest-nav-visibility';
-import { dashboardSidebarNavItemsForAdmin, type SiteNavLinkItem } from '@/lib/site-nav-links';
+import { dashboardSidebarNavItems, type SiteNavLinkItem } from '@/lib/site-nav-links';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
@@ -33,15 +32,13 @@ export default function DashboardSidebar({
   const pathname = usePathname() ?? '';
   const { user } = useAuth();
   const { hiddenHrefs } = useGuestNavVisibility();
-  const isAdminUser = useIsAdmin();
   const isLoggedIn = Boolean(user);
   const isDrawer = variant === 'drawer';
   const navItems = useMemo(() => {
-    const items = dashboardSidebarNavItemsForAdmin(isAdminUser);
-    return items.filter(
+    return dashboardSidebarNavItems.filter(
       (item) => !isHrefHiddenForGuest(item.href, hiddenHrefs, isLoggedIn),
     ) satisfies SiteNavLinkItem[];
-  }, [isAdminUser, hiddenHrefs, isLoggedIn]);
+  }, [hiddenHrefs, isLoggedIn]);
 
   const renderLink = (item: SiteNavLinkItem) => {
     const active = item.isActive?.(pathname) ?? false;
