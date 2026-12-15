@@ -28,13 +28,6 @@ export const PLATFORM_AI_PIPELINES: AiPipelineRow[] = [
       'EMBED_BACKFILL_URL / EMBED_QUERY_URL → fm-web v2-ingest-kø (save_embeddings_v2); background: scripts/backfill-embedding-v2.ts',
   },
   {
-    feature: 'Systempoll-utkast (Utforsk / Reels)',
-    model: 'Avviklet — nye utkast opprettes kun manuelt eller via avstemningsterskel i admin',
-    modelId: '—',
-    where: 'Admin-huben',
-    trigger: 'Manuell admin eller /api/cron/poll-threshold',
-  },
-  {
     feature: 'Konsekvens-kalkulator på saksside',
     model: 'Ingen språkmodell — regelbasert tolkning av dokumentutdrag og lagret sammendrag',
     where: 'Regelbasert behandling i appen',

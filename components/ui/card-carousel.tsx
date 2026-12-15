@@ -31,7 +31,7 @@ type CardCarouselProps = {
   loop?: boolean;
   onSlideClick?: (index: number) => void;
   onSwiper?: (swiper: SwiperType) => void;
-  /** Full-viewport slides for the Reels modal. */
+  /** Full-viewport slides for fullscreen avstemning-visning. */
   fill?: boolean;
 };
 
@@ -126,7 +126,7 @@ export const CardCarousel: React.FC<CardCarouselProps> = ({
             >
               {badge ?? (
                 <>
-                  <CivicBubble className="h-4 w-4 text-brand" /> Reels
+                  <CivicBubble className="h-4 w-4 text-brand" /> Avstemning
                 </>
               )}
             </Badge>

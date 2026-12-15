@@ -81,7 +81,7 @@ export function buildDebateSummaryDrafts(args: {
   const title = normalizeBlogTitle(titleBase);
 
   const sections: string[] = [
-    `*Kilde: ${DEBATE_SUMMARY_SOURCE_LABEL}*`,
+    `*${DEBATE_SUMMARY_SOURCE_LABEL}*`,
     '',
     '## Standpunkt i debatten',
   ];

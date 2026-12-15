@@ -18,7 +18,7 @@ function CivicSvg({ className, children }: CivicIconProps & { children: React.Re
   );
 }
 
-/** Speech bubble — system-generated copy, Reels, sammendrag. */
+/** Speech bubble — sammendrag og avstemninger. */
 export function CivicBubble({ className }: CivicIconProps) {
   return (
     <CivicSvg className={className}>
