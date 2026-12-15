@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { resolveAdminApiAuth } from '@/lib/admin/auth-result';
 import { getServerSupabase } from '@/lib/supabase-server';
 import { getServiceSupabase } from '@/lib/supabase';
 import { routes } from '@/lib/routes';
@@ -40,16 +41,8 @@ export async function requireAdmin(): Promise<
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) {
-    return { ok: false, status: 401, error: 'Du må være logget inn' };
-  }
-
-  const admin = await isAdmin(user.id, user.email);
-  if (!admin) {
-    return { ok: false, status: 403, error: 'Ingen tilgang' };
-  }
-
-  return { ok: true, userId: user.id };
+  const admin = await isAdmin(user?.id ?? '', user?.email);
+  return resolveAdminApiAuth(user, admin);
 }
 
 export async function requireAdminPage(nextPath: string = routes.admin): Promise<void> {
