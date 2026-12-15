@@ -23,7 +23,7 @@ export function DashboardSidebarProfile({ onNavigate, variant = 'drawer' }: Dash
   const { user, loading } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
-  const loginHref = loginWithNext(pathname || routes.utforsk);
+  const loginHref = loginWithNext(pathname || routes.saker);
 
   const handleSignOut = async () => {
     const { getBrowserSupabase } = await import('@/lib/supabase');

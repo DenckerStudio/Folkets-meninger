@@ -7,7 +7,7 @@ export function buildStaticSitemapEntries(
 ): MetadataRoute.Sitemap {
   const entries: MetadataRoute.Sitemap = [
     { url: `${base}/`, changeFrequency: 'daily', priority: 1 },
-    { url: `${base}/dashboard/utforsk`, changeFrequency: 'daily', priority: 0.9 },
+    { url: `${base}/dashboard/saker`, changeFrequency: 'daily', priority: 0.9 },
     { url: `${base}/dashboard/avstemninger`, changeFrequency: 'daily', priority: 0.8 },
     { url: `${base}/dashboard/horinger`, changeFrequency: 'daily', priority: 0.7 },
     { url: `${base}/dashboard/politikere`, changeFrequency: 'weekly', priority: 0.7 },

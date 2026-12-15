@@ -25,10 +25,10 @@ export function ProfileStanceHistory({ items, loading }: ProfileStanceHistoryPro
         <EmptyState
           compact
           title="Ingen holdninger ennå"
-          description="Utforsk saker og marker holdning for å se historikken din her."
+          description="Se saker og marker holdning for å se historikken din her."
           action={
-            <Link href={routes.utforsk} className="text-sm font-medium text-brand hover:underline">
-              Utforsk saker
+            <Link href={routes.saker} className="text-sm font-medium text-brand hover:underline">
+              Saker
             </Link>
           }
         />

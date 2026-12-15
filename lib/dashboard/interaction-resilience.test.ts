@@ -7,7 +7,7 @@ function read(rel: string): string {
 }
 
 const commentSrc = read('app/dashboard/horinger/[id]/comment-form.tsx');
-const exploreSrc = read('app/dashboard/utforsk/explore-client.tsx');
+const exploreSrc = read('app/dashboard/saker/explore-client.tsx');
 
 const submitFn = commentSrc.match(
   /const handleSubmit = async \(e: React\.FormEvent\) => \{[\s\S]*?\n  \};/,

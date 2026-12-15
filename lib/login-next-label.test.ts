@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { labelForLoginNext } from './login-next-label';
 
-assert.strictEqual(labelForLoginNext('/dashboard/utforsk'), 'Utforsk');
+assert.strictEqual(labelForLoginNext('/dashboard/saker'), 'Saker');
 assert.strictEqual(labelForLoginNext('/dashboard/avstemninger/123'), 'avstemningen');
 assert.strictEqual(labelForLoginNext('/dashboard/horinger/456'), 'høringen');
 assert.strictEqual(labelForLoginNext('/dashboard/folkets-meninger/012'), 'meningen');

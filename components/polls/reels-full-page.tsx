@@ -32,7 +32,7 @@ export default function ReelsFullPage({ items, initialPollId }: ReelsFullPagePro
   }, []);
 
   const handleClose = () => {
-    router.push(routes.utforsk);
+    router.push(routes.saker);
   };
 
   return (

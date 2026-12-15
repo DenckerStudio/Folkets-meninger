@@ -32,10 +32,10 @@ export function ProfileVoteHistory({ items, loading, error = false }: ProfileVot
         <EmptyState
           compact
           title="Ingen stemmer ennå"
-          description="Utforsk saker og stem for å se historikken din her."
+          description="Se saker og stem for å se historikken din her."
           action={
-            <Link href={routes.utforsk} className="text-sm font-medium text-brand hover:underline">
-              Utforsk saker
+            <Link href={routes.saker} className="text-sm font-medium text-brand hover:underline">
+              Saker
             </Link>
           }
         />

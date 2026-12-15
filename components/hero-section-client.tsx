@@ -169,10 +169,10 @@ export function HeroSectionClient({ pollsSnapshot }: HeroSectionClientProps) {
               {LANDING_HERO_PRIMARY_CTA}
             </Link>
             <Link
-              href={routes.utforsk}
+              href={routes.saker}
               className={`inline-flex min-h-11 w-full sm:w-auto items-center justify-center rounded-full border-2 border-[#00205b]/20 bg-white/90 px-5 py-2.5 text-sm font-semibold text-[#00205b] backdrop-blur-md transition-colors duration-200 hover:border-[#00205b]/45 hover:bg-white sm:px-7 sm:py-3 sm:text-base ${landingLinkFocusClass}`}
             >
-              Utforsk saker
+              Saker
             </Link>
           </div>
         ) : (
@@ -189,10 +189,10 @@ export function HeroSectionClient({ pollsSnapshot }: HeroSectionClientProps) {
               {LANDING_HERO_PRIMARY_CTA}
             </Link>
             <Link
-              href={routes.utforsk}
+              href={routes.saker}
               className={`inline-flex min-h-11 w-full sm:w-auto items-center justify-center rounded-full border-2 border-[#00205b]/20 bg-white/90 px-5 py-2.5 text-sm font-semibold text-[#00205b] backdrop-blur-md transition-colors duration-200 hover:border-[#00205b]/45 hover:bg-white sm:px-7 sm:py-3 sm:text-base ${landingLinkFocusClass}`}
             >
-              Utforsk saker
+              Saker
             </Link>
           </motion.div>
         )}

@@ -364,7 +364,7 @@ export default function SporsmalList({ sporsmal, type, sesjonId, sakBySporsmalId
             compact
             className="m-4"
             title="Ingen spørsmål matcher filtrene"
-            description="Prøv et annet søk eller filter, eller utforsk saker på Utforsk."
+            description="Prøv et annet søk eller filter, eller utforsk saker i Saker."
             action={
               <div className="flex flex-wrap justify-center gap-2">
                 <button
@@ -375,10 +375,10 @@ export default function SporsmalList({ sporsmal, type, sesjonId, sakBySporsmalId
                   Nullstill filtre
                 </button>
                 <Link
-                  href={routes.utforsk}
+                  href={routes.saker}
                   className="inline-flex min-h-11 items-center rounded-xl bg-brand px-4 text-sm font-semibold text-primary-foreground hover:opacity-90"
                 >
-                  Gå til Utforsk
+                  Gå til Saker
                 </Link>
               </div>
             }

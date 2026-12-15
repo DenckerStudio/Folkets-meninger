@@ -14,6 +14,6 @@ assert.deepEqual(visible, []);
 
 assert.equal(isHrefHiddenForGuest(routes.folketsMeninger, hidden, false), true);
 assert.equal(isHrefHiddenForGuest(routes.folketsMeninger, hidden, true), false);
-assert.equal(isHrefHiddenForGuest(routes.utforsk, hidden, false), false);
+assert.equal(isHrefHiddenForGuest(routes.saker, hidden, false), false);
 
 console.log('lib/public-pages/guest-nav-visibility.test.ts: ok');

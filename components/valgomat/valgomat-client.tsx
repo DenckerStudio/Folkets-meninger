@@ -275,10 +275,10 @@ export function ValgomatClient({ initialTab = 'hjertesaker' }: ValgomatClientPro
           description="Marker enig eller uenig på saker du bryr deg om. Da kan du se hjertesaker og sammenligne med hvordan partiene faktisk stemte."
           action={
             <Link
-              href={routes.utforsk}
+              href={routes.saker}
               className="inline-flex min-h-11 items-center rounded-lg font-medium text-brand underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
             >
-              Utforsk saker →
+              Saker →
             </Link>
           }
         />
@@ -357,10 +357,10 @@ export function ValgomatClient({ initialTab = 'hjertesaker' }: ValgomatClientPro
                 partivotering vi kan sammenligne med ennå.
               </p>
               <Link
-                href={routes.utforsk}
+                href={routes.saker}
                 className="inline-flex min-h-11 items-center font-medium text-brand underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
               >
-                Utforsk saker på Stortinget →
+                Saker på Stortinget →
               </Link>
             </div>
           ) : (

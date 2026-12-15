@@ -8,11 +8,11 @@ export const routes = {
   folketsMeninger: `${DASHBOARD_PREFIX}/folkets-meninger`,
   folketsMeningerForSak: (id: string, opts?: { compose?: boolean }) =>
     `${DASHBOARD_PREFIX}/folkets-meninger?sak=${encodeURIComponent(id)}${opts?.compose ? '&compose=1' : ''}`,
-  utforsk: `${DASHBOARD_PREFIX}/utforsk`,
-  utforskReels: (pollId?: string) =>
+  saker: `${DASHBOARD_PREFIX}/saker`,
+  sakerReels: (pollId?: string) =>
     pollId
-      ? `${DASHBOARD_PREFIX}/utforsk/reels?poll=${encodeURIComponent(pollId)}`
-      : `${DASHBOARD_PREFIX}/utforsk/reels`,
+      ? `${DASHBOARD_PREFIX}/saker/reels?poll=${encodeURIComponent(pollId)}`
+      : `${DASHBOARD_PREFIX}/saker/reels`,
   avstemninger: `${DASHBOARD_PREFIX}/avstemninger`,
   minSide: `${DASHBOARD_PREFIX}/min-side`,
   valgomat: `${DASHBOARD_PREFIX}/valgomat`,
@@ -97,9 +97,9 @@ export function isDashboardPath(pathname: string): boolean {
   return pathname === DASHBOARD_PREFIX || pathname.startsWith(`${DASHBOARD_PREFIX}/`);
 }
 
-/** `/dashboard` has no page of its own. Guests and members both land on Utforsk. */
+/** `/dashboard` has no page of its own. Guests and members both land on Saker. */
 export function dashboardIndexRedirect(pathname: string): string | null {
-  if (pathname === routes.dashboard) return routes.utforsk;
+  if (pathname === routes.dashboard) return routes.saker;
   return null;
 }
 
@@ -140,12 +140,17 @@ export function isPublicShareImagePath(pathname: string): boolean {
   return isPublicDashboardShareImagePath(pathname) || isPublicDelShareImagePath(pathname);
 }
 
-/** Public Utforsk (Stortingssaker) — guests can read; holdninger krever innlogging. */
-export function isPublicDashboardUtforskPath(pathname: string): boolean {
-  return pathname === routes.utforsk || pathname.startsWith(`${routes.utforsk}/`);
+/** Public Saker (Stortingssaker) — guests can read; holdninger krever innlogging. */
+export function isPublicDashboardSakerPath(pathname: string): boolean {
+  return pathname === routes.saker || pathname.startsWith(`${routes.saker}/`);
 }
 
-/** Legacy chat URL — redirects to Utforsk and opens the overlay. */
+/** @deprecated Use `isPublicDashboardSakerPath`. */
+export function isPublicDashboardUtforskPath(pathname: string): boolean {
+  return isPublicDashboardSakerPath(pathname);
+}
+
+/** Legacy chat URL — redirects to Saker and opens the overlay. */
 export function isPublicDashboardChatPath(pathname: string): boolean {
   return pathname === routes.chat;
 }

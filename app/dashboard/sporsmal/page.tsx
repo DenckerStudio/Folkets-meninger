@@ -79,10 +79,10 @@ export default async function SporsmalPage({
               tone="error"
               action={
                 <Link
-                  href={routes.utforsk}
+                  href={routes.saker}
                   className="inline-flex min-h-11 items-center rounded-xl bg-brand px-4 text-sm font-semibold text-primary-foreground hover:opacity-90"
                 >
-                  Gå til Utforsk
+                  Gå til Saker
                 </Link>
               }
             />
@@ -92,13 +92,13 @@ export default async function SporsmalPage({
             <SporsmalTypeTabs activeType={type} sesjonId={sesjonId} />
             <EmptyState
               title="Ingen spørsmål for dette valget"
-              description="Velg en annen spørsmålstype over, eller gå til Utforsk for å lese stortingssaker."
+              description="Velg en annen spørsmålstype over, eller gå til Saker for å lese stortingssaker."
               action={
                 <Link
-                  href={routes.utforsk}
+                  href={routes.saker}
                   className="inline-flex min-h-11 items-center rounded-xl border border-border bg-card px-4 text-sm font-medium text-brand hover:bg-muted"
                 >
-                  Gå til Utforsk
+                  Gå til Saker
                 </Link>
               }
             />

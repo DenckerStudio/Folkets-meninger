@@ -46,6 +46,6 @@ assert.match(apiRoute, /requireAdmin\(\)/);
 assert.match(apiRoute, /status: auth\.status/);
 assert.match(adminLayout, /requireAdminPage/);
 assert.equal(routes.adminResearch, adminHubRoutes.data.research);
-assert.equal(routes.utforsk, '/dashboard/utforsk');
+assert.equal(routes.saker, '/dashboard/saker');
 
 console.log('admin/oppfanget/access.test.ts: ok');

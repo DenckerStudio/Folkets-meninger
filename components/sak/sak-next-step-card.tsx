@@ -83,10 +83,10 @@ export function SakNextStepCard({
         />
 
         <Link
-          href={routes.utforsk}
+          href={routes.saker}
           className={cn(touchTargetLinkClass, 'text-sm text-brand hover:underline')}
         >
-          Utforsk flere saker
+          Se flere saker
         </Link>
 
         {optionalActions.length > 0 ? (

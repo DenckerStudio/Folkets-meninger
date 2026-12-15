@@ -116,7 +116,7 @@ async function openStatistikkAsAdmin(page: Page) {
 
   await mockAnalyticsApis(page);
   const res = await page.goto(STATISTIKK_PATH, { waitUntil: 'networkidle' });
-  if (page.url().includes('/auth/login') || page.url().includes('/dashboard/utforsk')) {
+  if (page.url().includes('/auth/login') || page.url().includes('/dashboard/saker')) {
     test.skip(true, 'Innlogget bruker har ikke admin-tilgang i dette miljøet.');
     return false;
   }

@@ -12,7 +12,7 @@ assert.match(src, /POLL_LIST_EMPTY_SHELL_CLASS/);
 assert.match(src, /min-h-\[320px\]/);
 assert.match(src, /VURDER_FOCUS_RING/);
 assert.match(src, /min-h-11/);
-assert.match(src, /routes\.utforsk/);
+assert.match(src, /routes\.saker/);
 assert.match(src, /text-muted-foreground/);
 
 console.log('lib/polls/poll-list-empty-state.test.ts: ok');

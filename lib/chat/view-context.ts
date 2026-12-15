@@ -28,7 +28,7 @@ const VIEW_PATTERNS: Array<{ kind: ChatViewKind; pattern: RegExp }> = [
 ];
 
 const STATIC_VIEWS: Array<{ kind: ChatViewKind; path: string }> = [
-  { kind: 'utforsk', path: '/dashboard/utforsk' },
+  { kind: 'utforsk', path: '/dashboard/saker' },
   { kind: 'folkets-meninger', path: '/dashboard/folkets-meninger' },
   { kind: 'horinger', path: '/dashboard/horinger' },
 ];

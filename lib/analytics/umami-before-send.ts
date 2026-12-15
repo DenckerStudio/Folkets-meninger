@@ -26,7 +26,7 @@ export const UMAMI_NEVER_TRACK_EXACT = new Set([
   '/dashboard/innsikt',
   '/dashboard/appens-fremtid',
   '/dashboard/stemme-plus',
-  '/dashboard/utforsk/reels',
+  '/dashboard/saker/reels',
 ]);
 
 /** Dashboard sections whose third path segment is a resource id. */

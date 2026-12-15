@@ -456,7 +456,7 @@ export const StemmeChat = forwardRef<StemmeChatHandle, StemmeChatProps>(function
         description="Chat er en Stemme+-funksjon. Logg inn med e-post eller Google for å fortsette."
         action={
           <Link
-            href={chatLoginHref(pathname || routes.utforsk, issueId, routes.utforsk)}
+            href={chatLoginHref(pathname || routes.saker, issueId, routes.saker)}
             className="inline-flex rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
           >
             Logg inn

@@ -22,7 +22,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 pb-12">
-      <BackButton fallbackHref={routes.utforsk} />
+      <BackButton fallbackHref={routes.saker} />
 
       <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
         <div className="flex min-w-0 items-center gap-4">

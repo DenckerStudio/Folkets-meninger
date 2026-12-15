@@ -7,17 +7,17 @@ const nextConfigPath = join(process.cwd(), 'next.config.ts');
 const nextConfigContent = readFileSync(nextConfigPath, 'utf-8');
 
 function testUtforskReelsRoute() {
-  const baseUrl = routes.utforskReels();
-  assert.strictEqual(baseUrl, '/dashboard/utforsk/reels', 'utforskReels() should return /dashboard/utforsk/reels');
+  const baseUrl = routes.sakerReels();
+  assert.strictEqual(baseUrl, '/dashboard/saker/reels', 'utforskReels() should return /dashboard/saker/reels');
 
-  const withPollId = routes.utforskReels('a b');
+  const withPollId = routes.sakerReels('a b');
   assert.strictEqual(
     withPollId,
-    '/dashboard/utforsk/reels?poll=a%20b',
+    '/dashboard/saker/reels?poll=a%20b',
     'utforskReels("a b") should return URL-encoded poll parameter',
   );
 
-  console.log('✓ routes.utforskReels() tests passed');
+  console.log('✓ routes.sakerReels() tests passed');
 }
 
 function testNextConfigRedirects() {
@@ -26,7 +26,7 @@ function testNextConfigRedirects() {
     { source: '/dashboard/avstemninger/reels', destination: '/dashboard/avstemninger' },
     { source: '/reels', destination: '/dashboard/avstemninger' },
     { source: '/dashboard/reels', destination: '/dashboard/avstemninger' },
-    { source: '/dashboard/utforsk/reels', destination: '/dashboard/avstemninger' },
+    { source: '/dashboard/saker/reels', destination: '/dashboard/avstemninger' },
   ];
 
   for (const redirect of redirects) {
@@ -41,7 +41,7 @@ function testNextConfigRedirects() {
 
   assert.doesNotMatch(
     nextConfigContent,
-    /destination:\s*['"][^'"]*utforsk\/reels[^'"]*['"]/,
+    /destination:\s*['"][^'"]*saker\/reels[^'"]*['"]/,
     'no redirect destination may point at the retired Reels feed',
   );
 

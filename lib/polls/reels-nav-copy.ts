@@ -24,7 +24,7 @@ export function reelsNavCopy(direction: ReelsNavDirection, itemCount: number): R
       };
     case 'back':
       return {
-        badge: 'Utforsk',
+        badge: 'Saker',
         title: 'Tilbake til saker',
         subtitle: 'Lovforslag og representantforslag.',
       };

@@ -98,13 +98,13 @@ export function LandingHeader() {
                 Logg inn
               </Link>
               <Link
-                href={routes.utforsk}
+                href={routes.saker}
                 className={cn(
                   touchTargetLinkClass,
                   'hidden md:inline-flex justify-center whitespace-nowrap rounded-full bg-[#00205b] px-3 text-sm font-semibold text-white transition-colors hover:bg-[#ba0c2f] sm:px-4',
                 )}
               >
-                Utforsk saker
+                Saker
               </Link>
             </>
           )}

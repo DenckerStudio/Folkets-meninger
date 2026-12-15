@@ -64,7 +64,7 @@ export function issueIdFromPathname(pathname: string | null | undefined): string
 export function buildChatLoginNextPath(
   pathname: string | null | undefined,
   issueId?: string | null,
-  fallbackPath = '/dashboard/utforsk',
+  fallbackPath = '/dashboard/saker',
 ): string {
   const raw = (pathname ?? '').trim() || fallbackPath;
   const pathOnly = raw.split('?')[0] || fallbackPath;
@@ -75,7 +75,7 @@ export function buildChatLoginNextPath(
 export function chatLoginHref(
   pathname: string | null | undefined,
   issueId?: string | null,
-  fallbackPath = '/dashboard/utforsk',
+  fallbackPath = '/dashboard/saker',
 ): string {
   return loginWithNext(buildChatLoginNextPath(pathname, issueId, fallbackPath));
 }

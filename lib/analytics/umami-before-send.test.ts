@@ -15,7 +15,7 @@ const trackedPaths = [
   '/blogg',
   '/blogg/slug',
   '/personvern',
-  '/dashboard/utforsk',
+  '/dashboard/saker',
   '/dashboard/avstemninger',
   '/dashboard/sak/200570',
   '/dashboard/sak/550e8400-e29b-41d4-a716-446655440000',
@@ -36,7 +36,7 @@ const droppedPaths = [
   '/api/analytics/collect',
   '/stats/script.js',
   '/dashboard/chat',
-  '/dashboard/utforsk/reels',
+  '/dashboard/saker/reels',
 ];
 
 for (const path of droppedPaths) {
@@ -75,7 +75,7 @@ assert.equal(sanitizeUmamiReferrer('https://www.google.com/search?q=folkets', OR
 const sakPayload = applyUmamiBeforeSend(
   {
     url: `${ORIGIN}/dashboard/sak/200570`,
-    referrer: `${ORIGIN}/dashboard/utforsk`,
+    referrer: `${ORIGIN}/dashboard/saker`,
   },
   ORIGIN,
 );

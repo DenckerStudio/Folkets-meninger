@@ -11,5 +11,5 @@ type ChatPageProps = {
 /** Legacy destination — chat now lives in the dashboard orb overlay. */
 export default async function ChatPage({ searchParams }: ChatPageProps) {
   const { sak } = await searchParams;
-  redirect(`${routes.utforsk}?${chatDeepLinkQuery(sak)}`);
+  redirect(`${routes.saker}?${chatDeepLinkQuery(sak)}`);
 }

@@ -104,7 +104,7 @@ export async function middleware(request: NextRequest) {
     const admin = await isMiddlewareUserAdmin(supabase, user.id);
     if (!admin) {
       const url = request.nextUrl.clone();
-      url.pathname = routes.utforsk;
+      url.pathname = routes.saker;
       url.search = '';
       return NextResponse.redirect(url);
     }

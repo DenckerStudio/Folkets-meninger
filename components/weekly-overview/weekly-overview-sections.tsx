@@ -107,14 +107,14 @@ export function WeeklyOverviewLoadError() {
       <p className="text-base font-semibold text-foreground">Kunne ikke laste ukeoversikten</p>
       <p className="mt-2 text-sm text-muted-foreground">Prøv igjen senere, eller utforsk saker i mellomtiden.</p>
       <Link
-        href={routes.utforsk}
+        href={routes.saker}
         className={cn(
           touchTargetLinkClass,
           focusRing,
           'mt-4 inline-flex rounded-md text-sm font-medium text-brand underline-offset-2 hover:underline',
         )}
       >
-        Gå til Utforsk
+        Gå til Saker
       </Link>
     </div>
   );
@@ -139,7 +139,7 @@ export function WeeklyOverviewSections({ overview }: WeeklyOverviewSectionsProps
         description={`Åpne saker med planlagt votering: ${weeklyPeriodLabelMidSentence(overview.window.futureRangeLabel)}.`}
       >
         {overview.votingSoon.length === 0 ? (
-          <EmptySectionMessage action={{ href: routes.utforsk, label: 'Utforsk saker' }}>
+          <EmptySectionMessage action={{ href: routes.saker, label: 'Saker' }}>
             Ingen saker med planlagt votering i denne perioden.
           </EmptySectionMessage>
         ) : (
@@ -160,7 +160,7 @@ export function WeeklyOverviewSections({ overview }: WeeklyOverviewSectionsProps
         description={`Ferdig behandlet etter voteringsdato i saksgangen: ${weeklyPeriodLabelMidSentence(overview.window.pastRangeLabel)}.`}
       >
         {overview.votedRecently.length === 0 ? (
-          <EmptySectionMessage action={{ href: routes.utforsk, label: 'Se saker på Utforsk' }}>
+          <EmptySectionMessage action={{ href: routes.saker, label: 'Se saker i Saker' }}>
             Ingen voteringer med dato i denne perioden.
           </EmptySectionMessage>
         ) : (
@@ -202,7 +202,7 @@ export function WeeklyOverviewSections({ overview }: WeeklyOverviewSectionsProps
         description={`Oppdatert sakssammendrag: ${weeklyPeriodLabelMidSentence(overview.window.pastRangeLabel)}.`}
       >
         {overview.newSummaries.length === 0 ? (
-          <EmptySectionMessage action={{ href: routes.utforsk, label: 'Utforsk saker med sammendrag' }}>
+          <EmptySectionMessage action={{ href: routes.saker, label: 'Saker med sammendrag' }}>
             Ingen nye eller oppdaterte sammendrag i denne perioden.
           </EmptySectionMessage>
         ) : (

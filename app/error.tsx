@@ -34,7 +34,7 @@ export default function RootError({
         <Button type="button" className="max-sm:min-h-11" onClick={retry}>
           Prøv igjen
         </Button>
-        <Button variant="outline" render={<Link href={routes.utforsk} />}>
+        <Button variant="outline" render={<Link href={routes.saker} />}>
           Gå til utforsk
         </Button>
       </div>

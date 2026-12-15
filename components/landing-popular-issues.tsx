@@ -44,7 +44,7 @@ export function LandingPopularIssues({ issues }: LandingPopularIssuesProps) {
             />
           </div>
           <Link
-            href={`${routes.login}?next=${encodeURIComponent(routes.utforsk)}`}
+            href={`${routes.login}?next=${encodeURIComponent(routes.saker)}`}
             className="inline-flex min-h-11 items-center text-sm font-semibold text-[#00205b] hover:text-[#ba0c2f] transition-colors shrink-0"
           >
             Logg inn for alle saker <ArrowRight className="ml-1 w-4 h-4" />

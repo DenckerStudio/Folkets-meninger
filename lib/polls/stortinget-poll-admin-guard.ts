@@ -32,7 +32,7 @@ export type StortingetPollAdminUiState =
 export const STORTINGET_POLL_ADMIN_BLOCKED_HEADING = 'Saken har en avviklet systemavstemning';
 
 export const STORTINGET_POLL_ADMIN_BLOCKED_BODY =
-  'Saken har allerede en eldre systemavstemning fra Utforsk. Da kan vi ikke opprette en ny Stortinget-avstemning fra denne saksiden ennå.';
+  'Saken har allerede en eldre systemavstemning fra Saker. Da kan vi ikke opprette en ny Stortinget-avstemning fra denne saksiden ennå.';
 
 export const STORTINGET_POLL_ADMIN_BLOCKED_NEXT =
   'Vi åpner for manuell Stortinget-avstemning på slike saker senere. Ingen handling er nødvendig nå.';

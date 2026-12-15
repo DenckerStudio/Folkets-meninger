@@ -33,7 +33,7 @@ assert.doesNotMatch(stemmePlusPage, /DashboardPage/);
 assert.match(stemmePlusPage, /StemmePlusAdmin/);
 
 const chatPage = read('app/dashboard/chat/page.tsx');
-assert.match(chatPage, /redirect\(`\$\{routes\.utforsk\}\?\$\{chatDeepLinkQuery\(sak\)\}`\)/);
+assert.match(chatPage, /redirect\(`\$\{routes\.saker\}\?\$\{chatDeepLinkQuery\(sak\)\}`\)/);
 
 const orbCss = read('components/chat/chat-orb.css');
 assert.match(orbCss, /z-index:\s*80/);

@@ -19,16 +19,16 @@ export function PollListEmptyState({ className }: PollListEmptyStateProps) {
       <EmptyState
         icon={<Vote className="h-10 w-10 text-muted-foreground" strokeWidth={1.5} aria-hidden />}
         title="Ingen avstemninger er publisert ennå"
-        description={`Nasjonale ${pollBallotSlugPhrase()}-avstemninger vises her når en mening i Folkets meninger får nok popularitet. Inntil da kan du lese saker under Utforsk.`}
+        description={`Nasjonale ${pollBallotSlugPhrase()}-avstemninger vises her når en mening i Folkets meninger får nok popularitet. Inntil da kan du lese saker under Saker.`}
         action={
           <Link
-            href={routes.utforsk}
+            href={routes.saker}
             className={cn(
               'inline-flex min-h-11 items-center rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:opacity-90',
               VURDER_FOCUS_RING,
             )}
           >
-            Utforsk saker
+            Saker
           </Link>
         }
       />

@@ -87,7 +87,7 @@ async function run() {
         document.documentElement.classList.toggle('dark', dark);
       }, theme === 'dark');
 
-      await page.goto(`${baseUrl}/dashboard/utforsk`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
+      await page.goto(`${baseUrl}/dashboard/saker`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
       await page.waitForLoadState('networkidle', { timeout: 90_000 }).catch(() => {});
       await openModal(page, 'Del Utforsk');
       await page.waitForTimeout(150);

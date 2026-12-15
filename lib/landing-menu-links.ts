@@ -11,7 +11,7 @@ export function landingMenuLinks(isLoggedIn: boolean): LandingMenuLink[] {
     { key: 'avstemninger', label: 'Avstemninger', href: routes.avstemninger },
     { key: 'blogg', label: 'Blogg', href: routes.blogg },
     { key: 'om-oss', label: 'Om oss', href: routes.omOss },
-    { key: 'utforsk', label: 'Utforsk', href: routes.utforsk },
+    { key: 'saker', label: 'Saker', href: routes.saker },
   ];
 
   if (isLoggedIn) {

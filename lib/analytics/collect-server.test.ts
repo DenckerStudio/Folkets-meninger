@@ -26,7 +26,7 @@ assert.equal(
 
 const parsed = parseCollectPayload({
   eventName: 'share_link_click',
-  path: '  /dashboard/utforsk  ',
+  path: '  /dashboard/saker  ',
   referrer: 'https://www.google.com/search?q=secret',
   utmSource: '  facebook  ',
   utmMedium: 'social',
@@ -34,7 +34,7 @@ const parsed = parseCollectPayload({
 });
 assert.equal(parsed.ok, true);
 if (!parsed.ok) throw new Error('expected ok');
-assert.equal(parsed.value.path, '/dashboard/utforsk');
+assert.equal(parsed.value.path, '/dashboard/saker');
 assert.equal(parsed.value.referrerHost, 'www.google.com');
 assert.equal(parsed.value.utmSource, 'facebook');
 assert.equal(parsed.value.metadata.bucket, 'social_facebook');
@@ -92,7 +92,7 @@ const row = buildAnalyticsInsertRow({
   sessionHash: hash1,
 });
 assert.equal(row.event_name, 'share_link_click');
-assert.equal(row.path, '/dashboard/utforsk');
+assert.equal(row.path, '/dashboard/saker');
 assert.equal(row.referrer_host, 'www.google.com');
 assert.equal(row.utm_source, 'facebook');
 assert.equal(row.ref_code, 'abc');

@@ -34,11 +34,11 @@ try {
     new URL('/?lenke=utlopt', 'http://localhost:3000/l/ugyldigkode123').toString(),
   );
 
-  const shareTarget = buildSameOriginShareLocation('/dashboard/utforsk', 'abc123');
+  const shareTarget = buildSameOriginShareLocation('/dashboard/saker', 'abc123');
   assert.ok(shareTarget);
   assert.doesNotMatch(shareTarget!.href, /localhost/i);
   assert.equal(shareTarget!.searchParams.get('fm_share'), 'abc123');
-  assert.match(shareTarget!.pathname, /^\/dashboard\/utforsk/);
+  assert.match(shareTarget!.pathname, /^\/dashboard\/saker/);
 } finally {
   if (prevApp === undefined) delete process.env.NEXT_PUBLIC_APP_URL;
   else process.env.NEXT_PUBLIC_APP_URL = prevApp;

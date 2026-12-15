@@ -379,14 +379,14 @@ export default function ExploreClient({
       <SectionSettle>
         <div className="flex items-start justify-between gap-3">
           <PageHeader
-            title="Utforsk saker"
+            title="Saker"
             description="Lovforslag og representantforslag fra Stortinget."
           />
           <ShareButton
-            ariaLabel="Del Utforsk"
-            dialogTitle="Del Utforsk"
-            url={routes.utforsk}
-            title="Utforsk saker på Folkets Meninger"
+            ariaLabel="Del Saker"
+            dialogTitle="Del Saker"
+            url={routes.saker}
+            title="Saker på Folkets Meninger"
             text="Se Stortingssaker og holdninger på Folkets Meninger"
             description="Lovforslag og representantforslag fra Stortinget — les, stem og følg med."
             className="mt-1 shrink-0"

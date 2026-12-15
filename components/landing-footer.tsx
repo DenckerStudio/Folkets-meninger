@@ -15,7 +15,7 @@ import { isHrefHiddenForGuest } from '@/lib/public-pages/guest-nav-visibility';
 import { LANDING_FOOTER_TAGLINE } from '@/lib/landing/homepage-copy';
 
 const platformLinks = [
-  { href: routes.utforsk, label: 'Utforsk saker' },
+  { href: routes.saker, label: 'Saker' },
   { href: routes.denneUka, label: 'Dette skjer nå' },
   { href: routes.horinger, label: 'Høringer' },
   { href: routes.politikere, label: 'Politikere' },

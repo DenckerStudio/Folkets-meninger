@@ -50,7 +50,7 @@ export function resolveOptionalSakNextSteps(hints: SakNextStepHints): SakNextSte
 export function buildSakNextStepActions(hints: SakNextStepHints, sakId: string): SakNextStepAction[] {
   const actions: SakNextStepAction[] = [
     { kind: 'share' },
-    { kind: 'explore', href: routes.utforsk },
+    { kind: 'explore', href: routes.saker },
   ];
 
   for (const kind of resolveOptionalSakNextSteps(hints)) {

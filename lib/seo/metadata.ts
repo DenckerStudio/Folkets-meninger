@@ -57,7 +57,7 @@ export type PageMetadataInput = {
   /** Page title without the brand suffix — the suffix is added automatically. */
   title: string;
   description: string;
-  /** Public canonical path, e.g. `/dashboard/utforsk`. */
+  /** Public canonical path, e.g. `/dashboard/saker`. */
   canonicalPath: string;
   openGraphType?: 'website' | 'article' | 'profile';
   keywords?: string[];

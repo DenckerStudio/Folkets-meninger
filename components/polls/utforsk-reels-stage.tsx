@@ -85,19 +85,19 @@ export function UtforskReelsStage({ items, children }: UtforskReelsStageProps) {
   const reducedMotion = usePrefersReducedMotion();
   const mounted = useIsMounted();
   const pathname = usePathname();
-  const reelsOpen = pathname === routes.utforskReels();
+  const reelsOpen = pathname === routes.sakerReels();
   const [activePollId, setActivePollId] = useState<string | null>(null);
   const [initialPollId, setInitialPollId] = useState<string | null>(null);
   const initializedRef = useRef(false);
 
   const openReels = useCallback(() => {
-    window.history.pushState(null, '', routes.utforskReels());
+    window.history.pushState(null, '', routes.sakerReels());
   }, []);
 
   const closeReels = useCallback(() => {
     setActivePollId(null);
-    if (pathname === routes.utforskReels()) {
-      window.history.pushState(null, '', routes.utforsk);
+    if (pathname === routes.sakerReels()) {
+      window.history.pushState(null, '', routes.saker);
     }
   }, [pathname]);
 
@@ -107,7 +107,7 @@ export function UtforskReelsStage({ items, children }: UtforskReelsStageProps) {
     if (window.location.hash === '#reels') {
       const searchParams = new URLSearchParams(window.location.search);
       const poll = searchParams.get('poll') ?? undefined;
-      window.history.replaceState(null, '', routes.utforskReels(poll));
+      window.history.replaceState(null, '', routes.sakerReels(poll));
     }
   }, []);
 

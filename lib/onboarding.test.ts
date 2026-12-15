@@ -75,20 +75,20 @@ assert.equal(patch.onboarding_pending, false);
 assert.equal(patch.onboarding_completed, true);
 assert.equal(patch.onboarding_skipped, false);
 
-assert.equal(utforskWithTour(true), '/dashboard/utforsk?tour=1');
-assert.equal(utforskWithTour(false), '/dashboard/utforsk');
-assert.equal(stripProductTourQuery('/dashboard/utforsk?tour=1'), '/dashboard/utforsk');
+assert.equal(utforskWithTour(true), '/dashboard/saker?tour=1');
+assert.equal(utforskWithTour(false), '/dashboard/saker');
+assert.equal(stripProductTourQuery('/dashboard/saker?tour=1'), '/dashboard/saker');
 assert.equal(stripProductTourQuery('/dashboard/sak/1?tour=1&x=2'), '/dashboard/sak/1?x=2');
-assert.equal(postOnboardingDestination('/auth/onboarding'), '/dashboard/utforsk');
+assert.equal(postOnboardingDestination('/auth/onboarding'), '/dashboard/saker');
 assert.equal(postOnboardingDestination('/dashboard/min-side?tour=1'), '/dashboard/min-side');
 assert.equal(
   postOnboardingDestination('/dashboard/min-side', { startTour: true }),
   '/dashboard/min-side?tour=1',
 );
-assert.equal(postOnboardingDestination('/innspill', { startTour: true }), '/dashboard/utforsk?tour=1');
+assert.equal(postOnboardingDestination('/innspill', { startTour: true }), '/dashboard/saker?tour=1');
 assert.equal(
-  onboardingPathWithNext('/dashboard/utforsk'),
-  '/auth/onboarding?next=%2Fdashboard%2Futforsk',
+  onboardingPathWithNext('/dashboard/saker'),
+  '/auth/onboarding?next=%2Fdashboard%2Fsaker',
 );
 assert.equal(postOnboardingDestination('/del/abc?valg=ja'), '/del/abc?valg=ja');
 assert.equal(
@@ -120,7 +120,7 @@ assert.equal(isNewAuthUser(new Date(Date.now() - 48 * 60 * 60 * 1000).toISOStrin
 assert.equal(isNewAuthUser(null), false);
 
 const tourIds = PRODUCT_TOUR_STEPS.map((step) => step.id);
-assert.deepEqual(tourIds, ['utforsk', 'varsler', 'stemme']);
+assert.deepEqual(tourIds, ['saker', 'varsler', 'stemme']);
 assert.ok(PRODUCT_TOUR_STEPS.every((step) => step.selector.length > 0));
 
 console.log('onboarding tests passed');

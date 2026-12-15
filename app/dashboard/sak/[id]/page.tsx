@@ -221,7 +221,7 @@ export default async function SakPage({
       )}
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <BackButton fallbackHref={routes.utforsk} />
+        <BackButton fallbackHref={routes.saker} />
         <SakPageActions
           sakId={sak.id}
           title={pageHeading}
