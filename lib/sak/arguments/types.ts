@@ -1,11 +1,17 @@
 export type SakArgumentSide = 'for' | 'mot';
 
-export type SakArgumentSourceKind = 'innstilling' | 'merknad' | 'mening';
+export type SakArgumentSourceKind = 'innstilling' | 'merknad' | 'mening' | 'debatt';
+
+export type SakArgumentSourceLink = {
+  title: string;
+  href: string;
+};
 
 export type SakArgumentSource = {
   kind: SakArgumentSourceKind;
   label: string;
   href?: string | null;
+  links?: SakArgumentSourceLink[];
   /** In-page anchor / scroll target on sak page */
   anchorId?: string | null;
   documentId?: string | null;

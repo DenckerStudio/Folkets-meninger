@@ -40,4 +40,15 @@ assert.equal(
   'avsluttet: vist for alle ved k>=5',
 );
 
+const belowK = { ja: 1, nei: 1, blank: 0, total: 2 };
+assert.match(
+  formatPollBallotDistributionSummary(belowK, pollBallotPercents(belowK), false),
+  /minst 5 har stemt/,
+);
+const atKHidden = { ja: 3, nei: 2, blank: 0, total: 5 };
+assert.doesNotMatch(
+  formatPollBallotDistributionSummary(atKHidden, pollBallotPercents(atKHidden), false),
+  /minst 5 har stemt/,
+);
+
 console.log('lib/polls/ballot-distribution-layout.test.ts: ok');

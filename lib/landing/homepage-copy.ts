@@ -1,4 +1,4 @@
-import { STANCE_AGGREGATE_DISCLOSURE } from '@/lib/copy/stance-privacy';
+import { STANCE_PRIVACY_BASE } from '@/lib/copy/stance-privacy';
 import { pollBallotRunningTextPhrase } from '@/lib/polls/ballot-buttons';
 
 export const LANDING_HERO_H1_LINE_1 = 'Følg Stortinget.';
@@ -10,7 +10,7 @@ export const LANDING_HERO_SUBHEAD = `Konkrete forslag fra Stortinget. Si din men
 export const LANDING_HERO_PRIMARY_CTA = 'Si din mening';
 
 export const LANDING_HERO_CARD_COPY =
-  `Si din mening om sakene Stortinget behandler. ${STANCE_AGGREGATE_DISCLOSURE}`;
+  `Si din mening om sakene Stortinget behandler. ${STANCE_PRIVACY_BASE}`;
 
 export const HOW_IT_WORKS_TITLE = 'Fra din mening til Stortinget';
 export const HOW_IT_WORKS_KEYWORD = 'mening';
