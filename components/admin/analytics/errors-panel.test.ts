@@ -7,7 +7,7 @@ const panel = readFileSync(
   'utf-8',
 );
 const client = readFileSync(
-  join(process.cwd(), 'apps/admin/app/dashboard/admin/statistikk/admin-statistikk-client.tsx'),
+  join(process.cwd(), 'app/dashboard/admin/statistikk/admin-statistikk-client.tsx'),
   'utf-8',
 );
 
