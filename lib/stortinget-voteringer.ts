@@ -37,6 +37,12 @@ function voteringTimeMs(votering: SakVotering): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+/** Parsed votering timestamp for sorting and filtering; `null` when missing or invalid. */
+export function sakVoteringTimeMs(votering: SakVotering): number | null {
+  const ms = voteringTimeMs(votering);
+  return ms > 0 ? ms : null;
+}
+
 function rankVotering(votering: SakVotering): number {
   let score = 0;
   if (votering.fri_votering) score += 40;
