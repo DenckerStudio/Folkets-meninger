@@ -6,7 +6,7 @@ import {
 } from '@/lib/public-aggregate/folk-below-threshold';
 
 assert.match(folkHistoricAggregateBelowThresholdMessage(), /historiske anonyme stemmer/);
-assert.match(folkHistoricAggregateBelowThresholdMessage(), /avviklet/);
+assert.doesNotMatch(folkHistoricAggregateBelowThresholdMessage(), /avviklet/i);
 
 const pollStep = folkBelowThresholdNextStep('abc-123');
 assert.equal(pollStep.kind, 'poll');

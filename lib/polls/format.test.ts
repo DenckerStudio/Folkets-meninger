@@ -46,8 +46,8 @@ assert(
     POLL_BALLOT_CHOICES[2] === 'ja',
   'public poll ballot button order is nei/blank/ja',
 );
-assert(pollTrackLabel('citizen') === 'Avviklet', 'citizen track');
-assert(pollTrackLabel('system') === 'Systemgenerert', 'system track');
+assert(pollTrackLabel('citizen') === 'Brukerforslag', 'citizen track');
+assert(pollTrackLabel('system') === 'Avstemning', 'system track');
 assert(pollTrackLabel('stortinget') === 'Stortinget', 'stortinget track');
 assert(isNorwayCountyCode('03'), 'oslo code');
 assert(!isNorwayCountyCode('99'), 'invalid code');

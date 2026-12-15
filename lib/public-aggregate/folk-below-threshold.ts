@@ -3,7 +3,7 @@ import { MIN_PUBLIC_AGGREGATE_N } from '@/lib/public-aggregate/constants';
 
 /** Shown when folk For/Mot/Avstår totals exist but are below the public floor. */
 export function folkHistoricAggregateBelowThresholdMessage(): string {
-  return `Fordelingen vises når minst ${MIN_PUBLIC_AGGREGATE_N} historiske anonyme stemmer finnes. Tallene er For/Mot/Avstår fra perioden før per-sak stemming på sakssiden ble avviklet.`;
+  return `Fordelingen vises når minst ${MIN_PUBLIC_AGGREGATE_N} historiske anonyme stemmer finnes i arkivet.`;
 }
 
 export type FolkBelowThresholdNextStep =
