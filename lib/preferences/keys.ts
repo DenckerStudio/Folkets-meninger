@@ -11,4 +11,7 @@ export const PREFERENCE_KEYS = {
   impact: {
     profile: 'folkets:impact:profile',
   },
+  dashboard: {
+    desktopSidebarExpanded: 'folkets:dashboard:desktop-sidebar-expanded',
+  },
 } as const;
