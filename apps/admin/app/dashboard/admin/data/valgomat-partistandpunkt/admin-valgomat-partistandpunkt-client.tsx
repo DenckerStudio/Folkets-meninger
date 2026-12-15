@@ -189,11 +189,13 @@ export default function AdminValgomatPartistandpunktClient({
   initialStatus = 'utkast',
   initialPartiId = '',
   initialQ = '',
+  hidePageHeader = false,
 }: {
   initialData: ValgomatPartyPositionAdminListResponse;
   initialStatus?: ValgomatPartyPositionStatusFilter;
   initialPartiId?: string;
   initialQ?: string;
+  hidePageHeader?: boolean;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -289,16 +291,18 @@ export default function AdminValgomatPartistandpunktClient({
 
   return (
     <div className="min-w-0 space-y-6">
-      <div>
-        <h1 className="flex items-center gap-2 text-xl font-bold text-foreground sm:text-2xl">
-          <ListChecks className="h-6 w-6 shrink-0 text-brand" aria-hidden />
-          Valgomat — partistandpunkt
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Gjennomgå kildebelagte partistandpunkt fra pipeline. Ingenting her er synlig for
-          brukere ennå.
-        </p>
-      </div>
+      {hidePageHeader ? null : (
+        <div>
+          <h1 className="flex items-center gap-2 text-xl font-bold text-foreground sm:text-2xl">
+            <ListChecks className="h-6 w-6 shrink-0 text-brand" aria-hidden />
+            Valgomat — partistandpunkt
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Gjennomgå kildebelagte partistandpunkt fra pipeline. Ingenting her er synlig for
+            brukere ennå.
+          </p>
+        </div>
+      )}
 
       <FilterTokenBar
         aria-label="Filtrer partistandpunkt"

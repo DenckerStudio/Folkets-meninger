@@ -12,12 +12,30 @@ import {
   type ValgomatPartyPositionStatus,
 } from '@/lib/valgomat/party-positions/ingest-rules';
 import type { ValgomatPartyPositionKildetype } from '@/lib/valgomat/party-positions/source-weight';
+import type { ValgomatPastanderOpsListQuery } from '@/lib/valgomat/party-positions/pastander-ops-schema';
 
 export type ValgomatPastandListItem = {
   pastand_id: string;
   tekst: string;
   stortinget_issue_id: string;
 };
+
+export type ValgomatPastanderOpsListPayload = {
+  items: ValgomatPastandListItem[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
+function mapPastandRows(
+  data: Array<{ id: string; tekst: string; stortinget_issue_id: string }> | null,
+): ValgomatPastandListItem[] {
+  return (data ?? []).map((row) => ({
+    pastand_id: row.id as string,
+    tekst: row.tekst as string,
+    stortinget_issue_id: row.stortinget_issue_id as string,
+  }));
+}
 
 export type PartyPositionIngestRowResult =
   | {
@@ -59,26 +77,57 @@ export async function listActiveValgomatPastanderForIssue(
     return { ok: false, error: 'stortinget_issue_id er påkrevd', status: 400 };
   }
 
+  const result = await listValgomatPastanderForOps({
+    stortinget_issue_id: id,
+    limit: 200,
+    offset: 0,
+  });
+  if (!result.ok) {
+    return result;
+  }
+
+  return { ok: true, items: result.payload.items };
+}
+
+export async function listValgomatPastanderForOps(
+  query: ValgomatPastanderOpsListQuery,
+): Promise<
+  | { ok: true; payload: ValgomatPastanderOpsListPayload }
+  | { ok: false; error: string; status: number }
+> {
   const service = getServiceSupabase();
-  const { data, error } = await service
+  let request = service
     .from('valgomat_pastander')
-    .select('id, tekst, stortinget_issue_id')
-    .eq('stortinget_issue_id', id)
+    .select('id, tekst, stortinget_issue_id', { count: 'exact' })
     .eq('aktiv', true)
-    .order('created_at', { ascending: true });
+    .order('created_at', { ascending: true })
+    .order('id', { ascending: true });
+
+  if (query.stortinget_issue_id) {
+    request = request.eq('stortinget_issue_id', query.stortinget_issue_id);
+  } else {
+    request = request.range(query.offset, query.offset + query.limit - 1);
+  }
+
+  const { data, error, count } = await request;
 
   if (error) {
-    logPostgrestError('[valgomat/pastander] list', error);
+    logPostgrestError('[valgomat/pastander] ops list', error);
     return { ok: false, error: 'Kunne ikke hente påstander', status: 500 };
   }
 
-  const items: ValgomatPastandListItem[] = (data ?? []).map((row) => ({
-    pastand_id: row.id as string,
-    tekst: row.tekst as string,
-    stortinget_issue_id: row.stortinget_issue_id as string,
-  }));
+  const items = mapPastandRows(data as Array<{ id: string; tekst: string; stortinget_issue_id: string }>);
+  const total = count ?? items.length;
 
-  return { ok: true, items };
+  return {
+    ok: true,
+    payload: {
+      items,
+      total,
+      limit: query.stortinget_issue_id ? items.length : query.limit,
+      offset: query.stortinget_issue_id ? 0 : query.offset,
+    },
+  };
 }
 
 async function findExistingPosition(

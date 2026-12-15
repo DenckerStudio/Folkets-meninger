@@ -165,8 +165,8 @@ export const adminHubSections: AdminHubNavSection[] = [
       },
       {
         id: 'valgomat-partistandpunkt',
-        title: 'Valgomat — partistandpunkt',
-        description: 'Godkjenn eller avvis kildebelagte partistandpunkt',
+        title: 'Valgomat',
+        description: 'Påstander og godkjenning av partistandpunkt',
         href: adminHubRoutes.data.valgomatPartistandpunkt,
         icon: ListChecks,
         status: 'active',
