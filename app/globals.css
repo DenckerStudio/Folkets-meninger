@@ -129,6 +129,17 @@
     --site-header-height-fallback: var(--site-header-height-fallback-app);
     --site-header-height: var(--site-header-height-fallback);
     --sak-page-tabs-sticky-height: 0px;
+    --dashboard-sidebar-width-expanded: 15rem;
+    --dashboard-sidebar-width-collapsed: 4.5rem;
+    --dashboard-sidebar-width: var(--dashboard-sidebar-width-expanded);
+}
+
+html[data-dashboard-sidebar='expanded'] {
+    --dashboard-sidebar-width: var(--dashboard-sidebar-width-expanded);
+}
+
+html[data-dashboard-sidebar='collapsed'] {
+    --dashboard-sidebar-width: var(--dashboard-sidebar-width-collapsed);
 }
 
 html[data-site-chrome-variant='landing'] {

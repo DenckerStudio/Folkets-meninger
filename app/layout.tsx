@@ -3,6 +3,7 @@ import './globals.css';
 import { AppShell } from '@/components/app-shell';
 import { MarketingFooterVisibility } from '@/components/marketing-footer-visibility';
 import { ThemeProvider } from '@/components/theme-provider';
+import { DASHBOARD_SIDEBAR_INIT_SCRIPT } from '@/lib/dashboard/desktop-sidebar-init-script';
 import { THEME_INIT_SCRIPT } from '@/lib/preferences/theme-init-script';
 import { Geist } from "next/font/google";
 import { cn } from "@/lib/utils";
@@ -37,6 +38,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
     <html lang="nb" suppressHydrationWarning className={cn("font-sans", geist.variable)}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: DASHBOARD_SIDEBAR_INIT_SCRIPT }} />
         {isUmamiEnabled() ? (
           <script dangerouslySetInnerHTML={{ __html: buildUmamiBeforeSendInline() }} />
         ) : null}

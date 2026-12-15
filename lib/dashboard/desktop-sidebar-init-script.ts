@@ -1,0 +1,4 @@
+import { DASHBOARD_DESKTOP_SIDEBAR_STORAGE_KEY } from '@/lib/dashboard/desktop-sidebar-preference';
+
+/** Sets `data-dashboard-sidebar` before paint on lg+ dashboard routes to avoid layout shift. */
+export const DASHBOARD_SIDEBAR_INIT_SCRIPT = `(function(){try{var path=window.location.pathname;if(path!=='/dashboard'&&!path.startsWith('/dashboard/'))return;if(!window.matchMedia('(min-width: 1024px)').matches)return;var raw=localStorage.getItem(${JSON.stringify(DASHBOARD_DESKTOP_SIDEBAR_STORAGE_KEY)});var expanded=true;if(raw!==null){try{var v=JSON.parse(raw);expanded=v===true||v===false?v:true;}catch(e){expanded=true;}}document.documentElement.dataset.dashboardSidebar=expanded?'expanded':'collapsed';}catch(e){}})();`;

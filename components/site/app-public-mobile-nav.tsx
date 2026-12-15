@@ -7,13 +7,12 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Lock, LogIn, Menu, X } from 'lucide-react';
 import type { SiteNavLinkItem } from '@/lib/site-nav-links';
-import { dashboardSidebarNavItemsForAdmin } from '@/lib/site-nav-links';
+import { dashboardSidebarNavItems } from '@/lib/site-nav-links';
 import { cn } from '@/lib/utils';
 import { touchTargetIconButtonClass, touchTargetLinkClass } from '@/lib/touch-target';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 import { useBodyOverlayFlag } from '@/hooks/use-body-overlay';
 import { useAuth } from '@/hooks/use-auth';
-import { useIsAdmin } from '@/hooks/use-is-admin';
 import { useGuestNavVisibility } from '@/components/guest-nav-visibility-provider';
 import { isHrefHiddenForGuest } from '@/lib/public-pages/guest-nav-visibility';
 import { useSiteMobileChrome } from '@/components/site/site-mobile-chrome-context';
@@ -51,7 +50,6 @@ export function AppPublicMobileNav({ className }: AppPublicMobileNavProps) {
   const searchParams = useSearchParams();
   const navPreview = readNavPreviewMode(searchParams.get('navPreview'));
   const { user, loading: authLoading } = useAuth();
-  const isAdminUser = useIsAdmin();
   const { hiddenHrefs } = useGuestNavVisibility();
   const isLoggedIn = Boolean(user);
   const loginHref = loginWithNext(pathname);
@@ -66,11 +64,10 @@ export function AppPublicMobileNav({ className }: AppPublicMobileNavProps) {
   useBodyOverlayFlag(publicNavOpen);
 
   const navItems = useMemo(() => {
-    const items = dashboardSidebarNavItemsForAdmin(isAdminUser);
-    return items.filter(
+    return dashboardSidebarNavItems.filter(
       (item) => !isHrefHiddenForGuest(item.href, hiddenHrefs, isLoggedIn),
     ) satisfies SiteNavLinkItem[];
-  }, [isAdminUser, hiddenHrefs, isLoggedIn]);
+  }, [hiddenHrefs, isLoggedIn]);
 
   const close = useCallback(() => closePublicNav(), [closePublicNav]);
 

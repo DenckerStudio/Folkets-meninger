@@ -5,93 +5,108 @@ import { usePathname } from 'next/navigation';
 import { useMemo } from 'react';
 import { Lock } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
-import { useIsAdmin } from '@/hooks/use-is-admin';
 import { useGuestNavVisibility } from '@/components/guest-nav-visibility-provider';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { isHrefHiddenForGuest } from '@/lib/public-pages/guest-nav-visibility';
-import { dashboardSidebarNavItemsForAdmin, type SiteNavLinkItem } from '@/lib/site-nav-links';
+import { dashboardSidebarNavItems, type SiteNavLinkItem } from '@/lib/site-nav-links';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
 type DashboardSidebarProps = {
+  id?: string;
   variant?: 'desktop' | 'drawer';
+  collapsed?: boolean;
   onNavigate?: () => void;
 };
 
-export default function DashboardSidebar({ variant = 'desktop', onNavigate }: DashboardSidebarProps) {
+export default function DashboardSidebar({
+  id,
+  variant = 'desktop',
+  collapsed = false,
+  onNavigate,
+}: DashboardSidebarProps) {
   const pathname = usePathname() ?? '';
   const { user } = useAuth();
   const { hiddenHrefs } = useGuestNavVisibility();
-  const isAdminUser = useIsAdmin();
   const isLoggedIn = Boolean(user);
   const isDrawer = variant === 'drawer';
   const navItems = useMemo(() => {
-    const items = dashboardSidebarNavItemsForAdmin(isAdminUser);
-    return items.filter(
+    return dashboardSidebarNavItems.filter(
       (item) => !isHrefHiddenForGuest(item.href, hiddenHrefs, isLoggedIn),
     ) satisfies SiteNavLinkItem[];
-  }, [isAdminUser, hiddenHrefs, isLoggedIn]);
+  }, [hiddenHrefs, isLoggedIn]);
+
+  const renderLink = (item: SiteNavLinkItem) => {
+    const active = item.isActive?.(pathname) ?? false;
+    const Icon = item.icon;
+    const linkClassName = cn(
+      'flex min-h-11 items-center gap-3 font-medium transition-colors',
+      isDrawer
+        ? cn(
+            'rounded-lg border-l-[3px] px-3 py-2.5 text-[0.9375rem]',
+            active
+              ? 'border-brand bg-brand/10 text-brand'
+              : 'border-transparent text-foreground/85 hover:bg-muted/70 hover:text-foreground',
+          )
+        : cn(
+            'rounded-lg px-3 py-2 text-sm',
+            collapsed && 'justify-center px-2',
+            active
+              ? 'bg-brand/10 text-brand'
+              : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+          ),
+    );
+
+    const link = (
+      <Link
+        href={item.href}
+        onClick={onNavigate}
+        data-tour={item.href === routes.saker ? 'saker' : undefined}
+        className={linkClassName}
+        aria-current={active ? 'page' : undefined}
+        aria-label={!isDrawer && collapsed ? item.title : undefined}
+      >
+        <Icon className={cn('shrink-0', isDrawer ? 'h-[1.125rem] w-[1.125rem]' : 'h-4 w-4')} />
+        {!collapsed || isDrawer ? <span className="flex-1">{item.title}</span> : null}
+        {!collapsed && !user && item.loginRequired ? (
+          <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+        ) : null}
+      </Link>
+    );
+
+    if (!isDrawer && collapsed) {
+      return (
+        <Tooltip>
+          <TooltipTrigger render={link} />
+          <TooltipContent side="right" sideOffset={8}>
+            {item.title}
+          </TooltipContent>
+        </Tooltip>
+      );
+    }
+
+    return link;
+  };
 
   if (isDrawer) {
     return (
       <nav className="space-y-0.5" aria-label="Dashbordmeny">
-        {navItems.map((item) => {
-          const active = item.isActive?.(pathname) ?? false;
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={onNavigate}
-              data-tour={item.href === routes.saker ? 'saker' : undefined}
-              className={cn(
-                'flex min-h-11 items-center gap-3 font-medium transition-colors rounded-lg border-l-[3px] px-3 py-2.5 text-[0.9375rem]',
-                active
-                  ? 'border-brand bg-brand/10 text-brand'
-                  : 'border-transparent text-foreground/85 hover:bg-muted/70 hover:text-foreground',
-              )}
-              aria-current={active ? 'page' : undefined}
-            >
-              <Icon className="h-[1.125rem] w-[1.125rem] shrink-0" />
-              <span className="flex-1">{item.title}</span>
-              {!user && item.loginRequired ? (
-                <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
-              ) : null}
-            </Link>
-          );
-        })}
+        {navItems.map((item) => (
+          <div key={item.href}>{renderLink(item)}</div>
+        ))}
       </nav>
     );
   }
 
   return (
-    <div className="space-y-1 rounded-xl border border-border bg-card p-2.5">
-      <nav className="space-y-1" aria-label="Dashbordmeny">
-      {navItems.map((item) => {
-        const active = item.isActive?.(pathname) ?? false;
-        const Icon = item.icon;
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={onNavigate}
-            data-tour={item.href === routes.saker ? 'saker' : undefined}
-            className={cn(
-              'flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-              active
-                ? 'bg-brand/10 text-brand'
-                : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-            )}
-            aria-current={active ? 'page' : undefined}
-          >
-            <Icon className="h-4 w-4 shrink-0" />
-            <span className="flex-1">{item.title}</span>
-            {!user && item.loginRequired ? (
-              <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
-            ) : null}
-          </Link>
-        );
-      })}
-      </nav>
-    </div>
+    <nav id={id} className="space-y-1" aria-label="Dashbordmeny">
+      {navItems.map((item) => (
+        <div key={item.href}>{renderLink(item)}</div>
+      ))}
+    </nav>
   );
 }

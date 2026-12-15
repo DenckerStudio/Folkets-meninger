@@ -17,6 +17,15 @@ describe('profile-menu-dropdown Base UI structure', () => {
     assert.match(src, /notifyProfileMenuOpenChange/);
   });
 
+  it('opens admin via external href helper (no Next router push)', () => {
+    const src = readFileSync(
+      path.join(root, 'components/profile/profile-menu-dropdown.tsx'),
+      'utf8',
+    );
+    assert.match(src, /openExternalHref\(ADMIN_URL\)/);
+    assert.doesNotMatch(src, /router\.push\(ADMIN_URL\)/);
+  });
+
   it('keeps DropdownMenuLabel inside DropdownMenuGroup (MenuGroupContext)', () => {
     const src = readFileSync(
       path.join(root, 'components/profile/profile-menu-dropdown.tsx'),

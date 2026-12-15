@@ -7,12 +7,11 @@ import {
   MessagesSquare,
   Scale,
   Search,
-  Shield,
   UserRound,
   Users,
   Vote,
 } from 'lucide-react';
-import { DASHBOARD_PREFIX, routes } from '@/lib/routes';
+import { ADMIN_URL, DASHBOARD_PREFIX, routes } from '@/lib/routes';
 
 export type NavIsActive = (pathname: string) => boolean;
 
@@ -153,14 +152,12 @@ export const accountNavItems: SiteNavLinkItem[] = [
   },
 ];
 
-/** Appended for admins only — not in static sidebar/mobile arrays. */
-export const adminAccountNavItem: SiteNavLinkItem = {
+/** Profilmeny (admin) — ikke i sidenav. */
+export const adminProfileNavItem = {
   title: 'Admin',
-  href: routes.admin,
-  icon: Shield,
+  href: ADMIN_URL,
   isActive: isAdminActive,
-  loginRequired: true,
-};
+} as const;
 
 /** Flat desktop primary nav — core items only, no «Mer» overflow. */
 export const desktopPrimaryNavLinks: PrimaryNavLink[] = coreNavItems.map((item) => ({
@@ -169,16 +166,8 @@ export const desktopPrimaryNavLinks: PrimaryNavLink[] = coreNavItems.map((item) 
   isActive: item.isActive ?? (() => false),
 }));
 
-/** Logged-in header entry — visible outside the profile menu. */
-export const loggedInHeaderNavLink: PrimaryNavLink = {
-  label: 'Min side',
-  href: routes.minSide,
-  isActive: isMinSideActive,
-};
-
-export function headerPrimaryNavLinks(isLoggedIn: boolean): PrimaryNavLink[] {
-  if (!isLoggedIn) return desktopPrimaryNavLinks;
-  return [...desktopPrimaryNavLinks, loggedInHeaderNavLink];
+export function headerPrimaryNavLinks(_isLoggedIn: boolean): PrimaryNavLink[] {
+  return desktopPrimaryNavLinks;
 }
 
 /**
@@ -191,13 +180,13 @@ export const dashboardSidebarNavItems: SiteNavLinkItem[] = [
   ...accountNavItems,
 ];
 
-export function dashboardSidebarNavItemsForAdmin(isAdmin: boolean): SiteNavLinkItem[] {
-  if (!isAdmin) return dashboardSidebarNavItems;
-  return [...dashboardSidebarNavItems, adminAccountNavItem];
+/** @deprecated Use `dashboardSidebarNavItems` — admin is profile-only. */
+export function dashboardSidebarNavItemsForAdmin(_isAdmin: boolean): SiteNavLinkItem[] {
+  return dashboardSidebarNavItems;
 }
 
 /** All dashboard nav hrefs — used to guard against duplicate header entries. */
 export const dashboardNavHrefs = new Set([
   ...dashboardSidebarNavItems.map((item) => item.href),
-  routes.admin,
+  ADMIN_URL,
 ]);

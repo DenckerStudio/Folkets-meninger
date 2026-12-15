@@ -3,8 +3,7 @@
 import { useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
-import type { LucideIcon } from "lucide-react";
-import { LogOut, Shield, UserCircle } from "lucide-react";
+import { UserCircle } from "lucide-react";
 import { ProfileMenuAccountTrigger } from "@/components/profile/profile-menu-account-trigger";
 import { ProfileMenuAvatarTrigger } from "@/components/profile/profile-menu-avatar-trigger";
 import { getProfileDisplayName } from "@/lib/profile/user-display";
@@ -25,19 +24,13 @@ import {
 } from "@/components/ui/sheet";
 import { Dialog } from "@/components/ui/dialog";
 import { MIN_SIDE_NAV_ITEMS, isMinSidePath, resolveMinSideSectionId } from "@/lib/min-side/sections";
+import { buildProfileMenuEntries, type ProfileMenuEntry } from "@/lib/profile/profile-menu-entries";
 import { useIsAdmin } from "@/hooks/use-is-admin";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { isAdminActive } from "@/lib/site-nav-links";
-import { routes } from "@/lib/routes";
+import { ADMIN_URL, openExternalHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { useSiteMobileChromeOptional } from "@/components/site/site-mobile-chrome-context";
-
-type ProfileMenuEntry = {
-  id: string;
-  label: string;
-  icon: LucideIcon;
-  destructive?: boolean;
-};
 
 type ProfileMenuDropdownProps = {
   onSignOut: () => void | Promise<void>;
@@ -172,42 +165,10 @@ export function ProfileMenuDropdown({
     return null;
   }, [activeSection, pathname]);
 
-  const items = useMemo((): ProfileMenuEntry[] => {
-    const menuItems: ProfileMenuEntry[] = [];
-
-    if (!onMinSide) {
-      menuItems.push({
-        id: "min-side",
-        label: "Min side",
-        icon: UserCircle,
-      });
-    }
-
-    menuItems.push(
-      ...MIN_SIDE_NAV_ITEMS.filter((item) => item.id !== "oversikt").map((item) => ({
-        id: item.id,
-        label: item.label,
-        icon: item.icon,
-      })),
-    );
-
-    if (isAdminUser) {
-      menuItems.push({
-        id: "admin",
-        label: "Admin",
-        icon: Shield,
-      });
-    }
-
-    menuItems.push({
-      id: "logout",
-      label: "Logg ut",
-      icon: LogOut,
-      destructive: true,
-    });
-
-    return menuItems;
-  }, [isAdminUser, onMinSide]);
+  const items = useMemo(
+    (): ProfileMenuEntry[] => buildProfileMenuEntries(isAdminUser),
+    [isAdminUser],
+  );
 
   const handleSelect = (id: string) => {
     if (id === "logout") {
@@ -222,12 +183,7 @@ export function ProfileMenuDropdown({
     closeChromePanels();
 
     if (id === "admin") {
-      router.push(routes.admin);
-      return;
-    }
-
-    if (id === "min-side") {
-      router.push(routes.minSide);
+      openExternalHref(ADMIN_URL);
       return;
     }
 

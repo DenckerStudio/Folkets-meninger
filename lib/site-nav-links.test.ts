@@ -2,18 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   accountNavItems,
-  adminAccountNavItem,
+  adminProfileNavItem,
   coreNavItems,
   dashboardNavHrefs,
   dashboardSidebarNavItems,
   dashboardSidebarNavItemsForAdmin,
   desktopPrimaryNavLinks,
   headerPrimaryNavLinks,
-  loggedInHeaderNavLink,
   extendedNavItems,
   isUtforskActive,
 } from '@/lib/site-nav-links';
-import { DASHBOARD_PREFIX, routes } from '@/lib/routes';
+import { ADMIN_URL, DASHBOARD_PREFIX, routes } from '@/lib/routes';
 
 test('dashboard sidebar is composed from core, extended, and account tiers', () => {
   assert.deepEqual(
@@ -38,10 +37,9 @@ test('primary nav does not repeat sidebar-only destinations', () => {
   }
 });
 
-test('logged-in header adds Min side; guests keep core only', () => {
-  assert.equal(headerPrimaryNavLinks(false).length, desktopPrimaryNavLinks.length);
-  assert.equal(headerPrimaryNavLinks(true).at(-1)?.href, loggedInHeaderNavLink.href);
-  assert.equal(headerPrimaryNavLinks(true).at(-1)?.label, 'Min side');
+test('logged-in header does not add Min side', () => {
+  assert.deepEqual(headerPrimaryNavLinks(false), desktopPrimaryNavLinks);
+  assert.deepEqual(headerPrimaryNavLinks(true), desktopPrimaryNavLinks);
 });
 
 test('utforsk is active on sak pages and reels', () => {
@@ -81,7 +79,6 @@ test('appens fremtid is in extendedNavItems (not core)', () => {
   assert.equal(item.title, 'Appens fremtid');
   assert.equal(routes.forslag, '/dashboard/appens-fremtid');
 
-  // Verify it's NOT in coreNavItems
   const coreItem = coreNavItems.find((entry) => entry.href === routes.forslag);
   assert.equal(coreItem, undefined);
 });
@@ -111,16 +108,20 @@ test('dashboard sidebar has exact title order', () => {
   assert.deepEqual(actualTitles, expectedTitles);
 });
 
-test('admin sidebar item is appended only for admins', () => {
+test('sidebar does not include admin for admins or members', () => {
   assert.equal(dashboardSidebarNavItemsForAdmin(false).length, dashboardSidebarNavItems.length);
+  assert.equal(dashboardSidebarNavItemsForAdmin(true).length, dashboardSidebarNavItems.length);
   assert.equal(
-    dashboardSidebarNavItemsForAdmin(true).at(-1)?.href,
-    adminAccountNavItem.href,
+    dashboardSidebarNavItems.some((item) => item.href === ADMIN_URL),
+    false,
   );
 });
 
-test('admin nav item highlights admin routes', () => {
-  assert.equal(adminAccountNavItem.isActive?.(routes.admin), true);
-  assert.equal(adminAccountNavItem.isActive?.(`${routes.admin}/reels`), true);
-  assert.equal(adminAccountNavItem.isActive?.(routes.minSide), false);
+test('admin profile target uses external ADMIN_URL', () => {
+  assert.equal(adminProfileNavItem.href, ADMIN_URL);
+  assert.notEqual(ADMIN_URL, routes.admin);
+  assert.match(ADMIN_URL, /^https:\/\//);
+  assert.equal(adminProfileNavItem.isActive?.(routes.admin), true);
+  assert.equal(adminProfileNavItem.isActive?.(`${routes.admin}/reels`), true);
+  assert.equal(adminProfileNavItem.isActive?.(routes.minSide), false);
 });

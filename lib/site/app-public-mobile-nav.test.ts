@@ -14,7 +14,7 @@ describe('app-public-mobile-nav', () => {
     );
     assert.match(src, /createPortal\(drawer, document\.body\)/);
     assert.match(src, /onClick=\{close\}/);
-    assert.match(src, /dashboardSidebarNavItemsForAdmin/);
+    assert.match(src, /dashboardSidebarNavItems/);
   });
 
   it('delegates profile open to mobile chrome instead of nesting the sheet in the drawer', () => {
