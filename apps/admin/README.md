@@ -37,7 +37,7 @@ Se `.env.example` — **samme variabelnavn som fm-web** der det er delt logikk (
 | **Build context** | Repoenrot (`.` ) |
 | **Dockerfile** | `apps/admin/Dockerfile` |
 | **Port** | `3002` |
-| **Healthcheck** | `GET /api/health` → HTTP 200, body `{"ok":true}` (Dockerfile: Node `fetch`, ikke curl) |
+| **Healthcheck** | `GET /api/health` på port 3002 → HTTP 200, body `{"ok":true}`. Coolify kjører egen sjekk med `curl` i containeren (curl er installert i runner-imaget). Dockerfile `HEALTHCHECK` bruker Node `fetch`. |
 
 ```bash
 docker build -f apps/admin/Dockerfile -t fm-admin .
