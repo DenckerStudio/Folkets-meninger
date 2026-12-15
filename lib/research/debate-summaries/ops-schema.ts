@@ -1,0 +1,143 @@
+import { z } from 'zod';
+import {
+  collectDebateSummaryContentRejections,
+  type DebateSummaryContentRejection,
+} from '@/lib/research/debate-summaries/content-guards';
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const debateArgumentSchema = z.object({
+  text: z.string().trim().min(1).max(2000),
+  approx_comment_count: z.string().trim().min(1).max(40).optional(),
+});
+
+const debateStandpointSchema = z.object({
+  label: z.string().trim().min(1).max(500),
+  approx_comment_count: z.string().trim().min(1).max(40),
+  arguments_for: z.array(debateArgumentSchema).max(24).optional().default([]),
+  arguments_against: z.array(debateArgumentSchema).max(24).optional().default([]),
+});
+
+const uuidOptional = z
+  .string()
+  .trim()
+  .uuid()
+  .optional()
+  .nullable()
+  .transform((value) => value ?? null);
+
+export const upsertDebateSummaryBodySchema = z
+  .object({
+    research_topic_id: uuidOptional,
+    reddit_signal_id: uuidOptional,
+    period_start: z
+      .string()
+      .trim()
+      .regex(ISO_DATE_RE, 'period_start må være YYYY-MM-DD'),
+    period_end: z
+      .string()
+      .trim()
+      .regex(ISO_DATE_RE, 'period_end må være YYYY-MM-DD'),
+    standpoints: z.array(debateStandpointSchema).min(1).max(12),
+    model: z.string().trim().min(1).max(200).optional().nullable(),
+    run_id: z.string().trim().min(1).max(200).optional().nullable(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    const hasTopic = Boolean(value.research_topic_id);
+    const hasSignal = Boolean(value.reddit_signal_id);
+    if (hasTopic === hasSignal) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Oppgi enten research_topic_id eller reddit_signal_id, ikke begge',
+        path: ['research_topic_id'],
+      });
+    }
+    const start = value.period_start;
+    const end = value.period_end;
+    if (start > end) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'period_end må være på eller etter period_start',
+        path: ['period_end'],
+      });
+    }
+  });
+
+export type UpsertDebateSummaryBody = z.infer<typeof upsertDebateSummaryBodySchema>;
+
+export type ParseUpsertDebateSummaryResult =
+  | { ok: true; input: UpsertDebateSummaryBody }
+  | { ok: false; status: 400; error: string }
+  | { ok: false; status: 422; rejections: DebateSummaryContentRejection[] };
+
+function flattenStandpointTexts(
+  standpoints: UpsertDebateSummaryBody['standpoints'],
+): Array<{ field: string; text: string }> {
+  const rows: Array<{ field: string; text: string }> = [];
+  standpoints.forEach((standpoint, sIndex) => {
+    rows.push({
+      field: `standpoints.${sIndex}.label`,
+      text: standpoint.label,
+    });
+    rows.push({
+      field: `standpoints.${sIndex}.approx_comment_count`,
+      text: standpoint.approx_comment_count,
+    });
+    standpoint.arguments_for.forEach((arg, aIndex) => {
+      rows.push({
+        field: `standpoints.${sIndex}.arguments_for.${aIndex}.text`,
+        text: arg.text,
+      });
+      if (arg.approx_comment_count) {
+        rows.push({
+          field: `standpoints.${sIndex}.arguments_for.${aIndex}.approx_comment_count`,
+          text: arg.approx_comment_count,
+        });
+      }
+    });
+    standpoint.arguments_against.forEach((arg, aIndex) => {
+      rows.push({
+        field: `standpoints.${sIndex}.arguments_against.${aIndex}.text`,
+        text: arg.text,
+      });
+      if (arg.approx_comment_count) {
+        rows.push({
+          field: `standpoints.${sIndex}.arguments_against.${aIndex}.approx_comment_count`,
+          text: arg.approx_comment_count,
+        });
+      }
+    });
+  });
+  return rows;
+}
+
+export function parseUpsertDebateSummaryBody(body: unknown): ParseUpsertDebateSummaryResult {
+  const parsed = upsertDebateSummaryBodySchema.safeParse(body);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const path = issue?.path?.length ? `${issue.path.join('.')}: ` : '';
+    return { ok: false, status: 400, error: `${path}${issue?.message ?? 'Ugyldig body'}` };
+  }
+
+  const rejections = collectDebateSummaryContentRejections(
+    flattenStandpointTexts(parsed.data.standpoints),
+  );
+  if (rejections.length > 0) {
+    return { ok: false, status: 422, rejections };
+  }
+
+  return { ok: true, input: parsed.data };
+}
+
+export function toDebateSummaryRpcPayload(input: UpsertDebateSummaryBody): Record<string, unknown> {
+  return {
+    research_topic_id: input.research_topic_id,
+    reddit_signal_id: input.reddit_signal_id,
+    period_start: input.period_start,
+    period_end: input.period_end,
+    standpoints: input.standpoints,
+    ...(input.model != null ? { model: input.model } : {}),
+    ...(input.run_id != null ? { run_id: input.run_id } : {}),
+  };
+}

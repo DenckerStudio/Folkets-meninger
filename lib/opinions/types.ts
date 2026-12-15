@@ -42,9 +42,12 @@ export type OpinionListItem = {
   stortingetIssueId: string | null;
   issueTitle: string | null;
   createdAt: string;
-  authorUserId: string;
+  authorUserId: string | null;
   authorName: string | null;
   authorInitials: string;
+  /** Systemgenererte innlegg uten brukerprofil. */
+  systemGenerated: boolean;
+  sourceLabel: string | null;
   counts: OpinionStanceCounts;
 };
 

@@ -290,6 +290,15 @@ export function ResearchTopicBriefView({ topic: initialTopic }: { topic: TopicRo
     <div className="space-y-8">
       <RedditSourceAdminLink topic={topic} />
 
+      <p className="text-sm">
+        <Link
+          href={`${routes.adminResearchDebateDrafts}?topic_id=${encodeURIComponent(topic.id)}`}
+          className="inline-flex min-h-11 items-center font-medium text-brand hover:underline"
+        >
+          Se debattutkast for dette temaet
+        </Link>
+      </p>
+
       <ResearchTopicBlogDraftPanel topic={topic} />
 
       <ResearchMoreSourcesPanel scope={{ kind: 'topic', topicId: topic.id }} />

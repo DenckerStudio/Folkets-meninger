@@ -43,7 +43,9 @@ type OpinionRow = {
   points: unknown;
   stortinget_issue_id: string | null;
   created_at: string;
-  author_user_id: string;
+  author_user_id: string | null;
+  author_kind?: string | null;
+  source_label?: string | null;
   users: UserJoin | UserJoin[] | null;
 };
 
@@ -73,11 +75,14 @@ function mapAuthor(
   };
 }
 
-async function attachAuthorDisplays<T extends { author_user_id: string }>(
+async function attachAuthorDisplays<T extends { author_user_id: string | null }>(
   client: ReturnType<typeof getAnonSupabase>,
   rows: T[],
 ): Promise<Map<string, UserNameFields>> {
-  return loadPublicUserDisplays(client, rows.map((row) => row.author_user_id));
+  return loadPublicUserDisplays(
+    client,
+    rows.map((row) => row.author_user_id).filter((id): id is string => Boolean(id)),
+  );
 }
 
 function mapOpinionRow(
@@ -86,7 +91,11 @@ function mapOpinionRow(
   counts: OpinionStanceCounts,
   authorDisplays: Map<string, UserNameFields>,
 ): OpinionListItem {
-  const author = mapAuthor(row.author_user_id, authorDisplays.get(row.author_user_id) ?? row.users);
+  const systemGenerated = row.author_kind === 'system' || row.author_user_id == null;
+  const author =
+    systemGenerated || !row.author_user_id
+      ? { name: null, initials: 'S' }
+      : mapAuthor(row.author_user_id, authorDisplays.get(row.author_user_id) ?? row.users);
   const stance: OpinionStance = isOpinionStance(row.stance) ? row.stance : 'blank';
   return {
     id: row.id,
@@ -100,6 +109,8 @@ function mapOpinionRow(
     authorUserId: row.author_user_id,
     authorName: author.name,
     authorInitials: author.initials,
+    systemGenerated,
+    sourceLabel: typeof row.source_label === 'string' ? row.source_label : null,
     counts,
   };
 }
@@ -178,7 +189,9 @@ const OPINION_SELECT = `
   points,
   stortinget_issue_id,
   created_at,
-  author_user_id
+  author_user_id,
+  author_kind,
+  source_label
 `;
 
 const REPLY_SELECT = `
@@ -390,10 +403,12 @@ export async function getCitizenOpinion(id: string, viewerUserId?: string | null
   const replyRows = (replyResult.data ?? []) as ReplyRow[];
   const [issueTitles, authorDisplays] = await Promise.all([
     loadIssueTitles(row.stortinget_issue_id ? [row.stortinget_issue_id] : []),
-    loadPublicUserDisplays(supabase, [
-      row.author_user_id,
-      ...replyRows.map((reply) => reply.author_user_id),
-    ]),
+    loadPublicUserDisplays(
+      supabase,
+      [row.author_user_id, ...replyRows.map((reply) => reply.author_user_id)].filter(
+        (userId): userId is string => Boolean(userId),
+      ),
+    ),
   ]);
 
   if (replyResult.error) {
