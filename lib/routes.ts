@@ -75,6 +75,7 @@ export const routes = {
   adminBrukere: `${DASHBOARD_PREFIX}/admin/brukere`,
   adminStemmePlus: `${DASHBOARD_PREFIX}/admin/brukere/stemme-plus`,
   adminResearch: `${DASHBOARD_PREFIX}/admin/data/research`,
+  adminResearchArgumentkart: `${DASHBOARD_PREFIX}/admin/data/research/argumentkart`,
   adminResearchCluster: (id: string) =>
     `${DASHBOARD_PREFIX}/admin/data/research/${encodeURIComponent(id)}`,
   adminResearchTopic: (id: string) =>

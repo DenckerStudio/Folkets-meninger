@@ -18,6 +18,7 @@ export const adminHubRoutes = {
   },
   data: {
     research: `${routes.admin}/data/research`,
+    researchArgumentkart: routes.adminResearchArgumentkart,
     researchCluster: (id: string) =>
       `${routes.admin}/data/research/${encodeURIComponent(id)}`,
     researchTopic: (id: string) =>

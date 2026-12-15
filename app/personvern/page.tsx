@@ -9,6 +9,7 @@ import {
 import { PrivacyInnspillLink, PublicResponsibleBlock } from '@/lib/legal/public-contact';
 import {
   PRIVACY_AGE,
+  PRIVACY_ARGUMENT_MAP_ANALYSIS,
   PRIVACY_COMPLAINT,
   PRIVACY_COOKIES,
   PRIVACY_NOTICE_UPDATED,
@@ -92,6 +93,7 @@ export default function PersonvernPage() {
           Navn og e-post er påkrevd ved registrering for å opprette konto. Uten dette kan du ikke bruke
           innloggede funksjoner.
         </p>
+        <p>{PRIVACY_ARGUMENT_MAP_ANALYSIS}</p>
         <h3 className="text-lg font-semibold text-foreground pt-2">Nyhetsbrev uten konto</h3>
         <p>
           Du kan melde deg på nyhetsbrev med bare e-postadresse på{' '}
