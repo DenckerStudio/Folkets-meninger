@@ -10,6 +10,9 @@ import {
   VOTE_STATS_EXAMPLE_LIST_RESPONSE,
   VOTE_STATS_MAX_LIMIT,
   VOTE_STATS_MIN_VOTES_THRESHOLD,
+  VOTE_STATS_LICENSE_ATTRIBUTION,
+  VOTE_STATS_LICENSE_NAME,
+  VOTE_STATS_LICENSE_URL,
   VOTE_STATS_REPRESENTATIVITY_NOTE,
   VOTE_STATS_REVALIDATE_SECONDS,
 } from '@/lib/trust/vote-stats-open-api';
@@ -27,6 +30,7 @@ const SECTION_LINKS = [
   { id: 'svar', label: 'Svarformat' },
   { id: 'terskel', label: 'Fem-stemmers terskel' },
   { id: 'forbehold', label: 'Forbehold' },
+  { id: 'lisens', label: 'Lisens' },
   { id: 'eksempler', label: 'Eksempler' },
   { id: 'drift', label: 'Caching og begrensninger' },
 ] as const;
@@ -101,6 +105,18 @@ export default function ApneDataPage() {
           <strong className="font-semibold text-foreground">Metode:</strong> <code className="font-mono text-xs">GET</code>{' '}
           — ingen autentisering. Svaret er <code className="font-mono text-xs">application/json</code>.
         </p>
+        <p className="mt-2 text-sm leading-relaxed">
+          <strong className="font-semibold text-foreground">Lisensheadere:</strong>{' '}
+          <code className="font-mono text-xs">Link</code> (rel=&quot;license&quot;) og{' '}
+          <code className="font-mono text-xs">X-License</code> — se{' '}
+          <a
+            href="#lisens"
+            className="inline-flex min-h-11 items-center font-medium text-brand underline-offset-2 hover:underline"
+          >
+            Lisens
+          </a>
+          .
+        </p>
         <p className="mt-3 text-sm leading-relaxed">
           Tallene er historiske anonyme Nei/Blank/Ja-stemmer fra perioden før dagens avstemninger på sakssiden ble
           standardisert — ikke dagens holdninger (enig/uenig). Se også{' '}
@@ -149,6 +165,11 @@ export default function ApneDataPage() {
               description: `Minimum antall stemmer før tall publiseres (i koden: ${VOTE_STATS_MIN_VOTES_THRESHOLD}).`,
             },
             { field: 'disclaimer', type: 'string', description: 'Fast forbeholdstekst om dataenes art og begrensninger.' },
+            {
+              field: 'license',
+              type: 'object',
+              description: 'Lisens (NLOD 2.0) med navn, url, identifier og påkrevd kreditering.',
+            },
             { field: 'issues', type: 'array', description: 'Saker som har tilstrekkelig datagrunnlag.' },
           ]}
         />
@@ -229,6 +250,29 @@ export default function ApneDataPage() {
             Metode for avstemninger
           </Link>{' '}
           forklarer hvordan tall telles i dagens avstemninger.
+        </p>
+      </section>
+
+      <section id="lisens" className="scroll-mt-24">
+        <h2 className="text-xl font-bold text-foreground">Lisens</h2>
+        <p className="mt-2 text-sm leading-relaxed">
+          Tallene fra dette API-et er lisensiert under{' '}
+          <strong className="font-semibold text-foreground">{VOTE_STATS_LICENSE_NAME}</strong>. Full tekst finnes hos
+          Digitaliseringsdirektoratet:
+        </p>
+        <p className="mt-3">
+          <a
+            href={VOTE_STATS_LICENSE_URL}
+            className="inline-flex min-h-11 items-center font-medium text-brand underline-offset-2 hover:underline"
+            rel="license"
+          >
+            Digitaliseringsdirektoratets nettside
+          </a>
+        </p>
+        <p className="mt-3 text-sm leading-relaxed">
+          Ved videre bruk av dataene skal du kreditere{' '}
+          <strong className="font-semibold text-foreground">{VOTE_STATS_LICENSE_ATTRIBUTION}</strong> som kilde, i tråd
+          med lisensens krav om navngivelse.
         </p>
       </section>
 
