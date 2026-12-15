@@ -5,11 +5,11 @@ import { isResearchApiAction, RESEARCH_API_ACTIONS } from '@/lib/admin/research/
 import { signResearchWebhookPayload } from '@/lib/admin/research/webhook';
 
 const actionRoute = readFileSync(
-  join(process.cwd(), 'app/api/admin/research/[clusterId]/[action]/route.ts'),
+  join(process.cwd(), 'apps/admin/app/api/admin/research/[clusterId]/[action]/route.ts'),
   'utf-8',
 );
 const feedbackRoute = readFileSync(
-  join(process.cwd(), 'app/api/admin/research/feedback/route.ts'),
+  join(process.cwd(), 'apps/admin/app/api/admin/research/feedback/route.ts'),
   'utf-8',
 );
 

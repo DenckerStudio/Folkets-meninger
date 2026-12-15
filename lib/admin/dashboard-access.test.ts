@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { routes } from '@/lib/routes';
 
 const root = process.cwd();
-const adminPagesDir = join(root, 'app/dashboard/admin');
+const fmWebAdminDir = join(root, 'app/dashboard/admin');
+const adminAppPagesDir = join(root, 'apps/admin/app/dashboard/admin');
+
+assert.equal(
+  existsSync(fmWebAdminDir),
+  false,
+  'fm-web skal ikke ha app/dashboard/admin etter admin-uttrekk',
+);
 
 function listAdminPageFiles(dir: string, acc: string[] = []): string[] {
   for (const ent of readdirSync(dir)) {
@@ -18,7 +24,7 @@ function listAdminPageFiles(dir: string, acc: string[] = []): string[] {
   return acc;
 }
 
-const adminPages = listAdminPageFiles(adminPagesDir).sort();
+const adminPages = listAdminPageFiles(adminAppPagesDir).sort();
 
 for (const absPath of adminPages) {
   const rel = absPath.slice(root.length + 1);
@@ -31,26 +37,25 @@ for (const absPath of adminPages) {
   );
 }
 
-const reelsPage = readFileSync(join(root, 'app/dashboard/admin/reels/page.tsx'), 'utf8');
+const reelsPage = readFileSync(
+  join(root, 'apps/admin/app/dashboard/admin/reels/page.tsx'),
+  'utf8',
+);
 assert.match(reelsPage, /legacyAdminPageRedirect\('\/dashboard\/admin\/reels'/);
 
-const statsPage = readFileSync(join(root, 'app/dashboard/admin/statistikk/page.tsx'), 'utf8');
+const statsPage = readFileSync(
+  join(root, 'apps/admin/app/dashboard/admin/statistikk/page.tsx'),
+  'utf8',
+);
 assert.match(statsPage, /legacyAdminPageRedirect\('\/dashboard\/admin\/statistikk'/);
 
-const middleware = readFileSync(join(root, 'middleware.ts'), 'utf8');
-assert.match(middleware, /isAdminPath\(pathname\)/);
-assert.match(middleware, /isMiddlewareUserAdmin\(supabase, user\.id\)/);
-assert.match(middleware, /url\.pathname = routes\.saker/);
-
-const meRoute = readFileSync(join(root, 'app/api/admin/me/route.ts'), 'utf8');
+const meRoute = readFileSync(join(root, 'apps/admin/app/api/admin/me/route.ts'), 'utf8');
 assert.match(meRoute, /status:\s*401/);
 assert.match(meRoute, /\{ admin \}/);
 
 const gate = readFileSync(join(root, 'lib/admin/gate.ts'), 'utf8');
 assert.match(gate, /redirect\(routes\.saker\)/);
 
-assert.equal(routes.saker, '/dashboard/saker');
-
 console.log(
-  `admin/dashboard-access.test.ts: ok (${adminPages.length} admin pages, middleware + /api/admin/me)`,
+  `admin/dashboard-access.test.ts: ok (${adminPages.length} apps/admin pages, fm-web admin fjernet)`,
 );

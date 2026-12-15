@@ -8,7 +8,7 @@ import {
 
 const root = process.cwd();
 
-const page = readFileSync(join(root, 'app/dashboard/admin/oppgaver/page.tsx'), 'utf8');
+const page = readFileSync(join(root, 'apps/admin/app/dashboard/admin/oppgaver/page.tsx'), 'utf8');
 const sidebar = readFileSync(join(root, 'components/admin/admin-hub-sidebar.tsx'), 'utf8');
 
 assert.match(page, /legacyAdminPageRedirect\('\/dashboard\/admin\/oppgaver'/);

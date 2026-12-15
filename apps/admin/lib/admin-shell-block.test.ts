@@ -5,7 +5,7 @@ import { join } from 'node:path';
 const root = join(__dirname, '..');
 
 const layout = readFileSync(
-  join(root, 'app/dashboard/admin/layout.tsx'),
+  join(root, 'apps/admin/app/dashboard/admin/layout.tsx'),
   'utf8',
 );
 assert.match(layout, /AdminAppShell/);
