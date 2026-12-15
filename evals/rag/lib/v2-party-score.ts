@@ -39,7 +39,7 @@ export function scorePartyPositionsInText(
       const idx = hay.indexOf(needle);
       if (idx < 0) continue;
       const window = hay.slice(Math.max(0, idx - 60), idx + needle.length + 80);
-      const hasFor = /\bfor\b|:\s*for|stemte for|votering[:\s]+1|arbeiderpartiet \(a\): for|høyre \(h\): for/i.test(
+      const hasFor = /\bfor\b|:\s*for|stemte for|votering[:\s]+2|arbeiderpartiet \(a\): for|høyre \(h\): for/i.test(
         window,
       );
       const hasMot = /\bmot\b|:\s*mot|stemte mot|votering[:\s]+3|arbeiderpartiet \(a\): mot|høyre \(h\): mot/i.test(
