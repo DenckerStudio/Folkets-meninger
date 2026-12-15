@@ -9,6 +9,7 @@ export const adminHubRoutes = {
   godkjenning: `${routes.admin}/godkjenning`,
   innhold: {
     sak: `${routes.admin}/innhold/sak-avstemninger`,
+    terskelKandidater: `${routes.admin}/innhold/terskel-kandidater`,
     blogg: `${routes.admin}/innhold/blogg`,
     innspill: `${routes.admin}/innhold/innspill`,
   },

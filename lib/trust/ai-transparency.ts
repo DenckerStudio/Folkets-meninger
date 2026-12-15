@@ -29,10 +29,10 @@ export const PLATFORM_AI_PIPELINES: AiPipelineRow[] = [
   },
   {
     feature: 'Systempoll-utkast (Utforsk / Reels)',
-    model: 'Språkmodell for spørsmålsutkast',
-    modelId: 'gemma4:e2b-it-qat',
-    where: 'Kjører på våre egne servere i Norge',
-    trigger: 'N8N_SYSTEM_POLL_DRAFT_WEBHOOK_URL → system-poll-draft.workflow',
+    model: 'Avviklet — nye utkast opprettes kun manuelt eller via avstemningsterskel i admin',
+    modelId: '—',
+    where: 'Admin-huben',
+    trigger: 'Manuell admin eller /api/cron/poll-threshold',
   },
   {
     feature: 'Konsekvens-kalkulator på saksside',

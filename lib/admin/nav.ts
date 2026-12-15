@@ -86,6 +86,14 @@ export const adminHubSections: AdminHubNavSection[] = [
         status: 'active',
       },
       {
+        id: 'terskel-kandidater',
+        title: 'Terskelkandidater',
+        description: 'Temaer som nærmer seg regelen for ny avstemning',
+        href: adminHubRoutes.innhold.terskelKandidater,
+        icon: Scale,
+        status: 'active',
+      },
+      {
         id: 'blogg',
         title: 'Blogg',
         description: 'Om Folkets Meninger og blogginnhold',

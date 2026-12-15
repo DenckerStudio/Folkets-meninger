@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getAnonSupabase, getServiceSupabase } from '@/lib/supabase';
 import { emptyPollTotals, isPollVotingOpen } from '@/lib/polls/format';
-import { isPollAlreadyExistsError, normalizePollIssueId } from '@/lib/polls/already-exists';
+import { normalizePollIssueId } from '@/lib/polls/already-exists';
 import { nextPollStatusForAction, type PollStatusAction } from '@/lib/polls/apply-status';
 import { isPostgrestMissingRpcError } from '@/lib/polls/rpc-missing';
 import { POLL_FYLKE_MIN_VOTES } from '@/lib/polls/norway-counties';
@@ -513,37 +513,6 @@ export async function adminPublishStortingetPoll(
     throw new Error('admin_publish_stortinget_poll returnerte ingen poll-id');
   }
   return data;
-}
-
-export async function createSystemPollDraft(input: {
-  issueId?: string | null;
-  title: string;
-  neutralSummary?: string;
-  sourceUrls?: PollSourceUrl[];
-  generationMetadata?: PollGenerationMetadata;
-}): Promise<string> {
-  const issueId = normalizePollIssueId(input.issueId);
-  if (issueId) {
-    const existing = await findSystemPollForIssue(issueId);
-    if (existing) return existing.id;
-  }
-
-  const service = getServiceSupabase();
-  const { data, error } = await service.rpc('create_system_poll_draft', {
-    p_issue_id: issueId,
-    p_title: input.title,
-    p_neutral_summary: input.neutralSummary ?? '',
-    p_source_urls: input.sourceUrls ?? [],
-    p_generation_metadata: input.generationMetadata ?? {},
-  });
-  if (error) {
-    if (isPollAlreadyExistsError(error) && issueId) {
-      const existing = await findSystemPollForIssue(issueId);
-      if (existing) return existing.id;
-    }
-    throw error;
-  }
-  return String(data);
 }
 
 type PollStatusServiceClient = Pick<SupabaseClient, 'rpc' | 'from'>;
