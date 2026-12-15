@@ -1,6 +1,11 @@
 import type { ResearchTopicRow } from '@/lib/admin/research/topic-types';
 import { resolveFreshnessConfig, type FreshnessConfig } from '@/lib/freshness/config';
 import type { FreshnessDecisionFacts } from '@/lib/freshness/types';
+import {
+  collectExternalSignalActivityDates,
+  collectExternalSignalPublishedDates,
+} from '@/lib/freshness/external-signals';
+import { mergeLatestUserOpinionAt } from '@/lib/freshness/latest-opinion';
 import { buildRelatedNewItemAtFromDirectLinks } from '@/lib/freshness/related-new-item';
 import { maxActivityIso, parseActivityIso } from '@/lib/freshness/time';
 import { parseSaksgangEventDate } from '@/lib/sak/saksgang-steps';
@@ -44,16 +49,31 @@ async function loadTopicDebateUpdatedAt(topicId: string): Promise<string | null>
 }
 
 async function loadLatestOpinionAt(issueId: string): Promise<string | null> {
+  const normalizedIssueId = issueId.trim();
+  if (!normalizedIssueId) return null;
+
   const service = getServiceSupabase();
-  const { data } = await service
-    .from('citizen_opinions')
-    .select('created_at')
-    .eq('stortinget_issue_id', issueId)
-    .eq('author_kind', 'user')
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  return typeof data?.created_at === 'string' ? data.created_at : null;
+  const [stanceRow, legacyVoteRow] = await Promise.all([
+    service
+      .from('issue_stances')
+      .select('updated_at')
+      .eq('stortinget_issue_id', normalizedIssueId)
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    service
+      .from('citizen_votes')
+      .select('created_at')
+      .eq('stortinget_issue_id', normalizedIssueId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+
+  return mergeLatestUserOpinionAt(
+    typeof stanceRow.data?.updated_at === 'string' ? stanceRow.data.updated_at : null,
+    typeof legacyVoteRow.data?.created_at === 'string' ? legacyVoteRow.data.created_at : null,
+  );
 }
 
 async function loadRedditLastSeen(topic: ResearchTopicRow): Promise<string | null> {
@@ -79,18 +99,17 @@ async function loadRedditLastSeen(topic: ResearchTopicRow): Promise<string | nul
   return null;
 }
 
-async function loadExternalSignalActivity(issueId: string): Promise<string | null> {
+async function loadExternalSignalActivity(
+  issueId: string,
+  externalSignalKinds: readonly string[],
+): Promise<string | null> {
   const service = getServiceSupabase();
   const { data } = await service
     .from('topic_external_signals')
-    .select('published_at, deadline_at')
-    .contains('related_issue_ids', [issueId]);
-  const dates: string[] = [];
-  for (const row of data ?? []) {
-    if (typeof row.published_at === 'string') dates.push(row.published_at);
-    if (typeof row.deadline_at === 'string') dates.push(row.deadline_at);
-  }
-  return maxActivityIso(dates);
+    .select('kind, published_at, deadline_at')
+    .contains('related_issue_ids', [issueId])
+    .in('kind', [...externalSignalKinds]);
+  return maxActivityIso(collectExternalSignalActivityDates(data ?? [], externalSignalKinds));
 }
 
 async function loadHearingActivityOnIssue(issueId: string): Promise<string | null> {
@@ -112,13 +131,14 @@ async function loadHearingActivityOnIssue(issueId: string): Promise<string | nul
 async function loadLastActivityForIssue(
   issueId: string,
   topic: ResearchTopicRow,
+  externalSignalKinds: readonly string[],
 ): Promise<string> {
   const [issue, debateAt, opinionAt, redditAt, externalAt, hearingAt] = await Promise.all([
     loadIssueRow(issueId),
     loadTopicDebateUpdatedAt(topic.id),
     loadLatestOpinionAt(issueId),
     loadRedditLastSeen(topic),
-    loadExternalSignalActivity(issueId),
+    loadExternalSignalActivity(issueId, externalSignalKinds),
     loadHearingActivityOnIssue(issueId),
   ]);
 
@@ -151,6 +171,7 @@ async function loadRelatedNewItemAt(input: {
   topicId: string;
   clusterId: string | null;
   recentDays: number;
+  externalSignalKinds: readonly string[];
   now: Date;
 }): Promise<string | null> {
   const service = getServiceSupabase();
@@ -195,13 +216,14 @@ async function loadRelatedNewItemAt(input: {
   const signalPublishedIsos: string[] = [];
   const { data: signalRows } = await service
     .from('topic_external_signals')
-    .select('published_at')
+    .select('kind, published_at')
     .contains('related_issue_ids', [input.issueId])
+    .in('kind', [...input.externalSignalKinds])
     .gte('published_at', cutoffIso)
     .limit(80);
-  for (const row of signalRows ?? []) {
-    if (typeof row.published_at === 'string') signalPublishedIsos.push(row.published_at);
-  }
+  signalPublishedIsos.push(
+    ...collectExternalSignalPublishedDates(signalRows ?? [], input.externalSignalKinds),
+  );
 
   return buildRelatedNewItemAtFromDirectLinks({
     nowMs,
@@ -231,12 +253,13 @@ export async function loadFreshnessFactsForResearchTopic(
   const now = options?.now ?? new Date();
 
   const [last_activity_at, related_new_item_at, latest_opinion_at] = await Promise.all([
-    loadLastActivityForIssue(issueId, topic),
+    loadLastActivityForIssue(issueId, topic, config.externalSignalKinds),
     loadRelatedNewItemAt({
       issueId,
       topicId: topic.id,
       clusterId: topic.cluster_id,
       recentDays: config.recentDays,
+      externalSignalKinds: config.externalSignalKinds,
       now,
     }),
     loadLatestOpinionAt(issueId),
