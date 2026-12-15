@@ -104,7 +104,7 @@ export function MinSideHjertesakerPage() {
         <PageHeader
           as="h2"
           title="Hjertesaker"
-          description="Velg temaer og etiketter du vil følge ekstra."
+          description="Feed fra temaene du følger, og valg av interesseområder og emner."
         />
         <ProfileInterests
           interestCategories={data.interestCategories}
