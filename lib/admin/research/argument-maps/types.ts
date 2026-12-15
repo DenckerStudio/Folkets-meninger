@@ -1,8 +1,18 @@
+import type { ArgumentSourceType } from '@/lib/research/argument-maps/innlegg-count';
+
+export type ArgumentMapSourceLink = {
+  title: string;
+  url: string;
+  sourceType: ArgumentSourceType;
+};
+
 export type ArgumentMapArgumentRow = {
   argument: string;
-  count: number;
+  /** Antall innlegg bak argumentet */
+  innleggCount: number;
   delta: number;
   sourceTypes?: string[];
+  sources: ArgumentMapSourceLink[];
 };
 
 export type ArgumentMapSuggestedIssue = {
@@ -20,6 +30,13 @@ export type ArgumentMapSourceCounts = {
   stortinget: number;
   rss: number;
   kommentarer: number;
+};
+
+export type ArgumentMapWeeklySummary = {
+  isoWeek: string;
+  summary: string;
+  generatedAt: string;
+  published: boolean;
 };
 
 export type AdminResearchArgumentMap = {
@@ -45,4 +62,6 @@ export type AdminResearchArgumentMapsView = {
   selectedTheme: string | null;
   selectedWeekStart: string | null;
   map: AdminResearchArgumentMap | null;
+  weeklySummary: ArgumentMapWeeklySummary | null;
+  weeklySummaryTableMissing: boolean;
 };
