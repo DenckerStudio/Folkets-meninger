@@ -6,8 +6,13 @@ export type StortingetPublicationPageScope =
   | { kind: 'referatsaker' }
   | { kind: 'votering'; debateDate: string; agendaNumber: number };
 
-const DOKUMENT_REF_PATTERN =
-  /\bDokument\s+8:\s*[\d]+(?:\s*[A-ZÆØÅ]+)?(?:\s*\(\d{4}[-–]\d{4}\))?/gi;
+/** Publication labels that appear in referatsaker list items (parentheses at end of each `<li>`). */
+const REFERATSAKER_PUBLICATION_REF_PATTERNS: RegExp[] = [
+  /\bDokument\s+8:\s*[\d]+(?:\s*(?:LS|L|S))?(?:\s*\(\d{4}[-–]\d{4}\))?/gi,
+  /\bDokument\s+(?:3|4|12):\s*[^,]+(?:\s*\(\d{4}[-–]\d{4}\))?/gi,
+  /\bProp\.\s*\d+(?:\s*(?:LS|L|S))?(?:\s*\(\d{4}[-–]\d{4}\))?/gi,
+  /\bMeld\.\s*St\.\s*\d+(?:\s*\(\d{4}[-–]\d{4}\))?/gi,
+];
 
 function normalizePublicationUrl(url: string): string {
   const trimmed = url.trim();
@@ -71,23 +76,32 @@ function normalizeMatchText(value: string): string {
     .trim();
 }
 
-function dokumentMatchNeedles(raw: string): string[] {
+function publicationRefMatchNeedles(raw: string): string[] {
   const normalized = normalizeMatchText(raw);
   const needles = [normalized];
-  const short = normalized.match(/dokument\s+8:\s*[\d]+(?:\s*[a-zæøå]+)?/);
+  const withoutSession = normalized.replace(/\s*\(\d{4}-\d{4}\)\s*$/, '').trim();
+  if (withoutSession && withoutSession !== normalized) {
+    needles.push(withoutSession);
+  }
+  const short = normalized.match(
+    /(?:dokument\s+(?:8:\s*[\d]+|(?:3|4|12):\s*[\d]+)|prop\.\s*\d+(?:\s*(?:ls|l|s))?|meld\.\s*st\.\s*\d+)(?:\s*\(\d{4}-\d{4}\))?/,
+  );
   if (short?.[0]) needles.push(short[0]);
   return needles;
 }
 
-function extractDokumentHenvisninger(detail: StortingetSakDetail | null | undefined): string[] {
+function extractReferatsakerMatchNeedles(detail: StortingetSakDetail | null | undefined): string[] {
   const blobs = [detail?.henvisning, detail?.innstillingstekst, detail?.korttittel, detail?.tittel];
   const found = new Set<string>();
   for (const blob of blobs) {
     if (!blob || typeof blob !== 'string') continue;
-    const matches = blob.match(DOKUMENT_REF_PATTERN) ?? [];
-    for (const raw of matches) {
-      for (const needle of dokumentMatchNeedles(raw)) {
-        found.add(needle);
+    for (const pattern of REFERATSAKER_PUBLICATION_REF_PATTERNS) {
+      pattern.lastIndex = 0;
+      const matches = blob.match(pattern) ?? [];
+      for (const raw of matches) {
+        for (const needle of publicationRefMatchNeedles(raw)) {
+          found.add(needle);
+        }
       }
     }
   }
@@ -183,19 +197,21 @@ function extractReferatsakerListItem(html: string, detail: StortingetSakDetail |
   const referatBlock = extractDivByAttribute(html, "class='strtngt_sakreferat'");
   if (!referatBlock) return null;
 
-  const henvisninger = extractDokumentHenvisninger(detail);
+  const henvisninger = extractReferatsakerMatchNeedles(detail);
   if (henvisninger.length === 0) return null;
 
   const itemPattern = /<li class='strtngt_pkt'>[\s\S]*?<\/li>/gi;
+  const matchedItems: string[] = [];
   let itemMatch: RegExpExecArray | null;
   while ((itemMatch = itemPattern.exec(referatBlock)) !== null) {
     const itemHtml = itemMatch[0];
     const plain = normalizeMatchText(itemHtml.replace(/<[^>]+>/g, ' '));
     if (henvisninger.some((needle) => plain.includes(needle))) {
-      return `<div class='strtngt_sakreferat'>${itemHtml}</div>`;
+      matchedItems.push(itemHtml);
     }
   }
-  return null;
+  if (matchedItems.length !== 1) return null;
+  return `<div class='strtngt_sakreferat'>${matchedItems[0]}</div>`;
 }
 
 /**
