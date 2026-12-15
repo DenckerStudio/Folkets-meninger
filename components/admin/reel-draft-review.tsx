@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
+import { PublicSiteLink } from '@/components/admin/public-site-link';
 import { useSearchParams } from 'next/navigation';
 import { ContentFeedbackPanel } from '@/components/admin/content-feedback-panel';
 import { DraftExpiryBadge } from '@/components/admin/draft-expiry-badge';
@@ -260,12 +261,12 @@ export function ReelDraftReview() {
         >
           Systemutkast og kø
         </Link>
-        <Link
+        <PublicSiteLink
           href={routes.avstemninger}
           className={cn('inline-flex min-h-11 items-center font-medium text-brand hover:underline', VURDER_FOCUS_RING)}
         >
           Åpne avstemninger
-        </Link>
+        </PublicSiteLink>
       </div>
     </div>
   );

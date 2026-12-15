@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { PublicSiteLink } from '@/components/admin/public-site-link';
 import { useCallback, useEffect, useState, useTransition } from 'react';
 import { AlertTriangle, FileText } from 'lucide-react';
 import { formatWhen } from '@/components/appens-fremtid/format';
@@ -84,12 +85,12 @@ export function IssueContentDraftReview() {
             <li key={item.issueId} className="rounded-xl border border-border bg-card p-4 shadow-sm">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p className="text-sm font-medium text-foreground">
-                  <Link
+                  <PublicSiteLink
                     href={routes.sak(item.issueId)}
                     className="min-h-11 underline-offset-4 hover:underline"
                   >
                     {item.issueTitle ?? item.issueId}
-                  </Link>
+                  </PublicSiteLink>
                 </p>
                 {item.updatedAt ? (
                   <span className="text-sm text-muted-foreground">{formatWhen(item.updatedAt)}</span>
@@ -140,12 +141,12 @@ export function IssueContentDraftReview() {
                     {item.similarIssueIds.map((similarId, index) => (
                       <span key={similarId}>
                         {index > 0 ? ', ' : null}
-                        <Link
+                        <PublicSiteLink
                           href={routes.sak(similarId)}
                           className="underline-offset-4 hover:underline"
                         >
                           {similarId}
-                        </Link>
+                        </PublicSiteLink>
                       </span>
                     ))}
                   </p>

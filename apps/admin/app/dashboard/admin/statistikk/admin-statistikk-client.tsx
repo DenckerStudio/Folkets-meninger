@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useState } from 'react';
 import Link from 'next/link';
+import { PublicSiteLink } from '@/components/admin/public-site-link';
 import { BarChart3, Download } from 'lucide-react';
 import type { AdminAnalyticsOverview } from '@/lib/admin/analytics/overview';
 import type { AdminHttpErrorsOverview } from '@/lib/admin/analytics/http-errors';
@@ -115,7 +116,7 @@ function ExportPanel({
         >
           JSON (krever innlogging)
         </a>
-        <Link
+        <PublicSiteLink
           href={routes.innsikt}
           className={cn(
             'inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted/50',
@@ -123,7 +124,7 @@ function ExportPanel({
           )}
         >
           Offentlig innsikt-side →
-        </Link>
+        </PublicSiteLink>
       </div>
     </div>
   );

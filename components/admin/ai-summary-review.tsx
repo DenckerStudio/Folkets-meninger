@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from 'react';
 import Link from 'next/link';
+import { PublicSiteLink } from '@/components/admin/public-site-link';
 import { ExternalLink } from 'lucide-react';
 import { ContentFeedbackPanel } from '@/components/admin/content-feedback-panel';
 import { EmptyState } from '@/components/dashboard/empty-state';
@@ -35,7 +36,7 @@ function SummarySources({ sources, issueId }: { sources: AiSummaryReviewSource[]
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Kilder</p>
       <ul className="mt-1 space-y-1.5 text-sm">
         <li>
-          <Link
+          <PublicSiteLink
             href={routes.sak(issueId)}
             className={cn(
               'inline-flex min-h-11 items-center font-medium text-brand hover:underline',
@@ -43,7 +44,7 @@ function SummarySources({ sources, issueId }: { sources: AiSummaryReviewSource[]
             )}
           >
             Stortingssak {issueId}
-          </Link>
+          </PublicSiteLink>
         </li>
         {sources.map((source) => {
           const href = source.url && isHttpUrl(source.url) ? source.url : null;

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PublicSiteLink } from '@/components/admin/public-site-link';
 import { ExternalLink } from 'lucide-react';
 import { ReelCandidateRatings } from '@/components/admin/reel-candidate-ratings';
 import { listReelPollSourceLinks } from '@/lib/polls/reel-source-links';
@@ -39,9 +40,12 @@ export function ReelContentPreview({ poll }: { poll: PollRecord }) {
                     <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden />
                   </a>
                 ) : (
-                  <Link href={source.href} className="font-medium wrap-anywhere text-brand hover:underline">
+                  <PublicSiteLink
+                    href={source.href}
+                    className="font-medium wrap-anywhere text-brand hover:underline"
+                  >
                     {source.label}
-                  </Link>
+                  </PublicSiteLink>
                 )}
               </li>
             ))}

@@ -93,6 +93,9 @@ export const routes = {
   chat: `${DASHBOARD_PREFIX}/chat`,
 } as const;
 
+/** Offentlig fm-web (saker, blogg, profiler m.m.). Admin-appen lenker hit — ikke bruk `NEXT_PUBLIC_APP_URL`. */
+export const PUBLIC_APP_URL = 'https://www.folkets-meninger.no';
+
 /** Ekstern admin-hub (lenkes fra profilmenyen; fm-web beholder `/dashboard/admin`). */
 export const ADMIN_URL = 'https://fm-admin.heyklever.app';
 

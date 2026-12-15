@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import { AdminPublicSiteLinksProvider } from '@/admin-components/admin-public-site-links-provider';
 import { ThemeProvider } from '@/components/theme-provider';
 import { THEME_INIT_SCRIPT } from '@/lib/preferences/theme-init-script';
 import { Geist } from 'next/font/google';
@@ -34,7 +35,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         className="bg-background text-foreground min-h-screen font-sans text-[0.9375rem] sm:text-base"
         suppressHydrationWarning
       >
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          <AdminPublicSiteLinksProvider>{children}</AdminPublicSiteLinksProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

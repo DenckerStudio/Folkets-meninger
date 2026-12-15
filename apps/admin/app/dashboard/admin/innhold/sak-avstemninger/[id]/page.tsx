@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PublicSiteLink } from '@/components/admin/public-site-link';
 import { notFound } from 'next/navigation';
 import { requireAdminPage } from '@/lib/admin/gate';
 import { getSakPageBundle } from '@/lib/stortinget-page-bundle.server';
@@ -53,9 +54,9 @@ export default async function AdminSakPollPage({ params }: PageProps) {
             Sak-avstemninger
           </Link>
           <span aria-hidden> / </span>
-          <Link href={routes.sak(sak.id)} className="text-brand hover:underline">
+          <PublicSiteLink href={routes.sak(sak.id)} className="text-brand hover:underline">
             Sak {sak.id}
-          </Link>
+          </PublicSiteLink>
           <span aria-hidden> / </span>
           <span className="text-foreground">Avstemning</span>
         </p>
@@ -81,12 +82,12 @@ export default async function AdminSakPollPage({ params }: PageProps) {
         }
       />
 
-      <Link
+      <PublicSiteLink
         href={routes.sak(sak.id)}
         className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline"
       >
         ← Til sakssiden
-      </Link>
+      </PublicSiteLink>
     </div>
   );
 }

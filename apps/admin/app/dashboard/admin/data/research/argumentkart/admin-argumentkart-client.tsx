@@ -2,8 +2,10 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Scale } from 'lucide-react';
+import { useCallback, useState, useTransition } from 'react';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, CheckCircle2, Loader2, Scale } from 'lucide-react';
 import { AdminBackLink } from '@/admin-components/admin-app-shell';
+import { PublicSiteLink } from '@/components/admin/public-site-link';
 import { PageHeader } from '@/components/page-header';
 import { Select } from '@/components/ui/select';
 import type {
@@ -11,7 +13,30 @@ import type {
   ArgumentMapArgumentRow,
 } from '@/lib/admin/research/argument-maps/types';
 import { formatMediumDateTime } from '@/lib/format/date';
+import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
+import type { ArgumentMapSuggestedIssue } from '@/lib/admin/research/argument-maps/types';
 import { routes } from '@/lib/routes';
+import { cn } from '@/lib/utils';
+
+const ARGUMENTKART_GUIDE = (
+  <>
+    <p>
+      Argumentkart er en ukentlig samlet oversikt per tema: de vanligste argumentene for og mot, hvor
+      mange kilder som ligger bak, og hva som har endret seg siden forrige uke (tall og piler).
+    </p>
+    <p>
+      Data lagres i databasen når den automatiske forskningsjobben kjører (n8n), basert på
+      høringssvar, Stortinget, RSS og kommentarer. Du velger tema og uke (mandag) i filteret under.
+    </p>
+    <p>
+      Som admin bruker du siden til å se om et tema er modent nok til sak eller avstemning: les
+      argumentene, åpne knyttet sak, og bruk foreslåtte saker nedenfor til å gå videre i{' '}
+      <span className="whitespace-nowrap">sak-avstemninger</span> eller starte utkast til avstemning.
+      Det finnes ingen egen «godkjenn»-knapp for forslag fra kartet — forslagene er veiledning fra
+      jobben, ikke en egen kø.
+    </p>
+  </>
+);
 
 const NOT_READY_MESSAGE =
   'Argumentkart er ikke tilgjengelig i databasen ennå. Kontakt drift hvis dette vedvarer etter oppdatert database.';
@@ -71,6 +96,14 @@ export default function AdminArgumentkartClient({ initialView }: Props) {
           title="Argumentkart"
           description="Ukentlige oversikter over argumenter for og mot per tema, basert på kilder og kommentarer."
         />
+      </div>
+
+      <div
+        className="space-y-3 rounded-xl border border-border bg-muted/30 p-4 text-sm leading-relaxed text-foreground"
+        role="note"
+      >
+        <p className="font-semibold text-foreground">Slik bruker du argumentkartet</p>
+        {ARGUMENTKART_GUIDE}
       </div>
 
       {!view.ready || view.tableMissing ? (
@@ -157,13 +190,13 @@ export default function AdminArgumentkartClient({ initialView }: Props) {
                           Knyttet sak
                         </dt>
                         <dd className="mt-1 text-sm">
-                          <Link
+                          <PublicSiteLink
                             href={routes.sak(map.issueId)}
                             className="inline-flex min-h-11 items-center font-medium text-brand underline-offset-2 hover:underline"
                           >
                             Sak {map.issueId}
                             <ArrowRight className="ml-1 h-4 w-4" aria-hidden />
-                          </Link>
+                          </PublicSiteLink>
                         </dd>
                       </div>
                     ) : null}
@@ -204,18 +237,7 @@ export default function AdminArgumentkartClient({ initialView }: Props) {
                     ) : (
                       <ul className="space-y-3">
                         {map.suggestedIssues.map((item) => (
-                          <li
-                            key={`${item.issueId}-${item.reason.slice(0, 24)}`}
-                            className="rounded-xl border border-border bg-card p-4"
-                          >
-                            <p className="text-sm text-foreground">{item.reason}</p>
-                            <Link
-                              href={routes.sak(item.issueId)}
-                              className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-brand underline-offset-2 hover:underline"
-                            >
-                              Sak {item.issueId}
-                            </Link>
-                          </li>
+                          <SuggestedIssueRow key={`${item.issueId}-${item.reason.slice(0, 24)}`} item={item} />
                         ))}
                       </ul>
                     )}
@@ -248,6 +270,106 @@ export default function AdminArgumentkartClient({ initialView }: Props) {
         </>
       )}
     </div>
+  );
+}
+
+type DraftActionState = 'idle' | 'pending' | 'done' | 'error';
+
+function SuggestedIssueRow({ item }: { item: ArgumentMapSuggestedIssue }) {
+  const [draftState, setDraftState] = useState<DraftActionState>('idle');
+  const [draftMessage, setDraftMessage] = useState('');
+  const [pending, startTransition] = useTransition();
+
+  const startDraft = useCallback(() => {
+    const confirmed = window.confirm(
+      `Vil du starte generering av avstemningsutkast for sak ${item.issueId}? Utkastet dukker opp under godkjenning når jobben er ferdig.`,
+    );
+    if (!confirmed) return;
+
+    startTransition(async () => {
+      setDraftState('pending');
+      setDraftMessage('');
+      try {
+        const res = await fetch('/api/admin/poll-drafts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ stortinget_issue_id: item.issueId }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          alreadyExists?: boolean;
+        };
+        if (!res.ok) {
+          setDraftState('error');
+          setDraftMessage(
+            typeof data.error === 'string' ? data.error : 'Kunne ikke starte generering av utkast.',
+          );
+          return;
+        }
+        setDraftState('done');
+        setDraftMessage(
+          data.alreadyExists
+            ? 'Det finnes allerede et utkast for denne saken. Sjekk godkjenning.'
+            : 'Generering startet. Utkastet vises under godkjenning når det er klart.',
+        );
+      } catch {
+        setDraftState('error');
+        setDraftMessage('Kunne ikke starte generering av utkast.');
+      }
+    });
+  }, [item.issueId]);
+
+  return (
+    <li className="rounded-xl border border-border bg-card p-4">
+      <p className="text-sm text-foreground">{item.reason}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <PublicSiteLink
+          href={routes.sak(item.issueId)}
+          className={cn(
+            'inline-flex min-h-11 items-center rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-muted/50',
+            VURDER_FOCUS_RING,
+          )}
+        >
+          Åpne sak {item.issueId}
+        </PublicSiteLink>
+        <Link
+          href={routes.adminSakPoll(item.issueId)}
+          className={cn(
+            'inline-flex min-h-11 items-center rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-muted/50',
+            VURDER_FOCUS_RING,
+          )}
+        >
+          Sak-avstemning
+        </Link>
+        <button
+          type="button"
+          disabled={pending || draftState === 'pending'}
+          onClick={startDraft}
+          className={cn(
+            'inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-brand px-3 py-2 text-sm font-medium text-brand-foreground hover:opacity-90 disabled:opacity-50',
+            VURDER_FOCUS_RING,
+          )}
+        >
+          {draftState === 'pending' ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          ) : draftState === 'done' ? (
+            <CheckCircle2 className="h-4 w-4" aria-hidden />
+          ) : null}
+          Generer avstemningsutkast
+        </button>
+      </div>
+      {draftMessage ? (
+        <p
+          className={cn(
+            'mt-2 text-sm',
+            draftState === 'error' ? 'text-destructive' : 'text-muted-foreground',
+          )}
+          role="status"
+        >
+          {draftMessage}
+        </p>
+      ) : null}
+    </li>
   );
 }
 

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
+import { PublicSiteLink } from '@/components/admin/public-site-link';
 import { ExternalLink, Loader2 } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 import { buttonVariants } from '@/components/ui/button';
@@ -324,20 +325,20 @@ export function ResearchTopicSakPollPanel({ topic }: { topic: ResearchTopicRow }
             </p>
           ) : null}
           {hasLink && state?.issueId ? (
-            <Link
+            <PublicSiteLink
               href={routes.sak(state.issueId)}
               className={cn(buttonVariants({ variant: 'default', size: 'sm' }), 'min-h-11 gap-1.5')}
             >
               Åpne sak
-            </Link>
+            </PublicSiteLink>
           ) : null}
           {hasLink && state?.pollId ? (
-            <Link
+            <PublicSiteLink
               href={routes.poll(state.pollId)}
               className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'min-h-11 gap-1.5')}
             >
               Se avstemningen
-            </Link>
+            </PublicSiteLink>
           ) : null}
           <button
             type="button"
