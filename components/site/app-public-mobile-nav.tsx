@@ -20,10 +20,7 @@ import { useSiteMobileChrome } from '@/components/site/site-mobile-chrome-contex
 import { ProfileMenuAccountTrigger } from '@/components/profile/profile-menu-account-trigger';
 import { loginWithNext } from '@/lib/safe-redirect';
 import { getProfileDisplayName } from '@/lib/profile/user-display';
-import {
-  NAV_PREVIEW_FIXTURE_USER,
-  readNavPreviewMode,
-} from '@/lib/site/nav-preview-fixture';
+import { readNavPreviewMode } from '@/lib/site/nav-preview-fixture';
 
 const PANEL_EASE = [0.32, 0.72, 0, 1] as const;
 
@@ -53,14 +50,7 @@ export function AppPublicMobileNav({ className }: AppPublicMobileNavProps) {
   const pathname = usePathname() ?? '';
   const searchParams = useSearchParams();
   const navPreview = readNavPreviewMode(searchParams.get('navPreview'));
-  const auth = useAuth();
-  const user =
-    navPreview === 'logged-in' || navPreview === 'profile-open'
-      ? NAV_PREVIEW_FIXTURE_USER
-      : navPreview === 'guest'
-        ? null
-        : auth.user;
-  const authLoading = navPreview != null ? false : auth.loading;
+  const { user, loading: authLoading } = useAuth();
   const isAdminUser = useIsAdmin();
   const { hiddenHrefs } = useGuestNavVisibility();
   const isLoggedIn = Boolean(user);

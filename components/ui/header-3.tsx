@@ -11,7 +11,6 @@ import { isDashboardPath, isPublicProfilePath, routes } from '@/lib/routes';
 import { loginWithNext } from '@/lib/safe-redirect';
 import { headerPrimaryNavLinks, loggedInHeaderNavLink } from '@/lib/site-nav-links';
 import { touchTargetIconButtonClass, touchTargetLinkClass } from '@/lib/touch-target';
-import { DashboardNavMenuButton } from '@/components/dashboard/dashboard-nav-context';
 import { ProfileMenuDropdown } from '@/components/profile/profile-menu-dropdown';
 import { NotificationsBell } from '@/components/notifications/notifications-bell';
 import { SiteHeaderPrimaryNav } from '@/components/site/site-header-primary-nav';
@@ -44,7 +43,7 @@ export function Header() {
     return headerPrimaryNavLinks(isLoggedIn);
   }, [inDashboard, isLoggedIn]);
 
-  const showPublicMobileNav = !inDashboard;
+  const showPublicMobileNav = true;
 
   const handleSignOut = async () => {
     const { getBrowserSupabase } = await import('@/lib/supabase');
@@ -53,7 +52,7 @@ export function Header() {
     router.refresh();
   };
 
-  const hideProfileOnMobile = inDashboard || showPublicMobileNav;
+  const hideProfileOnMobile = showPublicMobileNav;
 
   return (
     <SiteMobileChromeProvider>
@@ -121,23 +120,13 @@ export function Header() {
               )}
             </>
           )}
-          {showPublicMobileNav ? (
-            <Suspense fallback={null}>
-              <AppPublicMobileNav />
-            </Suspense>
-          ) : null}
-          {inDashboard ? (
-            <DashboardNavMenuButton
-              className={cn(
-                touchTargetIconButtonClass,
-                'rounded-full border border-input bg-background text-foreground transition-colors hover:bg-accent hover:text-accent-foreground xl:hidden',
-              )}
-            />
-          ) : null}
+          <Suspense fallback={null}>
+            <AppPublicMobileNav />
+          </Suspense>
         </div>
       </nav>
     </header>
-      {showPublicMobileNav && (isLoggedIn || process.env.NODE_ENV === 'development') ? (
+      {isLoggedIn || process.env.NODE_ENV === 'development' ? (
         <Suspense fallback={null}>
           <PublicMobileProfileChrome onSignOut={handleSignOut} user={user} />
         </Suspense>

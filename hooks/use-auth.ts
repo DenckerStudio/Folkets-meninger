@@ -1,12 +1,28 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { getBrowserSupabase } from '@/lib/supabase';
 import type { User } from '@supabase/supabase-js';
+import {
+  NAV_PREVIEW_FIXTURE_USER,
+  readNavPreviewMode,
+} from '@/lib/site/nav-preview-fixture';
+
+function readClientNavPreviewMode(): NavPreviewMode | null {
+  if (process.env.NODE_ENV !== 'development' || typeof window === 'undefined') {
+    return null;
+  }
+  return readNavPreviewMode(new URLSearchParams(window.location.search).get('navPreview'));
+}
 
 export function useAuth() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const navPreview = useSyncExternalStore(
+    () => () => {},
+    readClientNavPreviewMode,
+    () => null,
+  );
 
   useEffect(() => {
     const supabase = getBrowserSupabase();
@@ -31,5 +47,17 @@ export function useAuth() {
     await supabase.auth.signOut();
   };
 
-  return { user, loading, signOut };
+  const resolvedUser = useMemo((): User | null => {
+    if (navPreview === 'logged-in' || navPreview === 'profile-open') {
+      return NAV_PREVIEW_FIXTURE_USER;
+    }
+    if (navPreview === 'guest') {
+      return null;
+    }
+    return user;
+  }, [navPreview, user]);
+
+  const resolvedLoading = navPreview != null ? false : loading;
+
+  return { user: resolvedUser, loading: resolvedLoading, signOut };
 }
