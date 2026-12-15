@@ -323,13 +323,7 @@ function ProfileShellAuthenticated({
             onSignOut={onSignOut}
           />
           <ProfileFylkePicker fylkeCode={fylkeCode} onSaved={onFylkeSaved} />
-          <ProfileOverview
-            showAdminLink={isAdminUser}
-            engagedStanceCount={
-              stanceHistory.filter((item) => item.stance !== 'ikke_interessert').length
-            }
-            loading={historyLoading}
-          />
+          <ProfileOverview showAdminLink={isAdminUser} />
         </>
       ) : (
         <div className="min-w-0 space-y-6">
