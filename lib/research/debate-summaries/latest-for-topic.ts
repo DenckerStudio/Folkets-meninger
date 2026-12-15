@@ -7,6 +7,7 @@ export type LatestDebateSummaryForTopic = {
   periodStart: string;
   periodEnd: string;
   metrics: ParsedDebatePackageMetrics;
+  engasjement: number | null;
 };
 
 export async function loadLatestDebateSummaryForTopic(
@@ -16,7 +17,7 @@ export async function loadLatestDebateSummaryForTopic(
   const service = getServiceSupabase();
   const { data, error } = await service
     .from('debate_summary_packages')
-    .select('id, period_start, period_end, standpoints, analyzed_comment_count')
+    .select('id, period_start, period_end, standpoints, analyzed_comment_count, engasjement')
     .eq('research_topic_id', researchTopicId)
     .order('period_end', { ascending: false })
     .order('updated_at', { ascending: false })
@@ -24,6 +25,12 @@ export async function loadLatestDebateSummaryForTopic(
     .maybeSingle();
 
   if (error || !data) return null;
+
+  const engasjementRaw = data.engasjement;
+  const engasjement =
+    typeof engasjementRaw === 'number' && Number.isFinite(engasjementRaw) && engasjementRaw >= 0
+      ? Math.floor(engasjementRaw)
+      : null;
 
   return {
     packageId: String(data.id),
@@ -33,5 +40,6 @@ export async function loadLatestDebateSummaryForTopic(
       standpoints: data.standpoints,
       analyzedCommentCount: data.analyzed_comment_count,
     }),
+    engasjement,
   };
 }
