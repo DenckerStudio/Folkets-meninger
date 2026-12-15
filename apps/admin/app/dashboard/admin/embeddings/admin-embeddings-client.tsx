@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { Layers } from 'lucide-react';
-import { AdminBackLink } from '@/components/admin/admin-shell';
+import { AdminBackLink } from '@/admin-components/admin-app-shell';
 import { PageHeader } from '@/components/page-header';
 import type { AdminEmbeddingCoverage } from '@/lib/admin/embeddings/coverage';
 import { formatMediumDateTime } from '@/lib/format/date';

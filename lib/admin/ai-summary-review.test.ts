@@ -49,7 +49,7 @@ assert.deepEqual(grouped.get('10'), [
 assert.deepEqual(grouped.get('11'), [{ title: 'Dokument', url: null }]);
 
 const routeSrc = readFileSync(
-  join(process.cwd(), 'app/api/admin/ai-summaries/route.ts'),
+  join(process.cwd(), 'apps/admin/app/api/admin/ai-summaries/route.ts'),
   'utf8',
 );
 assert.match(routeSrc, /requireAdmin\(\)/);

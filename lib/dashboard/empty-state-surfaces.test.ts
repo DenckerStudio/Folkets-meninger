@@ -14,7 +14,7 @@ assert.match(reelsStage, /pollBallotSlugPhrase/);
 assert.match(reelsStage, /EmptyLineState/);
 assert.doesNotMatch(reelsStage, /border-dashed border-border bg-card px-6 py-12/);
 
-const adminForslag = read('app/dashboard/admin/data/appens-fremtid/admin-forslag-client.tsx');
+const adminForslag = read('apps/admin/app/dashboard/admin/data/appens-fremtid/admin-forslag-client.tsx');
 const changelogAdmin = read('components/admin/app-future/changelog-published-panel.tsx');
 assert.match(adminForslag, /from '@\/components\/dashboard\/empty-state'/);
 assert.match(adminForslag, /Ingen forslag i denne listen ennå/);
@@ -24,11 +24,11 @@ assert.doesNotMatch(
   /rounded-2xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground/,
 );
 
-const adminBrukere = read('app/dashboard/admin/brukere/admin-brukere-client.tsx');
+const adminBrukere = read('apps/admin/app/dashboard/admin/brukere/admin-brukere-client.tsx');
 assert.match(adminBrukere, /from '@\/components\/dashboard\/empty-state'/);
 assert.match(adminBrukere, /Ingen administratorer funnet/);
 
-const stemmePlusPage = read('app/dashboard/admin/brukere/stemme-plus/page.tsx');
+const stemmePlusPage = read('apps/admin/app/dashboard/admin/brukere/stemme-plus/page.tsx');
 assert.doesNotMatch(stemmePlusPage, /DashboardPage/);
 assert.match(stemmePlusPage, /StemmePlusAdmin/);
 

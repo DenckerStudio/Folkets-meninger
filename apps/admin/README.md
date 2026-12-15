@@ -38,6 +38,10 @@ docker build -f apps/admin/Dockerfile -t fm-admin .
 docker run --rm -p 3002:3002 --env-file apps/admin/.env.local fm-admin
 ```
 
+## UI-skall (shadcn)
+
+Blokkene **sidebar-07** og **dashboard-01** er lagt inn via `npx shadcn add` (se `components.json`). Skallet er `components/admin-app-shell.tsx` (dashboard-01-layout) med `components/app-sidebar.tsx` (sidebar-07, `collapsible="icon"`) og tilpasset `components/admin-hub-nav.tsx` (admin-menypunkter). Ingen Refine/react-admin.
+
 ## Deling med fm-web
 
-`@/*` peker på repo-roten (`lib/`, `components/`, …). `@/lib/admin/gate` overstyres til `apps/admin/lib/gate.ts` for admin-spesifikke omdirigeringer. Den offentlige appen (`/dashboard/admin`) er urørt i denne fasen.
+`@/*` peker på repo-roten (`lib/`, `components/`, …). `@/lib/admin/gate` overstyres til `apps/admin/lib/gate.ts`. Admin-sider og `/api/admin/*` ligger **kun** i denne appen (flyttet ut av fm-web).

@@ -1,6 +1,6 @@
 import { requireAdminPage } from '@/lib/admin/gate';
 import { countSiteFeedbackNy } from '@/lib/admin/site-feedback/service';
-import { AdminShell } from '@/components/admin/admin-shell';
+import { AdminAppShell } from '@/admin-components/admin-app-shell';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,8 +13,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
 
   return (
-    <AdminShell navBadgeCounts={{ site_feedback_ny: siteFeedbackNy }}>
+    <AdminAppShell navBadgeCounts={{ site_feedback_ny: siteFeedbackNy }}>
       {children}
-    </AdminShell>
+    </AdminAppShell>
   );
 }

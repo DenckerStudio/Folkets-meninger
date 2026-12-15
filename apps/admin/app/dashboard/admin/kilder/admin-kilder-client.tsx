@@ -1,7 +1,7 @@
 'use client';
 
 import { BookOpen } from 'lucide-react';
-import { AdminBackLink } from '@/components/admin/admin-shell';
+import { AdminBackLink } from '@/admin-components/admin-app-shell';
 import { PageHeader } from '@/components/page-header';
 import type { AdminKildeOverview } from '@/lib/admin/kilder/overview';
 import {

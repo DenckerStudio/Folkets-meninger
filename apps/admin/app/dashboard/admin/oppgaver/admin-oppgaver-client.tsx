@@ -1,5 +1,5 @@
 import { ExternalLink } from 'lucide-react';
-import { AdminBackLink } from '@/components/admin/admin-shell';
+import { AdminBackLink } from '@/admin-components/admin-app-shell';
 import { buttonVariants } from '@/components/ui/button';
 import {
   ADMIN_OPPGAVER_VIKUNJA_ARIA_LABEL,

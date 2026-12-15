@@ -22,7 +22,7 @@ import {
 } from '@/components/admin/analytics/admin-recommendations-card';
 import type { AdminRecommendationsLoadResult } from '@/lib/admin/analytics/recommendations.types';
 import { ResponsiveRankedTable } from '@/components/admin/analytics/responsive-ranked-table';
-import { AdminBackLink } from '@/components/admin/admin-shell';
+import { AdminBackLink } from '@/admin-components/admin-app-shell';
 import { isAnalyticsEnabled } from '@/lib/analytics/flags';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { PUBLIC_STATS_DISCLAIMER } from '@/lib/government-stats/snapshot';

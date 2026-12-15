@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
 import { Inbox, Lightbulb, ShieldAlert } from 'lucide-react';
-import { AdminBackLink } from '@/components/admin/admin-shell';
+import { AdminBackLink } from '@/admin-components/admin-app-shell';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { Select } from '@/components/ui/select';

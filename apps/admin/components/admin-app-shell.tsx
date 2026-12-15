@@ -1,0 +1,66 @@
+'use client';
+
+import type { ReactNode } from 'react';
+import Link from 'next/link';
+import { AdminCommandMenu } from '@/components/admin/admin-command-menu';
+import { AppSidebar } from '@/admin-components/app-sidebar';
+import { SiteHeader } from '@/admin-components/site-header';
+import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { adminHubRoutes } from '@/lib/admin/hub-routes';
+import { cn } from '@/lib/utils';
+
+type AdminAppShellProps = {
+  children: ReactNode;
+  navBadgeCounts?: Record<string, number>;
+  headerTitle?: string;
+};
+
+/** Skall: shadcn sidebar-07 + dashboard-01 (SidebarProvider, SiteHeader, innholdsområde). */
+export function AdminAppShell({
+  children,
+  navBadgeCounts = {},
+  headerTitle = 'Admin-hub',
+}: AdminAppShellProps) {
+  return (
+    <TooltipProvider delay={0}>
+      <SidebarProvider
+        defaultOpen
+        style={
+          {
+            '--sidebar-width': 'calc(var(--spacing) * 72)',
+            '--header-height': 'calc(var(--spacing) * 12)',
+          } as React.CSSProperties
+        }
+      >
+        <AppSidebar variant="inset" navBadgeCounts={navBadgeCounts} />
+        <SidebarInset className="min-w-0 bg-background">
+          <SiteHeader title={headerTitle} trailing={<AdminCommandMenu />} />
+          <div className="flex flex-1 flex-col">
+            <div className="@container/main flex flex-1 flex-col gap-2">
+              <div
+                className={cn(
+                  'mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6',
+                  'text-[0.9375rem] leading-relaxed text-foreground sm:text-base',
+                )}
+              >
+                {children}
+              </div>
+            </div>
+          </div>
+        </SidebarInset>
+      </SidebarProvider>
+    </TooltipProvider>
+  );
+}
+
+export function AdminBackLink() {
+  return (
+    <Link
+      href={adminHubRoutes.oversikt}
+      className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline"
+    >
+      ← Tilbake til oversikt
+    </Link>
+  );
+}

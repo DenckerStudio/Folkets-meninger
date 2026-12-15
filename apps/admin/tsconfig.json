@@ -17,6 +17,8 @@
     "baseUrl": ".",
     "paths": {
       "@/lib/admin/gate": ["./lib/gate.ts"],
+      "@/admin-components/*": ["./components/*"],
+      "@/admin-components": ["./components"],
       "@/*": ["../../*"]
     }
   },

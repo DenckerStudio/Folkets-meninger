@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Scale } from 'lucide-react';
-import { AdminBackLink } from '@/components/admin/admin-shell';
+import { AdminBackLink } from '@/admin-components/admin-app-shell';
 import { PageHeader } from '@/components/page-header';
 import { Select } from '@/components/ui/select';
 import type {

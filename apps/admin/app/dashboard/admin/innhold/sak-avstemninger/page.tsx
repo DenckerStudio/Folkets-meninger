@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requireAdminPage } from '@/lib/admin/gate';
 import { listAdminSakPollIndex } from '@/lib/admin/sak-poll-index';
 import { PageHeader } from '@/components/page-header';
-import { AdminBackLink } from '@/components/admin/admin-shell';
+import { AdminBackLink } from '@/admin-components/admin-app-shell';
 import { AdminSakPollSearchForm } from '@/components/admin/admin-sak-poll-search-form';
 import {
   Table,

@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from 'react';
 import { Users } from 'lucide-react';
 import { AdminEmailGrant } from '@/components/admin/admin-email-grant';
 import { AdminUsersTable } from '@/components/admin/admin-users-table';
-import { AdminBackLink } from '@/components/admin/admin-shell';
+import { AdminBackLink } from '@/admin-components/admin-app-shell';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { AnimatedTabs } from '@/components/ui/animated-tabs';
 

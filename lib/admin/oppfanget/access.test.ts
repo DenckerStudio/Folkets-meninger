@@ -6,24 +6,24 @@ import { adminHubRoutes } from '@/lib/admin/hub-routes';
 import { routes } from '@/lib/routes';
 
 const apiRoute = readFileSync(
-  join(process.cwd(), 'app/api/admin/oppfanget/route.ts'),
+  join(process.cwd(), 'apps/admin/app/api/admin/oppfanget/route.ts'),
   'utf-8',
 );
 const researchPage = readFileSync(
-  join(process.cwd(), 'app/dashboard/admin/data/research/page.tsx'),
+  join(process.cwd(), 'apps/admin/app/dashboard/admin/data/research/page.tsx'),
   'utf-8',
 );
 const legacyResearchRedirect = readFileSync(
-  join(process.cwd(), 'app/dashboard/admin/research/page.tsx'),
+  join(process.cwd(), 'apps/admin/app/dashboard/admin/research/page.tsx'),
   'utf-8',
 );
 const legacyOppfangetRedirect = readFileSync(
-  join(process.cwd(), 'app/dashboard/admin/oppfanget/page.tsx'),
+  join(process.cwd(), 'apps/admin/app/dashboard/admin/oppfanget/page.tsx'),
   'utf-8',
 );
 const nextConfig = readFileSync(join(process.cwd(), 'next.config.ts'), 'utf-8');
 const adminLayout = readFileSync(
-  join(process.cwd(), 'app/dashboard/admin/layout.tsx'),
+  join(process.cwd(), 'apps/admin/app/dashboard/admin/layout.tsx'),
   'utf-8',
 );
 

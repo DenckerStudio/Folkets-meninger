@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader2, Radar } from 'lucide-react';
-import { AdminBackLink } from '@/components/admin/admin-shell';
+import { AdminBackLink } from '@/admin-components/admin-app-shell';
 import { ResearchViewTabs } from '@/components/admin/research-view-tabs';
 import { ResearchWebhookNotice } from '@/components/admin/research-webhook-notice';
 import { EmptyState } from '@/components/dashboard/empty-state';
@@ -41,7 +41,7 @@ import {
 import {
   OppfangetDesktopTable,
   OppfangetMobileCards,
-} from './oppfanget-row-views';
+} from '@/components/admin/oppfanget-row-views';
 import { cn } from '@/lib/utils';
 
 const TYPE_OPTIONS: { value: '' | OppfangetDisplayType; label: string }[] = [
