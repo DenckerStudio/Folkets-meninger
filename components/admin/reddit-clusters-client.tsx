@@ -22,6 +22,12 @@ import { REDDIT_CLUSTER_SORT_LABELS } from '@/lib/reddit-signals/cluster-labels'
 import { REDDIT_SIGNAL_STATUS_LABELS } from '@/lib/reddit-signals/labels';
 import { buildRedditSignalsAdminPath } from '@/lib/reddit-signals/query';
 import type { RedditSignalListFilters } from '@/lib/reddit-signals/types';
+import {
+  RESEARCH_SIGNAL_METRIC_DESCRIPTIONS,
+  ResearchMetricChip,
+} from '@/components/admin/research-metric-chip';
+import type { ResearchTopicSnapshot } from '@/lib/admin/research/topic-types';
+import { buildResearchTopicAdminPath } from '@/lib/admin/research/cross-nav';
 import { RedditSubredditBadge } from '@/lib/reddit-signals/format';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { cn } from '@/lib/utils';
@@ -54,6 +60,7 @@ function signalListFiltersForCluster(clusterId: string): RedditSignalListFilters
     subreddit: '',
     topic: '',
     cluster: clusterId,
+    signalId: '',
     minScore: null,
     minComments: null,
     minRelevance: null,
@@ -104,23 +111,39 @@ function ClusterMetrics({ cluster }: { cluster: RedditClusterSummary }) {
       : `${cluster.growth24h >= 0 ? '+' : ''}${cluster.growth24h.toLocaleString('nb-NO')}`;
   return (
     <div className="flex flex-wrap gap-1.5">
-      <span className={chipClass} title="Sum poeng">
-        <span className="sr-only">Sum poeng: </span>
-        {cluster.sumScore.toLocaleString('nb-NO')} poeng
-      </span>
-      <span className={chipClass} title="Sum kommentarer">
-        <span className="sr-only">Sum kommentarer: </span>
-        {cluster.sumComments.toLocaleString('nb-NO')} kommentarer
-      </span>
-      <span className={chipClass} title="Vekst siste 24 timer">
-        <span className="sr-only">Vekst 24 t: </span>
-        {growth}
-      </span>
+      <ResearchMetricChip
+        label="Poeng"
+        value={cluster.sumScore.toLocaleString('nb-NO')}
+        description="Sum poeng for alle signaler i temaklyngen."
+      />
+      <ResearchMetricChip
+        label="Kommentarer"
+        value={cluster.sumComments.toLocaleString('nb-NO')}
+        description="Sum kommentarer i temaklyngen."
+      />
+      <ResearchMetricChip
+        label="Vekst 24 t"
+        value={growth}
+        description={RESEARCH_SIGNAL_METRIC_DESCRIPTIONS.growth24h}
+      />
+      <ResearchMetricChip
+        label="Seriøsitet"
+        value={`${cluster.seriousnessScore}`}
+        description={`Gjennomsnittlig ${RESEARCH_SIGNAL_METRIC_DESCRIPTIONS.seriousness}`}
+      />
     </div>
   );
 }
 
-function ClusterCard({ cluster, preview }: { cluster: RedditClusterSummary; preview?: string }) {
+function ClusterCard({
+  cluster,
+  preview,
+  topicSnapshot,
+}: {
+  cluster: RedditClusterSummary;
+  preview?: string;
+  topicSnapshot?: ResearchTopicSnapshot | null;
+}) {
   const signalsHref = buildRedditSignalsAdminPath(
     signalListFiltersForCluster(cluster.clusterId),
     preview === 'fixture' ? 'fixture' : null,
@@ -140,6 +163,16 @@ function ClusterCard({ cluster, preview }: { cluster: RedditClusterSummary; prev
             <p className="text-xs text-muted-foreground break-all">Klynge: {cluster.clusterId}</p>
           ) : null}
           <ClusterMetrics cluster={cluster} />
+          {topicSnapshot?.topicId ? (
+            <p className="text-xs">
+              <Link
+                href={buildResearchTopicAdminPath(topicSnapshot.topicId)}
+                className={cn('font-medium text-brand hover:underline', VURDER_FOCUS_RING)}
+              >
+                Tema-brief
+              </Link>
+            </p>
+          ) : null}
           {cluster.topics.length > 0 ? (
             <p className="text-xs text-muted-foreground">
               Temaer: <span className="text-foreground">{cluster.topics.join(', ')}</span>
@@ -198,12 +231,14 @@ export default function RedditClustersClient({
   learningStats,
   devPreview,
   spikeBadgeActive,
+  researchTopicsByCluster = {},
 }: {
   initialData: RedditClusterListResponse;
   initialFilters: RedditClusterListFilters;
   learningStats: RedditLearningStatsResponse;
   devPreview?: string;
   spikeBadgeActive?: boolean;
+  researchTopicsByCluster?: Record<string, ResearchTopicSnapshot>;
 }) {
   const router = useRouter();
   const [isListPending, startListTransition] = useTransition();
@@ -411,7 +446,12 @@ export default function RedditClustersClient({
       ) : (
         <div className="space-y-4" aria-busy={isListPending}>
           {initialData.clusters.map((cluster) => (
-            <ClusterCard key={cluster.clusterId} cluster={cluster} preview={devPreview} />
+            <ClusterCard
+              key={cluster.clusterId}
+              cluster={cluster}
+              preview={devPreview}
+              topicSnapshot={researchTopicsByCluster[cluster.clusterId]}
+            />
           ))}
         </div>
       )}

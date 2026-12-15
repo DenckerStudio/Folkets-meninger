@@ -1,3 +1,4 @@
+import { aggregateResearchTopicSeriousnessScore } from '@/lib/research/seriousness-score';
 import { REDDIT_SIGNAL_STATUSES, type RedditSignalAdminRow } from '@/lib/reddit-signals/types';
 import type { RedditClusterSummary, RedditClusterStatusCounts } from '@/lib/reddit-signals/cluster-types';
 
@@ -61,6 +62,9 @@ export function aggregateRedditClusters(rows: RedditSignalAdminRow[]): RedditClu
     }
 
     const growth24h = growthParts > 0 ? Math.round(growthSum) : null;
+    const seriousnessScore = aggregateResearchTopicSeriousnessScore(
+      members.map((row) => row.seriousnessScore),
+    );
 
     summaries.push({
       clusterId,
@@ -73,6 +77,7 @@ export function aggregateRedditClusters(rows: RedditSignalAdminRow[]): RedditClu
       subreddits: [...subredditSet].sort((a, b) => a.localeCompare(b, 'nb')),
       statusCounts,
       lastSeenAt,
+      seriousnessScore,
     });
   }
 

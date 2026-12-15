@@ -39,6 +39,7 @@ export function filterRedditSignalRows(
       const cluster = row.clusterId?.trim() ?? '';
       if (cluster !== filters.cluster) return false;
     }
+    if (filters.signalId && row.id !== filters.signalId) return false;
     if (filters.minScore !== null && row.score < filters.minScore) return false;
     if (filters.minComments !== null && row.numComments < filters.minComments) return false;
     if (filters.minRelevance !== null) {

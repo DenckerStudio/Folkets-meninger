@@ -9,6 +9,7 @@ const defaults: RedditSignalListFilters = {
   subreddit: '',
   topic: '',
   cluster: '',
+  signalId: '',
   minScore: null,
   minComments: null,
   minRelevance: null,

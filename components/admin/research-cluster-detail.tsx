@@ -18,6 +18,7 @@ import type { ResearchBriefRow, ResearchPerspective } from '@/lib/admin/research
 import type { ResearchBriefsByKind } from '@/lib/admin/research/service';
 import { UserAnnotatableText } from '@/components/user-annotations/user-annotatable-text';
 import { useUserAnnotations } from '@/components/user-annotations/user-annotation-context';
+import { ResearchOppfangetClusterRelatedNav } from '@/components/admin/research-related-nav';
 import { TopicAroundResearchPanel } from '@/components/search/topic-around-research-panel';
 
 const STANCE_LABELS: Record<ResearchPerspective['stance'], string> = {
@@ -73,6 +74,12 @@ export function ResearchClusterDetailView({
     <div className="space-y-8">
       <section className="rounded-xl border border-border bg-card p-4">
         <h2 className="text-sm font-semibold text-foreground">Tema-brief</h2>
+        <div className="mt-3">
+          <ResearchOppfangetClusterRelatedNav
+            clusterId={row.id}
+            researchTopicId={topicSnapshot?.topicId}
+          />
+        </div>
         <div className="mt-3 max-w-sm">
           <ResearchTopicUseFindingButton
             sourceKind="cluster"

@@ -1,3 +1,7 @@
+import {
+  aggregateResearchTopicSeriousnessScore,
+  researchSeriousnessFromSignalFields,
+} from '@/lib/research/seriousness-score';
 import { getServiceSupabase } from '@/lib/supabase';
 import type { ResearchTopicSourceKind, ResearchTopicStatus } from '@/lib/admin/research/topic-brief-schema';
 import { postResearchTopicWebhook } from '@/lib/admin/research/topic-webhook';
@@ -364,6 +368,69 @@ export async function requestResearchTopicBrief(
     enqueue: true,
     created,
   };
+}
+
+export type ResearchTopicSeriousnessSummary = {
+  signalCount: number;
+  seriousnessScore: number;
+};
+
+function parseSignalContention(raw: number | string | null | undefined): number {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
+  if (raw == null) return 0;
+  const parsed = Number.parseFloat(String(raw));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+export async function loadResearchTopicSeriousnessSummary(
+  topic: Pick<ResearchTopicRow, 'source_kind' | 'cluster_id' | 'reddit_signal_id'>,
+): Promise<ResearchTopicSeriousnessSummary> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return { signalCount: 0, seriousnessScore: 0 };
+  }
+  let supabase;
+  try {
+    supabase = getServiceSupabase();
+  } catch {
+    return { signalCount: 0, seriousnessScore: 0 };
+  }
+
+  if (topic.source_kind === 'reddit' && topic.reddit_signal_id) {
+    const { data } = await supabase
+      .from('reddit_signals')
+      .select('score, contention, ai_relevance')
+      .eq('id', topic.reddit_signal_id)
+      .maybeSingle();
+    if (!data) return { signalCount: 0, seriousnessScore: 0 };
+    const score = researchSeriousnessFromSignalFields(
+      Number(data.score) || 0,
+      parseSignalContention(data.contention),
+      data.ai_relevance != null ? Number(data.ai_relevance) : null,
+    );
+    return { signalCount: 1, seriousnessScore: score };
+  }
+
+  if (topic.source_kind === 'cluster' && topic.cluster_id) {
+    const { data } = await supabase
+      .from('reddit_signals')
+      .select('score, contention, ai_relevance')
+      .eq('cluster_id', topic.cluster_id);
+    const rows = data ?? [];
+    if (rows.length === 0) return { signalCount: 0, seriousnessScore: 0 };
+    const scores = rows.map((row) =>
+      researchSeriousnessFromSignalFields(
+        Number(row.score) || 0,
+        parseSignalContention(row.contention),
+        row.ai_relevance != null ? Number(row.ai_relevance) : null,
+      ),
+    );
+    return {
+      signalCount: rows.length,
+      seriousnessScore: aggregateResearchTopicSeriousnessScore(scores),
+    };
+  }
+
+  return { signalCount: 0, seriousnessScore: 0 };
 }
 
 export function resolveResearchTopicSourceKey(input: {

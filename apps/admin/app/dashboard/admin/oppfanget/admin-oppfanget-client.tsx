@@ -447,6 +447,7 @@ export default function AdminOppfangetClient({
             researchBriefsByCluster={initialResearchBriefsByCluster}
             researchTopicsByCluster={initialResearchTopicsByCluster}
             researchTopicsByRedditId={initialResearchTopicsByRedditId}
+            devPreview={devPreview}
           />
           <OppfangetDesktopTable
             rows={rows}
@@ -454,6 +455,7 @@ export default function AdminOppfangetClient({
             researchBriefsByCluster={initialResearchBriefsByCluster}
             researchTopicsByCluster={initialResearchTopicsByCluster}
             researchTopicsByRedditId={initialResearchTopicsByRedditId}
+            devPreview={devPreview}
           />
         </>
       ) : null}

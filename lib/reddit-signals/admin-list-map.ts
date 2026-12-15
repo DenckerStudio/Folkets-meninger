@@ -1,5 +1,6 @@
 import type { RedditSignalSubreddit } from '@/lib/admin/oppfanget/types';
 import { computeRedditSignalEngagement } from '@/lib/reddit-signals/engagement';
+import { researchSeriousnessFromSignalFields } from '@/lib/research/seriousness-score';
 import { computeGrowth24hEngagement } from '@/lib/reddit-signals/growth';
 import type {
   RedditReplyWorthStatus,
@@ -116,6 +117,11 @@ export function mapRedditSignalAdminRow(
     stortingetIssueId: sakLink.stortingetIssueId ?? row.related_issue_id,
     engagement: computeRedditSignalEngagement(row.score, row.num_comments, numCrossposts),
     growth24h,
+    seriousnessScore: researchSeriousnessFromSignalFields(
+      row.score,
+      Number.isFinite(contention) ? contention : 0,
+      row.ai_relevance,
+    ),
     snapshots,
   };
 }

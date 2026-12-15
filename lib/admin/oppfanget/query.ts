@@ -41,6 +41,7 @@ export function parseOppfangetFilters(
     dateFrom: pick('dateFrom'),
     dateTo: pick('dateTo'),
     q: pick('q'),
+    signalId: pick('signal').trim(),
   };
 }
 
@@ -56,6 +57,7 @@ export function buildOppfangetListQueryString(
   if (filters.dateFrom) params.set('dateFrom', filters.dateFrom);
   if (filters.dateTo) params.set('dateTo', filters.dateTo);
   if (filters.q?.trim()) params.set('q', filters.q.trim());
+  if (filters.signalId?.trim()) params.set('signal', filters.signalId.trim());
   if (preview === 'mock' || preview === 'empty') params.set('preview', preview);
   return params.toString();
 }

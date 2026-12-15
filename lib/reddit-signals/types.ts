@@ -77,6 +77,8 @@ export type RedditSignalAdminRow = {
   stortingetIssueId: string | null;
   engagement: number;
   growth24h: number | null;
+  /** Seriøsitetsscore 0–100 (`lib/research/seriousness-score`). */
+  seriousnessScore: number;
   snapshots: RedditSignalSnapshotPoint[];
 };
 
@@ -84,6 +86,8 @@ export type RedditSignalListFilters = {
   subreddit: RedditSignalSubreddit | '';
   topic: string;
   cluster: string;
+  /** Filtrer til ett signal (intern admin-lenke). */
+  signalId: string;
   minScore: number | null;
   minComments: number | null;
   minRelevance: number | null;

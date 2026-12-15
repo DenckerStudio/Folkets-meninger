@@ -27,6 +27,8 @@ import { ResearchMoreSourcesPanel } from '@/components/admin/research-more-sourc
 import { ResearchTopicBlogDraftPanel } from '@/components/admin/research-topic-blog-draft-panel';
 import { ResearchTopicSakPollPanel } from '@/components/admin/research-topic-sak-poll-panel';
 import { TopicAroundResearchPanel } from '@/components/search/topic-around-research-panel';
+import { ResearchTopicRelatedNav } from '@/components/admin/research-related-nav';
+import type { ResearchTopicSeriousnessSummary } from '@/lib/admin/research/topic-service';
 import { routes } from '@/lib/routes';
 import { ResearchFindingText } from '@/components/admin/research-finding-text';
 import { cn } from '@/lib/utils';
@@ -94,18 +96,24 @@ function SourceList({ sources }: { sources: ResearchTopicBriefSource[] }) {
   );
 }
 
-function RedditSourceAdminLink({ topic }: { topic: TopicRowType }) {
-  if (topic.source_kind !== 'reddit' || !topic.reddit_signal_id) return null;
+function TopicCrossNav({
+  topic,
+  seriousnessSummary,
+  devPreview,
+}: {
+  topic: TopicRowType;
+  seriousnessSummary?: ResearchTopicSeriousnessSummary;
+  devPreview?: string;
+}) {
   return (
-    <p className="text-sm text-muted-foreground">
-      Interessesignal:{' '}
-      <Link href={routes.adminResearch} className="text-brand hover:underline">
-        Vis rad i Research
-      </Link>
-      {topic.subreddit ? (
-        <span className="text-muted-foreground">{` (r/${topic.subreddit})`}</span>
-      ) : null}
-    </p>
+    <ResearchTopicRelatedNav
+      sourceKind={topic.source_kind}
+      clusterId={topic.cluster_id}
+      redditSignalId={topic.reddit_signal_id}
+      signalCount={seriousnessSummary?.signalCount}
+      seriousnessScore={seriousnessSummary?.seriousnessScore}
+      devPreview={devPreview}
+    />
   );
 }
 
@@ -129,7 +137,15 @@ function mergeTopicFromPoll(
   };
 }
 
-export function ResearchTopicBriefView({ topic: initialTopic }: { topic: TopicRowType }) {
+export function ResearchTopicBriefView({
+  topic: initialTopic,
+  seriousnessSummary,
+  devPreview,
+}: {
+  topic: TopicRowType;
+  seriousnessSummary?: ResearchTopicSeriousnessSummary;
+  devPreview?: string;
+}) {
   const [topic, setTopic] = useState(initialTopic);
   const [retryPending, setRetryPending] = useState(false);
   const [retryError, setRetryError] = useState('');
@@ -212,7 +228,7 @@ export function ResearchTopicBriefView({ topic: initialTopic }: { topic: TopicRo
           <div className="h-3 w-full rounded bg-muted" />
           <div className="h-3 w-5/6 rounded bg-muted" />
         </div>
-        <RedditSourceAdminLink topic={topic} />
+        <TopicCrossNav topic={topic} seriousnessSummary={seriousnessSummary} devPreview={devPreview} />
         <p className="text-sm text-muted-foreground">Tema-brief genereres…</p>
       </div>
     );
@@ -288,7 +304,7 @@ export function ResearchTopicBriefView({ topic: initialTopic }: { topic: TopicRo
 
   return (
     <div className="space-y-8">
-      <RedditSourceAdminLink topic={topic} />
+      <TopicCrossNav topic={topic} seriousnessSummary={seriousnessSummary} devPreview={devPreview} />
 
       <ResearchTopicBlogDraftPanel topic={topic} />
 
