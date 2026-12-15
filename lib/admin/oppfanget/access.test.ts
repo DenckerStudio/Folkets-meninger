@@ -6,24 +6,24 @@ import { adminHubRoutes } from '@/lib/admin/hub-routes';
 import { routes } from '@/lib/routes';
 
 const apiRoute = readFileSync(
-  join(process.cwd(), 'app/api/admin/oppfanget/route.ts'),
+  join(process.cwd(), 'apps/admin/app/api/admin/oppfanget/route.ts'),
   'utf-8',
 );
 const researchPage = readFileSync(
-  join(process.cwd(), 'app/dashboard/admin/data/research/page.tsx'),
+  join(process.cwd(), 'apps/admin/app/dashboard/admin/data/research/page.tsx'),
   'utf-8',
 );
 const legacyResearchRedirect = readFileSync(
-  join(process.cwd(), 'app/dashboard/admin/research/page.tsx'),
+  join(process.cwd(), 'apps/admin/app/dashboard/admin/research/page.tsx'),
   'utf-8',
 );
 const legacyOppfangetRedirect = readFileSync(
-  join(process.cwd(), 'app/dashboard/admin/oppfanget/page.tsx'),
+  join(process.cwd(), 'apps/admin/app/dashboard/admin/oppfanget/page.tsx'),
   'utf-8',
 );
 const nextConfig = readFileSync(join(process.cwd(), 'next.config.ts'), 'utf-8');
 const adminLayout = readFileSync(
-  join(process.cwd(), 'app/dashboard/admin/layout.tsx'),
+  join(process.cwd(), 'apps/admin/app/dashboard/admin/layout.tsx'),
   'utf-8',
 );
 
@@ -32,8 +32,8 @@ assert.match(legacyResearchRedirect, /legacyAdminPageRedirect\('\/dashboard\/adm
 assert.match(legacyOppfangetRedirect, /await requireAdminPage\(routes\.adminResearch\)/);
 assert.match(legacyOppfangetRedirect, /permanentRedirect\(/);
 assert.match(legacyOppfangetRedirect, /routes\.adminResearch/);
-assert.match(nextConfig, /\/dashboard\/admin\/oppfanget/);
-assert.match(nextConfig, /\/dashboard\/admin\/data\/research/);
+assert.match(nextConfig, /ADMIN_URL/);
+assert.match(nextConfig, /\/dashboard\/admin\/:path\*/);
 assert.match(nextConfig, /permanent:\s*true/);
 
 const legacyPath = buildOppfangetAdminPath({ q: 'test', status: 'oppfanget' }, 'mock');

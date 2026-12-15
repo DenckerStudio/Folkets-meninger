@@ -137,7 +137,7 @@ async function testGate() {
     assert.deepEqual(calls, { lists: 0, loads: 0, plans: 0, statuses: [], lookups: 0, reopens: [] });
   }
 
-  const route = readFileSync(join(process.cwd(), 'app/api/admin/blog/suggestions/route.ts'), 'utf8');
+  const route = readFileSync(join(process.cwd(), 'apps/admin/app/api/admin/blog/suggestions/route.ts'), 'utf8');
   assert.match(route, /handleAboutSuggestionsList\(\)/);
   assert.match(route, /handleAboutSuggestionsPost\(request\)/);
   assert.equal(aboutSuggestionsApiDeps.requireAdmin, requireAdmin);

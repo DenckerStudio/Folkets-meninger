@@ -93,8 +93,15 @@ export const routes = {
   chat: `${DASHBOARD_PREFIX}/chat`,
 } as const;
 
-/** Ekstern admin-hub (lenkes fra profilmenyen; fm-web beholder `/dashboard/admin`). */
+/** Ekstern admin-hub (fm-web redirecter `/dashboard/admin` hit). */
 export const ADMIN_URL = 'https://fm-admin.heyklever.app';
+
+/** 308-mål for fm-web `/dashboard/admin` (bevarer path og query). */
+export function fmWebAdminExternalUrl(pathname: string, search = ''): string {
+  const origin = ADMIN_URL.replace(/\/+$/, '');
+  const path = pathname.startsWith('/') ? pathname : `/${pathname}`;
+  return `${origin}${path}${search}`;
+}
 
 export function isExternalHref(href: string): boolean {
   return /^https?:\/\//i.test(href);

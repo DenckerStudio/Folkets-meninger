@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Shield } from 'lucide-react';
-import { routes } from '@/lib/routes';
+import { ADMIN_URL } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
 type ProfileOverviewProps = {
@@ -22,7 +22,9 @@ export function ProfileOverview({ showAdminLink = false }: ProfileOverviewProps)
 
       {showAdminLink ? (
         <Link
-          href={routes.admin}
+          href={ADMIN_URL}
+          target="_blank"
+          rel="noopener noreferrer"
           className={cn(
             'inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-muted/30 px-4 py-3 text-sm font-medium text-foreground transition-colors',
             'hover:border-brand/40 hover:bg-muted/50',
