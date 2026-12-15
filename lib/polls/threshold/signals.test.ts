@@ -11,12 +11,19 @@ const nowMs = Date.parse('2026-12-15T12:00:00.000Z');
 const keys = buildDistinctSourceKeys({
   redditInWindow: [{ id: 'r1' } as never],
   actionInWindow: [{ id: 's1', url_canonical: 'https://example.com/a', signal_only: false } as never],
+  externalInWindow: [
+    {
+      kind: 'rss_headline',
+      external_id: 'rss-1',
+    } as never,
+  ],
   opinionsInWindow: [{ id: 'o1' } as never],
   userWeight: 3,
   redditWeight: 1,
   actionWeight: 1,
+  externalWeight: 1,
 });
-assert.equal(keys.length, 3);
+assert.equal(keys.length, 4);
 
 const growth = computeGrowthActivities(
   [
@@ -71,6 +78,7 @@ const signals = assembleTopicSignals({
     },
   ],
   actionRows: [],
+  externalRows: [],
   opinionsInWindow: [],
   hasBlockingPoll: false,
   recentlyClosedPoll: false,

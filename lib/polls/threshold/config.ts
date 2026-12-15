@@ -26,6 +26,8 @@ export type PollThresholdConfig = {
   userSignalWeight: number;
   redditSignalWeight: number;
   actionSourceWeight: number;
+  /** Eksterne signaler (RSS, høring, kalender) i breddevinduet. */
+  externalSignalWeight: number;
 };
 
 export const DEFAULT_POLL_THRESHOLD_CONFIG: PollThresholdConfig = {
@@ -44,6 +46,7 @@ export const DEFAULT_POLL_THRESHOLD_CONFIG: PollThresholdConfig = {
   userSignalWeight: 3,
   redditSignalWeight: 1,
   actionSourceWeight: 1,
+  externalSignalWeight: 1,
 };
 
 export function resolvePollThresholdConfig(

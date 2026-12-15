@@ -2,6 +2,7 @@ import {
   aggregateResearchTopicSeriousnessScore,
   researchSeriousnessFromSignalFields,
 } from '@/lib/research/seriousness-score';
+import type { TopicExternalSignalRow } from '@/lib/polls/threshold/external-signals/types';
 import type { PollThresholdTopicSignals } from '@/lib/polls/threshold/types';
 import type { PollThresholdConfig } from '@/lib/polls/threshold/config';
 
@@ -46,10 +47,12 @@ function activityUnits(score: number, comments: number): number {
 export function buildDistinctSourceKeys(input: {
   redditInWindow: RedditSignalRow[];
   actionInWindow: ActionSourceRow[];
+  externalInWindow: TopicExternalSignalRow[];
   opinionsInWindow: UserOpinionRow[];
   userWeight: number;
   redditWeight: number;
   actionWeight: number;
+  externalWeight: number;
 }): string[] {
   const keys = new Set<string>();
   for (const op of input.opinionsInWindow) {
@@ -66,6 +69,11 @@ export function buildDistinctSourceKeys(input: {
     if (src.signal_only) continue;
     for (let i = 0; i < input.actionWeight; i += 1) {
       keys.add(`action:source:${src.url_canonical || src.id}`);
+    }
+  }
+  for (const ext of input.externalInWindow) {
+    for (let i = 0; i < input.externalWeight; i += 1) {
+      keys.add(`external:${ext.kind}:${ext.external_id}`);
     }
   }
   return [...keys];
@@ -127,6 +135,7 @@ export function computeGrowthActivities(
 export function assembleTopicSignals(input: {
   redditRows: RedditSignalRow[];
   actionRows: ActionSourceRow[];
+  externalRows: TopicExternalSignalRow[];
   opinionsInWindow: UserOpinionRow[];
   hasBlockingPoll: boolean;
   recentlyClosedPoll: boolean;
@@ -142,6 +151,9 @@ export function assembleTopicSignals(input: {
   );
   const actionInWindow = input.actionRows.filter((s) =>
     inWindow(s.fetched_at, breadthStart, input.nowMs),
+  );
+  const externalInWindow = input.externalRows.filter((row) =>
+    inWindow(row.published_at, breadthStart, input.nowMs),
   );
 
   const seriousnessScores = input.redditRows.map((row) =>
@@ -163,10 +175,12 @@ export function assembleTopicSignals(input: {
     distinctSourceKeys: buildDistinctSourceKeys({
       redditInWindow,
       actionInWindow,
+      externalInWindow,
       opinionsInWindow: input.opinionsInWindow,
       userWeight: input.config.userSignalWeight,
       redditWeight: input.config.redditSignalWeight,
       actionWeight: input.config.actionSourceWeight,
+      externalWeight: input.config.externalSignalWeight,
     }),
     averageRelevance: averageRelevanceFromSignals(redditInWindow),
     signalCount: input.redditRows.length,
