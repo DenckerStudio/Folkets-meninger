@@ -1,1 +1,6 @@
 @import "../../../app/globals.css";
+
+/* Admin-appen bygges fra apps/admin — utvid Tailwind-skanning til delte komponenter (bl.a. sidebar). */
+@source "../components/**/*.{ts,tsx}";
+@source "../../../components/**/*.{ts,tsx}";
+@source "../../../hooks/**/*.{ts,tsx}";

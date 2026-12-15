@@ -38,6 +38,7 @@ Se `.env.example` — **samme variabelnavn som fm-web** der det er delt logikk (
 | **Dockerfile** | `apps/admin/Dockerfile` |
 | **Port** | `3002` |
 | **Healthcheck** | `GET /api/health` på port 3002 → HTTP 200, body `{"ok":true}`. Coolify kjører egen sjekk med `curl` i containeren (curl er installert i runner-imaget). Dockerfile `HEALTHCHECK` bruker Node `fetch`. |
+| **Tailwind** | `app/globals.css` har `@source` mot delte `components/` — nødvendig for sidebar-CSS i prod-bygget. |
 
 ```bash
 docker build -f apps/admin/Dockerfile -t fm-admin .
