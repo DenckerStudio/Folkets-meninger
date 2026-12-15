@@ -6,6 +6,7 @@ import type { User } from '@supabase/supabase-js';
 import {
   NAV_PREVIEW_FIXTURE_USER,
   readNavPreviewMode,
+  type NavPreviewMode,
 } from '@/lib/site/nav-preview-fixture';
 
 function readClientNavPreviewMode(): NavPreviewMode | null {
