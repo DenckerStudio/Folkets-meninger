@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { LogIn } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { isDashboardPath, isPublicProfilePath, routes } from '@/lib/routes';
 import { loginWithNext } from '@/lib/safe-redirect';
 import { headerPrimaryNavLinks, loggedInHeaderNavLink } from '@/lib/site-nav-links';
@@ -16,6 +16,12 @@ import { ProfileMenuDropdown } from '@/components/profile/profile-menu-dropdown'
 import { NotificationsBell } from '@/components/notifications/notifications-bell';
 import { SiteHeaderPrimaryNav } from '@/components/site/site-header-primary-nav';
 import { AppPublicMobileNav } from '@/components/site/app-public-mobile-nav';
+import { SiteMobileChromeProvider } from '@/components/site/site-mobile-chrome-context';
+import { useIsMobile } from '@/hooks/use-mobile';
+import {
+  NAV_PREVIEW_FIXTURE_USER,
+  readNavPreviewMode,
+} from '@/lib/site/nav-preview-fixture';
 
 export function Header() {
   const scrolled = useScroll(10);
@@ -47,7 +53,10 @@ export function Header() {
     router.refresh();
   };
 
+  const hideProfileOnMobile = inDashboard || showPublicMobileNav;
+
   return (
+    <SiteMobileChromeProvider>
     <header
       data-site-chrome
       data-site-chrome-variant="app"
@@ -80,7 +89,7 @@ export function Header() {
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           <NotificationsBell enabled={isLoggedIn} loginHref={loginHref} />
           {isLoggedIn ? (
-            <div className={cn(inDashboard ? 'hidden md:block' : 'block')}>
+            <div className={cn(hideProfileOnMobile ? 'hidden md:block' : 'block')}>
               <Suspense fallback={<ProfileMenuDropdownFallback />}>
                 <ProfileMenuDropdown
                   onSignOut={handleSignOut}
@@ -112,7 +121,11 @@ export function Header() {
               )}
             </>
           )}
-          {showPublicMobileNav ? <AppPublicMobileNav links={primaryLinks} /> : null}
+          {showPublicMobileNav ? (
+            <Suspense fallback={null}>
+              <AppPublicMobileNav />
+            </Suspense>
+          ) : null}
           {inDashboard ? (
             <DashboardNavMenuButton
               className={cn(
@@ -124,6 +137,39 @@ export function Header() {
         </div>
       </nav>
     </header>
+      {showPublicMobileNav && (isLoggedIn || process.env.NODE_ENV === 'development') ? (
+        <Suspense fallback={null}>
+          <PublicMobileProfileChrome onSignOut={handleSignOut} user={user} />
+        </Suspense>
+      ) : null}
+    </SiteMobileChromeProvider>
+  );
+}
+
+function PublicMobileProfileChrome({
+  user,
+  onSignOut,
+}: {
+  user: ReturnType<typeof useAuth>['user'];
+  onSignOut: () => void | Promise<void>;
+}) {
+  const isMobile = useIsMobile();
+  const navPreview = readNavPreviewMode(useSearchParams().get('navPreview'));
+  const previewUser =
+    navPreview === 'logged-in' || navPreview === 'profile-open'
+      ? NAV_PREVIEW_FIXTURE_USER
+      : user;
+  if (!isMobile && navPreview !== 'profile-open') return null;
+  if (!previewUser) return null;
+
+  return (
+    <ProfileMenuDropdown
+      onSignOut={onSignOut}
+      user={previewUser}
+      trigger="account"
+      chromeManaged
+      headlessChrome
+    />
   );
 }
 

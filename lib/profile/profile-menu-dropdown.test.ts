@@ -7,14 +7,22 @@ import { describe, it } from 'node:test';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 describe('profile-menu-dropdown Base UI structure', () => {
+  it('coordinates chrome-managed profile menus with the mobile overlay context', () => {
+    const src = readFileSync(
+      path.join(root, 'components/profile/profile-menu-dropdown.tsx'),
+      'utf8',
+    );
+    assert.match(src, /useSiteMobileChromeOptional/);
+    assert.match(src, /chromeManaged/);
+    assert.match(src, /notifyProfileMenuOpenChange/);
+  });
+
   it('keeps DropdownMenuLabel inside DropdownMenuGroup (MenuGroupContext)', () => {
     const src = readFileSync(
       path.join(root, 'components/profile/profile-menu-dropdown.tsx'),
       'utf8',
     );
-    const desktopMenu = src.match(
-      /<DropdownMenuContent align="end"[\s\S]*?<\/DropdownMenuContent>/,
-    )?.[0];
+    const desktopMenu = src.match(/<DropdownMenuContent[\s\S]*?<\/DropdownMenuContent>/)?.[0];
     assert.ok(desktopMenu, 'expected desktop DropdownMenuContent block');
 
     const groupIndex = desktopMenu.indexOf('<DropdownMenuGroup');
