@@ -310,13 +310,13 @@ export function ProfileMenuDropdown({
           {triggerNode ?? <UserCircle className="size-5" aria-hidden />}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" sideOffset={8} className="z-[90] w-[min(calc(100vw-2rem),280px)]">
-          {headerBlock ? (
-            <>
-              <DropdownMenuLabel className="font-normal">{headerBlock}</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-            </>
-          ) : null}
           <DropdownMenuGroup role="menu">
+            {headerBlock ? (
+              <>
+                <DropdownMenuLabel className="font-normal">{headerBlock}</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+              </>
+            ) : null}
             <ProfileMenuItems items={items} activeItemId={activeItemId} onSelect={handleSelect} />
           </DropdownMenuGroup>
         </DropdownMenuContent>
