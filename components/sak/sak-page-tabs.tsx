@@ -1,8 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { applyMeasuredSakPageTabsHeight, clearSakPageTabsStickyHeight } from '@/lib/layout/site-chrome-css';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { AnimatedTabs } from '@/components/ui/animated-tabs';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
@@ -16,6 +24,8 @@ import {
 } from '@/lib/sak/sak-page-tabs';
 import { SAK_TAB_NAVIGATE_EVENT, type SakTabNavigateDetail } from '@/lib/sak/sak-tab-navigate';
 
+const SAK_TAB_URL_EVENT = 'sak-tab-url-sync';
+
 function isSakPageTabId(value: string): value is SakPageTabId {
   return (SAK_PAGE_TAB_IDS as readonly string[]).includes(value);
 }
@@ -24,6 +34,30 @@ function readTabFromQuery(searchParams: URLSearchParams): SakPageTabId | null {
   const raw = searchParams.get('fane')?.trim().toLowerCase();
   if (raw && isSakPageTabId(raw)) return raw;
   return null;
+}
+
+function readTabFromWindow(): SakPageTabId {
+  if (typeof window === 'undefined') return 'oversikt';
+  const params = new URLSearchParams(window.location.search);
+  const fromQuery = readTabFromQuery(params);
+  if (fromQuery) return fromQuery;
+  const legacy = sakPageTabFromLocationHash(window.location.hash);
+  return legacy ?? 'oversikt';
+}
+
+function subscribeToTabUrl(onStoreChange: () => void): () => void {
+  window.addEventListener('popstate', onStoreChange);
+  window.addEventListener('hashchange', onStoreChange);
+  window.addEventListener(SAK_TAB_URL_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener('popstate', onStoreChange);
+    window.removeEventListener('hashchange', onStoreChange);
+    window.removeEventListener(SAK_TAB_URL_EVENT, onStoreChange);
+  };
+}
+
+function notifyTabUrlChange(): void {
+  window.dispatchEvent(new Event(SAK_TAB_URL_EVENT));
 }
 
 function replaceTabInUrl(pathname: string, searchParams: URLSearchParams, tabId: SakPageTabId): string {
@@ -63,10 +97,53 @@ export function SakPageTabs({
   konsekvens: ReactNode;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
   const searchParams = useSearchParams();
   const reducedMotion = usePrefersReducedMotion();
   const stickyTabsRef = useRef<HTMLElement | null>(null);
+  const searchParamsSnapshot = searchParams.toString();
+
+  const rawActive = useSyncExternalStore(
+    subscribeToTabUrl,
+    readTabFromWindow,
+    () => initialTab,
+  );
+
+  const replaceTabInBrowser = useCallback(
+    (tabId: SakPageTabId) => {
+      if (hiddenTabIds.has(tabId)) return;
+      const params = new URLSearchParams(searchParamsSnapshot);
+      const href = replaceTabInUrl(pathname, params, tabId);
+      window.history.replaceState(window.history.state, '', href);
+      notifyTabUrlChange();
+    },
+    [hiddenTabIds, pathname, searchParamsSnapshot],
+  );
+
+  useEffect(() => {
+    if (readTabFromQuery(searchParams)) return;
+    const legacy = sakPageTabFromLocationHash(window.location.hash);
+    if (legacy && !hiddenTabIds.has(legacy)) {
+      replaceTabInBrowser(legacy);
+    }
+  }, [hiddenTabIds, replaceTabInBrowser, searchParams]);
+
+  useEffect(() => {
+    const onSakTabNavigate = (event: Event) => {
+      const tabId = (event as CustomEvent<SakTabNavigateDetail>).detail?.tabId;
+      if (!tabId || !isSakPageTabId(tabId) || hiddenTabIds.has(tabId)) return;
+      replaceTabInBrowser(tabId);
+    };
+    window.addEventListener(SAK_TAB_NAVIGATE_EVENT, onSakTabNavigate);
+    return () => window.removeEventListener(SAK_TAB_NAVIGATE_EVENT, onSakTabNavigate);
+  }, [hiddenTabIds, replaceTabInBrowser]);
+
+  useEffect(() => {
+    if (!hiddenTabIds.has(rawActive)) return;
+    const params = new URLSearchParams(searchParamsSnapshot);
+    const href = replaceTabInUrl(pathname, params, 'oversikt');
+    window.history.replaceState(window.history.state, '', href);
+    notifyTabUrlChange();
+  }, [hiddenTabIds, pathname, rawActive, searchParamsSnapshot]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -91,45 +168,7 @@ export function SakPageTabs({
   }, []);
 
   const tabOrder = useMemo(() => visibleSakPageTabIds(hiddenTabIds), [hiddenTabIds]);
-
-  const rawActive = readTabFromQuery(searchParams) ?? initialTab;
   const active = hiddenTabIds.has(rawActive) ? 'oversikt' : rawActive;
-
-  useEffect(() => {
-    if (hiddenTabIds.has(rawActive)) {
-      router.replace(replaceTabInUrl(pathname, searchParams, 'oversikt'), { scroll: false });
-    }
-  }, [rawActive, hiddenTabIds, pathname, router, searchParams]);
-
-  useEffect(() => {
-    if (readTabFromQuery(searchParams)) return;
-    const legacy = sakPageTabFromLocationHash(window.location.hash);
-    if (legacy && !hiddenTabIds.has(legacy)) {
-      router.replace(replaceTabInUrl(pathname, searchParams, legacy), { scroll: false });
-    }
-  }, [searchParams, pathname, router, hiddenTabIds]);
-
-  useEffect(() => {
-    const onSakTabNavigate = (event: Event) => {
-      const tabId = (event as CustomEvent<SakTabNavigateDetail>).detail?.tabId;
-      if (!tabId || !isSakPageTabId(tabId) || hiddenTabIds.has(tabId)) return;
-      router.replace(replaceTabInUrl(pathname, searchParams, tabId), { scroll: false });
-    };
-    window.addEventListener(SAK_TAB_NAVIGATE_EVENT, onSakTabNavigate);
-    return () => window.removeEventListener(SAK_TAB_NAVIGATE_EVENT, onSakTabNavigate);
-  }, [hiddenTabIds, pathname, router, searchParams]);
-
-  useEffect(() => {
-    const onHashChange = () => {
-      if (readTabFromQuery(searchParams)) return;
-      const legacy = sakPageTabFromLocationHash(window.location.hash);
-      if (legacy && !hiddenTabIds.has(legacy)) {
-        router.replace(replaceTabInUrl(pathname, searchParams, legacy), { scroll: false });
-      }
-    };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, [pathname, router, searchParams, hiddenTabIds]);
 
   const tabs = useMemo(
     () =>
@@ -146,10 +185,9 @@ export function SakPageTabs({
   const selectTab = useCallback(
     (id: string) => {
       if (!isSakPageTabId(id) || hiddenTabIds.has(id)) return;
-      const href = replaceTabInUrl(pathname, searchParams, id);
-      router.replace(href, { scroll: false });
+      replaceTabInBrowser(id);
     },
-    [pathname, router, searchParams, hiddenTabIds],
+    [hiddenTabIds, replaceTabInBrowser],
   );
 
   const onTabKeyDown = useCallback(
@@ -209,7 +247,7 @@ export function SakPageTabs({
               id={`sak-fane-${id}`}
               role="tabpanel"
               aria-labelledby={`sak-tab-${id}`}
-              tabIndex={0}
+              tabIndex={-1}
               className="space-y-6 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               initial={reducedMotion ? false : { opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}

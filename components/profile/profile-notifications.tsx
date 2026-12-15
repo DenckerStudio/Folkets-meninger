@@ -31,8 +31,8 @@ export function ProfileNotifications({
     >
       <p className="text-sm text-muted-foreground">
         Hjertesaker og emner du følger finner du under{' '}
-        <Link href={minSideSectionHref('stemmer-og-meninger')} className="text-brand hover:underline">
-          Mine stemmer og meninger
+        <Link href={minSideSectionHref('mine-holdninger')} className="text-brand hover:underline">
+          Mine holdninger
         </Link>
         .
       </p>

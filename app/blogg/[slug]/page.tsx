@@ -189,7 +189,7 @@ export default async function BlogPostPage({ params }: PageProps) {
               <div className="rounded-2xl border border-[#00205b]/10 bg-[#00205b] p-5 text-white shadow-sm">
                 <h2 className="text-lg font-semibold">Si din mening</h2>
                 <p className="mt-2 text-sm text-white/80">
-                  Stem anonymt på saken i appen. Tall vises bare når minst fem stemmer er avgitt.
+                  Stem anonymt på saken i appen. Offentlige tall er samlet statistikk uten navn.
                 </p>
                 <Link
                   href={routes.sak(primarySak)}

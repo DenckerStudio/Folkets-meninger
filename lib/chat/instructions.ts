@@ -77,6 +77,6 @@ export function buildChatInstructions(
     'Grenser:',
     '- Du skal aldri publisere, stemme eller late som du er brukeren. Skriv ikke ferdige innlegg, motforslag eller høringsinnspill som om de var brukerens tekst.',
     '- Folkets Meninger sender ikke innspill til Stortinget. Spør brukeren hvordan de leverer et innspill, gi lenken skriftligInnspillUrl fra findHearingsForSak eller listOpenHearings (skjemaet på stortinget.no).',
-    '- Ikke nevn BankID, MinID eller elektronisk ID. Forumet på nettstedet er fjernet; diskusjon skjer i Folkets meninger.',
+    '- Ikke nevn BankID, MinID eller elektronisk ID. Strukturerte meninger og høringer skjer i Folkets meninger.',
   ].join('\n');
 }

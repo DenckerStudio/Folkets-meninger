@@ -1,8 +1,11 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Shield } from 'lucide-react';
+import { ProfileImpactPanel } from '@/components/profile/profile-impact-panel';
 import { ADMIN_URL } from '@/lib/routes';
+import type { UserProfileImpact } from '@/lib/profile/user-impact-model';
 import { cn } from '@/lib/utils';
 
 type ProfileOverviewProps = {
@@ -10,15 +13,31 @@ type ProfileOverviewProps = {
 };
 
 export function ProfileOverview({ showAdminLink = false }: ProfileOverviewProps) {
+  const [impact, setImpact] = useState<UserProfileImpact | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/user/impact', { cache: 'no-store' })
+      .then((res) => {
+        if (!res.ok) {
+          setError(true);
+          return null;
+        }
+        return res.json();
+      })
+      .then((json) => {
+        if (json && typeof json === 'object') {
+          setImpact(json as UserProfileImpact);
+        }
+      })
+      .catch(() => setError(true))
+      .finally(() => setLoading(false));
+  }, []);
+
   return (
-    <div className="space-y-4 rounded-2xl border border-border bg-card p-6 shadow-sm">
-      <div>
-        <h2 className="text-lg font-semibold text-foreground">Oversikt</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Bruk profilmenyen for å åpne stemmehistorikk, innstillinger, preferanser og mer. På mobil
-          finner du den nederst til høyre.
-        </p>
-      </div>
+    <div className="space-y-4">
+      <ProfileImpactPanel impact={impact} loading={loading} error={error} />
 
       {showAdminLink ? (
         <Link

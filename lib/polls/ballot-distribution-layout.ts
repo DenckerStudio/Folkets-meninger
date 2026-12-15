@@ -1,3 +1,4 @@
+import { MIN_PUBLIC_AGGREGATE_N } from '@/lib/public-aggregate/constants';
 import { formatPollBallotPercentDisplay } from '@/lib/polls/format';
 import { pollChoiceLabel } from '@/lib/polls/labels';
 import { POLL_BALLOT_CHOICES } from '@/lib/polls/labels';
@@ -35,7 +36,11 @@ export function formatPollBallotDistributionSummary(
       return 'Nei, Blank og Ja — ingen stemmer ennå.';
     }
     const stemmer = totals.total === 1 ? '1 stemme' : `${totals.total} stemmer`;
-    return `Nei, Blank og Ja — ${stemmer} (prosent vises når minst 5 har stemt).`;
+    const belowThreshold =
+      totals.total > 0 && totals.total < MIN_PUBLIC_AGGREGATE_N
+        ? ` (prosent vises når minst ${MIN_PUBLIC_AGGREGATE_N} har stemt).`
+        : '';
+    return `Nei, Blank og Ja — ${stemmer}${belowThreshold}`;
   }
 
   const parts = POLL_BALLOT_CHOICES.map((choice) => {

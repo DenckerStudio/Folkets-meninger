@@ -21,7 +21,12 @@ const SCAN_LIB_PATHS = [
   'lib/cms/payload-get-post.ts',
   'lib/stripe/subscription.ts',
   'lib/chat/rag.ts',
-  'lib/reddit-signals',
+  'lib/chat/instructions.ts',
+  'lib/public-aggregate/folk-below-threshold.ts',
+  'lib/government-stats/snapshot.ts',
+  'lib/research/debate-summaries/build-drafts.ts',
+  'lib/polls/system-reels-retired.ts',
+  'lib/copy',
 ] as const;
 
 const SKIP_DIR_NAMES = new Set(['node_modules', '.next', 'dist', '.git']);
@@ -58,6 +63,61 @@ const BANNED_PHRASES = [
   'mangler N8N_',
   '.env.example',
 ] as const;
+
+type ExtendedGuardRule = {
+  label: string;
+  pattern: RegExp;
+  skipPath: (relativePath: string) => boolean;
+};
+
+/** Mønstre som ikke skal lekke til brukerrettet fm-web-copy (med unntak for legal/åpne PR-er). */
+const EXTENDED_GUARD_RULES: ExtendedGuardRule[] = [
+  {
+    label: 'gemma4',
+    pattern: /\bgemma4\b/i,
+    skipPath: (p) =>
+      p === 'components/blog/blog-author-box.tsx' ||
+      p === 'lib/blog/service.ts' ||
+      p === 'lib/cms/map-post.ts',
+  },
+  {
+    label: 'Reels',
+    pattern: /\bReels\b/,
+    skipPath: (p) =>
+      p.startsWith('apps/admin/') ||
+      p.startsWith('components/admin/') ||
+      /utforsk-reels|reels-|reel-|system-reels-retired|dashboard\/saker\/reels/.test(p) ||
+      p === 'app/globals.css',
+  },
+  {
+    label: 'Reddit',
+    pattern: /reddit/i,
+    skipPath: (p) =>
+      p.startsWith('apps/admin/') ||
+      p.startsWith('components/admin/') ||
+      p.startsWith('lib/admin/') ||
+      p.includes('lib/reddit-signals') ||
+      p.includes('lib/polls/threshold') ||
+      p.includes('lib/research/debate-summaries/ops-schema') ||
+      p === 'lib/blog/about-suggestions-sources.ts',
+  },
+  {
+    label: 'kontakt@folkets-meninger.no',
+    pattern: /kontakt@folkets-meninger\.no/i,
+    skipPath: (p) =>
+      p.startsWith('app/personvern/') ||
+      p.startsWith('app/vilkar/') ||
+      p.startsWith('app/om-oss/') ||
+      p.startsWith('app/innspill/') ||
+      p === 'lib/legal/controller.ts' ||
+      p === 'lib/legal/public-contact.tsx',
+  },
+  {
+    label: 'systempoll-utkast',
+    pattern: /systempoll[- ]utkast/i,
+    skipPath: (p) => p.startsWith('app/personvern/'),
+  },
+];
 
 const CHANGELOG_DATA_GLOBS = [
   'lib/appens-fremtid/changelog-published.ts',
@@ -121,13 +181,21 @@ for (const libPath of SCAN_LIB_PATHS) {
 assert.ok(files.length > 50, 'public-facing-copy: expected many scanned files');
 
 const failures: string[] = [];
-for (const relativePath of [...new Set(files)].sort()) {
+const uniqueFiles = [...new Set(files)].sort();
+
+for (const relativePath of uniqueFiles) {
   const raw = fs.readFileSync(path.join(ROOT, relativePath), 'utf8');
   const scanned = scanContent(raw);
   for (const phrase of BANNED_PHRASES) {
     const re = new RegExp(phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
     if (re.test(scanned)) {
       failures.push(`${relativePath}: «${phrase}»`);
+    }
+  }
+  for (const rule of EXTENDED_GUARD_RULES) {
+    if (rule.skipPath(relativePath)) continue;
+    if (rule.pattern.test(scanned)) {
+      failures.push(`${relativePath}: «${rule.label}»`);
     }
   }
 }
@@ -138,4 +206,4 @@ assert.equal(
   `Forbidden public-facing phrases:\n${failures.join('\n')}`,
 );
 
-console.log(`landing/public-facing-copy.test.ts: ok (${files.length} files)`);
+console.log(`landing/public-facing-copy.test.ts: ok (${uniqueFiles.length} files)`);

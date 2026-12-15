@@ -1,5 +1,6 @@
-import { MinSideStemmerPage } from '@/components/min-side/min-side-section-pages';
+import { redirect } from 'next/navigation';
 
-export default function MinSideStemmerOgMeningerPage() {
-  return <MinSideStemmerPage />;
+/** Legacy-lenke, beholdt som redirect. */
+export default function MinSideStemmerOgMeningerRedirect() {
+  redirect('/dashboard/min-side/mine-holdninger');
 }

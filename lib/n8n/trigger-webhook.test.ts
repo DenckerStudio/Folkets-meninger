@@ -65,7 +65,7 @@ async function run(): Promise<void> {
     const exhausted = await postN8nWebhook(
       'https://n8n.example/webhook',
       {},
-      'system-poll-draft',
+      'hearing-innspill',
       200,
       2,
     );

@@ -49,7 +49,11 @@ import {
 import { isTopicAroundSearchEnabled } from '@/lib/search/topic-around-enabled';
 import { SakMeningerSection } from '@/components/sak/sak-meninger-section';
 import { SakStortingetPollAggregateSection } from '@/components/sak/sak-stortinget-poll-aggregate-section';
-import { parseSakPageTabParam } from '@/lib/sak/sak-page-tabs';
+import {
+  loadSakArgumentsBundle,
+  sakArgumentsHasContent,
+} from '@/lib/sak/arguments/load-sak-arguments';
+import { parseSakPageTabParam, type SakPageTabId } from '@/lib/sak/sak-page-tabs';
 import { SakOversiktShell } from '@/components/sak/sak-oversikt-shell';
 import type { SakOversiktTocEntry } from '@/components/sak/sak-oversikt-toc';
 import { SakImpactExcerpt } from '@/components/sak/sak-impact-excerpt';
@@ -88,13 +92,21 @@ export async function SakPageDeferred({
     total: sak.votes.total,
   });
   const isDedicatedResearchSak = isResearchTopicDedicatedIssueId(sak.id);
-  const [documents, voteringer, similarLoad] = await Promise.all([
+  const [documents, voteringer, similarLoad, sakArgumentsBundle] = await Promise.all([
     isDedicatedResearchSak ? Promise.resolve([]) : getSakDocumentsWithStatus(sak.id, detailedContent),
     isDedicatedResearchSak ? Promise.resolve([]) : fetchSakVoteringer(sak.id),
     isDedicatedResearchSak
       ? Promise.resolve({ status: 'ok' as const, items: [] })
       : fetchSimilarSakerWithStatus(sak.id),
+    isDedicatedResearchSak
+      ? Promise.resolve({ for: [], mot: [], emptyMessage: null })
+      : loadSakArgumentsBundle(sak.id),
   ]);
+
+  const hiddenSakTabIds = new Set<SakPageTabId>();
+  if (isDedicatedResearchSak || !sakArgumentsHasContent(sakArgumentsBundle)) {
+    hiddenSakTabIds.add('argumenter');
+  }
 
   const innstillingstekst = detailedContent?.innstillingstekst;
   const kortvedtak = detailedContent?.kortvedtak;
@@ -201,6 +213,7 @@ export async function SakPageDeferred({
       <SakPageTabs
         initialTab={initialTab}
         documentCount={documents.length}
+        hiddenTabIds={hiddenSakTabIds}
         oversikt={
           <SakOversiktShell toc={oversiktToc} relatedToc={relatedTocInput}>
             {detailedContent ? (
@@ -432,15 +445,7 @@ export async function SakPageDeferred({
         }
         argumenter={
           <SakTabSlot>
-            {!isDedicatedResearchSak ? (
-              <SakArgumentsSection sakId={sak.id} innstillingstekst={innstillingstekst} />
-            ) : (
-              <EmptyState
-                compact
-                title="Ingen argumenter for denne saken"
-                description="Argumenter hentes fra dokumentmerknader og folkets meninger når saken har Stortinget-kilder i appen."
-              />
-            )}
+            <SakArgumentsSection bundle={sakArgumentsBundle} />
           </SakTabSlot>
         }
         dokumenter={

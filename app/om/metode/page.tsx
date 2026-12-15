@@ -116,9 +116,9 @@ export default function OmMetodePage() {
         </p>
         <p className="mt-3 text-sm">
           <Link href={routes.omAi} className="font-medium text-brand underline-offset-2 hover:underline">
-            AI og modeller
+            Slik bruker vi AI
           </Link>{' '}
-          forklarer hvilke funksjoner som bruker modeller og hvor de kjører.
+          beskriver hvilke funksjoner som bruker automatisert tekstbehandling og hvor den kjører.
         </p>
       </section>
 
@@ -143,9 +143,8 @@ export default function OmMetodePage() {
           sakssiden i admin med tittel, nøytralt sammendrag og eventuell frist.
         </p>
         <p className="mt-3 text-sm leading-relaxed">
-          Nye avstemninger starter som kladd til de publiseres (åpnes) via admin. Systemgenererte
-          kladder fra tidligere Reels-flyt er avviklet i den offentlige appen; det som gjelder nå er
-          manuelt godkjente Stortinget-avstemninger.
+          Nye avstemninger starter som kladd til de publiseres (åpnes) via admin — som regel knyttet
+          til en Stortinget-sak med redaksjonelt spørsmål og nøytralt sammendrag.
         </p>
         <p className="mt-3 text-sm leading-relaxed">
           Avstemninger som er åpne eller nylig avsluttet kan du stemme i når du er innlogget. Valgene

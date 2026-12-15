@@ -18,7 +18,6 @@ assert.doesNotMatch(aiSummary, /n8n_get_issue_ai_summary_context/);
 
 const productionFlows = [
   'ai-summary-backfill.workflow.ts',
-  'system-poll-draft.workflow.ts',
   'app-cron.workflow.ts',
   'hearing-innspill-package.workflow.ts',
   'pipeline-health.workflow.ts',
@@ -45,29 +44,9 @@ assert.match(aiSummary, /FOLKETS_AI_SUMMARY_WEBHOOK_HEADER_CRED/);
 assert.match(aiSummary, /authentication: 'headerAuth'/);
 assert.match(readWorkflow('n8n-supabase.shared.ts'), /folkets-meninger\.no/);
 
-const systemPoll = readWorkflow('system-poll-draft.workflow.ts');
-assert.match(systemPoll, /n8n_match_issue_document_chunks_v2/);
-assert.match(systemPoll, /FOLKETS_BGE_EMBED_URL/);
-assert.match(readWorkflow('n8n-supabase.shared.ts'), /\/api\/embed/);
-assert.match(readWorkflow('n8n-supabase.shared.ts'), /bge-m3/);
-assert.doesNotMatch(systemPoll, /n8n_match_issue_document_chunks[^_v2]/);
-assert.doesNotMatch(systemPoll, /nomic-embed-text/);
-
 const cron = readWorkflow('app-cron.workflow.ts');
 assert.match(cron, /\/api\/cron\/n8n-retry/);
 assert.match(cron, /Every 2 hours n8n-retry/);
-
-const reels = readWorkflow('system-poll-draft.workflow.ts');
-assert.match(reels, /rpc\/create_system_poll_draft/);
-assert.doesNotMatch(reels, /rpc\/ensure_stortinget_poll/);
-assert.match(reels, /ALDRI ensure_stortinget_poll/);
-assert.match(reels, /ja\/nei\/blank/);
-
-const shared = readWorkflow('system-poll-draft.shared.ts');
-assert.match(shared, /create_system_poll_draft|SYSTEM_POLL_GENERATOR/);
-assert.doesNotMatch(shared, /ensure_stortinget_poll/);
-assert.match(shared, /fallback_chunks/);
-assert.doesNotMatch(shared, /select\(['"]embedding['"]\)/);
 
 const errorHandler = readWorkflow('ops-error-handler.workflow.ts');
 assert.match(errorHandler, /Error Trigger/);

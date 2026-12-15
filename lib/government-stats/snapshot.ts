@@ -176,7 +176,7 @@ export async function buildGovernmentStatsSnapshot(options?: {
   };
 }
 
-export const PUBLIC_STATS_DISCLAIMER = `Folkets Meninger er en uavhengig plattform. Tallene er historiske anonyme Nei/Blank/Ja-stemmer fra perioden før dagens avstemninger på sakssiden ble standardisert — ikke dagens holdninger (enig/uenig). Ingen persondata eller foruminnlegg. Saker med færre enn ${MIN_PUBLIC_AGGREGATE_N} historiske stemmer vises ikke av personvernhensyn.`;
+export const PUBLIC_STATS_DISCLAIMER = `Folkets Meninger er en uavhengig plattform. Tallene er anonyme aggregerte stemmer fra brukere i appen — ikke offisielle meningsmålinger og ikke det samme som holdningsmarkering (enig/uenig) på saker. Ingen persondata i tallene. Saker med færre enn ${MIN_PUBLIC_AGGREGATE_N} historiske stemmer vises ikke av personvernhensyn.`;
 
 export function snapshotToCsv(snapshot: GovernmentStatsSnapshot): string {
   const header = [

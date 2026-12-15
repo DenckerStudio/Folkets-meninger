@@ -2,7 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { MIN_SIDE_NAV_ITEMS, resolveMinSideSectionId } from '@/lib/min-side/sections';
+import { Settings } from 'lucide-react';
+import {
+  buildMinSideMainNavItems,
+  minSideInnstillingerHref,
+  resolveMinSideSectionId,
+} from '@/lib/min-side/sections';
 import { cn } from '@/lib/utils';
 
 type MinSideLayoutProps = {
@@ -12,21 +17,44 @@ type MinSideLayoutProps = {
 export function MinSideLayout({ children }: MinSideLayoutProps) {
   const pathname = usePathname() ?? '';
   const activeId = resolveMinSideSectionId(pathname);
+  const navItems = buildMinSideMainNavItems();
+  const settingsActive = activeId === 'innstillinger';
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-4">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Min side</h1>
-        <p className="text-sm text-muted-foreground">
-          Innstillinger, stemmer og konto på ett sted.
-        </p>
+    <div className="min-w-0">
+      <div className="border-b border-[#00205b]/10 bg-[#f7f8fb]/90 pb-8 pt-2 -mx-1 px-1 sm:mx-0 sm:rounded-2xl sm:border sm:border-[#00205b]/10 sm:px-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand">Min profil</p>
+            <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+              Min side
+            </h1>
+            <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
+              Holdninger, hjertesaker og påvirkning — innstillinger finner du bak tannhjulet.
+            </p>
+          </div>
+          <Link
+            href={minSideInnstillingerHref()}
+            className={cn(
+              'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center self-start rounded-xl border transition-colors',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2',
+              settingsActive
+                ? 'border-brand/40 bg-brand/10 text-brand'
+                : 'border-border bg-card text-muted-foreground hover:border-brand/30 hover:text-foreground',
+            )}
+            aria-label="Innstillinger"
+            aria-current={settingsActive ? 'page' : undefined}
+          >
+            <Settings className="h-5 w-5" aria-hidden />
+          </Link>
+        </div>
+
+        <MinSideMobileNav activeId={activeId} items={navItems} className="mt-6 lg:hidden" />
       </div>
 
-      <div className="min-w-0 lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-8">
-        <MinSideSideNav activeId={activeId} className="hidden lg:block" />
-        <MinSideMobileNav activeId={activeId} className="lg:hidden" />
-
-        <div className="min-w-0 pt-4 lg:pt-0">{children}</div>
+      <div className="min-w-0 pt-6 lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-8">
+        <MinSideSideNav activeId={activeId} items={navItems} className="hidden lg:block" />
+        <div className="min-w-0">{children}</div>
       </div>
     </div>
   );
@@ -34,15 +62,17 @@ export function MinSideLayout({ children }: MinSideLayoutProps) {
 
 function MinSideSideNav({
   activeId,
+  items,
   className,
 }: {
   activeId: string;
+  items: ReturnType<typeof buildMinSideMainNavItems>;
   className?: string;
 }) {
   return (
-    <nav className={cn('space-y-1', className)} aria-label="Min side">
+    <nav className={cn('space-y-1 lg:pt-2', className)} aria-label="Min profil">
       <ul className="space-y-1 rounded-2xl border border-border bg-card p-2 shadow-sm">
-        {MIN_SIDE_NAV_ITEMS.map((item) => {
+        {items.map((item) => {
           const active = item.id === activeId;
           const Icon = item.icon;
           return (
@@ -71,9 +101,11 @@ function MinSideSideNav({
 
 function MinSideMobileNav({
   activeId,
+  items,
   className,
 }: {
   activeId: string;
+  items: ReturnType<typeof buildMinSideMainNavItems>;
   className?: string;
 }) {
   return (
@@ -81,9 +113,9 @@ function MinSideMobileNav({
       <div
         className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         role="tablist"
-        aria-label="Min side"
+        aria-label="Min profil"
       >
-        {MIN_SIDE_NAV_ITEMS.map((item) => {
+        {items.map((item) => {
           const active = item.id === activeId;
           const Icon = item.icon;
           return (

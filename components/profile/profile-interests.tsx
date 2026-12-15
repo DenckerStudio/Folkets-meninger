@@ -2,17 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { ProfileNameSettings } from '@/components/profile-name-settings';
+import { ProfileInterestFeed } from '@/components/profile/profile-interest-feed';
 import { ProfileCard } from '@/components/profile/profile-card';
+import { INTEREST_AREAS } from '@/lib/onboarding';
 import type { StanceSignals } from '@/lib/stances/types';
-
-const INTEREST_OPTIONS = [
-  'Helse og omsorg',
-  'Energi og miljø',
-  'Utdanning og forskning',
-  'Transport',
-  'Næring',
-  'Justis',
-] as const;
 
 type ProfileInterestsProps = {
   interestCategories: string[];
@@ -72,6 +65,12 @@ export function ProfileInterests({
 
   return (
     <div className="space-y-6">
+      <ProfileInterestFeed
+        key={`${interestCategories.join('\u0001')}::${interestLabels.join('\u0001')}`}
+        interestCategories={interestCategories}
+        interestLabels={interestLabels}
+      />
+      <div id="velg-hjertesaker" className="scroll-mt-24 space-y-6">
       <ProfileNameSettings />
       {(stanceSignals.categories.length > 0 || stanceSignals.labels.length > 0) && (
         <ProfileCard
@@ -147,7 +146,7 @@ export function ProfileInterests({
         description="Saksområder du vil følge."
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {INTEREST_OPTIONS.map((cat) => (
+          {INTEREST_AREAS.map((cat) => (
             <label
               key={cat}
               className="flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-3 cursor-pointer hover:bg-muted/50 transition-colors"
@@ -246,6 +245,7 @@ export function ProfileInterests({
           {labelsSaving ? 'Lagrer…' : 'Lagre emner'}
         </button>
       </ProfileCard>
+      </div>
     </div>
   );
 }

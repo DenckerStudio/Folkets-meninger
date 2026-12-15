@@ -171,7 +171,7 @@ export function ProfileAppPreferences() {
 
       <PreferenceSection
         title="Omvisning"
-        description="Kort introduksjon til Saker, Reels, varsler og Stemme+-chatten."
+        description="Kort introduksjon til Saker, avstemninger, varsler og Stemme+-chatten."
       >
         <ProductTourRestart />
       </PreferenceSection>

@@ -1,11 +1,6 @@
-import { MinSidePersonvernPage } from '@/components/min-side/min-side-section-pages';
-import { getServerSupabase } from '@/lib/supabase-server';
+import { redirect } from 'next/navigation';
 
-export default async function MinSidePersonvernRoutePage() {
-  const supabase = await getServerSupabase();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  return <MinSidePersonvernPage userId={user?.id ?? ''} />;
+/** Legacy-lenke, beholdt som redirect. */
+export default function MinSidePersonvernRedirect() {
+  redirect('/dashboard/min-side/innstillinger?del=personvern');
 }

@@ -243,9 +243,9 @@ export function AlignmentScore({
         className="mb-2"
       />
       <p className="mb-4 text-xs text-muted-foreground">
-        «Folket i appen» er historiske anonyme For/Mot/Avstår-stemmer (per-sak stemming er avviklet).
-        Holdninger (enig/uenig) og Nei/Blank/Ja-avstemninger inngår ikke i denne fordelingen. Stortingets
-        tall er offisielle voteringer.
+        «Folket i appen» er historiske anonyme For/Mot/Avstår-stemmer i arkivet. Holdninger (enig/uenig)
+        og Nei/Blank/Ja-avstemninger inngår ikke i denne fordelingen. Stortingets tall er offisielle
+        voteringer.
       </p>
 
       <div className="flex flex-col gap-5 sm:flex-row sm:items-center">

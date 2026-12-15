@@ -28,13 +28,6 @@ export const PLATFORM_AI_PIPELINES: AiPipelineRow[] = [
       'EMBED_BACKFILL_URL / EMBED_QUERY_URL → fm-web v2-ingest-kø (save_embeddings_v2); background: scripts/backfill-embedding-v2.ts',
   },
   {
-    feature: 'Systempoll-utkast (Utforsk / Reels)',
-    model: 'Språkmodell for spørsmålsutkast',
-    modelId: 'gemma4:e2b-it-qat',
-    where: 'Kjører på våre egne servere i Norge',
-    trigger: 'N8N_SYSTEM_POLL_DRAFT_WEBHOOK_URL → system-poll-draft.workflow',
-  },
-  {
     feature: 'Konsekvens-kalkulator på saksside',
     model: 'Ingen språkmodell — regelbasert tolkning av dokumentutdrag og lagret sammendrag',
     where: 'Regelbasert behandling i appen',

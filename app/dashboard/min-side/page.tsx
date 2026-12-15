@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import { MinSideOverviewPanel } from '@/components/min-side/min-side-overview-panel';
 import { isAdmin } from '@/lib/admin/gate';
 import { listUserBadges } from '@/lib/knowledge/service';
-import { loadMinSideOverview } from '@/lib/min-side/overview';
+import { loadUserProfileImpact } from '@/lib/profile/load-user-impact';
 import { legacyMinSideRedirectFromSearchParams } from '@/lib/min-side/sections';
 import { getUserPointsProfile } from '@/lib/user-points-profile';
 import { getServerSupabase } from '@/lib/supabase-server';
@@ -10,6 +10,7 @@ import { readUserSubscription } from '@/lib/stemme-plus/service';
 import { isStemmePlusActive } from '@/lib/stemme-plus/tier';
 import type { UserPointsProgress } from '@/lib/user-points-levels';
 import type { EarnedBadge } from '@/lib/knowledge/types';
+import type { UserProfileImpact } from '@/lib/profile/user-impact-model';
 
 export default async function MinSideOverviewPage({
   searchParams,
@@ -33,16 +34,17 @@ export default async function MinSideOverviewPage({
 
   const viewerIsAdmin = await isAdmin(user.id, user.email);
 
-  let snapshot: Awaited<ReturnType<typeof loadMinSideOverview>> | null = null;
+  let impact: UserProfileImpact | null = null;
+  let impactError = false;
   let points = 0;
   let pointsProgress: UserPointsProgress | null = null;
   let badges: EarnedBadge[] = [];
   let isStemmePlus = false;
 
   try {
-    snapshot = await loadMinSideOverview(user.id);
+    impact = await loadUserProfileImpact(user.id);
   } catch {
-    snapshot = null;
+    impactError = true;
   }
 
   try {
@@ -62,7 +64,8 @@ export default async function MinSideOverviewPage({
   return (
     <MinSideOverviewPanel
       user={user}
-      snapshot={snapshot}
+      impact={impact}
+      impactError={impactError}
       points={points}
       pointsProgress={pointsProgress}
       badges={badges}

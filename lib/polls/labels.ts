@@ -7,16 +7,16 @@ export const POLL_BALLOT_CHOICES: PollChoice[] = POLL_BALLOT_BUTTON_ORDER;
 export { pollChoiceLabel };
 
 export const SYSTEM_REEL_DISCLAIMER =
-  'Systemgenerert fra stortingssaker og godkjent av admin. Ikke en offisiell Stortinget-avstemning.';
+  'Redaksjonelt spørsmål godkjent av admin. Ikke en offisiell Stortinget-avstemning.';
 
 export function pollTrackLabel(track: PollTrack): string {
   switch (track) {
     case 'stortinget':
       return 'Stortinget';
     case 'citizen':
-      return 'Avviklet';
+      return 'Brukerforslag';
     case 'system':
-      return 'Systemgenerert';
+      return 'Avstemning';
     default: {
       const _exhaustive: never = track;
       return _exhaustive;

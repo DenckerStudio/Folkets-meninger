@@ -1,59 +1,78 @@
 import type { LucideIcon } from 'lucide-react';
-import { FileText, Heart, HeartHandshake, PieChart, Shield, SlidersHorizontal } from 'lucide-react';
+import { FileText, Heart, LayoutDashboard, PieChart, Settings } from 'lucide-react';
+import { legacyProfileTabToSettingsSection } from '@/lib/min-side/sections';
+import { isValgomatProfileTabEnabled } from '@/lib/min-side/valgomat-profile-tab';
 
-export type ProfileTabId =
+export type ProfileMainTabId =
+  | 'paavirkning'
+  | 'mine-holdninger'
+  | 'hjertesaker'
+  | 'partiene';
+
+export type ProfileTabId = ProfileMainTabId | 'innstillinger';
+
+/** Legacy query values still accepted via `resolveProfileTab`. */
+export type LegacyProfileTabId =
   | 'historikk'
   | 'valgomat'
   | 'innstillinger'
   | 'preferanser'
   | 'stemme-plus'
-  | 'min-data';
+  | 'min-data'
+  | 'varsler'
+  | 'nokler'
+  | 'personvern'
+  | 'stemmer-og-meninger';
 
-export const PROFILE_TABS: {
-  id: ProfileTabId;
+export const PROFILE_MAIN_TABS: {
+  id: ProfileMainTabId;
   label: string;
   icon: LucideIcon;
   description: string;
 }[] = [
   {
-    id: 'historikk',
+    id: 'paavirkning',
+    label: 'Min påvirkning',
+    icon: LayoutDashboard,
+    description: 'Det du har bidratt med så langt',
+  },
+  {
+    id: 'mine-holdninger',
     label: 'Mine holdninger',
     icon: FileText,
-    description: 'Holdningshistorikk på saker',
+    description: 'Holdninger og avstemninger',
   },
   {
-    id: 'valgomat',
-    label: 'Valgomat 2.0',
-    icon: PieChart,
-    description: 'Partimatch basert på holdninger',
-  },
-  {
-    id: 'innstillinger',
-    label: 'Mine hjertesaker',
+    id: 'hjertesaker',
+    label: 'Hjertesaker',
     icon: Heart,
-    description: 'Navn og interesseområder',
+    description: 'Temaer du følger ekstra',
   },
   {
-    id: 'preferanser',
-    label: 'Preferanser',
-    icon: SlidersHorizontal,
-    description: 'Utseende, varsler og hjelp',
-  },
-  {
-    id: 'stemme-plus',
-    label: 'Stemme+',
-    icon: HeartHandshake,
-    description: 'Støtt oss og få fordeler',
-  },
-  {
-    id: 'min-data',
-    label: 'Personvern',
-    icon: Shield,
-    description: 'Data og personvern',
+    id: 'partiene',
+    label: 'Partiene nærmest deg',
+    icon: PieChart,
+    description: 'Partimatch fra holdningene dine',
   },
 ];
 
-export const PROFILE_TAB_IDS = PROFILE_TABS.map((t) => t.id);
+export function buildProfileMainTabs() {
+  return PROFILE_MAIN_TABS.filter(
+    (tab) => tab.id !== 'partiene' || isValgomatProfileTabEnabled(),
+  );
+}
+
+export const PROFILE_TABS = [
+  ...buildProfileMainTabs(),
+  {
+    id: 'innstillinger' as const,
+    label: 'Innstillinger',
+    icon: Settings,
+    description: 'Preferanser, varsler, Stemme+ og personvern',
+  },
+];
+
+export const PROFILE_TAB_IDS: ProfileTabId[] = PROFILE_TABS.map((t) => t.id);
 
 export function isProfileTabId(value: string | null): value is ProfileTabId {
   return value !== null && PROFILE_TAB_IDS.includes(value as ProfileTabId);
@@ -69,9 +88,29 @@ export function getProfileTabDescription(tabId: ProfileTabId): string {
   return tab?.description ?? '';
 }
 
-/** Legacy `?tab=varsler` links land on Preferanser. */
+const LEGACY_TO_PROFILE_TAB: Record<string, ProfileTabId> = {
+  historikk: 'mine-holdninger',
+  valgomat: 'partiene',
+  innstillinger: 'hjertesaker',
+  'stemmer-og-meninger': 'mine-holdninger',
+  preferanser: 'innstillinger',
+  varsler: 'innstillinger',
+  'stemme-plus': 'innstillinger',
+  nokler: 'innstillinger',
+  'min-data': 'innstillinger',
+  personvern: 'innstillinger',
+};
+
+/** Maps legacy `?tab=` to current profile tab ids (settings tabs → innstillinger). */
 export function resolveProfileTab(tabParam: string | null): ProfileTabId | null {
-  if (tabParam === 'varsler') return 'preferanser';
+  if (!tabParam) return null;
   if (isProfileTabId(tabParam)) return tabParam;
-  return null;
+  return LEGACY_TO_PROFILE_TAB[tabParam] ?? null;
+}
+
+export function resolveLegacyProfileSettingsSection(
+  tabParam: string | null,
+): ReturnType<typeof legacyProfileTabToSettingsSection> {
+  if (!tabParam) return null;
+  return legacyProfileTabToSettingsSection(tabParam);
 }

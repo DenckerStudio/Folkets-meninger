@@ -3,51 +3,53 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
+  buildMinSideMainNavItems,
   isMinSidePath,
   legacyMinSideRedirectFromSearchParams,
   legacyTabRedirectPath,
   minSideSectionHref,
   resolveMinSideSectionId,
-  MIN_SIDE_NAV_ITEMS,
 } from '@/lib/min-side/sections';
+import { minSideSettingsHref } from '@/lib/min-side/settings';
 import { routes } from '@/lib/routes';
 
-test('min-side nav has six sections in declared order', () => {
-  assert.equal(MIN_SIDE_NAV_ITEMS.length, 6);
-  assert.deepEqual(
-    MIN_SIDE_NAV_ITEMS.map((item) => item.id),
-    ['oversikt', 'stemmer-og-meninger', 'varsler', 'stemme-plus', 'nokler', 'personvern'],
-  );
+const base = routes.minSide;
+
+test('min-side main nav has påvirkning, holdninger, hjertesaker and valgomat tab', () => {
+  const ids = buildMinSideMainNavItems().map((item) => item.id);
+  assert.deepEqual(ids, ['paavirkning', 'mine-holdninger', 'hjertesaker', 'partiene']);
 });
 
 test('resolveMinSideSectionId marks sub-routes active', () => {
-  assert.equal(resolveMinSideSectionId(routes.minSide), 'oversikt');
-  assert.equal(resolveMinSideSectionId(`${routes.minSide}/varsler`), 'varsler');
-  assert.equal(resolveMinSideSectionId(`${routes.minSide}/stemme-plus`), 'stemme-plus');
+  assert.equal(resolveMinSideSectionId(base), 'paavirkning');
+  assert.equal(resolveMinSideSectionId(`${base}/mine-holdninger`), 'mine-holdninger');
+  assert.equal(resolveMinSideSectionId(`${base}/innstillinger`), 'innstillinger');
+  assert.equal(resolveMinSideSectionId(`${base}/varsler`), 'innstillinger');
 });
 
-test('legacy tab query maps to section hrefs', () => {
-  assert.equal(legacyTabRedirectPath('historikk'), minSideSectionHref('stemmer-og-meninger'));
-  assert.equal(legacyTabRedirectPath('preferanser'), minSideSectionHref('varsler'));
-  assert.equal(legacyTabRedirectPath('stemme-plus'), minSideSectionHref('stemme-plus'));
-  assert.equal(legacyTabRedirectPath('min-data'), minSideSectionHref('personvern'));
+test('legacy tab query maps to canonical paths', () => {
+  assert.equal(legacyTabRedirectPath('historikk'), `${base}/mine-holdninger`);
+  assert.equal(legacyTabRedirectPath('preferanser'), minSideSettingsHref('preferanser'));
+  assert.equal(legacyTabRedirectPath('stemme-plus'), minSideSettingsHref('stemme-plus'));
+  assert.equal(legacyTabRedirectPath('min-data'), minSideSettingsHref('personvern'));
+  assert.equal(legacyTabRedirectPath('nokler'), minSideSettingsHref('stemme-plus'));
   assert.equal(legacyTabRedirectPath('unknown'), null);
 });
 
 test('isMinSidePath covers overview and nested routes', () => {
-  assert.equal(isMinSidePath(routes.minSide), true);
-  assert.equal(isMinSidePath(`${routes.minSide}/personvern`), true);
+  assert.equal(isMinSidePath(base), true);
+  assert.equal(isMinSidePath(`${base}/innstillinger`), true);
   assert.equal(isMinSidePath(routes.saker), false);
 });
 
 test('legacy searchParams redirect preserves checkout and tour', () => {
   assert.equal(
     legacyMinSideRedirectFromSearchParams({ tab: 'stemme-plus', checkout: 'success' }),
-    `${minSideSectionHref('stemme-plus')}?checkout=success`,
+    `${base}/innstillinger?del=stemme-plus&checkout=success`,
   );
   assert.equal(
     legacyMinSideRedirectFromSearchParams({ tab: 'varsler', tour: '1' }),
-    `${minSideSectionHref('varsler')}?tour=1`,
+    `${base}/innstillinger?del=varsler&tour=1`,
   );
   assert.equal(legacyMinSideRedirectFromSearchParams({}), null);
 });
@@ -61,7 +63,7 @@ test('account deletion slot mounts DeleteAccountSettings', () => {
   assert.doesNotMatch(src, /return null/);
 });
 
-test('personvern page composes privacy without duplicate delete embed', () => {
+test('innstillinger personvern section composes privacy with delete slot', () => {
   const src = readFileSync(
     join(process.cwd(), 'components/min-side/min-side-section-pages.tsx'),
     'utf8',
@@ -77,4 +79,13 @@ test('profile privacy defaults to min-side link instead of inline delete', () =>
   );
   assert.match(src, /accountDeletionPlacement = 'link'/);
   assert.doesNotMatch(src, /DeleteAccountSettings/);
+});
+
+test('legacy stemme-plus route redirects to innstillinger', () => {
+  const src = readFileSync(
+    join(process.cwd(), 'app/dashboard/min-side/stemme-plus/page.tsx'),
+    'utf8',
+  );
+  assert.match(src, /redirect\(/);
+  assert.match(src, /stemme-plus/);
 });
