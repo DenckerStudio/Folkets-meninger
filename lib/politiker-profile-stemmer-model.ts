@@ -1,4 +1,5 @@
 import type { PartyStance } from '@/lib/stortinget-votering-rag';
+import { STORTINGET_REP_VOTE_CODE } from '@/lib/stortinget-voteringskode';
 import type { PollRecord } from '@/lib/polls/types';
 import type { PublicPollTotals } from '@/lib/public-aggregate/poll-public-output';
 
@@ -37,8 +38,8 @@ export type PolitikerStemmerBundle = {
 };
 
 export function parseStortingetRepresentantVoteCode(code: number): RepresentantStortingetVote {
-  if (code === 1) return 'for';
-  if (code === 3) return 'mot';
+  if (code === STORTINGET_REP_VOTE_CODE.for) return 'for';
+  if (code === STORTINGET_REP_VOTE_CODE.mot) return 'mot';
   return 'ikke_tilstede';
 }
 

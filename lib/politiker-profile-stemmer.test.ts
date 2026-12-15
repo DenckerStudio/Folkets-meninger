@@ -11,9 +11,9 @@ import { redactPublicPollTotals } from '@/lib/public-aggregate/poll-public-outpu
 import { publicAggregateMeetsThreshold } from '@/lib/public-aggregate/threshold';
 
 test('parseStortingetRepresentantVoteCode maps for/mot/ikke_tilstede', () => {
-  assert.equal(parseStortingetRepresentantVoteCode(1), 'for');
+  assert.equal(parseStortingetRepresentantVoteCode(2), 'for');
   assert.equal(parseStortingetRepresentantVoteCode(3), 'mot');
-  assert.equal(parseStortingetRepresentantVoteCode(2), 'ikke_tilstede');
+  assert.equal(parseStortingetRepresentantVoteCode(1), 'ikke_tilstede');
   assert.equal(parseStortingetRepresentantVoteCode(0), 'ikke_tilstede');
 });
 

@@ -1,4 +1,5 @@
 import { fetchSakVoteringer } from '@/lib/stortinget-voteringer';
+import { stortingetRepVoteIsFor, stortingetRepVoteIsMot } from '@/lib/stortinget-voteringskode';
 
 export type PartyStance = 'for' | 'mot';
 
@@ -21,8 +22,8 @@ export function aggregatePartyStancesFromVoteringRows(
   for (const row of rows) {
     const p = row.partiId;
     if (!counts[p]) counts[p] = { for: 0, mot: 0 };
-    if (row.votering === 1) counts[p].for += 1;
-    else if (row.votering === 3) counts[p].mot += 1;
+    if (stortingetRepVoteIsFor(row.votering)) counts[p].for += 1;
+    else if (stortingetRepVoteIsMot(row.votering)) counts[p].mot += 1;
   }
   const out: Record<string, PartyStance> = {};
   for (const [p, c] of Object.entries(counts)) {
