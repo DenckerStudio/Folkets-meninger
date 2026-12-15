@@ -1,23 +1,11 @@
 import type { ResearchTopicRow } from '@/lib/admin/research/topic-types';
 import { resolveFreshnessConfig, type FreshnessConfig } from '@/lib/freshness/config';
 import type { FreshnessDecisionFacts } from '@/lib/freshness/types';
-import { parseActivityIso } from '@/lib/freshness/time';
+import { buildRelatedNewItemAtFromDirectLinks } from '@/lib/freshness/related-new-item';
+import { maxActivityIso, parseActivityIso } from '@/lib/freshness/time';
 import { parseSaksgangEventDate } from '@/lib/sak/saksgang-steps';
 import type { StortingetSakDetail } from '@/lib/stortinget';
 import { getServiceSupabase } from '@/lib/supabase';
-
-function maxIso(dates: Array<string | null | undefined>): string | null {
-  let bestMs = -1;
-  let bestIso: string | null = null;
-  for (const raw of dates) {
-    if (raw == null) continue;
-    const ms = parseActivityIso(raw);
-    if (ms == null || ms <= bestMs) continue;
-    bestMs = ms;
-    bestIso = raw;
-  }
-  return bestIso;
-}
 
 function voteringMsFromDetail(detail: StortingetSakDetail | null | undefined): number | null {
   const steps = detail?.saksgang?.saksgang_steg_liste ?? [];
@@ -102,7 +90,7 @@ async function loadExternalSignalActivity(issueId: string): Promise<string | nul
     if (typeof row.published_at === 'string') dates.push(row.published_at);
     if (typeof row.deadline_at === 'string') dates.push(row.deadline_at);
   }
-  return maxIso(dates);
+  return maxActivityIso(dates);
 }
 
 async function loadHearingActivityOnIssue(issueId: string): Promise<string | null> {
@@ -118,7 +106,7 @@ async function loadHearingActivityOnIssue(issueId: string): Promise<string | nul
     if (typeof row.start_dato === 'string') dates.push(row.start_dato);
     if (typeof row.created_at === 'string') dates.push(row.created_at);
   }
-  return maxIso(dates);
+  return maxActivityIso(dates);
 }
 
 async function loadLastActivityForIssue(
@@ -143,7 +131,7 @@ async function loadLastActivityForIssue(
 
   const fallback = topic.updated_at ?? topic.created_at ?? new Date(0).toISOString();
   return (
-    maxIso([
+    maxActivityIso([
       issue?.last_updated_at,
       issue?.last_synced_at,
       debateAt,
@@ -161,83 +149,68 @@ async function loadLastActivityForIssue(
 async function loadRelatedNewItemAt(input: {
   issueId: string;
   topicId: string;
-  category: string | null;
   clusterId: string | null;
   recentDays: number;
   now: Date;
 }): Promise<string | null> {
   const service = getServiceSupabase();
-  const cutoffMs = input.now.getTime() - input.recentDays * 86_400_000;
+  const nowMs = input.now.getTime();
+  const cutoffMs = nowMs - input.recentDays * 86_400_000;
   const cutoffIso = new Date(cutoffMs).toISOString();
-  const candidates: string[] = [];
 
-  const category = input.category?.trim() || null;
-  if (category) {
-    const { data: sameCategoryIssues } = await service
-      .from('stortinget_issues')
-      .select('id, last_updated_at, detail_json')
-      .eq('category', category)
-      .neq('id', input.issueId)
-      .gte('last_updated_at', cutoffIso)
-      .limit(40);
-    for (const row of sameCategoryIssues ?? []) {
-      if (typeof row.last_updated_at === 'string') candidates.push(row.last_updated_at);
-      const detail =
-        row.detail_json && typeof row.detail_json === 'object'
-          ? (row.detail_json as StortingetSakDetail)
-          : null;
-      const votMs = voteringMsFromDetail(detail);
-      if (votMs != null && votMs >= cutoffMs) {
-        candidates.push(new Date(votMs).toISOString());
-      }
-    }
-  }
+  const issue = await loadIssueRow(input.issueId);
+  const detail =
+    issue?.detail_json && typeof issue.detail_json === 'object'
+      ? (issue.detail_json as StortingetSakDetail)
+      : null;
+  const ownVoteringMs = voteringMsFromDetail(detail);
 
+  const clusterPeerCreatedIsos: string[] = [];
   if (input.clusterId) {
     const { data: clusterTopics } = await service
       .from('research_topics')
-      .select('updated_at')
+      .select('created_at')
       .eq('cluster_id', input.clusterId)
       .neq('id', input.topicId)
-      .gte('updated_at', cutoffIso)
+      .gte('created_at', cutoffIso)
       .limit(20);
     for (const row of clusterTopics ?? []) {
-      if (typeof row.updated_at === 'string') candidates.push(row.updated_at);
+      if (typeof row.created_at === 'string') clusterPeerCreatedIsos.push(row.created_at);
     }
   }
 
+  const hearingEventIsos: string[] = [];
   const { data: hearingRows } = await service
     .from('stortinget_hearings')
-    .select('updated_at, innspillsfrist, start_dato, created_at')
+    .select('innspillsfrist, start_dato, created_at')
     .contains('related_issue_ids', [input.issueId])
-    .gte('updated_at', cutoffIso)
     .limit(30);
   for (const row of hearingRows ?? []) {
-    for (const key of ['updated_at', 'innspillsfrist', 'start_dato', 'created_at'] as const) {
+    for (const key of ['innspillsfrist', 'start_dato', 'created_at'] as const) {
       const val = row[key];
-      if (typeof val === 'string' && Date.parse(val) >= cutoffMs) candidates.push(val);
+      if (typeof val === 'string') hearingEventIsos.push(val);
     }
   }
 
+  const signalPublishedIsos: string[] = [];
   const { data: signalRows } = await service
     .from('topic_external_signals')
-    .select('published_at, related_issue_ids')
+    .select('published_at')
+    .contains('related_issue_ids', [input.issueId])
     .gte('published_at', cutoffIso)
     .limit(80);
   for (const row of signalRows ?? []) {
-    const ids = Array.isArray(row.related_issue_ids)
-      ? row.related_issue_ids.map((id) => String(id))
-      : [];
-    const touchesIssue = ids.includes(input.issueId);
-    const touchesCategoryPeer =
-      category != null &&
-      ids.some((id) => id !== input.issueId);
-    if (touchesIssue || touchesCategoryPeer) {
-      if (typeof row.published_at === 'string') candidates.push(row.published_at);
-    }
+    if (typeof row.published_at === 'string') signalPublishedIsos.push(row.published_at);
   }
 
-  return maxIso(candidates);
+  return buildRelatedNewItemAtFromDirectLinks({
+    nowMs,
+    recentDays: input.recentDays,
+    ownVoteringMs,
+    hearingEventIsos,
+    signalPublishedIsos,
+    clusterPeerCreatedIsos,
+  });
 }
 
 export type LoadedTopicFreshnessFacts = FreshnessDecisionFacts & {
@@ -257,16 +230,11 @@ export async function loadFreshnessFactsForResearchTopic(
   const config = resolveFreshnessConfig(options?.config);
   const now = options?.now ?? new Date();
 
-  const issue = await loadIssueRow(issueId);
-  const category =
-    typeof issue?.category === 'string' && issue.category.trim() ? issue.category.trim() : null;
-
   const [last_activity_at, related_new_item_at, latest_opinion_at] = await Promise.all([
     loadLastActivityForIssue(issueId, topic),
     loadRelatedNewItemAt({
       issueId,
       topicId: topic.id,
-      category,
       clusterId: topic.cluster_id,
       recentDays: config.recentDays,
       now,

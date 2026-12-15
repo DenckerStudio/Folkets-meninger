@@ -22,4 +22,17 @@ export function isWithinLastDays(fromMs: number, nowMs: number, days: number): b
   return delta >= 0 && delta <= days * MS_PER_DAY;
 }
 
+export function maxActivityIso(dates: Array<string | null | undefined>): string | null {
+  let bestMs = -1;
+  let bestIso: string | null = null;
+  for (const raw of dates) {
+    if (raw == null) continue;
+    const ms = parseActivityIso(raw);
+    if (ms == null || ms <= bestMs) continue;
+    bestMs = ms;
+    bestIso = raw;
+  }
+  return bestIso;
+}
+
 export { MS_PER_DAY };
