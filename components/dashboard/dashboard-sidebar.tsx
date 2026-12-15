@@ -42,7 +42,7 @@ export default function DashboardSidebar({ variant = 'desktop', onNavigate }: Da
               key={item.href}
               href={item.href}
               onClick={onNavigate}
-              data-tour={item.href === routes.saker ? 'utforsk' : undefined}
+              data-tour={item.href === routes.saker ? 'saker' : undefined}
               className={cn(
                 'flex min-h-11 items-center gap-3 font-medium transition-colors rounded-lg border-l-[3px] px-3 py-2.5 text-[0.9375rem]',
                 active
@@ -74,7 +74,7 @@ export default function DashboardSidebar({ variant = 'desktop', onNavigate }: Da
             key={item.href}
             href={item.href}
             onClick={onNavigate}
-            data-tour={item.href === routes.saker ? 'utforsk' : undefined}
+            data-tour={item.href === routes.saker ? 'saker' : undefined}
             className={cn(
               'flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
               active

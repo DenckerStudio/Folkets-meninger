@@ -208,7 +208,7 @@ export function utforskWithTour(startTour = true): string {
 /* Optional product tour                                                      */
 /* -------------------------------------------------------------------------- */
 
-export type ProductTourStepId = 'utforsk' | 'reels' | 'varsler' | 'stemme';
+export type ProductTourStepId = 'saker' | 'reels' | 'varsler' | 'stemme';
 
 export type ProductTourPlacement = 'right' | 'left' | 'bottom' | 'top';
 
@@ -224,10 +224,10 @@ export type ProductTourStep = {
 
 export const PRODUCT_TOUR_STEPS: readonly ProductTourStep[] = [
   {
-    id: 'utforsk',
+    id: 'saker',
     title: 'Saker',
     body: 'Her finner du lovforslag og representantforslag fra Stortinget. Åpne en sak for å lese, følge og stemme.',
-    selector: '[data-tour="utforsk"]',
+    selector: '[data-tour="saker"]',
     placement: 'right',
     openNav: true,
   },
