@@ -9,6 +9,11 @@ import {
 } from '@/lib/polls/threshold/config';
 import { evaluatePollThreshold } from '@/lib/polls/threshold/evaluate';
 import {
+  externalSignalsInBreadthWindow,
+  deriveExternalThresholdBonuses,
+} from '@/lib/polls/threshold/external-signals/threshold';
+import type { TopicExternalSignalRow } from '@/lib/polls/threshold/external-signals/types';
+import {
   assembleTopicSignals,
   type ActionSourceRow,
   type RedditSignalRow,
@@ -91,6 +96,21 @@ async function pollBlockingState(
   return { hasBlocking: false, recentlyClosed: (closed?.length ?? 0) > 0 };
 }
 
+async function loadExternalSignalsForIssue(issueId: string): Promise<TopicExternalSignalRow[]> {
+  const service = getServiceSupabase();
+  const { data, error } = await service
+    .from('topic_external_signals')
+    .select(
+      'kind, external_id, title, url, source, published_at, deadline_at, related_issue_ids',
+    )
+    .contains('related_issue_ids', [issueId]);
+  if (error) {
+    console.error('[poll-threshold] load topic_external_signals', error.message);
+    return [];
+  }
+  return (data ?? []) as TopicExternalSignalRow[];
+}
+
 async function stortingetBonuses(
   issueId: string,
 ): Promise<{ inTreatment: boolean; openHearing: boolean }> {
@@ -130,23 +150,35 @@ export async function evaluateResearchTopicForThreshold(
     nowMs - fullConfig.breadthWindowDays * 86_400_000,
   ).toISOString();
 
-  const [redditRows, actionRows, blocking, bonuses, debate, opinions] = await Promise.all([
-    loadRedditForTopic(topic),
-    loadActionSources(topic.cluster_id),
-    pollBlockingState(issueId, fullConfig.cooldownAfterClosedPollDays),
-    stortingetBonuses(issueId),
-    loadLatestDebateSummaryForTopic(topic.id),
-    loadUserOpinionsInWindow(issueId, breadthSince),
-  ]);
+  const [redditRows, actionRows, blocking, bonuses, debate, opinions, externalRows] =
+    await Promise.all([
+      loadRedditForTopic(topic),
+      loadActionSources(topic.cluster_id),
+      pollBlockingState(issueId, fullConfig.cooldownAfterClosedPollDays),
+      stortingetBonuses(issueId),
+      loadLatestDebateSummaryForTopic(topic.id),
+      loadUserOpinionsInWindow(issueId, breadthSince),
+      loadExternalSignalsForIssue(issueId),
+    ]);
+
+  const externalBonuses = deriveExternalThresholdBonuses(externalRows, issueId, nowMs);
+  const externalForBreadth = externalSignalsInBreadthWindow(
+    externalRows,
+    issueId,
+    nowMs,
+    fullConfig.breadthWindowDays,
+  );
 
   const signals = assembleTopicSignals({
     redditRows,
     actionRows,
+    externalRows: externalForBreadth,
     opinionsInWindow: opinions,
     hasBlockingPoll: blocking.hasBlocking,
     recentlyClosedPoll: blocking.recentlyClosed,
-    stortingetIssueInTreatment: bonuses.inTreatment,
-    openHearingOnIssue: bonuses.openHearing,
+    stortingetIssueInTreatment:
+      bonuses.inTreatment || externalBonuses.stortingetCalendarLinked,
+    openHearingOnIssue: bonuses.openHearing || externalBonuses.openHearing,
     nowMs,
     config: fullConfig,
     breadthWindowDays: fullConfig.breadthWindowDays,
