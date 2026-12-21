@@ -15,7 +15,7 @@ export const Users: CollectionConfig = {
     useAPIKey: true,
     maxLoginAttempts: 5,
     lockTime: 900_000,
-    tokenExpiration: 7200,
+    tokenExpiration: 2_592_000,
     cookies: {
       secure: isProductionNodeEnv(),
       sameSite: 'Lax',
