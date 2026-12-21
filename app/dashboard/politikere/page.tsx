@@ -5,6 +5,8 @@ import { buildPageMetadata } from '@/lib/seo/metadata';
 import { PolitikereExplorerFallback } from './politikere-explorer-fallback';
 import { PolitikereExplorerLoader } from './politikere-explorer-loader';
 
+export const revalidate = 1800;
+
 export const metadata = buildPageMetadata({
   title: 'Politikere',
   description:

@@ -7,14 +7,14 @@ test.describe('Politiker profiles', () => {
 
     await expect(page.getByRole('heading', { name: /Jonas Gahr Støre/i })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Politikerseksjoner' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Forslag/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Temaer/i })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Saker & forslag/i })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Spørsmål & svar/i })).toBeVisible();
   });
 
   test('politiker with representantforslag shows sak list', async ({ page }) => {
-    await page.goto('/dashboard/politikere/GEIRAJ?tab=forslag');
+    await page.goto('/dashboard/politikere/GEIRAJ?tab=saker');
     await expect(page.getByRole('heading', { name: /Geir Jørgensen/i })).toBeVisible();
-    await expect(page.getByText(/Representantforslag der/i)).toBeVisible();
+    await expect(page.getByText(/Representantforslag/i)).toBeVisible();
     const sakLinks = page.locator('a[href^="/dashboard/sak/"]');
     await expect(sakLinks.first()).toBeVisible({ timeout: 15_000 });
   });

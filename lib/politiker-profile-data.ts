@@ -9,6 +9,7 @@ import {
   formatSporsmalDate,
   getSporsmalEmner,
   getSporsmalFraNavn,
+  getSporsmalQuestionBody,
   getSporsmalTitle,
   type StortingetSporsmal,
 } from '@/lib/stortinget-sporsmal';
@@ -31,14 +32,6 @@ export type PolitikerTopicStat = {
   count: number;
 };
 
-export type PolitikerOfficialResponse = {
-  id: string;
-  stortingetIssueId: string;
-  issueTitle: string | null;
-  content: string;
-  publishedAt: string;
-};
-
 export type PolitikerSporsmalItem = {
   id: string;
   title: string;
@@ -49,6 +42,9 @@ export type PolitikerSporsmalItem = {
   emner: string[];
   direction: 'fra' | 'til';
   counterparty: string | null;
+  questionText: string;
+  answerText: string | null;
+  begrunnelse: string | null;
 };
 
 export type PolitikerProfileData = {
@@ -56,7 +52,6 @@ export type PolitikerProfileData = {
   saksordfoererSaker: PolitikerSakItem[];
   allSaker: PolitikerSakItem[];
   topicStats: PolitikerTopicStat[];
-  officialResponses: PolitikerOfficialResponse[];
   sporsmalFra: PolitikerSporsmalItem[];
   sporsmalTil: PolitikerSporsmalItem[];
   isPlatformVerified: boolean;
@@ -98,6 +93,11 @@ function mapSporsmalItem(
   counterparty: string | null,
 ): PolitikerSporsmalItem | null {
   if (!item.id) return null;
+  const answer =
+    typeof item.answer_text === 'string' && item.answer_text.trim() ? item.answer_text.trim() : null;
+  const begrunnelse =
+    typeof item.begrunnelse === 'string' && item.begrunnelse.trim() ? item.begrunnelse.trim() : null;
+
   return {
     id: String(item.id),
     title: getSporsmalTitle(item),
@@ -108,6 +108,9 @@ function mapSporsmalItem(
     emner: getSporsmalEmner(item),
     direction,
     counterparty,
+    questionText: getSporsmalQuestionBody(item),
+    answerText: answer,
+    begrunnelse,
   };
 }
 
@@ -138,45 +141,6 @@ async function getPolitikerSakerFromCache(personId: string): Promise<PolitikerSa
     sakKind: row.sak_kind,
     status: row.status,
     role: row.role,
-  }));
-}
-
-async function getOfficialResponses(stortingetRepId: string): Promise<PolitikerOfficialResponse[]> {
-  if (!hasServiceSupabase()) return [];
-
-  const service = getServiceSupabase();
-
-  const { data: profile } = await service
-    .from('politician_profiles')
-    .select('id')
-    .eq('stortinget_rep_id', stortingetRepId)
-    .maybeSingle();
-
-  if (!profile) return [];
-
-  const { data: responses, error } = await service
-    .from('politician_responses')
-    .select('id, stortinget_issue_id, content, published_at')
-    .eq('politician_profile_id', profile.id)
-    .order('published_at', { ascending: false })
-    .limit(20);
-
-  if (error || !responses?.length) return [];
-
-  const issueIds = responses.map((r) => r.stortinget_issue_id);
-  const { data: issues } = await service
-    .from('stortinget_issues')
-    .select('id, title')
-    .in('id', issueIds);
-
-  const titleById = new Map((issues ?? []).map((issue) => [issue.id, issue.title]));
-
-  return responses.map((response) => ({
-    id: response.id,
-    stortingetIssueId: response.stortinget_issue_id,
-    issueTitle: titleById.get(response.stortinget_issue_id) ?? null,
-    content: response.content,
-    publishedAt: response.published_at,
   }));
 }
 
@@ -242,8 +206,8 @@ async function getPolitikerSporsmal(
     (b.date ?? '').localeCompare(a.date ?? '', 'no');
 
   return {
-    fra: fra.sort(sortByDate).slice(0, 15),
-    til: til.sort(sortByDate).slice(0, 15),
+    fra: fra.sort(sortByDate).slice(0, 40),
+    til: til.sort(sortByDate).slice(0, 40),
   };
 }
 
@@ -263,9 +227,8 @@ export async function getPolitikerProfileData(
   personId: string,
   rep: PolitikerOversikt,
 ): Promise<PolitikerProfileData> {
-  const [saker, officialResponses, sporsmal, isPlatformVerified] = await Promise.all([
+  const [saker, sporsmal, isPlatformVerified] = await Promise.all([
     getPolitikerSakerFromCache(personId),
-    getOfficialResponses(personId),
     getPolitikerSporsmal(personId, rep),
     isPolitikerPlatformVerified(personId),
   ]);
@@ -279,7 +242,6 @@ export async function getPolitikerProfileData(
     saksordfoererSaker,
     allSaker: saker,
     topicStats,
-    officialResponses,
     sporsmalFra: sporsmal.fra,
     sporsmalTil: sporsmal.til,
     isPlatformVerified,

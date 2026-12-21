@@ -3,6 +3,7 @@ import {
   BarChart2,
   Calendar,
   FileEdit,
+  HelpCircle,
   Lightbulb,
   MessagesSquare,
   Scale,
@@ -46,6 +47,9 @@ export const isUtforskActive = isSakerActive;
 
 export const isPolitikereActive: NavIsActive = (pathname) =>
   pathname.startsWith(routes.politikere) || pathname.startsWith(routes.representanter);
+
+export const isSporsmalActive: NavIsActive = (pathname) =>
+  pathname === routes.sporsmal || pathname.startsWith(`${routes.sporsmal}/`);
 
 export const isAvstemningerActive: NavIsActive = (pathname) =>
   pathname === routes.avstemninger || pathname.startsWith(`${routes.avstemninger}/`);
@@ -106,6 +110,12 @@ export const coreNavItems: SiteNavLinkItem[] = [
 
 /** Secondary dashboard destinations — sidebar only (not repeated in header «Mer»). */
 export const extendedNavItems: SiteNavLinkItem[] = [
+  {
+    title: 'Spørsmål',
+    href: routes.sporsmal,
+    icon: HelpCircle,
+    isActive: isSporsmalActive,
+  },
   {
     title: 'Politikere',
     href: routes.politikere,

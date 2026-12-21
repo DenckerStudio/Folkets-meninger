@@ -231,7 +231,13 @@ export interface PolitikerOversikt extends StortingetRepresentant {
   departement?: string;
   erRegjeringsmedlem: boolean;
   regjeringsSortering?: number;
+  votes_count?: number;
+  sporsmal_count?: number;
+  saker_count?: number;
+  erAktiv?: boolean;
 }
+
+export type { PolitikerOversiktEnriched } from './politikere-oversikt-model';
 
 export async function getRepresentanter(): Promise<StortingetRepresentant[]> {
   try {
@@ -277,47 +283,6 @@ export async function getRegjeringsmedlemmer(): Promise<StortingetRegjeringsmedl
     console.error('Error fetching regjering:', error);
     return [];
   }
-}
-
-/** All MPs for the active period, enriched with government roles where applicable. */
-export async function getPolitikereOversikt(periodeId?: string): Promise<PolitikerOversikt[]> {
-  const [representanter, regjering] = await Promise.all([
-    getRepresentanterForPeriode(periodeId),
-    getRegjeringsmedlemmer(),
-  ]);
-
-  const map = new Map<string, PolitikerOversikt>();
-
-  for (const rep of representanter) {
-    map.set(rep.id, { ...rep, erRegjeringsmedlem: false });
-  }
-
-  for (const member of regjering) {
-    const existing = map.get(member.id);
-    if (existing) {
-      map.set(member.id, {
-        ...existing,
-        tittel: member.tittel,
-        departement: member.departement,
-        erRegjeringsmedlem: true,
-        regjeringsSortering: member.sortering,
-      });
-    } else {
-      map.set(member.id, {
-        id: member.id,
-        fornavn: member.fornavn,
-        etternavn: member.etternavn,
-        fylke: { navn: 'Regjeringen' },
-        parti: member.parti,
-        tittel: member.tittel,
-        departement: member.departement,
-        erRegjeringsmedlem: true,
-        regjeringsSortering: member.sortering,
-      });
-    }
-  }
-
-  return Array.from(map.values());
 }
 
 export interface StortingetPerson {
