@@ -7,7 +7,7 @@ import { RotateCcw, Search } from 'lucide-react';
 import type { SporsmalType } from '@/lib/stortinget';
 import {
   formatSporsmalDate,
-  formatSporsmalStatus,
+  getSporsmalSecondaryStatusLabel,
   getSporsmalFraNavn,
   getSporsmalTitle,
   isSporsmalBesvart,
@@ -138,10 +138,10 @@ export default function SporsmalList({ sporsmal, type, sesjonId, sakBySporsmalId
   const renderRow = (item: SporsmalListItemView, idx: number) => {
     const title = getSporsmalTitle(item);
     const sendt = formatSporsmalDate(item.sendt_dato) ?? formatSporsmalDate(item.datert_dato);
-    const statusLabel = formatSporsmalStatus(item.status);
     const fraNavn = getSporsmalFraNavn(item);
     const minister = item.sporsmal_til_minister_tittel;
     const besvart = isSporsmalBesvart(item);
+    const statusLabel = getSporsmalSecondaryStatusLabel(item.status, { besvart });
 
     return (
       <div key={String(item.id ?? idx)} className="px-6 py-4 hover:bg-muted/50 transition-colors">
@@ -156,8 +156,8 @@ export default function SporsmalList({ sporsmal, type, sesjonId, sakBySporsmalId
             className={cn(
               'inline-flex px-2 py-0.5 rounded-full text-xs font-semibold',
               besvart
-                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
-                : 'bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200',
+                ? 'bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60'
+                : 'bg-amber-100 text-amber-900 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/60',
             )}
           >
             {besvart ? 'Besvart' : 'Ubesvart'}

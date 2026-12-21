@@ -1,7 +1,10 @@
-import type { SporsmalType } from '@/lib/stortinget';
-import type { PolitikerOversikt } from '@/lib/stortinget';
-import { getServiceSupabase } from '@/lib/supabase';
+import type { PolitikerOversikt, SporsmalType } from '@/lib/stortinget';
 import { getSporsmalListe } from '@/lib/stortinget';
+import { getServiceSupabase } from '@/lib/supabase';
+import {
+  isStortingetSporsmalDbPopulated,
+  loadSporsmalForSesjonFromDb,
+} from '@/lib/stortinget-sporsmal/db-read';
 import {
   formatSporsmalDate,
   getSporsmalEmner,
@@ -177,41 +180,61 @@ async function getOfficialResponses(stortingetRepId: string): Promise<PolitikerO
   }));
 }
 
+type SporsmalWithType = { type: SporsmalType; item: StortingetSporsmal };
+
+async function loadAllSporsmalForSesjon(sesjonId: string): Promise<SporsmalWithType[]> {
+  if (await isStortingetSporsmalDbPopulated()) {
+    const fromDb = await loadSporsmalForSesjonFromDb(sesjonId);
+    if (fromDb) {
+      return fromDb.map((item) => ({
+        item,
+        type: (item.type as SporsmalType) || 'skriftligesporsmal',
+      }));
+    }
+  }
+
+  const types: SporsmalType[] = ['skriftligesporsmal', 'sporretimesporsmal', 'interpellasjoner'];
+  const lists = await Promise.all(
+    types.map(async (type) => ({
+      type,
+      items: await getSporsmalListe({ type, sesjonId, nextRevalidateSeconds: 3600 }),
+    })),
+  );
+
+  const out: SporsmalWithType[] = [];
+  for (const { type, items } of lists) {
+    for (const raw of items) {
+      out.push({ type, item: raw as StortingetSporsmal });
+    }
+  }
+  return out;
+}
+
 async function getPolitikerSporsmal(
   personId: string,
   rep: PolitikerOversikt,
 ): Promise<{ fra: PolitikerSporsmalItem[]; til: PolitikerSporsmalItem[] }> {
-  const types: SporsmalType[] = ['skriftligesporsmal', 'sporretimesporsmal', 'interpellasjoner'];
   const ministerTitle = ministerSporsmalTitle(rep);
-
-  const lists = await Promise.all(
-    types.map(async (type) => ({
-      type,
-      items: await getSporsmalListe({ type, sesjonId: STORTINGET_ACTIVE_SESSION_ID, nextRevalidateSeconds: 3600 }),
-    })),
-  );
+  const allItems = await loadAllSporsmalForSesjon(STORTINGET_ACTIVE_SESSION_ID);
 
   const fra: PolitikerSporsmalItem[] = [];
   const til: PolitikerSporsmalItem[] = [];
 
-  for (const { type, items } of lists) {
-    for (const raw of items) {
-      const item = raw as StortingetSporsmal;
-      const fraId = item.sporsmal_fra?.id;
-      if (fraId && String(fraId) === personId) {
-        const mapped = mapSporsmalItem(item, type, 'fra', item.sporsmal_til_minister_tittel ?? null);
-        if (mapped) fra.push(mapped);
-      }
+  for (const { type, item } of allItems) {
+    const fraId = item.sporsmal_fra?.id;
+    if (fraId && String(fraId) === personId) {
+      const mapped = mapSporsmalItem(item, type, 'fra', item.sporsmal_til_minister_tittel ?? null);
+      if (mapped) fra.push(mapped);
+    }
 
-      if (ministerTitle && item.sporsmal_til_minister_tittel?.toLowerCase() === ministerTitle) {
-        const mapped = mapSporsmalItem(
-          item,
-          type,
-          'til',
-          getSporsmalFraNavn(item) ?? item.sporsmal_fra?.parti?.navn ?? null,
-        );
-        if (mapped) til.push(mapped);
-      }
+    if (ministerTitle && item.sporsmal_til_minister_tittel?.toLowerCase() === ministerTitle) {
+      const mapped = mapSporsmalItem(
+        item,
+        type,
+        'til',
+        getSporsmalFraNavn(item) ?? item.sporsmal_fra?.parti?.navn ?? null,
+      );
+      if (mapped) til.push(mapped);
     }
   }
 
