@@ -126,6 +126,8 @@ async function openStatistikkAsAdmin(page: Page) {
   await expect(page.getByRole('heading', { name: 'Trafikk (Umami)' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Anbefalinger' })).toBeVisible();
   await expect(page.getByText('Strømpris og energipolitikk')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Åpne i bloggredaksjonen' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Administrer sak' })).toBeVisible();
   return true;
 }
 

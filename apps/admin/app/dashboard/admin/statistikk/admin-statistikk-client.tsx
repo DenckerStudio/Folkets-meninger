@@ -16,7 +16,9 @@ import { ErrorsPanel } from '@/components/admin/analytics/errors-panel';
 import { AnalyticsCollectionDisabled } from '@/components/admin/analytics/analytics-collection-disabled';
 import { PlatformKeyMetrics } from '@/components/admin/analytics/platform-key-metrics';
 import { PlatformTimeSeriesChart } from '@/components/admin/analytics/platform-time-series-chart';
+import { AdminStatsPeriodPicker } from '@/components/admin/analytics/admin-stats-period-picker';
 import { UmamiActiveBadge } from '@/components/admin/analytics/umami-active-badge';
+import type { AdminStatistikkTabAction } from '@/lib/admin/analytics/recommendation-actions';
 import { UmamiKeyMetrics } from '@/components/admin/analytics/umami-key-metrics';
 import { UmamiTrafficDistributions } from '@/components/admin/analytics/umami-traffic-distributions';
 import { HybridTimeSeriesChart } from '@/components/admin/analytics/hybrid-time-series-chart';
@@ -156,6 +158,7 @@ function OversiktPanel({
   umamiState,
   recommendationsState,
   stemmePlusActive,
+  onRecommendationStatTab,
 }: {
   platformState: PlatformLoadState;
   periodDays: AdminStatsPeriodDays;
@@ -164,6 +167,7 @@ function OversiktPanel({
   umamiState: UmamiLoadState;
   recommendationsState: RecommendationsLoadState;
   stemmePlusActive: number | null;
+  onRecommendationStatTab: (tab: AdminStatistikkTabAction) => void;
 }) {
   const trafficCollectionEnabled = isAnalyticsEnabled();
   const umamiData = umamiReadyData(umamiState);
@@ -171,17 +175,29 @@ function OversiktPanel({
   const umamiErrored =
     umamiState.status === 'ready' &&
     (umamiState.data.status === 'error' || umamiState.data.status === 'not_configured');
+  const platformLoading = platformState.status === 'loading';
+  const platformReady =
+    platformState.status === 'ready' && platformState.data.ready;
 
   return (
-    <div className="space-y-6">
-      <div className="grid min-w-0 gap-4 xl:grid-cols-2">
-        <div className="flex flex-wrap items-center gap-3">
+    <div className="min-w-0 space-y-6 overflow-x-hidden">
+      <div className="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-muted/20 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
           <UmamiActiveBadge
             count={umamiData?.activeVisitors ?? null}
             loading={umamiLoading}
           />
+          <AdminStatsPeriodPicker
+            periodDays={periodDays}
+            onPeriodChange={onPeriodChange}
+            loading={platformLoading || umamiLoading}
+          />
         </div>
-        <AdminRecommendationsCard state={recommendationsState} />
+        {platformReady ? (
+          <p className="text-xs text-muted-foreground sm:text-right">
+            Tall for valgt periode ({periodDays} dager). Umami og database oppdateres ved periodeskifte.
+          </p>
+        ) : null}
       </div>
 
       {umamiLoading ? (
@@ -194,66 +210,75 @@ function OversiktPanel({
           Kunne ikke hente alle Umami-tall. Plattformtall vises som normalt.
         </p>
       ) : null}
-      {umamiData ? (
-        <UmamiKeyMetrics
-          data={umamiData}
-          periodDays={periodDays}
-          stemmePlusActive={stemmePlusActive}
-        />
-      ) : null}
 
-      {platformState.status === 'loading' ? (
-        <p className="text-sm text-muted-foreground" role="status">
-          Laster plattformtall …
-        </p>
-      ) : null}
-      {platformState.status === 'error' ? (
-        <p className="text-sm text-destructive" role="alert">
-          Kunne ikke laste plattformtall.
-        </p>
-      ) : null}
-      {platformState.status === 'ready' && platformState.data.ready ? (
-        <div className="space-y-6">
-          <PlatformKeyMetrics
-            data={platformState.data}
-            periodDays={periodDays}
-            onPeriodChange={onPeriodChange}
-            loading={false}
-          />
-          <hr className="border-border" />
-          <div className="space-y-3">
-            <h2 className="text-sm font-semibold text-foreground">Utvikling over tid</h2>
-            {umamiData ? (
-              <HybridTimeSeriesChart
-                platformSeries={platformState.data.series}
-                umamiVisitSeries={umamiData.visitSeries}
-                umamiPageviewSeries={umamiData.pageviewSeries}
-                periodDays={platformState.data.periodDays}
-                stemmePlusActive={stemmePlusActive}
+      <div className="grid min-w-0 gap-6 lg:grid-cols-12 lg:items-start">
+        <div className="min-w-0 space-y-6 lg:col-span-8">
+          {umamiData ? (
+            <UmamiKeyMetrics
+              data={umamiData}
+              periodDays={periodDays}
+              stemmePlusActive={stemmePlusActive}
+            />
+          ) : null}
+
+          {platformState.status === 'loading' ? (
+            <p className="text-sm text-muted-foreground" role="status">
+              Laster plattformtall …
+            </p>
+          ) : null}
+          {platformState.status === 'error' ? (
+            <p className="text-sm text-destructive" role="alert">
+              Kunne ikke laste plattformtall.
+            </p>
+          ) : null}
+          {platformReady ? (
+            <div className="min-w-0 space-y-6">
+              <PlatformKeyMetrics
+                data={platformState.data}
+                periodDays={periodDays}
+                onPeriodChange={onPeriodChange}
+                loading={false}
+                showPeriodPicker={false}
               />
+              <div className="min-w-0 space-y-3">
+                <h2 className="text-sm font-semibold text-foreground">Utvikling over tid</h2>
+                {umamiData ? (
+                  <HybridTimeSeriesChart
+                    platformSeries={platformState.data.series}
+                    umamiVisitSeries={umamiData.visitSeries}
+                    umamiPageviewSeries={umamiData.pageviewSeries}
+                    periodDays={platformState.data.periodDays}
+                    stemmePlusActive={stemmePlusActive}
+                  />
+                ) : (
+                  <PlatformTimeSeriesChart
+                    series={platformState.data.series}
+                    periodDays={platformState.data.periodDays}
+                  />
+                )}
+              </div>
+            </div>
+          ) : null}
+
+          {loadState.status === 'ready' && loadState.data.ready && loadState.data.user && loadState.data.traffic ? (
+            trafficCollectionEnabled ? (
+              <OverviewCards user={loadState.data.user} traffic={loadState.data.traffic} />
             ) : (
-              <PlatformTimeSeriesChart
-                series={platformState.data.series}
-                periodDays={platformState.data.periodDays}
-              />
-            )}
-          </div>
+              <div className="space-y-4">
+                <AnalyticsCollectionDisabled />
+                <OverviewCards user={loadState.data.user} traffic={loadState.data.traffic} />
+              </div>
+            )
+          ) : null}
         </div>
-      ) : null}
 
-      {loadState.status === 'ready' && loadState.data.ready && loadState.data.user && loadState.data.traffic ? (
-        <hr className="border-border" />
-      ) : null}
-      {loadState.status === 'ready' && loadState.data.ready && loadState.data.user && loadState.data.traffic ? (
-        trafficCollectionEnabled ? (
-          <OverviewCards user={loadState.data.user} traffic={loadState.data.traffic} />
-        ) : (
-          <div className="space-y-4">
-            <AnalyticsCollectionDisabled />
-            <OverviewCards user={loadState.data.user} traffic={loadState.data.traffic} />
-          </div>
-        )
-      ) : null}
+        <aside className="min-w-0 lg:col-span-4">
+          <AdminRecommendationsCard
+            state={recommendationsState}
+            onStatTabRequest={onRecommendationStatTab}
+          />
+        </aside>
+      </div>
     </div>
   );
 }
@@ -272,6 +297,7 @@ function StatTabPanel({
   stemmePlusActive,
   umamiShareUrl,
   umamiAdminUrl,
+  onRecommendationStatTab,
 }: {
   tab: StatTabId;
   loadState: LoadState;
@@ -289,6 +315,7 @@ function StatTabPanel({
   stemmePlusActive: number | null;
   umamiShareUrl: string | null;
   umamiAdminUrl: string | null;
+  onRecommendationStatTab: (tab: AdminStatistikkTabAction) => void;
 }) {
   const trafficCollectionEnabled = isAnalyticsEnabled();
 
@@ -335,6 +362,7 @@ function StatTabPanel({
         umamiState={umamiState}
         recommendationsState={recommendationsState}
         stemmePlusActive={stemmePlusActive}
+        onRecommendationStatTab={onRecommendationStatTab}
       />
     );
   }
@@ -549,6 +577,10 @@ export default function AdminStatistikkClient({
       ? loadState.data.user.stemmePlus
       : null;
 
+  const handleRecommendationStatTab = useCallback((actionTab: AdminStatistikkTabAction) => {
+    setTab(actionTab);
+  }, []);
+
   const downloadCsv = async () => {
     setDownloading(true);
     try {
@@ -673,6 +705,7 @@ export default function AdminStatistikkClient({
           stemmePlusActive={stemmePlusActive}
           umamiShareUrl={umamiShareHref}
           umamiAdminUrl={umamiHref}
+          onRecommendationStatTab={handleRecommendationStatTab}
         />
       </section>
 

@@ -1,9 +1,18 @@
+'use client';
+
+import Link from 'next/link';
 import { PublicSiteLink } from '@/components/admin/public-site-link';
 import {
   formatRecommendationMetricsLine,
   formatRecommendationsGeneratedAtOslo,
   groupRecommendationsByKind,
 } from '@/lib/admin/analytics/recommendations.shared';
+import {
+  mapRecommendationActions,
+  mapRecommendationActionsFallback,
+  type AdminStatistikkTabAction,
+  type RecommendationMappedAction,
+} from '@/lib/admin/analytics/recommendation-actions';
 import type { AdminRecommendationsLoadResult } from '@/lib/admin/analytics/recommendations.types';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { cn } from '@/lib/utils';
@@ -15,6 +24,7 @@ export type AdminRecommendationsCardState =
 
 type AdminRecommendationsCardProps = {
   state: AdminRecommendationsCardState;
+  onStatTabRequest?: (tab: AdminStatistikkTabAction) => void;
 };
 
 function isLoadingState(
@@ -27,7 +37,62 @@ function isErrorState(state: AdminRecommendationsCardState): state is { status: 
   return 'status' in state && state.status === 'error';
 }
 
-export function AdminRecommendationsCard({ state }: AdminRecommendationsCardProps) {
+function actionButtonClass(variant: 'primary' | 'secondary'): string {
+  return cn(
+    'inline-flex min-h-11 min-w-0 max-w-full items-center justify-center rounded-lg px-3 py-2 text-xs font-medium sm:text-sm',
+    VURDER_FOCUS_RING,
+    variant === 'primary'
+      ? 'bg-brand text-brand-foreground hover:bg-brand/90'
+      : 'border border-border bg-card text-foreground hover:bg-muted/50',
+  );
+}
+
+function RecommendationActionControl({
+  action,
+  onStatTabRequest,
+}: {
+  action: RecommendationMappedAction;
+  onStatTabRequest?: (tab: AdminStatistikkTabAction) => void;
+}) {
+  if (action.type === 'stat_tab') {
+    return (
+      <button
+        type="button"
+        onClick={() => onStatTabRequest?.(action.tab)}
+        className={actionButtonClass(action.variant)}
+      >
+        <span className="truncate">{action.label}</span>
+      </button>
+    );
+  }
+
+  const adminAppLink =
+    action.href.startsWith('/dashboard/admin') || action.href.startsWith('/api/');
+
+  if (action.href.startsWith('/api/')) {
+    return (
+      <a href={action.href} className={actionButtonClass(action.variant)}>
+        <span className="truncate">{action.label}</span>
+      </a>
+    );
+  }
+
+  if (!adminAppLink) {
+    return (
+      <PublicSiteLink href={action.href} className={actionButtonClass(action.variant)}>
+        <span className="truncate">{action.label}</span>
+      </PublicSiteLink>
+    );
+  }
+
+  return (
+    <Link href={action.href} className={actionButtonClass(action.variant)}>
+      <span className="truncate">{action.label}</span>
+    </Link>
+  );
+}
+
+export function AdminRecommendationsCard({ state, onStatTabRequest }: AdminRecommendationsCardProps) {
   if (isLoadingState(state)) {
     return (
       <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-sm">
@@ -63,7 +128,7 @@ export function AdminRecommendationsCard({ state }: AdminRecommendationsCardProp
   const groups = snapshot ? groupRecommendationsByKind(snapshot.items) : [];
 
   return (
-    <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-sm">
+    <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-sm lg:sticky lg:top-4 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
       <div className="space-y-1">
         <h2 className="text-sm font-semibold text-foreground">Anbefalinger</h2>
         <p className="text-xs text-muted-foreground">
@@ -97,6 +162,9 @@ export function AdminRecommendationsCard({ state }: AdminRecommendationsCardProp
                     snapshot.periodDays,
                   );
                   const itemKey = `${group.kind}-${item.priority}-${index}`;
+                  const mapped = mapRecommendationActions(item);
+                  const actions =
+                    mapped.length > 0 ? mapped : mapRecommendationActionsFallback(item.links);
                   return (
                     <li key={itemKey} className="min-w-0 rounded-lg border border-border bg-muted/20 p-3">
                       <p className="break-words text-sm font-medium text-foreground">{item.title}</p>
@@ -106,19 +174,14 @@ export function AdminRecommendationsCard({ state }: AdminRecommendationsCardProp
                           {metricsLine}
                         </p>
                       ) : null}
-                      {item.links.length > 0 ? (
-                        <ul className="mt-3 flex min-w-0 flex-wrap gap-2">
-                          {item.links.map((link) => (
-                            <li key={`${itemKey}-${link.path}`}>
-                              <PublicSiteLink
-                                href={link.path}
-                                className={cn(
-                                  'inline-flex min-h-11 min-w-0 max-w-full items-center rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-brand hover:bg-muted/50',
-                                  VURDER_FOCUS_RING,
-                                )}
-                              >
-                                <span className="truncate">{link.label}</span>
-                              </PublicSiteLink>
+                      {actions.length > 0 ? (
+                        <ul className="mt-3 flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
+                          {actions.map((action) => (
+                            <li key={`${itemKey}-${action.type}-${action.label}`} className="min-w-0 sm:max-w-full">
+                              <RecommendationActionControl
+                                action={action}
+                                onStatTabRequest={onStatTabRequest}
+                              />
                             </li>
                           ))}
                         </ul>
