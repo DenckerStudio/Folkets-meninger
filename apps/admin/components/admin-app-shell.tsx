@@ -14,6 +14,7 @@ type AdminAppShellProps = {
   children: ReactNode;
   navBadgeCounts?: Record<string, number>;
   headerTitle?: string;
+  trailing?: ReactNode;
 };
 
 /** Skall: shadcn sidebar-07 + dashboard-01 (SidebarProvider, SiteHeader, innholdsområde). */
@@ -21,6 +22,7 @@ export function AdminAppShell({
   children,
   navBadgeCounts = {},
   headerTitle = 'Admin-hub',
+  trailing,
 }: AdminAppShellProps) {
   return (
     <TooltipProvider delay={0}>
@@ -35,7 +37,16 @@ export function AdminAppShell({
       >
         <AppSidebar variant="inset" navBadgeCounts={navBadgeCounts} />
         <SidebarInset className="min-w-0 bg-background">
-          <SiteHeader title={headerTitle} trailing={<AdminCommandMenu />} />
+          <SiteHeader
+            title={headerTitle}
+            trailing={
+              trailing ?? (
+                <>
+                  <AdminCommandMenu />
+                </>
+              )
+            }
+          />
           <div className="flex flex-1 flex-col">
             <div className="@container/main flex flex-1 flex-col gap-2">
               <div
