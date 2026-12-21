@@ -1,6 +1,7 @@
 import type { IssueStance } from '@/lib/stances/types';
 import type { PartyStance } from '@/lib/stortinget-votering-rag';
 import { PARTY_LABELS } from '@/lib/stortinget-votering-rag';
+import { normalizeValgomatIssueId } from '@/lib/valgomat/issue-id';
 
 export const VALGOMAT_MIN_PERCENT_COMPARABLE = 3;
 export const VALGOMAT_SMALL_SAMPLE_COMPARABLE = 5;
@@ -50,17 +51,24 @@ export function buildValgomatPartySummaries(
   engagedStances: EngagedUserStance[],
   sakVotes: SakPartyVotesInput[],
 ): ValgomatPartySummary[] {
-  const voteByIssue = new Map(sakVotes.map((v) => [v.stortinget_issue_id, v]));
+  const voteByIssue = new Map<string, SakPartyVotesInput>();
+  for (const row of sakVotes) {
+    const id = normalizeValgomatIssueId(row.stortinget_issue_id);
+    if (!id) continue;
+    voteByIssue.set(id, row);
+  }
   const partyBuckets = new Map<string, PartyIssueComparison[]>();
 
   for (const stance of engagedStances) {
-    const votes = voteByIssue.get(stance.stortinget_issue_id);
+    const issueId = normalizeValgomatIssueId(stance.stortinget_issue_id);
+    if (!issueId) continue;
+    const votes = voteByIssue.get(issueId);
     if (!votes) continue;
 
     for (const [partyCode, partyVote] of Object.entries(votes.party_stances)) {
       const aligns = userAlignsWithPartyVote(stance.stance, partyVote);
       const row: PartyIssueComparison = {
-        stortinget_issue_id: stance.stortinget_issue_id,
+        stortinget_issue_id: issueId,
         title: stance.title,
         user_stance: stance.stance,
         party_vote: partyVote,

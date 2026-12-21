@@ -35,6 +35,7 @@ import { SakPageTabs } from '@/components/sak/sak-page-tabs';
 import { SakTabSlot } from '@/components/sak/sak-tab-slot';
 import { SakTabImpactCalculator } from '@/components/sak/sak-tab-impact-calculator';
 import { SakTabKnowledgeQuiz } from '@/components/sak/sak-tab-knowledge-quiz';
+import { SakRelatedSporsmalSection } from '@/components/sak/sak-related-sporsmal-section';
 import { SimilarIssuesSection } from '@/components/sak/similar-issues-section';
 import { TopicAroundSakSection } from '@/components/search/topic-around-sak-section';
 import { fetchSimilarSakerWithStatus } from '@/lib/sak/similar-issues';
@@ -396,6 +397,8 @@ export async function SakPageDeferred({
 
             {showRelatertAnchor ? (
               <div id={SAK_OVERSIKT_RELATERT_ANCHOR_ID} className="scroll-mt-below-sak-tabs space-y-6">
+                {!isDedicatedResearchSak ? <SakRelatedSporsmalSection issueId={sak.id} /> : null}
+
                 {relaterteSaker.length > 0 ? (
                   <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
                     <h2 className="mb-4 text-lg font-bold text-foreground">Relaterte saker</h2>

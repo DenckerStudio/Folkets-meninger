@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isIssueStance, type IssueStance } from '@/lib/stances/types';
 import type { EngagedUserStance } from '@/lib/valgomat/alignment';
+import { normalizeValgomatIssueId } from '@/lib/valgomat/issue-id';
 
 type StanceRow = {
   stortinget_issue_id: string;
@@ -42,8 +43,10 @@ export async function loadEngagedStancesForSession(
 
   for (const row of rows) {
     if (!isIssueStance(row.stance) || !engagedStance(row.stance)) continue;
+    const issueId = normalizeValgomatIssueId(row.stortinget_issue_id);
+    if (!issueId) continue;
     out.push({
-      stortinget_issue_id: row.stortinget_issue_id,
+      stortinget_issue_id: issueId,
       title: titleFromJoin(row.stortinget_issues),
       stance: row.stance,
       updated_at: row.updated_at,

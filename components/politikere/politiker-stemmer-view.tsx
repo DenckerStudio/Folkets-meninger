@@ -6,7 +6,9 @@ import { AlertTriangle, ArrowRight, Scale, Users } from 'lucide-react';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { POLL_BALLOT_CHOICES, pollChoiceLabel } from '@/lib/polls/labels';
 import { POLL_BALLOT_RESULT_BAR_CLASS } from '@/lib/polls/ballot-buttons';
+import { PolitikerOrdVsHandlingSection } from '@/components/politikere/politiker-ord-vs-handling-section';
 import type { PolitikerStemmerBundle, PolitikerStemmerRow } from '@/lib/politiker-profile-stemmer-model';
+import type { OrdVsHandlingRow } from '@/lib/stortinget-sporsmal/crosslink/types';
 import {
   formatPartyLineLabel,
   formatRepresentantStortingetVoteLabel,
@@ -21,6 +23,7 @@ type PolitikerStemmerViewProps = {
   repId: string;
   repName: string;
   bundle: PolitikerStemmerBundle;
+  ordVsHandling?: OrdVsHandlingRow[];
 };
 
 function toPollTotals(publicTotals: PublicPollTotals): PollTotals {
@@ -220,7 +223,12 @@ function PolitikerStemmerErrorActions({ repId }: { repId: string }) {
   );
 }
 
-export function PolitikerStemmerView({ repId, repName, bundle }: PolitikerStemmerViewProps) {
+export function PolitikerStemmerView({
+  repId,
+  repName,
+  bundle,
+  ordVsHandling = [],
+}: PolitikerStemmerViewProps) {
   if (bundle.status === 'error') {
     return (
       <div
@@ -270,6 +278,8 @@ export function PolitikerStemmerView({ repId, repName, bundle }: PolitikerStemme
           ))}
         </div>
       )}
+
+      <PolitikerOrdVsHandlingSection rows={ordVsHandling} />
 
       <div className="border-t border-border pt-4">
         <Link
