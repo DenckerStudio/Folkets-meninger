@@ -1,9 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useState, useTransition } from 'react';
+import { SupportGoalsAdmin } from '@/components/admin/support-goals-admin';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { PageHeader } from '@/components/page-header';
-import { STEMME_PLUS_MONTHLY_PRICE_NOK } from '@/lib/stemme-plus/constants';
+import { STEMME_PLUS_SUBSCRIPTION_MIN_NOK } from '@/lib/stemme-plus/amount-nok';
+import { cn } from '@/lib/utils';
 
 type Supporter = {
   userId: string;
@@ -16,7 +18,10 @@ type StemmePlusAdminProps = {
   checkoutConfigured: boolean;
 };
 
+type AdminTab = 'supporters' | 'goals';
+
 export function StemmePlusAdmin({ checkoutConfigured: serverCheckoutConfigured }: StemmePlusAdminProps) {
+  const [tab, setTab] = useState<AdminTab>('supporters');
   const [email, setEmail] = useState('');
   const [supporters, setSupporters] = useState<Supporter[]>([]);
   const [checkoutConfigured, setCheckoutConfigured] = useState(serverCheckoutConfigured);
@@ -82,9 +87,38 @@ export function StemmePlusAdmin({ checkoutConfigured: serverCheckoutConfigured }
       <PageHeader
         as="h2"
         title="Stemme+"
-        description={`Tildel eller fjern Stemme+ (${STEMME_PLUS_MONTHLY_PRICE_NOK} kr/mnd).`}
+        description={`Tildel eller fjern Stemme+ (fra ${STEMME_PLUS_SUBSCRIPTION_MIN_NOK} kr/mnd) og styr støttemål.`}
       />
 
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Stemme+ administrasjon">
+        {(
+          [
+            ['supporters', 'Støttespillere'],
+            ['goals', 'Støttemål'],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            className={cn(
+              'min-h-11 rounded-lg border px-4 text-sm font-medium transition-colors',
+              tab === id
+                ? 'border-brand bg-brand/10 text-foreground'
+                : 'border-border text-muted-foreground hover:bg-muted/50',
+            )}
+            onClick={() => setTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'goals' ? <SupportGoalsAdmin /> : null}
+
+      {tab === 'supporters' ? (
+        <>
       <p className="text-sm text-muted-foreground">
         Aktive støttespillere: <span className="font-semibold text-foreground">{supporters.length}</span>
       </p>
@@ -145,6 +179,8 @@ export function StemmePlusAdmin({ checkoutConfigured: serverCheckoutConfigured }
           Gi Stemme+
         </button>
       </form>
+        </>
+      ) : null}
     </div>
   );
 }
