@@ -89,3 +89,13 @@ test('legacy stemme-plus route redirects to innstillinger', () => {
   assert.match(src, /redirect\(/);
   assert.match(src, /stemme-plus/);
 });
+
+test('min-side layout header uses semantic theme tokens', () => {
+  const src = readFileSync(
+    join(process.cwd(), 'components/min-side/min-side-layout.tsx'),
+    'utf8',
+  );
+  assert.doesNotMatch(src, /bg-\[#f7f8fb\]|border-\[#00205b\]/);
+  assert.match(src, /bg-card/);
+  assert.match(src, /border-border/);
+});
