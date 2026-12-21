@@ -7,8 +7,8 @@ import {
   isPolitikerTabId,
 } from '@/components/politikere/politiker-tabs';
 
-test('visible politician tabs match product fase 2 without offisielle svar', () => {
-  assert.deepEqual(POLITIKER_TAB_IDS, ['oversikt', 'stemmer', 'sporsmal', 'saker']);
+test('visible politician tabs include I media (fase 4)', () => {
+  assert.deepEqual(POLITIKER_TAB_IDS, ['oversikt', 'stemmer', 'sporsmal', 'saker', 'media']);
   assert.equal(
     POLITIKER_TABS.some((tab) => tab.label.toLowerCase().includes('offisielle')),
     false,
@@ -19,11 +19,12 @@ test('visible politician tabs match product fase 2 without offisielle svar', () 
   );
 });
 
-test('media tab is prepared for fase 4 but hidden from navigation', () => {
+test('media tab is visible with label I media', () => {
   assert.equal(FUTURE_POLITIKER_TAB_MEDIA.id, 'media');
-  assert.equal(FUTURE_POLITIKER_TAB_MEDIA.userVisible, false);
-  assert.equal(POLITIKER_TABS.some((tab) => tab.id === 'media'), false);
-  assert.equal(isPolitikerTabId('media'), false);
+  assert.equal(FUTURE_POLITIKER_TAB_MEDIA.label, 'I media');
+  assert.equal(FUTURE_POLITIKER_TAB_MEDIA.userVisible, true);
+  assert.equal(POLITIKER_TABS.some((tab) => tab.id === 'media'), true);
+  assert.equal(isPolitikerTabId('media'), true);
 });
 
 test('sporsmal and saker are valid tab ids', () => {

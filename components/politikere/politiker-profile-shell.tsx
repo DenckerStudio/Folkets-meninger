@@ -34,6 +34,7 @@ type PolitikerProfileShellProps = {
   rep: PolitikerOversikt;
   profile: PolitikerProfileData;
   stemmerContent: ReactNode;
+  mediaContent: ReactNode;
 };
 
 const LEGACY_TAB_MAP: Record<string, PolitikerTabId> = {
@@ -308,7 +309,12 @@ function OverviewPanel({
   );
 }
 
-export default function PolitikerProfileShell({ rep, profile, stemmerContent }: PolitikerProfileShellProps) {
+export default function PolitikerProfileShell({
+  rep,
+  profile,
+  stemmerContent,
+  mediaContent,
+}: PolitikerProfileShellProps) {
   const searchParams = useSearchParams();
   const tablistId = useId();
   const activeTab = resolveTab(searchParams.get('tab'));
@@ -476,6 +482,17 @@ export default function PolitikerProfileShell({ rep, profile, stemmerContent }: 
                 </div>
               )}
             </section>
+          ) : null}
+
+          {activeTab === 'media' ? (
+            <div
+              role="tabpanel"
+              id={`${tablistId}-panel-media`}
+              aria-labelledby={`${tablistId}-media`}
+              className="min-w-0"
+            >
+              {mediaContent}
+            </div>
           ) : null}
 
           {activeTab === 'saker' ? (
