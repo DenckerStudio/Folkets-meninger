@@ -1,11 +1,5 @@
 import assert from 'node:assert/strict';
-import {
-  ADMIN_OPPGAVER_VIKUNJA_ARIA_LABEL,
-  ADMIN_OPPGAVER_VIKUNJA_URL,
-  adminHubSections,
-  adminNavIsActive,
-  adminNavItems,
-} from '@/lib/admin/nav';
+import { adminHubSections, adminNavIsActive, adminNavItems } from '@/lib/admin/nav';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
 import { routes } from '@/lib/routes';
 
@@ -14,6 +8,7 @@ assert.ok(flatIds.includes('godkjenning'));
 assert.ok(flatIds.includes('innspill'));
 assert.ok(flatIds.includes('sak-avstemning'));
 assert.ok(flatIds.includes('appens-fremtid'));
+assert.ok(!flatIds.includes('oppgaver'));
 
 const innspill = adminNavItems.find((item) => item.id === 'innspill');
 assert.ok(innspill);
@@ -29,13 +24,10 @@ const vurder = adminNavItems.find((item) => item.id === 'godkjenning');
 assert.ok(vurder);
 assert.equal(vurder.href, routes.adminGodkjenning);
 
-const oppgaverSection = adminHubSections.find((s) => s.id === 'data');
-assert.ok(oppgaverSection);
+const dataSection = adminHubSections.find((s) => s.id === 'data');
+assert.ok(dataSection);
 
 assert.equal(adminNavIsActive(adminHubRoutes.data.appensFremtid, routes.adminForslag), true);
 assert.equal(adminNavIsActive(routes.admin, routes.admin), true);
-
-assert.equal(ADMIN_OPPGAVER_VIKUNJA_URL, 'https://oppgaver.heyklever.app');
-assert.equal(ADMIN_OPPGAVER_VIKUNJA_ARIA_LABEL, 'Oppgaver i Vikunja (åpnes i ny fane)');
 
 console.log('admin/nav.test.ts: ok');
