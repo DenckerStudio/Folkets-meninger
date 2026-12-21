@@ -14,6 +14,15 @@ import {
 } from '@/lib/site-nav-links';
 import { ADMIN_URL, DASHBOARD_PREFIX, routes } from '@/lib/routes';
 
+test('sporsmal is in extendedNavItems without loginRequired', () => {
+  const sporsmal = extendedNavItems.find((item) => item.href === routes.sporsmal);
+  assert.ok(sporsmal);
+  assert.equal(sporsmal.title, 'Spørsmål');
+  assert.equal(sporsmal.loginRequired, undefined);
+  assert.equal(extendedNavItems[0]?.href, routes.sporsmal);
+  assert.equal(extendedNavItems[1]?.href, routes.politikere);
+});
+
 test('dashboard sidebar is composed from core, extended, and account tiers', () => {
   assert.deepEqual(
     dashboardSidebarNavItems.map((item) => item.href),
@@ -97,6 +106,7 @@ test('dashboard sidebar has exact title order', () => {
     'Saker',
     'Avstemninger',
     'Høringer',
+    'Spørsmål',
     'Politikere',
     'Kalender',
     'Innsikt',

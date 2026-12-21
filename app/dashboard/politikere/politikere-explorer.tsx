@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ArrowRight, Landmark, MapPin, Search, ShieldCheck } from 'lucide-react';
 import { EmptyState } from '@/components/dashboard/empty-state';
+import { SurfaceCard } from '@/components/dashboard/surface-card';
 import { VisFlereListFooter } from '@/components/dashboard/vis-flere-list-footer';
 import { useDashboardListPagination } from '@/hooks/use-dashboard-list-pagination';
 import { TeamProfileGrid, TeamProfileGridItem } from '@/components/ui/team-profile-grid';
@@ -22,10 +23,16 @@ import { cn } from '@/lib/utils';
 function PolitikerCard({ rep }: { rep: PolitikerOversikt }) {
   const roleLabel = rep.tittel || 'Stortingsrepresentant';
   const locationLabel = rep.departement || rep.fylke.navn;
+  const sakerCount = rep.saker_count ?? 0;
+  const sporsmalCount = rep.sporsmal_count ?? 0;
+  const votesCount = rep.votes_count ?? 0;
 
   return (
     <SectionSettle className="h-full w-full min-w-0">
-      <div className="flex h-full min-h-[22rem] w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-shadow hover:shadow-md">
+      <SurfaceCard
+        className="flex h-full min-h-[22rem] w-full min-w-0 flex-col overflow-hidden p-0 transition-shadow hover:shadow-md"
+        padded={false}
+      >
         <Link href={routes.politiker(String(rep.id))} className="group block min-w-0 flex-1 p-6 pb-4">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-2 gap-y-2">
             <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-border bg-muted/40">
@@ -58,6 +65,19 @@ function PolitikerCard({ rep }: { rep: PolitikerOversikt }) {
             <MapPin className="mr-1.5 h-3.5 w-3.5 shrink-0" aria-hidden />
             <span className="truncate">{locationLabel}</span>
           </p>
+          {(sakerCount > 0 || sporsmalCount > 0 || votesCount > 0) && (
+            <ul className="mt-4 flex flex-wrap gap-2 text-xs text-muted-foreground">
+              {sakerCount > 0 ? (
+                <li className="rounded-full border border-border bg-muted/40 px-2.5 py-1">{sakerCount} saker</li>
+              ) : null}
+              {sporsmalCount > 0 ? (
+                <li className="rounded-full border border-border bg-muted/40 px-2.5 py-1">{sporsmalCount} spørsmål</li>
+              ) : null}
+              {votesCount > 0 ? (
+                <li className="rounded-full border border-border bg-muted/40 px-2.5 py-1">{votesCount} avstemninger</li>
+              ) : null}
+            </ul>
+          )}
         </Link>
 
         <div className="flex flex-col items-stretch gap-3 border-t border-border bg-muted/40 px-6 py-4">
@@ -78,7 +98,7 @@ function PolitikerCard({ rep }: { rep: PolitikerOversikt }) {
             <ArrowRight className="ml-1.5 h-4 w-4" />
           </Link>
         </div>
-      </div>
+      </SurfaceCard>
     </SectionSettle>
   );
 }
@@ -202,7 +222,7 @@ export default function PolitikereExplorer({ politikere }: PolitikereExplorerPro
       </SectionSettle>
 
       <SectionSettle>
-        <div className="flex flex-col items-stretch justify-between gap-4 sm:flex-row sm:items-center">
+        <SurfaceCard className="flex flex-col items-stretch justify-between gap-4 sm:flex-row sm:items-center" padded>
           <div className="relative w-full sm:w-96">
             <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
               <Search className="h-5 w-5 text-muted-foreground" />
@@ -215,14 +235,14 @@ export default function PolitikereExplorer({ politikere }: PolitikereExplorerPro
               placeholder="Søk i politikere"
             />
           </div>
-          <div className="flex items-center rounded-xl border border-border bg-card px-4 py-2 text-sm text-muted-foreground shadow-sm">
+          <div className="flex min-h-11 items-center rounded-xl border border-border bg-muted/40 px-4 py-2 text-sm text-muted-foreground">
             <ShieldCheck className="mr-2 h-4 w-4 text-brand" />
             <span>
               {listedPolitikere.length} i listen
               {searchQuery.trim() || selectedParty ? ` (av ${politikere.length} totalt)` : ''}
             </span>
           </div>
-        </div>
+        </SurfaceCard>
       </SectionSettle>
 
       {showRegjeringSection ? (

@@ -1,4 +1,5 @@
-import { getPolitikereOversikt, getSakDetail, type PolitikerOversikt, type StortingetSakDetail } from '@/lib/stortinget';
+import { getPolitikereOversikt } from '@/lib/politikere-oversikt-load';
+import { getSakDetail, type PolitikerOversikt, type StortingetSakDetail } from '@/lib/stortinget';
 import {
   STORTINGET_MIN_DATE_MS,
   fetchStortingetHoringer,

@@ -1,4 +1,4 @@
-import { getPolitikereOversikt } from '@/lib/stortinget';
+import { getPolitikereOversikt } from '@/lib/politikere-oversikt-load';
 import PolitikereExplorer from './politikere-explorer';
 
 export async function PolitikereExplorerLoader() {

@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getPolitikereOversikt } from '@/lib/stortinget';
+import { getPolitikereOversikt } from '@/lib/politikere-oversikt-load';
 import { getPolitikerProfileData } from '@/lib/politiker-profile-data';
 import { buildPageMetadata, truncateDescription } from '@/lib/seo/metadata';
 import PolitikerProfileShell from '@/components/politikere/politiker-profile-shell';
@@ -9,7 +9,7 @@ import { isPolitikerTabId } from '@/components/politikere/politiker-tabs';
 import { PolitikerStemmerServerPanel } from '@/components/politikere/politiker-stemmer-server-panel';
 import { PolitikerStemmerLoading } from '@/components/politikere/politiker-stemmer-loading';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 1800;
 
 export async function generateMetadata({
   params,
@@ -63,7 +63,13 @@ export default async function PolitikerDetailPage({
 }) {
   const { id } = await params;
   const { tab: tabParam } = await searchParams;
-  const activeTab = isPolitikerTabId(tabParam ?? null) ? tabParam! : 'oversikt';
+  const resolvedTab =
+    tabParam === 'forslag' || tabParam === 'saksordfoerer' || tabParam === 'temaer'
+      ? 'saker'
+      : tabParam === 'svar'
+        ? 'sporsmal'
+        : tabParam;
+  const activeTab = isPolitikerTabId(resolvedTab ?? null) ? resolvedTab! : 'oversikt';
   const politikere = await getPolitikereOversikt();
   const rep = politikere.find((r) => String(r.id) === String(id));
 

@@ -9,7 +9,7 @@ import { getServerSupabase } from '@/lib/supabase-server';
 import { getUserStanceHistory, getUserStanceSignals } from '@/lib/stances/service';
 import { requireStemmePlus } from '@/lib/stemme-plus/entitlement';
 import { fetchStortingetHoringById, getHoringTitle } from '@/lib/stortinget-horinger';
-import { getPolitikereOversikt } from '@/lib/stortinget';
+import { getPolitikereOversikt } from '@/lib/politikere-oversikt-load';
 import { trustedClientIp } from '@/lib/trusted-client-ip';
 
 export const dynamic = 'force-dynamic';

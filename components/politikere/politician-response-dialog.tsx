@@ -5,9 +5,16 @@ import Link from 'next/link';
 import { ExternalLink, MessageSquareQuote, ShieldCheck } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 import { routes } from '@/lib/routes';
-import type { PolitikerOfficialResponse } from '@/lib/politiker-profile-data';
 import { formatLongDate } from '@/lib/format/date';
 import type { PolitikerOversikt } from '@/lib/stortinget';
+
+export type PolitikerOfficialResponse = {
+  id: string;
+  stortingetIssueId: string;
+  issueTitle: string | null;
+  content: string;
+  publishedAt: string;
+};
 
 type PoliticianResponseDialogProps = {
   rep: PolitikerOversikt;
