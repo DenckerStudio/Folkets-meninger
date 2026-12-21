@@ -1,7 +1,10 @@
 import { HeartHandshake } from 'lucide-react';
 import { CivicTick } from '@/components/icons/civic';
 import { StemmePlusPublicCta } from '@/components/stemme-plus/stemme-plus-public-cta';
+import { StemmePlusPublicPricing } from '@/components/stemme-plus/stemme-plus-public-pricing';
+import { SupportPoolSection } from '@/components/stemme-plus/support-pool-section';
 import { TrustDocLayout } from '@/components/trust/trust-doc-layout';
+import { isStripeCheckoutConfigured } from '@/lib/stripe/config';
 import { buildPageMetadata } from '@/lib/seo/metadata';
 import { routes } from '@/lib/routes';
 import {
@@ -19,6 +22,7 @@ export const metadata = buildPageMetadata({
 
 export default function StemmePlusPublicPage() {
   const priceLabel = formatStemmePlusMonthlyPrice();
+  const checkoutConfigured = isStripeCheckoutConfigured();
 
   return (
     <TrustDocLayout
@@ -34,6 +38,20 @@ export default function StemmePlusPublicPage() {
           Viktig
         </p>
         <p className="mt-2">{STEMME_PLUS_NON_INFLUENCE_NOTE}</p>
+      </section>
+
+      <SupportPoolSection className="my-2" />
+
+      <section>
+        <h2 className="text-xl font-bold text-foreground">Velg hvordan du vil støtte</h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          <span className="font-medium text-foreground">Månedlig abonnement</span> gir Stemme+-fordeler.
+          <span className="font-medium text-foreground"> Engangsdonasjon</span> er et enkelt beløp uten
+          abonnement.
+        </p>
+        <div className="mt-4">
+          <StemmePlusPublicPricing checkoutConfigured={checkoutConfigured} />
+        </div>
       </section>
 
       <section className="rounded-xl border border-border bg-muted/30 p-4">

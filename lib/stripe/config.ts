@@ -1,6 +1,6 @@
 /**
  * Stripe checkout for Stemme+ on fm-web (Coolify).
- * Checkout stays disabled until secret key + Stemme+ Price id exist.
+ * Checkout stays disabled until secret key exists (Stemme+ uses dynamic price_data).
  */
 export type StripeRuntimeConfig = {
   checkoutConfigured: boolean;
@@ -18,7 +18,7 @@ export function getStripeRuntimeConfig(): StripeRuntimeConfig {
   const publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim() || null;
 
   return {
-    checkoutConfigured: Boolean(secretKey && priceId),
+    checkoutConfigured: Boolean(secretKey),
     webhookConfigured: Boolean(secretKey && webhookSecret),
     secretKey,
     webhookSecret,

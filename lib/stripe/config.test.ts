@@ -22,9 +22,13 @@ for (const key of keys) {
 assert.equal(getStripeRuntimeConfig().checkoutConfigured, false);
 
 process.env.STRIPE_SECRET_KEY = 'sk_test_123';
-process.env.STRIPE_STEMME_PLUS_PRICE_ID = 'price_123';
 assert.equal(getStripeRuntimeConfig().checkoutConfigured, true);
 assert.equal(getStripeRuntimeConfig().webhookConfigured, false);
+assert.equal(getStripeRuntimeConfig().priceId, null);
+
+process.env.STRIPE_STEMME_PLUS_PRICE_ID = 'price_123';
+assert.equal(getStripeRuntimeConfig().priceId, 'price_123');
+assert.equal(getStripeRuntimeConfig().checkoutConfigured, true);
 
 assert.equal(getStemmePlusAppBaseUrl(undefined), STEMME_PLUS_DEFAULT_APP_BASE_URL);
 assert.equal(getStemmePlusAppBaseUrl(''), STEMME_PLUS_DEFAULT_APP_BASE_URL);

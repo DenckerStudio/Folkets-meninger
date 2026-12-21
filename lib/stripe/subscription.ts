@@ -142,9 +142,10 @@ export async function recordStripeEvent(eventId: string, type: string): Promise<
 export async function createStemmePlusCheckoutSession(args: {
   userId: string;
   email: string | null;
+  amountNok: number;
 }): Promise<{ url: string } | { error: string; status: number }> {
   const config = getStripeRuntimeConfig();
-  if (!config.checkoutConfigured || !config.secretKey || !config.priceId) {
+  if (!config.checkoutConfigured || !config.secretKey) {
     return {
       status: 503,
       error: 'Betaling er ikke tilgjengelig akkurat nå. Prøv igjen senere.',
@@ -153,21 +154,102 @@ export async function createStemmePlusCheckoutSession(args: {
 
   const baseUrl = getStemmePlusAppBaseUrl();
   const stripe = new Stripe(config.secretKey);
+  const amountNok = args.amountNok;
   const session = await stripe.checkout.sessions.create({
     mode: 'subscription',
-    line_items: [{ price: config.priceId, quantity: 1 }],
+    line_items: [
+      {
+        quantity: 1,
+        price_data: {
+          currency: 'nok',
+          unit_amount: amountNok * 100,
+          recurring: { interval: 'month' },
+          product_data: {
+            name: `Stemme+ (${amountNok} kr/mnd)`,
+            metadata: {
+              kind: 'stemme_plus_subscription',
+            },
+          },
+        },
+      },
+    ],
     success_url: `${baseUrl}/dashboard/min-side/stemme-plus?checkout=success`,
     cancel_url: `${baseUrl}/dashboard/min-side/stemme-plus?checkout=cancel`,
     client_reference_id: args.userId,
     customer_email: args.email || undefined,
-    metadata: { user_id: args.userId },
+    metadata: {
+      user_id: args.userId,
+      kind: 'stemme_plus_subscription',
+      amount_nok: String(amountNok),
+    },
     subscription_data: {
-      metadata: { user_id: args.userId },
+      metadata: {
+        user_id: args.userId,
+        kind: 'stemme_plus_subscription',
+        amount_nok: String(amountNok),
+      },
     },
     allow_promotion_codes: true,
     locale: 'nb',
     // Marketplace Checkout: omit payment_method_types so Stripe picks dynamic methods.
     integration_identifier: `stemmeplus_${randomBytes(4).toString('hex')}`,
+  });
+
+  if (!session.url) {
+    return { status: 500, error: 'Stripe returnerte ingen betalingsside' };
+  }
+  return { url: session.url };
+}
+
+export async function createOneTimeDonationCheckoutSession(args: {
+  amountNok: number;
+  userId?: string | null;
+  email?: string | null;
+}): Promise<{ url: string } | { error: string; status: number }> {
+  const config = getStripeRuntimeConfig();
+  if (!config.checkoutConfigured || !config.secretKey) {
+    return {
+      status: 503,
+      error: 'Betaling er ikke tilgjengelig akkurat nå. Prøv igjen senere.',
+    };
+  }
+
+  const baseUrl = getStemmePlusAppBaseUrl();
+  const stripe = new Stripe(config.secretKey);
+  const amountNok = args.amountNok;
+  const userId = args.userId?.trim() || null;
+
+  const metadata: Record<string, string> = {
+    kind: 'one_time_donation',
+    amount_nok: String(amountNok),
+  };
+  if (userId) {
+    metadata.user_id = userId;
+  }
+
+  const session = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    submit_type: 'donate',
+    line_items: [
+      {
+        quantity: 1,
+        price_data: {
+          currency: 'nok',
+          unit_amount: amountNok * 100,
+          product_data: {
+            name: 'Engangsdonasjon til Folkets Meninger',
+            metadata: { kind: 'one_time_donation' },
+          },
+        },
+      },
+    ],
+    success_url: `${baseUrl}/stemme-plus?donate=success`,
+    cancel_url: `${baseUrl}/stemme-plus?donate=cancel`,
+    client_reference_id: userId ?? undefined,
+    customer_email: args.email?.trim() || undefined,
+    metadata,
+    locale: 'nb',
+    integration_identifier: `donation_${randomBytes(4).toString('hex')}`,
   });
 
   if (!session.url) {

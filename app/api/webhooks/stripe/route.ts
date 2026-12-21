@@ -2,6 +2,11 @@ import { NextResponse } from 'next/server';
 import type Stripe from 'stripe';
 import { getStripeRuntimeConfig } from '@/lib/stripe/config';
 import {
+  recordChargeRefundedContribution,
+  recordCheckoutDonationContribution,
+  recordInvoiceSubscriptionContribution,
+} from '@/lib/stripe/support-contributions';
+import {
   applyStripeSubscriptionToUser,
   clearStripeSubscription,
   getStripeClient,
@@ -43,6 +48,10 @@ export async function POST(request: Request) {
     switch (event.type) {
       case 'checkout.session.completed': {
         const session = event.data.object as Stripe.Checkout.Session;
+        if (session.mode === 'payment') {
+          await recordCheckoutDonationContribution(session);
+          break;
+        }
         if (session.mode !== 'subscription' || !session.subscription) break;
         const subscriptionId =
           typeof session.subscription === 'string'
@@ -54,6 +63,16 @@ export async function POST(request: Request) {
           customerId: typeof session.customer === 'string' ? session.customer : null,
           subscription,
         });
+        break;
+      }
+      case 'invoice.paid': {
+        const invoice = event.data.object as Stripe.Invoice;
+        await recordInvoiceSubscriptionContribution(invoice);
+        break;
+      }
+      case 'charge.refunded': {
+        const charge = event.data.object as Stripe.Charge;
+        await recordChargeRefundedContribution(charge);
         break;
       }
       case 'customer.subscription.created':

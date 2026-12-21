@@ -9,7 +9,17 @@ import { CivicTick } from '@/components/icons/civic';
 import { ByokSettings, type ByokMetaView } from '@/components/profile/byok-settings';
 import { ProfileCard } from '@/components/profile/profile-card';
 import { StemmePlusBadge } from '@/components/profile/stemme-plus-badge';
+import { StemmePlusAmountPicker } from '@/components/stemme-plus/stemme-plus-amount-picker';
+import { SupportPoolSection } from '@/components/stemme-plus/support-pool-section';
 import { Button } from '@/components/ui/button';
+import {
+  DONATION_QUICK_AMOUNTS_NOK,
+  ONE_TIME_DONATION_MAX_NOK,
+  ONE_TIME_DONATION_MIN_NOK,
+  STEMME_PLUS_QUICK_AMOUNTS_NOK,
+  STEMME_PLUS_SUBSCRIPTION_MAX_NOK,
+  STEMME_PLUS_SUBSCRIPTION_MIN_NOK,
+} from '@/lib/stemme-plus/amount-nok';
 import {
   STEMME_PLUS_BENEFITS,
   STEMME_PLUS_MONTHLY_PRICE_NOK,
@@ -47,7 +57,9 @@ export function ProfileStemmePlus({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [donateBusy, setDonateBusy] = useState(false);
   const [checkoutBanner, setCheckoutBanner] = useState<'success' | 'cancel' | null>(null);
+  const [donateBanner, setDonateBanner] = useState<'success' | 'cancel' | null>(null);
 
   const loadStatus = useCallback(async () => {
     setLoading(true);
@@ -74,12 +86,22 @@ export function ProfileStemmePlus({
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     const checkoutResult = params.get('checkout');
-    if (checkoutResult !== 'success' && checkoutResult !== 'cancel') return;
-    setCheckoutBanner(checkoutResult);
-    if (checkoutResult === 'success') {
-      void loadStatus();
+    const donateResult = params.get('donate');
+    let changed = false;
+    if (checkoutResult === 'success' || checkoutResult === 'cancel') {
+      setCheckoutBanner(checkoutResult);
+      if (checkoutResult === 'success') {
+        void loadStatus();
+      }
+      params.delete('checkout');
+      changed = true;
     }
-    params.delete('checkout');
+    if (donateResult === 'success' || donateResult === 'cancel') {
+      setDonateBanner(donateResult);
+      params.delete('donate');
+      changed = true;
+    }
+    if (!changed) return;
     const next = params.toString();
     const path = window.location.pathname;
     router.replace(next ? `${path}?${next}` : path, { scroll: false });
@@ -89,11 +111,15 @@ export function ProfileStemmePlus({
   const price = status?.monthly_price_nok ?? STEMME_PLUS_MONTHLY_PRICE_NOK;
   const checkoutConfigured =
     status != null ? status.checkout_configured : serverCheckoutConfigured;
-  const startCheckout = async () => {
+  const startCheckout = async (amountNok: number) => {
     setCheckoutBusy(true);
     setError(null);
     try {
-      const res = await fetch('/api/stemme-plus/checkout', { method: 'POST' });
+      const res = await fetch('/api/stemme-plus/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amountNok }),
+      });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(typeof json.error === 'string' ? json.error : 'Kunne ikke starte betaling');
@@ -107,6 +133,31 @@ export function ProfileStemmePlus({
       setError(e instanceof Error ? e.message : 'Kunne ikke starte betaling');
     } finally {
       setCheckoutBusy(false);
+    }
+  };
+
+  const startDonation = async (amountNok: number) => {
+    setDonateBusy(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/stemme-plus/donate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amountNok }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(typeof json.error === 'string' ? json.error : 'Kunne ikke starte donasjon');
+      }
+      if (typeof json.url === 'string') {
+        window.location.href = json.url;
+        return;
+      }
+      throw new Error('Fant ingen betalingsside. Prøv igjen om litt.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Kunne ikke starte donasjon');
+    } finally {
+      setDonateBusy(false);
     }
   };
 
@@ -140,8 +191,10 @@ export function ProfileStemmePlus({
   return (
     <ProfileCard
       title="Stemme+"
-      description={`Støtt utviklingen (${STEMME_PLUS_MONTHLY_PRICE_NOK} kr/mnd). ${STEMME_PLUS_NON_INFLUENCE_NOTE}`}
+      description={`Støtt utviklingen (månedlig abonnement fra ${STEMME_PLUS_SUBSCRIPTION_MIN_NOK} kr/mnd). ${STEMME_PLUS_NON_INFLUENCE_NOTE}`}
     >
+      <SupportPoolSection className="mb-5" />
+
       {checkoutBanner === 'success' ? (
         <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-900 dark:text-emerald-100">
           <p className="font-semibold">Betaling mottatt</p>
@@ -155,6 +208,19 @@ export function ProfileStemmePlus({
       {checkoutBanner === 'cancel' ? (
         <div className="mb-4 rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
           Betalingen ble avbrutt. Du kan prøve igjen når du vil.
+        </div>
+      ) : null}
+      {donateBanner === 'success' ? (
+        <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-900 dark:text-emerald-100">
+          <p className="font-semibold">Takk for donasjonen!</p>
+          <p className="mt-1 text-emerald-800/90 dark:text-emerald-100/90">
+            Engangsdonasjonen gir ikke Stemme+-abonnement.
+          </p>
+        </div>
+      ) : null}
+      {donateBanner === 'cancel' ? (
+        <div className="mb-4 rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+          Donasjonen ble avbrutt. Du kan prøve igjen når du vil.
         </div>
       ) : null}
       <div className="rounded-xl border border-border bg-muted/30 p-4">
@@ -233,21 +299,37 @@ export function ProfileStemmePlus({
             />
           ) : null}
         </div>
-      ) : (
-        <div className="mt-5 space-y-3">
-          {checkoutConfigured ? (
-            <Button
-              type="button"
-              className="min-h-11 w-full sm:w-auto"
-              onClick={() => void startCheckout()}
-              disabled={checkoutBusy || loading}
-            >
-              {checkoutBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              Bli Stemme+ — {price} kr/mnd
-            </Button>
-          ) : null}
-        </div>
-      )}
+      ) : checkoutConfigured ? (
+        <StemmePlusAmountPicker
+          className="mt-5"
+          title="Stemme+ månedlig abonnement"
+          description={`Velg månedsbeløp fra ${STEMME_PLUS_SUBSCRIPTION_MIN_NOK} kr. Du får medlemsfordeler hver måned til du avslutter abonnementet.`}
+          quickAmounts={STEMME_PLUS_QUICK_AMOUNTS_NOK}
+          defaultAmount={STEMME_PLUS_MONTHLY_PRICE_NOK}
+          minNok={STEMME_PLUS_SUBSCRIPTION_MIN_NOK}
+          maxNok={STEMME_PLUS_SUBSCRIPTION_MAX_NOK}
+          submitLabel="Start månedlig abonnement"
+          disabled={loading}
+          busy={checkoutBusy}
+          onSubmit={startCheckout}
+        />
+      ) : null}
+
+      {checkoutConfigured ? (
+        <StemmePlusAmountPicker
+          className="mt-5"
+          title="Engangsdonasjon (uten abonnement)"
+          description="Støtt arbeidet vårt med et enkelt beløp. Gir ikke Stemme+-fordeler og oppretter ikke abonnement."
+          quickAmounts={DONATION_QUICK_AMOUNTS_NOK}
+          defaultAmount={100}
+          minNok={ONE_TIME_DONATION_MIN_NOK}
+          maxNok={ONE_TIME_DONATION_MAX_NOK}
+          submitLabel="Gi engangsdonasjon"
+          disabled={loading}
+          busy={donateBusy}
+          onSubmit={startDonation}
+        />
+      ) : null}
     </ProfileCard>
   );
 }
