@@ -49,7 +49,17 @@ const okFetch: typeof fetch = async (input) => {
     return jsonResponse({ token: `h.${payload}.s` });
   }
   if (url.includes('/stats?')) {
-    return jsonResponse({ pageviews: 1, visitors: 1, visits: 1 });
+    return jsonResponse({
+      pageviews: 1,
+      visitors: 1,
+      visits: 1,
+      bounces: 0,
+      totaltime: 0,
+      comparison: { pageviews: 0, visitors: 0, visits: 0, bounces: 0, totaltime: 0 },
+    });
+  }
+  if (url.includes('/active')) {
+    return jsonResponse({ visitors: 0 });
   }
   if (url.includes('type=path')) {
     return jsonResponse([]);
@@ -57,8 +67,14 @@ const okFetch: typeof fetch = async (input) => {
   if (url.includes('type=referrer')) {
     return jsonResponse([]);
   }
+  if (url.includes('type=entry') || url.includes('type=exit')) {
+    return jsonResponse([]);
+  }
+  if (url.includes('type=device') || url.includes('type=browser') || url.includes('type=country')) {
+    return jsonResponse([]);
+  }
   if (url.includes('/pageviews?')) {
-    return jsonResponse({ pageviews: [] });
+    return jsonResponse({ pageviews: [], sessions: [] });
   }
   return new Response(null, { status: 404 });
 };

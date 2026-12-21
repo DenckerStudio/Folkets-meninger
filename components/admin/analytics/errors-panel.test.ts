@@ -37,5 +37,17 @@ assert.match(client, /appError=\{appError\}/);
 assert.match(client, /appReady=\{appReady\}/);
 assert.match(client, /aria-hidden="true"/);
 assert.match(client, /\(åpnes i ny fane\)/);
+assert.match(client, /id: 'umami', label: 'Umami'/);
+assert.match(client, /UmamiEmbedPanel/);
+assert.match(client, /umamiShareUrl/);
+assert.match(client, /HybridTimeSeriesChart/);
+assert.doesNotMatch(client, /process\.env/);
+
+const embed = readFileSync(
+  join(process.cwd(), 'components/admin/analytics/umami-embed-panel.tsx'),
+  'utf-8',
+);
+assert.match(embed, /UMAMI_SHARE_URL/);
+assert.match(embed, /Åpne i ny fane/);
 
 console.log('components/admin/analytics/errors-panel.test.ts: ok');
