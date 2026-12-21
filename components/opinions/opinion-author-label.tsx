@@ -1,4 +1,5 @@
 import type { OpinionListItem } from '@/lib/opinions/types';
+import { DEBATE_SUMMARY_SOURCE_LABEL } from '@/lib/research/debate-summaries/constants';
 import { cn } from '@/lib/utils';
 
 type OpinionAuthorLabelProps = {
@@ -8,16 +9,16 @@ type OpinionAuthorLabelProps = {
 
 export function OpinionAuthorLabel({ opinion, className }: OpinionAuthorLabelProps) {
   if (opinion.systemGenerated) {
+    const source =
+      opinion.sourceLabel?.trim() === DEBATE_SUMMARY_SOURCE_LABEL || !opinion.sourceLabel?.trim()
+        ? DEBATE_SUMMARY_SOURCE_LABEL
+        : opinion.sourceLabel.trim();
     return (
       <p className={cn('text-sm text-muted-foreground', className)}>
-        <span className="mr-2 inline-flex min-h-6 items-center rounded-full border border-border bg-muted px-2.5 text-xs font-semibold uppercase tracking-wide text-foreground">
-          Systemgenerert
+        <span className="font-medium text-foreground">
+          Systemgenerert<span aria-hidden> · </span>
+          <span className="font-normal">{source}</span>
         </span>
-        {opinion.sourceLabel ? (
-          <span className="font-medium text-foreground">{opinion.sourceLabel}</span>
-        ) : (
-          <span>Uten brukerprofil</span>
-        )}
       </p>
     );
   }

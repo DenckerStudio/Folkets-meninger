@@ -8,6 +8,7 @@ const source = readFileSync(
 );
 
 assert.match(source, /Systemgenerert/);
+assert.match(source, /DEBATE_SUMMARY_SOURCE_LABEL/);
 assert.doesNotMatch(source, /\bAI\b/);
 
 console.log('components/opinions/opinion-author-label.test.ts ok');

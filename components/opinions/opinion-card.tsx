@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { OpinionAuthorLabel } from '@/components/opinions/opinion-author-label';
 import { OpinionPointsList } from '@/components/opinions/opinion-points-list';
 import { OpinionShareButton } from '@/components/opinions/opinion-share-button';
+import { SystemOpinionWriteCta } from '@/components/opinions/system-opinion-write-cta';
 import { formatOpinionDate, stanceLabel, STANCE_VISUAL } from '@/lib/opinions/labels';
 import type { OpinionListItem } from '@/lib/opinions/types';
 import { formatNumber } from '@/lib/utils';
@@ -63,13 +64,17 @@ export function OpinionCard({ opinion }: OpinionCardProps) {
           <OpinionShareButton opinion={opinion} />
           <Link
             href={routes.opinion(opinion.id)}
-            className="inline-flex flex-1 items-center justify-center rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-foreground hover:bg-brand/90 sm:flex-none"
+            className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-foreground hover:bg-brand/90 sm:flex-none"
           >
             Si For, Blank eller Imot
             <ArrowRight className="ml-1.5 h-4 w-4" />
           </Link>
         </div>
       </div>
+
+      {opinion.systemGenerated ? (
+        <SystemOpinionWriteCta stortingetIssueId={opinion.stortingetIssueId} />
+      ) : null}
     </div>
   );
 }
