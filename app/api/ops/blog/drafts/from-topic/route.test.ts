@@ -56,6 +56,26 @@ async function run() {
     assert.equal(invalidJson.ok, false);
     assert.equal(invalidJson.error_code, 'invalid_input');
     assert.equal(invalidJson.retryable, false);
+
+    const stubEditorial = await POST(
+      new Request('http://localhost/api/ops/blog/drafts/from-topic', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-cron-secret': 'test-cron-secret',
+        },
+        body: JSON.stringify({
+          topic_id: '11111111-1111-4111-8111-111111111111',
+          editorialMarkdown: 'For kort.',
+          title: 'For forslaget',
+        }),
+      }),
+    );
+    assert.equal(stubEditorial.status, 400);
+    const stubJson = await stubEditorial.json();
+    assert.equal(stubJson.ok, false);
+    assert.equal(stubJson.error_code, 'editorial_too_short');
+    assert.equal(stubJson.retryable, false);
   });
 
   console.log('app/api/ops/blog/drafts/from-topic/route.test.ts ok');

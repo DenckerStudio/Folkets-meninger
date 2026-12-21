@@ -3,8 +3,11 @@ import { listResearchTopicBlogDrafts } from '@/lib/admin/research/topic-blog-dra
 import { getResearchTopicByIdResult } from '@/lib/admin/research/topic-service';
 import { isAnswerLlmConfigured } from '@/lib/blog/answer-llm';
 import { finalizeBlogDraftBodyWithSources } from '@/lib/blog/blog-citations';
-import { buildResearchTopicBlogDraftWithSources } from '@/lib/blog/create-blog-draft';
-import type { BlogDraftSource } from '@/lib/blog/blog-draft-sources';
+import {
+  buildResearchTopicBlogDraftWithEditorial,
+  buildResearchTopicBlogDraftWithSources,
+} from '@/lib/blog/create-blog-draft';
+import type { BlogDraftCmsSource, BlogDraftSource } from '@/lib/blog/blog-draft-sources';
 import {
   httpStatusForOpsTopicBlogDraftError,
   isOpsTopicBlogDraftErrorRetryable,
@@ -13,6 +16,12 @@ import {
 } from '@/lib/blog/ops-topic-blog-draft-errors';
 import { createBlogDraft } from '@/lib/blog/service';
 import type { BlogPostSourcePublic } from '@/lib/blog/types';
+import {
+  extractEditorialMarkdownFromBody,
+  validateEditorialBlogDraftInput,
+  type EditorialBlogDraftInput,
+  type EditorialBlogDraftValidationErrorCode,
+} from '@/lib/blog/validate-editorial-blog-draft';
 
 const TOPIC_ID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -33,18 +42,48 @@ export type OpsTopicBlogDraftFailure = {
 
 export type OpsTopicBlogDraftResult = OpsTopicBlogDraftSuccess | OpsTopicBlogDraftFailure;
 
+function editorialValidationToOpsCode(
+  code: EditorialBlogDraftValidationErrorCode,
+): OpsTopicBlogDraftErrorCode {
+  return code;
+}
+
+function optionalTrimmedString(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : undefined;
+}
+
 export function parseOpsTopicBlogDraftBody(
   body: unknown,
-): { ok: true; topicId: string } | { ok: false; error_code: 'invalid_input' } {
+):
+  | { ok: true; topicId: string; editorial: EditorialBlogDraftInput | null }
+  | { ok: false; error_code: 'invalid_input' } {
   if (!body || typeof body !== 'object') {
     return { ok: false, error_code: 'invalid_input' };
   }
-  const topicRaw = (body as Record<string, unknown>).topic_id;
+  const record = body as Record<string, unknown>;
+  const topicRaw = record.topic_id;
   const topicId = typeof topicRaw === 'string' ? topicRaw.trim() : '';
   if (!topicId || !TOPIC_ID_RE.test(topicId)) {
     return { ok: false, error_code: 'invalid_input' };
   }
-  return { ok: true, topicId };
+
+  const editorialMarkdown = extractEditorialMarkdownFromBody(record);
+  if (!editorialMarkdown) {
+    return { ok: true, topicId, editorial: null };
+  }
+
+  return {
+    ok: true,
+    topicId,
+    editorial: {
+      editorialMarkdown,
+      title: optionalTrimmedString(record.title),
+      excerpt: optionalTrimmedString(record.excerpt),
+      sources: record.sources,
+    },
+  };
 }
 
 export function filterOpenResearchTopicBlogDrafts(
@@ -94,8 +133,24 @@ export function opsTopicBlogDraftFailure(
 
 export async function createOpsBlogDraftFromTopic(args: {
   topicId: string;
+  editorial?: EditorialBlogDraftInput | null;
   fetchImpl?: typeof fetch;
 }): Promise<OpsTopicBlogDraftResult> {
+  const editorialInput = args.editorial ?? null;
+  let validatedEditorial: { body_md: string; parsedSources: BlogDraftCmsSource[] } | null =
+    null;
+
+  if (editorialInput) {
+    const validated = validateEditorialBlogDraftInput(editorialInput);
+    if (!validated.ok) {
+      return opsTopicBlogDraftFailure(editorialValidationToOpsCode(validated.error_code));
+    }
+    validatedEditorial = {
+      body_md: validated.body_md,
+      parsedSources: validated.parsedSources,
+    };
+  }
+
   const loaded = await getResearchTopicByIdResult(args.topicId);
   if (!loaded.ok) {
     return opsTopicBlogDraftFailure(
@@ -118,21 +173,35 @@ export async function createOpsBlogDraftFromTopic(args: {
     return opsTopicBlogDraftFailure('draft_exists', open[0]!.id);
   }
 
-  const built = await buildResearchTopicBlogDraftWithSources({
-    requestId: topic.request_id,
-    topicId: topic.id,
-    output: topic.output,
-    fetchImpl: args.fetchImpl,
-    llmOnFailure: 'fail',
-    failOnSearchError: true,
-  });
+  const built = validatedEditorial
+    ? await buildResearchTopicBlogDraftWithEditorial({
+        requestId: topic.request_id,
+        topicId: topic.id,
+        output: topic.output,
+        fetchImpl: args.fetchImpl,
+        failOnSearchError: true,
+        editorial: {
+          ...editorialInput!,
+          body_md: validatedEditorial.body_md,
+          parsedSources: validatedEditorial.parsedSources,
+        },
+      })
+    : await buildResearchTopicBlogDraftWithSources({
+        requestId: topic.request_id,
+        topicId: topic.id,
+        output: topic.output,
+        fetchImpl: args.fetchImpl,
+        llmOnFailure: 'fail',
+        failOnSearchError: true,
+      });
 
   if (!built.ok) {
     return opsTopicBlogDraftFailure(mapBuildCode(built.code));
   }
 
-  const sourceCount = built.sourcesUsed.length;
-  if (isAnswerLlmConfigured() && sourceCount === 0) {
+  const sourceCount = built.input.sources?.length ?? built.sourcesUsed.length;
+
+  if (!validatedEditorial && isAnswerLlmConfigured() && built.sourcesUsed.length === 0) {
     return opsTopicBlogDraftFailure('insufficient_sources');
   }
 

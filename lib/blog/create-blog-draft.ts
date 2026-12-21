@@ -12,6 +12,7 @@ import { sanitizeBlogDraftBodyMarkdown } from '@/lib/blog/blog-draft-body';
 import {
   blogDraftSourcesToCms,
   collectBlogDraftSources,
+  type BlogDraftCmsSource,
   type BlogDraftSource,
 } from '@/lib/blog/blog-draft-sources';
 import type { CreateBlogDraftInput } from '@/lib/blog/service';
@@ -25,6 +26,10 @@ import {
   pickBlogExcerptFromBody,
   topicBlogSlugFromTitle,
 } from '@/lib/admin/research/topic-blog-draft-body';
+import {
+  mergeEditorialBlogDraftCmsSources,
+  type EditorialBlogDraftInput,
+} from '@/lib/blog/validate-editorial-blog-draft';
 
 export type BuildResearchTopicBlogDraftResult =
   | { ok: true; input: CreateBlogDraftInput; sourcesUsed: BlogDraftSource[] }
@@ -205,6 +210,90 @@ export async function buildResearchTopicBlogDraftWithSources(args: {
       ai: {
         model_family: isAnswerLlmConfigured() ? 'answer-llm' : 'research-topic-brief',
         prompt_version: 'topic-blog-multi-source-v1',
+        generated_at: parsed.data.generated_at ?? new Date().toISOString(),
+      },
+    },
+  };
+}
+
+export async function buildResearchTopicBlogDraftWithEditorial(args: {
+  requestId: string;
+  topicId: string;
+  output: unknown;
+  variantId?: string | null;
+  fetchImpl?: typeof fetch;
+  failOnSearchError?: boolean;
+  editorial: EditorialBlogDraftInput & { body_md: string; parsedSources: BlogDraftCmsSource[] };
+}): Promise<BuildResearchTopicBlogDraftResult> {
+  const parsed = researchTopicBriefOutputSchema.safeParse(args.output);
+  if (!parsed.success) {
+    return { ok: false, error: 'Brief-innholdet kan ikke leses', code: 'invalid_output' };
+  }
+
+  const topicTitle = parsed.data.topic_title?.trim();
+  if (!topicTitle) {
+    return { ok: false, error: 'Briefen mangler tittel', code: 'missing_topic_title' };
+  }
+
+  const title = normalizeBlogTitle(args.editorial.title?.trim() || topicTitle);
+  let body_md = sanitizeBlogDraftBodyMarkdown(args.editorial.body_md);
+
+  if (!body_md.trim()) {
+    return { ok: false, error: 'Brief har ikke nok innhold til bloggutkast', code: 'empty_body' };
+  }
+
+  const collected = await collectBlogDraftSources(
+    { kind: 'topic', topicId: args.topicId },
+    { briefOutput: args.output, fetchImpl: args.fetchImpl },
+  );
+  if (args.failOnSearchError && collected.webSearchFailed) {
+    return {
+      ok: false,
+      error: 'Kildesøk feilet. Prøv igjen senere.',
+      code: 'search_error',
+    };
+  }
+
+  const fromCollected = blogDraftSourcesToCms(collected.sources);
+  const cmsSources =
+    args.editorial.parsedSources.length > 0
+      ? mergeEditorialBlogDraftCmsSources(args.editorial.parsedSources, fromCollected)
+      : fromCollected;
+
+  const sourcesUsed = collected.sources;
+  const slug = topicBlogSlugFromTitle(title, args.variantId);
+  if (!isValidBlogSlug(slug)) {
+    return {
+      ok: false,
+      error: 'Kunne ikke lage gyldig nettadresse fra brief-tittelen',
+      code: 'invalid_slug',
+    };
+  }
+
+  const excerptRaw = args.editorial.excerpt?.trim();
+  const excerpt = excerptRaw ? normalizeBlogExcerpt(excerptRaw) : pickBlogExcerptFromBody(body_md, title);
+
+  const suggested_tags = sourcesUsed
+    .map((s) => s.publisher.trim())
+    .filter(Boolean)
+    .slice(0, 8);
+
+  return {
+    ok: true,
+    sourcesUsed,
+    input: {
+      slug,
+      title,
+      excerpt,
+      body_md,
+      category: 'forklart',
+      source_event: researchTopicBlogSourceEvent(args.requestId, args.variantId),
+      review_note: 'Fra tema-brief i Research. Kun utkast — ingenting publiseres automatisk.',
+      suggested_tags,
+      sources: cmsSources,
+      ai: {
+        model_family: 'n8n-editorial',
+        prompt_version: 'topic-blog-n8n-editorial-v1',
         generated_at: parsed.data.generated_at ?? new Date().toISOString(),
       },
     },

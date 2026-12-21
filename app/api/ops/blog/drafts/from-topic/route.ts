@@ -52,7 +52,10 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await createOpsBlogDraftFromTopic({ topicId: parsed.topicId });
+    const result = await createOpsBlogDraftFromTopic({
+      topicId: parsed.topicId,
+      editorial: parsed.editorial,
+    });
     return NextResponse.json(opsTopicBlogDraftJsonBody(result), {
       status: opsTopicBlogDraftResponseStatus(result),
     });

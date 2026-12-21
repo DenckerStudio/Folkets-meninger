@@ -2,6 +2,9 @@ export type OpsTopicBlogDraftErrorCode =
   | 'topic_not_found'
   | 'insufficient_sources'
   | 'invalid_input'
+  | 'editorial_too_short'
+  | 'placeholder_title'
+  | 'invalid_editorial_sources'
   | 'draft_exists'
   | 'llm_timeout'
   | 'llm_error'
@@ -26,6 +29,9 @@ export function httpStatusForOpsTopicBlogDraftError(code: OpsTopicBlogDraftError
     case 'insufficient_sources':
       return 422;
     case 'invalid_input':
+    case 'editorial_too_short':
+    case 'placeholder_title':
+    case 'invalid_editorial_sources':
       return 400;
     case 'draft_exists':
       return 409;
@@ -48,6 +54,11 @@ export const OPS_TOPIC_BLOG_DRAFT_ERROR_MESSAGE: Record<OpsTopicBlogDraftErrorCo
   topic_not_found: 'Fant ikke research-tema.',
   insufficient_sources: 'Temaet er ikke klart for bloggutkast eller har for få kilder.',
   invalid_input: 'Ugyldig forespørsel.',
+  editorial_too_short:
+    'Redaksjonell tekst er for kort. Utkastet må ha minst 150 ord i brødteksten.',
+  placeholder_title: 'Tittelen ser ut som en plassholder. Oppgi en konkret redaksjonell tittel.',
+  invalid_editorial_sources:
+    'Én eller flere kilder er ugyldige. Hver kilde trenger tittel/etikett og en http- eller https-adresse.',
   draft_exists: 'Det finnes allerede et åpent bloggutkast for dette temaet.',
   llm_timeout: 'Tekstgenerering tok for lang tid. Prøv igjen senere.',
   llm_error: 'Tekstgenerering feilet. Prøv igjen senere.',
