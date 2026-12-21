@@ -28,7 +28,7 @@ assert.match(
 );
 assert.match(migration, /GRANT ALL ON TABLE public\.politician_media_appearances TO service_role/i);
 assert.match(migration, /politician_media_appearances_public_read/i);
-assert.match(migration, /USING \(true\)/);
+assert.match(migration, /USING \(id IS NOT NULL\)/);
 
 assert.match(migration, /DROP CONSTRAINT IF EXISTS topic_external_signals_kind_check/);
 assert.match(migration, /'nrk_debatten'/);

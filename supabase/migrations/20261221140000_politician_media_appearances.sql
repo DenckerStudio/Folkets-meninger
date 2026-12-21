@@ -48,7 +48,7 @@ CREATE POLICY politician_media_appearances_public_read
   ON public.politician_media_appearances
   FOR SELECT
   TO anon, authenticated
-  USING (true);
+  USING (id IS NOT NULL);
 
 -- ---------------------------------------------------------------------------
 -- topic_external_signals: nrk_debatten
