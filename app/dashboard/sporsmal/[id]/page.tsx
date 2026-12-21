@@ -1,17 +1,19 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import { Calendar, User } from 'lucide-react';
+import { Calendar, ExternalLink, User } from 'lucide-react';
 import { BackButton } from '@/components/dashboard/back-button';
 import { DashboardPage } from '@/components/dashboard/dashboard-page';
 import { STORTINGET_ACTIVE_SESSION_ID } from '@/lib/stortinget-config';
+import { stortingetReferatPublicUrl } from '@/lib/stortinget-sporsmal/db-types';
 import {
   findSporsmalById,
   formatSporsmalDate,
-  formatSporsmalStatus,
+  getSporsmalDetailHeading,
   getSporsmalEmner,
   getSporsmalFraNavn,
-  getSporsmalTitle,
+  getSporsmalQuestionBody,
+  getSporsmalSecondaryStatusLabel,
   isSporsmalBesvart,
   sporsmalTypeLabel,
 } from '@/lib/stortinget-sporsmal';
@@ -23,6 +25,17 @@ import { routes } from '@/lib/routes';
 import { buildPageMetadata, truncateDescription } from '@/lib/seo/metadata';
 
 export const revalidate = 3600;
+
+function SporsmalTextBlock({ label, text }: { label: string; text: string }) {
+  return (
+    <section className="space-y-2">
+      <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{label}</h2>
+      <div className="text-base leading-relaxed text-foreground whitespace-pre-wrap rounded-2xl border border-border bg-muted/30 p-4">
+        {text}
+      </div>
+    </section>
+  );
+}
 
 export async function generateMetadata({
   params,
@@ -38,7 +51,7 @@ export async function generateMetadata({
       canonicalPath: `/dashboard/sporsmal/${id}`,
     });
   }
-  const title = getSporsmalTitle(result.item);
+  const title = getSporsmalDetailHeading(result.item);
   return buildPageMetadata({
     title: truncateDescription(title, 70),
     description: truncateDescription(getSporsmalSearchText(result.item)),
@@ -61,14 +74,21 @@ export default async function SporsmalDetailPage({
   }
 
   const { item: question, type } = result;
-  const title = getSporsmalTitle(question);
+  const heading = getSporsmalDetailHeading(question);
+  const questionBody = getSporsmalQuestionBody(question);
   const fraNavn = getSporsmalFraNavn(question);
   const emner = getSporsmalEmner(question);
   const theme = resolveSporsmalTheme(question);
   const besvart = isSporsmalBesvart(question);
   const sendt = formatSporsmalDate(question.sendt_dato) ?? formatSporsmalDate(question.datert_dato);
   const besvartDato = formatSporsmalDate(question.besvart_dato);
-  const statusLabel = formatSporsmalStatus(question.status);
+  const statusLabel = getSporsmalSecondaryStatusLabel(question.status, { besvart });
+  const begrunnelse = question.begrunnelse?.trim();
+  const answerText = question.answer_text?.trim();
+  const followups = question.followups ?? [];
+  const referatId = question.referat_id?.trim();
+  const sesjonId = question.sesjon_id ?? STORTINGET_ACTIVE_SESSION_ID;
+
   const fullText = getSporsmalSearchText(question);
 
   const saker = await getSakerWithCache({ includeAll: false, preferDb: true });
@@ -76,6 +96,10 @@ export default async function SporsmalDetailPage({
     saker.map((sak) => ({ id: sak.id, henvisning: sak.henvisning ?? null })),
   );
   const sakId = resolveSporsmalSakId(fullText, henvisningIndex);
+
+  const answerBadgeClass = besvart
+    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60'
+    : 'bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60';
 
   return (
     <DashboardPage>
@@ -89,25 +113,48 @@ export default async function SporsmalDetailPage({
           <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-muted text-foreground">
             {theme}
           </span>
-          <span
-            className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-              besvart ? 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800' : 'bg-amber-100 dark:bg-amber-950/50 text-amber-800'
-            }`}
-          >
+          <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold ${answerBadgeClass}`}>
             {besvart ? 'Besvart' : 'Ubesvart'}
           </span>
           {statusLabel && (
-            <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium bg-muted text-foreground">
+            <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium bg-muted text-foreground border border-border">
               {statusLabel}
             </span>
           )}
         </div>
 
-        <h1 className="text-2xl font-bold text-foreground">{title}</h1>
+        <h1 className="text-2xl font-bold text-foreground">{heading}</h1>
 
-        {fullText.length > 200 && (
-          <div className="prose prose-sm max-w-none text-foreground whitespace-pre-wrap">{fullText}</div>
-        )}
+        {questionBody ? <SporsmalTextBlock label="Spørsmål" text={questionBody} /> : null}
+
+        {begrunnelse ? <SporsmalTextBlock label="Begrunnelse" text={begrunnelse} /> : null}
+
+        {answerText ? <SporsmalTextBlock label="Svar" text={answerText} /> : null}
+
+        {followups.length > 0 ? (
+          <section className="space-y-3">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+              Replikker og oppfølging
+            </h2>
+            <ul className="space-y-3">
+              {followups.map((entry, index) => {
+                const speaker =
+                  entry.speaker_name?.trim() || entry.speaker?.trim() || `Replikk ${index + 1}`;
+                return (
+                  <li
+                    key={`${speaker}-${index}`}
+                    className="rounded-2xl border border-border bg-muted/30 p-4 space-y-1"
+                  >
+                    <p className="text-sm font-semibold text-foreground">{speaker}</p>
+                    <p className="text-base leading-relaxed text-foreground whitespace-pre-wrap">{entry.text}</p>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ) : null}
+
+        {referatId ? <ReferatLink sesjonId={sesjonId} referatId={referatId} /> : null}
 
         <dl className="grid sm:grid-cols-2 gap-4 text-sm">
           {fraNavn && (
@@ -185,5 +232,22 @@ export default async function SporsmalDetailPage({
         )}
       </article>
     </DashboardPage>
+  );
+}
+
+function ReferatLink({ sesjonId, referatId }: { sesjonId: string; referatId: string }) {
+  const href = stortingetReferatPublicUrl(sesjonId, referatId);
+  return (
+    <div>
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-brand hover:underline"
+      >
+        <ExternalLink className="h-4 w-4" aria-hidden />
+        Åpne stortingsreferat på Stortinget.no
+      </a>
+    </div>
   );
 }
