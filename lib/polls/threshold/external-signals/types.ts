@@ -3,6 +3,7 @@ export const TOPIC_EXTERNAL_SIGNAL_KINDS = [
   'stortinget_kalender',
   'rss_headline',
   'stortinget_sak',
+  'nrk_debatten',
 ] as const;
 
 export type TopicExternalSignalKind = (typeof TOPIC_EXTERNAL_SIGNAL_KINDS)[number];

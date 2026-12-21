@@ -5,6 +5,8 @@ import { getPolitikereOversikt } from '@/lib/politikere-oversikt-load';
 import { getPolitikerProfileData } from '@/lib/politiker-profile-data';
 import { buildPageMetadata, truncateDescription } from '@/lib/seo/metadata';
 import PolitikerProfileShell from '@/components/politikere/politiker-profile-shell';
+import { PolitikerMediaPanel } from '@/components/politikere/politiker-media-panel';
+import { loadPoliticianMediaAppearances } from '@/lib/politician-media/db-read';
 import { isPolitikerTabId } from '@/components/politikere/politiker-tabs';
 import { PolitikerStemmerServerPanel } from '@/components/politikere/politiker-stemmer-server-panel';
 import { PolitikerStemmerLoading } from '@/components/politikere/politiker-stemmer-loading';
@@ -90,9 +92,25 @@ export default async function PolitikerDetailPage({
       </Suspense>
     ) : null;
 
+  const mediaAppearances =
+    activeTab === 'media' ? await loadPoliticianMediaAppearances(String(rep.id)) : [];
+
+  const mediaContent =
+    activeTab === 'media' ? (
+      <PolitikerMediaPanel
+        politicianName={[rep.fornavn, rep.etternavn].filter(Boolean).join(' ').trim()}
+        appearances={mediaAppearances}
+      />
+    ) : null;
+
   return (
     <Suspense fallback={<div className="max-w-5xl mx-auto py-12 text-center text-muted-foreground">Laster profil…</div>}>
-      <PolitikerProfileShell rep={rep} profile={profile} stemmerContent={stemmerContent} />
+      <PolitikerProfileShell
+        rep={rep}
+        profile={profile}
+        stemmerContent={stemmerContent}
+        mediaContent={mediaContent}
+      />
     </Suspense>
   );
 }

@@ -8,7 +8,7 @@ export type PolitikerTabDefinition = {
   label: string;
   icon: LucideIcon;
   description: string;
-  /** Fase 4: «I media» — defineres her, vises ikke i UI før den er implementert. */
+  /** Skjult til fanen er klar for brukere (fase 4 «I media»). */
   userVisible?: boolean;
 };
 
@@ -45,8 +45,8 @@ export const POLITIKER_TABS_ALL: PolitikerTabDefinition[] = [
     id: 'media',
     label: 'I media',
     icon: Radio,
-    description: 'Omtale og medier (kommer)',
-    userVisible: false,
+    description: 'Oppsummerte standpunkt fra NRK Debatten',
+    userVisible: true,
   },
 ];
 
