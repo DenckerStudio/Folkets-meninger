@@ -1,23 +1,19 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-  ADMIN_OPPGAVER_VIKUNJA_ARIA_LABEL,
-  ADMIN_OPPGAVER_VIKUNJA_URL,
-} from '@/lib/admin/nav';
 
 const root = process.cwd();
 
 const page = readFileSync(join(root, 'apps/admin/app/dashboard/admin/oppgaver/page.tsx'), 'utf8');
 const sidebar = readFileSync(join(root, 'components/admin/admin-hub-sidebar.tsx'), 'utf8');
+const hubRoutes = readFileSync(join(root, 'lib/admin/hub-routes.ts'), 'utf8');
 
 assert.match(page, /legacyAdminPageRedirect\('\/dashboard\/admin\/oppgaver'/);
+assert.match(hubRoutes, /sourcePath: '\/dashboard\/admin\/oppgaver'/);
+assert.match(hubRoutes, /destinationPath: adminHubRoutes\.oversikt/);
 
-assert.match(sidebar, /ADMIN_OPPGAVER_VIKUNJA_URL|adminHubExternalNavItem\.href/);
-assert.equal(ADMIN_OPPGAVER_VIKUNJA_URL, 'https://oppgaver.heyklever.app');
-assert.match(sidebar, /rel="noopener noreferrer"/);
-assert.match(sidebar, /target="_blank"/);
-assert.match(sidebar, /aria-label=\{externalAriaLabel\(adminHubExternalNavItem\)\}/);
-assert.match(sidebar, /ExternalLink[^>]*aria-hidden/);
+assert.doesNotMatch(sidebar, /adminHubExternalNavItem/);
+assert.doesNotMatch(sidebar, /vikunja/i);
+assert.doesNotMatch(sidebar, /oppgaver\.heyklever\.app/i);
 
 console.log('admin/oppgaver-page.test.ts: ok');

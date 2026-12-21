@@ -83,7 +83,6 @@ export const routes = {
     `${DASHBOARD_PREFIX}/admin/data/research/topics/${encodeURIComponent(id)}`,
   adminVurder: `${DASHBOARD_PREFIX}/admin/godkjenning`,
   adminBlogg: `${DASHBOARD_PREFIX}/admin/innhold/blogg`,
-  adminOppgaver: `${DASHBOARD_PREFIX}/admin/oppgaver`,
   adminKilder: `${DASHBOARD_PREFIX}/admin/data/kilder`,
   adminEmbeddings: `${DASHBOARD_PREFIX}/admin/data/embeddings`,
   adminValgomatPartistandpunkt: `${DASHBOARD_PREFIX}/admin/data/valgomat-partistandpunkt`,

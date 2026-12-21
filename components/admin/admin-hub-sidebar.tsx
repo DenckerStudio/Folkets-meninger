@@ -2,17 +2,11 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ExternalLink, Shield } from 'lucide-react';
-import {
-  adminHubExternalNavItem,
-  adminHubSections,
-  adminNavIsActive,
-  type AdminNavItem,
-} from '@/lib/admin/nav';
+import { Shield } from 'lucide-react';
+import { adminHubSections, adminNavIsActive } from '@/lib/admin/nav';
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -23,11 +17,6 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from '@/components/ui/sidebar';
-import { cn } from '@/lib/utils';
-
-function externalAriaLabel(item: AdminNavItem): string {
-  return item.externalAriaLabel ?? `${item.title} (åpnes i ny fane)`;
-}
 
 type AdminHubSidebarProps = {
   navBadgeCounts?: Record<string, number>;
@@ -35,7 +24,6 @@ type AdminHubSidebarProps = {
 
 export function AdminHubSidebar({ navBadgeCounts = {} }: AdminHubSidebarProps) {
   const pathname = usePathname() ?? '';
-  const OppgaverIcon = adminHubExternalNavItem.icon;
   const homeHref = adminHubSections[0]?.items[0]?.href ?? '/dashboard/admin';
 
   return (
@@ -90,30 +78,6 @@ export function AdminHubSidebar({ navBadgeCounts = {} }: AdminHubSidebarProps) {
           </SidebarGroup>
         ))}
       </SidebarContent>
-      <SidebarFooter className="border-t border-border">
-        <SidebarMenu>
-          <SidebarMenuItem>
-            {adminHubExternalNavItem.external ? (
-              <SidebarMenuButton
-                tooltip={adminHubExternalNavItem.title}
-                render={
-                  <a
-                    href={adminHubExternalNavItem.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={externalAriaLabel(adminHubExternalNavItem)}
-                    className={cn('min-h-11')}
-                  />
-                }
-              >
-                <OppgaverIcon className="h-4 w-4 shrink-0" aria-hidden />
-                <span>{adminHubExternalNavItem.title}</span>
-                <ExternalLink className="ml-auto h-3.5 w-3.5 opacity-60" aria-hidden />
-              </SidebarMenuButton>
-            ) : null}
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   );
