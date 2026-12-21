@@ -22,7 +22,7 @@ export function MinSideLayout({ children }: MinSideLayoutProps) {
 
   return (
     <div className="min-w-0">
-      <div className="border-b border-[#00205b]/10 bg-[#f7f8fb]/90 pb-8 pt-2 -mx-1 px-1 sm:mx-0 sm:rounded-2xl sm:border sm:border-[#00205b]/10 sm:px-6">
+      <div className="border-b border-border bg-card pb-8 pt-2 shadow-sm -mx-1 px-1 sm:mx-0 sm:rounded-2xl sm:border sm:border-border sm:px-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 space-y-2">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand">Min profil</p>
