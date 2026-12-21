@@ -3,7 +3,8 @@ import {
   buildValgomatPartySummaries,
   type SakPartyVotesInput,
 } from '@/lib/valgomat/alignment';
-import { fetchPrimaryPartyVotesForSak } from '@/lib/valgomat/party-votes';
+import { batchFetchPrimaryPartyVotesForIssues } from '@/lib/valgomat/party-votes';
+import { normalizeValgomatIssueId } from '@/lib/valgomat/issue-id';
 import { PARTY_ALIGNMENT_AVAILABLE } from '@/lib/valgomat/scores';
 import { loadEngagedStancesForSession } from '@/lib/valgomat/stances';
 import type { ValgomatPayload } from '@/lib/valgomat/types';
@@ -16,14 +17,12 @@ export class ValgomatServiceError extends Error {
 }
 
 async function loadPartyVotesForIssues(issueIds: string[]): Promise<SakPartyVotesInput[]> {
-  const results = await Promise.all(issueIds.map((id) => fetchPrimaryPartyVotesForSak(id)));
-  return results
-    .filter((row): row is NonNullable<typeof row> => row !== null)
-    .map((row) => ({
-      stortinget_issue_id: row.stortinget_issue_id,
-      votering_tema: row.votering_tema,
-      party_stances: row.party_stances,
-    }));
+  const rows = await batchFetchPrimaryPartyVotesForIssues(issueIds);
+  return rows.map((row) => ({
+    stortinget_issue_id: row.stortinget_issue_id,
+    votering_tema: row.votering_tema,
+    party_stances: row.party_stances,
+  }));
 }
 
 export async function getValgomatForSession(supabase: SupabaseClient): Promise<ValgomatPayload> {
@@ -40,7 +39,13 @@ export async function getValgomatForSession(supabase: SupabaseClient): Promise<V
     };
   }
 
-  const uniqueIssueIds = [...new Set(hjertesaker.map((h) => h.stortinget_issue_id))];
+  const uniqueIssueIds = [
+    ...new Set(
+      hjertesaker
+        .map((h) => normalizeValgomatIssueId(h.stortinget_issue_id))
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
   const sakVotes = await loadPartyVotesForIssues(uniqueIssueIds);
   const partisamsvar = buildValgomatPartySummaries(hjertesaker, sakVotes);
 

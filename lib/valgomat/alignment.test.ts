@@ -46,7 +46,13 @@ const sakVotes = [
   },
 ];
 
-const summaries = buildValgomatPartySummaries(engaged, sakVotes);
+const engagedTrimmed: EngagedUserStance[] = engaged.map((row, index) =>
+  index === 0
+    ? { ...row, stortinget_issue_id: `  ${row.stortinget_issue_id} ` }
+    : row,
+);
+
+const summaries = buildValgomatPartySummaries(engagedTrimmed, sakVotes);
 assert.equal(summaries.length, 2);
 
 const ap = summaries.find((s) => s.party_code === 'A');

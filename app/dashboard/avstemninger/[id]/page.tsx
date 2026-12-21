@@ -7,6 +7,7 @@ import { PollBallot } from '@/components/polls/poll-ballot';
 import { PollRetiredNotice } from '@/components/polls/poll-retired-notice';
 import { PollShareButton } from '@/components/polls/poll-share-button';
 import { PollResultView } from '@/components/polls/poll-result-view';
+import { SakRelatedSporsmalSection } from '@/components/sak/sak-related-sporsmal-section';
 import { isAdmin } from '@/lib/admin/gate';
 import { getServerSupabase } from '@/lib/supabase-server';
 import { formatPollDisplayTitle } from '@/lib/polls/display-title';
@@ -171,6 +172,9 @@ export default async function PollDetailPage({ params }: PageProps) {
         initialTotals={redactPollTotalsForViewer(totals, votingOpen, voteState.hasVoted)}
         initialVote={voteState.vote}
       />
+      {poll.stortingetIssueId ? (
+        <SakRelatedSporsmalSection issueId={poll.stortingetIssueId} />
+      ) : null}
       <section className="space-y-3">
         <h2 className="text-lg font-semibold tracking-tight text-foreground">Resultat per fylke</h2>
         <PollResultView

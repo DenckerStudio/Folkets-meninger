@@ -1,4 +1,5 @@
 import { fetchSakVoteringer } from '@/lib/stortinget-voteringer';
+import { stortingetUrl, type StortingetFormat } from '@/lib/stortinget-utils';
 import { stortingetRepVoteIsFor, stortingetRepVoteIsMot } from '@/lib/stortinget-voteringskode';
 
 export type PartyStance = 'for' | 'mot';
@@ -52,8 +53,13 @@ export function formatVoteringRagSummary(
 export async function fetchPartyStancesForVoteringId(
   voteringId: string,
 ): Promise<Record<string, PartyStance> | null> {
-  const url = `https://data.stortinget.no/eksport/voteringsresultat?voteringid=${encodeURIComponent(voteringId)}&format=json`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(45_000) });
+  const res = await fetch(
+    stortingetUrl('/eksport/voteringsresultat', {
+      voteringid: voteringId,
+      format: 'json' satisfies StortingetFormat,
+    }),
+    { next: { revalidate: 3600 } },
+  );
   if (!res.ok) return null;
   const data = (await res.json()) as {
     voteringsresultat_liste?: Array<{ votering?: number; representant?: { parti?: { id?: string } } }>;
