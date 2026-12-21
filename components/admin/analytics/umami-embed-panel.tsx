@@ -34,7 +34,7 @@ export function UmamiEmbedPanel({ shareUrl, adminUrl }: UmamiEmbedPanelProps) {
       <div className="space-y-4 rounded-xl border border-dashed border-border bg-muted/20 p-6">
         <h2 className="text-sm font-semibold text-foreground">Umami-dashboard</h2>
         <p className="text-sm text-muted-foreground">
-          Delingslenke for innebygd visning er ikke satt opp ennå. Sett miljøvariabelen{' '}
+          Delingslenke for innebygd visning mangler. Sett miljøvariabelen{' '}
           <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">UMAMI_SHARE_URL</code>{' '}
           på serveren for å vise Umami her bak admin-innlogging.
         </p>
