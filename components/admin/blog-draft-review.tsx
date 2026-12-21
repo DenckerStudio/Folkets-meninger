@@ -11,6 +11,7 @@ import {
   type DraftReviewQueue,
 } from '@/components/admin/draft-review-queue-toggle';
 import { EmptyState } from '@/components/dashboard/empty-state';
+import { Checkbox } from '@/components/ui/checkbox';
 import { formatMediumDateTime } from '@/lib/format/date';
 import type { BlogDraftEditSaved } from '@/lib/admin/blog-draft-edit';
 import {
@@ -58,6 +59,7 @@ type BlogDraftReviewProps = {
 
 export function BlogDraftReview({ excludeCategorySlug }: BlogDraftReviewProps = {}) {
   const [queue, setQueue] = useState<DraftReviewQueue>('pending');
+  const [includeAvvist, setIncludeAvvist] = useState(false);
   const [drafts, setDrafts] = useState<BlogDraftReviewItem[]>([]);
   const [cmsConfigured, setCmsConfigured] = useState(true);
   const [editEnabled, setEditEnabled] = useState<boolean | null>(null);
@@ -76,9 +78,10 @@ export function BlogDraftReview({ excludeCategorySlug }: BlogDraftReviewProps = 
     startTransition(async () => {
       setError('');
       try {
-        const res = await fetch(
-          `/api/admin/blog-drafts?queue=${queue === 'expired' ? 'expired' : 'pending'}`,
-        );
+        const params = new URLSearchParams();
+        params.set('queue', queue === 'expired' ? 'expired' : 'pending');
+        if (includeAvvist) params.set('vis_avviste', '1');
+        const res = await fetch(`/api/admin/blog-drafts?${params.toString()}`);
         const json = (await res.json()) as DraftsResponse & { error?: string };
         if (!res.ok) {
           setDrafts([]);
@@ -105,7 +108,7 @@ export function BlogDraftReview({ excludeCategorySlug }: BlogDraftReviewProps = 
   useEffect(() => {
     loadDrafts();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when queue changes
-  }, [queue]);
+  }, [queue, includeAvvist]);
 
   useEffect(() => {
     const hasVisible = Object.values(saveSuccessUntilByDraftId).some((until) => until > Date.now());
@@ -155,6 +158,16 @@ export function BlogDraftReview({ excludeCategorySlug }: BlogDraftReviewProps = 
   return (
     <div className="min-w-0 space-y-4">
       <DraftReviewQueueToggle queue={queue} onQueueChange={setQueue} className="max-w-md" />
+      <div className="flex min-h-11 items-center gap-2">
+        <Checkbox
+          id="blog-draft-vis-avviste"
+          checked={includeAvvist}
+          onCheckedChange={(checked) => setIncludeAvvist(checked === true)}
+        />
+        <label htmlFor="blog-draft-vis-avviste" className="text-sm font-normal text-muted-foreground">
+          Vis avviste
+        </label>
+      </div>
       <p className="text-sm text-muted-foreground">
         {queue === 'pending'
           ? 'Utkast som venter på vurdering før de kan publiseres i bloggen. Utkast utløper etter 72 timer.'

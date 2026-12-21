@@ -2,7 +2,9 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { ExternalLink } from 'lucide-react';
 import { adminHubSections, adminNavIsActive } from '@/lib/admin/nav';
+import type { AdminCmsSidebarLink } from '@/lib/cms/admin-entry';
 import {
   SidebarContent,
   SidebarGroup,
@@ -16,9 +18,10 @@ import {
 
 type AdminHubNavProps = {
   navBadgeCounts?: Record<string, number>;
+  cmsLink?: AdminCmsSidebarLink | null;
 };
 
-export function AdminHubNav({ navBadgeCounts = {} }: AdminHubNavProps) {
+export function AdminHubNav({ navBadgeCounts = {}, cmsLink = null }: AdminHubNavProps) {
   const pathname = usePathname() ?? '';
 
   return (
@@ -63,6 +66,38 @@ export function AdminHubNav({ navBadgeCounts = {} }: AdminHubNavProps) {
           </SidebarGroupContent>
         </SidebarGroup>
       ))}
+      {cmsLink ? (
+        <SidebarGroup className="mt-auto border-t border-border pt-2">
+          <SidebarGroupLabel className="text-xs font-medium text-muted-foreground">
+            Payload CMS
+          </SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  tooltip="Åpne i Payload CMS"
+                  className="min-h-11 font-medium"
+                  render={
+                    <Link
+                      href={cmsLink.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={
+                        cmsLink.external
+                          ? 'Åpne i Payload CMS (ekstern lenke)'
+                          : 'Åpne i Payload CMS'
+                      }
+                    />
+                  }
+                >
+                  <ExternalLink className="h-4 w-4 shrink-0 text-brand" aria-hidden />
+                  <span>Åpne i Payload CMS</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      ) : null}
     </SidebarContent>
   );
 }

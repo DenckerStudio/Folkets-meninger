@@ -8,11 +8,17 @@ import {
 import { addPayloadSessionToUser } from '@/lib/payloadUserSession';
 import { verifyCmsSsoToken } from '@/lib/cmsSsoToken';
 import type { SsoNonceCache } from '@/lib/ssoNonceCache';
+import {
+  resolveCmsSsoFailureLoginUrl,
+  resolveCmsSsoPostExchangeUrl,
+} from '@/lib/ssoRedirectTarget';
 
 export type CmsSsoUserDoc = {
   id: string | number;
   email?: string | null;
   role?: string | null;
+  name?: string | null;
+  createdAt?: string | Date | null;
   sessions?: unknown;
   collection?: string;
   updatedAt?: string | Date | null;
@@ -45,8 +51,16 @@ export async function issuePayloadAuthCookieForUser(args: {
     throw new Error('users collection missing auth config');
   }
 
+  const resolvedEmail = (user.email?.trim() || email.trim()).toLowerCase();
+  if (!resolvedEmail) {
+    throw new Error('SSO user missing email for session persist');
+  }
+  const resolvedRole = user.role?.trim() || 'admin';
+
   const authUser = {
     ...user,
+    email: resolvedEmail,
+    role: resolvedRole,
     collection: userCollection.config.slug,
   } as TypedUser;
 
@@ -59,7 +73,7 @@ export async function issuePayloadAuthCookieForUser(args: {
     sid?: string;
   } = {
     collectionConfig,
-    email,
+    email: resolvedEmail,
     user: authUser,
   };
 
@@ -68,6 +82,12 @@ export async function issuePayloadAuthCookieForUser(args: {
     payload,
     req,
     user: authUser,
+    persist: {
+      email: resolvedEmail,
+      role: resolvedRole,
+      name: user.name ?? null,
+      createdAt: user.createdAt ?? null,
+    },
   });
   if (session.sid) {
     fieldsToSignArgs.sid = session.sid;
@@ -92,6 +112,9 @@ export type HandleCmsSsoExchangeArgs = {
   secret: string | undefined;
   nonceCache: SsoNonceCache;
   nowMs?: number;
+  /** Public CMS origin (SERVER_URL) — used for post-login redirect, not request.url. */
+  publicServerUrl: string;
+  next?: string | null;
   findUserByEmail: (email: string) => Promise<CmsSsoUserDoc | null>;
   issueAuthCookie: (user: CmsSsoUserDoc, email: string) => Promise<string>;
 };
@@ -134,12 +157,28 @@ export async function handleCmsSsoExchange(
   return {
     ok: true,
     setCookie,
-    location: '/admin',
+    location: resolveCmsSsoPostExchangeUrl({
+      serverUrl: args.publicServerUrl,
+      next: args.next,
+    }),
   };
 }
 
-export function ssoExchangeToResponse(result: SsoExchangeResult): Response {
+export function ssoExchangeToResponse(
+  result: SsoExchangeResult,
+  options?: { failureLoginUrl?: string },
+): Response {
   if (!result.ok) {
+    const failureLoginUrl = options?.failureLoginUrl;
+    if (failureLoginUrl) {
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: failureLoginUrl,
+          'Cache-Control': 'no-store',
+        },
+      });
+    }
     return new Response(result.message, {
       status: result.status,
       headers: { 'Cache-Control': 'no-store' },
@@ -154,4 +193,8 @@ export function ssoExchangeToResponse(result: SsoExchangeResult): Response {
       'Cache-Control': 'no-store',
     },
   });
+}
+
+export function cmsSsoExchangeFailureLoginUrl(publicServerUrl: string): string {
+  return resolveCmsSsoFailureLoginUrl(publicServerUrl);
 }

@@ -11,5 +11,7 @@ assert.doesNotMatch(adminNav, /adminHubExternalNavItem/);
 assert.doesNotMatch(navModule, /vikunja/i);
 assert.doesNotMatch(navModule, /oppgaver\.heyklever\.app/i);
 assert.doesNotMatch(navModule, /adminHubExternalNavItem/);
+assert.match(adminNav, /Åpne i Payload CMS/);
+assert.match(adminNav, /cmsLink/);
 
 console.log('admin/admin-shell-external-links.test.ts: ok');

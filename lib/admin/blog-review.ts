@@ -59,13 +59,32 @@ function mapBlogDraftReviewItem(post: PayloadPost): BlogDraftReviewItem {
   };
 }
 
+export const BLOG_REVIEW_REJECTED_STATE = 'avvist';
+
+const PENDING_REVIEW_STATES = 'til_vurdering,ny';
+const PENDING_REVIEW_STATES_WITH_REJECTED = 'til_vurdering,ny,avvist';
+
 const PENDING_BLOG_DRAFT_QUERY = {
   'where[_status][equals]': 'draft',
-  'where[review.state][in]': 'til_vurdering,ny',
   'where[expiredAt][exists]': 'false',
 } as const;
 
-export async function listBlogDraftsForReview(limit = 30): Promise<BlogDraftReviewItem[]> {
+export function filterBlogDraftReviewItems(
+  drafts: BlogDraftReviewItem[],
+  options: { includeAvvist?: boolean } = {},
+): BlogDraftReviewItem[] {
+  if (options.includeAvvist) return drafts;
+  return drafts.filter((row) => row.reviewState !== BLOG_REVIEW_REJECTED_STATE);
+}
+
+export async function listBlogDraftsForReview(
+  limit = 30,
+  options: { includeAvvist?: boolean } = {},
+): Promise<BlogDraftReviewItem[]> {
+  const reviewStates = options.includeAvvist
+    ? PENDING_REVIEW_STATES_WITH_REJECTED
+    : PENDING_REVIEW_STATES;
+
   const data = await payloadFetchList<PayloadPost>(
     'posts',
     {
@@ -73,16 +92,24 @@ export async function listBlogDraftsForReview(limit = 30): Promise<BlogDraftRevi
       limit,
       sort: '-updatedAt',
       ...PENDING_BLOG_DRAFT_QUERY,
+      'where[review.state][in]': reviewStates,
     },
     { revalidate: 0, tags: ['blog-admin-review'] },
   );
 
   if (!data?.docs?.length) return [];
 
-  return data.docs.map(mapBlogDraftReviewItem);
+  return filterBlogDraftReviewItems(data.docs.map(mapBlogDraftReviewItem), options);
 }
 
-export async function listExpiredBlogDraftsForReview(limit = 30): Promise<BlogDraftReviewItem[]> {
+export async function listExpiredBlogDraftsForReview(
+  limit = 30,
+  options: { includeAvvist?: boolean } = {},
+): Promise<BlogDraftReviewItem[]> {
+  const reviewStates = options.includeAvvist
+    ? PENDING_REVIEW_STATES_WITH_REJECTED
+    : PENDING_REVIEW_STATES;
+
   const data = await payloadFetchList<PayloadPost>(
     'posts',
     {
@@ -90,7 +117,7 @@ export async function listExpiredBlogDraftsForReview(limit = 30): Promise<BlogDr
       limit,
       sort: '-expiredAt',
       'where[_status][equals]': 'draft',
-      'where[review.state][in]': 'til_vurdering,ny',
+      'where[review.state][in]': reviewStates,
       'where[expiredAt][exists]': 'true',
     },
     { revalidate: 0, tags: ['blog-admin-review-expired'] },
@@ -98,7 +125,7 @@ export async function listExpiredBlogDraftsForReview(limit = 30): Promise<BlogDr
 
   if (!data?.docs?.length) return [];
 
-  return data.docs.map(mapBlogDraftReviewItem);
+  return filterBlogDraftReviewItems(data.docs.map(mapBlogDraftReviewItem), options);
 }
 
 export function mergeBlogDraftReviewItemAfterEdit(

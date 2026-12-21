@@ -1,7 +1,9 @@
 import { getPayload } from 'payload';
 import config from '@payload-config';
 import { getGlobalSsoNonceCache } from '@/lib/ssoNonceCache';
+import { resolveCmsServerUrl } from '@/lib/serverOrigins';
 import {
+  cmsSsoExchangeFailureLoginUrl,
   handleCmsSsoExchange,
   issuePayloadAuthCookieForUser,
   ssoExchangeToResponse,
@@ -12,6 +14,8 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const token = url.searchParams.get('token');
+  const next = url.searchParams.get('next');
+  const publicServerUrl = resolveCmsServerUrl();
 
   const payload = await getPayload({ config });
   const usersCollection = payload.collections.users;
@@ -20,6 +24,8 @@ export async function GET(request: Request) {
     token,
     secret: process.env.FM_CMS_SSO_SECRET,
     nonceCache: getGlobalSsoNonceCache(),
+    publicServerUrl,
+    next,
     findUserByEmail: async (email) => {
       const docs = await payload.find({
         collection: 'users',
@@ -28,7 +34,23 @@ export async function GET(request: Request) {
         where: { email: { equals: email } },
       });
       const doc = docs.docs[0];
-      return doc ? (doc as { id: string | number; email?: string; role?: string }) : null;
+      if (!doc) return null;
+      const row = doc as {
+        id: string | number;
+        email?: string;
+        role?: string;
+        name?: string | null;
+        createdAt?: string;
+        sessions?: unknown;
+      };
+      return {
+        id: row.id,
+        email: typeof row.email === 'string' && row.email.trim() ? row.email : email,
+        role: row.role,
+        name: row.name ?? null,
+        createdAt: row.createdAt ?? null,
+        sessions: row.sessions,
+      };
     },
     issueAuthCookie: async (user, email) =>
       issuePayloadAuthCookieForUser({
@@ -39,5 +61,7 @@ export async function GET(request: Request) {
       }),
   });
 
-  return ssoExchangeToResponse(result);
+  return ssoExchangeToResponse(result, {
+    failureLoginUrl: cmsSsoExchangeFailureLoginUrl(publicServerUrl),
+  });
 }

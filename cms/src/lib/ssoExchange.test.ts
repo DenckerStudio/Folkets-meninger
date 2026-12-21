@@ -17,11 +17,14 @@ async function run(): Promise<void> {
 
   const adminUser = { id: 1, email: 'admin@example.com', role: 'admin' as const };
 
+  const publicServerUrl = 'https://cms.folkets-meninger.no';
+
   const success = await handleCmsSsoExchange({
     token,
     secret,
     nowMs: baseNow,
     nonceCache: cache,
+    publicServerUrl,
     findUserByEmail: async (email) => (email === 'admin@example.com' ? adminUser : null),
     issueAuthCookie: async () => 'payload-token=jwt; Path=/; HttpOnly; SameSite=Lax',
   });
@@ -29,7 +32,27 @@ async function run(): Promise<void> {
   assert.ok(success.ok);
   if (success.ok) {
     assert.match(success.setCookie, /payload-token=/);
-    assert.equal(success.location, '/admin');
+    assert.equal(success.location, `${publicServerUrl}/admin`);
+  }
+
+  const withNext = await handleCmsSsoExchange({
+    token: createCmsSsoToken({
+      email: 'admin@example.com',
+      secret,
+      nowMs: baseNow,
+      nonce: 'exchange-nonce-next',
+    }),
+    secret,
+    nowMs: baseNow,
+    nonceCache: cache,
+    publicServerUrl,
+    next: '/admin/collections/posts/99',
+    findUserByEmail: async () => adminUser,
+    issueAuthCookie: async () => 'payload-token=next; Path=/',
+  });
+  assert.ok(withNext.ok);
+  if (withNext.ok) {
+    assert.equal(withNext.location, `${publicServerUrl}/admin/collections/posts/99`);
   }
 
   const notAdmin = await handleCmsSsoExchange({
@@ -42,6 +65,7 @@ async function run(): Promise<void> {
     secret,
     nowMs: baseNow,
     nonceCache: cache,
+    publicServerUrl,
     findUserByEmail: async () => ({ id: 2, email: 'redaktor@example.com', role: 'redaktor' }),
     issueAuthCookie: async () => 'payload-token=x',
   });
@@ -62,6 +86,7 @@ async function run(): Promise<void> {
     secret,
     nowMs: baseNow,
     nonceCache: replayCache,
+    publicServerUrl,
     findUserByEmail: async () => adminUser,
     issueAuthCookie: async () => 'payload-token=replay; Path=/',
   });
@@ -71,6 +96,7 @@ async function run(): Promise<void> {
     secret,
     nowMs: baseNow,
     nonceCache: replayCache,
+    publicServerUrl,
     findUserByEmail: async () => adminUser,
     issueAuthCookie: async () => 'payload-token=replay; Path=/',
   });
@@ -81,6 +107,7 @@ async function run(): Promise<void> {
     secret: undefined,
     nowMs: baseNow,
     nonceCache: cache,
+    publicServerUrl,
     findUserByEmail: async () => adminUser,
     issueAuthCookie: async () => 'payload-token=x',
   });
@@ -88,6 +115,7 @@ async function run(): Promise<void> {
   if (!noSecret.ok) {
     assert.equal(noSecret.status, 503);
   }
+
 }
 
 run()

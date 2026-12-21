@@ -13,12 +13,14 @@ import {
   SidebarRail,
 } from "@/components/ui/sidebar"
 import { adminHubRoutes } from "@/lib/admin/hub-routes"
+import type { AdminCmsSidebarLink } from "@/lib/cms/admin-entry"
 
 type AppSidebarProps = ComponentProps<typeof Sidebar> & {
   navBadgeCounts?: Record<string, number>
+  cmsLink?: AdminCmsSidebarLink | null
 }
 
-export function AppSidebar({ navBadgeCounts, ...props }: AppSidebarProps) {
+export function AppSidebar({ navBadgeCounts, cmsLink = null, ...props }: AppSidebarProps) {
   return (
     <Sidebar collapsible="icon" className="border-r border-border" {...props}>
       <SidebarHeader className="border-b border-border px-3 py-3">
@@ -35,7 +37,7 @@ export function AppSidebar({ navBadgeCounts, ...props }: AppSidebarProps) {
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
-      <AdminHubNav navBadgeCounts={navBadgeCounts} />
+      <AdminHubNav navBadgeCounts={navBadgeCounts} cmsLink={cmsLink} />
       <SidebarRail />
     </Sidebar>
   )

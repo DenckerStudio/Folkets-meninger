@@ -15,10 +15,14 @@ assert.ok(innspill);
 assert.equal(innspill.href, routes.adminInnspill);
 assert.equal(innspill.badgeCountKey, 'site_feedback_ny');
 
-const blogg = adminNavItems.find((item) => item.id === 'blogg');
-assert.ok(blogg);
-assert.equal(blogg.title, 'Blogg');
-assert.equal(blogg.href, routes.adminBlogg);
+const bloggArtikler = adminNavItems.find((item) => item.id === 'blogg-artikler');
+assert.ok(bloggArtikler);
+assert.equal(bloggArtikler.title, 'Artikler og utkast');
+
+const omFm = adminNavItems.find((item) => item.id === 'om-folkets-meninger');
+assert.ok(omFm);
+assert.equal(omFm.title, 'Om Folkets Meninger');
+assert.equal(omFm.href, routes.adminBlogg);
 
 const vurder = adminNavItems.find((item) => item.id === 'godkjenning');
 assert.ok(vurder);
