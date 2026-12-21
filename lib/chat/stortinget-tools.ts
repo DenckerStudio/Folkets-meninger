@@ -1,4 +1,3 @@
-import { getPolitikereOversikt } from '@/lib/politikere-oversikt-load';
 import { getSakDetail, type PolitikerOversikt, type StortingetSakDetail } from '@/lib/stortinget';
 import {
   STORTINGET_MIN_DATE_MS,
@@ -387,6 +386,7 @@ export async function collectPoliticianMatches(args: {
   personId?: string | null;
   query?: string | null;
 }): Promise<ChatPoliticianSearch> {
+  const { getPolitikereOversikt } = await import('@/lib/politikere-oversikt-load');
   const roster = await getPolitikereOversikt();
   if (roster.length === 0) {
     return { matches: [], note: 'Klarte ikke hente politikeroversikten fra Stortinget akkurat nå.' };
