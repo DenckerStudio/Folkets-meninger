@@ -10,6 +10,7 @@ export const dynamic = 'force-dynamic';
 export default async function AdminHubPage() {
   await requireAdminPage(routes.admin);
   const umamiAdminUrl = process.env.UMAMI_ADMIN_URL?.trim() || null;
+  const umamiShareUrl = process.env.UMAMI_SHARE_URL?.trim() || null;
 
   return (
     <div className="space-y-10">
@@ -39,7 +40,11 @@ export default async function AdminHubPage() {
         <h2 id="admin-oversikt-statistikk" className="text-lg font-semibold text-foreground">
           Statistikk
         </h2>
-        <AdminStatistikkClient umamiAdminUrl={umamiAdminUrl} embedded />
+        <AdminStatistikkClient
+          umamiAdminUrl={umamiAdminUrl}
+          umamiShareUrl={umamiShareUrl}
+          embedded
+        />
       </section>
     </div>
   );

@@ -16,7 +16,11 @@ import { ErrorsPanel } from '@/components/admin/analytics/errors-panel';
 import { AnalyticsCollectionDisabled } from '@/components/admin/analytics/analytics-collection-disabled';
 import { PlatformKeyMetrics } from '@/components/admin/analytics/platform-key-metrics';
 import { PlatformTimeSeriesChart } from '@/components/admin/analytics/platform-time-series-chart';
-import { UmamiVisitsCard } from '@/components/admin/analytics/umami-visits-card';
+import { UmamiActiveBadge } from '@/components/admin/analytics/umami-active-badge';
+import { UmamiKeyMetrics } from '@/components/admin/analytics/umami-key-metrics';
+import { UmamiTrafficDistributions } from '@/components/admin/analytics/umami-traffic-distributions';
+import { HybridTimeSeriesChart } from '@/components/admin/analytics/hybrid-time-series-chart';
+import { UmamiEmbedPanel } from '@/components/admin/analytics/umami-embed-panel';
 import {
   AdminRecommendationsCard,
   type AdminRecommendationsCardState,
@@ -33,6 +37,7 @@ import { cn } from '@/lib/utils';
 const STAT_TABS = [
   { id: 'oversikt', label: 'Oversikt' },
   { id: 'trafikk', label: 'Trafikk' },
+  { id: 'umami', label: 'Umami' },
   { id: 'deling', label: 'Deling' },
   { id: 'feil', label: 'Feil' },
   { id: 'eksport', label: 'Eksport' },
@@ -136,6 +141,13 @@ type UmamiLoadState =
 
 type RecommendationsLoadState = AdminRecommendationsCardState;
 
+function umamiReadyData(umamiState: UmamiLoadState) {
+  if (umamiState.status !== 'ready' || umamiState.data.status !== 'ready') {
+    return null;
+  }
+  return umamiState.data.data;
+}
+
 function OversiktPanel({
   platformState,
   periodDays,
@@ -143,6 +155,7 @@ function OversiktPanel({
   loadState,
   umamiState,
   recommendationsState,
+  stemmePlusActive,
 }: {
   platformState: PlatformLoadState;
   periodDays: AdminStatsPeriodDays;
@@ -150,18 +163,44 @@ function OversiktPanel({
   loadState: LoadState;
   umamiState: UmamiLoadState;
   recommendationsState: RecommendationsLoadState;
+  stemmePlusActive: number | null;
 }) {
   const trafficCollectionEnabled = isAnalyticsEnabled();
+  const umamiData = umamiReadyData(umamiState);
+  const umamiLoading = umamiState.status === 'loading';
+  const umamiErrored =
+    umamiState.status === 'ready' &&
+    (umamiState.data.status === 'error' || umamiState.data.status === 'not_configured');
 
   return (
     <div className="space-y-6">
       <div className="grid min-w-0 gap-4 xl:grid-cols-2">
-        <UmamiVisitsCard
-          umami={umamiState.status === 'loading' ? umamiState : umamiState.data}
-          periodDays={periodDays}
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          <UmamiActiveBadge
+            count={umamiData?.activeVisitors ?? null}
+            loading={umamiLoading}
+          />
+        </div>
         <AdminRecommendationsCard state={recommendationsState} />
       </div>
+
+      {umamiLoading ? (
+        <p className="text-sm text-muted-foreground" role="status">
+          Laster trafikktall fra Umami …
+        </p>
+      ) : null}
+      {umamiErrored ? (
+        <p className="text-sm text-destructive" role="alert">
+          Kunne ikke hente alle Umami-tall. Plattformtall vises som normalt.
+        </p>
+      ) : null}
+      {umamiData ? (
+        <UmamiKeyMetrics
+          data={umamiData}
+          periodDays={periodDays}
+          stemmePlusActive={stemmePlusActive}
+        />
+      ) : null}
 
       {platformState.status === 'loading' ? (
         <p className="text-sm text-muted-foreground" role="status">
@@ -184,10 +223,20 @@ function OversiktPanel({
           <hr className="border-border" />
           <div className="space-y-3">
             <h2 className="text-sm font-semibold text-foreground">Utvikling over tid</h2>
-            <PlatformTimeSeriesChart
-              series={platformState.data.series}
-              periodDays={platformState.data.periodDays}
-            />
+            {umamiData ? (
+              <HybridTimeSeriesChart
+                platformSeries={platformState.data.series}
+                umamiVisitSeries={umamiData.visitSeries}
+                umamiPageviewSeries={umamiData.pageviewSeries}
+                periodDays={platformState.data.periodDays}
+                stemmePlusActive={stemmePlusActive}
+              />
+            ) : (
+              <PlatformTimeSeriesChart
+                series={platformState.data.series}
+                periodDays={platformState.data.periodDays}
+              />
+            )}
           </div>
         </div>
       ) : null}
@@ -220,6 +269,9 @@ function StatTabPanel({
   edgeState,
   umamiState,
   recommendationsState,
+  stemmePlusActive,
+  umamiShareUrl,
+  umamiAdminUrl,
 }: {
   tab: StatTabId;
   loadState: LoadState;
@@ -234,11 +286,20 @@ function StatTabPanel({
     | { status: 'ready'; data: AdminHttpErrorsOverview };
   umamiState: UmamiLoadState;
   recommendationsState: RecommendationsLoadState;
+  stemmePlusActive: number | null;
+  umamiShareUrl: string | null;
+  umamiAdminUrl: string | null;
 }) {
   const trafficCollectionEnabled = isAnalyticsEnabled();
 
   if (tab === 'eksport') {
     return <ExportPanel downloading={downloading} onDownloadCsv={onDownloadCsv} />;
+  }
+
+  if (tab === 'umami') {
+    return (
+      <UmamiEmbedPanel shareUrl={umamiShareUrl} adminUrl={umamiAdminUrl} />
+    );
   }
 
   if (tab === 'feil') {
@@ -273,6 +334,7 @@ function StatTabPanel({
         loadState={loadState}
         umamiState={umamiState}
         recommendationsState={recommendationsState}
+        stemmePlusActive={stemmePlusActive}
       />
     );
   }
@@ -300,23 +362,40 @@ function StatTabPanel({
   }
 
   switch (tab) {
-    case 'trafikk':
+    case 'trafikk': {
       if (!data.traffic) {
         return null;
       }
+      const umamiData = umamiReadyData(umamiState);
       return (
-        <div className="space-y-8">
-          <TrafficTable
-            topPaths={data.traffic.topPaths}
-            channels={data.traffic.channels}
-            collectionEnabled={trafficCollectionEnabled}
-          />
-          <BlogPathsInline
-            blogPaths={data.traffic.blogPaths}
-            collectionEnabled={trafficCollectionEnabled}
-          />
+        <div className="space-y-10">
+          {umamiState.status === 'loading' ? (
+            <p className="text-sm text-muted-foreground" role="status">
+              Laster Umami-fordelinger …
+            </p>
+          ) : null}
+          {umamiData ? <UmamiTrafficDistributions data={umamiData} /> : null}
+          {umamiState.status === 'ready' && umamiState.data.status !== 'ready' ? (
+            <p className="text-sm text-muted-foreground" role="status">
+              Umami-fordelinger er ikke tilgjengelige akkurat nå.
+            </p>
+          ) : null}
+          <hr className="border-border" />
+          <div className="space-y-3">
+            <h2 className="text-sm font-semibold text-foreground">Førsteparts trafikk</h2>
+            <TrafficTable
+              topPaths={data.traffic.topPaths}
+              channels={data.traffic.channels}
+              collectionEnabled={trafficCollectionEnabled}
+            />
+            <BlogPathsInline
+              blogPaths={data.traffic.blogPaths}
+              collectionEnabled={trafficCollectionEnabled}
+            />
+          </div>
         </div>
       );
+    }
     case 'deling':
       return <ShareLinksTable links={data.links} />;
     default: {
@@ -345,12 +424,15 @@ function normalizedUmamiAdminHref(value: string | null | undefined): string | nu
 
 export default function AdminStatistikkClient({
   umamiAdminUrl = null,
+  umamiShareUrl = null,
   embedded = false,
 }: {
   umamiAdminUrl?: string | null;
+  umamiShareUrl?: string | null;
   embedded?: boolean;
 }) {
   const umamiHref = normalizedUmamiAdminHref(umamiAdminUrl);
+  const umamiShareHref = normalizedUmamiAdminHref(umamiShareUrl);
   const tablistId = useId();
   const [tab, setTab] = useState<StatTabId>('oversikt');
   const [periodDays, setPeriodDays] = useState<AdminStatsPeriodDays>(30);
@@ -461,6 +543,11 @@ export default function AdminStatistikkClient({
     void loadPlatform(periodDays);
     void loadUmami(periodDays);
   }, [loadPlatform, loadUmami, periodDays]);
+
+  const stemmePlusActive =
+    loadState.status === 'ready' && loadState.data.ready && loadState.data.user
+      ? loadState.data.user.stemmePlus
+      : null;
 
   const downloadCsv = async () => {
     setDownloading(true);
@@ -583,6 +670,9 @@ export default function AdminStatistikkClient({
           edgeState={edgeState}
           umamiState={umamiState}
           recommendationsState={recommendationsState}
+          stemmePlusActive={stemmePlusActive}
+          umamiShareUrl={umamiShareHref}
+          umamiAdminUrl={umamiHref}
         />
       </section>
 

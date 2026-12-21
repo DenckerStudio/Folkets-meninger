@@ -149,13 +149,29 @@ export const mockAdminRecommendations = {
   },
 };
 
+const emptyTrend = { current: 0, previous: 0, delta: 0, percentChange: 0 as const };
+
 export const mockAdminUmami = {
   status: 'ready' as const,
   periodDays: 30 as const,
   data: {
+    activeVisitors: 4,
     visits: 12000,
     pageViews: 34000,
     uniqueVisitors: 8500,
+    bounces: 3000,
+    totalTimeSeconds: 90000,
+    bounceRatePercent: 25,
+    avgVisitSeconds: 8,
+    comparison: {
+      visits: { ...emptyTrend, current: 12000, previous: 10000, delta: 2000, percentChange: 20 },
+      uniqueVisitors: { ...emptyTrend, current: 8500, previous: 8000, delta: 500, percentChange: 6.3 },
+      pageViews: { ...emptyTrend, current: 34000, previous: 30000, delta: 4000, percentChange: 13.3 },
+      bounceRatePercent: emptyTrend,
+      avgVisitSeconds: emptyTrend,
+    },
+    pageviewSeries: [{ key: '2026-01-01', label: '1. jan.', value: 100 }],
+    visitSeries: [{ key: '2026-01-01', label: '1. jan.', value: 80 }],
     topPages: [
       { path: longPath, views: 2200 },
       { path: '/', views: 1800 },
@@ -164,5 +180,10 @@ export const mockAdminUmami = {
       { source: 'https://www.google.com/search?q=folkets+meninger+very+long+query', views: 500 },
       { source: 'direct', views: 900 },
     ],
+    entryPages: [{ label: '/', views: 900 }],
+    exitPages: [{ label: longPath, views: 400 }],
+    devices: [{ label: 'desktop', views: 7000 }],
+    browsers: [{ label: 'chrome', views: 5000 }],
+    countries: [{ label: 'NO', views: 6000 }],
   },
 };

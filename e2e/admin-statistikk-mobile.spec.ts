@@ -123,7 +123,7 @@ async function openStatistikkAsAdmin(page: Page) {
   expect(res?.status()).toBeLessThan(500);
   await expect(page.getByRole('heading', { name: 'Statistikk' })).toBeVisible();
   await expect(page.getByText('Laster plattformtall')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Besøk (Umami)' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Trafikk (Umami)' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Anbefalinger' })).toBeVisible();
   await expect(page.getByText('Strømpris og energipolitikk')).toBeVisible();
   return true;
