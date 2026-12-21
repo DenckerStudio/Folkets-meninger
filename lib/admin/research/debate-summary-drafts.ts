@@ -2,7 +2,20 @@ import { DEBATE_SUMMARY_SOURCE_LABEL } from '@/lib/research/debate-summaries/con
 import { getServiceSupabase } from '@/lib/supabase';
 import { logPostgrestError } from '@/lib/admin/postgrest-error';
 
-export type DebateSummaryDraftKind = 'blog' | 'folkets_mening' | 'sak_kobling';
+export type DebateSummaryDraftKind =
+  | 'blog'
+  | 'folkets_mening'
+  | 'folkets_mening_for'
+  | 'folkets_mening_imot'
+  | 'sak_kobling';
+
+export function isDebateSummaryOpinionDraftKind(kind: DebateSummaryDraftKind): boolean {
+  return (
+    kind === 'folkets_mening' ||
+    kind === 'folkets_mening_for' ||
+    kind === 'folkets_mening_imot'
+  );
+}
 
 export type DebateSummaryDraftRow = {
   id: string;
@@ -248,7 +261,7 @@ export async function publishDebateSummaryOpinionDraft(
   if (loadError || !draft) {
     return { ok: false, error: 'Fant ikke utkastet' };
   }
-  if (draft.draft_kind !== 'folkets_mening' || draft.published) {
+  if (!isDebateSummaryOpinionDraftKind(draft.draft_kind as DebateSummaryDraftKind) || draft.published) {
     return { ok: false, error: 'Ugyldig utkast' };
   }
 
@@ -328,7 +341,7 @@ export async function setDebateSummarySakLinkDecision(args: {
       .from('debate_summary_drafts')
       .update({ accepted_issue_id: args.issueId.trim() })
       .eq('package_id', sakDraft.package_id)
-      .eq('draft_kind', 'folkets_mening')
+      .in('draft_kind', ['folkets_mening', 'folkets_mening_for', 'folkets_mening_imot'])
       .eq('published', false);
   }
 

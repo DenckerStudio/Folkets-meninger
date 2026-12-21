@@ -7,11 +7,14 @@ export type BlogOpsLookupResult =
   | { found: false }
   | { found: true; id: string; slug: string; adminUrl: string; cmsStatus: BlogPostCmsStatus };
 
+export type BlogPostReviewState = 'ny' | 'til_vurdering' | 'godkjent' | 'avvist' | null;
+
 export type BlogOpsListedDraft = {
   id: string;
   slug: string;
   adminUrl: string;
   cmsStatus: BlogPostCmsStatus;
+  reviewState: BlogPostReviewState;
   sourceEvent: string | null;
   updatedAt: string | null;
   title?: string | null;
@@ -37,20 +40,31 @@ export async function cmsBlogOpsListBySourceEventPrefix(
     if (!res.ok) return null;
     const json = (await res.json()) as { drafts?: BlogOpsListedDraft[] };
     if (!json || !Array.isArray(json.drafts)) return null;
-    return json.drafts.map((row) => ({
-      id: row.id,
-      slug: row.slug,
-      adminUrl: row.adminUrl,
-      cmsStatus:
-        row.cmsStatus === 'published'
-          ? 'published'
-          : row.cmsStatus === 'draft'
-            ? 'draft'
-            : 'unknown',
-      sourceEvent: row.sourceEvent ?? null,
-      updatedAt: row.updatedAt ?? null,
-      title: typeof row.title === 'string' ? row.title : null,
-    }));
+    return json.drafts.map((row) => {
+      const reviewRaw = (row as { reviewState?: unknown }).reviewState;
+      const reviewState =
+        reviewRaw === 'ny' ||
+        reviewRaw === 'til_vurdering' ||
+        reviewRaw === 'godkjent' ||
+        reviewRaw === 'avvist'
+          ? reviewRaw
+          : null;
+      return {
+        id: row.id,
+        slug: row.slug,
+        adminUrl: row.adminUrl,
+        cmsStatus:
+          row.cmsStatus === 'published'
+            ? 'published'
+            : row.cmsStatus === 'draft'
+              ? 'draft'
+              : 'unknown',
+        reviewState,
+        sourceEvent: row.sourceEvent ?? null,
+        updatedAt: row.updatedAt ?? null,
+        title: typeof row.title === 'string' ? row.title : null,
+      };
+    });
   } catch (error) {
     console.error('[cms] blog-ops list-by-source-event failed', error);
     return null;

@@ -24,4 +24,18 @@ const parsed = parseTopicExternalSignalsBatchBody({
 });
 assert.equal(parsed.ok, true);
 
+const stortingetSak = parseTopicExternalSignalsBatchBody({
+  items: [
+    {
+      kind: 'stortinget_sak',
+      external_id: 'sak-1',
+      title: 'Innstilling om skatt',
+      url: 'https://www.stortinget.no/saker/1',
+      source: 'stortinget',
+      published_at: '2026-12-01T12:00:00+00:00',
+    },
+  ],
+});
+assert.equal(stortingetSak.ok, true);
+
 console.log('app/api/ops/topic-signals/external/route.test.ts ok');

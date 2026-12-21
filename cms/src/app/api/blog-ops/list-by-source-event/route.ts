@@ -39,6 +39,7 @@ export async function POST(request: Request) {
       slug: hit.slug,
       adminUrl: serverUrl ? `${serverUrl}/admin/collections/posts/${hit.id}` : hit.id,
       cmsStatus: hit.cmsStatus,
+      reviewState: hit.reviewState ?? null,
       sourceEvent: hit.sourceEvent ?? null,
       updatedAt: hit.updatedAt ?? null,
       title: hit.title ?? null,

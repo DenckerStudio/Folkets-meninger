@@ -89,7 +89,10 @@ export function parseOpsTopicBlogDraftBody(
 export function filterOpenResearchTopicBlogDrafts(
   drafts: Awaited<ReturnType<typeof listResearchTopicBlogDrafts>>['drafts'],
 ) {
-  return drafts.filter((row) => row.cmsStatus === 'draft' || row.cmsStatus === 'unknown');
+  return drafts.filter((row) => {
+    if (row.reviewState === 'avvist') return false;
+    return row.cmsStatus === 'draft' || row.cmsStatus === 'unknown';
+  });
 }
 
 function blogDraftSourcesToPublic(sources: readonly BlogDraftSource[]): BlogPostSourcePublic[] {

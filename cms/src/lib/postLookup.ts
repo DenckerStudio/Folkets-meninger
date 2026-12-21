@@ -2,14 +2,27 @@ import type { Payload } from 'payload';
 
 export type PostCmsStatus = 'draft' | 'published' | 'unknown';
 
+export type PostReviewState = 'ny' | 'til_vurdering' | 'godkjent' | 'avvist' | null;
+
 export type PostLookupHit = {
   id: string;
   slug: string;
   cmsStatus: PostCmsStatus;
+  reviewState?: PostReviewState;
   sourceEvent?: string;
   updatedAt?: string;
   title?: string;
 };
+
+function resolveReviewState(doc: {
+  review?: { state?: unknown };
+}): PostReviewState {
+  const raw = doc.review?.state;
+  if (raw === 'ny' || raw === 'til_vurdering' || raw === 'godkjent' || raw === 'avvist') {
+    return raw;
+  }
+  return null;
+}
 
 function resolveCmsStatus(value: unknown): PostCmsStatus {
   if (value === 'published') return 'published';
@@ -40,6 +53,7 @@ export async function findPostBySlugOrSourceEvent(
         id: String(doc.id),
         slug: String(doc.slug),
         cmsStatus: resolveCmsStatus((doc as { _status?: string })._status),
+        reviewState: resolveReviewState(doc as { review?: { state?: unknown } }),
         sourceEvent: typeof row.sourceEvent === 'string' ? row.sourceEvent : undefined,
         updatedAt: typeof row.updatedAt === 'string' ? row.updatedAt : undefined,
         title: typeof row.title === 'string' ? row.title : undefined,
@@ -63,6 +77,7 @@ export async function findPostBySlugOrSourceEvent(
         id: String(doc.id),
         slug: String(doc.slug),
         cmsStatus: resolveCmsStatus((doc as { _status?: string })._status),
+        reviewState: resolveReviewState(doc as { review?: { state?: unknown } }),
         sourceEvent: typeof row.sourceEvent === 'string' ? row.sourceEvent : undefined,
         updatedAt: typeof row.updatedAt === 'string' ? row.updatedAt : undefined,
         title: typeof row.title === 'string' ? row.title : undefined,
@@ -101,11 +116,13 @@ export async function findPostsBySourceEventPrefix(
       slug?: string;
       _status?: string;
       title?: string;
+      review?: { state?: unknown };
     };
     hits.push({
       id: String(doc.id),
       slug: String(row.slug ?? ''),
       cmsStatus: resolveCmsStatus(row._status),
+      reviewState: resolveReviewState(row),
       sourceEvent: typeof row.sourceEvent === 'string' ? row.sourceEvent : undefined,
       updatedAt: typeof row.updatedAt === 'string' ? row.updatedAt : undefined,
       title: typeof row.title === 'string' ? row.title : undefined,

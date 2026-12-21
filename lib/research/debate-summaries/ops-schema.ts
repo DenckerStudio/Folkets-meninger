@@ -33,7 +33,19 @@ const uuidOptional = z
   .nullable()
   .transform((value) => value ?? null);
 
-export const upsertDebateSummaryBodySchema = z
+function normalizeDebateSummaryOpsBody(body: unknown): unknown {
+  if (!body || typeof body !== 'object') return body;
+  const record = { ...(body as Record<string, unknown>) };
+  const topicAlias =
+    typeof record.topic_id === 'string' && record.topic_id.trim() ? record.topic_id.trim() : null;
+  if (record.research_topic_id == null && topicAlias) {
+    record.research_topic_id = topicAlias;
+  }
+  delete record.topic_id;
+  return record;
+}
+
+const upsertDebateSummaryBodyObjectSchema = z
   .object({
     research_topic_id: uuidOptional,
     reddit_signal_id: uuidOptional,
@@ -78,7 +90,12 @@ export const upsertDebateSummaryBodySchema = z
     }
   });
 
-export type UpsertDebateSummaryBody = z.infer<typeof upsertDebateSummaryBodySchema>;
+export const upsertDebateSummaryBodySchema = z.preprocess(
+  normalizeDebateSummaryOpsBody,
+  upsertDebateSummaryBodyObjectSchema,
+);
+
+export type UpsertDebateSummaryBody = z.infer<typeof upsertDebateSummaryBodyObjectSchema>;
 
 export type ParseUpsertDebateSummaryResult =
   | { ok: true; input: UpsertDebateSummaryBody }

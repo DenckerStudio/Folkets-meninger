@@ -3,7 +3,11 @@
 import { useCallback, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
-import type { DebateSummaryPackageRow } from '@/lib/admin/research/debate-summary-drafts';
+import {
+  isDebateSummaryOpinionDraftKind,
+  type DebateSummaryDraftKind,
+  type DebateSummaryPackageRow,
+} from '@/lib/admin/research/debate-summary-drafts';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { routes } from '@/lib/routes';
@@ -13,6 +17,12 @@ type Props = {
   tableMissing: boolean;
   filterTopicId?: string | null;
 };
+
+function opinionDraftHeading(kind: DebateSummaryDraftKind): string {
+  if (kind === 'folkets_mening_for') return 'Folkets mening — for';
+  if (kind === 'folkets_mening_imot') return 'Folkets mening — mot';
+  return 'Folkets mening (system)';
+}
 
 function packageTitle(pkg: DebateSummaryPackageRow): string {
   return (
@@ -131,14 +141,14 @@ export function DebateSummaryDraftsClient({ initialPackages, tableMissing, filte
                     <h3 className="text-base font-semibold text-foreground">
                       {draft.draft_kind === 'blog'
                         ? 'Bloggforslag'
-                        : draft.draft_kind === 'folkets_mening'
-                          ? 'Folkets mening (system)'
+                        : isDebateSummaryOpinionDraftKind(draft.draft_kind)
+                          ? opinionDraftHeading(draft.draft_kind)
                           : 'Foreslått sakskobling'}
                     </h3>
                     <span className="inline-flex min-h-6 items-center rounded-full bg-muted px-2 text-xs font-medium text-foreground">
                       {draft.review_status}
                     </span>
-                    {draft.draft_kind === 'folkets_mening' ? (
+                    {isDebateSummaryOpinionDraftKind(draft.draft_kind) ? (
                       <span className="inline-flex min-h-6 items-center rounded-full border border-border px-2 text-xs font-semibold uppercase tracking-wide text-foreground">
                         Systemgenerert
                       </span>
@@ -206,7 +216,7 @@ export function DebateSummaryDraftsClient({ initialPackages, tableMissing, filte
                         Godkjenn bloggutkast
                       </button>
                     ) : null}
-                    {draft.draft_kind === 'folkets_mening' &&
+                    {isDebateSummaryOpinionDraftKind(draft.draft_kind) &&
                     draft.review_status === 'draft' &&
                     !draft.published ? (
                       <button

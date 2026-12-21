@@ -42,6 +42,7 @@ const open = filterOpenResearchTopicBlogDrafts([
     slug: 's',
     adminUrl: 'u',
     cmsStatus: 'draft',
+    reviewState: 'til_vurdering',
     sourceEvent: null,
     updatedAt: null,
   },
@@ -50,11 +51,30 @@ const open = filterOpenResearchTopicBlogDrafts([
     slug: 's2',
     adminUrl: 'u',
     cmsStatus: 'published',
+    reviewState: 'godkjent',
+    sourceEvent: null,
+    updatedAt: null,
+  },
+  {
+    id: 'c',
+    slug: 's3',
+    adminUrl: 'u',
+    cmsStatus: 'draft',
+    reviewState: 'avvist',
+    sourceEvent: null,
+    updatedAt: null,
+  },
+  {
+    id: 'd',
+    slug: 's4',
+    adminUrl: 'u',
+    cmsStatus: 'draft',
+    reviewState: 'godkjent',
     sourceEvent: null,
     updatedAt: null,
   },
 ]);
-assert.deepEqual(open.map((row) => row.id), ['a']);
+assert.deepEqual(open.map((row) => row.id), ['a', 'd']);
 
 const draftExists = opsTopicBlogDraftFailure('draft_exists', 'post-99');
 assert.equal(draftExists.ok, false);
