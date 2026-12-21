@@ -18,6 +18,9 @@ export const adminHubRoutes = {
     liste: `${routes.admin}/brukere`,
     stemmePlus: `${routes.admin}/brukere/stemme-plus`,
   },
+  drift: {
+    verktoy: routes.adminVerktoy,
+  },
   data: {
     research: `${routes.admin}/data/research`,
     researchArgumentkart: routes.adminResearchArgumentkart,
