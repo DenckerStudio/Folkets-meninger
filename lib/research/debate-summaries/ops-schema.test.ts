@@ -22,6 +22,16 @@ function validPayload() {
 
 const ok = parseUpsertDebateSummaryBody(validPayload());
 assert.equal(ok.ok, true);
+
+const topicAlias = parseUpsertDebateSummaryBody({
+  ...validPayload(),
+  research_topic_id: undefined,
+  topic_id: TOPIC,
+});
+assert.equal(topicAlias.ok, true);
+if (topicAlias.ok) {
+  assert.equal(topicAlias.input.research_topic_id, TOPIC);
+}
 if (ok.ok) {
   const again = toDebateSummaryRpcPayload(ok.input);
   const second = parseUpsertDebateSummaryBody({

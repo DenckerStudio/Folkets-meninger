@@ -17,6 +17,8 @@ type RpcUpsertResult = {
   draft_ids?: {
     blog?: string;
     folkets_mening?: string;
+    folkets_mening_for?: string;
+    folkets_mening_imot?: string;
     sak_kobling?: string;
   };
 };
@@ -27,7 +29,8 @@ export type ProcessDebateSummaryUpsertResult =
       package_id: string;
       draft_ids: {
         blog: string;
-        folkets_mening: string;
+        folkets_mening_for: string;
+        folkets_mening_imot: string;
         sak_kobling: string;
       };
       cms_post_id?: string;
@@ -110,13 +113,14 @@ export async function processDebateSummaryUpsert(
 
   const draftIds = rpcResult.draft_ids;
   const blogDraftId = draftIds.blog;
-  const opinionDraftId = draftIds.folkets_mening;
+  const opinionForId = draftIds.folkets_mening_for ?? draftIds.folkets_mening;
+  const opinionImotId = draftIds.folkets_mening_imot;
   const sakDraftId = draftIds.sak_kobling;
-  if (!blogDraftId || !opinionDraftId || !sakDraftId) {
+  if (!blogDraftId || !opinionForId || !sakDraftId) {
     return { ok: false, status: 500, error: 'draft_ids_missing' };
   }
 
-  const updates = [
+  const updates: Array<{ id: string; patch: Record<string, unknown> }> = [
     {
       id: blogDraftId,
       patch: {
@@ -129,12 +133,12 @@ export async function processDebateSummaryUpsert(
       },
     },
     {
-      id: opinionDraftId,
+      id: opinionForId,
       patch: {
-        title: built.folketsMening.title,
-        body_md: built.folketsMening.body,
-        opinion_stance: built.folketsMening.stance,
-        opinion_points: built.folketsMening.points,
+        title: built.folketsMeningFor.title,
+        body_md: built.folketsMeningFor.body,
+        opinion_stance: built.folketsMeningFor.stance,
+        opinion_points: built.folketsMeningFor.points,
       },
     },
     {
@@ -144,6 +148,18 @@ export async function processDebateSummaryUpsert(
       },
     },
   ];
+
+  if (opinionImotId) {
+    updates.push({
+      id: opinionImotId,
+      patch: {
+        title: built.folketsMeningImot.title,
+        body_md: built.folketsMeningImot.body,
+        opinion_stance: built.folketsMeningImot.stance,
+        opinion_points: built.folketsMeningImot.points,
+      },
+    });
+  }
 
   for (const entry of updates) {
     const { error: updateError } = await service
@@ -164,7 +180,8 @@ export async function processDebateSummaryUpsert(
     package_id: packageId,
     draft_ids: {
       blog: blogDraftId,
-      folkets_mening: opinionDraftId,
+      folkets_mening_for: opinionForId,
+      folkets_mening_imot: opinionImotId ?? opinionForId,
       sak_kobling: sakDraftId,
     },
     ...(cmsPostId ? { cms_post_id: cmsPostId, cms_slug: cmsSlug } : {}),

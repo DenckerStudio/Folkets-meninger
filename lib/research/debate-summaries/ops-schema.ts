@@ -36,6 +36,7 @@ const uuidOptional = z
 export const upsertDebateSummaryBodySchema = z
   .object({
     research_topic_id: uuidOptional,
+    topic_id: uuidOptional,
     reddit_signal_id: uuidOptional,
     period_start: z
       .string()
@@ -126,8 +127,20 @@ function flattenStandpointTexts(
   return rows;
 }
 
+function normalizeDebateSummaryOpsBody(body: unknown): unknown {
+  if (!body || typeof body !== 'object') return body;
+  const record = { ...(body as Record<string, unknown>) };
+  const topicAlias =
+    typeof record.topic_id === 'string' && record.topic_id.trim() ? record.topic_id.trim() : null;
+  if (record.research_topic_id == null && topicAlias) {
+    record.research_topic_id = topicAlias;
+  }
+  delete record.topic_id;
+  return record;
+}
+
 export function parseUpsertDebateSummaryBody(body: unknown): ParseUpsertDebateSummaryResult {
-  const parsed = upsertDebateSummaryBodySchema.safeParse(body);
+  const parsed = upsertDebateSummaryBodySchema.safeParse(normalizeDebateSummaryOpsBody(body));
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     const path = issue?.path?.length ? `${issue.path.join('.')}: ` : '';

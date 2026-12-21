@@ -16,6 +16,13 @@ export type DebateSummarySakCandidate = {
   score: number;
 };
 
+export type BuiltDebateOpinionDraft = {
+  title: string;
+  body: string;
+  stance: 'for' | 'imot';
+  points: OpinionPoint[];
+};
+
 export type BuiltDebateSummaryDrafts = {
   blog: {
     title: string;
@@ -23,12 +30,8 @@ export type BuiltDebateSummaryDrafts = {
     body_md: string;
     slug: string;
   };
-  folketsMening: {
-    title: string;
-    body: string;
-    stance: 'blank';
-    points: OpinionPoint[];
-  };
+  folketsMeningFor: BuiltDebateOpinionDraft;
+  folketsMeningImot: BuiltDebateOpinionDraft;
   sakKobling: {
     suggested_saker: DebateSummarySakCandidate[];
   };
@@ -70,6 +73,53 @@ export function buildDebateSummarySearchQuery(
   return parts.join(' — ').slice(0, 200);
 }
 
+function collectOpinionPoints(
+  standpoints: UpsertDebateSummaryBody['standpoints'],
+  stance: OpinionPoint['stance'],
+): OpinionPoint[] {
+  const points: OpinionPoint[] = [];
+  for (const standpoint of standpoints) {
+    const args =
+      stance === 'for' ? standpoint.arguments_for : standpoint.arguments_against;
+    for (const arg of args.slice(0, 4)) {
+      if (arg.text.trim().length >= OPINION_POINT_TEXT_MIN) {
+        points.push({ stance, text: arg.text.trim() });
+      }
+    }
+  }
+  while (points.length < OPINION_POINTS_MIN) {
+    const filler = `Oppsummert argument (${DEBATE_SUMMARY_SOURCE_LABEL.toLowerCase()})`;
+    points.push({ stance, text: filler.padEnd(OPINION_POINT_TEXT_MIN, '.') });
+  }
+  return points.slice(0, 8);
+}
+
+function buildStanceOpinionBody(
+  standpoints: UpsertDebateSummaryBody['standpoints'],
+  stance: 'for' | 'imot',
+): string {
+  const heading = stance === 'for' ? 'Argumenter for' : 'Argumenter mot';
+  const lines = [DEBATE_SUMMARY_SOURCE_LABEL + '.', '', `## ${heading}`];
+  for (const standpoint of standpoints) {
+    const args =
+      stance === 'for' ? standpoint.arguments_for : standpoint.arguments_against;
+    if (args.length === 0) continue;
+    lines.push('', `### ${standpoint.label}`);
+    for (const arg of args) {
+      lines.push(`• ${arg.text}`);
+    }
+  }
+  return padBodyToMinimum(lines.join('\n'), OPINION_BODY_MIN);
+}
+
+function opinionTitleForStance(baseTitle: string, stance: 'for' | 'imot'): string {
+  const suffix = stance === 'for' ? '— for' : '— mot';
+  const candidate = `${baseTitle} ${suffix}`.trim();
+  return candidate.length >= OPINION_TITLE_MIN
+    ? candidate.slice(0, 200)
+    : `${baseTitle}: debatt ${stance}`.slice(0, 200);
+}
+
 export function buildDebateSummaryDrafts(args: {
   input: UpsertDebateSummaryBody;
   packageId: string;
@@ -107,52 +157,6 @@ export function buildDebateSummaryDrafts(args: {
   const body_md = sections.join('\n').trim();
   const excerpt = `${DEBATE_SUMMARY_SOURCE_LABEL}. ${primary?.label ?? title}`.slice(0, 280);
 
-  const opinionPoints: OpinionPoint[] = [];
-  for (const standpoint of args.input.standpoints) {
-    for (const arg of standpoint.arguments_for.slice(0, 2)) {
-      if (arg.text.trim().length >= OPINION_POINT_TEXT_MIN) {
-        opinionPoints.push({ stance: 'for', text: arg.text.trim() });
-      }
-    }
-    for (const arg of standpoint.arguments_against.slice(0, 2)) {
-      if (arg.text.trim().length >= OPINION_POINT_TEXT_MIN) {
-        opinionPoints.push({ stance: 'imot', text: arg.text.trim() });
-      }
-    }
-  }
-
-  while (opinionPoints.length < OPINION_POINTS_MIN) {
-    const stance: OpinionPoint['stance'] = opinionPoints.length % 2 === 0 ? 'for' : 'imot';
-    const filler = `Oppsummert argument (${DEBATE_SUMMARY_SOURCE_LABEL.toLowerCase()})`;
-    opinionPoints.push({ stance, text: filler.padEnd(OPINION_POINT_TEXT_MIN, '.') });
-  }
-
-  const opinionBody = padBodyToMinimum(
-    [
-      DEBATE_SUMMARY_SOURCE_LABEL + '.',
-      '',
-      args.input.standpoints
-        .map((standpoint) => {
-          const forLines = standpoint.arguments_for.map((a) => `• ${a.text}`).join('\n');
-          const againstLines = standpoint.arguments_against.map((a) => `• ${a.text}`).join('\n');
-          return [
-            standpoint.label + ` (${standpoint.approx_comment_count}):`,
-            forLines ? `For:\n${forLines}` : '',
-            againstLines ? `Mot:\n${againstLines}` : '',
-          ]
-            .filter(Boolean)
-            .join('\n');
-        })
-        .join('\n\n'),
-    ].join('\n'),
-    OPINION_BODY_MIN,
-  );
-
-  const opinionTitle =
-    title.length >= OPINION_TITLE_MIN
-      ? title.slice(0, 200)
-      : `${title}: oppsummert debatt`.slice(0, 200);
-
   return {
     blog: {
       title,
@@ -160,11 +164,17 @@ export function buildDebateSummaryDrafts(args: {
       body_md,
       slug: slugFromDebateTitle(title, args.packageId),
     },
-    folketsMening: {
-      title: opinionTitle,
-      body: opinionBody,
-      stance: 'blank',
-      points: opinionPoints.slice(0, 8),
+    folketsMeningFor: {
+      title: opinionTitleForStance(title, 'for'),
+      body: buildStanceOpinionBody(args.input.standpoints, 'for'),
+      stance: 'for',
+      points: collectOpinionPoints(args.input.standpoints, 'for'),
+    },
+    folketsMeningImot: {
+      title: opinionTitleForStance(title, 'imot'),
+      body: buildStanceOpinionBody(args.input.standpoints, 'imot'),
+      stance: 'imot',
+      points: collectOpinionPoints(args.input.standpoints, 'imot'),
     },
     sakKobling: {
       suggested_saker: args.sakCandidates.slice(0, 3),

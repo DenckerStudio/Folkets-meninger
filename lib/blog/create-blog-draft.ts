@@ -242,25 +242,31 @@ export async function buildResearchTopicBlogDraftWithEditorial(args: {
     return { ok: false, error: 'Brief har ikke nok innhold til bloggutkast', code: 'empty_body' };
   }
 
-  const collected = await collectBlogDraftSources(
-    { kind: 'topic', topicId: args.topicId },
-    { briefOutput: args.output, fetchImpl: args.fetchImpl },
-  );
-  if (args.failOnSearchError && collected.webSearchFailed) {
-    return {
-      ok: false,
-      error: 'Kildesøk feilet. Prøv igjen senere.',
-      code: 'search_error',
-    };
+  const submittedSourcesProvided = args.editorial.sources !== undefined;
+  let cmsSources: BlogDraftCmsSource[];
+  let sourcesUsed: BlogDraftSource[] = [];
+
+  if (submittedSourcesProvided) {
+    cmsSources = [...args.editorial.parsedSources];
+  } else {
+    const collected = await collectBlogDraftSources(
+      { kind: 'topic', topicId: args.topicId },
+      { briefOutput: args.output, fetchImpl: args.fetchImpl },
+    );
+    if (args.failOnSearchError && collected.webSearchFailed) {
+      return {
+        ok: false,
+        error: 'Kildesøk feilet. Prøv igjen senere.',
+        code: 'search_error',
+      };
+    }
+    sourcesUsed = collected.sources;
+    const fromCollected = blogDraftSourcesToCms(collected.sources);
+    cmsSources =
+      args.editorial.parsedSources.length > 0
+        ? mergeEditorialBlogDraftCmsSources(args.editorial.parsedSources, fromCollected)
+        : fromCollected;
   }
-
-  const fromCollected = blogDraftSourcesToCms(collected.sources);
-  const cmsSources =
-    args.editorial.parsedSources.length > 0
-      ? mergeEditorialBlogDraftCmsSources(args.editorial.parsedSources, fromCollected)
-      : fromCollected;
-
-  const sourcesUsed = collected.sources;
   const slug = topicBlogSlugFromTitle(title, args.variantId);
   if (!isValidBlogSlug(slug)) {
     return {
@@ -273,14 +279,15 @@ export async function buildResearchTopicBlogDraftWithEditorial(args: {
   const excerptRaw = args.editorial.excerpt?.trim();
   const excerpt = excerptRaw ? normalizeBlogExcerpt(excerptRaw) : pickBlogExcerptFromBody(body_md, title);
 
-  const suggested_tags = sourcesUsed
-    .map((s) => s.publisher.trim())
-    .filter(Boolean)
-    .slice(0, 8);
+  const tagSource =
+    submittedSourcesProvided && cmsSources.length > 0
+      ? cmsSources.map((s) => s.label)
+      : sourcesUsed.map((s) => s.publisher.trim());
+  const suggested_tags = tagSource.filter(Boolean).slice(0, 8);
 
   return {
     ok: true,
-    sourcesUsed,
+    sourcesUsed: submittedSourcesProvided ? [] : sourcesUsed,
     input: {
       slug,
       title,
@@ -294,7 +301,7 @@ export async function buildResearchTopicBlogDraftWithEditorial(args: {
       ai: {
         model_family: 'n8n-editorial',
         prompt_version: 'topic-blog-n8n-editorial-v1',
-        generated_at: parsed.data.generated_at ?? new Date().toISOString(),
+        generated_at: new Date().toISOString(),
       },
     },
   };

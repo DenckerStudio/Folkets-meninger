@@ -31,6 +31,7 @@ export type ResearchTopicBlogDraftRef = {
   slug: string;
   adminUrl: string;
   cmsStatus: 'draft' | 'published' | 'unknown';
+  reviewState: 'ny' | 'til_vurdering' | 'godkjent' | 'avvist' | null;
   sourceEvent: string | null;
   updatedAt: string | null;
 };
@@ -55,6 +56,7 @@ export async function listResearchTopicBlogDrafts(requestId: string): Promise<{
       slug: row.slug,
       adminUrl: row.adminUrl,
       cmsStatus: row.cmsStatus,
+      reviewState: row.reviewState,
       sourceEvent: row.sourceEvent,
       updatedAt: row.updatedAt,
     })),

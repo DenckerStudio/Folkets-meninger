@@ -61,11 +61,13 @@ void (async () => {
 
   const createSrc = readFileSync(join(process.cwd(), 'lib/blog/create-blog-draft.ts'), 'utf-8');
   assert.match(createSrc, /model_family: 'n8n-editorial'/);
+  assert.match(createSrc, /generated_at: new Date\(\)\.toISOString\(\)/);
   const editorialFn =
     createSrc.split('export async function buildResearchTopicBlogDraftWithEditorial')[1]?.split(
       'export async function buildResearchTopicBlogDraftWithSources',
     )[0] ?? '';
   assert.doesNotMatch(editorialFn, /buildBriefBodyMarkdownFromOutput/);
+  assert.match(editorialFn, /submittedSourcesProvided/);
 
   restoreEnv();
   console.log('lib/blog/create-blog-draft.test.ts ok');
