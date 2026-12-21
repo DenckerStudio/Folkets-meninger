@@ -9,7 +9,10 @@ const migration = readFileSync(
 
 assert.match(migration, /FUNCTION public\.get_public_insight_summary\(\)/);
 assert.match(migration, /SET search_path = public, pg_temp/);
-assert.match(migration, /REVOKE ALL ON FUNCTION public\.get_public_insight_summary\(\) FROM PUBLIC/);
+assert.match(
+  migration,
+  /REVOKE ALL ON FUNCTION public\.get_public_insight_summary\(\) FROM PUBLIC, anon, authenticated/,
+);
 assert.match(
   migration,
   /GRANT EXECUTE ON FUNCTION public\.get_public_insight_summary\(\) TO anon, authenticated, service_role/,

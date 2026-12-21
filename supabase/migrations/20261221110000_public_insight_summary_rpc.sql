@@ -260,5 +260,5 @@ $function$;
 COMMENT ON FUNCTION public.get_public_insight_summary() IS
   'Aggregated public insight for /dashboard/innsikt. No PII; per-cell counts below 5 are null.';
 
-REVOKE ALL ON FUNCTION public.get_public_insight_summary() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.get_public_insight_summary() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_public_insight_summary() TO anon, authenticated, service_role;
