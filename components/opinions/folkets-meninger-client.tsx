@@ -13,6 +13,11 @@ import { OpinionCard } from '@/components/opinions/opinion-card';
 import { PageHeader } from '@/components/page-header';
 import { ShareTrigger } from '@/components/share/share-trigger';
 import { routes } from '@/lib/routes';
+import {
+  countUserOpinionsByTopic,
+  sortOpinionsWithSystemTapering,
+  type OpinionListSortMode,
+} from '@/lib/opinions/list-sort';
 import type { OpinionListItem, SakPickerOption } from '@/lib/opinions/types';
 
 type FolketsMeningerClientProps = {
@@ -37,6 +42,8 @@ export function FolketsMeningerClient({
     return sakOptions.find((option) => option.id === issueId)?.title ?? null;
   }, [issueId, sakOptions]);
 
+  const userCountsByTopic = useMemo(() => countUserOpinionsByTopic(opinions), [opinions]);
+
   const displayed = useMemo(() => {
     let next = opinions;
     if (stanceFilter === 'For') next = next.filter((item) => item.stance === 'for');
@@ -53,13 +60,9 @@ export function FolketsMeningerClient({
       );
     }
 
-    return [...next].sort((a, b) => {
-      if (sortBy === 'Mest engasjement') {
-        return b.counts.total - a.counts.total;
-      }
-      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-    });
-  }, [opinions, searchQuery, sortBy, stanceFilter]);
+    const sortMode: OpinionListSortMode = sortBy === 'Mest engasjement' ? 'engagement' : 'newest';
+    return sortOpinionsWithSystemTapering(next, sortMode, userCountsByTopic);
+  }, [opinions, searchQuery, sortBy, stanceFilter, userCountsByTopic]);
 
   return (
     <DashboardPage className="space-y-6">
