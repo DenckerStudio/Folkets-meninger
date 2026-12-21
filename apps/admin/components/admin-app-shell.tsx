@@ -8,11 +8,13 @@ import { SiteHeader } from '@/admin-components/site-header';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
+import type { AdminCmsSidebarLink } from '@/lib/cms/admin-entry';
 import { cn } from '@/lib/utils';
 
 type AdminAppShellProps = {
   children: ReactNode;
   navBadgeCounts?: Record<string, number>;
+  cmsLink?: AdminCmsSidebarLink | null;
   headerTitle?: string;
   trailing?: ReactNode;
 };
@@ -21,6 +23,7 @@ type AdminAppShellProps = {
 export function AdminAppShell({
   children,
   navBadgeCounts = {},
+  cmsLink = null,
   headerTitle = 'Admin-hub',
   trailing,
 }: AdminAppShellProps) {
@@ -35,7 +38,7 @@ export function AdminAppShell({
           } as React.CSSProperties
         }
       >
-        <AppSidebar variant="inset" navBadgeCounts={navBadgeCounts} />
+        <AppSidebar variant="inset" navBadgeCounts={navBadgeCounts} cmsLink={cmsLink} />
         <SidebarInset className="min-w-0 bg-background">
           <SiteHeader
             title={headerTitle}

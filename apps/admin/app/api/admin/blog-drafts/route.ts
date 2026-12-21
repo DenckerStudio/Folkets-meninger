@@ -22,12 +22,16 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const queue = url.searchParams.get('queue') === 'expired' ? 'expired' : 'pending';
+  const includeAvvist =
+    url.searchParams.get('include_rejected') === '1' ||
+    url.searchParams.get('vis_avviste') === '1';
+  const listOptions = { includeAvvist };
 
   try {
     const drafts =
       queue === 'expired'
-        ? await listExpiredBlogDraftsForReview(40)
-        : await listBlogDraftsForReview(40);
+        ? await listExpiredBlogDraftsForReview(40, listOptions)
+        : await listBlogDraftsForReview(40, listOptions);
     return NextResponse.json({
       drafts,
       cmsConfigured: true,

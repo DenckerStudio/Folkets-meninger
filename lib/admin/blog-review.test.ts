@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import {
   BLOG_DRAFT_REVIEW_LIST_QUERY,
   blogDraftReviewItemForReopen,
+  filterBlogDraftReviewItems,
   mergeBlogDraftReviewItemAfterEdit,
   type BlogDraftReviewItem,
 } from '@/lib/admin/blog-review';
@@ -48,6 +49,26 @@ const reopened = blogDraftReviewItemForReopen(merged, 'post-1');
 assert.ok(reopened);
 assert.equal(reopened.bodyMarkdown, 'Ny brødtekst etter lagring');
 assert.equal(reopened.title, 'Ny tittel');
+
+const withRejected = filterBlogDraftReviewItems(
+  [
+    { ...baseRow, id: 'a', reviewState: 'til_vurdering' },
+    { ...baseRow, id: 'b', reviewState: 'avvist' },
+  ],
+  { includeAvvist: false },
+);
+assert.equal(withRejected.length, 1);
+assert.equal(withRejected[0]?.id, 'a');
+assert.equal(
+  filterBlogDraftReviewItems(
+    [
+      { ...baseRow, id: 'a', reviewState: 'til_vurdering' },
+      { ...baseRow, id: 'b', reviewState: 'avvist' },
+    ],
+    { includeAvvist: true },
+  ).length,
+  2,
+);
 
 const reviewUiSrc = readFileSync(
   join(process.cwd(), 'components/admin/blog-draft-review.tsx'),
