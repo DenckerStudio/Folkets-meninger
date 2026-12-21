@@ -36,10 +36,14 @@ import {
   formatDeactivateTargetNames,
 } from '@/lib/admin/users/deactivate-copy';
 import { adminEmailsMatchForConfirm } from '@/lib/admin/users/email-confirm';
+import {
+  adminUserCanHardDelete,
+  adminUserHardDeleteBlockedReason,
+} from '@/lib/admin/users/row-actions';
 import type { AdminBulkItemResult, AdminUserRow } from '@/lib/admin/users/types';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog } from '@/components/ui/dialog';
 import {
@@ -495,26 +499,41 @@ export function AdminUsersTable() {
         header: () => <span className="sr-only">Handlinger</span>,
         cell: ({ row }) => {
           const user = row.original;
+          const hardDeleteBlockedReason = adminUserHardDeleteBlockedReason(user);
+          const rowMenuItemClass = 'min-h-11 items-start gap-2 py-2.5 text-left whitespace-normal';
           return (
             <DropdownMenu>
               <DropdownMenuTrigger
-                render={
-                  <Button variant="ghost" size="icon-sm" aria-label="Radhandlinger">
-                    <MoreHorizontal className="size-4" />
-                  </Button>
-                }
-              />
-              <DropdownMenuContent align="end">
+                type="button"
+                className={cn(
+                  buttonVariants({ variant: 'ghost', size: 'icon-sm' }),
+                  'min-h-11 min-w-11 shrink-0',
+                )}
+                aria-label="Radhandlinger"
+              >
+                <MoreHorizontal className="size-4" aria-hidden />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                sideOffset={6}
+                className="z-[100] !w-max min-w-52 max-w-[min(20rem,calc(100vw-2rem))]"
+              >
                 <DropdownMenuLabel>Handlinger</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {!user.isDeactivated ? (
-                  <DropdownMenuItem onClick={() => openDeactivateConfirm([user])}>
-                    <UserX className="size-4" />
-                    Deaktiver og anonymiser
+                  <DropdownMenuItem
+                    className={rowMenuItemClass}
+                    onClick={() => openDeactivateConfirm([user])}
+                  >
+                    <UserX className="mt-0.5 size-4 shrink-0" aria-hidden />
+                    <span className="min-w-0 flex-1">Deaktiver og anonymiser</span>
                   </DropdownMenuItem>
                 ) : (
-                  <DropdownMenuItem onClick={() => runRowReactivate(user)}>
-                    <span className="flex flex-col items-start gap-0.5">
+                  <DropdownMenuItem
+                    className={rowMenuItemClass}
+                    onClick={() => runRowReactivate(user)}
+                  >
+                    <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
                       <span>{ADMIN_REACTIVATE_LOGIN_LABEL}</span>
                       <span className="text-xs font-normal text-muted-foreground">
                         {ADMIN_REACTIVATE_LOGIN_NOTE}
@@ -524,8 +543,12 @@ export function AdminUsersTable() {
                 )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
+                  className={rowMenuItemClass}
                   variant="destructive"
+                  disabled={!adminUserCanHardDelete(user)}
+                  title={hardDeleteBlockedReason ?? undefined}
                   onClick={() => {
+                    if (!adminUserCanHardDelete(user)) return;
                     setHardDeleteTarget(user);
                     setHardDeleteEmail('');
                     setHardDeleteError('');
@@ -674,14 +697,13 @@ export function AdminUsersTable() {
         </p>
         <DropdownMenu>
           <DropdownMenuTrigger
-            render={
-              <Button variant="outline" size="sm">
-                <Columns3 className="size-4" />
-                Kolonner
-                <ChevronDown className="size-4" />
-              </Button>
-            }
-          />
+            type="button"
+            className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'min-h-11 gap-1.5')}
+          >
+            <Columns3 className="size-4" aria-hidden />
+            Kolonner
+            <ChevronDown className="size-4" aria-hidden />
+          </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44">
             {table
               .getAllColumns()
