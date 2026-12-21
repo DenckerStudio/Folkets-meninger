@@ -11,6 +11,7 @@ import {
 
 const reviewSrc = readFileSync(join(process.cwd(), 'lib/admin/blog-review.ts'), 'utf8');
 assert.match(reviewSrc, /draft:\s*true/);
+assert.match(reviewSrc, /factReceipt/);
 assert.deepEqual(BLOG_DRAFT_REVIEW_LIST_QUERY.draft, true);
 
 const baseRow: BlogDraftReviewItem = {
@@ -21,6 +22,7 @@ const baseRow: BlogDraftReviewItem = {
   bodyMarkdown: 'Gammel brødtekst',
   sources: [{ label: 'Kilde (nrk.no)', url: 'https://www.nrk.no/1' }],
   reviewState: 'til_vurdering',
+  factReceipt: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
   expiredAt: null,
@@ -90,5 +92,7 @@ assert.match(globalsCss, /--destructive-foreground:/);
 assert.match(globalsCss, /--color-destructive-foreground:/);
 assert.match(panelSrc, /Forkaste endringene/);
 assert.match(reviewUiSrc, /Åpne i Payload/);
+assert.match(reviewUiSrc, /Faktakvittering \(internt\)/);
+assert.match(reviewUiSrc, /draft\.factReceipt/);
 
 console.log('lib/admin/blog-review.test.ts ok');

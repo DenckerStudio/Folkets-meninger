@@ -24,6 +24,7 @@ export const routes = {
   politikerHub: `${DASHBOARD_PREFIX}/politiker-hub`,
   saksganger: `${DASHBOARD_PREFIX}/saksganger`,
   sporsmal: `${DASHBOARD_PREFIX}/sporsmal`,
+  tverrsok: `${DASHBOARD_PREFIX}/sok`,
   omOss: '/om-oss',
   faq: '/faq',
   personvern: '/personvern',

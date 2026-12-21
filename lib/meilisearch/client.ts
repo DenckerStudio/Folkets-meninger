@@ -1,0 +1,121 @@
+import {
+  getMeilisearchApiKey,
+  getMeilisearchHost,
+  isMeilisearchConfigured,
+  logMissingMeilisearchOnce,
+} from '@/lib/meilisearch/config';
+
+export type MeilisearchRequestResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; status: number; error: string };
+
+async function meilisearchFetch<T>(
+  path: string,
+  init?: RequestInit,
+): Promise<MeilisearchRequestResult<T>> {
+  if (!isMeilisearchConfigured()) {
+    logMissingMeilisearchOnce();
+    return { ok: false, status: 503, error: 'Meilisearch er ikke konfigurert' };
+  }
+
+  const host = getMeilisearchHost()!;
+  const key = getMeilisearchApiKey()!;
+  const url = `${host}${path.startsWith('/') ? path : `/${path}`}`;
+
+  try {
+    const res = await fetch(url, {
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${key}`,
+        ...(init?.headers ?? {}),
+      },
+    });
+
+    if (res.status === 204) {
+      return { ok: true, data: undefined as T };
+    }
+
+    const text = await res.text();
+    let parsed: unknown = null;
+    if (text) {
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        parsed = { message: text };
+      }
+    }
+
+    if (!res.ok) {
+      const message =
+        parsed && typeof parsed === 'object' && parsed !== null && 'message' in parsed
+          ? String((parsed as { message: unknown }).message)
+          : `Meilisearch HTTP ${res.status}`;
+      return { ok: false, status: res.status, error: message };
+    }
+
+    return { ok: true, data: parsed as T };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Meilisearch-forespørsel feilet';
+    return { ok: false, status: 503, error: message };
+  }
+}
+
+export async function meilisearchEnsureIndex(indexUid: string): Promise<MeilisearchRequestResult<unknown>> {
+  const created = await meilisearchFetch(`/indexes`, {
+    method: 'POST',
+    body: JSON.stringify({ uid: indexUid, primaryKey: 'id' }),
+  });
+  if (created.ok) return created;
+  if (created.status === 409) {
+    return { ok: true, data: null };
+  }
+  return created;
+}
+
+export async function meilisearchUpdateIndexSettings(
+  indexUid: string,
+  settings: Record<string, unknown>,
+): Promise<MeilisearchRequestResult<unknown>> {
+  return meilisearchFetch(`/indexes/${encodeURIComponent(indexUid)}/settings`, {
+    method: 'PATCH',
+    body: JSON.stringify(settings),
+  });
+}
+
+export async function meilisearchUpsertDocuments(
+  indexUid: string,
+  documents: readonly Record<string, unknown>[],
+): Promise<MeilisearchRequestResult<{ taskUid?: number }>> {
+  if (documents.length === 0) {
+    return { ok: true, data: {} };
+  }
+  return meilisearchFetch(`/indexes/${encodeURIComponent(indexUid)}/documents`, {
+    method: 'POST',
+    body: JSON.stringify(documents),
+  });
+}
+
+export type MeilisearchSearchHit = {
+  id?: string;
+  _formatted?: Record<string, unknown>;
+  [key: string]: unknown;
+};
+
+export async function meilisearchSearch(
+  indexUid: string,
+  args: { q: string; limit: number; attributesToHighlight?: string[] },
+): Promise<
+  MeilisearchRequestResult<{ hits?: MeilisearchSearchHit[]; processingTimeMs?: number }>
+> {
+  return meilisearchFetch(`/indexes/${encodeURIComponent(indexUid)}/search`, {
+    method: 'POST',
+    body: JSON.stringify({
+      q: args.q,
+      limit: args.limit,
+      attributesToHighlight: args.attributesToHighlight ?? ['title', 'excerpt', 'topic', 'politicianName'],
+      highlightPreTag: '',
+      highlightPostTag: '',
+    }),
+  });
+}

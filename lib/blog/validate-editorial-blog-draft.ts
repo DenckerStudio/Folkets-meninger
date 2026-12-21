@@ -1,4 +1,5 @@
 import type { BlogDraftCmsSource } from '@/lib/blog/blog-draft-sources';
+import { hostnameFromUrl } from '@/lib/sources/blocklist';
 import { canonicalSourceUrl } from '@/lib/sources/normalize';
 
 export type EditorialBlogDraftValidationErrorCode =
@@ -78,6 +79,13 @@ function sourceLabelFromRow(row: Record<string, unknown>): string | null {
   return label || null;
 }
 
+function resolveBlogDraftSourceLabel(row: Record<string, unknown>, url: string): string | null {
+  const explicit = sourceLabelFromRow(row);
+  if (explicit) return explicit;
+  const host = hostnameFromUrl(url);
+  return host || null;
+}
+
 /** Parser og validerer `sources` fra n8n (CMS-format: label + url). */
 export function parseValidatedEditorialBlogDraftSources(
   raw: unknown,
@@ -98,7 +106,7 @@ export function parseValidatedEditorialBlogDraftSources(
     }
     const row = entry as Record<string, unknown>;
     const url = typeof row.url === 'string' ? row.url.trim() : '';
-    const label = sourceLabelFromRow(row);
+    const label = resolveBlogDraftSourceLabel(row, url);
     if (!url || !label || !isValidEditorialSourceUrl(url)) {
       return { ok: false, error_code: 'invalid_editorial_sources' };
     }

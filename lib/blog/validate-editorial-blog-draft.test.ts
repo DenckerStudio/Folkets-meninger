@@ -68,4 +68,15 @@ const sourcesValidation = validateEditorialBlogDraftInput({
 });
 assert.equal(sourcesValidation.ok, true);
 
+const urlOnly = parseValidatedEditorialBlogDraftSources([{ url: 'https://www.nrk.no/sak/1' }]);
+assert.equal(urlOnly.ok, true);
+if (urlOnly.ok) {
+  assert.equal(urlOnly.sources[0]?.label, 'nrk.no');
+}
+
+const rejected = parseValidatedEditorialBlogDraftSources([
+  { url: 'javascript:alert(1)', title: 'X' },
+]);
+assert.equal(rejected.ok, false);
+
 console.log('lib/blog/validate-editorial-blog-draft.test.ts ok');

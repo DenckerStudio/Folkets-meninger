@@ -241,6 +241,15 @@ export const Posts: CollectionConfig = {
           ],
         },
         { name: 'note', type: 'textarea' },
+        {
+          name: 'factReceipt',
+          type: 'textarea',
+          maxLength: 8000,
+          admin: {
+            description:
+              'Internt faktakvitteringsnotat fra n8n (primærkilder, sjekkede tall). Vises ikke på folkets-meninger.no.',
+          },
+        },
       ],
     },
     {

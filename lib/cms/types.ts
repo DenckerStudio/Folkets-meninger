@@ -90,6 +90,7 @@ export type PayloadPost = {
   review?: {
     state?: 'ny' | 'til_vurdering' | 'godkjent' | 'avvist' | string | null;
     note?: string | null;
+    factReceipt?: string | null;
   } | null;
   _status?: 'draft' | 'published';
 };
