@@ -1,0 +1,114 @@
+import { validateAdminToolUrl } from '@/lib/admin/ops-tools/validate-admin-tool-url';
+
+export type AdminOpsToolId =
+  | 'feilsporing'
+  | 'oppetid'
+  | 'nyhetsbrev'
+  | 'seo-ytelse'
+  | 'serverovervaking'
+  | 'docker-logger'
+  | 'sosiale-medier';
+
+export type AdminOpsToolDefinition = {
+  id: AdminOpsToolId;
+  label: string;
+  toolName: string;
+  description: string;
+  envVar: string;
+  /** Når satt: fane vises bare om URL er validert (ikke tom-tilstand). */
+  hideTabWhenUnconfigured?: boolean;
+};
+
+export type AdminOpsToolConfig = AdminOpsToolDefinition & {
+  url: string | null;
+};
+
+/** Fast rekkefølge for faner — URL leses fra miljø ved runtime (server). */
+export const ADMIN_OPS_TOOL_DEFINITIONS: readonly AdminOpsToolDefinition[] = [
+  {
+    id: 'feilsporing',
+    label: 'Feilsporing',
+    toolName: 'GlitchTip',
+    description: 'Overvåk og triager feil og unntak fra produksjon.',
+    envVar: 'GLITCHTIP_ADMIN_URL',
+  },
+  {
+    id: 'oppetid',
+    label: 'Oppetid',
+    toolName: 'Uptime Kuma',
+    description: 'Status på tjenester, varsler og historikk for oppetid.',
+    envVar: 'UPTIME_KUMA_ADMIN_URL',
+  },
+  {
+    id: 'nyhetsbrev',
+    label: 'Nyhetsbrev',
+    toolName: 'Listmonk',
+    description: 'Administrer abonnenter, kampanjer og utsendelser.',
+    envVar: 'LISTMONK_ADMIN_URL',
+  },
+  {
+    id: 'seo-ytelse',
+    label: 'SEO & Ytelse',
+    toolName: 'Unlighthouse',
+    description: 'Ytelses- og SEO-gjennomgang av offentlige sider.',
+    envVar: 'UNLIGHTHOUSE_ADMIN_URL',
+  },
+  {
+    id: 'serverovervaking',
+    label: 'Serverovervåkning',
+    toolName: 'Beszel',
+    description: 'Ressursbruk og helsesjekk på servere og containere.',
+    envVar: 'BESZEL_ADMIN_URL',
+    hideTabWhenUnconfigured: true,
+  },
+  {
+    id: 'docker-logger',
+    label: 'Docker-logger',
+    toolName: 'Dozzle',
+    description: 'Les containerlogger i sanntid uten SSH.',
+    envVar: 'DOZZLE_ADMIN_URL',
+    hideTabWhenUnconfigured: true,
+  },
+  {
+    id: 'sosiale-medier',
+    label: 'Sosiale medier',
+    toolName: 'Postiz',
+    description: 'Planlegg og publiser innlegg på sosiale kanaler.',
+    envVar: 'POSTIZ_ADMIN_URL',
+    hideTabWhenUnconfigured: true,
+  },
+] as const;
+
+function envValue(envVar: string): string | undefined {
+  return process.env[envVar];
+}
+
+/** Leser og validerer alle driftsverktøy-URL-er (kun på server). */
+export function loadAdminOpsToolsConfig(): AdminOpsToolConfig[] {
+  return ADMIN_OPS_TOOL_DEFINITIONS.map((definition) => ({
+    ...definition,
+    url: validateAdminToolUrl(envValue(definition.envVar)),
+  }));
+}
+
+/** Faner som skal rendres i admin — valgfrie verktøy uten URL utelates. */
+export function visibleAdminOpsTools(tools: readonly AdminOpsToolConfig[]): AdminOpsToolConfig[] {
+  return tools.filter((tool) => !tool.hideTabWhenUnconfigured || tool.url !== null);
+}
+
+export function loadAdminOpsToolsForPage(): AdminOpsToolConfig[] {
+  return visibleAdminOpsTools(loadAdminOpsToolsConfig());
+}
+
+export function resolveAdminOpsToolTabId(
+  tabParam: string | null | undefined,
+  tools: readonly AdminOpsToolConfig[],
+): AdminOpsToolId {
+  const ids = new Set(tools.map((tool) => tool.id));
+  if (tabParam && ids.has(tabParam as AdminOpsToolId)) {
+    return tabParam as AdminOpsToolId;
+  }
+  const firstConfigured = tools.find((tool) => tool.url)?.id;
+  if (firstConfigured) return firstConfigured;
+  return tools[0]?.id ?? 'feilsporing';
+}

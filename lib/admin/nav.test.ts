@@ -27,6 +27,12 @@ assert.equal(vurder.href, routes.adminGodkjenning);
 const dataSection = adminHubSections.find((s) => s.id === 'data');
 assert.ok(dataSection);
 
+const verktoy = adminNavItems.find((item) => item.id === 'verktoy');
+assert.ok(verktoy);
+assert.equal(verktoy.title, 'Drift & verktøy');
+assert.equal(verktoy.href, adminHubRoutes.drift.verktoy);
+assert.equal(verktoy.href, routes.adminVerktoy);
+
 assert.equal(adminNavIsActive(adminHubRoutes.data.appensFremtid, routes.adminForslag), true);
 assert.equal(adminNavIsActive(routes.admin, routes.admin), true);
 

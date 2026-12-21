@@ -12,6 +12,7 @@ import {
   Radar,
   Scale,
   Users,
+  Wrench,
 } from 'lucide-react';
 import { CivicHeart } from '@/components/icons/civic';
 import { adminHubRoutes, godkjenningHref } from '@/lib/admin/hub-routes';
@@ -131,6 +132,20 @@ export const adminHubSections: AdminHubNavSection[] = [
         description: 'Manuell tildeling av støttemedlemskap',
         href: adminHubRoutes.brukere.stemmePlus,
         icon: CivicHeart,
+        status: 'active',
+      },
+    ],
+  },
+  {
+    id: 'drift',
+    label: 'Drift',
+    items: [
+      {
+        id: 'verktoy',
+        title: 'Drift & verktøy',
+        description: 'Overvåkning, logger og andre selvhostede verktøy',
+        href: adminHubRoutes.drift.verktoy,
+        icon: Wrench,
         status: 'active',
       },
     ],

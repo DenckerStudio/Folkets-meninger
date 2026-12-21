@@ -1,0 +1,93 @@
+'use client';
+
+import { useCallback, useId, useMemo, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import type {
+  AdminOpsToolConfig,
+  AdminOpsToolId,
+} from '@/lib/admin/ops-tools/admin-ops-tools-config';
+import { AdminOpsToolPanel } from '@/components/admin/ops-tools/admin-ops-tool-panel';
+import { AdminBackLink } from '@/admin-components/admin-app-shell';
+import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
+import { cn } from '@/lib/utils';
+
+type AdminVerktoyClientProps = {
+  tools: AdminOpsToolConfig[];
+  initialTabId: AdminOpsToolId;
+};
+
+export default function AdminVerktoyClient({ tools, initialTabId }: AdminVerktoyClientProps) {
+  const tablistId = useId();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [tab, setTab] = useState<AdminOpsToolId>(initialTabId);
+
+  const activeTool = useMemo(
+    () => tools.find((tool) => tool.id === tab) ?? tools[0],
+    [tab, tools],
+  );
+
+  const selectTab = useCallback(
+    (nextId: AdminOpsToolId) => {
+      setTab(nextId);
+      const params = new URLSearchParams(searchParams.toString());
+      params.set('tab', nextId);
+      const qs = params.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    },
+    [pathname, router, searchParams],
+  );
+
+  if (!activeTool) {
+    return (
+      <p className="text-sm text-muted-foreground" role="status">
+        Ingen driftsverktøy er definert.
+      </p>
+    );
+  }
+
+  return (
+    <div className="min-w-0 max-w-full space-y-6 overflow-x-clip">
+      <div
+        className="-mx-1 flex gap-1 overflow-x-auto rounded-xl bg-muted/50 p-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden"
+        role="tablist"
+        aria-label="Driftsverktøy"
+      >
+        {tools.map((item) => {
+          const selected = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              id={`${tablistId}-${item.id}`}
+              role="tab"
+              aria-selected={selected}
+              aria-controls={`${tablistId}-${item.id}-panel`}
+              onClick={() => selectTab(item.id)}
+              className={cn(
+                'inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg px-3 py-2.5 text-sm font-medium transition-colors sm:min-w-[6.5rem] sm:flex-1',
+                VURDER_FOCUS_RING,
+                selected
+                  ? 'bg-card text-brand shadow-sm'
+                  : 'text-muted-foreground hover:bg-card/60 hover:text-foreground',
+              )}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <section
+        id={`${tablistId}-${tab}-panel`}
+        role="tabpanel"
+        aria-labelledby={`${tablistId}-${tab}`}
+      >
+        <AdminOpsToolPanel tool={activeTool} />
+      </section>
+
+      <AdminBackLink />
+    </div>
+  );
+}
