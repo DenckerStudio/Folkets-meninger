@@ -3,8 +3,8 @@
 import type { AdminPlatformMetrics } from '@/lib/admin/analytics/platform-metrics';
 import type { AdminStatsPeriodDays } from '@/lib/admin/analytics/period-trend';
 import { formatTrendLabel } from '@/lib/admin/analytics/period-trend';
+import { AdminStatsPeriodPicker } from '@/components/admin/analytics/admin-stats-period-picker';
 import { cn } from '@/lib/utils';
-import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 
 const METRIC_LABELS: Record<
   keyof AdminPlatformMetrics['metrics'],
@@ -39,6 +39,8 @@ type PlatformKeyMetricsProps = {
   periodDays: AdminStatsPeriodDays;
   onPeriodChange: (days: AdminStatsPeriodDays) => void;
   loading?: boolean;
+  /** Når false, forventes periodevelger utenfor komponenten (f.eks. toppstripe på Oversikt). */
+  showPeriodPicker?: boolean;
 };
 
 function TrendBadge({ trendLabel, delta }: { trendLabel: string; delta: number }) {
@@ -63,39 +65,20 @@ export function PlatformKeyMetrics({
   periodDays,
   onPeriodChange,
   loading = false,
+  showPeriodPicker = true,
 }: PlatformKeyMetricsProps) {
-  const periods: AdminStatsPeriodDays[] = [7, 30, 90];
-
   return (
     <div className="min-w-0 space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <h2 className="text-sm font-semibold text-foreground">Nøkkeltall</h2>
-        <div
-          className="-mx-1 flex gap-1 overflow-x-auto rounded-lg border border-border bg-muted/40 p-1 [scrollbar-width:none] sm:mx-0 sm:inline-flex sm:overflow-visible [&::-webkit-scrollbar]:hidden"
-          role="group"
-          aria-label="Velg periode"
-        >
-          {periods.map((days) => {
-            const selected = periodDays === days;
-            return (
-              <button
-                key={days}
-                type="button"
-                disabled={loading}
-                onClick={() => onPeriodChange(days)}
-                className={cn(
-                  'inline-flex min-h-11 shrink-0 items-center rounded-md px-3 text-sm font-medium transition-colors',
-                  VURDER_FOCUS_RING,
-                  selected
-                    ? 'bg-card text-brand shadow-sm'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {days} dager
-              </button>
-            );
-          })}
-        </div>
+        <h2 className="text-sm font-semibold text-foreground">Nøkkeltall (plattform)</h2>
+        {showPeriodPicker ? (
+          <AdminStatsPeriodPicker
+            periodDays={periodDays}
+            onPeriodChange={onPeriodChange}
+            loading={loading}
+            ariaLabel="Velg periode"
+          />
+        ) : null}
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
