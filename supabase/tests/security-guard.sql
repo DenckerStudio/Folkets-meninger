@@ -3,13 +3,15 @@ DO $$
 DECLARE
   allow_anon text[] := ARRAY[
     'get_public_user_displays', 'get_issue_vote_totals', 'get_poll_totals',
-    'get_poll_totals_by_fylke', 'match_issue_document_chunks_v2',
+    'get_poll_totals_by_fylke', 'get_public_insight_summary',
+    'match_issue_document_chunks_v2',
     'get_prompt_results',
     'is_admin'
   ];
   allow_auth text[] := ARRAY[
     'get_public_user_displays', 'get_issue_vote_totals', 'get_poll_totals',
-    'get_poll_totals_by_fylke', 'match_issue_document_chunks_v2',
+    'get_poll_totals_by_fylke', 'get_public_insight_summary',
+    'match_issue_document_chunks_v2',
     'get_prompt_results',
     'is_admin'
   ];
