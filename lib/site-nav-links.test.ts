@@ -20,7 +20,8 @@ test('sporsmal is in extendedNavItems without loginRequired', () => {
   assert.equal(sporsmal.title, 'Spørsmål');
   assert.equal(sporsmal.loginRequired, undefined);
   assert.equal(extendedNavItems[0]?.href, routes.sporsmal);
-  assert.equal(extendedNavItems[1]?.href, routes.politikere);
+  assert.equal(extendedNavItems[1]?.href, routes.tverrsok);
+  assert.equal(extendedNavItems[2]?.href, routes.politikere);
 });
 
 test('dashboard sidebar is composed from core, extended, and account tiers', () => {
@@ -107,6 +108,7 @@ test('dashboard sidebar has exact title order', () => {
     'Avstemninger',
     'Høringer',
     'Spørsmål',
+    'Søk',
     'Politikere',
     'Kalender',
     'Innsikt',
