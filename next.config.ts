@@ -1,4 +1,5 @@
-import type {NextConfig} from 'next';
+import type { NextConfig } from 'next';
+import { withSentryConfig } from '@sentry/nextjs';
 import { ADMIN_URL } from './lib/routes';
 
 const SECURITY_HEADERS = [
@@ -157,4 +158,12 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN?.trim();
+
+export default sentryAuthToken
+  ? withSentryConfig(nextConfig, {
+      silent: true,
+      telemetry: false,
+      authToken: sentryAuthToken,
+    })
+  : nextConfig;
