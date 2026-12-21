@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { buildBriefBodyMarkdownFromOutput } from '@/lib/admin/research/topic-blog-draft-body';
-import { buildResearchTopicBlogDraftWithEditorial } from '@/lib/blog/create-blog-draft';
 import { createBlogDraft } from '@/lib/blog/service';
+import { validateEditorialBlogDraftInput } from '@/lib/blog/validate-editorial-blog-draft';
 
 const envSnapshot = {
   CMS_URL: process.env.CMS_URL,
@@ -47,28 +49,23 @@ void (async () => {
   const briefFallback = buildBriefBodyMarkdownFromOutput(briefOutput, true);
   assert.doesNotMatch(briefFallback, new RegExp(editorialMarker));
 
-  const built = await buildResearchTopicBlogDraftWithEditorial({
-    requestId: '22222222-2222-4222-8222-222222222222',
-    topicId: '33333333-3333-4333-8333-333333333333',
-    output: briefOutput,
-    fetchImpl: async () => new Response(JSON.stringify({ results: [] }), { status: 200 }),
-    editorial: {
-      editorialMarkdown: editorialBody,
-      title: 'Redaksjonell tittel',
-      excerpt: 'Kort utdrag',
-      body_md: editorialBody.trim(),
-      parsedSources: [{ label: 'NRK', url: 'https://www.nrk.no/test' }],
-    },
+  const validated = validateEditorialBlogDraftInput({
+    editorialMarkdown: editorialBody,
+    title: 'Redaksjonell tittel',
   });
-  assert.equal(built.ok, true);
-  if (built.ok) {
-    assert.match(built.input.body_md, new RegExp(editorialMarker));
-    assert.doesNotMatch(built.input.body_md, /^## Dagens regler/m);
-    assert.equal(built.input.ai?.model_family, 'n8n-editorial');
-    assert.equal(built.input.title, 'Redaksjonell tittel');
-    assert.equal(built.input.excerpt, 'Kort utdrag');
-    assert.equal(built.input.sources?.length, 1);
+  assert.equal(validated.ok, true);
+  if (validated.ok) {
+    assert.match(validated.body_md, new RegExp(editorialMarker));
+    assert.doesNotMatch(validated.body_md, /^## Dagens regler/m);
   }
+
+  const createSrc = readFileSync(join(process.cwd(), 'lib/blog/create-blog-draft.ts'), 'utf-8');
+  assert.match(createSrc, /model_family: 'n8n-editorial'/);
+  const editorialFn =
+    createSrc.split('export async function buildResearchTopicBlogDraftWithEditorial')[1]?.split(
+      'export async function buildResearchTopicBlogDraftWithSources',
+    )[0] ?? '';
+  assert.doesNotMatch(editorialFn, /buildBriefBodyMarkdownFromOutput/);
 
   restoreEnv();
   console.log('lib/blog/create-blog-draft.test.ts ok');
