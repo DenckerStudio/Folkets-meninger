@@ -22,6 +22,8 @@ Generer hint fra kode: `node scripts/build-security-allowlist.mjs` (heuristikk �
 | `get_issue_vote_totals` | anon / session | Aggregater |
 | `get_poll_totals` | anon (`lib/polls/service.ts`) | Ja/nei/blank-telling |
 | `get_poll_totals_by_fylke` | anon | Fylke-breakdown |
+| `get_public_insight_summary` | anon / session | Åpen innsikt (`/dashboard/innsikt`) |
+| `get_active_support_pool` | anon / session | Støttepool på innsikt (når aktivt mål) |
 | `match_issue_document_chunks_v2` | session / anon | RAG (Stemme+ / chat, bge-m3 / 1024) |
 | `get_prompt_results` | legacy | Forum-prompt, hvis tabell finnes |
 
