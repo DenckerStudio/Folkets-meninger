@@ -31,13 +31,6 @@ CREATE TRIGGER support_goals_updated_at
 
 ALTER TABLE public.support_goals ENABLE ROW LEVEL SECURITY;
 
-DROP POLICY IF EXISTS support_goals_service ON public.support_goals;
-CREATE POLICY support_goals_service ON public.support_goals
-  FOR ALL
-  TO service_role
-  USING (true)
-  WITH CHECK (true);
-
 REVOKE ALL ON TABLE public.support_goals FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.support_goals TO service_role;
 
@@ -56,13 +49,6 @@ CREATE INDEX IF NOT EXISTS support_contributions_paid_at_idx
   ON public.support_contributions (paid_at DESC);
 
 ALTER TABLE public.support_contributions ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS support_contributions_service ON public.support_contributions;
-CREATE POLICY support_contributions_service ON public.support_contributions
-  FOR ALL
-  TO service_role
-  USING (true)
-  WITH CHECK (true);
 
 REVOKE ALL ON TABLE public.support_contributions FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.support_contributions TO service_role;
@@ -120,7 +106,7 @@ AS $$
   JOIN sums s ON s.goal_id = a.id;
 $$;
 
-REVOKE ALL ON FUNCTION public.get_active_support_pool() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.get_active_support_pool() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_active_support_pool() TO anon, authenticated, service_role;
 
 COMMIT;
