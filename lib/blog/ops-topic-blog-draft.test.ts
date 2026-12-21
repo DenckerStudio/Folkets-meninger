@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  createOpsBlogDraftFromTopic,
   filterOpenResearchTopicBlogDrafts,
   opsTopicBlogDraftFailure,
   opsTopicBlogDraftJsonBody,
@@ -11,7 +12,26 @@ import {
 
 const TOPIC_ID = '11111111-1111-4111-8111-111111111111';
 
-assert.equal(parseOpsTopicBlogDraftBody({ topic_id: TOPIC_ID }).ok, true);
+const parsedMinimal = parseOpsTopicBlogDraftBody({ topic_id: TOPIC_ID });
+assert.equal(parsedMinimal.ok, true);
+if (parsedMinimal.ok) {
+  assert.equal(parsedMinimal.editorial, null);
+}
+
+const parsedEditorial = parseOpsTopicBlogDraftBody({
+  topic_id: TOPIC_ID,
+  bodyMarkdown: '  ## Tekst\n\nInnhold  ',
+  title: ' Min tittel ',
+  excerpt: ' Utdrag ',
+  sources: [{ title: 'Kilde', url: 'https://example.com' }],
+});
+assert.equal(parsedEditorial.ok, true);
+if (parsedEditorial.ok) {
+  assert.match(parsedEditorial.editorial!.editorialMarkdown, /^## Tekst/);
+  assert.equal(parsedEditorial.editorial!.title, 'Min tittel');
+  assert.equal(parsedEditorial.editorial!.excerpt, 'Utdrag');
+}
+
 assert.equal(parseOpsTopicBlogDraftBody({ topic_id: '  ' }).ok, false);
 assert.equal(parseOpsTopicBlogDraftBody({ topic_id: 'not-a-uuid' }).ok, false);
 assert.equal(parseOpsTopicBlogDraftBody(null).ok, false);
@@ -79,6 +99,36 @@ assert.match(routeSrc, /retryable/);
 const libSrc = readFileSync(join(process.cwd(), 'lib/blog/ops-topic-blog-draft.ts'), 'utf-8');
 assert.match(libSrc, /finalizeBlogDraftBodyWithSources/);
 assert.match(libSrc, /failOnSearchError: true/);
+assert.match(libSrc, /buildResearchTopicBlogDraftWithEditorial/);
 assert.doesNotMatch(libSrc, /topic\.title/);
 
-console.log('lib/blog/ops-topic-blog-draft.test.ts ok');
+void (async () => {
+  const shortWords = Array.from({ length: 10 }, () => 'kort').join(' ');
+  const tooShort = await createOpsBlogDraftFromTopic({
+    topicId: TOPIC_ID,
+    editorial: { editorialMarkdown: shortWords, title: 'Formueskatt forklart' },
+  });
+  assert.equal(tooShort.ok, false);
+  if (!tooShort.ok) {
+    assert.equal(tooShort.error_code, 'editorial_too_short');
+  }
+
+  const placeholderTitle = await createOpsBlogDraftFromTopic({
+    topicId: TOPIC_ID,
+    editorial: {
+      editorialMarkdown: Array.from({ length: 160 }, () => 'ord').join(' '),
+      title: 'For forslaget',
+    },
+  });
+  assert.equal(placeholderTitle.ok, false);
+  if (!placeholderTitle.ok) {
+    assert.equal(placeholderTitle.error_code, 'placeholder_title');
+  }
+})()
+  .then(() => {
+    console.log('lib/blog/ops-topic-blog-draft.test.ts ok');
+  })
+  .catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
