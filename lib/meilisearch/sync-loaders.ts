@@ -8,13 +8,13 @@ import {
   mapStortingetIssueToMeiliDocument,
 } from '@/lib/meilisearch/map-documents';
 import {
-  mapPartyPromiseToMeiliDocument,
-  type PartyPromiseMeiliRow,
-} from '@/lib/meilisearch/map-party-promise';
-import {
   mapPoliticianMediaAppearanceToMeiliDocument,
   type PoliticianMediaMeiliRow,
 } from '@/lib/meilisearch/map-politician-media';
+import {
+  loadPartyPromiseMeiliDocumentsFromSupabase,
+  loadTableRowsById,
+} from '@/lib/meilisearch/sync-supabase-table-load';
 import type { MeiliCrossSearchDocument, MeiliCrossSearchKind } from '@/lib/meilisearch/types';
 import { getPolitikereOversikt } from '@/lib/politikere-oversikt-load';
 import { getServiceSupabase } from '@/lib/supabase';
@@ -57,33 +57,7 @@ async function buildPoliticianNameMap(): Promise<Map<string, string>> {
 export async function loadPartyPromiseMeiliDocuments(): Promise<MeiliCrossSearchDocument[]> {
   if (!hasServiceSupabase()) return [];
 
-  const service = getServiceSupabase();
-  const { data, error } = await service
-    .from('party_promises')
-    .select(
-      'id, party_code, party_name, period, program_title, source_url, chapter, topic_tags, promise_text, summary, created_at',
-    )
-    .order('created_at', { ascending: false })
-    .limit(5000);
-
-  if (error || !data) {
-    const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
-    if (code !== '42P01') {
-      console.warn('[meilisearch] party_promises load failed', error?.message);
-    }
-    return [];
-  }
-
-  return (data as PartyPromiseMeiliRow[]).map((row) =>
-    mapPartyPromiseToMeiliDocument({
-      ...row,
-      topic_tags: Array.isArray(row.topic_tags)
-        ? row.topic_tags.filter((t): t is string => typeof t === 'string')
-        : [],
-      chapter: row.chapter ?? null,
-      summary: row.summary ?? null,
-    }),
-  );
+  return loadPartyPromiseMeiliDocumentsFromSupabase(getServiceSupabase());
 }
 
 export async function loadPoliticianMediaMeiliDocuments(): Promise<MeiliCrossSearchDocument[]> {
@@ -91,20 +65,25 @@ export async function loadPoliticianMediaMeiliDocuments(): Promise<MeiliCrossSea
 
   const names = await buildPoliticianNameMap();
   const service = getServiceSupabase();
-  const { data, error } = await service
-    .from('politician_media_appearances')
-    .select(
-      'id, politician_id, source, episode_title, air_date, topic, summary_stance, source_url',
-    )
-    .order('air_date', { ascending: false })
-    .limit(5000);
+  const { rows, error } = await loadTableRowsById<PoliticianMediaMeiliRow>(
+    service,
+    'politician_media_appearances',
+    'id, politician_id, source, episode_title, air_date, topic, summary_stance, source_url',
+  );
 
-  if (error || !data) {
+  if (error && rows.length === 0) {
     console.warn('[meilisearch] politician_media_appearances load failed', error?.message);
     return [];
   }
 
-  return (data as PoliticianMediaMeiliRow[]).map((row) =>
+  if (error) {
+    console.warn(
+      '[meilisearch] politician_media_appearances load partial after error',
+      error?.message,
+    );
+  }
+
+  return rows.map((row) =>
     mapPoliticianMediaAppearanceToMeiliDocument(row, names.get(row.politician_id) ?? null),
   );
 }
@@ -113,36 +92,58 @@ export async function loadSporsmalMeiliDocuments(): Promise<MeiliCrossSearchDocu
   if (!hasServiceSupabase()) return [];
 
   const service = getServiceSupabase();
-  const { data, error } = await service
-    .from('stortinget_sporsmal')
-    .select('id, title, question_text, datert_dato, sporsmal_fra_navn')
-    .order('datert_dato', { ascending: false, nullsFirst: false })
-    .limit(3000);
+  const { rows, error } = await loadTableRowsById<{
+    id: string;
+    title: string | null;
+    question_text: string | null;
+    datert_dato: string | null;
+    sporsmal_fra_navn: string | null;
+  }>(
+    service,
+    'stortinget_sporsmal',
+    'id, title, question_text, datert_dato, sporsmal_fra_navn',
+  );
 
-  if (error || !data) {
+  if (error && rows.length === 0) {
     console.warn('[meilisearch] stortinget_sporsmal load failed', error?.message);
     return [];
   }
 
-  return data.map((row) => mapSporsmalToMeiliDocument(row));
+  if (error) {
+    console.warn('[meilisearch] stortinget_sporsmal load partial after error', error?.message);
+  }
+
+  return rows.map((row) =>
+    mapSporsmalToMeiliDocument({
+      id: row.id,
+      title: typeof row.title === 'string' ? row.title : '',
+      question_text: row.question_text,
+      datert_dato: row.datert_dato,
+      sporsmal_fra_navn: row.sporsmal_fra_navn,
+    }),
+  );
 }
 
 export async function loadSakMeiliDocuments(): Promise<MeiliCrossSearchDocument[]> {
   if (!hasServiceSupabase()) return [];
 
   const service = getServiceSupabase();
-  const { data, error } = await service
-    .from('stortinget_issues')
-    .select('id, title')
-    .order('last_synced_at', { ascending: false, nullsFirst: false })
-    .limit(4000);
+  const { rows, error } = await loadTableRowsById<{ id: string | number; title: string | null }>(
+    service,
+    'stortinget_issues',
+    'id, title',
+  );
 
-  if (error || !data) {
+  if (error && rows.length === 0) {
     console.warn('[meilisearch] stortinget_issues load failed', error?.message);
     return [];
   }
 
-  return data.map((row) =>
+  if (error) {
+    console.warn('[meilisearch] stortinget_issues load partial after error', error?.message);
+  }
+
+  return rows.map((row) =>
     mapStortingetIssueToMeiliDocument({
       id: String(row.id),
       title: typeof row.title === 'string' ? row.title : null,
@@ -155,19 +156,23 @@ export async function loadHoringMeiliDocuments(): Promise<MeiliCrossSearchDocume
   if (!hasServiceSupabase()) return [];
 
   const service = getServiceSupabase();
-  const { data, error } = await service
-    .from('stortinget_hearings')
-    .select('id, tittel, detail_json')
-    .order('innspillsfrist', { ascending: false, nullsFirst: false })
-    .limit(1500);
+  const { rows, error } = await loadTableRowsById<{
+    id: string | number;
+    tittel: string | null;
+    detail_json: unknown;
+  }>(service, 'stortinget_hearings', 'id, tittel, detail_json');
 
-  if (error || !data) {
+  if (error && rows.length === 0) {
     console.warn('[meilisearch] stortinget_hearings load failed', error?.message);
     return [];
   }
 
+  if (error) {
+    console.warn('[meilisearch] stortinget_hearings load partial after error', error?.message);
+  }
+
   const docs: MeiliCrossSearchDocument[] = [];
-  for (const row of data) {
+  for (const row of rows) {
     const detail = row.detail_json as StortingetHoring | null;
     if (detail && typeof detail === 'object' && 'id' in detail) {
       const typed = detail as StortingetHoring;
