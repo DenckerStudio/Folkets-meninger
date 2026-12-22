@@ -8,6 +8,10 @@ import {
   mapStortingetIssueToMeiliDocument,
 } from '@/lib/meilisearch/map-documents';
 import {
+  mapPartyPromiseToMeiliDocument,
+  type PartyPromiseMeiliRow,
+} from '@/lib/meilisearch/map-party-promise';
+import {
   mapPoliticianMediaAppearanceToMeiliDocument,
   type PoliticianMediaMeiliRow,
 } from '@/lib/meilisearch/map-politician-media';
@@ -48,6 +52,38 @@ async function buildPoliticianNameMap(): Promise<Map<string, string>> {
     // Navn er valgfritt for indeks.
   }
   return map;
+}
+
+export async function loadPartyPromiseMeiliDocuments(): Promise<MeiliCrossSearchDocument[]> {
+  if (!hasServiceSupabase()) return [];
+
+  const service = getServiceSupabase();
+  const { data, error } = await service
+    .from('party_promises')
+    .select(
+      'id, party_code, party_name, period, program_title, source_url, chapter, topic_tags, promise_text, summary, created_at',
+    )
+    .order('created_at', { ascending: false })
+    .limit(5000);
+
+  if (error || !data) {
+    const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
+    if (code !== '42P01') {
+      console.warn('[meilisearch] party_promises load failed', error?.message);
+    }
+    return [];
+  }
+
+  return (data as PartyPromiseMeiliRow[]).map((row) =>
+    mapPartyPromiseToMeiliDocument({
+      ...row,
+      topic_tags: Array.isArray(row.topic_tags)
+        ? row.topic_tags.filter((t): t is string => typeof t === 'string')
+        : [],
+      chapter: row.chapter ?? null,
+      summary: row.summary ?? null,
+    }),
+  );
 }
 
 export async function loadPoliticianMediaMeiliDocuments(): Promise<MeiliCrossSearchDocument[]> {
@@ -173,6 +209,7 @@ export async function loadBloggMeiliDocuments(): Promise<MeiliCrossSearchDocumen
 
 const KIND_LOADERS: Record<MeiliCrossSearchKind, () => Promise<MeiliCrossSearchDocument[]>> = {
   politiker_media: loadPoliticianMediaMeiliDocuments,
+  party_promise: loadPartyPromiseMeiliDocuments,
   sporsmal: loadSporsmalMeiliDocuments,
   sak: loadSakMeiliDocuments,
   horing: loadHoringMeiliDocuments,
