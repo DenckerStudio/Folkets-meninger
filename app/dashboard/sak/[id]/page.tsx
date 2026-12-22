@@ -52,6 +52,10 @@ import { SakPartyPromisesSection } from '@/components/party-promises/sak-party-p
 import { NewsletterForm } from '@/components/newsletter-form';
 import { loadPartyPromisesForSak } from '@/lib/party-promises/public-read.server';
 import StanceSection from './stance-section';
+import { FormbricksContentView } from '@/components/formbricks/formbricks-content-view';
+import { FORMBRICKS_ACTION_SAK_VIEWED } from '@/lib/formbricks/actions';
+import { SakRelatedSakerHoringer } from '@/components/sak/sak-related-saker-horinger';
+import { loadSakRelatedDiscovery } from '@/lib/sak/sak-related-discovery.server';
 
 export const dynamic = 'force-dynamic';
 
@@ -205,6 +209,22 @@ export default async function SakPage({
         })
       : [];
 
+  const relaterteSakIds = (detailedContent?.sak_relasjon_liste ?? []).flatMap(
+    (rel: { relatert_sak?: { id?: unknown } }) => {
+      const id = rel.relatert_sak?.id;
+      return typeof id === 'string' || typeof id === 'number' ? [String(id)] : [];
+    },
+  );
+
+  const relatedDiscovery =
+    !isDedicatedResearchSak
+      ? await loadSakRelatedDiscovery({
+          sakId: sak.id,
+          linkedHearings,
+          excludeIssueIds: relaterteSakIds,
+        })
+      : [];
+
   const lastUpdatedLabel = formatSakDateFromRaw(
     resolveSakLastUpdatedDate({
       sakDate: sak.date,
@@ -232,6 +252,7 @@ export default async function SakPage({
         openStortingetPoll && 'pb-[calc(9.5rem+env(safe-area-inset-bottom,0px))] sm:pb-[calc(8.5rem+env(safe-area-inset-bottom,0px))]',
       )}
     >
+      <FormbricksContentView action={FORMBRICKS_ACTION_SAK_VIEWED} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <BackButton fallbackHref={routes.saker} />
         <SakPageActions
@@ -319,6 +340,9 @@ export default async function SakPage({
         ) : null}
         {similarIssueLinks.length > 0 ? (
           <SakDraftSimilarIssues items={similarIssueLinks} />
+        ) : null}
+        {relatedDiscovery.length > 0 ? (
+          <SakRelatedSakerHoringer items={relatedDiscovery} />
         ) : null}
         <SakPartyPromisesSection promises={partyPromises} />
       </div>

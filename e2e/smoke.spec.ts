@@ -118,9 +118,9 @@ test.describe('Folkets Meninger smoke', () => {
     await expect(page.getByRole('heading', { name: 'Avstemninger', exact: true })).toBeVisible();
   });
 
-  test('legacy initiativ URLs redirect to utforsk', async ({ page }) => {
+  test('legacy initiativ URLs redirect to saker', async ({ page }) => {
     await page.goto('/dashboard/initiativ');
-    await expect(page).toHaveURL(/dashboard\/utforsk/);
+    await expect(page).toHaveURL(/dashboard\/saker/);
   });
 
   test('appens fremtid requires login and is not a Fider placeholder', async ({ page }) => {
