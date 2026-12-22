@@ -37,6 +37,7 @@ import { routes } from '@/lib/routes';
 import { NewsletterForm } from '@/components/newsletter-form';
 import { FormbricksContentView } from '@/components/formbricks/formbricks-content-view';
 import { FORMBRICKS_ACTION_BLOGG_READ } from '@/lib/formbricks/actions';
+import { ContentListenPlayer } from '@/components/audio/content-listen-player';
 
 export const revalidate = 3600;
 
@@ -145,6 +146,12 @@ export default async function BlogPostPage({ params }: PageProps) {
           {post.excerpt ? (
             <p className="mt-5 text-xl leading-relaxed text-[#001433]/75">{post.excerpt}</p>
           ) : null}
+          <ContentListenPlayer
+            kind="blogg"
+            id={post.slug}
+            label="Lytt til artikkelen"
+            className="mt-6"
+          />
           <p className="mt-4 text-sm text-[#001433]/65">
             {post.author_label} · Publisert {formatBlogDate(post.published_at)}
             {post.updated_at && post.updated_at !== post.published_at

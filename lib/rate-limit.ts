@@ -117,5 +117,11 @@ export function getRateLimitPolicy(
   if (pathname.startsWith('/api/stemme-plus/checkout') || pathname.startsWith('/api/stemme-plus/portal')) {
     return { limit: 10, windowMs: 60_000 };
   }
+  if (pathname.startsWith('/api/img')) {
+    return { limit: 120, windowMs: 60_000 };
+  }
+  if (pathname.startsWith('/api/tts')) {
+    return { limit: 30, windowMs: 60_000 };
+  }
   return null;
 }

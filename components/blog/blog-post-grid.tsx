@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import { ProxiedImage } from '@/components/ui/proxied-image';
 import Link from 'next/link';
 import { BlogCardCover } from '@/components/blog/blog-card-cover';
 import { Badge } from '@/components/ui/badge';
@@ -23,7 +23,7 @@ export function BlogPostGrid({ posts }: BlogPostGridProps) {
           <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#00205b]/10 bg-white shadow-sm transition-colors hover:border-[#ba0c2f]/25">
             <div className="relative aspect-[16/9] bg-[#00205b]/5">
               {post.hero_image_url ? (
-                <Image
+                <ProxiedImage
                   src={post.hero_image_url}
                   alt=""
                   fill
