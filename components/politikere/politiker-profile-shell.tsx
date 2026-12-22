@@ -35,6 +35,7 @@ type PolitikerProfileShellProps = {
   profile: PolitikerProfileData;
   stemmerContent: ReactNode;
   mediaContent: ReactNode;
+  partyPromisesSection?: ReactNode;
 };
 
 const LEGACY_TAB_MAP: Record<string, PolitikerTabId> = {
@@ -183,10 +184,12 @@ function OverviewPanel({
   rep,
   profile,
   profileHref,
+  partyPromisesSection,
 }: {
   rep: PolitikerOversikt;
   profile: PolitikerProfileData;
   profileHref: string;
+  partyPromisesSection?: ReactNode;
 }) {
   const totalSaker = profile.broughtUpSaker.length + profile.saksordfoererSaker.length;
   const topTopics = profile.topicStats.slice(0, 5);
@@ -222,6 +225,8 @@ function OverviewPanel({
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-foreground">{rolleInfo.description}</p>
       </SurfaceCard>
+
+      {partyPromisesSection}
 
       <SurfaceCard className="flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap" padded={false}>
         <Link
@@ -314,6 +319,7 @@ export default function PolitikerProfileShell({
   profile,
   stemmerContent,
   mediaContent,
+  partyPromisesSection,
 }: PolitikerProfileShellProps) {
   const searchParams = useSearchParams();
   const tablistId = useId();
@@ -422,7 +428,12 @@ export default function PolitikerProfileShell({
               aria-labelledby={`${tablistId}-oversikt`}
               className="min-w-0"
             >
-              <OverviewPanel rep={rep} profile={profile} profileHref={profileHref} />
+              <OverviewPanel
+                rep={rep}
+                profile={profile}
+                profileHref={profileHref}
+                partyPromisesSection={partyPromisesSection}
+              />
             </div>
           ) : null}
 

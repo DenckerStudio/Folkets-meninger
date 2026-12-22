@@ -27,8 +27,7 @@ import { loadCachedPublicListingVisibility } from '@/lib/public-pages/cached-lis
 import { buildPageMetadata } from '@/lib/seo/metadata';
 import { routes } from '@/lib/routes';
 
-export const dynamic = 'force-dynamic';
-export const revalidate = 3600;
+export const revalidate = 600;
 
 export async function generateMetadata(): Promise<Metadata> {
   const visibility = await loadCachedPublicListingVisibility();

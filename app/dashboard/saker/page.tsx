@@ -3,7 +3,7 @@ import { getIssueAiLabelsMap, getPopularAiLabels } from '@/lib/ai-summary/servic
 import { buildPageMetadata } from '@/lib/seo/metadata';
 import ExploreClient from './explore-client';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 
 export const metadata = buildPageMetadata({
   title: 'Saker',

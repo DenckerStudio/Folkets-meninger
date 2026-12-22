@@ -695,6 +695,8 @@ function SidebarMenuSubButton({
   })
 }
 
+export { TverrsokSearchNavLink } from '@/components/search/tverrsok-search-nav-link'
+
 export {
   Sidebar,
   SidebarContent,

@@ -7,7 +7,7 @@ import { routes } from '@/lib/routes';
 
 export const metadata = buildPublicResearchTopicsIndexMetadata();
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 
 export default async function DetteSnakkesDetOmPage() {
   const topics = await listPublicResearchTopics(24);

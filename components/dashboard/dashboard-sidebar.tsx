@@ -12,6 +12,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { isHrefHiddenForGuest } from '@/lib/public-pages/guest-nav-visibility';
+import { TverrsokSearchNavLink } from '@/components/search/tverrsok-search-nav-link';
 import { dashboardSidebarNavItems, type SiteNavLinkItem } from '@/lib/site-nav-links';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
@@ -92,21 +93,49 @@ export default function DashboardSidebar({
     return link;
   };
 
+  const withoutTverrsok = navItems.filter((item) => item.href !== routes.tverrsok);
+
+  const searchLink = (
+    <TverrsokSearchNavLink
+      variant={isDrawer ? 'drawer' : 'desktop'}
+      collapsed={!isDrawer && collapsed}
+      onNavigate={onNavigate}
+    />
+  );
+
+  const searchNode =
+    !isDrawer && collapsed ? (
+      <Tooltip>
+        <TooltipTrigger render={searchLink} />
+        <TooltipContent side="right" sideOffset={8}>
+          Søk (⌘K)
+        </TooltipContent>
+      </Tooltip>
+    ) : (
+      searchLink
+    );
+
   if (isDrawer) {
     return (
-      <nav className="space-y-0.5" aria-label="Dashbordmeny">
-        {navItems.map((item) => (
-          <div key={item.href}>{renderLink(item)}</div>
-        ))}
+      <nav className="space-y-2" aria-label="Dashbordmeny">
+        {searchNode}
+        <div className="space-y-0.5">
+          {withoutTverrsok.map((item) => (
+            <div key={item.href}>{renderLink(item)}</div>
+          ))}
+        </div>
       </nav>
     );
   }
 
   return (
-    <nav id={id} className="space-y-1" aria-label="Dashbordmeny">
-      {navItems.map((item) => (
-        <div key={item.href}>{renderLink(item)}</div>
-      ))}
+    <nav id={id} className="space-y-2" aria-label="Dashbordmeny">
+      {searchNode}
+      <div className="space-y-1">
+        {withoutTverrsok.map((item) => (
+          <div key={item.href}>{renderLink(item)}</div>
+        ))}
+      </div>
     </nav>
   );
 }

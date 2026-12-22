@@ -7,7 +7,9 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Lock, LogIn, Menu, X } from 'lucide-react';
 import type { SiteNavLinkItem } from '@/lib/site-nav-links';
+import { TverrsokSearchNavLink } from '@/components/search/tverrsok-search-nav-link';
 import { dashboardSidebarNavItems } from '@/lib/site-nav-links';
+import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 import { touchTargetIconButtonClass, touchTargetLinkClass } from '@/lib/touch-target';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
@@ -64,9 +66,9 @@ export function AppPublicMobileNav({ className }: AppPublicMobileNavProps) {
   useBodyOverlayFlag(publicNavOpen);
 
   const navItems = useMemo(() => {
-    return dashboardSidebarNavItems.filter(
-      (item) => !isHrefHiddenForGuest(item.href, hiddenHrefs, isLoggedIn),
-    ) satisfies SiteNavLinkItem[];
+    return dashboardSidebarNavItems
+      .filter((item) => item.href !== routes.tverrsok)
+      .filter((item) => !isHrefHiddenForGuest(item.href, hiddenHrefs, isLoggedIn)) satisfies SiteNavLinkItem[];
   }, [hiddenHrefs, isLoggedIn]);
 
   const close = useCallback(() => closePublicNav(), [closePublicNav]);
@@ -175,7 +177,10 @@ export function AppPublicMobileNav({ className }: AppPublicMobileNavProps) {
                 <X className="size-5" aria-hidden />
               </button>
             </div>
-            <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-0.5 overflow-y-auto overscroll-contain p-3">
+            <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-2 overflow-y-auto overscroll-contain p-3">
+              <li>
+                <TverrsokSearchNavLink variant="drawer" onNavigate={close} />
+              </li>
               {navItems.map((item, index) => {
                 const active = item.isActive?.(pathname) ?? false;
                 const Icon = item.icon;
