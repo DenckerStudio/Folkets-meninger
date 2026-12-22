@@ -8,6 +8,7 @@ import {
   MessagesSquare,
   Scale,
   Search,
+  TextSearch,
   UserRound,
   Users,
   Vote,
@@ -50,6 +51,9 @@ export const isPolitikereActive: NavIsActive = (pathname) =>
 
 export const isSporsmalActive: NavIsActive = (pathname) =>
   pathname === routes.sporsmal || pathname.startsWith(`${routes.sporsmal}/`);
+
+export const isTverrsokActive: NavIsActive = (pathname) =>
+  pathname === routes.tverrsok || pathname.startsWith(`${routes.tverrsok}/`);
 
 export const isAvstemningerActive: NavIsActive = (pathname) =>
   pathname === routes.avstemninger || pathname.startsWith(`${routes.avstemninger}/`);
@@ -115,6 +119,12 @@ export const extendedNavItems: SiteNavLinkItem[] = [
     href: routes.sporsmal,
     icon: HelpCircle,
     isActive: isSporsmalActive,
+  },
+  {
+    title: 'Søk',
+    href: routes.tverrsok,
+    icon: TextSearch,
+    isActive: isTverrsokActive,
   },
   {
     title: 'Politikere',

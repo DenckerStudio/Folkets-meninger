@@ -15,6 +15,7 @@ export type BlogDraftReviewItem = {
   bodyMarkdown: string;
   sources: Array<{ label: string; url: string }>;
   reviewState: string | null;
+  factReceipt: string | null;
   createdAt: string | null;
   updatedAt: string | null;
   expiredAt: string | null;
@@ -46,6 +47,10 @@ function mapBlogDraftReviewItem(post: PayloadPost): BlogDraftReviewItem {
       })
       .filter((row): row is { label: string; url: string } => row !== null),
     reviewState: post.review?.state ? String(post.review.state) : null,
+    factReceipt:
+      typeof post.review?.factReceipt === 'string' && post.review.factReceipt.trim()
+        ? post.review.factReceipt.trim()
+        : null,
     createdAt: post.createdAt ?? null,
     updatedAt: post.updatedAt ?? null,
     expiredAt: post.expiredAt ?? null,

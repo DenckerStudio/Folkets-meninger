@@ -114,4 +114,28 @@ const blocksAfterStrip = parseMarkdown(mappedWithModel.body_md);
 assert.ok(blocksAfterStrip.some((b) => b.type === 'heading' && b.level === 2));
 assert.ok(blocksAfterStrip.some((b) => b.type === 'list'));
 
+const withInternalReview = mapPayloadPostToPublic({
+  id: '12',
+  slug: 'faktakvittering',
+  title: 'T',
+  excerpt: 'E',
+  bodyMarkdown: 'body',
+  review: {
+    state: 'til_vurdering',
+    note: 'Internt notat',
+    factReceipt: 'Sjekket tall mot SSB — kun internt',
+  },
+} as PayloadPost);
+
+assert.equal(
+  (withInternalReview as Record<string, unknown>).factReceipt,
+  undefined,
+  'faktakvittering skal ikke eksponeres i offentlig blogg-post',
+);
+assert.equal(
+  (withInternalReview as Record<string, unknown>).review,
+  undefined,
+  'review-felter skal ikke eksponeres i offentlig blogg-post',
+);
+
 console.log('lib/cms/map-post.test.ts ok');

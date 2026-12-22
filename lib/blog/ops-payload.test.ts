@@ -89,4 +89,43 @@ assert.equal(badArgumentMap.ok, false);
 const social = parseSocialPostedBody({ slug: 'test-innlegg', bluesky_uri: 'at://x' });
 assert.equal(social.ok, true);
 
+const withSources = parseCreateBlogDraftBody({
+  ...base,
+  sources: [
+    { label: 'NRK', url: 'https://www.nrk.no/sak' },
+    { title: 'Stortinget', url: 'https://www.stortinget.no' },
+  ],
+});
+assert.equal(withSources.ok, true);
+if (withSources.ok) {
+  assert.equal(withSources.input.sources?.length, 2);
+}
+
+const badSource = parseCreateBlogDraftBody({
+  ...base,
+  sources: [{ url: 'javascript:void(0)', title: 'X' }],
+});
+assert.equal(badSource.ok, false);
+
+const omittedSources = parseCreateBlogDraftBody(base);
+assert.equal(omittedSources.ok, true);
+if (omittedSources.ok) {
+  assert.equal(omittedSources.input.sources, undefined);
+}
+
+const withFactReceipt = parseCreateBlogDraftBody({
+  ...base,
+  fact_receipt: 'Primærkilde: SSB. Tall for 2024 er sjekket.',
+});
+assert.equal(withFactReceipt.ok, true);
+if (withFactReceipt.ok) {
+  assert.match(withFactReceipt.input.fact_receipt ?? '', /SSB/);
+}
+
+const badFactReceipt = parseCreateBlogDraftBody({
+  ...base,
+  factReceipt: { foo: 1 },
+});
+assert.equal(badFactReceipt.ok, false);
+
 console.log('lib/blog/ops-payload.test.ts ok');

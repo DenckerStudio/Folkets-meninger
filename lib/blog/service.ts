@@ -211,6 +211,7 @@ export type CreateBlogDraftInput = {
   related_horing_ids?: string[];
   source_event?: string | null;
   review_note?: string;
+  fact_receipt?: string;
   bluesky_text?: string;
   sources?: Array<{ label: string; url: string }>;
   argumentMap?: BlogArgumentMapSnapshot;
@@ -334,6 +335,7 @@ export async function createBlogDraft(input: CreateBlogDraftInput): Promise<Crea
     review: {
       state: 'til_vurdering',
       ...(input.review_note ? { note: input.review_note } : {}),
+      ...(input.fact_receipt ? { factReceipt: input.fact_receipt } : {}),
     },
     ...(input.sources?.length ? { sources: input.sources } : {}),
     ...(input.argumentMap ? { argumentMap: input.argumentMap } : {}),

@@ -12,6 +12,8 @@ import {
   normalizeBlogTitle,
   validateBlueskyGraphemes,
 } from '@/lib/blog/text-limits';
+import { parseBlogFactReceiptInput } from '@/lib/blog/fact-receipt';
+import { parseValidatedEditorialBlogDraftSources } from '@/lib/blog/validate-editorial-blog-draft';
 
 function asStringArray(value: unknown, max: number): string[] {
   if (!Array.isArray(value)) return [];
@@ -106,6 +108,22 @@ export function parseCreateBlogDraftBody(
     argumentMap = normalizeBlogArgumentMapSnapshot(parsedArgumentMap.snapshot);
   }
 
+  let sources: CreateBlogDraftInput['sources'];
+  if (!('sources' in record)) {
+    sources = undefined;
+  } else {
+    const parsedSources = parseValidatedEditorialBlogDraftSources(record.sources);
+    if (!parsedSources.ok) {
+      return { ok: false, error: 'Ugyldig sources: kun http(s)-URL-er med label eller title' };
+    }
+    sources = parsedSources.sources.length ? parsedSources.sources : undefined;
+  }
+
+  const parsedFactReceipt = parseBlogFactReceiptInput(record);
+  if (!parsedFactReceipt.ok) {
+    return { ok: false, error: parsedFactReceipt.error };
+  }
+
   return {
     ok: true,
     input: {
@@ -122,6 +140,8 @@ export function parseCreateBlogDraftBody(
       review_note,
       bluesky_text: resolveBlueskyTextForNewDraft(excerpt, blueskyRaw, source_event),
       argumentMap,
+      sources,
+      fact_receipt: parsedFactReceipt.value,
       ai: aiRecord
         ? {
             model_family:
