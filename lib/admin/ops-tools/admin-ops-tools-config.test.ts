@@ -31,16 +31,24 @@ try {
   delete process.env.POSTIZ_ADMIN_URL;
 
   const allSet = loadAdminOpsToolsConfig();
-  assert.equal(allSet.length, 7);
-  assert.ok(allSet.every((row) => row.url?.startsWith('https://') || row.hideTabWhenUnconfigured));
+  assert.equal(allSet.length, 9);
+  assert.ok(
+    allSet.every(
+      (row) =>
+        row.panelKind !== 'iframe' ||
+        row.url?.startsWith('https://') ||
+        row.url?.startsWith('http://') ||
+        row.hideTabWhenUnconfigured,
+    ),
+  );
 
   const visibleOnlyCore = loadAdminOpsToolsForPage();
-  assert.equal(visibleOnlyCore.length, 4);
+  assert.equal(visibleOnlyCore.length, 6);
   assert.ok(!visibleOnlyCore.some((row) => row.hideTabWhenUnconfigured));
 
   process.env.BESZEL_ADMIN_URL = 'https://beszel.example.test';
   const withBeszel = loadAdminOpsToolsForPage();
-  assert.equal(withBeszel.length, 5);
+  assert.equal(withBeszel.length, 7);
   assert.ok(withBeszel.some((row) => row.id === 'serverovervaking'));
 
   process.env.GLITCHTIP_ADMIN_URL = 'javascript:evil()';
@@ -57,7 +65,7 @@ try {
   assert.equal(partial.find((r) => r.id === 'docker-logger')?.url, null);
 
   const partialVisible = visibleAdminOpsTools(partial);
-  assert.equal(partialVisible.length, 5);
+  assert.equal(partialVisible.length, 7);
   assert.ok(partialVisible.every((row) => !row.hideTabWhenUnconfigured || row.url));
   assert.ok(!partialVisible.some((row) => row.id === 'docker-logger'));
 

@@ -6,6 +6,8 @@ import { useAuth } from '@/hooks/use-auth';
 import { isPollVotingOpen } from '@/lib/polls/format';
 import type { PollChoice, PollTotals, SystemReelFeedItem } from '@/lib/polls/types';
 import { routes } from '@/lib/routes';
+import { FORMBRICKS_ACTION_POLL_VOTED } from '@/lib/formbricks/actions';
+import { trackFormbricksAction } from '@/lib/formbricks/track-client';
 
 export function useReelVote(item: SystemReelFeedItem) {
   const { user } = useAuth();
@@ -39,6 +41,7 @@ export function useReelVote(item: SystemReelFeedItem) {
       }
       if (data.totals) setTotals(data.totals as PollTotals);
       setUserVote(choice);
+      trackFormbricksAction(FORMBRICKS_ACTION_POLL_VOTED);
       return true;
     } catch {
       setError('En feil oppstod');

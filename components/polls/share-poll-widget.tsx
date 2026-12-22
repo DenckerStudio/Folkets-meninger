@@ -23,6 +23,8 @@ import {
   shouldShowPollDistributionAwaitingNote,
 } from '@/lib/polls/poll-distribution-reveal';
 import { pollChoiceLabel } from '@/lib/polls/labels';
+import { FORMBRICKS_ACTION_POLL_VOTED } from '@/lib/formbricks/actions';
+import { trackFormbricksAction } from '@/lib/formbricks/track-client';
 import type { PollChoice, PollTotals } from '@/lib/polls/types';
 import {
   DEFAULT_EMBED_RADIUS,
@@ -185,6 +187,7 @@ export function SharePollWidget({
         setUserVote(choice);
         setPending(null);
         stashPollChoice(pollId, null);
+        trackFormbricksAction(FORMBRICKS_ACTION_POLL_VOTED);
         if (variant === 'embed') {
           window.parent.postMessage({ version: 1, type: 'fm:voted', pollId }, '*');
         }

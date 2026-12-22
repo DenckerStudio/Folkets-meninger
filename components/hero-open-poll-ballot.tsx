@@ -9,6 +9,8 @@ import { POLL_BALLOT_BUTTON_ORDER } from '@/lib/polls/ballot-buttons';
 import { readStashedPollChoice, stashPollChoice } from '@/lib/polls/poll-choice-stash';
 import type { PollChoice, PollTotals } from '@/lib/polls/types';
 import { routes } from '@/lib/routes';
+import { FORMBRICKS_ACTION_POLL_VOTED } from '@/lib/formbricks/actions';
+import { trackFormbricksAction } from '@/lib/formbricks/track-client';
 
 type HeroOpenPollBallotProps = {
   poll: LandingHeroOpenPoll;
@@ -43,6 +45,7 @@ export function HeroOpenPollBallot({ poll }: HeroOpenPollBallotProps) {
         setTotals(redactPollTotalsForViewer(nextTotals, true, true));
         setUserVote(stashed);
         stashPollChoice(poll.pollId, null);
+        trackFormbricksAction(FORMBRICKS_ACTION_POLL_VOTED);
       } catch {
         restoreStarted.current = false;
       }

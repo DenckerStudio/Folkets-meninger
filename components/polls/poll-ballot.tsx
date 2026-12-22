@@ -24,6 +24,8 @@ import { loginWithNext } from '@/lib/safe-redirect';
 import { NonRepresentativeNotice } from '@/components/trust/non-representative-notice';
 import { PollMethodologyLink } from '@/components/trust/poll-methodology-link';
 import { cn } from '@/lib/utils';
+import { FORMBRICKS_ACTION_POLL_VOTED } from '@/lib/formbricks/actions';
+import { trackFormbricksAction } from '@/lib/formbricks/track-client';
 
 type PollBallotProps = {
   pollId: string;
@@ -84,6 +86,7 @@ export function PollBallot({
       }
       if (data.totals) setTotals(data.totals);
       setUserVote(choice);
+      trackFormbricksAction(FORMBRICKS_ACTION_POLL_VOTED);
     } catch {
       setError('En feil oppstod');
     } finally {

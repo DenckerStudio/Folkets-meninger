@@ -7,7 +7,11 @@ export type AdminOpsToolId =
   | 'seo-ytelse'
   | 'serverovervaking'
   | 'docker-logger'
-  | 'sosiale-medier';
+  | 'sosiale-medier'
+  | 'undersokelser'
+  | 'kortlenker';
+
+export type AdminOpsToolPanelKind = 'iframe' | 'formbricks' | 'shlink';
 
 export type AdminOpsToolDefinition = {
   id: AdminOpsToolId;
@@ -15,6 +19,7 @@ export type AdminOpsToolDefinition = {
   toolName: string;
   description: string;
   envVar: string;
+  panelKind?: AdminOpsToolPanelKind;
   /** Når satt: fane vises bare om URL er validert (ikke tom-tilstand). */
   hideTabWhenUnconfigured?: boolean;
 };
@@ -77,6 +82,23 @@ export const ADMIN_OPS_TOOL_DEFINITIONS: readonly AdminOpsToolDefinition[] = [
     envVar: 'POSTIZ_ADMIN_URL',
     hideTabWhenUnconfigured: true,
   },
+  {
+    id: 'undersokelser',
+    label: 'Undersøkelser',
+    toolName: 'Formbricks',
+    description:
+      'Oversikt over mikro-undersøkelser og anonyme besøksundersøkelser på folkets-meninger.no.',
+    envVar: 'FORMBRICKS_APP_URL',
+    panelKind: 'formbricks',
+  },
+  {
+    id: 'kortlenker',
+    label: 'Kortlenker',
+    toolName: 'Shlink',
+    description: 'Administrer kortlenker for nyhetsbrev, sosiale medier og kampanjer.',
+    envVar: 'SHLINK_BASE_URL',
+    panelKind: 'shlink',
+  },
 ] as const;
 
 function envValue(envVar: string): string | undefined {
@@ -87,6 +109,7 @@ function envValue(envVar: string): string | undefined {
 export function loadAdminOpsToolsConfig(): AdminOpsToolConfig[] {
   return ADMIN_OPS_TOOL_DEFINITIONS.map((definition) => ({
     ...definition,
+    panelKind: definition.panelKind ?? 'iframe',
     url: validateAdminToolUrl(envValue(definition.envVar)),
   }));
 }
