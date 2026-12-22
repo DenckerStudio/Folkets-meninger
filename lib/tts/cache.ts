@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { getServiceSupabase } from '@/lib/supabase';
+import { decodeByteaFromPostgrest, encodeByteaForPostgrest } from '@/lib/tts/bytea';
 import { PIPER_VOICE_NO_NB } from '@/lib/tts/config';
 import type { TtsContentKind } from '@/lib/tts/types';
 
@@ -17,12 +18,7 @@ export async function readTtsAudioFromCache(contentHash: string): Promise<Uint8A
     .maybeSingle();
 
   if (error || !data?.audio) return null;
-  const audio = data.audio as unknown;
-  if (audio instanceof Uint8Array) return audio;
-  if (typeof audio === 'string') {
-    return Uint8Array.from(Buffer.from(audio, 'base64'));
-  }
-  return null;
+  return decodeByteaFromPostgrest(data.audio);
 }
 
 export async function writeTtsAudioToCache(args: {
@@ -39,7 +35,7 @@ export async function writeTtsAudioToCache(args: {
       content_type: args.kind,
       content_id: args.contentId,
       voice: PIPER_VOICE_NO_NB,
-      audio: Buffer.from(args.audio),
+      audio: encodeByteaForPostgrest(args.audio),
     },
     { onConflict: 'content_hash' },
   );
