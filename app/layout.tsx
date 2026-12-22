@@ -12,6 +12,7 @@ import { AnalyticsPageView } from '@/components/analytics/analytics-page-view';
 import { isAnalyticsEnabled, isUmamiEnabled } from '@/lib/analytics/flags';
 import { buildUmamiBeforeSendInline } from '@/lib/analytics/umami-paths';
 import { UmamiScript } from '@/lib/analytics/umami-script';
+import { FormbricksProvider } from '@/components/formbricks/formbricks-provider';
 
 const geist = Geist({
   subsets: ['latin'],
@@ -53,6 +54,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
             <UmamiScript />
           </>
         ) : null}
+        <FormbricksProvider />
       </body>
     </html>
   );

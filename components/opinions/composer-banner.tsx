@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
+import { FORMBRICKS_ACTION_OPINION_SUBMITTED } from '@/lib/formbricks/actions';
+import { trackFormbricksAction } from '@/lib/formbricks/track-client';
 import { ComposerStemmeAssists } from '@/components/opinions/composer-stemme-assists';
 import { OpinionPointsEditor } from '@/components/opinions/opinion-points-editor';
 import { SakPicker } from '@/components/opinions/sak-picker';
@@ -217,6 +219,7 @@ export function ComposerBanner({ sakOptions, initialIssueId = null, initialExpan
         return;
       }
       if (data.opinionId) {
+        trackFormbricksAction(FORMBRICKS_ACTION_OPINION_SUBMITTED);
         publishedRef.current = true;
         clearOpinionComposerDraft(window.localStorage, userId);
         setTitle('');

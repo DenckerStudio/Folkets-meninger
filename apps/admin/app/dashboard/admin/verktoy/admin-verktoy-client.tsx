@@ -6,7 +6,9 @@ import type {
   AdminOpsToolConfig,
   AdminOpsToolId,
 } from '@/lib/admin/ops-tools/admin-ops-tools-config';
+import { AdminFormbricksPanel } from '@/components/admin/ops-tools/admin-formbricks-panel';
 import { AdminOpsToolPanel } from '@/components/admin/ops-tools/admin-ops-tool-panel';
+import { AdminShlinkPanel } from '@/components/admin/ops-tools/admin-shlink-panel';
 import { AdminBackLink } from '@/admin-components/admin-app-shell';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { cn } from '@/lib/utils';
@@ -84,7 +86,13 @@ export default function AdminVerktoyClient({ tools, initialTabId }: AdminVerktoy
         role="tabpanel"
         aria-labelledby={`${tablistId}-${tab}`}
       >
-        <AdminOpsToolPanel tool={activeTool} />
+        {activeTool.panelKind === 'formbricks' ? (
+          <AdminFormbricksPanel tool={activeTool} />
+        ) : activeTool.panelKind === 'shlink' ? (
+          <AdminShlinkPanel tool={activeTool} />
+        ) : (
+          <AdminOpsToolPanel tool={activeTool} />
+        )}
       </section>
 
       <AdminBackLink />
