@@ -166,7 +166,7 @@ jobs:
           npm run test:integration
 
   playwright-smoke:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       STORTINGET_SESSION_ID: 2025-2026
       STORTINGET_PERIODE_ID: 2025-2029
