@@ -35,6 +35,8 @@ import { absoluteUrl, buildPageMetadata, truncateDescription } from '@/lib/seo/m
 import { blogGenerateStaticParams } from '@/lib/blog/route-segment';
 import { routes } from '@/lib/routes';
 import { NewsletterForm } from '@/components/newsletter-form';
+import { FormbricksContentView } from '@/components/formbricks/formbricks-content-view';
+import { FORMBRICKS_ACTION_BLOGG_READ } from '@/lib/formbricks/actions';
 
 export const revalidate = 3600;
 
@@ -107,6 +109,7 @@ export default async function BlogPostPage({ params }: PageProps) {
 
   return (
     <LandingSectionContainer>
+      <FormbricksContentView action={FORMBRICKS_ACTION_BLOGG_READ} />
       <JsonLd data={[blogArticleJsonLd(post), blogBreadcrumbJsonLd(post)]} />
       <article className="mx-auto max-w-7xl">
         <nav className="text-sm text-[#001433]/60" data-landing-section aria-label="Brødsmulesti">

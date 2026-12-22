@@ -6,13 +6,9 @@ function read(rel: string): string {
   return readFileSync(join(process.cwd(), rel), 'utf8');
 }
 
-const reelsStage = read('components/polls/utforsk-reels-stage.tsx');
-assert.match(reelsStage, /from '@\/components\/motion\/empty-line'/);
-assert.match(reelsStage, /Ingen Reels publisert ennå/);
-assert.match(reelsStage, /SYSTEM_REEL_DISCLAIMER/);
-assert.match(reelsStage, /pollBallotSlugPhrase/);
-assert.match(reelsStage, /EmptyLineState/);
-assert.doesNotMatch(reelsStage, /border-dashed border-border bg-card px-6 py-12/);
+const pollRetired = read('components/polls/poll-retired-notice.tsx');
+assert.match(pollRetired, /SYSTEM_POLL_SHARE_RETIRED_TITLE/);
+assert.match(pollRetired, /routes\.saker/);
 
 const adminForslag = read('apps/admin/app/dashboard/admin/data/appens-fremtid/admin-forslag-client.tsx');
 const changelogAdmin = read('components/admin/app-future/changelog-published-panel.tsx');
@@ -42,4 +38,4 @@ assert.match(chatPanel, /z-\[90\]/);
 assert.match(chatPanel, /STATUS_LOAD_TIMEOUT_MS/);
 assert.match(chatPanel, /guestGate\(\)/);
 
-console.log('dashboard/empty-state-surfaces.test.ts: ok Reels + admin empties + chat redirect');
+console.log('dashboard/empty-state-surfaces.test.ts: ok retired poll + admin empties + chat redirect');

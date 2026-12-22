@@ -32,6 +32,7 @@ import {
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { cn } from '@/lib/utils';
 import { canUseNativeShare } from '@/lib/share/native-share';
+import { useShortShareUrl } from '@/lib/share/use-short-share-url';
 
 const TARGET_ICONS: Record<ShareTarget, IconSvgElement> = {
   facebook: Facebook01Icon,
@@ -87,12 +88,14 @@ export function ShareDialog({
   const nativeShare = useSyncExternalStore(subscribeNoop, canUseNativeShare, () => false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
+  const { shareUrl: shareUrlForDialog } = useShortShareUrl(url, open);
 
   const urlFor = useCallback(
-    (channel: ShareChannel) => resolveShareUrl(channelUrl ? channelUrl(channel) : url),
-    [channelUrl, url],
+    (channel: ShareChannel) =>
+      resolveShareUrl(channelUrl ? channelUrl(channel) : shareUrlForDialog),
+    [channelUrl, shareUrlForDialog],
   );
-  const displayUrl = useMemo(() => resolveShareUrl(url), [url]);
+  const displayUrl = useMemo(() => resolveShareUrl(shareUrlForDialog), [shareUrlForDialog]);
   const shareText = (text ?? title).trim();
 
   const handleClose = useCallback(() => {

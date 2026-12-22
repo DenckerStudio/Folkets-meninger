@@ -27,6 +27,7 @@ const DEFAULT_CSP =
 const CSP_REPORT_ONLY = DEFAULT_CSP;
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   async headers() {
     return [
       {
@@ -120,12 +121,6 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: 'https',
-        hostname: 'picsum.photos',
-        port: '',
-        pathname: '/**', // This allows any path under the hostname
-      },
-      {
-        protocol: 'https',
         hostname: 'upload.wikimedia.org',
         port: '',
         pathname: '/**',
@@ -134,12 +129,6 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: 'cms.folkets-meninger.no',
         port: '',
-        pathname: '/**',
-      },
-      {
-        protocol: 'http',
-        hostname: 'localhost',
-        port: '3001',
         pathname: '/**',
       },
     ],
