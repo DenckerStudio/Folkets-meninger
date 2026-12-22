@@ -56,6 +56,7 @@ import { FormbricksContentView } from '@/components/formbricks/formbricks-conten
 import { FORMBRICKS_ACTION_SAK_VIEWED } from '@/lib/formbricks/actions';
 import { SakRelatedSakerHoringer } from '@/components/sak/sak-related-saker-horinger';
 import { loadSakRelatedDiscovery } from '@/lib/sak/sak-related-discovery.server';
+import { ContentListenPlayer } from '@/components/audio/content-listen-player';
 
 export const dynamic = 'force-dynamic';
 
@@ -303,6 +304,9 @@ export default async function SakPage({
         >
           {pageHeading}
         </h1>
+        {!isDedicatedResearchSak ? (
+          <ContentListenPlayer kind="sak" id={sak.id} label="Lytt til saken" />
+        ) : null}
         <Suspense fallback={null}>
           <SakSprakValg
             showMachineTranslatedLabel={sprakView.showMachineTranslatedLabel}

@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import { ProxiedImage } from '@/components/ui/proxied-image';
 import Link from 'next/link';
 import { BlogCardCover } from '@/components/blog/blog-card-cover';
 import { Badge } from '@/components/ui/badge';
@@ -21,7 +21,7 @@ export function BlogFeaturedHero({ post }: BlogFeaturedHeroProps) {
     >
       <div className="relative aspect-[16/10] bg-[#00205b]/5 lg:aspect-auto lg:min-h-[320px]">
         {post.hero_image_url ? (
-          <Image
+          <ProxiedImage
             src={post.hero_image_url}
             alt=""
             fill

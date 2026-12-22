@@ -14,7 +14,7 @@ import {
   ShieldCheck,
   Tags,
 } from 'lucide-react';
-import Image from 'next/image';
+import { ProxiedImage } from '@/components/ui/proxied-image';
 import { cn } from '@/lib/utils';
 import { routes } from '@/lib/routes';
 import { getPersonbildeUrl } from '@/lib/stortinget-utils';
@@ -336,7 +336,7 @@ export default function PolitikerProfileShell({
       <SurfaceCard className="p-4 shadow-sm sm:p-8" padded={false}>
         <div className="flex flex-col items-start gap-6 sm:flex-row">
           <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-border">
-            <Image
+            <ProxiedImage
               src={getPersonbildeUrl(rep.id, 'stort', true)}
               alt={`${rep.fornavn} ${rep.etternavn}`}
               fill
