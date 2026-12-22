@@ -8,7 +8,7 @@ import { routes } from '@/lib/routes';
 import { buildPageMetadata } from '@/lib/seo/metadata';
 import { fetchStortingetHoringer } from '@/lib/stortinget-horinger';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 600;
 
 export const metadata = buildPageMetadata({
   title: 'Kalender',

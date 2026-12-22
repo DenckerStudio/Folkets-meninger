@@ -48,6 +48,9 @@ import {
 } from '@/lib/sak/sak-title-display';
 import { cn } from '@/lib/utils';
 import { SakPageDeferred } from './sak-page-deferred';
+import { SakPartyPromisesSection } from '@/components/party-promises/sak-party-promises-section';
+import { NewsletterForm } from '@/components/newsletter-form';
+import { loadPartyPromisesForSak } from '@/lib/party-promises/public-read.server';
 import StanceSection from './stance-section';
 
 export const dynamic = 'force-dynamic';
@@ -193,6 +196,15 @@ export default async function SakPage({
       ? SAK_PAGE_TYPE_LABELS[detailedContent.type] || `Type ${detailedContent.type}`
       : null;
 
+  const partyPromises =
+    !isDedicatedResearchSak
+      ? await loadPartyPromisesForSak({
+          title: pageHeading,
+          tags: publishedContent?.tags ?? [],
+          category: sak.category ?? null,
+        })
+      : [];
+
   const lastUpdatedLabel = formatSakDateFromRaw(
     resolveSakLastUpdatedDate({
       sakDate: sak.date,
@@ -308,6 +320,7 @@ export default async function SakPage({
         {similarIssueLinks.length > 0 ? (
           <SakDraftSimilarIssues items={similarIssueLinks} />
         ) : null}
+        <SakPartyPromisesSection promises={partyPromises} />
       </div>
 
       <Suspense fallback={<SakPageDeferredFallback />}>
@@ -325,6 +338,8 @@ export default async function SakPage({
           <SakOpenPollStickySlot sakId={sak.id} openPoll={openStortingetPoll} />
         </Suspense>
       ) : null}
+
+      <NewsletterForm variant="inline" trackingSource="sak_page" className="mt-8" />
     </DashboardPage>
   );
 }

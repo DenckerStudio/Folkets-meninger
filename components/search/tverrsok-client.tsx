@@ -1,9 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Input } from '@/components/ui/input';
 import { SurfaceCard } from '@/components/dashboard/surface-card';
+import {
+  filterTverrsokHitsByKind,
+  TVERRSOK_KIND_FILTER_OPTIONS,
+  type TverrsokKindFilterId,
+} from '@/lib/search/tverrsok-kind-filter';
 import { cn } from '@/lib/utils';
 import type { MeiliCrossSearchKind, TverrsokPublicHit } from '@/lib/meilisearch/types';
 
@@ -17,6 +23,7 @@ const KIND_LABELS: Record<MeiliCrossSearchKind, string> = {
 };
 
 const DEBOUNCE_MS = 280;
+const INPUT_ID = 'tverrsok-query';
 
 type SearchResponse = {
   ok?: boolean;
@@ -26,11 +33,24 @@ type SearchResponse = {
 };
 
 export function TverrsokClient() {
+  const searchParams = useSearchParams();
+  const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
   const [hits, setHits] = useState<TverrsokPublicHit[]>([]);
+  const [kindFilter, setKindFilter] = useState<TverrsokKindFilterId>('all');
   const [mode, setMode] = useState<string>('idle');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (searchParams.get('focus') === '1') {
+      const timer = window.setTimeout(() => {
+        inputRef.current?.focus();
+      }, 50);
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+  }, [searchParams]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebounced(query.trim()), DEBOUNCE_MS);
@@ -63,14 +83,17 @@ export function TverrsokClient() {
     void runSearch(debounced);
   }, [debounced, runSearch]);
 
+  const visibleHits = filterTverrsokHitsByKind(hits, kindFilter);
+
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <label htmlFor="tverrsok-query" className="text-sm font-medium text-foreground">
+        <label htmlFor={INPUT_ID} className="text-sm font-medium text-foreground">
           Søk på tvers
         </label>
         <Input
-          id="tverrsok-query"
+          ref={inputRef}
+          id={INPUT_ID}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Politiker, tema, sak, blogg, spørsmål …"
@@ -81,6 +104,32 @@ export function TverrsokClient() {
           Søk i saker, høringer, blogg, spørsmål, partiprogram-løfter og NRK Debatten-standpunkt fra
           politikere.
         </p>
+      </div>
+
+      <div
+        className="flex flex-wrap gap-2"
+        role="group"
+        aria-label="Filtrer treff på type"
+      >
+        {TVERRSOK_KIND_FILTER_OPTIONS.map((option) => {
+          const selected = kindFilter === option.id;
+          return (
+            <button
+              key={option.id}
+              type="button"
+              onClick={() => setKindFilter(option.id)}
+              aria-pressed={selected}
+              className={cn(
+                'inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-medium transition-colors',
+                selected
+                  ? 'border-brand bg-brand/10 text-brand'
+                  : 'border-border bg-card text-foreground hover:bg-muted',
+              )}
+            >
+              {option.label}
+            </button>
+          );
+        })}
       </div>
 
       {mode === 'disabled' ? (
@@ -95,12 +144,15 @@ export function TverrsokClient() {
         </p>
       ) : null}
 
-      {!loading && debounced.length >= 2 && hits.length === 0 && mode !== 'disabled' ? (
-        <p className="text-sm text-muted-foreground">Ingen treff for «{debounced}».</p>
+      {!loading && debounced.length >= 2 && visibleHits.length === 0 && mode !== 'disabled' ? (
+        <p className="text-sm text-muted-foreground">
+          Ingen treff for «{debounced}»
+          {kindFilter === 'all' ? '' : ` i valgt kategori`}.
+        </p>
       ) : null}
 
       <ul className="space-y-3" aria-live="polite">
-        {hits.map((hit) => (
+        {visibleHits.map((hit) => (
           <li key={hit.id}>
             <SurfaceCard className="p-4" padded={false}>
               <Link

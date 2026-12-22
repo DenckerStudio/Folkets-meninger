@@ -5,6 +5,7 @@ import { Header } from '@/components/ui/header-3';
 import { LandingHeader } from '@/components/landing-header';
 import { DashboardNavProvider } from '@/components/dashboard/dashboard-nav-context';
 import { SiteChromeMetrics } from '@/components/layout/site-chrome-metrics';
+import { TverrsokKeyboardShortcut } from '@/components/search/tverrsok-keyboard-shortcut';
 import { isDashboardPath, isEmbedPath, isMarketingPath, isPublicProfilePath } from '@/lib/routes';
 
 type NavigationProps = {
@@ -23,6 +24,7 @@ export function Navigation({ children, marketingFooter }: NavigationProps) {
 
   const content = (
     <>
+      <TverrsokKeyboardShortcut />
       <SiteChromeMetrics />
       {isMarketing ? (
         <LandingHeader />

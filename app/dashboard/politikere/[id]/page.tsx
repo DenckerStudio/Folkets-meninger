@@ -10,6 +10,8 @@ import { loadPoliticianMediaAppearances } from '@/lib/politician-media/db-read';
 import { isPolitikerTabId } from '@/components/politikere/politiker-tabs';
 import { PolitikerStemmerServerPanel } from '@/components/politikere/politiker-stemmer-server-panel';
 import { PolitikerStemmerLoading } from '@/components/politikere/politiker-stemmer-loading';
+import { PolitikerPartyPromisesSection } from '@/components/party-promises/politiker-party-promises-section';
+import { loadPartyPromisesForPoliticianParty } from '@/lib/party-promises/public-read.server';
 
 export const revalidate = 1800;
 
@@ -80,6 +82,8 @@ export default async function PolitikerDetailPage({
   }
 
   const profile = await getPolitikerProfileData(String(rep.id), rep);
+  const partyPromises = await loadPartyPromisesForPoliticianParty(rep.parti?.id?.trim() ?? null);
+  const partyName = rep.parti?.navn?.trim() ?? 'partiet';
   const stemmerSaker =
     profile.allSaker.length > 0
       ? profile.allSaker
@@ -110,6 +114,9 @@ export default async function PolitikerDetailPage({
         profile={profile}
         stemmerContent={stemmerContent}
         mediaContent={mediaContent}
+        partyPromisesSection={
+          <PolitikerPartyPromisesSection partyName={partyName} promises={partyPromises} />
+        }
       />
     </Suspense>
   );

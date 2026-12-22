@@ -34,6 +34,7 @@ import { stripFixedSummaryOpening } from '@/lib/format/summary-opening';
 import { absoluteUrl, buildPageMetadata, truncateDescription } from '@/lib/seo/metadata';
 import { blogGenerateStaticParams } from '@/lib/blog/route-segment';
 import { routes } from '@/lib/routes';
+import { NewsletterForm } from '@/components/newsletter-form';
 
 export const revalidate = 3600;
 
@@ -210,6 +211,10 @@ export default async function BlogPostPage({ params }: PageProps) {
             />
           </div>
         </section>
+
+        <div className="mt-12 max-w-xl" data-landing-section>
+          <NewsletterForm variant="inline" trackingSource="blogg_article" />
+        </div>
 
         <div className="mt-12" data-landing-section>
           <BlogCtaBand />

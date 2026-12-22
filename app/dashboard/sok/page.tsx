@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { TverrsokClient } from '@/components/search/tverrsok-client';
 
 export const metadata: Metadata = {
@@ -15,7 +16,9 @@ export default function TverrsokPage() {
           Finn saker, spørsmål, blogginnlegg og medieopptredener fra ett sted.
         </p>
       </header>
-      <TverrsokClient />
+      <Suspense fallback={null}>
+        <TverrsokClient />
+      </Suspense>
     </div>
   );
 }
