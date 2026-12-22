@@ -6,6 +6,10 @@ import { getPolitikereOversikt } from '@/lib/politikere-oversikt-load';
 import { getServiceSupabase } from '@/lib/supabase';
 import type { PolitikerOversikt } from '@/lib/stortinget';
 import {
+  PARTY_PROMISE_DEFAULT_PERIOD,
+  POLITICIAN_HISTORY_PARTY_PROMISES_LIMIT,
+} from '@/lib/party-promises/constants';
+import {
   normalizePoliticianHistoryTopicFilter,
   parsePoliticianHistoryLimit,
 } from '@/lib/ops/politician-history-params';
@@ -43,11 +47,26 @@ export type PoliticianHistoryVoteItem = {
   stemme: 'for' | 'mot' | 'ikke_tilstede';
 };
 
+export type PoliticianHistoryPartyPromiseItem = {
+  id: string;
+  party_code: string;
+  party_name: string;
+  period: string;
+  program_title: string;
+  chapter: string | null;
+  topic_tags: string[];
+  promise_text: string;
+  summary: string | null;
+  source_url: string;
+  page_number: number | null;
+};
+
 export type PoliticianHistoryPayload = {
   politician_id: string;
   media_appearances: PoliticianHistoryMediaItem[];
   sporsmal: PoliticianHistorySporsmalItem[];
   votes: PoliticianHistoryVoteItem[];
+  party_promises: PoliticianHistoryPartyPromiseItem[];
 };
 
 function hasServiceSupabase(): boolean {
@@ -204,6 +223,87 @@ async function loadSporsmalHistory(
   return items.slice(0, limit);
 }
 
+function politicianPartyCode(rep: PolitikerOversikt): string | null {
+  const code = rep.parti?.id?.trim();
+  return code || null;
+}
+
+async function loadPartyPromisesForPolitician(
+  rep: PolitikerOversikt,
+  topicFilter: string | null,
+): Promise<PoliticianHistoryPartyPromiseItem[]> {
+  const partyCode = politicianPartyCode(rep);
+  if (!partyCode || !hasServiceSupabase()) return [];
+
+  const service = getServiceSupabase();
+  const { data, error } = await service
+    .from('party_promises')
+    .select(
+      'id, party_code, party_name, period, program_title, chapter, topic_tags, promise_text, summary, source_url, page_number',
+    )
+    .eq('party_code', partyCode)
+    .eq('period', PARTY_PROMISE_DEFAULT_PERIOD)
+    .order('created_at', { ascending: false })
+    .limit(POLITICIAN_HISTORY_PARTY_PROMISES_LIMIT);
+
+  if (error || !data) {
+    const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
+    if (code !== '42P01') {
+      console.warn('[politician-history] party_promises read failed', error?.message);
+    }
+    return [];
+  }
+
+  const items: PoliticianHistoryPartyPromiseItem[] = [];
+  for (const row of data) {
+    const topic_tags =
+      Array.isArray(row.topic_tags) && row.topic_tags.every((t) => typeof t === 'string')
+        ? (row.topic_tags as string[])
+        : [];
+    const promise_text = typeof row.promise_text === 'string' ? row.promise_text.trim() : '';
+    const program_title = typeof row.program_title === 'string' ? row.program_title.trim() : '';
+    const source_url = typeof row.source_url === 'string' ? row.source_url.trim() : '';
+    if (!promise_text || !program_title || !source_url) continue;
+
+    const item: PoliticianHistoryPartyPromiseItem = {
+      id: String(row.id),
+      party_code: typeof row.party_code === 'string' ? row.party_code.trim() : partyCode,
+      party_name:
+        typeof row.party_name === 'string' && row.party_name.trim()
+          ? row.party_name.trim()
+          : rep.parti.navn,
+      period:
+        typeof row.period === 'string' && row.period.trim()
+          ? row.period.trim()
+          : PARTY_PROMISE_DEFAULT_PERIOD,
+      program_title,
+      chapter: typeof row.chapter === 'string' && row.chapter.trim() ? row.chapter.trim() : null,
+      topic_tags,
+      promise_text,
+      summary: typeof row.summary === 'string' && row.summary.trim() ? row.summary.trim() : null,
+      source_url,
+      page_number:
+        typeof row.page_number === 'number' && Number.isFinite(row.page_number)
+          ? row.page_number
+          : null,
+    };
+
+    if (
+      topicFilter &&
+      !matchesTopicFilter(
+        `${item.promise_text} ${item.summary ?? ''} ${item.chapter ?? ''} ${topic_tags.join(' ')} ${item.program_title}`,
+        topicFilter,
+      )
+    ) {
+      continue;
+    }
+
+    items.push(item);
+  }
+
+  return items.slice(0, POLITICIAN_HISTORY_PARTY_PROMISES_LIMIT);
+}
+
 async function loadVoteHistory(
   rep: PolitikerOversikt,
   saker: PolitikerSakItem[],
@@ -239,10 +339,11 @@ export async function buildPoliticianHistory(args: {
   if (!rep) return null;
 
   const saker = await loadPoliticianSaker(politicianId);
-  const [media_appearances, sporsmal, votes] = await Promise.all([
+  const [media_appearances, sporsmal, votes, party_promises] = await Promise.all([
     loadMediaAppearances(politicianId, args.limit, args.topicFilter),
     loadSporsmalHistory(politicianId, args.limit, args.topicFilter),
     loadVoteHistory(rep, saker, args.limit, args.topicFilter),
+    loadPartyPromisesForPolitician(rep, args.topicFilter),
   ]);
 
   return {
@@ -250,5 +351,6 @@ export async function buildPoliticianHistory(args: {
     media_appearances,
     sporsmal,
     votes,
+    party_promises,
   };
 }

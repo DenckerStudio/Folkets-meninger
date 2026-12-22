@@ -4,6 +4,7 @@ export const MEILI_CROSS_SEARCH_KINDS = [
   'blogg',
   'sporsmal',
   'politiker_media',
+  'party_promise',
 ] as const;
 
 export type MeiliCrossSearchKind = (typeof MEILI_CROSS_SEARCH_KINDS)[number];
@@ -20,6 +21,15 @@ export type MeiliCrossSearchDocument = {
   topic: string | null;
   airDate: number | null;
   publishedAt: number | null;
+  /** Partiløfte-felt (kun `kind: party_promise`). */
+  entity_type?: 'party_promise';
+  party_code?: string;
+  party_name?: string;
+  period?: string;
+  chapter?: string | null;
+  topic_tags?: string[];
+  source_url?: string;
+  promise_text?: string;
 };
 
 export type TverrsokPublicHit = {

@@ -13,6 +13,7 @@ const KIND_LABELS: Record<MeiliCrossSearchKind, string> = {
   blogg: 'Blogg',
   sporsmal: 'Spørsmål',
   politiker_media: 'I media',
+  party_promise: 'Partiløfte',
 };
 
 const DEBOUNCE_MS = 280;
@@ -77,7 +78,8 @@ export function TverrsokClient() {
           autoComplete="off"
         />
         <p className="text-sm text-muted-foreground">
-          Søk i saker, høringer, blogg, spørsmål og NRK Debatten-standpunkt fra politikere.
+          Søk i saker, høringer, blogg, spørsmål, partiprogram-løfter og NRK Debatten-standpunkt fra
+          politikere.
         </p>
       </div>
 
