@@ -6,6 +6,7 @@ import { readTtsAudioFromCache, ttsContentHash, writeTtsAudioToCache } from '@/l
 import { parseTtsContentQuery } from '@/lib/tts/api-query';
 import { resolvePublishedTtsContent } from '@/lib/tts/resolve-published-content';
 import { synthesizeWithPiper } from '@/lib/tts/synthesize';
+import { buildWavAudioResponse } from '@/lib/tts/wav-response';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -54,13 +55,9 @@ export async function GET(request: Request) {
   const hash = ttsContentHash(resolved.plainText);
   const cached = await readTtsAudioFromCache(hash);
   if (cached) {
-    return new NextResponse(Buffer.from(cached), {
-      status: 200,
-      headers: {
-        'Content-Type': 'audio/wav',
-        'Cache-Control': AUDIO_CACHE_HEADER,
-        'X-TTS-Cache': 'hit',
-      },
+    return buildWavAudioResponse(cached, request, {
+      'Cache-Control': AUDIO_CACHE_HEADER,
+      'X-TTS-Cache': 'hit',
     });
   }
 
@@ -79,13 +76,12 @@ export async function GET(request: Request) {
     audio: synth.audio,
   });
 
-  return new NextResponse(Buffer.from(synth.audio), {
-    status: 200,
-    headers: {
-      'Content-Type': synth.contentType,
-      'Cache-Control': AUDIO_CACHE_HEADER,
-      'X-TTS-Cache': 'miss',
-    },
+  const contentType =
+    synth.contentType.includes('audio') ? synth.contentType : 'audio/wav';
+  return buildWavAudioResponse(synth.audio, request, {
+    'Cache-Control': AUDIO_CACHE_HEADER,
+    'X-TTS-Cache': 'miss',
+    ...(contentType !== 'audio/wav' ? { 'Content-Type': contentType } : {}),
   });
 }
 

@@ -94,17 +94,6 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
   }, [src]);
 
   React.useEffect(() => {
-    if (state !== 'ready' && state !== 'playing' && state !== 'loading') {
-      return;
-    }
-    const audio = audioRef.current;
-    if (!audio || audio.src) return;
-    audio.preload = 'metadata';
-    audio.src = src;
-    audio.load();
-  }, [src, state]);
-
-  React.useEffect(() => {
     if (state === 'checking' || state === 'unavailable') {
       return undefined;
     }
