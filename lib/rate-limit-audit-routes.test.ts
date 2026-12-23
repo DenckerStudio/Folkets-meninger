@@ -26,6 +26,14 @@ const routes: Array<{ path: string; keys: string[] }> = [
     path: 'app/api/share-links/route.ts',
     keys: ['share-links:ip:', 'share-links:user:'],
   },
+  {
+    path: 'app/api/public/vote-stats/route.ts',
+    keys: ['publicVoteStatsRateLimitKey'],
+  },
+  {
+    path: 'app/api/public/research-topics/route.ts',
+    keys: ['publicResearchTopicsRateLimitKey'],
+  },
 ];
 
 for (const { path, keys } of routes) {

@@ -4,6 +4,13 @@ import {
   GOVERNMENT_STATS_MIN_VOTES,
 } from '@/lib/government-stats/snapshot';
 import {
+  PUBLIC_VOTE_STATS_IP_LIMIT,
+  PUBLIC_VOTE_STATS_IP_WINDOW_MS,
+  publicVoteStatsRateLimitKey,
+} from '@/lib/public-api/rate-limit';
+import { checkRateLimit } from '@/lib/rate-limit';
+import { trustedClientIp } from '@/lib/trusted-client-ip';
+import {
   VOTE_STATS_LICENSE_JSON,
   voteStatsOpenApiResponseHeaders,
 } from '@/lib/trust/vote-stats-open-api';
@@ -19,6 +26,24 @@ function jsonWithLicense(body: Record<string, unknown>) {
 }
 
 export async function GET(request: Request) {
+  const ipRate = await checkRateLimit(
+    publicVoteStatsRateLimitKey(trustedClientIp(request)),
+    PUBLIC_VOTE_STATS_IP_LIMIT,
+    PUBLIC_VOTE_STATS_IP_WINDOW_MS,
+  );
+  if (!ipRate.ok) {
+    return NextResponse.json(
+      { error: 'For mange forespørsler. Prøv igjen om litt.' },
+      {
+        status: 429,
+        headers: {
+          'Retry-After': String(ipRate.retryAfterSeconds),
+          ...voteStatsOpenApiResponseHeaders(),
+        },
+      },
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const issueId = searchParams.get('issue_id');
   const limit = Math.min(200, Math.max(1, parseInt(searchParams.get('limit') ?? '50', 10) || 50));

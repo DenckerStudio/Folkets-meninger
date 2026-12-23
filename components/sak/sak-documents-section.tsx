@@ -209,7 +209,7 @@ function SakDocumentViewer({
             title={sakDocumentDisplayTitle(content.title)}
             srcDoc={content.html}
             className="h-[min(50dvh,560px)] w-full max-w-full bg-white"
-            sandbox="allow-same-origin"
+            sandbox=""
           />
         </div>
       ) : null}
