@@ -1,4 +1,9 @@
-import { getPiperTtsUrl, PIPER_VOICE_NO_NB, TTS_SYNTHESIS_TIMEOUT_MS } from '@/lib/tts/config';
+import {
+  getPiperLengthScale,
+  getPiperTtsUrl,
+  PIPER_VOICE_NO_NB,
+  TTS_SYNTHESIS_TIMEOUT_MS,
+} from '@/lib/tts/config';
 
 export type PiperSynthesisResult =
   | { ok: true; audio: Uint8Array; contentType: string }
@@ -17,7 +22,11 @@ export async function synthesizeWithPiper(text: string): Promise<PiperSynthesisR
     const res = await fetch(`${baseUrl}/synthesize`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, voice: PIPER_VOICE_NO_NB }),
+      body: JSON.stringify({
+        text,
+        voice: PIPER_VOICE_NO_NB,
+        length_scale: getPiperLengthScale(),
+      }),
       signal: controller.signal,
     });
 
