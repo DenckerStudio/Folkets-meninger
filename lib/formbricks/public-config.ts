@@ -6,6 +6,12 @@ export function getFormbricksPublicEnvironmentId(): string | null {
   return trimmed ? trimmed : null;
 }
 
+export function getFormbricksPublicWorkspaceId(): string | null {
+  const raw = process.env.NEXT_PUBLIC_FORMBRICKS_WORKSPACE_ID;
+  const trimmed = raw?.trim();
+  return trimmed ? trimmed : null;
+}
+
 export function getFormbricksPublicAppUrl(): string {
   const raw = process.env.NEXT_PUBLIC_FORMBRICKS_APP_URL?.trim();
   if (raw) return raw.replace(/\/+$/, '');
@@ -13,15 +19,18 @@ export function getFormbricksPublicAppUrl(): string {
 }
 
 export type FormbricksPublicConfig = {
-  environmentId: string;
+  environmentId?: string;
+  workspaceId?: string;
   appUrl: string;
 };
 
 export function getFormbricksPublicConfig(): FormbricksPublicConfig | null {
+  const workspaceId = getFormbricksPublicWorkspaceId();
   const environmentId = getFormbricksPublicEnvironmentId();
-  if (!environmentId) return null;
+  if (!workspaceId && !environmentId) return null;
   return {
-    environmentId,
+    workspaceId: workspaceId ?? undefined,
+    environmentId: environmentId ?? undefined,
     appUrl: getFormbricksPublicAppUrl(),
   };
 }

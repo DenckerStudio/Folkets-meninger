@@ -2,21 +2,13 @@
 
 import { Suspense, useEffect } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
+import { ensureFormbricksInitialized } from '@/lib/formbricks/bootstrap';
 import { isFormbricksEnabled } from '@/lib/formbricks/flags';
-import { getFormbricksPublicConfig } from '@/lib/formbricks/public-config';
 
 function FormbricksSetup() {
   useEffect(() => {
     if (!isFormbricksEnabled()) return;
-    const config = getFormbricksPublicConfig();
-    if (!config) return;
-
-    void import('@formbricks/js').then((mod) => {
-      void mod.default.setup({
-        appUrl: config.appUrl,
-        environmentId: config.environmentId,
-      });
-    });
+    void ensureFormbricksInitialized();
   }, []);
 
   return null;
@@ -29,8 +21,11 @@ function FormbricksRouteSync() {
 
   useEffect(() => {
     if (!isFormbricksEnabled()) return;
-    void import('@formbricks/js').then((mod) => {
-      mod.default.registerRouteChange();
+    void ensureFormbricksInitialized().then((ok) => {
+      if (!ok) return;
+      void import('@formbricks/js').then((mod) => {
+        void mod.default.registerRouteChange();
+      });
     });
   }, [pathname, search]);
 

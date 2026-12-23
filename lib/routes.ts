@@ -216,6 +216,11 @@ export function isPublicDashboardSporsmalPath(pathname: string): boolean {
   return pathname === routes.sporsmal || /^\/dashboard\/sporsmal\/[^/]+$/.test(pathname);
 }
 
+/** Tverrsøk på tvers av saker, høringer, blogg og media — offentlig lesing. */
+export function isPublicDashboardTverrsokPath(pathname: string): boolean {
+  return pathname === routes.tverrsok;
+}
+
 export function isPublicProfilePath(pathname: string): boolean {
   return /^\/profil\/[^/]+$/.test(pathname);
 }
