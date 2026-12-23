@@ -11,6 +11,7 @@ import { BlogRelatedCards } from '@/components/blog/blog-related-cards';
 import { BlogToc } from '@/components/blog/blog-toc';
 import { JsonLd } from '@/components/blog/json-ld';
 import { ShareButton } from '@/components/share/share-button';
+import { PdfDownloadButton } from '@/components/pdf/pdf-download-button';
 import { Badge } from '@/components/ui/badge';
 import { LandingSectionContainer } from '@/components/landing-section-container';
 import { LandingHeadingRule } from '@/components/icons/civic';
@@ -146,12 +147,14 @@ export default async function BlogPostPage({ params }: PageProps) {
           {post.excerpt ? (
             <p className="mt-5 text-xl leading-relaxed text-[#001433]/75">{post.excerpt}</p>
           ) : null}
-          <ContentListenPlayer
-            kind="blogg"
-            id={post.slug}
-            label="Lytt til artikkelen"
-            className="mt-6"
-          />
+          <div className="mt-6 flex flex-wrap items-center gap-4">
+            <ContentListenPlayer
+              kind="blogg"
+              id={post.slug}
+              label="Lytt til artikkelen"
+            />
+            <PdfDownloadButton href={`/api/pdf/blogg/${encodeURIComponent(post.slug)}`} />
+          </div>
           <p className="mt-4 text-sm text-[#001433]/65">
             {post.author_label} · Publisert {formatBlogDate(post.published_at)}
             {post.updated_at && post.updated_at !== post.published_at

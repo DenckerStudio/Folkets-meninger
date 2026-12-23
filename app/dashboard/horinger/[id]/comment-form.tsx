@@ -12,6 +12,8 @@ import {
   applyHearingInnspillDraftToBody,
   hearingInnspillDraftNeedsConfirm,
 } from '@/lib/hearing-innspill/apply-draft';
+import { PdfDownloadButton } from '@/components/pdf/pdf-download-button';
+import { userHasPublicIdentity } from '@/lib/identity/public-identity';
 
 export default function HearingCommentForm({
   stortingetHearingId,
@@ -233,13 +235,33 @@ export default function HearingCommentForm({
           </ul>
         </div>
       ) : null}
-      <button
-        type="submit"
-        disabled={submitting}
-        className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-brand px-5 text-sm font-medium text-white hover:bg-brand/90 disabled:opacity-50 sm:w-auto"
-      >
-        {submitting ? 'Publiserer…' : 'Publiser innspill'}
-      </button>
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <button
+          type="submit"
+          disabled={submitting}
+          className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-brand px-5 text-sm font-medium text-white hover:bg-brand/90 disabled:opacity-50 sm:w-auto"
+        >
+          {submitting ? 'Publiserer…' : 'Publiser innspill'}
+        </button>
+        <PdfDownloadButton
+          disabled={!body.trim()}
+          onDownload={async () =>
+            fetch('/api/pdf/horing-utkast', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                hearing_id: stortingetHearingId,
+                body: body.trim(),
+                include_sender: user
+                  ? userHasPublicIdentity(
+                      user.user_metadata as { first_name?: string; last_name?: string },
+                    )
+                  : false,
+              }),
+            })
+          }
+        />
+      </div>
     </form>
   );
 }

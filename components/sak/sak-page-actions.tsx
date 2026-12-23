@@ -6,6 +6,7 @@ import { resolvePublicSiteHref, useAdminPublicSiteLinks } from '@/lib/admin/publ
 import { useChatOverlay } from '@/components/chat/chat-overlay-context';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 import { routes } from '@/lib/routes';
+import { PdfDownloadButton } from '@/components/pdf/pdf-download-button';
 import { scrollToSakStanceSection } from '@/lib/sak/scroll-to-sak-stance';
 
 type SakPageActionsProps = {
@@ -28,6 +29,7 @@ export function SakPageActions({ sakId, title, description, className = '' }: Sa
       aria-label="Sakshandlinger"
       className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-sm ${className}`.trim()}
     >
+      <PdfDownloadButton href={`/api/pdf/sak/${encodeURIComponent(sakId)}`} />
       <ShareTrigger
         label="Del sak"
         dialogTitle="Del saken"
