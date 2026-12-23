@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   buildValgomatPartySummaries,
+  type EngagedUserStance,
   type SakPartyVotesInput,
 } from '@/lib/valgomat/alignment';
 import { batchFetchPrimaryPartyVotesForIssues } from '@/lib/valgomat/party-votes';
@@ -25,8 +26,9 @@ async function loadPartyVotesForIssues(issueIds: string[]): Promise<SakPartyVote
   }));
 }
 
-export async function getValgomatForSession(supabase: SupabaseClient): Promise<ValgomatPayload> {
-  const hjertesaker = await loadEngagedStancesForSession(supabase);
+export async function getValgomatPayloadFromEngagedStances(
+  hjertesaker: EngagedUserStance[],
+): Promise<ValgomatPayload> {
   const stanceCount = hjertesaker.length;
 
   if (stanceCount === 0) {
@@ -56,4 +58,9 @@ export async function getValgomatForSession(supabase: SupabaseClient): Promise<V
     party_alignment_available: PARTY_ALIGNMENT_AVAILABLE,
     comparable_issue_count: sakVotes.length,
   };
+}
+
+export async function getValgomatForSession(supabase: SupabaseClient): Promise<ValgomatPayload> {
+  const hjertesaker = await loadEngagedStancesForSession(supabase);
+  return getValgomatPayloadFromEngagedStances(hjertesaker);
 }

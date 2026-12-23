@@ -149,12 +149,15 @@ export function Dialog({
   const descriptionId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
+  /** Ignore backdrop clicks briefly after open (avoids the opening click closing the dialog). */
+  const ignoreBackdropCloseUntilRef = useRef(0);
   const reducedMotion = usePrefersReducedMotion();
   const transition = reducedMotion ? { duration: 0 } : MODAL_TRANSITION;
   useBodyOverlayFlag(open);
 
   useEffect(() => {
     if (!open) return;
+    ignoreBackdropCloseUntilRef.current = Date.now() + 350;
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
@@ -267,7 +270,10 @@ export function Dialog({
           <div
             className="absolute inset-0 bg-overlay/50 backdrop-blur-[2px] dark:bg-overlay/60"
             data-shared-dialog-backdrop
-            onClick={onClose}
+            onClick={() => {
+              if (Date.now() < ignoreBackdropCloseUntilRef.current) return;
+              onClose();
+            }}
           />
           <motion.div
             ref={dialogRef}

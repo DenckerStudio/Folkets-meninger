@@ -11,6 +11,8 @@ import { blogIndexBreadcrumbJsonLd } from '@/lib/blog/json-ld';
 import type { BlogCategory, BlogPostListItem, BlogPostPublic } from '@/lib/blog/types';
 import { blogRssPath } from '@/lib/blog/urls';
 import { routes } from '@/lib/routes';
+import { touchTargetLinkClass } from '@/lib/touch-target';
+import { cn } from '@/lib/utils';
 
 type BlogIndexViewProps = {
   title: string;
@@ -49,7 +51,13 @@ export function BlogIndexView({
         <LandingHeadingRule className="landing-heading-rule--center" />
         <p className="mt-5 text-lg leading-relaxed text-[#001433]/70">{intro}</p>
         <p className="mt-4 text-sm text-[#001433]/60">
-          <Link href={blogRssPath()} className="font-medium text-[#00205b] hover:text-[#ba0c2f]">
+          <Link
+            href={blogRssPath()}
+            className={cn(
+              touchTargetLinkClass,
+              'inline-flex rounded-md px-2 font-medium text-[#00205b] hover:text-[#ba0c2f]',
+            )}
+          >
             RSS-feed
           </Link>
         </p>

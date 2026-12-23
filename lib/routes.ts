@@ -221,6 +221,11 @@ export function isPublicDashboardTverrsokPath(pathname: string): boolean {
   return pathname === routes.tverrsok;
 }
 
+/** Valgomat dashboard — utloggede kan gjennomføre flyten og se partisamsvar. */
+export function isPublicDashboardValgomatPath(pathname: string): boolean {
+  return pathname === routes.valgomat || pathname.startsWith(`${routes.valgomat}/`);
+}
+
 export function isPublicProfilePath(pathname: string): boolean {
   return /^\/profil\/[^/]+$/.test(pathname);
 }
@@ -244,6 +249,16 @@ export function isMarketingPath(pathname: string): boolean {
     pathname === routes.stemmePlus ||
     pathname === routes.blogg ||
     pathname.startsWith(`${routes.blogg}/`)
+  );
+}
+
+/** Offentlige sider med landing-header (inkl. søk i toppmenyen). */
+export function isPublicLandingHeaderPath(pathname: string): boolean {
+  return (
+    isMarketingPath(pathname) ||
+    pathname === routes.denneUka ||
+    pathname === routes.detteSnakkesDetOm ||
+    pathname.startsWith(`${routes.detteSnakkesDetOm}/`)
   );
 }
 
