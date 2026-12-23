@@ -14,6 +14,9 @@ const PRODUCTION_IMG_HOSTS = [
 
 const DEFAULT_FORMBRICKS_ORIGIN = 'https://svar.heyklever.app';
 
+/** Cap.js hashwx WASM fallback CDN (see cap-widget / capjs-core). */
+const CAP_JS_WASM_CDN_ORIGIN = 'https://cdn.jsdelivr.net';
+
 function readOrigin(raw: string | undefined): string | null {
   const trimmed = raw?.trim();
   if (!trimmed) {
@@ -55,6 +58,7 @@ export function buildFmWebCspDirectives(): string {
     "'self'",
     ...supabaseConnectOrigins(),
     ...formbricksOrigins(),
+    CAP_JS_WASM_CDN_ORIGIN,
   ];
   const uniqueConnect = [...new Set(connectSources)];
 
@@ -66,7 +70,12 @@ export function buildFmWebCspDirectives(): string {
     joinDirective('base-uri', ["'self'"]),
     joinDirective('form-action', ["'self'"]),
     joinDirective('object-src', ["'none'"]),
-    joinDirective('script-src', ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'"]),
+    joinDirective('script-src', [
+      "'self'",
+      "'unsafe-inline'",
+      "'wasm-unsafe-eval'",
+      ...formbricksOrigins(),
+    ]),
     joinDirective('style-src', ["'self'", "'unsafe-inline'"]),
     joinDirective('img-src', imgSources),
     joinDirective('font-src', ["'self'", 'data:']),
