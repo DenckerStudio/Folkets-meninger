@@ -1,11 +1,17 @@
 import { createHash } from 'node:crypto';
 import { getServiceSupabase } from '@/lib/supabase';
 import { decodeByteaFromPostgrest, encodeByteaForPostgrest } from '@/lib/tts/bytea';
-import { PIPER_VOICE_NO_NB } from '@/lib/tts/config';
+import { getPiperLengthScale, PIPER_VOICE_NO_NB } from '@/lib/tts/config';
 import type { TtsContentKind } from '@/lib/tts/types';
 
-export function ttsContentHash(plainText: string, voice = PIPER_VOICE_NO_NB): string {
-  return createHash('sha256').update(`${voice}\n${plainText}`, 'utf8').digest('hex');
+export function ttsContentHash(
+  plainText: string,
+  voice = PIPER_VOICE_NO_NB,
+  lengthScale = getPiperLengthScale(),
+): string {
+  return createHash('sha256')
+    .update(`${voice}\nlength_scale=${lengthScale}\n${plainText}`, 'utf8')
+    .digest('hex');
 }
 
 export async function readTtsAudioFromCache(contentHash: string): Promise<Uint8Array | null> {
