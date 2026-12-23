@@ -108,7 +108,7 @@ export default async function PolitikerDetailPage({
     ) : null;
 
   return (
-    <Suspense fallback={<div className="max-w-5xl mx-auto py-12 text-center text-muted-foreground">Laster profil…</div>}>
+    <Suspense fallback={<div className="mx-auto max-w-7xl py-12 text-center text-muted-foreground">Laster profil…</div>}>
       <PolitikerProfileShell
         rep={rep}
         profile={profile}

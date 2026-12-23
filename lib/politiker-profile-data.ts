@@ -15,6 +15,7 @@ import {
 } from '@/lib/stortinget-sporsmal';
 import { sporsmalTypeLabel } from '@/lib/stortinget-sporsmal';
 import { STORTINGET_ACTIVE_SESSION_ID } from '@/lib/stortinget-config';
+import { getMinisterSporsmalMatchTitle } from '@/lib/politiker-sporsmal-count';
 
 export type PolitikerSakRole = 'forslagstiller' | 'saksordfoerer';
 
@@ -54,6 +55,8 @@ export type PolitikerProfileData = {
   topicStats: PolitikerTopicStat[];
   sporsmalFra: PolitikerSporsmalItem[];
   sporsmalTil: PolitikerSporsmalItem[];
+  /** Samme tall som på /dashboard/politikere (sesjon, fra + til minister). */
+  sporsmalSesjonCount: number;
   isPlatformVerified: boolean;
 };
 
@@ -75,15 +78,6 @@ function buildTopicStats(saker: PolitikerSakItem[]): PolitikerTopicStat[] {
   return Array.from(counts.entries())
     .map(([name, count]) => ({ name, count }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'no'));
-}
-
-function ministerSporsmalTitle(rep: PolitikerOversikt): string | null {
-  if (!rep.erRegjeringsmedlem) return null;
-  const raw = (rep.tittel || '').trim().toLowerCase();
-  if (!raw) return null;
-  if (raw === 'statsminister') return 'statsministeren';
-  if (raw.endsWith('minister')) return `${raw}en`;
-  return null;
 }
 
 function mapSporsmalItem(
@@ -177,8 +171,8 @@ async function loadAllSporsmalForSesjon(sesjonId: string): Promise<SporsmalWithT
 async function getPolitikerSporsmal(
   personId: string,
   rep: PolitikerOversikt,
-): Promise<{ fra: PolitikerSporsmalItem[]; til: PolitikerSporsmalItem[] }> {
-  const ministerTitle = ministerSporsmalTitle(rep);
+): Promise<{ fra: PolitikerSporsmalItem[]; til: PolitikerSporsmalItem[]; sesjonCount: number }> {
+  const ministerTitle = getMinisterSporsmalMatchTitle(rep.tittel, rep.erRegjeringsmedlem);
   const allItems = await loadAllSporsmalForSesjon(STORTINGET_ACTIVE_SESSION_ID);
 
   const fra: PolitikerSporsmalItem[] = [];
@@ -205,9 +199,12 @@ async function getPolitikerSporsmal(
   const sortByDate = (a: PolitikerSporsmalItem, b: PolitikerSporsmalItem) =>
     (b.date ?? '').localeCompare(a.date ?? '', 'no');
 
+  const sesjonCount = fra.length + til.length;
+
   return {
     fra: fra.sort(sortByDate).slice(0, 40),
     til: til.sort(sortByDate).slice(0, 40),
+    sesjonCount,
   };
 }
 
@@ -244,6 +241,7 @@ export async function getPolitikerProfileData(
     topicStats,
     sporsmalFra: sporsmal.fra,
     sporsmalTil: sporsmal.til,
+    sporsmalSesjonCount: sporsmal.sesjonCount,
     isPlatformVerified,
   };
 }

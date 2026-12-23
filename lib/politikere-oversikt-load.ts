@@ -39,11 +39,10 @@ function mapRegjeringsmedlemToOversikt(member: StortingetRegjeringsmedlem): Poli
 }
 
 async function getPolitikereOversiktImpl(periodeId?: string): Promise<PolitikerOversiktLoaded[]> {
-  const [dagensResult, regjeringResult, periodeResult, activityResult] = await Promise.allSettled([
+  const [dagensResult, regjeringResult, periodeResult] = await Promise.allSettled([
     getRepresentanter(),
     getRegjeringsmedlemmer(),
     getRepresentanterForPeriode(periodeId),
-    fetchPolitikerActivityCounts(),
   ]);
 
   const dagensrepresentanter =
@@ -70,8 +69,12 @@ async function getPolitikereOversiktImpl(periodeId?: string): Promise<PolitikerO
     regjering,
   );
 
-  const activityMap =
-    activityResult.status === 'fulfilled' ? activityResult.value : new Map();
+  let activityMap: Awaited<ReturnType<typeof fetchPolitikerActivityCounts>> = new Map();
+  try {
+    activityMap = await fetchPolitikerActivityCounts(merged);
+  } catch {
+    activityMap = new Map();
+  }
 
   const enriched = enrichPolitikereWithActivity(merged, aktivIds, activityMap);
   return filterPolitikereForOversikt(enriched);
