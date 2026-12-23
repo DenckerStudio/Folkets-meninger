@@ -8,6 +8,7 @@ import {
   isValidNewsletterEmail,
   normalizeNewsletterEmail,
 } from '@/lib/newsletter/validation';
+import { requireCapTokenInBody } from '@/lib/cap';
 import { trustedClientIp } from '@/lib/trusted-client-ip';
 
 export const dynamic = 'force-dynamic';
@@ -33,6 +34,11 @@ export async function POST(request: Request) {
 
   if (typeof body.company === 'string' && body.company.trim()) {
     return NextResponse.json(NEWSLETTER_SUBSCRIBE_OK_RESPONSE);
+  }
+
+  const capBlock = await requireCapTokenInBody(body, 'newsletter');
+  if (capBlock) {
+    return capBlock;
   }
 
   const consent = body.consent === true || body.consent === 'true';

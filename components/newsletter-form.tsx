@@ -1,6 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import {
+  CapWidgetField,
+  type CapWidgetFieldHandle,
+} from '@/components/cap/cap-widget-field';
 import { Mail } from 'lucide-react';
 import Link from 'next/link';
 import { routes } from '@/lib/routes';
@@ -27,6 +31,7 @@ export function NewsletterForm({
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const capRef = useRef<CapWidgetFieldHandle>(null);
   const inline = variant === 'inline';
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -36,10 +41,17 @@ export function NewsletterForm({
     setStatus('submitting');
     setError('');
 
+    const capToken = await capRef.current?.solveForToken();
+    if (!capToken) {
+      setStatus('error');
+      setError('Bekreft at du er et menneske før du melder deg på.');
+      return;
+    }
+
     const res = await fetch('/api/newsletter/subscribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, consent, company }),
+      body: JSON.stringify({ email, consent, company, capToken }),
     });
 
     const data = (await res.json().catch(() => ({}))) as {
@@ -210,6 +222,8 @@ export function NewsletterForm({
           .
         </label>
       </div>
+
+      <CapWidgetField ref={capRef} action="newsletter" />
 
       {error ? (
         <p className={cn('text-sm', inline ? 'text-destructive' : 'text-[#ba0c2f]')} role="alert">

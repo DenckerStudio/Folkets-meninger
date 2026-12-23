@@ -1,6 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import {
+  CapWidgetField,
+  type CapWidgetFieldHandle,
+} from '@/components/cap/cap-widget-field';
 import { MessageSquarePlus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -41,6 +45,7 @@ export function InnspillForm({
   const [company, setCompany] = useState('');
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState('');
+  const capRef = useRef<CapWidgetFieldHandle>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,6 +53,13 @@ export function InnspillForm({
 
     setStatus('submitting');
     setError('');
+
+    const capToken = await capRef.current?.solveForToken();
+    if (!capToken) {
+      setStatus('error');
+      setError('Bekreft at du er et menneske før du sender innspill.');
+      return;
+    }
 
     const res = await fetch('/api/feedback', {
       method: 'POST',
@@ -59,6 +71,7 @@ export function InnspillForm({
         message,
         company,
         page_path: initialPagePath?.slice(0, 200) || '/innspill',
+        capToken,
       }),
     });
 
@@ -186,6 +199,8 @@ export function InnspillForm({
           />
         </label>
       </div>
+
+      <CapWidgetField ref={capRef} action="feedback" />
 
       {error ? <p className="text-sm text-[#ba0c2f]">{error}</p> : null}
 

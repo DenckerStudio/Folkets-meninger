@@ -1,6 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import {
+  CapWidgetField,
+  type CapWidgetFieldHandle,
+} from '@/components/cap/cap-widget-field';
 import { ShieldCheck, ArrowRight, Phone } from 'lucide-react';
 import FadeIn from '@/components/fade-in';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -24,6 +28,7 @@ export default function LoginClient() {
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [ageConfirmed, setAgeConfirmed] = useState(false);
+  const capRef = useRef<CapWidgetFieldHandle>(null);
 
   const emailLooksValid = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
   const router = useRouter();
@@ -69,20 +74,37 @@ export default function LoginClient() {
           setIsLoading(false);
           return;
         }
-        const { error: signUpError } = await supabase.auth.signUp({
+        const capToken = await capRef.current?.solveForToken();
+        if (!capToken) {
+          setError('Bekreft at du er et menneske før du registrerer deg.');
+          setIsLoading(false);
+          return;
+        }
+
+        const registerRes = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email,
+            password,
+            firstName: trimmedFirst,
+            lastName: trimmedLast,
+            capToken,
+          }),
+        });
+        const registerData = (await registerRes.json().catch(() => ({}))) as { error?: string };
+        if (!registerRes.ok) {
+          setError(registerData.error || 'Kunne ikke opprette kontoen. Prøv igjen.');
+          setIsLoading(false);
+          return;
+        }
+
+        const { error: signInAfterRegisterError } = await supabase.auth.signInWithPassword({
           email,
           password,
-          options: {
-            data: {
-              first_name: trimmedFirst,
-              last_name: trimmedLast,
-              full_name: `${trimmedFirst} ${trimmedLast}`,
-              onboarding_pending: true,
-            },
-          },
         });
-        if (signUpError) {
-          setError(signUpError.message);
+        if (signInAfterRegisterError) {
+          setError(signInAfterRegisterError.message);
           setIsLoading(false);
           return;
         }
@@ -431,6 +453,10 @@ export default function LoginClient() {
                   </p>
                 ) : null}
               </div>
+
+              {isRegister ? (
+                <CapWidgetField ref={capRef} action="signup" className="pt-1" />
+              ) : null}
 
               {isRegister ? (
                 <label className="flex gap-3 text-sm text-foreground">
