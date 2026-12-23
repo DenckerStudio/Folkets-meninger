@@ -12,6 +12,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { isHrefHiddenForGuest } from '@/lib/public-pages/guest-nav-visibility';
+import { KontaktOssSidebarButton } from '@/components/contact/kontakt-oss-sidebar-button';
 import { TverrsokSearchNavLink } from '@/components/search/tverrsok-search-nav-link';
 import { dashboardSidebarNavItems, type SiteNavLinkItem } from '@/lib/site-nav-links';
 import { routes } from '@/lib/routes';
@@ -115,6 +116,13 @@ export default function DashboardSidebar({
       searchLink
     );
 
+  const kontaktNode = (
+    <KontaktOssSidebarButton
+      variant={isDrawer ? 'drawer' : 'desktop'}
+      collapsed={!isDrawer && collapsed}
+    />
+  );
+
   if (isDrawer) {
     return (
       <nav className="space-y-2" aria-label="Dashbordmeny">
@@ -124,6 +132,7 @@ export default function DashboardSidebar({
             <div key={item.href}>{renderLink(item)}</div>
           ))}
         </div>
+        <div className="border-t border-border pt-2">{kontaktNode}</div>
       </nav>
     );
   }
@@ -136,6 +145,7 @@ export default function DashboardSidebar({
           <div key={item.href}>{renderLink(item)}</div>
         ))}
       </div>
+      <div className="border-t border-border pt-2">{kontaktNode}</div>
     </nav>
   );
 }

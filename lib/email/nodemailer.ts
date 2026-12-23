@@ -9,6 +9,7 @@ import {
 } from '@/lib/newsletter/urls';
 import type { DigestFrequency } from '@/lib/notifications/channels';
 import type { PreparedDigest } from '@/lib/notifications/enrichment';
+import { contactMessageCategoryLabel, type ContactMessageCategoryId } from '@/lib/contact/categories';
 import { STEMME_PLUS_MONTHLY_PRICE_NOK } from '@/lib/stemme-plus/constants';
 
 let cachedTransporter: Transporter | null = null;
@@ -225,6 +226,54 @@ export async function sendSiteFeedbackEmail(input: SiteFeedbackEmailInput): Prom
     to,
     replyTo: input.email,
     subject,
+    html,
+  });
+
+  return true;
+}
+
+export type ContactMessageEmailInput = {
+  name: string;
+  email: string;
+  category: ContactMessageCategoryId;
+  subject: string | null;
+  message: string;
+  pageUrl: string | null;
+};
+
+/** Best-effort notify inbox for «Kontakt oss». SMTP + CONTACT_INBOX_EMAIL (fallback FEEDBACK_INBOX_EMAIL). */
+export async function sendContactMessageEmail(input: ContactMessageEmailInput): Promise<boolean> {
+  const to =
+    process.env.CONTACT_INBOX_EMAIL?.trim() || process.env.FEEDBACK_INBOX_EMAIL?.trim();
+  if (!to || !isSmtpConfigured()) {
+    return false;
+  }
+
+  const transporter = getTransporter();
+  const { from } = getSmtpConfig();
+
+  const categoryLabel = contactMessageCategoryLabel(input.category);
+  const subjectLine = input.subject?.trim()
+    ? `[Kontakt] ${categoryLabel} — ${input.subject.trim()}`
+    : `[Kontakt] ${categoryLabel} — ${input.email}`;
+
+  const html = `
+    <div style="font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; line-height: 1.5;">
+      <h2 style="margin:0 0 12px 0;">Ny kontaktmelding</h2>
+      <p style="margin:0 0 8px 0;"><strong>Kategori:</strong> ${escapeHtml(categoryLabel)}</p>
+      <p style="margin:0 0 8px 0;"><strong>Navn:</strong> ${escapeHtml(input.name)}</p>
+      <p style="margin:0 0 8px 0;"><strong>E-post:</strong> ${escapeHtml(input.email)}</p>
+      ${input.subject?.trim() ? `<p style="margin:0 0 8px 0;"><strong>Emne:</strong> ${escapeHtml(input.subject.trim())}</p>` : ''}
+      ${input.pageUrl?.trim() ? `<p style="margin:0 0 8px 0;"><strong>Side:</strong> ${escapeHtml(input.pageUrl.trim())}</p>` : ''}
+      <p style="margin:16px 0 0 0; white-space:pre-wrap;">${escapeHtml(input.message)}</p>
+    </div>
+  `.trim();
+
+  await transporter.sendMail({
+    from,
+    to,
+    replyTo: input.email,
+    subject: subjectLine,
     html,
   });
 

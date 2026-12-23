@@ -73,6 +73,7 @@ export const routes = {
   adminForslag: `${DASHBOARD_PREFIX}/admin/data/appens-fremtid`,
   adminInnholdInnspill: `${DASHBOARD_PREFIX}/admin/innhold/innspill`,
   adminInnspill: `${DASHBOARD_PREFIX}/admin/innhold/innspill`,
+  adminKontaktmeldinger: `${DASHBOARD_PREFIX}/admin/innhold/kontaktmeldinger`,
   adminBrukere: `${DASHBOARD_PREFIX}/admin/brukere`,
   adminStemmePlus: `${DASHBOARD_PREFIX}/admin/brukere/stemme-plus`,
   adminResearch: `${DASHBOARD_PREFIX}/admin/data/research`,
