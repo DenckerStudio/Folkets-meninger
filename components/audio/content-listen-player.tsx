@@ -14,14 +14,14 @@ import type { TtsContentKind } from '@/lib/tts/types';
 
 export type ContentListenKind = TtsContentKind;
 
-type PlayerState = 'idle' | 'checking' | 'unavailable' | 'ready' | 'loading' | 'playing' | 'error';
+type PlayerState = 'idle' | 'ready' | 'loading' | 'playing' | 'error';
 
 const SPEED_OPTIONS = [1, 1.25, 1.5] as const;
 
 type ContentListenPlayerProps = {
   kind: ContentListenKind;
   id: string;
-  /** e.g. «Lytt til artikkelen» */
+  /** e.g. «Lytt til saken» */
   label: string;
   className?: string;
 };
@@ -31,11 +31,25 @@ function ttsUrl(kind: ContentListenKind, id: string): string {
   return `/api/tts?${params.toString()}`;
 }
 
+async function readTtsErrorMessage(res: Response): Promise<string> {
+  try {
+    const json = (await res.json()) as { error?: string };
+    if (typeof json.error === 'string' && json.error.trim()) {
+      return json.error.trim();
+    }
+  } catch {
+    /* ignore */
+  }
+  return 'Opplesning er ikke tilgjengelig akkurat nå';
+}
+
 export function ContentListenPlayer({ kind, id, label, className }: ContentListenPlayerProps) {
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
+  const objectUrlRef = React.useRef<string | null>(null);
   const progressRef = React.useRef(0);
   const rafRef = React.useRef<number | null>(null);
-  const [state, setState] = React.useState<PlayerState>('checking');
+  const [state, setState] = React.useState<PlayerState>('idle');
+  const [hasAudio, setHasAudio] = React.useState(false);
   const [message, setMessage] = React.useState<string | null>(null);
   const [progress, setProgress] = React.useState(0);
   const [currentTime, setCurrentTime] = React.useState(0);
@@ -43,6 +57,13 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
   const [speed, setSpeed] = React.useState<(typeof SPEED_OPTIONS)[number]>(1);
 
   const src = ttsUrl(kind, id);
+
+  const revokeObjectUrl = React.useCallback(() => {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+  }, []);
 
   const syncFromAudio = React.useCallback(() => {
     const audio = audioRef.current;
@@ -74,31 +95,8 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
   }, [stopProgressLoop, syncFromAudio]);
 
   React.useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch(src, { method: 'HEAD' });
-        if (cancelled) return;
-        if (res.status === 503) {
-          setState('unavailable');
-          return;
-        }
-        setState('ready');
-      } catch {
-        if (!cancelled) setState('unavailable');
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [src]);
-
-  React.useEffect(() => {
-    if (state === 'checking' || state === 'unavailable') {
-      return undefined;
-    }
     const audio = audioRef.current;
-    if (!audio) return undefined;
+    if (!audio || !hasAudio) return undefined;
 
     const onTiming = () => syncFromAudio();
     const onEnded = () => {
@@ -133,14 +131,45 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
       audio.removeEventListener('play', onPlay);
       audio.removeEventListener('pause', onPause);
     };
-  }, [state, startProgressLoop, stopProgressLoop, syncFromAudio]);
+  }, [hasAudio, startProgressLoop, stopProgressLoop, syncFromAudio]);
 
   React.useEffect(() => {
     const audio = audioRef.current;
     if (audio) audio.playbackRate = speed;
   }, [speed]);
 
-  React.useEffect(() => () => stopProgressLoop(), [stopProgressLoop]);
+  React.useEffect(
+    () => () => {
+      stopProgressLoop();
+      revokeObjectUrl();
+    },
+    [revokeObjectUrl, stopProgressLoop],
+  );
+
+  const ensureAudioLoaded = async (): Promise<boolean> => {
+    const audio = audioRef.current;
+    if (!audio) return false;
+    if (hasAudio && audio.src) return true;
+
+    setMessage(null);
+    setState('loading');
+
+    const res = await fetch(src);
+    if (!res.ok) {
+      setState('error');
+      setMessage(await readTtsErrorMessage(res));
+      return false;
+    }
+
+    const blob = await res.blob();
+    revokeObjectUrl();
+    const objectUrl = URL.createObjectURL(blob);
+    objectUrlRef.current = objectUrl;
+    audio.preload = 'auto';
+    audio.src = objectUrl;
+    setHasAudio(true);
+    return true;
+  };
 
   const togglePlay = async () => {
     const audio = audioRef.current;
@@ -149,14 +178,16 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
       audio.pause();
       return;
     }
-    setMessage(null);
-    setState('loading');
+
     try {
-      if (!audio.src) {
-        audio.preload = 'auto';
-        audio.src = src;
+      const loaded = await ensureAudioLoaded();
+      if (!loaded) {
+        stopProgressLoop();
+        return;
       }
+      setState('loading');
       await audio.play();
+      setState('playing');
     } catch {
       stopProgressLoop();
       setState('error');
@@ -183,53 +214,51 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
   const playing = state === 'playing';
   const durationLabel = duration > 0 ? formatPlaybackClock(duration) : '–:––';
   const elapsedLabel = formatPlaybackClock(currentTime);
-
-  if (state === 'checking' || state === 'unavailable') {
-    return <audio ref={audioRef} preload="none" className="sr-only" />;
-  }
+  const playLabel = playing ? 'Pause' : busy ? 'Laster…' : label;
 
   return (
     <section
       aria-label={label}
       className={cn(
-        'rounded-2xl border border-border bg-card/80 p-4 shadow-sm',
+        'max-w-full rounded-2xl border border-border bg-card/80 p-4 shadow-sm',
         className,
       )}
     >
       <div className="flex flex-wrap items-center gap-3">
         <Volume2 className="size-5 shrink-0 text-brand" aria-hidden />
-        <p className="text-sm font-medium text-foreground">{label}</p>
         <Button
           type="button"
           variant="secondary"
           size="sm"
-          className="min-h-11 gap-2"
+          className="min-h-11 max-w-full gap-2"
           onClick={() => void togglePlay()}
           disabled={busy || state === 'error'}
           aria-pressed={playing}
         >
           {busy ? (
-            <Loader2 className="size-4 animate-spin" aria-hidden />
+            <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden />
           ) : playing ? (
-            <Pause className="size-4" aria-hidden />
+            <Pause className="size-4 shrink-0" aria-hidden />
           ) : (
-            <Play className="size-4" aria-hidden />
+            <Play className="size-4 shrink-0" aria-hidden />
           )}
-          {playing ? 'Pause' : 'Spill av'}
+          <span className="truncate">{playLabel}</span>
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="min-h-11"
-          onClick={cycleSpeed}
-          aria-label={`Avspillingshastighet ${speed} ganger`}
-        >
-          {speed}×
-        </Button>
+        {hasAudio ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="min-h-11"
+            onClick={cycleSpeed}
+            aria-label={`Avspillingshastighet ${speed} ganger`}
+          >
+            {speed}×
+          </Button>
+        ) : null}
       </div>
       <h2 className="sr-only">{label}</h2>
-      <div className="mt-3 flex items-center gap-3">
+      <div className="mt-3 flex min-w-0 items-center gap-3">
         <span className="w-10 shrink-0 tabular-nums text-xs text-muted-foreground" aria-hidden>
           {elapsedLabel}
         </span>
@@ -244,7 +273,7 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
           step={0.001}
           value={progress}
           onChange={(e) => onSeek(Number(e.target.value))}
-          className="h-2 min-h-11 flex-1 cursor-pointer accent-brand"
+          className="h-2 min-h-11 min-w-0 flex-1 cursor-pointer accent-brand"
           disabled={!duration}
           aria-valuemin={0}
           aria-valuemax={duration > 0 ? duration : 1}

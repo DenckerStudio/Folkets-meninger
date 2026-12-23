@@ -80,6 +80,7 @@ export function buildFmWebCspDirectives(): string {
     joinDirective('img-src', imgSources),
     joinDirective('font-src', ["'self'", 'data:']),
     joinDirective('connect-src', uniqueConnect),
+    joinDirective('media-src', ["'self'", 'blob:']),
     joinDirective('frame-src', frameSources),
     joinDirective('worker-src', ["'self'", 'blob:']),
   ];
