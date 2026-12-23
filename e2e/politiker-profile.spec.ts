@@ -1,14 +1,45 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('Politiker profiles', () => {
-  test('Jonas Gahr Støre profile loads with navigation', async ({ page }) => {
+  test('politikere directory uses clickable cards and wrapped party pills', async ({ page }) => {
+    const res = await page.goto('/dashboard/politikere');
+    expect(res?.status()).toBeLessThan(500);
+
+    await expect(page.getByRole('heading', { name: /^Politikere$/i })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Miljøpartiet De Grønne/i })).toBeVisible();
+    const profileLink = page.getByRole('link', { name: /Åpne profilen til/i }).first();
+    await expect(profileLink).toBeVisible();
+    await expect(profileLink).not.toContainText(/Se profil/i);
+  });
+
+  test('Jonas Gahr Støre profile loads with horizontal tabs and consistent spørsmål count', async ({
+    page,
+  }) => {
     const res = await page.goto('/dashboard/politikere/JGS');
     expect(res?.status()).toBeLessThan(500);
 
     await expect(page.getByRole('heading', { name: /Jonas Gahr Støre/i })).toBeVisible();
+    await expect(page.getByText(/^I regjering$/)).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Politikerseksjoner' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: /Saker & forslag/i })).toBeVisible();
-    await expect(page.getByRole('tab', { name: /Spørsmål & svar/i })).toBeVisible();
+    const tablist = page.getByRole('navigation', { name: 'Politikerseksjoner' });
+    await expect(tablist.getByRole('tab', { name: /Saker & forslag/i })).toBeVisible();
+    const sporsmalTab = tablist.getByRole('tab', { name: /Spørsmål & svar/i });
+    await expect(sporsmalTab).toBeVisible();
+
+    const tabBadge = await sporsmalTab.locator('span.rounded-full').last().textContent();
+    const kpiCount = await page
+      .getByText('Spørsmål i sesjon', { exact: true })
+      .locator('..')
+      .locator('> div')
+      .first()
+      .textContent();
+    if (tabBadge?.trim() && kpiCount?.trim()) {
+      expect(tabBadge.trim()).toBe(kpiCount.trim());
+    }
+
+    await expect(page.getByRole('link', { name: /^Se stemmer$/i })).toHaveCount(0);
+    await expect(page.getByText(/Om rollen:/i)).toHaveCount(0);
+    await expect(page.getByText(/I regjeringen nå/i)).toHaveCount(0);
   });
 
   test('politiker with representantforslag shows sak list', async ({ page }) => {

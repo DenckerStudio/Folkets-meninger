@@ -16,7 +16,7 @@ export const metadata = buildPageMetadata({
 
 export default function PolitikerePage() {
   return (
-    <DashboardPage>
+    <DashboardPage className="mx-auto w-full max-w-7xl">
       <PageHeader
         title="Politikere"
         description="Stortingsrepresentanter og regjeringsmedlemmer. Verifiserte politikere kan svare på saker og se anonymisert statistikk fra velgerne sine."

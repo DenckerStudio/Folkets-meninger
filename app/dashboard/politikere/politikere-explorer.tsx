@@ -21,7 +21,8 @@ import { missingPartyLogos, uniquePartyNames } from '@/lib/party-logos';
 import { cn } from '@/lib/utils';
 
 function PolitikerCard({ rep }: { rep: PolitikerOversikt }) {
-  const roleLabel = rep.tittel || 'Stortingsrepresentant';
+  const fullName = `${rep.fornavn} ${rep.etternavn}`.trim();
+  const roleLabel = rep.erRegjeringsmedlem ? rep.tittel || 'Statsråd' : rep.tittel || 'Stortingsrepresentant';
   const locationLabel = rep.departement || rep.fylke.navn;
   const sakerCount = rep.saker_count ?? 0;
   const sporsmalCount = rep.sporsmal_count ?? 0;
@@ -29,76 +30,74 @@ function PolitikerCard({ rep }: { rep: PolitikerOversikt }) {
 
   return (
     <SectionSettle className="h-full w-full min-w-0">
-      <SurfaceCard
-        className="flex h-full min-h-[22rem] w-full min-w-0 flex-col overflow-hidden p-0 transition-shadow hover:shadow-md"
-        padded={false}
+      <Link
+        href={routes.politiker(String(rep.id))}
+        className="group block h-full min-h-11 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+        aria-label={`Åpne profilen til ${fullName}`}
       >
-        <Link href={routes.politiker(String(rep.id))} className="group block min-w-0 flex-1 p-6 pb-4">
-          <div className="mb-4 flex flex-wrap items-start justify-between gap-2 gap-y-2">
-            <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-border bg-muted/40">
-              <Image
-                src={getPersonbildeUrl(rep.id, 'lite', true)}
-                alt={`${rep.fornavn} ${rep.etternavn}`}
-                fill
-                className="object-cover"
-                sizes="56px"
-              />
-            </div>
-            {rep.erRegjeringsmedlem ? (
-              <span className="inline-flex max-w-full min-w-0 items-center rounded-full border border-border bg-muted/40 px-2.5 py-0.5 text-xs font-medium text-foreground">
-                <Landmark className="mr-1 h-3.5 w-3.5 shrink-0" aria-hidden />
-                <span className="truncate">{roleLabel}</span>
-              </span>
-            ) : (
-              <span className="inline-flex shrink-0 items-center rounded-full border border-border bg-muted/40 px-2.5 py-0.5 text-xs font-medium text-foreground">
-                <ShieldCheck className="mr-1 h-3.5 w-3.5 shrink-0" aria-hidden />
-                Representant
-              </span>
-            )}
+        <SurfaceCard
+          className="relative flex h-full w-full min-w-0 flex-col gap-3 p-4 pr-10 transition-shadow hover:border-brand/30 hover:shadow-md sm:flex-row sm:items-stretch sm:gap-4 lg:pr-12"
+          padded={false}
+        >
+          <ArrowRight
+            className="pointer-events-none absolute top-4 right-4 hidden h-4 w-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 lg:block"
+            aria-hidden
+          />
+          <div className="relative mx-auto h-20 w-16 shrink-0 overflow-hidden rounded-xl border border-border bg-muted/40 sm:mx-0 sm:h-24 sm:w-[4.5rem]">
+            <Image
+              src={getPersonbildeUrl(rep.id, 'lite', true)}
+              alt=""
+              fill
+              className="object-cover object-top"
+              sizes="72px"
+            />
           </div>
 
-          <h3 className="mb-1 text-xl font-semibold leading-tight break-words text-foreground transition-colors group-hover:text-brand">
-            {rep.fornavn} {rep.etternavn}
-          </h3>
-          <p className="text-sm font-medium text-muted-foreground">{roleLabel}</p>
-          <p className="mt-2 flex min-w-0 items-center text-sm text-muted-foreground">
-            <MapPin className="mr-1.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-            <span className="truncate">{locationLabel}</span>
-          </p>
-          {(sakerCount > 0 || sporsmalCount > 0 || votesCount > 0) && (
-            <ul className="mt-4 flex flex-wrap gap-2 text-xs text-muted-foreground">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <h3 className="text-lg font-semibold leading-snug text-foreground transition-colors group-hover:text-brand">
+              {fullName}
+            </h3>
+            <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{roleLabel}</p>
+
+            <div className="mt-2 flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground">
+              <PartyMark label={rep.parti.navn} className="h-5 w-5 shrink-0">
+                <PartyLogo partyName={rep.parti.navn} decorative className="h-5 w-5" />
+              </PartyMark>
+              <span className="min-w-0 truncate group-hover:whitespace-normal group-hover:overflow-visible">
+                {rep.parti.navn}
+              </span>
+            </div>
+
+            <p className="mt-2 flex min-w-0 items-start gap-1.5 text-sm text-muted-foreground">
+              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+              <span className="line-clamp-2 break-words lg:line-clamp-1 lg:group-hover:line-clamp-none">
+                {locationLabel}
+              </span>
+            </p>
+
+            <ul className="mt-auto flex flex-wrap gap-2 pt-3 text-xs text-muted-foreground">
+              {sporsmalCount > 0 ? (
+                <li className="rounded-full border border-border bg-muted/40 px-2.5 py-1">
+                  {sporsmalCount} spørsmål
+                </li>
+              ) : null}
               {sakerCount > 0 ? (
                 <li className="rounded-full border border-border bg-muted/40 px-2.5 py-1">{sakerCount} saker</li>
               ) : null}
-              {sporsmalCount > 0 ? (
-                <li className="rounded-full border border-border bg-muted/40 px-2.5 py-1">{sporsmalCount} spørsmål</li>
-              ) : null}
               {votesCount > 0 ? (
-                <li className="rounded-full border border-border bg-muted/40 px-2.5 py-1">{votesCount} avstemninger</li>
+                <li className="rounded-full border border-border bg-muted/40 px-2.5 py-1">
+                  {votesCount} avstemninger
+                </li>
+              ) : null}
+              {rep.erRegjeringsmedlem ? (
+                <li className="hidden rounded-full border border-border bg-muted/40 px-2.5 py-1 lg:group-hover:inline-flex">
+                  I regjering
+                </li>
               ) : null}
             </ul>
-          )}
-        </Link>
-
-        <div className="flex flex-col items-stretch gap-3 border-t border-border bg-muted/40 px-6 py-4">
-          <Link
-            href={routes.parti(rep.parti.navn)}
-            className="flex w-full min-w-0 items-center gap-2 text-sm font-medium text-foreground hover:text-brand"
-          >
-            <PartyMark label={rep.parti.navn} className="h-8 w-8 shrink-0">
-              <PartyLogo partyName={rep.parti.navn} className="h-8 w-8" />
-            </PartyMark>
-            <span className="min-w-0 flex-1 break-words">{rep.parti.navn}</span>
-          </Link>
-          <Link
-            href={routes.politiker(String(rep.id))}
-            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-foreground hover:bg-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
-          >
-            Se profil
-            <ArrowRight className="ml-1.5 h-4 w-4" />
-          </Link>
-        </div>
-      </SurfaceCard>
+          </div>
+        </SurfaceCard>
+      </Link>
     </SectionSettle>
   );
 }
@@ -194,7 +193,7 @@ export default function PolitikereExplorer({ politikere }: PolitikereExplorerPro
       <SectionSettle>
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">Trykk på en partilogo for å åpne partiet.</p>
-          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+          <div className="flex flex-wrap gap-2">
             {partyNames.map((name) => {
               const active = selectedParty === name;
               return (
@@ -203,7 +202,7 @@ export default function PolitikereExplorer({ politikere }: PolitikereExplorerPro
                   id={`party-chip-${name}`}
                   href={active ? routes.politikere : routes.parti(name)}
                   className={cn(
-                    'inline-flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium whitespace-nowrap',
+                    'inline-flex min-h-11 max-w-full items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium',
                     active
                       ? 'border-brand bg-brand/10 text-brand'
                       : 'border-border bg-card text-foreground hover:border-brand/40',
@@ -213,7 +212,7 @@ export default function PolitikereExplorer({ politikere }: PolitikereExplorerPro
                   <PartyMark label={name} className="h-8 w-8 shrink-0 overflow-visible">
                     <PartyLogo partyName={name} decorative className="h-8 w-8" />
                   </PartyMark>
-                  <span className="whitespace-nowrap">{name}</span>
+                  <span className="min-w-0 break-words">{name}</span>
                 </Link>
               );
             })}

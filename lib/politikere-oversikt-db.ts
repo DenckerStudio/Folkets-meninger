@@ -2,7 +2,17 @@ import 'server-only';
 
 import { STORTINGET_ACTIVE_SESSION_ID } from '@/lib/stortinget-config';
 import type { PolitikerActivityCounts } from '@/lib/politikere-oversikt-model';
+import {
+  aggregateSporsmalSesjonCounts,
+  type PolitikerSporsmalCountRow,
+} from '@/lib/politiker-sporsmal-count';
 import { getServiceSupabase } from '@/lib/supabase';
+
+export type PolitikerActivityRosterEntry = {
+  id: string | number;
+  tittel?: string;
+  erRegjeringsmedlem: boolean;
+};
 
 function hasServiceSupabase(): boolean {
   return Boolean(
@@ -69,26 +79,32 @@ function mergeActivityMaps(
   return out;
 }
 
-async function aggregateSporsmalCounts(): Promise<Map<string, PolitikerActivityCounts>> {
-  const map = new Map<string, PolitikerActivityCounts>();
-  if (!hasServiceSupabase()) return map;
+async function loadSporsmalCountRows(): Promise<PolitikerSporsmalCountRow[]> {
+  if (!hasServiceSupabase()) return [];
 
   const service = getServiceSupabase();
   const { data, error } = await service
     .from('stortinget_sporsmal')
-    .select('sporsmal_fra_id, besvart_av_id, sporsmal_til_id')
+    .select('id, sporsmal_fra_id, sporsmal_til_navn')
     .eq('sesjon_id', STORTINGET_ACTIVE_SESSION_ID);
 
   if (error) {
     console.warn('politikere oversikt: sporsmal aggregation failed', error.message);
-    return map;
+    return [];
   }
 
-  for (const row of data ?? []) {
-    if (row.sporsmal_fra_id) bumpCount(map, row.sporsmal_fra_id, 'sporsmal_count');
-    if (row.besvart_av_id) bumpCount(map, row.besvart_av_id, 'sporsmal_count');
-  }
+  return (data ?? []).map((row) => ({
+    id: String(row.id),
+    sporsmal_fra_id: row.sporsmal_fra_id ?? null,
+    sporsmal_til_navn: row.sporsmal_til_navn ?? null,
+  }));
+}
 
+function sporsmalCountsToActivityMap(counts: Map<string, number>): Map<string, PolitikerActivityCounts> {
+  const map = new Map<string, PolitikerActivityCounts>();
+  for (const [id, sporsmal_count] of counts) {
+    map.set(id, { votes_count: 0, sporsmal_count, saker_count: 0 });
+  }
   return map;
 }
 
@@ -122,9 +138,12 @@ async function aggregateSakerFromIssues(): Promise<Map<string, PolitikerActivity
   return aggregateSakerCounts(allRows);
 }
 
-export async function fetchPolitikerActivityCounts(): Promise<Map<string, PolitikerActivityCounts>> {
+export async function fetchPolitikerActivityCounts(
+  roster: PolitikerActivityRosterEntry[],
+): Promise<Map<string, PolitikerActivityCounts>> {
   try {
-    const [sporsmal, saker] = await Promise.all([aggregateSporsmalCounts(), aggregateSakerFromIssues()]);
+    const [sporsmalRows, saker] = await Promise.all([loadSporsmalCountRows(), aggregateSakerFromIssues()]);
+    const sporsmal = sporsmalCountsToActivityMap(aggregateSporsmalSesjonCounts(sporsmalRows, roster));
     return mergeActivityMaps(saker, sporsmal);
   } catch (error) {
     console.warn('politikere oversikt: activity counts failed', error);

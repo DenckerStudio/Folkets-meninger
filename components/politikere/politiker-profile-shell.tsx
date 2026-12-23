@@ -8,7 +8,6 @@ import {
   ArrowRight,
   ExternalLink,
   FileStack,
-  Info,
   Landmark,
   MapPin,
   ShieldCheck,
@@ -30,6 +29,41 @@ import { EmptyState } from '@/components/dashboard/empty-state';
 import { SurfaceCard } from '@/components/dashboard/surface-card';
 import { getPolitikerRolleInfo } from '@/lib/politiker-roller';
 import { getPartyLogoSrc } from '@/lib/party-logos';
+import { InfoTooltip } from '@/components/ui/info-tooltip';
+
+const REGJERING_BADGE_TOOLTIP =
+  'Regjeringsmedlemmer fremmer ikke personlige representantforslag mens de sitter i regjering. Spørsmål til statsråden vises under Spørsmål & svar.';
+
+function tabCountFor(
+  tabId: PolitikerTabId,
+  profile: PolitikerProfileData,
+  rep: PolitikerOversikt,
+): number | undefined {
+  switch (tabId) {
+    case 'stemmer':
+      return rep.votes_count && rep.votes_count > 0 ? rep.votes_count : undefined;
+    case 'sporsmal':
+      return profile.sporsmalSesjonCount > 0 ? profile.sporsmalSesjonCount : undefined;
+    case 'saker':
+      return profile.allSaker.length > 0 ? profile.allSaker.length : undefined;
+    case 'oversikt':
+    case 'media':
+      return undefined;
+    default: {
+      const _exhaustive: never = tabId;
+      return _exhaustive;
+    }
+  }
+}
+
+function TabCountBadge({ count }: { count: number | undefined }) {
+  if (count === undefined || count <= 0) return null;
+  return (
+    <span className="ml-1.5 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-muted px-1.5 py-0.5 text-xs font-semibold tabular-nums text-foreground">
+      {count}
+    </span>
+  );
+}
 type PolitikerProfileShellProps = {
   rep: PolitikerOversikt;
   profile: PolitikerProfileData;
@@ -183,85 +217,67 @@ function SporsmalFullCard({ item }: { item: PolitikerSporsmalItem }) {
 function OverviewPanel({
   rep,
   profile,
-  profileHref,
   partyPromisesSection,
 }: {
   rep: PolitikerOversikt;
   profile: PolitikerProfileData;
-  profileHref: string;
   partyPromisesSection?: ReactNode;
 }) {
   const totalSaker = profile.broughtUpSaker.length + profile.saksordfoererSaker.length;
   const topTopics = profile.topicStats.slice(0, 5);
-  const rolleInfo = getPolitikerRolleInfo(rep.tittel, rep.erRegjeringsmedlem);
+  const sporsmalCount = profile.sporsmalSesjonCount;
 
-  const sporsmalCount = profile.sporsmalFra.length + profile.sporsmalTil.length;
+  const repForslagCount = profile.broughtUpSaker.length;
+  const ordfoererCount = profile.saksordfoererSaker.length;
+  const deEmphasizeRepForslag = rep.erRegjeringsmedlem && repForslagCount === 0;
+  const deEmphasizeOrdfoerer = rep.erRegjeringsmedlem && ordfoererCount === 0;
+
+  const kpiCards = [
+    {
+      key: 'rep-forslag',
+      value: repForslagCount,
+      label: 'Egne forslag',
+      deEmphasize: deEmphasizeRepForslag,
+    },
+    {
+      key: 'ordfoerer',
+      value: ordfoererCount,
+      label: 'Saksordfører',
+      deEmphasize: deEmphasizeOrdfoerer,
+    },
+    {
+      key: 'sporsmal',
+      value: sporsmalCount,
+      label: 'Spørsmål i sesjon',
+      deEmphasize: false,
+    },
+    {
+      key: 'saker',
+      value: totalSaker,
+      label: 'Saker totalt',
+      deEmphasize: false,
+    },
+  ];
 
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
-        <SurfaceCard className="p-4" padded={false}>
-          <div className="text-2xl font-bold text-foreground">{profile.broughtUpSaker.length}</div>
-          <div className="mt-1 text-xs leading-snug text-muted-foreground sm:text-sm">Representantforslag</div>
-        </SurfaceCard>
-        <SurfaceCard className="p-4" padded={false}>
-          <div className="text-2xl font-bold text-foreground">{profile.saksordfoererSaker.length}</div>
-          <div className="mt-1 text-sm text-muted-foreground">Som saksordfører</div>
-        </SurfaceCard>
-        <SurfaceCard className="p-4" padded={false}>
-          <div className="text-2xl font-bold text-foreground">{sporsmalCount}</div>
-          <div className="mt-1 text-sm text-muted-foreground">Spørsmål i sesjonen</div>
-        </SurfaceCard>
-        <SurfaceCard className="p-4" padded={false}>
-          <div className="text-2xl font-bold text-foreground">{totalSaker}</div>
-          <div className="mt-1 text-sm text-muted-foreground">Saker totalt</div>
-        </SurfaceCard>
+        {kpiCards.map((kpi) => (
+          <SurfaceCard
+            key={kpi.key}
+            className={cn(
+              'min-w-0 p-4',
+              kpi.deEmphasize && 'border-border/60 bg-muted/20 opacity-75',
+            )}
+            padded={false}
+          >
+            <div className="text-2xl font-bold text-foreground">{kpi.value}</div>
+            <div className="mt-1 break-words text-xs leading-snug text-muted-foreground sm:text-sm">{kpi.label}</div>
+          </SurfaceCard>
+        ))}
       </div>
 
-      <SurfaceCard className="border-brand/20 bg-brand/5 p-4 sm:p-5" padded={false}>
-        <h2 className="flex items-center gap-2 font-semibold text-brand">
-          <Info className="h-4 w-4" />
-          Om rollen: {rolleInfo.title}
-        </h2>
-        <p className="mt-2 text-sm leading-relaxed text-foreground">{rolleInfo.description}</p>
-      </SurfaceCard>
-
       {partyPromisesSection}
-
-      <SurfaceCard className="flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap" padded={false}>
-        <Link
-          href={`${profileHref}?tab=stemmer`}
-          className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-border px-4 text-sm font-medium text-foreground hover:border-brand/40 hover:text-brand"
-        >
-          Se stemmer
-        </Link>
-        <Link
-          href={routes.sporsmal}
-          className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-border px-4 text-sm font-medium text-foreground hover:border-brand/40 hover:text-brand"
-        >
-          Alle spørsmål
-        </Link>
-        <Link
-          href={`${profileHref}?tab=saker`}
-          className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-border px-4 text-sm font-medium text-foreground hover:border-brand/40 hover:text-brand"
-        >
-          Saker og forslag
-        </Link>
-      </SurfaceCard>
-
-      {rep.erRegjeringsmedlem ? (
-        <SurfaceCard className="border-warning/30 bg-warning/10 p-5 dark:bg-warning/5" padded={false}>
-          <h2 className="flex items-center gap-2 font-semibold text-foreground">
-            <Landmark className="h-4 w-4 text-brand" />
-            I regjeringen nå
-          </h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            {rep.fornavn} {rep.etternavn} sitter i regjeringen som {rep.tittel?.toLowerCase() ?? 'statsråd'}
-            {rep.departement ? ` (${rep.departement})` : ''}. Lovforslag fra regjeringen vises ikke som personlige
-            representantforslag, men spørsmål til {rep.tittel?.toLowerCase() ?? 'vedkommende'} listes under spørsmål.
-          </p>
-        </SurfaceCard>
-      ) : null}
 
       {totalSaker === 0 && !rep.erRegjeringsmedlem ? (
         <div className="rounded-2xl border border-border bg-muted/40 p-5 text-sm text-muted-foreground">
@@ -330,7 +346,7 @@ export default function PolitikerProfileShell({
   const profileHref = routes.politiker(String(rep.id));
 
   return (
-    <DashboardPage className="mx-auto max-w-5xl">
+    <DashboardPage className="mx-auto w-full max-w-7xl">
       <BackButton fallbackHref={routes.politikere} />
 
       <SurfaceCard className="p-4 shadow-sm sm:p-8" padded={false}>
@@ -349,6 +365,13 @@ export default function PolitikerProfileShell({
               <h1 className="text-2xl font-bold break-words text-foreground sm:text-3xl">
                 {rep.fornavn} {rep.etternavn}
               </h1>
+              {rep.erRegjeringsmedlem ? (
+                <span className="inline-flex items-center gap-1 rounded-full border border-warning/30 bg-warning/10 px-2.5 py-1 text-xs font-semibold text-foreground dark:bg-warning/5">
+                  <Landmark className="h-3.5 w-3.5 text-brand" aria-hidden />
+                  I regjering
+                  <InfoTooltip label="I regjering" description={REGJERING_BADGE_TOOLTIP} align="center" />
+                </span>
+              ) : null}
               {profile.isPlatformVerified ? (
                 <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/40 px-2.5 py-1 text-xs font-semibold text-foreground">
                   <ShieldCheck className="h-3.5 w-3.5" />
@@ -356,10 +379,7 @@ export default function PolitikerProfileShell({
                 </span>
               ) : null}
             </div>
-            <p className="mt-1 flex items-center gap-1.5 text-muted-foreground">
-              {rep.erRegjeringsmedlem ? <Landmark className="h-4 w-4 text-brand" /> : null}
-              {roleLabel}
-            </p>
+            <p className="mt-1 text-muted-foreground">{roleLabel}</p>
             <div className="mt-2 flex flex-wrap gap-4 text-sm text-muted-foreground">
               {getPartyLogoSrc(rep.parti.navn) ? (
                 <Link
@@ -382,45 +402,43 @@ export default function PolitikerProfileShell({
         </div>
       </SurfaceCard>
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[240px_minmax(0,1fr)]">
-        <nav
-          id={tablistId}
-          className="-mx-4 flex w-full max-w-[100vw] gap-1 overflow-x-auto overscroll-x-contain px-4 pb-1 lg:mx-0 lg:max-w-none lg:flex-col lg:gap-0 lg:space-y-1 lg:overflow-visible lg:px-0 lg:pb-0"
-          aria-label="Politikerseksjoner"
-          role="tablist"
-        >
-          {POLITIKER_TABS.map((tab) => {
-            const active = activeTab === tab.id;
-            const Icon = tab.icon;
-            const panelId = `${tablistId}-panel-${tab.id}`;
-            return (
-              <Link
-                key={tab.id}
-                href={`${profileHref}?tab=${tab.id}`}
-                scroll={false}
-                id={`${tablistId}-${tab.id}`}
-                role="tab"
-                aria-selected={active}
-                aria-controls={panelId}
-                aria-current={active ? 'page' : undefined}
-                className={cn(
-                  'flex w-max max-w-[88vw] shrink-0 items-start gap-3 rounded-xl border px-3 py-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 lg:w-full lg:max-w-none',
-                  active
-                    ? 'border-brand/20 bg-brand/10 text-brand'
-                    : 'border-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground',
-                )}
-              >
-                <Icon className={cn('mt-0.5 h-5 w-5 shrink-0', active ? 'text-brand' : 'text-muted-foreground')} />
-                <span className="min-w-0">
-                  <span className="block font-medium">{tab.label}</span>
-                  <span className="hidden text-xs text-muted-foreground lg:line-clamp-2 lg:block">{tab.description}</span>
-                </span>
-              </Link>
-            );
-          })}
-        </nav>
+      <nav
+        id={tablistId}
+        className="-mx-1 flex w-full flex-wrap gap-2 overflow-x-auto overscroll-x-contain px-1 pb-1 sm:flex-nowrap"
+        aria-label="Politikerseksjoner"
+        role="tablist"
+      >
+        {POLITIKER_TABS.map((tab) => {
+          const active = activeTab === tab.id;
+          const Icon = tab.icon;
+          const panelId = `${tablistId}-panel-${tab.id}`;
+          const count = tabCountFor(tab.id, profile, rep);
+          return (
+            <Link
+              key={tab.id}
+              href={`${profileHref}?tab=${tab.id}`}
+              scroll={false}
+              id={`${tablistId}-${tab.id}`}
+              role="tab"
+              aria-selected={active}
+              aria-controls={panelId}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2',
+                active
+                  ? 'border-brand/20 bg-brand/10 text-brand'
+                  : 'border-border bg-card text-muted-foreground hover:border-brand/30 hover:text-foreground',
+              )}
+            >
+              <Icon className={cn('h-4 w-4 shrink-0', active ? 'text-brand' : 'text-muted-foreground')} />
+              <span>{tab.label}</span>
+              <TabCountBadge count={count} />
+            </Link>
+          );
+        })}
+      </nav>
 
-        <div className="min-w-0">
+      <div className="min-w-0">
           {activeTab === 'oversikt' ? (
             <div
               role="tabpanel"
@@ -428,12 +446,7 @@ export default function PolitikerProfileShell({
               aria-labelledby={`${tablistId}-oversikt`}
               className="min-w-0"
             >
-              <OverviewPanel
-                rep={rep}
-                profile={profile}
-                profileHref={profileHref}
-                partyPromisesSection={partyPromisesSection}
-              />
+              <OverviewPanel rep={rep} profile={profile} partyPromisesSection={partyPromisesSection} />
             </div>
           ) : null}
 
@@ -578,7 +591,6 @@ export default function PolitikerProfileShell({
               </SurfaceCard>
             </section>
           ) : null}
-        </div>
       </div>
     </DashboardPage>
   );
