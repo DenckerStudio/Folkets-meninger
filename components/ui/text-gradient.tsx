@@ -6,7 +6,10 @@ import { cn } from '@/lib/utils';
 type TextGradientProps = {
   children: ReactNode;
   as?: ElementType;
+  /** Fixed hex stops (light-first marketing blocks). Omit when `palette` is `brand`. */
   colors?: string[];
+  /** Semantic brand gradient from CSS variables — readable in light and dark. */
+  palette?: 'brand' | 'custom';
   duration?: number;
   className?: string;
 };
@@ -19,17 +22,23 @@ export function TextGradient({
   children,
   as: Tag = 'span',
   colors = ['#ba0c2f', '#00205b', '#ba0c2f', '#001433'],
+  palette = 'custom',
   duration = 6,
   className,
 }: TextGradientProps) {
-  const gradient = `linear-gradient(90deg, ${colors.join(', ')})`;
+  const useBrandPalette = palette === 'brand';
+  const gradient = useBrandPalette ? undefined : `linear-gradient(90deg, ${colors.join(', ')})`;
 
   return (
     <Tag
-      className={cn('fs-text-gradient inline-block bg-clip-text text-transparent', className)}
+      className={cn(
+        'fs-text-gradient inline-block bg-clip-text text-transparent',
+        useBrandPalette && 'fs-text-gradient--brand',
+        className,
+      )}
       style={
         {
-          backgroundImage: gradient,
+          ...(gradient ? { backgroundImage: gradient } : null),
           backgroundSize: '200% auto',
           animationDuration: `${duration}s`,
         } as CSSProperties

@@ -266,6 +266,16 @@ html[data-site-chrome-variant='app'] {
   animation-iteration-count: infinite;
 }
 
+.fs-text-gradient--brand {
+  background-image: linear-gradient(
+    90deg,
+    var(--foreground) 0%,
+    var(--brand) 32%,
+    var(--brand-accent) 68%,
+    var(--foreground) 100%
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fs-text-gradient {
     animation: none;
