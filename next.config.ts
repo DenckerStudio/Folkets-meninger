@@ -22,12 +22,14 @@ const DEFAULT_CSP =
   "script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; " +
   "style-src 'self' 'unsafe-inline' https:; " +
   "img-src 'self' data: blob: https:; font-src 'self' data: https:; " +
-  "connect-src 'self' https: wss:; frame-src 'self' https:;";
+  "connect-src 'self' https: wss:; frame-src 'self' https:; " +
+  "worker-src 'self' blob:;";
 
 const CSP_REPORT_ONLY = DEFAULT_CSP;
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  serverExternalPackages: ['capjs-core', 'esbuild'],
   async headers() {
     return [
       {

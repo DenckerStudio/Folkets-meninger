@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
+import { checkRateLimit } from '@/lib/rate-limit';
 import { getServerSupabase } from '@/lib/supabase-server';
+import { trustedClientIp } from '@/lib/trusted-client-ip';
 import { getServiceSupabase } from '@/lib/supabase';
 import { isIssueStance } from '@/lib/stances/types';
 import { ensurePoliticalConsent } from '@/lib/consent/require-api';
@@ -15,6 +17,36 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
   try {
+    const supabaseForRate = await getServerSupabase();
+    const {
+      data: { user: rateUser },
+    } = await supabaseForRate.auth.getUser();
+
+    const ip = trustedClientIp(request);
+    const ipRate = await checkRateLimit(`stance:write:ip:${ip}`, 30, 60_000);
+    if (!ipRate.ok) {
+      return NextResponse.json(
+        { error: 'For mange forespørsler. Prøv igjen om litt.' },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(ipRate.retryAfterSeconds) },
+        },
+      );
+    }
+
+    if (rateUser) {
+      const userRate = await checkRateLimit(`stance:write:user:${rateUser.id}`, 15, 60_000);
+      if (!userRate.ok) {
+        return NextResponse.json(
+          { error: 'Du endrer holdning for ofte. Vent litt før du prøver igjen.' },
+          {
+            status: 429,
+            headers: { 'Retry-After': String(userRate.retryAfterSeconds) },
+          },
+        );
+      }
+    }
+
     const { issueId, stance, title, summary } = await request.json();
 
     if (!issueId || !stance) {

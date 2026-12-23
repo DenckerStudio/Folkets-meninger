@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { ensurePoliticalConsent } from '@/lib/consent/require-api';
+import { checkRateLimit } from '@/lib/rate-limit';
+import { trustedClientIp } from '@/lib/trusted-client-ip';
 import { getServerSupabase } from '@/lib/supabase-server';
 import { isPublicAvstemningTrack } from '@/lib/polls/public-tracks';
 import {
@@ -67,6 +69,36 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const supabaseForAuth = await getServerSupabase();
+    const {
+      data: { user: rateUser },
+    } = await supabaseForAuth.auth.getUser();
+
+    const ip = trustedClientIp(request);
+    const ipRate = await checkRateLimit(`polls:vote:ip:${ip}`, 10, 60_000);
+    if (!ipRate.ok) {
+      return NextResponse.json(
+        { error: 'For mange forespørsler. Prøv igjen om litt.' },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(ipRate.retryAfterSeconds) },
+        },
+      );
+    }
+
+    if (rateUser) {
+      const userRate = await checkRateLimit(`polls:vote:user:${rateUser.id}`, 30, 60_000);
+      if (!userRate.ok) {
+        return NextResponse.json(
+          { error: 'Du stemmer for ofte. Vent litt før du stemmer igjen.' },
+          {
+            status: 429,
+            headers: { 'Retry-After': String(userRate.retryAfterSeconds) },
+          },
+        );
+      }
+    }
+
     const body = await request.json();
     const pollId = typeof body.pollId === 'string' ? body.pollId : null;
     const choice = body.choice;

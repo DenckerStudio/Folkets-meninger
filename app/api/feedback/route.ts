@@ -4,6 +4,7 @@ import { getServiceSupabase } from '@/lib/supabase';
 import { getServerSupabase } from '@/lib/supabase-server';
 import { isSiteFeedbackCategory } from '@/lib/feedback/site-feedback-categories';
 import { sendSiteFeedbackEmail } from '@/lib/email/nodemailer';
+import { requireCapTokenInBody } from '@/lib/cap';
 import { trustedClientIp } from '@/lib/trusted-client-ip';
 
 export const dynamic = 'force-dynamic';
@@ -31,6 +32,11 @@ export async function POST(request: Request) {
   // Honeypot — bots fill this; humans never see it.
   if (typeof body.company === 'string' && body.company.trim()) {
     return NextResponse.json({ ok: true });
+  }
+
+  const capBlock = await requireCapTokenInBody(body, 'feedback');
+  if (capBlock) {
+    return capBlock;
   }
 
   const name =
