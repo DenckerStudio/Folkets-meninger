@@ -2,18 +2,20 @@ import { test, expect } from '@playwright/test';
 import { buildSilentWav } from './fixtures/silent-wav';
 
 test.describe('Lytt-spiller', () => {
-  test('fremdriftslinjen beveger seg under avspilling', async ({ page, request, baseURL }) => {
+  test('henter lyd ved klikk uten CSP-/konsollfeil', async ({ page }) => {
     test.setTimeout(90_000);
-    const head = await request.head(`${baseURL}/api/tts?kind=sak&id=200329`);
-    test.skip(head.status() === 503, 'PIPER_TTS_URL må være satt på server for Lytt-spilleren');
-
     const wav = buildSilentWav(4);
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text());
+      }
+    });
+    page.on('pageerror', (err) => {
+      consoleErrors.push(err.message);
+    });
 
     await page.route(/\/api\/tts\?/, async (route) => {
-      if (route.request().method() === 'HEAD') {
-        await route.continue();
-        return;
-      }
       await route.fulfill({
         status: 200,
         contentType: 'audio/wav',
@@ -27,12 +29,17 @@ test.describe('Lytt-spiller', () => {
     await expect(section).toBeVisible({ timeout: 15_000 });
 
     const slider = section.getByRole('slider', { name: 'Fremdrift' });
-    await section.getByRole('button', { name: 'Spill av' }).click();
-    await expect(section.getByRole('button', { name: 'Pause' })).toBeVisible();
+    await section.getByRole('button', { name: /Lytt til saken/i }).click();
+    await expect(section.getByRole('button', { name: 'Pause' })).toBeVisible({ timeout: 15_000 });
 
     await expect.poll(
       async () => Number(await slider.inputValue()),
       { timeout: 8_000, message: 'Fremdrift skulle øke under avspilling' },
     ).toBeGreaterThan(0.04);
+
+    const cspViolations = consoleErrors.filter((line) =>
+      /content security policy|refused to load media/i.test(line),
+    );
+    expect(cspViolations).toEqual([]);
   });
 });

@@ -16,6 +16,7 @@ assert.match(mainCsp, /'wasm-unsafe-eval'/);
 assert.match(mainCsp, /script-src[^;]*https:\/\/svar\.heyklever\.app/);
 assert.match(mainCsp, /connect-src[^;]*https:\/\/svar\.heyklever\.app/);
 assert.match(mainCsp, /connect-src[^;]*https:\/\/cdn\.jsdelivr\.net/);
+assert.match(mainCsp, /media-src[^;]*'self'[^;]*blob:/);
 assert.match(mainCsp, /worker-src[^;]*'self'[^;]*blob:/);
 assert.match(mainCsp, /https:\/\/data\.stortinget\.no/);
 assert.match(mainCsp, /https:\/\/supabase\.heyklever\.app/);
