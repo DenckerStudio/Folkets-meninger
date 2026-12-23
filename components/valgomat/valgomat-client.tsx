@@ -1,11 +1,26 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ThumbsDown, ThumbsUp } from 'lucide-react';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { ValgomatConsentPrompt } from '@/components/valgomat/valgomat-consent-prompt';
+import { ValgomatGuestLoginCta } from '@/components/valgomat/valgomat-guest-login-cta';
+import { ValgomatGuestWizard } from '@/components/valgomat/valgomat-guest-wizard';
+import { useAuth } from '@/hooks/use-auth';
+import {
+  guestSessionToEngagedStances,
+  readValgomatGuestSessionFromStorage,
+} from '@/lib/valgomat/guest-session';
 import { MotionList, MotionListRow } from '@/components/motion/list-row';
 import { formatDate } from '@/lib/format/date';
 import { cn } from '@/lib/utils';
@@ -99,54 +114,22 @@ function PartyDetailPanel({
   );
 }
 
-export function ValgomatClient({ initialTab = 'hjertesaker' }: ValgomatClientProps) {
+function ValgomatResultsView({
+  data,
+  initialTab = 'hjertesaker',
+  afterIntro,
+}: {
+  data: ValgomatPayload;
+  initialTab?: ValgomatTab;
+  afterIntro?: ReactNode;
+}) {
   const [activeTab, setActiveTab] = useState<ValgomatTab>(initialTab);
-  const [fetchState, setFetchState] = useState<FetchState>({ status: 'loading' });
   const [selectedParty, setSelectedParty] = useState<string | null>(null);
-  const [reloadNonce, setReloadNonce] = useState(0);
   const [partyPanelAnnouncement, setPartyPanelAnnouncement] = useState('');
   const tabListId = useId();
   const partyPanelRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    fetch('/api/user/valgomat', { credentials: 'same-origin', cache: 'no-store' })
-      .then(async (res) => {
-        const json = (await res.json()) as ValgomatPayload & { error?: string; code?: string };
-        const parsed = parseValgomatApiResponse(res.status, json);
-        if (cancelled) return;
-        if (parsed.kind === 'consent_required') {
-          setFetchState({ status: 'consent_required' });
-          return;
-        }
-        if (parsed.kind === 'error') {
-          setFetchState({ status: 'error', message: parsed.message });
-          return;
-        }
-        setFetchState({ status: 'ready', data: parsed.data });
-        setSelectedParty((prev) => {
-          if (prev && parsed.data.partisamsvar.some((p) => p.party_code === prev)) return prev;
-          return parsed.data.partisamsvar[0]?.party_code ?? null;
-        });
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setFetchState({ status: 'error', message: 'Kunne ikke laste Valgomat' });
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [reloadNonce]);
-
-  const retry = () => {
-    setFetchState({ status: 'loading' });
-    setReloadNonce((n) => n + 1);
-  };
-
-  const showTabs =
-    fetchState.status === 'ready' && fetchState.data.stance_count > 0;
+  const showTabs = data.stance_count > 0;
 
   const focusTab = useCallback((tabId: ValgomatTab) => {
     setActiveTab(tabId);
@@ -217,55 +200,15 @@ export function ValgomatClient({ initialTab = 'hjertesaker' }: ValgomatClientPro
     </div>
   ) : null;
 
+  const activePartyCode =
+    selectedParty && data.partisamsvar.some((p) => p.party_code === selectedParty)
+      ? selectedParty
+      : (data.partisamsvar[0]?.party_code ?? null);
+
   useEffect(() => {
-    if (!selectedParty || activeTab !== 'partisamsvar') return;
+    if (!activePartyCode || activeTab !== 'partisamsvar') return;
     partyPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [selectedParty, activeTab]);
-
-  if (fetchState.status === 'loading') {
-    return (
-      <div className="space-y-6">
-        {tabNav}
-        <p role="status" className="py-10 text-center text-sm text-muted-foreground">
-          Laster valgomat…
-        </p>
-      </div>
-    );
-  }
-
-  if (fetchState.status === 'consent_required') {
-    return (
-      <div className="space-y-6">
-        <ValgomatConsentPrompt onConsented={retry} />
-      </div>
-    );
-  }
-
-  if (fetchState.status === 'error') {
-    return (
-      <div className="space-y-6">
-        {tabNav}
-        <div
-          role="alert"
-          className="space-y-3 rounded-xl border border-destructive/30 bg-destructive/5 p-6 text-center"
-        >
-          <p className="text-sm text-destructive">{fetchState.message}</p>
-          <button
-            type="button"
-            onClick={retry}
-            className={cn(
-              'min-h-11 rounded-lg px-4 text-sm font-medium text-brand',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2',
-            )}
-          >
-            Prøv igjen
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  const { data } = fetchState;
+  }, [activePartyCode, activeTab]);
 
   if (data.stance_count === 0) {
     return (
@@ -289,6 +232,7 @@ export function ValgomatClient({ initialTab = 'hjertesaker' }: ValgomatClientPro
   return (
     <div className="space-y-6">
       {tabNav}
+      {afterIntro}
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {partyPanelAnnouncement}
       </p>
@@ -367,7 +311,7 @@ export function ValgomatClient({ initialTab = 'hjertesaker' }: ValgomatClientPro
             <ul className="space-y-2">
               {data.partisamsvar.map((row) => {
                 const logo = getPartyLogoSrc(row.party_name);
-                const expanded = selectedParty === row.party_code;
+                const expanded = activePartyCode === row.party_code;
                 const detailHeadingId = `party-detail-${row.party_code}`;
                 return (
                   <li key={row.party_code}>
@@ -429,7 +373,7 @@ export function ValgomatClient({ initialTab = 'hjertesaker' }: ValgomatClientPro
                           summary={row}
                           detailHeadingId={detailHeadingId}
                           panelRef={(el) => {
-                            if (row.party_code === selectedParty) {
+                            if (row.party_code === activePartyCode) {
                               partyPanelRef.current = el;
                             }
                           }}
@@ -445,4 +389,177 @@ export function ValgomatClient({ initialTab = 'hjertesaker' }: ValgomatClientPro
       )}
     </div>
   );
+}
+
+export function ValgomatClient({ initialTab = 'hjertesaker' }: ValgomatClientProps) {
+  const { user, loading: authLoading } = useAuth();
+  const [guestPayload, setGuestPayload] = useState<ValgomatPayload | null>(null);
+  const [guestRestoreDone, setGuestRestoreDone] = useState(false);
+  const [fetchState, setFetchState] = useState<FetchState>({ status: 'loading' });
+  const [reloadNonce, setReloadNonce] = useState(0);
+
+  useEffect(() => {
+    if (authLoading || user || guestPayload) return;
+
+    const session = readValgomatGuestSessionFromStorage(window.sessionStorage);
+    const stances = guestSessionToEngagedStances(session);
+    if (!session.completed_at || stances.length === 0) {
+      return;
+    }
+
+    let cancelled = false;
+    fetch('/api/dashboard/valgomat', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        stances: stances.map((row) => ({
+          stortinget_issue_id: row.stortinget_issue_id,
+          stance: row.stance,
+          title: row.title,
+        })),
+      }),
+    })
+      .then(async (res) => {
+        const data = (await res.json()) as ValgomatPayload;
+        if (!cancelled && res.ok) setGuestPayload(data);
+      })
+      .finally(() => {
+        if (!cancelled) setGuestRestoreDone(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, guestPayload, user]);
+
+  useEffect(() => {
+    if (authLoading || !user) return;
+
+    let cancelled = false;
+
+    fetch('/api/user/valgomat', { credentials: 'same-origin', cache: 'no-store' })
+      .then(async (res) => {
+        const json = (await res.json()) as ValgomatPayload & { error?: string; code?: string };
+        const parsed = parseValgomatApiResponse(res.status, json);
+        if (cancelled) return;
+        if (parsed.kind === 'consent_required') {
+          setFetchState({ status: 'consent_required' });
+          return;
+        }
+        if (parsed.kind === 'error') {
+          setFetchState({ status: 'error', message: parsed.message });
+          return;
+        }
+        setFetchState({ status: 'ready', data: parsed.data });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setFetchState({ status: 'error', message: 'Kunne ikke laste Valgomat' });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadNonce, user, authLoading]);
+
+  const retry = () => {
+    setReloadNonce((n) => n + 1);
+    setFetchState({ status: 'loading' });
+  };
+
+  if (authLoading) {
+    return (
+      <p role="status" className="py-10 text-center text-sm text-muted-foreground">
+        Laster valgomat…
+      </p>
+    );
+  }
+
+  if (!user) {
+    const storedSession = readValgomatGuestSessionFromStorage(
+      typeof window === 'undefined' ? null : window.sessionStorage,
+    );
+    const restoringGuest =
+      !guestPayload &&
+      !guestRestoreDone &&
+      Boolean(storedSession.completed_at) &&
+      guestSessionToEngagedStances(storedSession).length > 0;
+
+    if (restoringGuest) {
+      return (
+        <p role="status" className="py-10 text-center text-sm text-muted-foreground">
+          Henter partisamsvar…
+        </p>
+      );
+    }
+
+    if (guestPayload) {
+      return (
+        <ValgomatResultsView
+          data={guestPayload}
+          initialTab="partisamsvar"
+          afterIntro={<ValgomatGuestLoginCta />}
+        />
+      );
+    }
+
+    return <ValgomatGuestWizard onResults={setGuestPayload} />;
+  }
+
+  if (fetchState.status === 'loading') {
+    return (
+      <p role="status" className="py-10 text-center text-sm text-muted-foreground">
+        Laster valgomat…
+      </p>
+    );
+  }
+
+  if (fetchState.status === 'consent_required') {
+    return <ValgomatConsentPrompt onConsented={retry} />;
+  }
+
+  if (fetchState.status === 'error') {
+    return (
+      <div
+        role="alert"
+        className="space-y-3 rounded-xl border border-destructive/30 bg-destructive/5 p-6 text-center"
+      >
+        <p className="text-sm text-destructive">{fetchState.message}</p>
+        <button
+          type="button"
+          onClick={retry}
+          className={cn(
+            'min-h-11 rounded-lg px-4 text-sm font-medium text-brand',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2',
+          )}
+        >
+          Prøv igjen
+        </button>
+      </div>
+    );
+  }
+
+  if (fetchState.status === 'ready' && fetchState.data.stance_count === 0) {
+    return (
+      <EmptyState
+        title="Ingen holdninger ennå"
+        description="Marker enig eller uenig på saker du bryr deg om. Da kan du se hjertesaker og sammenligne med hvordan partiene faktisk stemte."
+        action={
+          <Link
+            href={routes.saker}
+            className="inline-flex min-h-11 items-center rounded-lg font-medium text-brand underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+          >
+            Saker →
+          </Link>
+        }
+      />
+    );
+  }
+
+  if (fetchState.status === 'ready') {
+    return <ValgomatResultsView data={fetchState.data} initialTab={initialTab} />;
+  }
+
+  return null;
 }

@@ -6,7 +6,12 @@ import { LandingHeader } from '@/components/landing-header';
 import { DashboardNavProvider } from '@/components/dashboard/dashboard-nav-context';
 import { SiteChromeMetrics } from '@/components/layout/site-chrome-metrics';
 import { TverrsokKeyboardShortcut } from '@/components/search/tverrsok-keyboard-shortcut';
-import { isDashboardPath, isEmbedPath, isMarketingPath, isPublicProfilePath } from '@/lib/routes';
+import {
+  isDashboardPath,
+  isEmbedPath,
+  isPublicLandingHeaderPath,
+  isPublicProfilePath,
+} from '@/lib/routes';
 
 type NavigationProps = {
   children: React.ReactNode;
@@ -18,21 +23,21 @@ export function Navigation({ children, marketingFooter }: NavigationProps) {
   if (isEmbedPath(pathname)) {
     return <>{children}</>;
   }
-  const isMarketing = isMarketingPath(pathname);
+  const showLandingHeader = isPublicLandingHeaderPath(pathname);
   const inDashboard = isDashboardPath(pathname);
   const showAppHeader = inDashboard || isPublicProfilePath(pathname);
 
   const content = (
     <>
-      <TverrsokKeyboardShortcut />
+      {inDashboard ? <TverrsokKeyboardShortcut /> : null}
       <SiteChromeMetrics />
-      {isMarketing ? (
+      {showLandingHeader ? (
         <LandingHeader />
       ) : showAppHeader ? (
         <Header />
       ) : null}
       <div>{children}</div>
-      {isMarketing ? marketingFooter : null}
+      {showLandingHeader ? marketingFooter : null}
     </>
   );
 

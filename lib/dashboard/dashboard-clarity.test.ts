@@ -5,6 +5,7 @@ import {
   dashboardIndexRedirect,
   isPublicDashboardInnsiktPath,
   isPublicDashboardSporsmalPath,
+  isPublicDashboardValgomatPath,
   routes,
 } from '../routes';
 
@@ -30,6 +31,8 @@ const authAt = middleware.indexOf('resolveMiddlewareUser(request)');
 assert.ok(redirectAt >= 0, 'middleware must redirect the dashboard index');
 assert.ok(authAt > redirectAt, 'index redirect must run before the auth gate');
 assert.match(middleware, /isPublicDashboardInnsiktPath\(pathname\)/);
+assert.match(middleware, /isPublicDashboardValgomatPath\(pathname\)/);
+assert.equal(isPublicDashboardValgomatPath(routes.valgomat), true);
 
 const kalender = read('app/dashboard/kalender/page.tsx');
 assert.doesNotMatch(kalender, /x-forwarded-host|x-forwarded-proto/);

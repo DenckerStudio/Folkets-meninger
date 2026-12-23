@@ -150,7 +150,6 @@ export const extendedNavItems: SiteNavLinkItem[] = [
     href: routes.valgomat,
     icon: Scale,
     isActive: isValgomatActive,
-    loginRequired: true,
   },
   {
     title: 'Appens fremtid',

@@ -15,6 +15,9 @@ import {
   LandingMobileMenuPanel,
   LandingMobileMenuProvider,
 } from '@/components/landing-mobile-menu';
+import { TverrsokCommandPalette } from '@/components/search/tverrsok-command-palette';
+import { Button } from '@/components/ui/button';
+import { Search } from 'lucide-react';
 
 function useScroll(threshold: number) {
   const [scrolled, setScrolled] = React.useState(false);
@@ -33,6 +36,7 @@ export function LandingHeader() {
   const scrolled = useScroll(10);
   const { user } = useAuth();
   const pathname = usePathname();
+  const [searchOpen, setSearchOpen] = React.useState(false);
 
   return (
     <header
@@ -56,6 +60,24 @@ export function LandingHeader() {
             <LandingLogo clipId="fs-header-bubble" animate={pathname === '/'} className="max-h-9 w-auto max-w-[min(52vw,11rem)] sm:max-h-none sm:max-w-none" />
           </Link>
           <div className="relative z-[72] flex shrink-0 items-center gap-1 sm:gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            className={cn(
+              touchTargetLinkClass,
+              'gap-2 border-[#00205b]/15 bg-white text-sm text-[#001433]/80',
+              'hover:border-[#00205b]/30 hover:bg-[#00205b]/[0.04]',
+            )}
+            aria-label="Åpne søk"
+            onClick={() => setSearchOpen(true)}
+          >
+            <Search className="h-4 w-4 shrink-0" aria-hidden />
+            <span className="hidden sm:inline">Søk</span>
+            <kbd className="hidden rounded border border-[#00205b]/15 px-1.5 py-0.5 font-mono text-xs lg:inline">
+              ⌘K
+            </kbd>
+          </Button>
+          <TverrsokCommandPalette open={searchOpen} onOpenChange={setSearchOpen} />
           <Link
             href={routes.blogg}
             className={cn(
