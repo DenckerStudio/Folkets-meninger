@@ -6,6 +6,7 @@ import { routes } from '@/lib/routes';
 const flatIds = adminNavItems.map((item) => item.id);
 assert.ok(flatIds.includes('godkjenning'));
 assert.ok(flatIds.includes('innspill'));
+assert.ok(flatIds.includes('kontaktmeldinger'));
 assert.ok(flatIds.includes('sak-avstemning'));
 assert.ok(flatIds.includes('appens-fremtid'));
 assert.ok(!flatIds.includes('oppgaver'));
@@ -14,6 +15,11 @@ const innspill = adminNavItems.find((item) => item.id === 'innspill');
 assert.ok(innspill);
 assert.equal(innspill.href, routes.adminInnspill);
 assert.equal(innspill.badgeCountKey, 'site_feedback_ny');
+
+const kontakt = adminNavItems.find((item) => item.id === 'kontaktmeldinger');
+assert.ok(kontakt);
+assert.equal(kontakt.href, routes.adminKontaktmeldinger);
+assert.equal(kontakt.badgeCountKey, 'contact_messages_ny');
 
 const bloggArtikler = adminNavItems.find((item) => item.id === 'blogg-artikler');
 assert.ok(bloggArtikler);

@@ -2,11 +2,13 @@ import { Suspense } from 'react';
 import { ChatHost } from '@/components/chat/chat-host';
 import { ChatOverlayProvider } from '@/components/chat/chat-overlay-context';
 import { DashboardDesktopSidebar } from '@/components/dashboard/dashboard-desktop-sidebar';
+import { DashboardShellFrame } from '@/components/dashboard/dashboard-shell-frame';
 import { ProductTourHost } from '@/components/onboarding/product-tour-host';
 import { cn } from '@/lib/utils';
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   return (
+    <DashboardShellFrame>
     <ChatOverlayProvider>
       <DashboardDesktopSidebar />
       <div
@@ -26,5 +28,6 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         <ProductTourHost />
       </Suspense>
     </ChatOverlayProvider>
+    </DashboardShellFrame>
   );
 }

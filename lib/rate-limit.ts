@@ -101,6 +101,9 @@ export function getRateLimitPolicy(
   if (pathname.startsWith('/api/feedback')) {
     return { limit: 8, windowMs: 60_000 };
   }
+  if (pathname.startsWith('/api/contact')) {
+    return { limit: 8, windowMs: 60_000 };
+  }
   if (pathname.startsWith('/api/suggestions')) {
     return { limit: 8, windowMs: 60_000 };
   }

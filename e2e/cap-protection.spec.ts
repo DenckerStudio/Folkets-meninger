@@ -49,6 +49,19 @@ test.describe('Cap.js bot protection', () => {
     expect(body.error).toMatch(/menneske/i);
   });
 
+  test('contact without capToken returns 403', async ({ request }) => {
+    const res = await request.post('/api/contact', {
+      data: {
+        name: 'Cap Test',
+        email: 'cap-test@example.com',
+        message: 'Dette er en testmelding med nok tegn.',
+        category: 'generelt',
+        company: '',
+      },
+    });
+    expect(res.status()).toBe(403);
+  });
+
   test('feedback without capToken returns 403', async ({ request }) => {
     const res = await request.post('/api/feedback', {
       data: {

@@ -13,6 +13,7 @@ export const adminHubRoutes = {
     vekkerklokkeRapporter: `${routes.admin}/innhold/vekkerklokke-rapport`,
     blogg: `${routes.admin}/innhold/blogg`,
     innspill: `${routes.admin}/innhold/innspill`,
+    kontaktmeldinger: `${routes.admin}/innhold/kontaktmeldinger`,
   },
   brukere: {
     liste: `${routes.admin}/brukere`,
