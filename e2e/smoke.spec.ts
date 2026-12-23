@@ -6,6 +6,45 @@ test.describe('Folkets Meninger smoke', () => {
     await expect(page.getByRole('heading', { name: /Folkets Meninger|Slik fungerer det/i }).first()).toBeVisible();
   });
 
+  test('main routes send enforcing Content-Security-Policy without unsafe-eval', async ({ request }) => {
+    const res = await request.get('/');
+    expect(res.ok()).toBeTruthy();
+    const headers = res.headers();
+    const csp = headers['content-security-policy'];
+    expect(csp).toBeTruthy();
+    expect(csp).not.toMatch(/'unsafe-eval'/);
+    expect(csp).toMatch(/'wasm-unsafe-eval'/);
+    expect(csp).toMatch(/frame-ancestors 'self'/);
+    expect(headers['content-security-policy-report-only']).toBeUndefined();
+  });
+
+  test('embed path includes full CSP and open frame-ancestors', async ({ request }) => {
+    const res = await request.get('/embed/00000000-0000-4000-8000-000000000000');
+    const csp = res.headers()['content-security-policy'];
+    expect(csp).toBeTruthy();
+    expect(csp).toMatch(/default-src 'self'/);
+    expect(csp).toMatch(/frame-ancestors \*/);
+    expect(csp).not.toMatch(/'unsafe-eval'/);
+  });
+
+  test('landing renders without CSP console violations', async ({ page }) => {
+    const cspErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() !== 'error') {
+        return;
+      }
+      const text = msg.text();
+      if (/Content Security Policy|CSP|instr_csp/i.test(text)) {
+        cspErrors.push(text);
+      }
+    });
+
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: /Folkets Meninger|Slik fungerer det/i }).first()).toBeVisible();
+    await page.waitForTimeout(1_500);
+    expect(cspErrors).toEqual([]);
+  });
+
   test('landing about section does not mention BankID or MinID', async ({ page }) => {
     await page.goto('/#om-oss');
     await expect(page.getByText(/Om Folkets Meninger/i)).toBeVisible();

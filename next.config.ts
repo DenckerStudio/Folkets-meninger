@@ -1,6 +1,10 @@
 import type { NextConfig } from 'next';
 import { withSentryConfig } from '@sentry/nextjs';
 import { ADMIN_URL } from './lib/routes';
+import {
+  buildEmbedContentSecurityPolicy,
+  buildMainSiteContentSecurityPolicy,
+} from './lib/security/content-security-policy';
 
 const SECURITY_HEADERS = [
   {
@@ -15,18 +19,6 @@ const SECURITY_HEADERS = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
 ] as const;
 
-// Umami loads via same-origin /stats/* proxy — no extra script-src or connect-src hosts for analytics.
-const DEFAULT_CSP =
-  "default-src 'self'; base-uri 'self'; form-action 'self'; " +
-  "frame-ancestors 'self'; object-src 'none'; " +
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; " +
-  "style-src 'self' 'unsafe-inline' https:; " +
-  "img-src 'self' data: blob: https:; font-src 'self' data: https:; " +
-  "connect-src 'self' https: wss:; frame-src 'self' https:; " +
-  "worker-src 'self' blob:;";
-
-const CSP_REPORT_ONLY = DEFAULT_CSP;
-
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ['capjs-core', 'esbuild'],
@@ -37,7 +29,10 @@ const nextConfig: NextConfig = {
         // votes cannot be cast inside the iframe).
         source: '/embed/:path*',
         headers: [
-          { key: 'Content-Security-Policy', value: 'frame-ancestors *' },
+          {
+            key: 'Content-Security-Policy',
+            value: buildEmbedContentSecurityPolicy(),
+          },
           ...SECURITY_HEADERS,
         ],
       },
@@ -45,7 +40,10 @@ const nextConfig: NextConfig = {
         // Everything else: block framing (clickjacking protection).
         source: '/((?!embed).*)',
         headers: [
-          { key: 'Content-Security-Policy-Report-Only', value: CSP_REPORT_ONLY },
+          {
+            key: 'Content-Security-Policy',
+            value: buildMainSiteContentSecurityPolicy(),
+          },
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
           ...SECURITY_HEADERS,
         ],
