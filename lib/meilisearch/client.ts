@@ -102,6 +102,31 @@ export type MeilisearchSearchHit = {
   [key: string]: unknown;
 };
 
+const DEFAULT_HIGHLIGHT_ATTRIBUTES = [
+  'title',
+  'excerpt',
+  'topic',
+  'politicianName',
+  'short_title',
+  'summary',
+  'tittel',
+  'tema',
+  'episode_title',
+  'summary_stance',
+  'body_text',
+];
+
+function baseSearchBody(args: { q: string; limit: number; attributesToHighlight?: string[] }) {
+  return {
+    q: args.q,
+    limit: args.limit,
+    showRankingScore: true,
+    attributesToHighlight: args.attributesToHighlight ?? DEFAULT_HIGHLIGHT_ATTRIBUTES,
+    highlightPreTag: '',
+    highlightPostTag: '',
+  };
+}
+
 export async function meilisearchSearch(
   indexUid: string,
   args: { q: string; limit: number; attributesToHighlight?: string[] },
@@ -110,12 +135,37 @@ export async function meilisearchSearch(
 > {
   return meilisearchFetch(`/indexes/${encodeURIComponent(indexUid)}/search`, {
     method: 'POST',
+    body: JSON.stringify(baseSearchBody(args)),
+  });
+}
+
+export type MeilisearchMultiSearchResultItem = {
+  indexUid?: string;
+  hits?: MeilisearchSearchHit[];
+  processingTimeMs?: number;
+  /** Meilisearch returns an error object when a single query in the batch fails. */
+  message?: string;
+  code?: string;
+};
+
+export async function meilisearchMultiSearch(
+  queries: Array<{ indexUid: string; q: string; limit: number }>,
+): Promise<
+  MeilisearchRequestResult<{
+    results?: MeilisearchMultiSearchResultItem[];
+    processingTimeMs?: number;
+  }>
+> {
+  if (queries.length === 0) {
+    return { ok: true, data: { results: [] } };
+  }
+  return meilisearchFetch('/multi-search', {
+    method: 'POST',
     body: JSON.stringify({
-      q: args.q,
-      limit: args.limit,
-      attributesToHighlight: args.attributesToHighlight ?? ['title', 'excerpt', 'topic', 'politicianName'],
-      highlightPreTag: '',
-      highlightPostTag: '',
+      queries: queries.map((query) => ({
+        indexUid: query.indexUid,
+        ...baseSearchBody({ q: query.q, limit: query.limit }),
+      })),
     }),
   });
 }

@@ -9,6 +9,7 @@ import {
   isPublicDashboardHoringerPath,
   isPublicDashboardInnsiktPath,
   isPublicDashboardSporsmalPath,
+  isPublicDashboardTverrsokPath,
   isPublicDashboardKalenderPath,
   isPublicDashboardPolitikerPath,
   isPublicDashboardSakPath,
@@ -84,7 +85,8 @@ export async function middleware(request: NextRequest) {
     isPublicDashboardUtforskPath(pathname) ||
     isPublicDashboardChatPath(pathname) ||
     isPublicDashboardInnsiktPath(pathname) ||
-    isPublicDashboardSporsmalPath(pathname)
+    isPublicDashboardSporsmalPath(pathname) ||
+    isPublicDashboardTverrsokPath(pathname)
   ) {
     return refreshSessionCookies(request);
   }

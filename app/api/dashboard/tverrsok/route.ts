@@ -4,10 +4,30 @@ import {
   parseTverrsokLimit,
   searchTverrsok,
 } from '@/lib/meilisearch/tverrsok';
+import { checkRateLimit } from '@/lib/rate-limit';
+import {
+  parseTverrsokKindFilter,
+  tverrsokRateLimitKey,
+  TVERRSOK_IP_LIMIT,
+  TVERRSOK_IP_WINDOW_MS,
+} from '@/lib/search/tverrsok-api';
+import { trustedClientIp } from '@/lib/trusted-client-ip';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
+  const ipRate = await checkRateLimit(
+    tverrsokRateLimitKey(trustedClientIp(request)),
+    TVERRSOK_IP_LIMIT,
+    TVERRSOK_IP_WINDOW_MS,
+  );
+  if (!ipRate.ok) {
+    return NextResponse.json(
+      { error: 'For mange forespørsler. Prøv igjen om litt.' },
+      { status: 429, headers: { 'Retry-After': String(ipRate.retryAfterSeconds) } },
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const { query, shouldSearch } = normalizeTverrsokQuery(searchParams.get('q'));
   if (!shouldSearch) {
@@ -19,7 +39,9 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Ugyldig limit' }, { status: 400 });
   }
 
-  const result = await searchTverrsok({ query, limit });
+  const kindFilter = parseTverrsokKindFilter(searchParams.get('kind'));
+
+  const result = await searchTverrsok({ query, limit, kindFilter });
   if (!result.ok) {
     return NextResponse.json({ ok: false, mode: result.mode, error: result.error, hits: [] }, {
       status: 503,
