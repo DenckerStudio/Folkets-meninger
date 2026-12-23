@@ -20,6 +20,7 @@ export const routes = {
   kalender: `${DASHBOARD_PREFIX}/kalender`,
   horingerIcs: '/api/kalender/horinger.ics',
   politikere: `${DASHBOARD_PREFIX}/politikere`,
+  sammenlign: `${DASHBOARD_PREFIX}/sammenlign`,
   representanter: `${DASHBOARD_PREFIX}/representanter`,
   politikerHub: `${DASHBOARD_PREFIX}/politiker-hub`,
   saksganger: `${DASHBOARD_PREFIX}/saksganger`,
@@ -224,6 +225,11 @@ export function isPublicDashboardTverrsokPath(pathname: string): boolean {
 /** Valgomat dashboard — utloggede kan gjennomføre flyten og se partisamsvar. */
 export function isPublicDashboardValgomatPath(pathname: string): boolean {
   return pathname === routes.valgomat || pathname.startsWith(`${routes.valgomat}/`);
+}
+
+/** Side-ved-side-sammenligning av partier og politikere (åpen data). */
+export function isPublicDashboardSammenlignPath(pathname: string): boolean {
+  return pathname === routes.sammenlign || pathname.startsWith(`${routes.sammenlign}/`);
 }
 
 export function isPublicProfilePath(pathname: string): boolean {

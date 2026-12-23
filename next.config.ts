@@ -81,6 +81,7 @@ const nextConfig: NextConfig = {
       { source: '/sak/:id', destination: '/dashboard/sak/:id', permanent: true },
       { source: '/sok', destination: '/dashboard/sok', permanent: true },
       { source: '/valgomat', destination: '/dashboard/valgomat', permanent: true },
+      { source: '/sammenlign', destination: '/dashboard/sammenlign', permanent: true },
       { source: '/politikere', destination: '/dashboard/politikere', permanent: true },
       { source: '/politikere/:path*', destination: '/dashboard/politikere/:path*', permanent: true },
       { source: '/representanter', destination: '/dashboard/representanter', permanent: true },

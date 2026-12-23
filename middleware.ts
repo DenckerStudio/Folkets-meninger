@@ -13,6 +13,7 @@ import {
   isPublicDashboardValgomatPath,
   isPublicDashboardKalenderPath,
   isPublicDashboardPolitikerPath,
+  isPublicDashboardSammenlignPath,
   isPublicDashboardSakPath,
   isPublicDashboardShareImagePath,
   isPublicShareImagePath,
@@ -88,7 +89,8 @@ export async function middleware(request: NextRequest) {
     isPublicDashboardInnsiktPath(pathname) ||
     isPublicDashboardSporsmalPath(pathname) ||
     isPublicDashboardTverrsokPath(pathname) ||
-    isPublicDashboardValgomatPath(pathname)
+    isPublicDashboardValgomatPath(pathname) ||
+    isPublicDashboardSammenlignPath(pathname)
   ) {
     return refreshSessionCookies(request);
   }
@@ -127,6 +129,7 @@ export const config = {
     '/api/chat',
     '/api/chat/:path*',
     '/api/dashboard/utforsk/issue-search',
+    '/api/dashboard/sammenlign',
     '/api/byok',
     '/api/polls',
     '/del/:path*',
