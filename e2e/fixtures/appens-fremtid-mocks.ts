@@ -1,0 +1,36 @@
+export const mockAppensFremtidPayload = {
+  suggestions: [],
+  changelog: [],
+  roadmap: [
+    {
+      id: 'e2e-roadmap-planned',
+      slug: 'valgomat',
+      title: 'Valgomat med partisammenligning',
+      body: 'Sammenlign dine standpunkter med partienes programmer.',
+      status: 'planned',
+      sort_order: 10,
+      created_at: '2026-01-01T00:00:00.000Z',
+      updated_at: '2026-01-01T00:00:00.000Z',
+    },
+    {
+      id: 'e2e-roadmap-progress',
+      slug: 'valgløfter',
+      title: 'Sporing av valgløfter',
+      body: 'Følg om løfter fra valgkampen blir fulgt opp i Stortinget.',
+      status: 'in_progress',
+      sort_order: 20,
+      created_at: '2026-01-01T00:00:00.000Z',
+      updated_at: '2026-01-01T00:00:00.000Z',
+    },
+    {
+      id: 'e2e-roadmap-done',
+      slug: 'lokale-saker',
+      title: 'Lokale saker fra kommune og fylke',
+      body: 'Samme modell for lokale vedtak og høringer.',
+      status: 'done',
+      sort_order: 30,
+      created_at: '2026-01-01T00:00:00.000Z',
+      updated_at: '2026-01-01T00:00:00.000Z',
+    },
+  ],
+} as const;

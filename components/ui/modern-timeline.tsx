@@ -33,15 +33,15 @@ const STATUS_LABEL: Record<TimelineStatus, string> = {
 };
 
 const STATUS_CLASS: Record<TimelineStatus, string> = {
-  completed: 'text-[#00205b] bg-[#00205b]/[0.08]',
-  current: 'text-[#ba0c2f] bg-[#ba0c2f]/[0.1]',
-  upcoming: 'text-[#001433]/65 bg-[#001433]/[0.05]',
+  completed: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300',
+  current: 'bg-brand-accent-soft text-brand-accent',
+  upcoming: 'bg-muted text-muted-foreground',
 };
 
 const DOT_CLASS: Record<TimelineStatus, string> = {
-  completed: 'border-[#00205b] bg-[#00205b]',
-  current: 'border-[#ba0c2f] bg-[#ba0c2f] shadow-[0_0_0_6px_rgba(186,12,47,0.12)]',
-  upcoming: 'border-[#00205b]/30 bg-white',
+  completed: 'border-emerald-600 bg-emerald-600 dark:border-emerald-500 dark:bg-emerald-500',
+  current: 'border-brand-accent bg-brand-accent shadow-[0_0_0_6px] shadow-brand-accent/20',
+  upcoming: 'border-brand/35 bg-background dark:border-muted-foreground/45 dark:bg-card',
 };
 
 /**
@@ -60,24 +60,26 @@ export function Timeline({
     <section className={cn('relative', className)}>
       {(title || subtitle) && (
         <header className="mx-auto mb-16 max-w-3xl text-center">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#ba0c2f]">Roadmap</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-accent">Veikart</p>
           {title ? (
             <>
               <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl md:text-5xl">
-                <TextGradient as="span" colors={['#001433', '#00205b', '#ba0c2f', '#001433']} duration={8}>
+                <TextGradient as="span" palette="brand" duration={8}>
                   {title}
                 </TextGradient>
               </h2>
               <LandingHeadingRule className="landing-heading-rule--center" />
             </>
           ) : null}
-          {subtitle ? <p className="mt-4 text-lg leading-relaxed text-[#001433]/65">{subtitle}</p> : null}
+          {subtitle ? (
+            <p className="mt-4 text-lg leading-relaxed text-muted-foreground">{subtitle}</p>
+          ) : null}
         </header>
       )}
 
       <ol className="relative mx-auto max-w-5xl">
         <div
-          className="pointer-events-none absolute bottom-4 left-4 top-4 w-px bg-gradient-to-b from-[#ba0c2f] via-[#00205b]/40 to-transparent sm:left-1/2 sm:-translate-x-px"
+          className="pointer-events-none absolute bottom-4 left-4 top-4 w-px bg-gradient-to-b from-brand-accent via-brand/40 to-transparent sm:left-1/2 sm:-translate-x-px"
           aria-hidden
         />
 
@@ -104,8 +106,8 @@ export function Timeline({
               }
               className={cn(
                 'relative grid grid-cols-[2rem_minmax(0,1fr)] items-start gap-5 pb-14 last:pb-2 sm:grid-cols-[minmax(0,1fr)_2.5rem_minmax(0,1fr)] sm:gap-10',
-                onItemClick && 'cursor-pointer rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[#00205b]/30',
-                selected && 'ring-1 ring-[#00205b]/20',
+                onItemClick && 'cursor-pointer rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                selected && 'ring-1 ring-brand/25',
               )}
             >
               <div className="hidden pt-0.5 sm:block">
@@ -154,11 +156,11 @@ function TimelineCopy({
         )}
       >
         {categoryDiffers ? (
-          <span className="text-xs font-semibold uppercase tracking-[0.16em] text-[#00205b]/70">
+          <span className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
             {item.category}
           </span>
         ) : null}
-        {item.date ? <span className="text-xs text-[#001433]/45">{item.date}</span> : null}
+        {item.date ? <span className="text-xs text-muted-foreground/80">{item.date}</span> : null}
         <span
           className={cn(
             'inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold',
@@ -168,12 +170,12 @@ function TimelineCopy({
           {statusLabel}
         </span>
       </div>
-      <h3 className="mt-2 text-xl font-bold tracking-tight text-[#001433] sm:text-2xl">
+      <h3 className="mt-2 text-xl font-bold tracking-tight text-foreground sm:text-2xl">
         {item.title}
       </h3>
-      <p className="mt-2 text-base leading-relaxed text-[#001433]/65">{item.description}</p>
+      <p className="mt-2 text-base leading-relaxed text-muted-foreground">{item.description}</p>
       {item.detail ? (
-        <div className="mt-3 text-sm leading-relaxed text-[#001433]/70">{item.detail}</div>
+        <div className="mt-3 text-sm leading-relaxed text-muted-foreground">{item.detail}</div>
       ) : null}
     </article>
   );
