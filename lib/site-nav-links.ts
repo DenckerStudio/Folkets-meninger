@@ -6,6 +6,7 @@ import {
   HelpCircle,
   Lightbulb,
   MessagesSquare,
+  Network,
   Scale,
   Search,
   TextSearch,
@@ -74,6 +75,9 @@ export const isMinSideActive: NavIsActive = (pathname) => pathname.startsWith(ro
 
 export const isValgomatActive: NavIsActive = (pathname) =>
   pathname === routes.valgomat || pathname.startsWith(`${routes.valgomat}/`);
+
+export const isPartikartetActive: NavIsActive = (pathname) =>
+  pathname === routes.partikartet || pathname.startsWith(`${routes.partikartet}/`);
 
 export const isOmOssActive: NavIsActive = (pathname) =>
   pathname === '/' || pathname === routes.home;
@@ -150,6 +154,13 @@ export const extendedNavItems: SiteNavLinkItem[] = [
     href: routes.valgomat,
     icon: Scale,
     isActive: isValgomatActive,
+  },
+  {
+    title: 'Partikartet',
+    href: routes.partikartet,
+    icon: Network,
+    isActive: isPartikartetActive,
+    description: 'Enighetsmatrise og allianser mellom partiene',
   },
   {
     title: 'Appens fremtid',

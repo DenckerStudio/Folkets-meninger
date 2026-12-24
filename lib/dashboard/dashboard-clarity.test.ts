@@ -5,6 +5,7 @@ import {
   dashboardIndexRedirect,
   isPublicDashboardInnsiktPath,
   isPublicDashboardSporsmalPath,
+  isPublicDashboardPartikartetPath,
   isPublicDashboardSammenlignPath,
   isPublicDashboardValgomatPath,
   routes,
@@ -34,8 +35,10 @@ assert.ok(authAt > redirectAt, 'index redirect must run before the auth gate');
 assert.match(middleware, /isPublicDashboardInnsiktPath\(pathname\)/);
 assert.match(middleware, /isPublicDashboardValgomatPath\(pathname\)/);
 assert.match(middleware, /isPublicDashboardSammenlignPath\(pathname\)/);
+assert.match(middleware, /isPublicDashboardPartikartetPath\(pathname\)/);
 assert.equal(isPublicDashboardValgomatPath(routes.valgomat), true);
 assert.equal(isPublicDashboardSammenlignPath(routes.sammenlign), true);
+assert.equal(isPublicDashboardPartikartetPath(routes.partikartet), true);
 
 const kalender = read('app/dashboard/kalender/page.tsx');
 assert.doesNotMatch(kalender, /x-forwarded-host|x-forwarded-proto/);
