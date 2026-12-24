@@ -11,6 +11,7 @@ export const adminHubRoutes = {
     sak: `${routes.admin}/innhold/sak-avstemninger`,
     terskelKandidater: `${routes.admin}/innhold/terskel-kandidater`,
     vekkerklokkeRapporter: `${routes.admin}/innhold/vekkerklokke-rapport`,
+    redaksjonspult: `${routes.admin}/innhold/redaksjonspult`,
     blogg: `${routes.admin}/innhold/blogg`,
     innspill: `${routes.admin}/innhold/innspill`,
     kontaktmeldinger: `${routes.admin}/innhold/kontaktmeldinger`,

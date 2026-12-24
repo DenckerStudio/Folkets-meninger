@@ -1,0 +1,225 @@
+import { aboutBlogCategoryMatches, adminHubRoutes } from '@/lib/admin/hub-routes';
+import {
+  listBlogDraftsForReview,
+  listExpiredBlogDraftsForReview,
+  type BlogDraftReviewItem,
+} from '@/lib/admin/blog-review';
+import { formatBlogReviewState } from '@/lib/admin/blog-review-labels';
+import { listDebateSummaryPackagesForAdmin } from '@/lib/admin/research/debate-summary-drafts';
+import {
+  factReceiptReadinessFromParsed,
+  parseEditorialFactReceipt,
+} from '@/lib/admin/redaksjonspult/fact-receipt-display';
+import { editorialQueuePriorityScore } from '@/lib/admin/redaksjonspult/priority';
+import {
+  editorialQueueItemKey,
+  type EditorialQueueContentType,
+  type EditorialQueueItem,
+  type EditorialQueueStatus,
+} from '@/lib/admin/redaksjonspult/types';
+import { listIssueContentDraftsForAdminReview } from '@/lib/issue-content-drafts/admin-service';
+import { mapPollRow } from '@/lib/polls/service';
+import { routes } from '@/lib/routes';
+import { getServiceSupabase } from '@/lib/supabase';
+import { logPostgrestError } from '@/lib/admin/postgrest-error';
+
+const REVIEW_BASE = `${routes.admin}/innhold/redaksjonspult/gjennomgang`;
+
+function reviewHref(key: string): string {
+  return `${REVIEW_BASE}?item=${encodeURIComponent(key)}`;
+}
+
+function blogStatus(row: BlogDraftReviewItem, expired: boolean): EditorialQueueStatus {
+  if (expired) return 'utløpt';
+  if (row.reviewState === 'avvist') return 'avvist';
+  if (row.reviewState === 'til_vurdering') return 'til_vurdering';
+  if (row.reviewState === 'ny') return 'ny';
+  return 'utkast';
+}
+
+function mapBlogRow(
+  row: BlogDraftReviewItem,
+  contentType: EditorialQueueContentType,
+  expired: boolean,
+): EditorialQueueItem {
+  const parsedReceipt = parseEditorialFactReceipt(row.factReceipt);
+  const updatedAt = row.updatedAt ?? row.createdAt ?? new Date().toISOString();
+  const status = blogStatus(row, expired);
+  const key = editorialQueueItemKey(contentType, row.id);
+  return {
+    key,
+    contentType,
+    contentId: row.id,
+    title: row.title,
+    ingress: row.excerpt?.trim() || null,
+    status,
+    statusLabel: formatBlogReviewState(row.reviewState) ?? (expired ? 'Utløpt' : 'Utkast'),
+    updatedAt,
+    calendarAt: updatedAt,
+    sourceCount: row.sources.length,
+    factReceiptReadiness: factReceiptReadinessFromParsed(parsedReceipt, row.sources.length),
+    priority: editorialQueuePriorityScore({ status, updatedAt, expired }),
+    reviewHref: reviewHref(key),
+    hint: expired && row.expiredAt ? `Utløpt ${row.expiredAt}` : null,
+  };
+}
+
+function debateDraftTitle(title: string | null, kind: string): string {
+  if (title?.trim()) return title.trim();
+  switch (kind) {
+    case 'blog':
+      return 'Debatt — bloggutkast';
+    case 'folkets_mening_for':
+      return 'Debatt — folkets mening (for)';
+    case 'folkets_mening_imot':
+      return 'Debatt — folkets mening (mot)';
+    case 'folkets_mening':
+      return 'Debatt — folkets mening';
+    case 'sak_kobling':
+      return 'Debatt — sakskobling';
+    default:
+      return 'Debattutkast';
+  }
+}
+
+async function listStortingetPollDraftsForQueue(limit = 40) {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return [];
+  const service = getServiceSupabase();
+  const { data, error } = await service
+    .from('polls')
+    .select(
+      'id, track, status, title, neutral_summary, stortinget_issue_id, source_urls, updated_at, created_at',
+    )
+    .eq('track', 'stortinget')
+    .eq('status', 'draft')
+    .order('updated_at', { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    logPostgrestError('[redaksjonspult] poll drafts', error);
+    return [];
+  }
+
+  return (data ?? []).map((row) => mapPollRow(row as Parameters<typeof mapPollRow>[0]));
+}
+
+export type FetchEditorialQueueOptions = {
+  includeExpiredBlog?: boolean;
+  includeAvvistBlog?: boolean;
+};
+
+export async function fetchEditorialQueueItems(
+  options: FetchEditorialQueueOptions = {},
+): Promise<EditorialQueueItem[]> {
+  const includeExpiredBlog = options.includeExpiredBlog ?? true;
+  const includeAvvist = options.includeAvvistBlog ?? false;
+
+  const [blogPending, blogExpired, debate, issues, pollDrafts] = await Promise.all([
+    listBlogDraftsForReview(60, { includeAvvist }).catch(() => [] as BlogDraftReviewItem[]),
+    includeExpiredBlog
+      ? listExpiredBlogDraftsForReview(30, { includeAvvist }).catch(() => [] as BlogDraftReviewItem[])
+      : Promise.resolve([] as BlogDraftReviewItem[]),
+    listDebateSummaryPackagesForAdmin().catch(() => ({
+      packages: [],
+      tableMissing: true,
+    })),
+    listIssueContentDraftsForAdminReview().catch(() => []),
+    listStortingetPollDraftsForQueue(),
+  ]);
+
+  const items: EditorialQueueItem[] = [];
+
+  for (const row of blogPending) {
+    const isAbout = aboutBlogCategoryMatches(row.categorySlug);
+    items.push(
+      mapBlogRow(row, isAbout ? 'om-folkets-meninger' : 'blogginnlegg', false),
+    );
+  }
+
+  for (const row of blogExpired) {
+    const isAbout = aboutBlogCategoryMatches(row.categorySlug);
+    const type: EditorialQueueContentType = isAbout ? 'om-folkets-meninger' : 'blogginnlegg';
+    items.push(mapBlogRow(row, type, true));
+  }
+
+  for (const pkg of debate.packages) {
+    for (const draft of pkg.drafts) {
+      if (draft.review_status !== 'draft') continue;
+      const updatedAt = draft.updated_at;
+      const status: EditorialQueueStatus = 'utkast';
+      const sourceCount = draft.source_label?.trim() ? 1 : 0;
+      const parsedReceipt = parseEditorialFactReceipt(null);
+      const key = editorialQueueItemKey('debattutkast', draft.id);
+      items.push({
+        key,
+        contentType: 'debattutkast',
+        contentId: draft.id,
+        title: debateDraftTitle(draft.title, draft.draft_kind),
+        ingress: draft.excerpt,
+        status,
+        statusLabel: 'Utkast',
+        updatedAt,
+        calendarAt: updatedAt,
+        sourceCount,
+        factReceiptReadiness: factReceiptReadinessFromParsed(parsedReceipt, sourceCount),
+        priority: editorialQueuePriorityScore({ status, updatedAt }),
+        reviewHref: reviewHref(key),
+        hint: pkg.topic_title ?? pkg.signal_title ?? null,
+      });
+    }
+  }
+
+  for (const row of issues) {
+    if (row.published) continue;
+    const updatedAt = row.updatedAt ?? new Date().toISOString();
+    const status: EditorialQueueStatus = 'flagget';
+    const key = editorialQueueItemKey('sak-utkast', row.issueId);
+    items.push({
+      key,
+      contentType: 'sak-utkast',
+      contentId: row.issueId,
+      title: row.issueTitle ?? row.issueId,
+      ingress: row.seoDescription,
+      status,
+      statusLabel: 'Flagget',
+      updatedAt,
+      calendarAt: updatedAt,
+      sourceCount: 0,
+      factReceiptReadiness: 'mangler',
+      priority: editorialQueuePriorityScore({ status, updatedAt }),
+      reviewHref: reviewHref(key),
+      hint: row.qualityFlag ? 'Kvalitet' : row.neutralityFlag ? 'Nøytralitet' : null,
+    });
+  }
+
+  for (const poll of pollDrafts) {
+    const updatedAt = poll.updatedAt ?? poll.createdAt ?? new Date().toISOString();
+    const status: EditorialQueueStatus = 'utkast';
+    const sourceCount = (poll.sourceUrls ?? []).filter(
+      (entry) => typeof entry.url === 'string' && entry.url.trim().length > 0,
+    ).length;
+    const key = editorialQueueItemKey('avstemningsutkast', poll.id);
+    items.push({
+      key,
+      contentType: 'avstemningsutkast',
+      contentId: poll.id,
+      title: poll.title?.trim() || 'Avstemningsutkast',
+      ingress: poll.neutralSummary?.trim() || null,
+      status,
+      statusLabel: 'Utkast',
+      updatedAt,
+      calendarAt: updatedAt,
+      sourceCount,
+      factReceiptReadiness: sourceCount > 0 ? 'delvis' : 'mangler',
+      priority: editorialQueuePriorityScore({ status, updatedAt }),
+      reviewHref: reviewHref(key),
+      hint: poll.stortingetIssueId ? `Sak ${poll.stortingetIssueId}` : null,
+    });
+  }
+
+  return items;
+}
+
+export function redaksjonspultHubHref(): string {
+  return adminHubRoutes.innhold.redaksjonspult;
+}

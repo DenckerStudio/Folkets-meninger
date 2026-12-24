@@ -1,0 +1,162 @@
+import { payloadGetPostById } from '@/lib/cms/payload-get-post';
+import { getCmsEditorKey, isCmsConfigured } from '@/lib/cms/payload-client';
+import {
+  listBlogDraftsForReview,
+  listExpiredBlogDraftsForReview,
+  type BlogDraftReviewItem,
+} from '@/lib/admin/blog-review';
+import { listDebateSummaryPackagesForAdmin } from '@/lib/admin/research/debate-summary-drafts';
+import { parseEditorialFactReceipt } from '@/lib/admin/redaksjonspult/fact-receipt-display';
+import {
+  parseEditorialQueueItemKey,
+  type EditorialQueueContentType,
+} from '@/lib/admin/redaksjonspult/types';
+import { listIssueContentDraftsForAdminReview } from '@/lib/issue-content-drafts/admin-service';
+import { getPollById } from '@/lib/polls/service';
+
+export type EditorialBlogReviewDetail = {
+  kind: 'blog';
+  contentType: Extract<EditorialQueueContentType, 'blogginnlegg' | 'om-folkets-meninger'>;
+  draft: BlogDraftReviewItem;
+  factReceiptRaw: string | null;
+  factReceiptParsed: ReturnType<typeof parseEditorialFactReceipt>;
+  editEnabled: boolean;
+};
+
+export type EditorialDebateReviewDetail = {
+  kind: 'debate';
+  draftId: string;
+  title: string | null;
+  excerpt: string | null;
+  bodyMarkdown: string | null;
+  draftKind: string;
+  topicLabel: string | null;
+  sourceLabel: string;
+};
+
+export type EditorialIssueReviewDetail = {
+  kind: 'issue';
+  issueId: string;
+  row: Awaited<ReturnType<typeof listIssueContentDraftsForAdminReview>>[number];
+};
+
+export type EditorialPollReviewDetail = {
+  kind: 'poll';
+  pollId: string;
+  title: string;
+  neutralSummary: string;
+  issueId: string | null;
+  sourceUrls: string[];
+};
+
+export type EditorialReviewDetail =
+  | EditorialBlogReviewDetail
+  | EditorialDebateReviewDetail
+  | EditorialIssueReviewDetail
+  | EditorialPollReviewDetail;
+
+async function findBlogDraft(postId: string): Promise<BlogDraftReviewItem | null> {
+  const [pending, expired] = await Promise.all([
+    listBlogDraftsForReview(80, { includeAvvist: true }),
+    listExpiredBlogDraftsForReview(40, { includeAvvist: true }),
+  ]);
+  return [...pending, ...expired].find((row) => row.id === postId) ?? null;
+}
+
+export async function loadEditorialReviewDetail(
+  itemKey: string,
+  options: { editEnabled?: boolean } = {},
+): Promise<EditorialReviewDetail | null> {
+  const parsedKey = parseEditorialQueueItemKey(itemKey);
+  if (!parsedKey) return null;
+
+  const { contentType, contentId } = parsedKey;
+
+  if (contentType === 'blogginnlegg' || contentType === 'om-folkets-meninger') {
+    let draft = await findBlogDraft(contentId);
+    if (!draft && isCmsConfigured()) {
+      const editorKey = getCmsEditorKey();
+      const res = await payloadGetPostById(contentId, { draft: true, apiKey: editorKey });
+      if (res.ok) {
+        draft = {
+          id: String(res.doc.id),
+          slug: res.doc.slug,
+          title: res.doc.title,
+          excerpt: res.doc.excerpt,
+          bodyMarkdown: res.doc.bodyMarkdown ?? '',
+          sources: (res.doc.sources ?? [])
+            .map((row) => {
+              const label = typeof row.label === 'string' ? row.label.trim() : '';
+              const url = typeof row.url === 'string' ? row.url.trim() : '';
+              if (!label || !url) return null;
+              return { label, url };
+            })
+            .filter((row): row is { label: string; url: string } => row !== null),
+          reviewState: res.doc.review?.state ? String(res.doc.review.state) : null,
+          factReceipt:
+            typeof res.doc.review?.factReceipt === 'string' ? res.doc.review.factReceipt : null,
+          createdAt: res.doc.createdAt ?? null,
+          updatedAt: res.doc.updatedAt ?? null,
+          expiredAt: res.doc.expiredAt ?? null,
+          restoredAt: res.doc.restoredAt ?? null,
+          payloadAdminUrl: null,
+          categorySlug: null,
+          argumentMap: null,
+        };
+      }
+    }
+    if (!draft) return null;
+    const factReceiptRaw = draft.factReceipt;
+    return {
+      kind: 'blog',
+      contentType,
+      draft,
+      factReceiptRaw,
+      factReceiptParsed: parseEditorialFactReceipt(factReceiptRaw),
+      editEnabled: options.editEnabled ?? false,
+    };
+  }
+
+  if (contentType === 'debattutkast') {
+    const { packages } = await listDebateSummaryPackagesForAdmin();
+    for (const pkg of packages) {
+      const draft = pkg.drafts.find((row) => row.id === contentId);
+      if (!draft) continue;
+      return {
+        kind: 'debate',
+        draftId: draft.id,
+        title: draft.title,
+        excerpt: draft.excerpt,
+        bodyMarkdown: draft.body_md,
+        draftKind: draft.draft_kind,
+        topicLabel: pkg.topic_title ?? pkg.signal_title ?? null,
+        sourceLabel: draft.source_label,
+      };
+    }
+    return null;
+  }
+
+  if (contentType === 'sak-utkast') {
+    const rows = await listIssueContentDraftsForAdminReview();
+    const row = rows.find((entry) => entry.issueId === contentId);
+    if (!row) return null;
+    return { kind: 'issue', issueId: contentId, row };
+  }
+
+  if (contentType === 'avstemningsutkast') {
+    const poll = await getPollById(contentId);
+    if (!poll || poll.status !== 'draft' || poll.track !== 'stortinget') return null;
+    return {
+      kind: 'poll',
+      pollId: poll.id,
+      title: poll.title,
+      neutralSummary: poll.neutralSummary ?? '',
+      issueId: poll.stortingetIssueId ?? null,
+      sourceUrls: (poll.sourceUrls ?? [])
+        .map((entry) => entry.url?.trim())
+        .filter((url): url is string => Boolean(url)),
+    };
+  }
+
+  return null;
+}

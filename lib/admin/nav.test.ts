@@ -5,6 +5,7 @@ import { routes } from '@/lib/routes';
 
 const flatIds = adminNavItems.map((item) => item.id);
 assert.ok(flatIds.includes('godkjenning'));
+assert.ok(flatIds.includes('redaksjonspult'));
 assert.ok(flatIds.includes('innspill'));
 assert.ok(flatIds.includes('kontaktmeldinger'));
 assert.ok(flatIds.includes('sak-avstemning'));
@@ -34,6 +35,10 @@ assert.equal(omFm.href, routes.adminBlogg);
 const vurder = adminNavItems.find((item) => item.id === 'godkjenning');
 assert.ok(vurder);
 assert.equal(vurder.href, routes.adminGodkjenning);
+
+const redaksjonspult = adminNavItems.find((item) => item.id === 'redaksjonspult');
+assert.ok(redaksjonspult);
+assert.equal(redaksjonspult.href, adminHubRoutes.innhold.redaksjonspult);
 
 const dataSection = adminHubSections.find((s) => s.id === 'data');
 assert.ok(dataSection);
