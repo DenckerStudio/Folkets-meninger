@@ -26,6 +26,8 @@ const EMPTY_VOTES: SakVoteTotals = { for: 0, against: 0, abstain: 0, total: 0 };
 const LIST_CACHE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 const MIN_DB_LIST_COUNT = 10;
 const MEMORY_CACHE_TTL_MS = 30 * 60 * 1000;
+/** Next fetch cache TTL for live `/eksport/saker` — must not use `no-store` on ISR/static routes. */
+export const STORTINGET_RAW_SAKER_FETCH_REVALIDATE_SECONDS = 1800;
 const DB_LIST_LIMIT = 500;
 
 let memoryListCache: { items: SakListItem[]; expiresAt: number } | null = null;
@@ -434,7 +436,13 @@ export async function fetchRawSakerFromStortinget(): Promise<StortingetSak[]> {
         stortingssesjonid: STORTINGET_ACTIVE_SESSION_ID,
         format: 'json' satisfies StortingetFormat,
       }),
-      { cache: 'no-store', signal: controller.signal },
+      {
+        next: {
+          revalidate: STORTINGET_RAW_SAKER_FETCH_REVALIDATE_SECONDS,
+          tags: ['stortinget-saker'],
+        },
+        signal: controller.signal,
+      },
     );
 
     if (!res.ok) {
