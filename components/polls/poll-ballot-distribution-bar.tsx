@@ -118,9 +118,10 @@ export function PollBallotDistributionBar({
   return (
     <div
       role="group"
+      data-poll-ballot=""
       aria-label={`Stem ${ballotChoices.map((c) => pollChoiceLabel(c)).join(', ')}`}
       className={cn(
-        'flex w-full overflow-x-auto rounded-xl border border-border shadow-sm',
+        'rr-mask flex w-full overflow-x-auto rounded-xl border border-border shadow-sm',
         'min-h-11',
         className,
       )}

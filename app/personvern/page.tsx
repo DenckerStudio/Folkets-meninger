@@ -16,6 +16,7 @@ import {
   PRIVACY_PROCESSING_TABLE,
   PRIVACY_RECIPIENTS_INTRO,
   PRIVACY_RIGHTS,
+  PRIVACY_RYBBIT_ANALYTICS,
   PRIVACY_TRANSFERS,
 } from '@/lib/legal/privacy-notice-content';
 import { buildPageMetadata } from '@/lib/seo/metadata';
@@ -156,6 +157,8 @@ export default function PersonvernPage() {
       <section className="space-y-2 text-sm leading-relaxed">
         <h2 className="text-xl font-bold text-foreground">8. Informasjonskapsler og lokal lagring</h2>
         <p>{PRIVACY_COOKIES}</p>
+        <h3 className="text-lg font-semibold text-foreground pt-2">Rybbit-analyse og maskert session replay</h3>
+        <p>{PRIVACY_RYBBIT_ANALYTICS}</p>
         <p className="text-muted-foreground">{TRUST_ANALYTICS_NOTE}</p>
       </section>
 

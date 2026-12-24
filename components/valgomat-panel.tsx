@@ -90,7 +90,7 @@ export function ValgomatPanel() {
   const top = data.partisamsvar[0];
 
   return (
-    <div className="space-y-4">
+    <div data-fm-political-ui="" className="rr-mask space-y-4">
       <p className="text-sm text-muted-foreground">
         {data.stance_count} {data.stance_count === 1 ? 'holdning' : 'holdninger'} ·{' '}
         {data.comparable_issue_count}{' '}

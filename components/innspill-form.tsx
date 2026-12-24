@@ -119,8 +119,9 @@ export function InnspillForm({
   return (
     <form
       onSubmit={handleSubmit}
+      data-fm-rybbit-block=""
       className={cn(
-        'relative space-y-5',
+        'rr-block relative space-y-5',
         embedded ? 'pt-1' : 'rounded-2xl border border-[#00205b]/12 bg-white p-6 sm:p-8',
       )}
       noValidate

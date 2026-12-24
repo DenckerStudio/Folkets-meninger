@@ -11,6 +11,7 @@ import { SITE_NAME, defaultSiteMetadata, getMetadataBase } from '@/lib/seo/metad
 import { AnalyticsPageView } from '@/components/analytics/analytics-page-view';
 import { isAnalyticsEnabled, isUmamiEnabled } from '@/lib/analytics/flags';
 import { buildUmamiBeforeSendInline } from '@/lib/analytics/umami-paths';
+import { RybbitScript } from '@/lib/analytics/rybbit-script';
 import { UmamiScript } from '@/lib/analytics/umami-script';
 import { FormbricksProvider } from '@/components/formbricks/formbricks-provider';
 
@@ -54,6 +55,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
             <UmamiScript />
           </>
         ) : null}
+        <RybbitScript />
         <FormbricksProvider />
       </body>
     </html>

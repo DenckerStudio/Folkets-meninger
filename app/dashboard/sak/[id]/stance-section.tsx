@@ -180,7 +180,10 @@ export default function StanceSection({
         </div>
       )}
 
-      <div className="mb-6 grid grid-cols-3 gap-2 sm:mb-8 sm:gap-4">
+      <div
+        data-fm-political-ui=""
+        className="rr-mask mb-6 grid grid-cols-3 gap-2 sm:mb-8 sm:gap-4"
+      >
         {(['enig', 'uenig', 'ikke_interessert'] as IssueStance[]).map((stance) => {
           const selected = userStance === stance;
           const tone =

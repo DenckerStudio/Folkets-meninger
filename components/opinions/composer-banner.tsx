@@ -265,8 +265,9 @@ export function ComposerBanner({ sakOptions, initialIssueId = null, initialExpan
   return (
     <section
       data-composer=""
+      data-fm-rybbit-block=""
       data-expanded={expanded ? 'true' : 'false'}
-      className="relative overflow-hidden rounded-xxl border border-border bg-card"
+      className="rr-block relative overflow-hidden rounded-xxl border border-border bg-card"
     >
       <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-xxl" aria-hidden>
         <div className="absolute -left-16 -top-20 h-52 w-52 rounded-full bg-brand-accent/15 blur-3xl" />
