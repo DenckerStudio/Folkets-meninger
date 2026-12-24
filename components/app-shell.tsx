@@ -1,6 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
+import { KontaktOssProvider } from '@/components/contact/kontakt-oss-provider';
 import { Navigation } from '@/components/navigation';
 import { isEmbedPath, isMarketingPath } from '@/lib/routes';
 
@@ -23,7 +24,7 @@ export function AppShell({
   }
 
   return (
-    <>
+    <KontaktOssProvider>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:z-[100] focus:top-2 focus:left-2 focus:px-4 focus:py-2 focus:bg-background focus:text-brand focus:rounded-lg focus:shadow"
@@ -42,6 +43,6 @@ export function AppShell({
           {children}
         </main>
       </Navigation>
-    </>
+    </KontaktOssProvider>
   );
 }

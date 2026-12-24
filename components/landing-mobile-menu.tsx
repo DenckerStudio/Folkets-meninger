@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/use-auth';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 import { useBodyOverlayFlag } from '@/hooks/use-body-overlay';
+import { KontaktOssSidebarButton } from '@/components/contact/kontakt-oss-sidebar-button';
 
 type LandingMobileMenuContextValue = {
   open: boolean;
@@ -229,6 +230,9 @@ export function LandingMobileMenuPanel() {
                   </li>
                 );
               })}
+              <li>
+                <KontaktOssSidebarButton variant="landing" onNavigate={close} />
+              </li>
             </ul>
           </motion.nav>
         </div>

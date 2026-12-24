@@ -120,6 +120,7 @@ export default function DashboardSidebar({
     <KontaktOssSidebarButton
       variant={isDrawer ? 'drawer' : 'desktop'}
       collapsed={!isDrawer && collapsed}
+      onNavigate={onNavigate}
     />
   );
 

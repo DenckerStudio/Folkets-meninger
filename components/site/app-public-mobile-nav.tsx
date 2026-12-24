@@ -18,6 +18,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useGuestNavVisibility } from '@/components/guest-nav-visibility-provider';
 import { isHrefHiddenForGuest } from '@/lib/public-pages/guest-nav-visibility';
 import { useSiteMobileChrome } from '@/components/site/site-mobile-chrome-context';
+import { KontaktOssSidebarButton } from '@/components/contact/kontakt-oss-sidebar-button';
 import { ProfileMenuAccountTrigger } from '@/components/profile/profile-menu-account-trigger';
 import { loginWithNext } from '@/lib/safe-redirect';
 import { getProfileDisplayName } from '@/lib/profile/user-display';
@@ -214,6 +215,21 @@ export function AppPublicMobileNav({ className }: AppPublicMobileNavProps) {
                   </motion.li>
                 );
               })}
+              <motion.li
+                {...(reducedMotion
+                  ? {}
+                  : {
+                      initial: { opacity: 0, x: 12 } as const,
+                      animate: { opacity: 1, x: 0 } as const,
+                      transition: {
+                        delay: 0.05 + navItems.length * 0.025,
+                        duration: 0.22,
+                        ease: PANEL_EASE,
+                      },
+                    })}
+              >
+                <KontaktOssSidebarButton variant="drawer" onNavigate={close} />
+              </motion.li>
             </ul>
             <div className="shrink-0 border-t border-border px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
               <p className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">

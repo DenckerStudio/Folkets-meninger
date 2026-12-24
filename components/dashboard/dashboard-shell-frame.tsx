@@ -1,7 +1,6 @@
 'use client';
 
-import { KontaktOssProvider } from '@/components/contact/kontakt-oss-provider';
-
+/** Legacy wrapper — kontakt-modal lever i `AppShell` via `KontaktOssProvider`. */
 export function DashboardShellFrame({ children }: { children: React.ReactNode }) {
-  return <KontaktOssProvider>{children}</KontaktOssProvider>;
+  return <>{children}</>;
 }
