@@ -36,7 +36,7 @@ export interface StortingetSak {
   dokumentgruppe?: number;
   innstilling_id?: number;
   innstilling_kode?: number;
-  emne_liste?: { navn: string }[];
+  emne_liste?: Array<{ navn: string; er_hovedemne?: boolean }>;
   sist_oppdatert_dato: string;
   henvisning: string;
   forslagstiller_liste?: Array<{ fornavn?: string; etternavn?: string; parti?: { navn?: string } }>;
@@ -77,7 +77,7 @@ export interface StortingetSakDetail {
   korttittel?: string;
   status?: number;
   ferdigbehandlet?: boolean;
-  emne_liste?: { navn: string }[];
+  emne_liste?: Array<{ navn: string; er_hovedemne?: boolean }>;
   sist_oppdatert_dato?: string;
   henvisning?: string;
   dokumentgruppe?: number;

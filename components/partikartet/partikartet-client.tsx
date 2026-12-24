@@ -13,6 +13,7 @@ import { PartikartetPairSheet } from '@/components/partikartet/partikartet-pair-
 import type { PartikartetPayload } from '@/lib/partikartet/types';
 import { canonicalPairKey } from '@/lib/partikartet/party-pair-agreement';
 import { PARTY_LABELS } from '@/lib/stortinget-votering-rag';
+import { formatComparableVoteringerIntroNb } from '@/lib/partikartet/copy';
 import { routes } from '@/lib/routes';
 export type PartikartetPartyOption = {
   id: string;
@@ -157,8 +158,8 @@ export function PartikartetClient({ parties }: PartikartetClientProps) {
                 Enighetskart
               </h2>
               <p className="text-sm text-muted-foreground">
-                Andel felles voteringer der partiene stemte likt (for-for eller mot-mot). Basert på{' '}
-                {data.comparableVoteringer} sammenlignbare voteringer fra {data.issuesScanned} saker.
+                Andel felles voteringer der partiene stemte likt (for-for eller mot-mot).{' '}
+                {formatComparableVoteringerIntroNb(data.comparableVoteringer, data.issuesScanned)}
               </p>
             </div>
             <PartikartetEnighetskart
