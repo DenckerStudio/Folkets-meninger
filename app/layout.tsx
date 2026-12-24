@@ -14,6 +14,8 @@ import { buildUmamiBeforeSendInline } from '@/lib/analytics/umami-paths';
 import { RybbitScript } from '@/lib/analytics/rybbit-script';
 import { UmamiScript } from '@/lib/analytics/umami-script';
 import { FormbricksProvider } from '@/components/formbricks/formbricks-provider';
+import { blogRssPath } from '@/lib/blog/urls';
+import { rssFeedDiscoveryTitle, sakerRssPath } from '@/lib/rss/feeds';
 
 const geist = Geist({
   subsets: ['latin'],
@@ -39,6 +41,18 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
   return (
     <html lang="nb" suppressHydrationWarning className={cn("font-sans", geist.variable)}>
       <head>
+        <link
+          rel="alternate"
+          type="application/rss+xml"
+          title={rssFeedDiscoveryTitle('blogg')}
+          href={blogRssPath()}
+        />
+        <link
+          rel="alternate"
+          type="application/rss+xml"
+          title={rssFeedDiscoveryTitle('saker')}
+          href={sakerRssPath()}
+        />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: DASHBOARD_SIDEBAR_INIT_SCRIPT }} />
         {isUmamiEnabled() ? (

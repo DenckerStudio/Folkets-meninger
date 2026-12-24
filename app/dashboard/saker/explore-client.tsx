@@ -21,6 +21,7 @@ import { TabUnderline } from '@/components/motion/tab-underline';
 import { pollBallotSlugPhrase } from '@/lib/polls/ballot-buttons';
 import { PageHeader } from '@/components/page-header';
 import { ShareButton } from '@/components/share/share-button';
+import { RssSubscribeButton } from '@/components/rss/rss-subscribe-button';
 import { useAuth } from '@/hooks/use-auth';
 import { useIsMounted } from '@/hooks/use-is-mounted';
 import { routes } from '@/lib/routes';
@@ -382,15 +383,17 @@ export default function ExploreClient({
             title="Saker"
             description="Lovforslag og representantforslag fra Stortinget."
           />
-          <ShareButton
-            ariaLabel="Del Saker"
-            dialogTitle="Del Saker"
-            url={routes.saker}
-            title="Saker på Folkets Meninger"
-            text="Se Stortingssaker og holdninger på Folkets Meninger"
-            description="Lovforslag og representantforslag fra Stortinget — les, stem og følg med."
-            className="mt-1 shrink-0"
-          />
+          <div className="mt-1 flex shrink-0 flex-wrap items-center justify-end gap-2">
+            <RssSubscribeButton defaultFeed="saker" label="RSS" className="px-3" />
+            <ShareButton
+              ariaLabel="Del Saker"
+              dialogTitle="Del Saker"
+              url={routes.saker}
+              title="Saker på Folkets Meninger"
+              text="Se Stortingssaker og holdninger på Folkets Meninger"
+              description="Lovforslag og representantforslag fra Stortinget — les, stem og følg med."
+            />
+          </div>
         </div>
       </SectionSettle>
 

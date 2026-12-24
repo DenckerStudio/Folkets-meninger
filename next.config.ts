@@ -57,7 +57,7 @@ const nextConfig: NextConfig = {
       { source: '/utforsk/:path*', destination: '/dashboard/saker/:path*', permanent: true },
       { source: '/saker/reels', destination: '/dashboard/avstemninger', permanent: true },
       { source: '/saker', destination: '/dashboard/saker', permanent: true },
-      { source: '/saker/:path*', destination: '/dashboard/saker/:path*', permanent: true },
+      { source: '/saker/:id(\\d+)', destination: '/dashboard/sak/:id', permanent: true },
       { source: '/dashboard/utforsk/reels', destination: '/dashboard/avstemninger', permanent: true },
       { source: '/dashboard/utforsk', destination: '/dashboard/saker', permanent: true },
       { source: '/dashboard/utforsk/:path*', destination: '/dashboard/saker/:path*', permanent: true },

@@ -11,6 +11,8 @@ export type CallToActionProps = {
   primaryButtonLink: string;
   secondaryButtonText: string;
   secondaryButtonLink: string;
+  /** When set, replaces the primary link button (e.g. RSS modal trigger). */
+  primaryAction?: ReactNode;
   className?: string;
 };
 
@@ -25,6 +27,7 @@ export default function CallToAction({
   primaryButtonLink,
   secondaryButtonText,
   secondaryButtonLink,
+  primaryAction,
   className,
 }: CallToActionProps) {
   return (
@@ -51,12 +54,14 @@ export default function CallToAction({
         </p>
 
         <div className="mt-10 flex w-full flex-col items-stretch justify-center gap-3 sm:w-auto sm:flex-row sm:items-center">
-          <Link
-            href={primaryButtonLink}
-            className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#00205b] px-7 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#ba0c2f]"
-          >
-            {primaryButtonText}
-          </Link>
+          {primaryAction ?? (
+            <Link
+              href={primaryButtonLink}
+              className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#00205b] px-7 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#ba0c2f]"
+            >
+              {primaryButtonText}
+            </Link>
+          )}
           <Link
             href={secondaryButtonLink}
             className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#00205b]/15 bg-white/80 px-7 py-3.5 text-sm font-semibold text-[#00205b] transition-colors hover:border-[#00205b]/40 hover:bg-white"
