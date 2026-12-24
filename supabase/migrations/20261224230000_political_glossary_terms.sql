@@ -52,7 +52,7 @@ VALUES
     'kortvedtak',
     'Kortvedtak',
     ARRAY['kortvedtaket', 'kortvedtakene'],
-    'Et kort stortingsvedtak som ofte gjelder en enkel sak eller detalj, uten lang lovprosess. Mange rutinevedtak fattes som kortvedtak i plenum.',
+    'Kort, lettlest oppsummering av selve vedtaket Stortinget fattet i en sak – ofte selve vedtaksteksten uten lang begrunnelse. Gjør det enklere å se hva som ble besluttet.',
     'stortinget'
   ),
   (
@@ -73,7 +73,7 @@ VALUES
     'proposisjon',
     'Proposisjon',
     ARRAY['proposisjonen', 'proposisjonene'],
-    'Regjeringens formelle lovforslag til Stortinget. Ofte merknad om sakens innhold og konsekvenser, med utkast til lovtekst.',
+    'Et formelt forslag fra regjeringen til Stortinget om en ny lov, lovendring eller stortingsvedtak (f.eks. Prop. L eller Prop. S).',
     'lovgivning'
   ),
   (
@@ -164,20 +164,20 @@ VALUES
     'mistillitsforslag',
     'Mistillitsforslag',
     ARRAY['mistillitsforslaget', 'mistillitsforslagene'],
-    'Forslag om at Stortinget ikke lenger har tillit til regjeringen eller enkelte statsråder. Ved vedtak må den som mistenkes vike.',
+    'Forslag i Stortinget om at regjeringen eller en enkelt statsråd ikke lenger har Stortingets tillit. Får forslaget flertall, må regjeringen eller statsråden gå av.',
     'stortinget'
   ),
   (
     'kabinettsporsmal',
     'Kabinettspørsmål',
     ARRAY['kabinettspørsmålet', 'kabinettspørsmålene'],
-    'Skriftlig spørsmål fra representant til regjeringen som besvares skriftlig. Gir dokumentasjon uten muntlig debatt i salen.',
+    'Når regjeringen gjør en votering i Stortinget til et spørsmål om tillit, og varsler at den vil gå av dersom den får flertallet mot seg.',
     'stortinget'
   ),
   (
     'statsbudsjett',
     'Statsbudsjett',
-    ARRAY['statsbudsjettet', 'statsbudsjettene', 'budsjettet'],
+    ARRAY['statsbudsjettet', 'statsbudsjettene'],
     'Årlig forslag fra regjeringen til statens inntekter og utgifter. Stortinget behandler og vedtar budsjettet, ofte med endringer.',
     'budsjett'
   ),
@@ -198,14 +198,14 @@ VALUES
   (
     'presidentskapet',
     'Presidentskapet',
-    ARRAY['presidenten', 'presidentene', 'stortingspresident'],
-    'Stortingets tre valgte presidentmer (president og to visepresidenter). Leder møter, sørger for saksgang og representerer Stortinget formelt.',
+    ARRAY['presidentene', 'stortingspresident'],
+    'Stortingets tre valgte presidenter (president og to visepresidenter). Leder møter, sørger for saksgang og representerer Stortinget formelt.',
     'stortinget'
   ),
   (
     'saksordforer',
     'Saksordfører',
-    ARRAY['saksordføreren', 'saksordførere', 'ordfører'],
+    ARRAY['saksordføreren', 'saksordførere'],
     'Representant utpekt av komité eller gruppe til å føre sak i plenum. Ordføreren forklarer innstillingen og begrunner linja.',
     'stortinget'
   ),
@@ -226,7 +226,7 @@ VALUES
   (
     'kongelig-resolusjon',
     'Kongelig resolusjon',
-    ARRAY['kongelig resolusjonen', 'resolusjon', 'resolusjoner'],
+    ARRAY['kongelig resolusjonen', 'kongelige resolusjoner', 'kgl. res.'],
     'Vedtak i Kongens navn, særskilt om ansettelse og avskjed av embetsmenn. Skiller seg fra sanksjon av stortingsvedtak.',
     'forvaltning'
   ),

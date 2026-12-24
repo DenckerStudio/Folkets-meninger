@@ -23,6 +23,12 @@ assert.match(
 assert.match(migration, /ON CONFLICT \(slug\) DO NOTHING/);
 assert.match(migration, /'kortvedtak'/);
 assert.match(migration, /'parlamentarisme'/);
+assert.match(migration, /kabinettsporsmal[\s\S]*?spørsmål om tillit/);
+assert.doesNotMatch(migration, /ARRAY\[[^\]]*'ordfører'/);
+assert.doesNotMatch(migration, /ARRAY\[[^\]]*'presidenten'/);
+assert.doesNotMatch(migration, /ARRAY\[[^\]]*'budsjettet'/);
+assert.doesNotMatch(migration, /ARRAY\[[^\]]*'resolusjon'/);
+assert.doesNotMatch(migration, /presidentmer/i);
 assert.doesNotMatch(migration, /WITH CHECK \(true\)/i);
 
 console.log('lib/glossary/political-glossary-migration.test.ts: ok');
