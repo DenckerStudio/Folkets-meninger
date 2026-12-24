@@ -121,7 +121,10 @@ export function PartikartetPairSheet({
         ) : null}
 
         {!loading && detail ? (
-          <div className="mt-6 grid gap-8 pb-8 md:grid-cols-2">
+          <div
+            className="mt-6 grid gap-8 pb-8 md:grid-cols-2"
+            data-testid="partikartet-pair-detail"
+          >
             <ExampleList title="Stemte likt" examples={detail.agreedExamples} />
             <ExampleList title="Stemte ulikt" examples={detail.disagreedExamples} />
           </div>
