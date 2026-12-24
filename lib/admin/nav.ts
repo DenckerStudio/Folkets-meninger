@@ -67,6 +67,14 @@ export const adminHubSections: AdminHubNavSection[] = [
         status: 'active',
         badgeCountKey: 'godkjenning_pending',
       },
+      {
+        id: 'redaksjonspult',
+        title: 'Redaksjonspulten',
+        description: 'Samlet redaksjonskø og ukekalender',
+        href: adminHubRoutes.innhold.redaksjonspult,
+        icon: Newspaper,
+        status: 'active',
+      },
     ],
   },
   {
@@ -256,6 +264,12 @@ export function adminCommandActions(): Array<{
       label: 'Gå til godkjenning',
       href: adminHubRoutes.godkjenning,
       keywords: ['vurder', 'innboks', 'utkast'],
+    },
+    {
+      id: 'cmd-redaksjonspult',
+      label: 'Åpne Redaksjonspulten',
+      href: adminHubRoutes.innhold.redaksjonspult,
+      keywords: ['redaksjon', 'kø', 'kalender', 'faktakvittering'],
     },
     {
       id: 'cmd-godkjenning-system',

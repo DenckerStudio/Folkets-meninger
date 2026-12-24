@@ -1,0 +1,69 @@
+/** Redaksjonelle utkaststyper samlet i Redaksjonspulten. */
+export const EDITORIAL_QUEUE_CONTENT_TYPES = [
+  'blogginnlegg',
+  'om-folkets-meninger',
+  'debattutkast',
+  'sak-utkast',
+  'avstemningsutkast',
+] as const;
+
+export type EditorialQueueContentType = (typeof EDITORIAL_QUEUE_CONTENT_TYPES)[number];
+
+export type EditorialQueueStatus =
+  | 'til_vurdering'
+  | 'ny'
+  | 'utkast'
+  | 'flagget'
+  | 'avvist'
+  | 'utløpt';
+
+export type EditorialFactReceiptReadiness = 'klar' | 'delvis' | 'mangler';
+
+export type EditorialQueueItem = {
+  /** Stabil nøkkel: `{type}:{id}` */
+  key: string;
+  contentType: EditorialQueueContentType;
+  contentId: string;
+  title: string;
+  ingress: string | null;
+  status: EditorialQueueStatus;
+  statusLabel: string;
+  updatedAt: string;
+  /** ISO-tidspunkt for ukekalender (vanligvis updatedAt). */
+  calendarAt: string;
+  sourceCount: number;
+  factReceiptReadiness: EditorialFactReceiptReadiness;
+  priority: number;
+  reviewHref: string;
+  /** Kort merknad, f.eks. utløpsfrist eller sak-id. */
+  hint: string | null;
+};
+
+export const EDITORIAL_CONTENT_TYPE_LABELS: Record<EditorialQueueContentType, string> = {
+  blogginnlegg: 'Blogginnlegg',
+  'om-folkets-meninger': 'Om FM',
+  debattutkast: 'Debattutkast',
+  'sak-utkast': 'Sak-utkast',
+  avstemningsutkast: 'Avstemningsutkast',
+};
+
+export function editorialQueueItemKey(
+  contentType: EditorialQueueContentType,
+  contentId: string,
+): string {
+  return `${contentType}:${contentId.trim()}`;
+}
+
+export function parseEditorialQueueItemKey(
+  raw: string | null | undefined,
+): { contentType: EditorialQueueContentType; contentId: string } | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  const colon = trimmed.indexOf(':');
+  if (colon <= 0) return null;
+  const contentType = trimmed.slice(0, colon) as EditorialQueueContentType;
+  const contentId = trimmed.slice(colon + 1).trim();
+  if (!contentId) return null;
+  if (!EDITORIAL_QUEUE_CONTENT_TYPES.includes(contentType)) return null;
+  return { contentType, contentId };
+}
