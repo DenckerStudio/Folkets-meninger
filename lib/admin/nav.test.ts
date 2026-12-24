@@ -8,6 +8,7 @@ assert.ok(flatIds.includes('godkjenning'));
 assert.ok(flatIds.includes('redaksjonspult'));
 assert.ok(flatIds.includes('innspill'));
 assert.ok(flatIds.includes('kontaktmeldinger'));
+assert.ok(flatIds.includes('begrepsliste'));
 assert.ok(flatIds.includes('sak-avstemning'));
 assert.ok(flatIds.includes('publiseringsstudio'));
 assert.ok(flatIds.includes('appens-fremtid'));
