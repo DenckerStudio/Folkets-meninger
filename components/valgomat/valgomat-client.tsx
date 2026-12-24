@@ -230,7 +230,7 @@ function ValgomatResultsView({
   }
 
   return (
-    <div className="space-y-6">
+    <div data-fm-political-ui="" className="rr-mask space-y-6">
       {tabNav}
       {afterIntro}
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">

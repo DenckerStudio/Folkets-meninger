@@ -95,7 +95,10 @@ export function PollBallot({
   };
 
   return (
-    <section className={cn(!compact && 'rounded-2xl border border-border bg-card p-5 shadow-sm')}>
+    <section
+      data-poll-ballot=""
+      className={cn('rr-mask', !compact && 'rounded-2xl border border-border bg-card p-5 shadow-sm')}
+    >
       {compact ? null : (
         <>
           <h2 className="text-base font-semibold text-foreground">Hva mener du?</h2>

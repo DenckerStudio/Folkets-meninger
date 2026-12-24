@@ -1,6 +1,6 @@
 /**
  * Enforced Content-Security-Policy for fm-web (see next.config.ts headers).
- * Umami loads via same-origin /stats/* — no extra script-src hosts for analytics.
+ * Umami loads via same-origin /stats/*; Rybbit via /api/rybbit/* — no extra script-src hosts for analytics.
  */
 
 const PRODUCTION_IMG_HOSTS = [

@@ -18,7 +18,7 @@ export function ProfilePrivacy({
   accountDeletionPlacement = 'link',
 }: ProfilePrivacyProps) {
   return (
-    <div className="space-y-6">
+    <div data-fm-political-ui="" className="rr-mask space-y-6">
       <ProfileCard title="Slik beskytter vi deg">
         <ol className="space-y-4">
           {[

@@ -762,7 +762,8 @@ export const StemmeChat = forwardRef<StemmeChatHandle, StemmeChatProps>(function
   const chatBody = (
     <div className="flex min-h-0 flex-1 flex-col">
       <div
-        className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-1 py-2"
+        data-fm-rybbit-block=""
+        className="rr-block min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-1 py-2"
         onClick={onInAppNavigate ? handleMessageLinkClick : undefined}
       >
         {welcomeBlock}

@@ -175,7 +175,7 @@ export function ValgomatGuestWizard({ onResults }: ValgomatGuestWizardProps) {
   const currentAnswer = session.answers[current.stortinget_issue_id]?.stance;
 
   return (
-    <div className="space-y-6">
+    <div data-fm-political-ui="" className="rr-mask space-y-6">
       <div className="space-y-2">
         {progressLabel ? (
           <p className="text-sm font-medium text-muted-foreground">{progressLabel}</p>

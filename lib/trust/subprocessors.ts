@@ -52,6 +52,13 @@ export const TRUST_COOLIFY_STACK: SubprocessorRow[] = [
     hosting: 'Egne servere i Norge.',
     codeRef: 'lib/chat/searxng.ts',
   },
+  {
+    name: 'Rybbit (analyse)',
+    purpose:
+      'Anonym sidevisning og besøksstrømmer (funneler), og valgfri session replay med streng masking for brukervennlighet — proxy via nettstedet.',
+    hosting: 'Egen server i Norge (internt nett; nås av appen via RYBBIT_LAN_URL).',
+    codeRef: 'lib/analytics/rybbit-proxy.ts, app/api/rybbit/, lib/analytics/rybbit-script.tsx',
+  },
 ];
 
 /**Eksterne tjenester utenfor norsk server — listes separat med hosting. */
@@ -91,4 +98,4 @@ export const TRUST_THIRD_PARTY_PROVIDERS: SubprocessorRow[] = [
 ];
 
 export const TRUST_ANALYTICS_NOTE =
-  'Vi bruker ikke Google Analytics eller andre annonseanalyseverktøy. Besøk telles anonymt på vår egen server i Norge (sidevisning, henvisning, delingslenke og aggregerte feilkoder), via egen analyse og self-hostet Umami uten informasjonskapsler. Umami lagrer ikke IP-adresser og identifiserer ikke enkeltpersoner — kun aggregert sidebruk. Admin, innlogging, Min side og sider med persondata eller id-er i URL måles ikke. Crawlere filtreres der det er praktisk. Råhendelser slettes etter inntil 365 dager. Vi selger ikke disse opplysningene og deler dem ikke med annonsenettverk. Innloggede administratorer kan se hvem som har opprettet en delingslenke, men ikke hvem som klikket.';
+  'Vi bruker ikke Google Analytics eller andre annonseanalyseverktøy. Besøk telles anonymt på våre egne servere i Norge (sidevisning, henvisning, delingslenke og aggregerte feilkoder), via egen analyse, self-hostet Umami og self-hostet Rybbit — uten analyse-informasjonskapsler og uten kryss-nettstedssporing. Rybbit kan ta opp sterkt maskerte session replay for brukervennlighet; politiske valg, stemmer, skjemafelt og chat er maskert eller utelatt (se avsnittet om Rybbit). Umami lagrer ikke IP-adresser og identifiserer ikke enkeltpersoner — kun aggregert sidebruk. Admin, innlogging, Min side og sider med persondata eller id-er i URL måles ikke der det er praktisk. Crawlere filtreres der det er praktisk. Råhendelser slettes etter inntil 365 dager. Vi selger ikke disse opplysningene og deler dem ikke med annonsenettverk. Innloggede administratorer kan se hvem som har opprettet en delingslenke, men ikke hvem som klikket.';
