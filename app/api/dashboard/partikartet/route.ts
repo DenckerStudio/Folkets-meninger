@@ -38,8 +38,14 @@ export async function GET(request: Request) {
   const { filters, pairPartyA, pairPartyB } = parsePartikartetSearchParams(searchParams);
 
   try {
-    const payload = await getCachedPartikartet(filters, pairPartyA, pairPartyB);
-    return NextResponse.json(payload);
+    const { payload, bypassLongLivedCache } = await getCachedPartikartet(
+      filters,
+      pairPartyA,
+      pairPartyB,
+    );
+    return NextResponse.json(payload, {
+      headers: bypassLongLivedCache ? { 'Cache-Control': 'no-store' } : undefined,
+    });
   } catch (error) {
     console.error('[partikartet] compute failed', error);
     return NextResponse.json({ error: 'Kunne ikke laste partikartet' }, { status: 500 });

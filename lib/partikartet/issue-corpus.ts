@@ -4,6 +4,7 @@ import type { PartikartetFilters } from '@/lib/partikartet/filters';
 import type { PartikartetFilterOptions } from '@/lib/partikartet/types';
 import {
   issueActivityAnchorMs,
+  issueLikelyHasPartyVote,
   issueMatchesFilters,
   mapDetailToIssueRefCore,
   type PartikartetIssueRefCore,
@@ -18,6 +19,11 @@ export const PARTIKARTET_MAX_ISSUES = 48;
 export const PARTIKARTET_FILTER_META_LIMIT = 320;
 
 export type PartikartetIssueRef = PartikartetIssueRefCore;
+
+export type PartikartetIssueCorpusLoad = {
+  issues: PartikartetIssueRef[];
+  issuesWithVoteSignal: number;
+};
 
 function hasServiceSupabase(): boolean {
   return Boolean(
@@ -99,7 +105,7 @@ function matchesWithAnchor(
 export async function loadPartikartetIssueCorpus(
   filters: PartikartetFilters,
   maxIssues = PARTIKARTET_MAX_ISSUES,
-): Promise<PartikartetIssueRef[]> {
+): Promise<PartikartetIssueCorpusLoad> {
   const nowMs = Date.now();
   const twelveMonthsAgoMs = nowMs - 365 * 24 * 60 * 60 * 1000;
   const rows = await loadIssueRowsFromDb(dbFetchLimit(filters, maxIssues));
@@ -142,22 +148,28 @@ export async function loadPartikartetIssueCorpus(
 
   const merged = [...byId.values()];
   merged.sort((a, b) => {
+    const detailA = detailById.get(a.issueId) ?? null;
+    const detailB = detailById.get(b.issueId) ?? null;
+    const voteSignalA = issueLikelyHasPartyVote(detailA, nowMs) ? 1 : 0;
+    const voteSignalB = issueLikelyHasPartyVote(detailB, nowMs) ? 1 : 0;
+    if (voteSignalB !== voteSignalA) return voteSignalB - voteSignalA;
+
     const anchorA =
-      issueActivityAnchorMs(
-        detailById.get(a.issueId) ?? null,
-        lastSyncedById.get(a.issueId) ?? null,
-        nowMs,
-      ) ?? 0;
+      issueActivityAnchorMs(detailA, lastSyncedById.get(a.issueId) ?? null, nowMs) ?? 0;
     const anchorB =
-      issueActivityAnchorMs(
-        detailById.get(b.issueId) ?? null,
-        lastSyncedById.get(b.issueId) ?? null,
-        nowMs,
-      ) ?? 0;
+      issueActivityAnchorMs(detailB, lastSyncedById.get(b.issueId) ?? null, nowMs) ?? 0;
     return anchorB - anchorA;
   });
 
-  return merged.slice(0, maxIssues);
+  const sliced = merged.slice(0, maxIssues);
+  let issuesWithVoteSignal = 0;
+  for (const ref of sliced) {
+    if (issueLikelyHasPartyVote(detailById.get(ref.issueId) ?? null, nowMs)) {
+      issuesWithVoteSignal += 1;
+    }
+  }
+
+  return { issues: sliced, issuesWithVoteSignal };
 }
 
 export async function loadPartikartetFilterOptions(): Promise<PartikartetFilterOptions> {
