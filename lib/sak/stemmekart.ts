@@ -31,7 +31,10 @@ export type StemmekartTotals = {
   for: number;
   mot: number;
   ikkeTilstede: number;
+  /** Avgitte stemmer (for + mot). */
   decided: number;
+  /** Alle representanter i tellingen (for + mot + ikke til stede, ellers decided). */
+  representantTotal: number;
   forPercent: number;
   motPercent: number;
   ikkeTilstedePercent: number;
@@ -148,6 +151,13 @@ export function groupPartiesByBucket(
   return grouped;
 }
 
+function stemmekartRepresentantTotal(forCount: number, motCount: number, absent: number): number {
+  const chamber = forCount + motCount + absent;
+  if (chamber > 0) return chamber;
+  const decided = forCount + motCount;
+  return Math.max(decided, 1);
+}
+
 export function buildStemmekartTotals(votering: SakVotering): StemmekartTotals | null {
   const decided = voteringDecidedCount(votering);
   if (decided <= 0) return null;
@@ -155,15 +165,22 @@ export function buildStemmekartTotals(votering: SakVotering): StemmekartTotals |
   const motCount = Math.max(0, votering.antall_mot ?? 0);
   const absent = Math.max(0, votering.antall_ikke_tilstede ?? 0);
   const decidedDenom = forCount + motCount;
+  const representantTotal = stemmekartRepresentantTotal(forCount, motCount, absent);
   return {
     for: forCount,
     mot: motCount,
     ikkeTilstede: absent,
     decided: decidedDenom,
-    forPercent: percent(forCount, decidedDenom),
-    motPercent: percent(motCount, decidedDenom),
-    ikkeTilstedePercent: percent(absent, Math.max(decidedDenom + absent, 1)),
+    representantTotal,
+    forPercent: percent(forCount, representantTotal),
+    motPercent: percent(motCount, representantTotal),
+    ikkeTilstedePercent: percent(absent, representantTotal),
   };
+}
+
+/** Sum of the three majority-bar segment widths (should be ~100 when absent > 0). */
+export function stemmekartMajorityBarWidthSum(totals: StemmekartTotals): number {
+  return totals.forPercent + totals.motPercent + totals.ikkeTilstedePercent;
 }
 
 export function formatStemmekartVoteringLabel(votering: SakVotering): string {

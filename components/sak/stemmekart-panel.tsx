@@ -44,6 +44,7 @@ function MajorityBar({
   forCount,
   motCount,
   absentCount,
+  representantTotal,
 }: {
   forPercent: number;
   motPercent: number;
@@ -51,7 +52,9 @@ function MajorityBar({
   forCount: number;
   motCount: number;
   absentCount: number;
+  representantTotal: number;
 }) {
+  const shareLabel = `${representantTotal} representanter`;
   const segments = [
     { key: 'for', width: forPercent, className: 'bg-brand', label: 'For' },
     { key: 'mot', width: motPercent, className: 'bg-brand-accent', label: 'Mot' },
@@ -68,7 +71,7 @@ function MajorityBar({
       <div
         className="flex h-4 overflow-hidden rounded-full bg-muted"
         role="img"
-        aria-label={`Stemmefordeling: For ${forPercent} prosent, Mot ${motPercent} prosent, ikke til stede ${absentCount}`}
+        aria-label={`Stemmefordeling blant ${representantTotal} representanter: For ${forPercent} prosent, Mot ${motPercent} prosent, ikke til stede ${absentPercent} prosent`}
       >
         {segments.map((segment) => (
           <div
@@ -81,15 +84,17 @@ function MajorityBar({
       </div>
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
         <li>
-          <span className="font-medium text-brand">For</span> {forCount} ({forPercent} %)
+          <span className="font-medium text-brand">For</span> {forCount} · {forPercent} % av{' '}
+          {shareLabel}
         </li>
         <li>
-          <span className="font-medium text-brand-accent">Mot</span> {motCount} ({motPercent} %)
+          <span className="font-medium text-brand-accent">Mot</span> {motCount} · {motPercent} % av{' '}
+          {shareLabel}
         </li>
         {absentCount > 0 ? (
           <li>
-            <span className="font-medium text-foreground">Ikke til stede</span> {absentCount} (
-            {absentPercent} %)
+            <span className="font-medium text-foreground">Ikke til stede</span> {absentCount} ·{' '}
+            {absentPercent} % av {shareLabel}
           </li>
         ) : null}
       </ul>
@@ -229,6 +234,7 @@ export function StemmekartPanel({ bundle }: { bundle: StemmekartBundle }) {
               forCount={model.totals.for}
               motCount={model.totals.mot}
               absentCount={model.totals.ikkeTilstede}
+              representantTotal={model.totals.representantTotal}
             />
           ) : (
             <p className="text-sm text-muted-foreground">

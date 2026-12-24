@@ -5,6 +5,7 @@ import {
   buildStemmekartTotals,
   classifyPartyVoteBucket,
   sortPartyStemmekartRows,
+  stemmekartMajorityBarWidthSum,
 } from '@/lib/sak/stemmekart';
 import {
   buildStemmekartBundleFromParts,
@@ -52,6 +53,31 @@ const mainVote: SakVotering = {
 
 const mainTotals = buildStemmekartTotals(mainVote);
 assert.ok(mainTotals);
+assert.equal(mainTotals.representantTotal, 100);
+assert.equal(mainTotals.forPercent, 85);
+assert.equal(mainTotals.motPercent, 12);
+assert.equal(mainTotals.ikkeTilstedePercent, 3);
+assert.equal(stemmekartMajorityBarWidthSum(mainTotals), 100);
+
+const sak200404Vote: SakVotering = {
+  votering_id: 99,
+  antall_for: 86,
+  antall_mot: 15,
+  antall_ikke_tilstede: 68,
+  vedtatt: true,
+  personlig_votering: true,
+};
+const sak200404Totals = buildStemmekartTotals(sak200404Vote);
+assert.ok(sak200404Totals);
+assert.equal(sak200404Totals.representantTotal, 169);
+assert.equal(sak200404Totals.forPercent, 51);
+assert.equal(sak200404Totals.motPercent, 9);
+assert.equal(sak200404Totals.ikkeTilstedePercent, 40);
+assert.ok(
+  Math.abs(stemmekartMajorityBarWidthSum(sak200404Totals) - 100) <= 1,
+  `bar widths should sum to ~100, got ${stemmekartMajorityBarWidthSum(sak200404Totals)}`,
+);
+
 const outcome = resolveStemmekartOutcome({
   votering: mainVote,
   totals: mainTotals,
