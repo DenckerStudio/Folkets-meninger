@@ -1,9 +1,12 @@
+'use client';
+
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
 import { parseMarkdown, type InlineNode } from '@/lib/chat/markdown';
 import type { ChatSourceLink } from '@/lib/chat/source-links';
 import { cn } from '@/lib/utils';
+import { PartyInlinePlainText } from '@/components/saker/party-inline-plain-text';
 
 type SourceMap = ReadonlyMap<number, ChatSourceLink>;
 
@@ -79,7 +82,9 @@ function renderInline(nodes: InlineNode[], sources?: SourceMap): ReactNode[] {
           </a>
         );
       default:
-        return <span key={index}>{node.value}</span>;
+        return (
+          <PartyInlinePlainText key={index} text={node.value} as="span" />
+        );
     }
   });
 }

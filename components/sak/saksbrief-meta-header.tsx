@@ -1,6 +1,7 @@
 import { SakProcessingBadge } from '@/components/sak/sak-meta';
 import type { SakStatusHighlight } from '@/lib/sak/sak-status-highlights';
 import { sakNummerMetaSessionPart } from '@/lib/sak/sak-meta-display';
+import { PartyInlinePlainText } from '@/components/saker/party-inline-plain-text';
 import { cn } from '@/lib/utils';
 
 export function SaksbriefMetaHeader({
@@ -41,7 +42,7 @@ export function SaksbriefMetaHeader({
       {henvisning ? (
         <p className="text-sm leading-relaxed text-muted-foreground">
           <span className="sr-only">Hva saken gjelder: </span>
-          {henvisning}
+          <PartyInlinePlainText text={henvisning} />
         </p>
       ) : null}
     </header>
