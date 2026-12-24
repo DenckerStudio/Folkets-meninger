@@ -1,5 +1,4 @@
 import {
-  accumulatePartyPairFromRows,
   createEmptyPartyPairMatrix,
   findCrossBlocSurprises,
   getPartyPairStats,
@@ -13,7 +12,12 @@ import {
   type PartikartetFilters,
   periodLabelNb,
 } from '@/lib/partikartet/filters';
-import { partyStanceFromRows, type VoteringsresultatRow } from '@/lib/sammenlign/votering-results';
+import {
+  accumulatePartyPairFromCompactVotes,
+  type CompactPartyVotes,
+  partyStanceFromCompactVotes,
+  PARTIKARTET_PARTY_ORDER,
+} from '@/lib/partikartet/compact-votes';
 import { PARTY_LABELS } from '@/lib/stortinget-votering-rag';
 import type {
   PartikartetFilterOptions,
@@ -30,7 +34,8 @@ export type PartikartetVoteringRecord = {
   voteringId: string;
   voteringTema: string;
   votedAtIso: string | null;
-  rows: VoteringsresultatRow[];
+  /** Per-party flertallsposisjon (`f`/`m`/`.`) — ikke rå representant-rader (cache-vennlig). */
+  votes: CompactPartyVotes;
 };
 
 export type PartikartetBaseEvaluation = {
@@ -42,7 +47,7 @@ export type PartikartetBaseEvaluation = {
   upstream: PartikartetVoteFetchStats;
 };
 
-const PARTY_IDS = Object.keys(PARTY_LABELS);
+const PARTY_IDS = PARTIKARTET_PARTY_ORDER;
 
 function buildExample(
   record: PartikartetVoteringRecord,
@@ -78,8 +83,8 @@ export function buildPartikartetPairDetail(
   const disagreedExamples: PartikartetVoteExample[] = [];
 
   for (const record of records) {
-    const voteA = partyStanceFromRows(record.rows, partyA);
-    const voteB = partyStanceFromRows(record.rows, partyB);
+    const voteA = partyStanceFromCompactVotes(record.votes, partyA);
+    const voteB = partyStanceFromCompactVotes(record.votes, partyB);
     if (voteA !== 'for' && voteA !== 'mot') continue;
     if (voteB !== 'for' && voteB !== 'mot') continue;
 
@@ -94,7 +99,7 @@ export function buildPartikartetPairDetail(
   const matrixForStats = matrix ?? createEmptyPartyPairMatrix();
   if (!matrix) {
     for (const record of records) {
-      accumulatePartyPairFromRows(matrixForStats, record.rows, PARTY_IDS);
+      accumulatePartyPairFromCompactVotes(matrixForStats, record.votes, PARTY_IDS);
     }
   }
   const cell = toPartyPairCell(getPartyPairStats(matrixForStats, partyA, partyB));
@@ -114,7 +119,7 @@ export function buildPartikartetMatrixFromRecords(
   const matrix = createEmptyPartyPairMatrix();
   let comparableVoteringer = 0;
   for (const record of records) {
-    const counted = accumulatePartyPairFromRows(matrix, record.rows, PARTY_IDS);
+    const counted = accumulatePartyPairFromCompactVotes(matrix, record.votes, PARTY_IDS);
     if (counted) comparableVoteringer += 1;
   }
   return { matrix, comparableVoteringer };

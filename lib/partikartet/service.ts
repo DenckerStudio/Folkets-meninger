@@ -8,6 +8,7 @@ import {
 } from '@/lib/partikartet/compute-core';
 import { loadPartikartetFilterOptions, loadPartikartetIssueCorpus } from '@/lib/partikartet/issue-corpus';
 import type { PartikartetFilters } from '@/lib/partikartet/filters';
+import { compactPartyVotesFromRows } from '@/lib/partikartet/compact-votes';
 import { createSammenlignVoteringCache } from '@/lib/sammenlign/votering-cache';
 import {
   isProtocolVotering,
@@ -88,7 +89,7 @@ async function resolvePrimaryVotering(
     voteringId,
     voteringTema: primary.votering_tema?.trim() || 'Votering',
     votedAtIso: ms ? new Date(ms).toISOString() : null,
-    rows,
+    votes: compactPartyVotesFromRows(rows),
   };
 }
 
