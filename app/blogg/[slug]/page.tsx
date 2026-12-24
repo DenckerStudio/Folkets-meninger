@@ -41,6 +41,7 @@ import { FORMBRICKS_ACTION_BLOGG_READ } from '@/lib/formbricks/actions';
 import { ContentListenPlayer } from '@/components/audio/content-listen-player';
 import { GlossaryPublicScope } from '@/components/glossary/glossary-public-scope';
 import { GlossaryRichText } from '@/components/glossary/glossary-rich-text';
+import { PartyInlineMarkProvider } from '@/components/saker/party-inline-mark-context';
 
 export const revalidate = 3600;
 
@@ -185,11 +186,13 @@ export default async function BlogPostPage({ params }: PageProps) {
 
           <div className="min-w-0 space-y-8" data-landing-section>
             {post.argument_map ? <BlogArgumentMap snapshot={post.argument_map} /> : null}
-            <BlogArticleBody
-              markdown={post.body_md}
-              className="prose-lg"
-              citationSources={citationSources}
-            />
+            <PartyInlineMarkProvider>
+              <BlogArticleBody
+                markdown={post.body_md}
+                className="prose-lg"
+                citationSources={citationSources}
+              />
+            </PartyInlineMarkProvider>
             <BlogPostSources sources={post.sources} />
             <ShareButton
               url={canonicalUrl}

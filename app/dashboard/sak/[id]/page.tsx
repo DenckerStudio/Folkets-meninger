@@ -59,7 +59,9 @@ import { loadSakRelatedDiscovery } from '@/lib/sak/sak-related-discovery.server'
 import { ContentListenPlayer } from '@/components/audio/content-listen-player';
 import { SaksbriefJumpNav } from '@/components/sak/saksbrief-jump-nav';
 import { SaksbriefMetaHeader } from '@/components/sak/saksbrief-meta-header';
+import { SaksbriefSaksgangStrip } from '@/components/sak/saksbrief-saksgang-strip';
 import { SaksbriefStemmekartAsync } from '@/components/sak/saksbrief-stemmekart-async';
+import { PartyInlineMarkProvider } from '@/components/saker/party-inline-mark-context';
 import { komiteNameFromDetail } from '@/lib/sak/similar-issues-labels';
 import {
   SAKSBRIEF_DOKUMENTER_ANCHOR_ID,
@@ -287,6 +289,7 @@ export default async function SakPage({
 
   return (
     <GlossaryPublicScope>
+    <PartyInlineMarkProvider>
     <DashboardPage
       className={cn(
         'mx-auto w-full min-w-0 max-w-5xl overflow-x-clip sm:space-y-10',
@@ -307,13 +310,19 @@ export default async function SakPage({
 
       <section id={SAKSBRIEF_SAMMENDRAG_ANCHOR_ID} className="scroll-mt-24 space-y-4 sm:space-y-5">
         {!isDedicatedResearchSak ? (
-          <SaksbriefMetaHeader
-            highlight={statusHighlight}
-            komiteName={komiteName}
-            sakNummer={detailedContent?.sak_nummer}
-            sakSesjon={detailedContent?.sak_sesjon}
-            henvisning={henvisningForBrief}
-          />
+          <>
+            <SaksbriefMetaHeader
+              highlight={statusHighlight}
+              komiteName={komiteName}
+              sakNummer={detailedContent?.sak_nummer}
+              sakSesjon={detailedContent?.sak_sesjon}
+              henvisning={henvisningForBrief}
+            />
+            <SaksbriefSaksgangStrip
+              detail={detailedContent ?? null}
+              treatmentStatus={sak.status}
+            />
+          </>
         ) : null}
         <div className="flex flex-wrap items-center gap-1.5 opacity-90">
           {displaySakKind ? (
@@ -377,7 +386,9 @@ export default async function SakPage({
         {!isDedicatedResearchSak && statusHighlight ? (
           <SakStatusCard sakId={sak.id} highlight={statusHighlight} />
         ) : null}
-        {!isDedicatedResearchSak ? <SakKortFortalt summary={storedSummary} /> : null}
+        {!isDedicatedResearchSak ? (
+          <SakKortFortalt summary={storedSummary} vedtakText={kortvedtak ?? null} />
+        ) : null}
         {!isDedicatedResearchSak ? (
           <SakAiSummaryDeferred
             sakId={sak.id}
@@ -446,6 +457,7 @@ export default async function SakPage({
 
       <NewsletterForm variant="inline" trackingSource="sak_page" className="mt-8" />
     </DashboardPage>
+    </PartyInlineMarkProvider>
     </GlossaryPublicScope>
   );
 }

@@ -1,10 +1,12 @@
+'use client';
+
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
-import { GlossaryRichText } from '@/components/glossary/glossary-rich-text';
 import { parseMarkdown, type InlineNode } from '@/lib/chat/markdown';
 import type { ChatSourceLink } from '@/lib/chat/source-links';
 import { cn } from '@/lib/utils';
+import { PartyInlinePlainText } from '@/components/saker/party-inline-plain-text';
 
 type SourceMap = ReadonlyMap<number, ChatSourceLink>;
 
@@ -48,7 +50,7 @@ function renderInline(nodes: InlineNode[], sources?: SourceMap): ReactNode[] {
   return nodes.map((node, index) => {
     switch (node.type) {
       case 'text':
-        return <GlossaryRichText key={index} text={node.value} />;
+        return <PartyInlinePlainText key={index} text={node.value} as="span" />;
       case 'citation':
         return renderCitation(node.n, index, sources);
       case 'strong':

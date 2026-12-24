@@ -7,7 +7,7 @@ import { sakSummaryReadyFromStored } from '@/lib/ai-summary/sak-summary-fetch';
 import { isDisplayableAiSummaryKostnad } from '@/lib/ai-summary/display-kostnad';
 import { sanitizeAiSummaryForPublicDisplay } from '@/lib/ai-summary/public-display';
 import { cleanForslagForDisplay } from '@/lib/ai-summary/forslag';
-import { GlossaryRichText } from '@/components/glossary/glossary-rich-text';
+import { PartyInlinePlainText } from '@/components/saker/party-inline-plain-text';
 
 function FactBlock({
   icon: Icon,
@@ -28,7 +28,7 @@ function FactBlock({
         <span className="min-w-0 break-words">{label}</span>
       </div>
       <p className="text-sm leading-relaxed break-words text-foreground">
-        <GlossaryRichText text={text} />
+        <PartyInlinePlainText text={text} />
       </p>
     </div>
   );
@@ -77,7 +77,7 @@ export function SakKortFortalt({
       <h2 className="text-sm font-semibold uppercase tracking-wide text-brand/80">Kort fortalt</h2>
       {narrative ? (
         <p className="mt-3 text-base leading-relaxed text-pretty text-foreground">
-          <GlossaryRichText text={narrative} />
+          <PartyInlinePlainText text={narrative} />
         </p>
       ) : null}
 
@@ -89,7 +89,7 @@ export function SakKortFortalt({
           <ol className="list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-foreground">
             {forslag.map((item, index) => (
               <li key={`${index}-${item.slice(0, 40)}`} className="break-words pl-1">
-                <GlossaryRichText text={item} />
+                <PartyInlinePlainText text={item} />
               </li>
             ))}
           </ol>

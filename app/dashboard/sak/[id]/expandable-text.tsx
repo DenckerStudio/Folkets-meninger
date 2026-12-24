@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { motion } from 'motion/react';
-import { GlossaryRichText } from '@/components/glossary/glossary-rich-text';
+import { PartyInlinePlainText } from '@/components/saker/party-inline-plain-text';
 
 function stripHtml(html: string): string {
   return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -35,7 +35,7 @@ export default function ExpandableText({
           <div
             className={`break-words whitespace-pre-wrap text-muted-foreground ${!isExpanded && isLong ? 'line-clamp-4 overflow-hidden' : ''}`}
           >
-            <GlossaryRichText text={shown} />
+            <PartyInlinePlainText text={shown} />
           </div>
         </motion.div>
         {!isExpanded && isLong && (
