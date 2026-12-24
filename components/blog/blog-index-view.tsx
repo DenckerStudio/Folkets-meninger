@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { BlogCategoryChips } from '@/components/blog/blog-category-chips';
 import { BlogCtaBand } from '@/components/blog/blog-cta-band';
 import { BlogFeaturedHero } from '@/components/blog/blog-featured-hero';
@@ -9,10 +8,8 @@ import { LandingSectionContainer } from '@/components/landing-section-container'
 import { LandingHeadingRule } from '@/components/icons/civic';
 import { blogIndexBreadcrumbJsonLd } from '@/lib/blog/json-ld';
 import type { BlogCategory, BlogPostListItem, BlogPostPublic } from '@/lib/blog/types';
-import { blogRssPath } from '@/lib/blog/urls';
+import { RssSubscribeButton } from '@/components/rss/rss-subscribe-button';
 import { routes } from '@/lib/routes';
-import { touchTargetLinkClass } from '@/lib/touch-target';
-import { cn } from '@/lib/utils';
 
 type BlogIndexViewProps = {
   title: string;
@@ -51,15 +48,7 @@ export function BlogIndexView({
         <LandingHeadingRule className="landing-heading-rule--center" />
         <p className="mt-5 text-lg leading-relaxed text-[#001433]/70">{intro}</p>
         <p className="mt-4 text-sm text-[#001433]/60">
-          <Link
-            href={blogRssPath()}
-            className={cn(
-              touchTargetLinkClass,
-              'inline-flex rounded-md px-2 font-medium text-[#00205b] hover:text-[#ba0c2f]',
-            )}
-          >
-            RSS-feed
-          </Link>
+          <RssSubscribeButton defaultFeed="blogg" variant="landing" label="Følg via RSS" />
         </p>
       </header>
 
@@ -76,8 +65,8 @@ export function BlogIndexView({
           >
             <p className="text-lg font-semibold text-[#001433]">Ingen artikler ennå</p>
             <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-[#001433]/65">
-              Vi publiserer forklaringer her når de er godkjent i redaksjonen. Følg med via RSS-feeden
-              under overskriften.
+              Vi publiserer forklaringer her når de er godkjent i redaksjonen. Følg med via RSS under
+              overskriften.
             </p>
           </div>
         ) : (

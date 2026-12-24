@@ -60,4 +60,14 @@ assert.ok(
   '/dashboard/utforsk/reels must appear before /dashboard/utforsk/:path*',
 );
 
+const sakerIssue = redirects.find(
+  (r) => r.destination === '/dashboard/sak/:id' && /^\/saker\/:id\(.+\)$/.test(r.source),
+);
+assert.ok(sakerIssue, 'missing /saker/:id numeric redirect');
+assert.match(sakerIssue.source, /\\d/, 'expected numeric path-to-regexp on /saker/:id');
+assert.ok(
+  !redirects.some((r) => r.source === '/saker/:path*'),
+  '/saker/rss.xml must not be swept into a /saker/:path* → dashboard redirect',
+);
+
 console.log(`lib/next-config-redirects.test.ts: ok (${redirects.length} rules, no redirect chains)`);

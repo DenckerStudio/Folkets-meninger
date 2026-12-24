@@ -13,6 +13,7 @@ import { ANALYTICS_FOOTER_NOTICE } from '@/lib/analytics/collection-notice';
 import { useGuestNavVisibility } from '@/components/guest-nav-visibility-provider';
 import { isHrefHiddenForGuest } from '@/lib/public-pages/guest-nav-visibility';
 import { LANDING_FOOTER_TAGLINE } from '@/lib/landing/homepage-copy';
+import { RssSubscribeButton } from '@/components/rss/rss-subscribe-button';
 
 const platformLinks = [
   { href: routes.saker, label: 'Saker' },
@@ -157,9 +158,12 @@ export function LandingFooter() {
           ) : null}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-[#001433]/70">© {year} Folkets meninger. Alle rettigheter forbeholdt.</p>
-            <p className="text-xs text-[#001433]/70">
-              Uavhengig initiativ — vi samarbeider ikke med Regjeringen eller Stortinget.
-            </p>
+            <div className="flex flex-wrap items-center gap-3 sm:justify-end">
+              <RssSubscribeButton variant="footer" label="RSS" />
+              <p className="text-xs text-[#001433]/70">
+                Uavhengig initiativ — vi samarbeider ikke med Regjeringen eller Stortinget.
+              </p>
+            </div>
           </div>
         </div>
       </div>
