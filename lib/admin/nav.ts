@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   Lightbulb,
   Mail,
+  Megaphone,
   ListChecks,
   Newspaper,
   PenLine,
@@ -103,6 +104,14 @@ export const adminHubSections: AdminHubNavSection[] = [
         description: 'Redaksjonelle bloggutkast til vurdering',
         href: godkjenningHref('blogginnlegg'),
         icon: Newspaper,
+        status: 'active',
+      },
+      {
+        id: 'publiseringsstudio',
+        title: 'Publiseringsstudio',
+        description: 'SoMe- og nyhetsbrev-utkast til manuell publisering',
+        href: adminHubRoutes.innhold.publiseringsstudio,
+        icon: Megaphone,
         status: 'active',
       },
       {
@@ -268,6 +277,12 @@ export function adminCommandActions(): Array<{
       label: 'Bloggutkast til vurdering',
       href: godkjenningHref('blogginnlegg'),
       keywords: ['artikler', 'blogg', 'redaksjon'],
+    },
+    {
+      id: 'cmd-innhold-publiseringsstudio',
+      label: 'Åpne publiseringsstudio',
+      href: adminHubRoutes.innhold.publiseringsstudio,
+      keywords: ['some', 'nyhetsbrev', 'postiz', 'listmonk', 'sosiale medier'],
     },
     {
       id: 'cmd-innhold-om-fm',
