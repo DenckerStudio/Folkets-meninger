@@ -1,0 +1,864 @@
+'use client';
+
+import { useCallback, useId, useMemo, useState } from 'react';
+import { ExternalLink, Loader2, Plus } from 'lucide-react';
+import { PublishingIntegrationStatusBanner } from '@/components/admin/publishing-studio/integration-status-banner';
+import { NewsletterEmailPreview } from '@/components/admin/publishing-studio/newsletter-email-preview';
+import { SomeChannelPreviewCard } from '@/components/admin/publishing-studio/some-channel-preview';
+import { WorkflowStatusBadge } from '@/components/admin/publishing-studio/workflow-status-badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  PUBLISHING_SOME_CHANNELS,
+  SOME_CHANNEL_LABELS,
+  checkSomeHashtags,
+  checkSomeLinkUrl,
+  composeSomePostText,
+  someLengthStatus,
+  type PublishingSomeChannel,
+} from '@/lib/admin/publishing-studio/channels';
+import type { PublishingStudioCapabilities } from '@/lib/admin/publishing-studio/integration-status';
+import {
+  checklistHasBlockingFails,
+  runNewsletterPreflightChecklist,
+  type NewsletterDraftItem,
+} from '@/lib/admin/publishing-studio/newsletter-checklist';
+import type { NewsletterDraftRow, SomeDraftRow } from '@/lib/admin/publishing-studio/service';
+import { PUBLIC_APP_URL, routes } from '@/lib/routes';
+import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
+import { cn } from '@/lib/utils';
+
+type StudioTab = 'some' | 'nyhetsbrev';
+
+type Props = {
+  initialTab: StudioTab;
+  capabilities: PublishingStudioCapabilities;
+  initialSomeDrafts: SomeDraftRow[];
+  initialNewsletterDrafts: NewsletterDraftRow[];
+  someTableMissing: boolean;
+  newsletterTableMissing: boolean;
+  seedRelated?: {
+    kind: 'blog' | 'sak';
+    id: string;
+    title: string;
+  } | null;
+};
+
+function newItemId(): string {
+  return `item-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+export function PublishingStudioClient({
+  initialTab,
+  capabilities,
+  initialSomeDrafts,
+  initialNewsletterDrafts,
+  someTableMissing,
+  newsletterTableMissing,
+  seedRelated,
+}: Props) {
+  const tablistId = useId();
+  const [tab, setTab] = useState<StudioTab>(initialTab);
+  const [someDrafts, setSomeDrafts] = useState(initialSomeDrafts);
+  const [newsletterDrafts, setNewsletterDrafts] = useState(initialNewsletterDrafts);
+  const [selectedSomeId, setSelectedSomeId] = useState<string | null>(
+    initialSomeDrafts[0]?.id ?? null,
+  );
+  const [selectedNewsletterId, setSelectedNewsletterId] = useState<string | null>(
+    initialNewsletterDrafts[0]?.id ?? null,
+  );
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [newsletterViewport, setNewsletterViewport] = useState<'desktop' | 'mobile'>('desktop');
+
+  const selectedSome = useMemo(
+    () => someDrafts.find((draft) => draft.id === selectedSomeId) ?? null,
+    [someDrafts, selectedSomeId],
+  );
+  const selectedNewsletter = useMemo(
+    () => newsletterDrafts.find((draft) => draft.id === selectedNewsletterId) ?? null,
+    [newsletterDrafts, selectedNewsletterId],
+  );
+
+  const [someForm, setSomeForm] = useState(() => ({
+    channel: (selectedSome?.channel ?? 'x') as PublishingSomeChannel,
+    bodyText: selectedSome?.bodyText ?? '',
+    linkUrl: selectedSome?.linkUrl ?? '',
+    hashtagsText: (selectedSome?.hashtags ?? []).join(' '),
+    scheduledAtLocal: toLocalInputValue(selectedSome?.scheduledAt),
+    relatedTitle: selectedSome?.relatedTitle ?? seedRelated?.title ?? '',
+    relatedKind: selectedSome?.relatedKind ?? seedRelated?.kind ?? null,
+    relatedId: selectedSome?.relatedId ?? seedRelated?.id ?? '',
+  }));
+
+  const [newsletterForm, setNewsletterForm] = useState(() => ({
+    subject: selectedNewsletter?.subject ?? '',
+    preheader: selectedNewsletter?.preheader ?? '',
+    introText: selectedNewsletter?.introText ?? '',
+    items: selectedNewsletter?.items ?? defaultNewsletterItems(seedRelated),
+    scheduledAtLocal: toLocalInputValue(selectedNewsletter?.scheduledAt),
+  }));
+
+  const syncSomeForm = useCallback((draft: SomeDraftRow | null) => {
+    if (!draft) return;
+    setSomeForm({
+      channel: draft.channel,
+      bodyText: draft.bodyText,
+      linkUrl: draft.linkUrl ?? '',
+      hashtagsText: draft.hashtags.join(' '),
+      scheduledAtLocal: toLocalInputValue(draft.scheduledAt),
+      relatedTitle: draft.relatedTitle ?? '',
+      relatedKind: draft.relatedKind,
+      relatedId: draft.relatedId ?? '',
+    });
+  }, []);
+
+  const syncNewsletterForm = useCallback((draft: NewsletterDraftRow | null) => {
+    if (!draft) return;
+    setNewsletterForm({
+      subject: draft.subject,
+      preheader: draft.preheader,
+      introText: draft.introText,
+      items: draft.items,
+      scheduledAtLocal: toLocalInputValue(draft.scheduledAt),
+    });
+  }, []);
+
+  const composedSome = useMemo(
+    () =>
+      composeSomePostText({
+        body: someForm.bodyText,
+        linkUrl: someForm.linkUrl,
+        hashtags: someForm.hashtagsText.split(/\s+/).filter(Boolean),
+      }),
+    [someForm.bodyText, someForm.hashtagsText, someForm.linkUrl],
+  );
+
+  const lengthInfo = someLengthStatus(someForm.channel, composedSome);
+  const linkCheck = checkSomeLinkUrl(someForm.linkUrl);
+  const hashtagCheck = checkSomeHashtags(someForm.hashtagsText.split(/\s+/).filter(Boolean));
+
+  const newsletterChecklist = useMemo(
+    () =>
+      runNewsletterPreflightChecklist({
+        subject: newsletterForm.subject,
+        preheader: newsletterForm.preheader,
+        introText: newsletterForm.introText,
+        items: newsletterForm.items,
+      }),
+    [newsletterForm],
+  );
+
+  const createSomeDraft = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const res = await fetch('/api/admin/publishing-studio/some-drafts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          channel: someForm.channel,
+          body_text: someForm.bodyText,
+          link_url: someForm.linkUrl || null,
+          hashtags: someForm.hashtagsText.split(/\s+/).filter(Boolean),
+          related_kind: someForm.relatedKind,
+          related_id: someForm.relatedId || null,
+          related_title: someForm.relatedTitle || null,
+          scheduled_at: fromLocalInputValue(someForm.scheduledAtLocal),
+        }),
+      });
+      const json = (await res.json()) as { draft?: SomeDraftRow; error?: string };
+      if (!res.ok || !json.draft) {
+        setMessage(json.error ?? 'Kunne ikke opprette SoMe-utkast.');
+        return;
+      }
+      setSomeDrafts((prev) => [json.draft!, ...prev]);
+      setSelectedSomeId(json.draft.id);
+      syncSomeForm(json.draft);
+      setMessage('SoMe-utkast opprettet.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveSomeDraft = async () => {
+    if (!selectedSome) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const res = await fetch(
+        `/api/admin/publishing-studio/some-drafts/${encodeURIComponent(selectedSome.id)}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            channel: someForm.channel,
+            body_text: someForm.bodyText,
+            link_url: someForm.linkUrl || null,
+            hashtags: someForm.hashtagsText.split(/\s+/).filter(Boolean),
+            related_kind: someForm.relatedKind,
+            related_id: someForm.relatedId || null,
+            related_title: someForm.relatedTitle || null,
+            scheduled_at: fromLocalInputValue(someForm.scheduledAtLocal),
+          }),
+        },
+      );
+      const json = (await res.json()) as { draft?: SomeDraftRow; error?: string };
+      if (!res.ok || !json.draft) {
+        setMessage(json.error ?? 'Kunne ikke lagre SoMe-utkast.');
+        return;
+      }
+      setSomeDrafts((prev) => prev.map((d) => (d.id === json.draft!.id ? json.draft! : d)));
+      syncSomeForm(json.draft);
+      setMessage('SoMe-utkast lagret.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const createNewsletterDraft = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const res = await fetch('/api/admin/publishing-studio/newsletter-drafts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subject: newsletterForm.subject,
+          preheader: newsletterForm.preheader,
+          intro_text: newsletterForm.introText,
+          items: newsletterForm.items,
+          scheduled_at: fromLocalInputValue(newsletterForm.scheduledAtLocal),
+        }),
+      });
+      const json = (await res.json()) as { draft?: NewsletterDraftRow; error?: string };
+      if (!res.ok || !json.draft) {
+        setMessage(json.error ?? 'Kunne ikke opprette nyhetsbrev-utkast.');
+        return;
+      }
+      setNewsletterDrafts((prev) => [json.draft!, ...prev]);
+      setSelectedNewsletterId(json.draft.id);
+      syncNewsletterForm(json.draft);
+      setMessage('Nyhetsbrev-utkast opprettet.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveNewsletterDraft = async () => {
+    if (!selectedNewsletter) return;
+    if (checklistHasBlockingFails(newsletterChecklist)) {
+      setMessage('Rett opp i sjekklisten før du lagrer utkastet.');
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    try {
+      const res = await fetch(
+        `/api/admin/publishing-studio/newsletter-drafts/${encodeURIComponent(selectedNewsletter.id)}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            subject: newsletterForm.subject,
+            preheader: newsletterForm.preheader,
+            intro_text: newsletterForm.introText,
+            items: newsletterForm.items,
+            scheduled_at: fromLocalInputValue(newsletterForm.scheduledAtLocal),
+          }),
+        },
+      );
+      const json = (await res.json()) as { draft?: NewsletterDraftRow; error?: string };
+      if (!res.ok || !json.draft) {
+        setMessage(json.error ?? 'Kunne ikke lagre nyhetsbrev-utkast.');
+        return;
+      }
+      setNewsletterDrafts((prev) => prev.map((d) => (d.id === json.draft!.id ? json.draft! : d)));
+      syncNewsletterForm(json.draft);
+      setMessage('Nyhetsbrev-utkast lagret.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6" lang="nb-NO">
+      <PublishingIntegrationStatusBanner capabilities={capabilities} />
+
+      <div
+        className="-mx-1 flex gap-1 overflow-x-auto rounded-xl bg-muted/50 p-1 sm:mx-0"
+        role="tablist"
+        aria-label="Publiseringsstudio"
+      >
+        {(
+          [
+            ['some', 'SoMe-utkast (Postiz)'],
+            ['nyhetsbrev', 'Nyhetsbrev-utkast (Listmonk)'],
+          ] as const
+        ).map(([id, label]) => {
+          const selected = tab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => setTab(id)}
+              className={cn(
+                'inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg px-3 py-2.5 text-sm font-medium',
+                VURDER_FOCUS_RING,
+                selected
+                  ? 'bg-card text-brand shadow-sm'
+                  : 'text-muted-foreground hover:bg-card/60 hover:text-foreground',
+              )}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+
+      {message ? (
+        <p className="text-sm text-muted-foreground" role="status">
+          {message}
+        </p>
+      ) : null}
+
+      {tab === 'some' ? (
+        <section className="grid gap-6 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]" aria-labelledby={`${tablistId}-some`}>
+          <div className="space-y-3">
+            <h3 id={`${tablistId}-some`} className="text-base font-semibold text-foreground">
+              Dine SoMe-utkast
+            </h3>
+            {someTableMissing ? (
+              <p className="text-sm text-muted-foreground">
+                Tabellen for SoMe-utkast mangler (venter på database-migrering).
+              </p>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 w-full justify-start gap-2"
+              disabled={busy || someTableMissing}
+              onClick={() => void createSomeDraft()}
+            >
+              <Plus className="size-4" aria-hidden />
+              Nytt utkast
+            </Button>
+            <ul className="space-y-2">
+              {someDrafts.map((draft) => (
+                <li key={draft.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedSomeId(draft.id);
+                      syncSomeForm(draft);
+                    }}
+                    className={cn(
+                      'w-full rounded-lg border px-3 py-3 text-left text-sm',
+                      selectedSomeId === draft.id
+                        ? 'border-brand/40 bg-brand/5'
+                        : 'border-border bg-card hover:bg-muted/40',
+                      VURDER_FOCUS_RING,
+                    )}
+                  >
+                    <p className="font-medium text-foreground">
+                      {SOME_CHANNEL_LABELS[draft.channel]}
+                      {draft.relatedTitle ? ` · ${draft.relatedTitle}` : ''}
+                    </p>
+                    <p className="mt-1 line-clamp-2 text-muted-foreground">
+                      {draft.bodyText || 'Tomt utkast'}
+                    </p>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="space-y-6">
+            {!selectedSome ? (
+              <p className="text-sm text-muted-foreground">
+                Velg et utkast eller opprett et nytt for å begynne.
+              </p>
+            ) : (
+              <>
+                <WorkflowStatusBadge
+                  status={selectedSome.workflowStatus}
+                  scheduledAt={selectedSome.scheduledAt}
+                />
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <label htmlFor="some-channel" className="text-sm font-medium text-foreground">
+                        Kanal
+                      </label>
+                      <select
+                        id="some-channel"
+                        className="flex min-h-11 w-full rounded-md border border-border bg-background px-3 text-sm"
+                        value={someForm.channel}
+                        onChange={(event) =>
+                          setSomeForm((prev) => ({
+                            ...prev,
+                            channel: event.target.value as PublishingSomeChannel,
+                          }))
+                        }
+                      >
+                        {PUBLISHING_SOME_CHANNELS.map((channel) => (
+                          <option key={channel} value={channel}>
+                            {SOME_CHANNEL_LABELS[channel]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="space-y-2">
+                      <label htmlFor="some-body" className="text-sm font-medium text-foreground">
+                        Tekst
+                      </label>
+                      <Textarea
+                        id="some-body"
+                        rows={8}
+                        value={someForm.bodyText}
+                        onChange={(event) =>
+                          setSomeForm((prev) => ({ ...prev, bodyText: event.target.value }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label htmlFor="some-link" className="text-sm font-medium text-foreground">
+                        Lenke til sak eller artikkel
+                      </label>
+                      <Input
+                        id="some-link"
+                        value={someForm.linkUrl}
+                        onChange={(event) =>
+                          setSomeForm((prev) => ({ ...prev, linkUrl: event.target.value }))
+                        }
+                        placeholder={`${PUBLIC_APP_URL}/blogg/…`}
+                      />
+                      <p
+                        className={cn(
+                          'text-xs',
+                          linkCheck.ok ? 'text-muted-foreground' : 'text-destructive',
+                        )}
+                      >
+                        {linkCheck.message}
+                      </p>
+                    </div>
+                    <div className="space-y-2">
+                      <label htmlFor="some-tags" className="text-sm font-medium text-foreground">
+                        Emneknagger
+                      </label>
+                      <Input
+                        id="some-tags"
+                        value={someForm.hashtagsText}
+                        onChange={(event) =>
+                          setSomeForm((prev) => ({ ...prev, hashtagsText: event.target.value }))
+                        }
+                        placeholder="#folketsmeninger #stortinget"
+                      />
+                      <p
+                        className={cn(
+                          'text-xs',
+                          hashtagCheck.ok ? 'text-muted-foreground' : 'text-destructive',
+                        )}
+                      >
+                        {hashtagCheck.message}
+                      </p>
+                    </div>
+                    <div className="space-y-2">
+                      <label htmlFor="some-schedule" className="text-sm font-medium text-foreground">
+                        Planlagt tid (kun notat)
+                      </label>
+                      <Input
+                        id="some-schedule"
+                        type="datetime-local"
+                        value={someForm.scheduledAtLocal}
+                        onChange={(event) =>
+                          setSomeForm((prev) => ({
+                            ...prev,
+                            scheduledAtLocal: event.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+                    <h4 className="text-sm font-medium text-foreground">Kobling til innhold</h4>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <Input
+                        aria-label="Koblingstype"
+                        value={someForm.relatedKind ?? ''}
+                        placeholder="blog eller sak"
+                        onChange={(event) => {
+                          const value = event.target.value.trim();
+                          setSomeForm((prev) => ({
+                            ...prev,
+                            relatedKind: value === 'blog' || value === 'sak' ? value : null,
+                          }));
+                        }}
+                      />
+                      <Input
+                        aria-label="Koblings-id"
+                        value={someForm.relatedId}
+                        onChange={(event) =>
+                          setSomeForm((prev) => ({ ...prev, relatedId: event.target.value }))
+                        }
+                      />
+                    </div>
+                    <Input
+                      aria-label="Tittel på koblet innhold"
+                      value={someForm.relatedTitle}
+                      onChange={(event) =>
+                        setSomeForm((prev) => ({ ...prev, relatedTitle: event.target.value }))
+                      }
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        className="min-h-11"
+                        disabled={busy || someTableMissing}
+                        onClick={() => void saveSomeDraft()}
+                      >
+                        {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
+                        Lagre utkast
+                      </Button>
+                      {capabilities.some.postizAdminUrl ? (
+                        <a
+                          href={capabilities.some.postizAdminUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border px-4 text-sm font-medium text-foreground hover:bg-muted"
+                        >
+                          Åpne Postiz
+                          <ExternalLink className="size-4" aria-hidden />
+                        </a>
+                      ) : null}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Ingen innlegg publiseres fra studioet. Fullfør manuelt i Postiz etter
+                      redaksjonell godkjenning.
+                    </p>
+                  </div>
+                  <SomeChannelPreviewCard
+                    channel={someForm.channel}
+                    composedText={composedSome}
+                    lengthStatus={lengthInfo.status}
+                    length={lengthInfo.length}
+                    limit={lengthInfo.limit}
+                  />
+                </div>
+              </>
+            )}
+          </div>
+        </section>
+      ) : (
+        <section
+          className="grid gap-6 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]"
+          aria-labelledby={`${tablistId}-newsletter`}
+        >
+          <div className="space-y-3">
+            <h3 id={`${tablistId}-newsletter`} className="text-base font-semibold text-foreground">
+              Nyhetsbrev-utkast
+            </h3>
+            {newsletterTableMissing ? (
+              <p className="text-sm text-muted-foreground">
+                Tabellen for nyhetsbrev-utkast mangler (venter på database-migrering).
+              </p>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 w-full justify-start gap-2"
+              disabled={busy || newsletterTableMissing}
+              onClick={() => void createNewsletterDraft()}
+            >
+              <Plus className="size-4" aria-hidden />
+              Nytt utkast
+            </Button>
+            <ul className="space-y-2">
+              {newsletterDrafts.map((draft) => (
+                <li key={draft.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedNewsletterId(draft.id);
+                      syncNewsletterForm(draft);
+                    }}
+                    className={cn(
+                      'w-full rounded-lg border px-3 py-3 text-left text-sm',
+                      selectedNewsletterId === draft.id
+                        ? 'border-brand/40 bg-brand/5'
+                        : 'border-border bg-card hover:bg-muted/40',
+                      VURDER_FOCUS_RING,
+                    )}
+                  >
+                    <p className="font-medium text-foreground">
+                      {draft.subject.trim() || 'Uten emnelinje'}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {draft.items.length} element(er)
+                    </p>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="space-y-6">
+            {!selectedNewsletter ? (
+              <p className="text-sm text-muted-foreground">
+                Velg et utkast eller opprett et nytt nyhetsbrev-utkast.
+              </p>
+            ) : (
+              <>
+                <WorkflowStatusBadge
+                  status={selectedNewsletter.workflowStatus}
+                  scheduledAt={selectedNewsletter.scheduledAt}
+                />
+                <div className="grid gap-6 xl:grid-cols-2">
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <label htmlFor="nl-subject" className="text-sm font-medium text-foreground">
+                        Emnelinje
+                      </label>
+                      <Input
+                        id="nl-subject"
+                        value={newsletterForm.subject}
+                        onChange={(event) =>
+                          setNewsletterForm((prev) => ({
+                            ...prev,
+                            subject: event.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label htmlFor="nl-preheader" className="text-sm font-medium text-foreground">
+                        Forhåndstekst
+                      </label>
+                      <Input
+                        id="nl-preheader"
+                        value={newsletterForm.preheader}
+                        onChange={(event) =>
+                          setNewsletterForm((prev) => ({
+                            ...prev,
+                            preheader: event.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label htmlFor="nl-intro" className="text-sm font-medium text-foreground">
+                        Intro
+                      </label>
+                      <Textarea
+                        id="nl-intro"
+                        rows={5}
+                        value={newsletterForm.introText}
+                        onChange={(event) =>
+                          setNewsletterForm((prev) => ({
+                            ...prev,
+                            introText: event.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="text-sm font-medium text-foreground">Artikler og saker</h4>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="min-h-11"
+                          onClick={() =>
+                            setNewsletterForm((prev) => ({
+                              ...prev,
+                              items: [
+                                ...prev.items,
+                                {
+                                  id: newItemId(),
+                                  kind: 'custom',
+                                  title: 'Ny sak',
+                                  url: `${PUBLIC_APP_URL}${routes.blogg}`,
+                                },
+                              ],
+                            }))
+                          }
+                        >
+                          Legg til
+                        </Button>
+                      </div>
+                      {newsletterForm.items.map((item, index) => (
+                        <div key={item.id} className="space-y-2 rounded-lg border border-border p-3">
+                          <Input
+                            aria-label={`Tittel ${index + 1}`}
+                            value={item.title}
+                            onChange={(event) =>
+                              setNewsletterForm((prev) => ({
+                                ...prev,
+                                items: prev.items.map((row) =>
+                                  row.id === item.id ? { ...row, title: event.target.value } : row,
+                                ),
+                              }))
+                            }
+                          />
+                          <Input
+                            aria-label={`Lenke ${index + 1}`}
+                            value={item.url}
+                            onChange={(event) =>
+                              setNewsletterForm((prev) => ({
+                                ...prev,
+                                items: prev.items.map((row) =>
+                                  row.id === item.id ? { ...row, url: event.target.value } : row,
+                                ),
+                              }))
+                            }
+                          />
+                          <Textarea
+                            aria-label={`Ingress ${index + 1}`}
+                            rows={2}
+                            value={item.teaser ?? ''}
+                            onChange={(event) =>
+                              setNewsletterForm((prev) => ({
+                                ...prev,
+                                items: prev.items.map((row) =>
+                                  row.id === item.id
+                                    ? { ...row, teaser: event.target.value }
+                                    : row,
+                                ),
+                              }))
+                            }
+                          />
+                        </div>
+                      ))}
+                    </div>
+                    <div className="space-y-2">
+                      <label htmlFor="nl-schedule" className="text-sm font-medium text-foreground">
+                        Planlagt utsendelse (kun notat)
+                      </label>
+                      <Input
+                        id="nl-schedule"
+                        type="datetime-local"
+                        value={newsletterForm.scheduledAtLocal}
+                        onChange={(event) =>
+                          setNewsletterForm((prev) => ({
+                            ...prev,
+                            scheduledAtLocal: event.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+                    <ul className="space-y-2 rounded-xl border border-border p-4">
+                      <li className="text-sm font-medium text-foreground">Sjekkliste før manuell utsending</li>
+                      {newsletterChecklist.map((item) => (
+                        <li key={item.id} className="text-sm">
+                          <span
+                            className={cn(
+                              'font-medium',
+                              item.severity === 'fail' && 'text-destructive',
+                              item.severity === 'warn' && 'text-amber-800 dark:text-amber-200',
+                              item.severity === 'pass' && 'text-foreground',
+                            )}
+                          >
+                            {item.label}
+                          </span>
+                          <span className="text-muted-foreground"> — {item.detail}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        className="min-h-11"
+                        disabled={busy || newsletterTableMissing}
+                        onClick={() => void saveNewsletterDraft()}
+                      >
+                        {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
+                        Lagre utkast
+                      </Button>
+                      {capabilities.newsletter.listmonkAdminUrl ? (
+                        <a
+                          href={capabilities.newsletter.listmonkAdminUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border px-4 text-sm font-medium text-foreground hover:bg-muted"
+                        >
+                          Åpne Listmonk
+                          <ExternalLink className="size-4" aria-hidden />
+                        </a>
+                      ) : null}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Studioet sender aldri test-e-poster eller kampanjer — bare utkast og sjekkliste.
+                    </p>
+                  </div>
+                  <div className="space-y-3">
+                    <div className="flex gap-2">
+                      {(['desktop', 'mobile'] as const).map((mode) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          className={cn(
+                            'min-h-11 flex-1 rounded-lg border text-sm font-medium',
+                            newsletterViewport === mode
+                              ? 'border-brand/40 bg-brand/5 text-brand'
+                              : 'border-border text-muted-foreground',
+                            VURDER_FOCUS_RING,
+                          )}
+                          onClick={() => setNewsletterViewport(mode)}
+                        >
+                          {mode === 'desktop' ? 'Desktop' : 'Mobil'}
+                        </button>
+                      ))}
+                    </div>
+                    <NewsletterEmailPreview
+                      subject={newsletterForm.subject}
+                      preheader={newsletterForm.preheader}
+                      introText={newsletterForm.introText}
+                      items={newsletterForm.items}
+                      viewport={newsletterViewport}
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function defaultNewsletterItems(
+  seed?: Props['seedRelated'],
+): NewsletterDraftItem[] {
+  if (!seed) return [];
+  const url =
+    seed.kind === 'sak'
+      ? `${PUBLIC_APP_URL}${routes.sak(seed.id)}`
+      : `${PUBLIC_APP_URL}${routes.bloggPost(seed.id)}`;
+  return [
+    {
+      id: newItemId(),
+      kind: seed.kind,
+      title: seed.title,
+      url,
+    },
+  ];
+}
+
+function toLocalInputValue(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function fromLocalInputValue(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const date = new Date(trimmed);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toISOString();
+}
