@@ -6,16 +6,17 @@ import {
   partikartetPayloadFromBase,
   type PartikartetVoteringRecord,
 } from '@/lib/partikartet/compute-core';
+import {
+  compactPartyVotesFromRows,
+  PARTIKARTET_PARTY_ORDER,
+} from '@/lib/partikartet/compact-votes';
 import { canonicalPairKey, getPartyPairStats, toPartyPairCell } from '@/lib/partikartet/party-pair-agreement';
 import { createPartikartetVoteFetchStats } from '@/lib/partikartet/vote-fetch';
 import { defaultPartikartetFilters } from '@/lib/partikartet/filters';
-import { PARTY_LABELS } from '@/lib/stortinget-votering-rag';
-
-const ALL_PARTY_IDS = Object.keys(PARTY_LABELS);
 
 function rowsFor(stances: Record<string, 'for' | 'mot'>) {
   const full: Record<string, 'for' | 'mot'> = {};
-  for (const id of ALL_PARTY_IDS) {
+  for (const id of PARTIKARTET_PARTY_ORDER) {
     full[id] = stances[id] ?? 'for';
   }
   return Object.entries(full).map(([partiId, vote]) => ({
@@ -34,7 +35,7 @@ function record(
     voteringId: `${issueId}-v`,
     voteringTema: 'Innstillingen',
     votedAtIso: '2026-01-15T12:00:00.000Z',
-    rows: rowsFor(stances),
+    votes: compactPartyVotesFromRows(rowsFor(stances)),
   };
 }
 
@@ -88,5 +89,30 @@ const poisonedBase = {
 };
 
 assert.equal(isPartikartetBaseCacheable(poisonedBase), false);
+
+// Lav enighet H–SV: detaljpanelet skal vise uenige (og enige) eksempler når comparable > 0.
+const hSvRecords: PartikartetVoteringRecord[] = [
+  record('hs-1', { H: 'for', SV: 'for' }),
+  record('hs-2', { H: 'for', SV: 'mot' }),
+  record('hs-3', { H: 'mot', SV: 'mot' }),
+  record('hs-4', { H: 'for', SV: 'mot' }),
+  record('hs-5', { H: 'mot', SV: 'for' }),
+  record('hs-6', { H: 'for', SV: 'mot' }),
+  record('hs-7', { H: 'for', SV: 'for' }),
+  record('hs-8', { H: 'mot', SV: 'for' }),
+];
+
+const { matrix: hSvMatrix } = buildPartikartetMatrixFromRecords(hSvRecords);
+const hSvCell = toPartyPairCell(getPartyPairStats(hSvMatrix, 'H', 'SV'));
+assert.ok(hSvCell.comparable >= 8, 'H–SV matrix comparable');
+
+const hSvPanel = buildPartikartetPairDetail(hSvRecords, 'H', 'SV', hSvMatrix);
+assert.ok(hSvPanel);
+assert.equal(hSvPanel.stats.comparable, hSvCell.comparable);
+assert.ok(
+  hSvPanel.disagreedExamples.length > 0,
+  'H–SV should list disagreeing case links when comparable > 0',
+);
+assert.ok(hSvPanel.agreedExamples.length > 0, 'H–SV should list some agreeing examples');
 
 console.log('lib/partikartet/service.test.ts ok');

@@ -98,7 +98,19 @@ export function PartikartetClient({ parties }: PartikartetClientProps) {
         const res = await fetch(buildApiUrl(params), { cache: 'no-store' });
         const json = (await res.json()) as PartikartetPayload;
         if (!cancelled && json.ok) {
-          setData((prev) => (prev ? { ...prev, pairDetail: json.pairDetail } : json));
+          setData((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  matrix: json.matrix,
+                  rankingsByParty: json.rankingsByParty,
+                  crossBlocSurprises: json.crossBlocSurprises,
+                  comparableVoteringer: json.comparableVoteringer,
+                  voteringsEvaluated: json.voteringsEvaluated,
+                  pairDetail: json.pairDetail,
+                }
+              : json,
+          );
         }
       } finally {
         if (!cancelled) setPairLoading(false);

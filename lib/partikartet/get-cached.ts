@@ -45,7 +45,7 @@ export async function getCachedPartikartet(
         }
         return evaluated;
       },
-      ['partikartet-base-v4', filterKey],
+      ['partikartet-base-v5', filterKey],
       { revalidate: 3600 },
     );
     base = await run();
