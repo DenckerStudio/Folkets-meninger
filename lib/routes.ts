@@ -21,6 +21,7 @@ export const routes = {
   horingerIcs: '/api/kalender/horinger.ics',
   politikere: `${DASHBOARD_PREFIX}/politikere`,
   sammenlign: `${DASHBOARD_PREFIX}/sammenlign`,
+  partikartet: `${DASHBOARD_PREFIX}/partikartet`,
   representanter: `${DASHBOARD_PREFIX}/representanter`,
   politikerHub: `${DASHBOARD_PREFIX}/politiker-hub`,
   saksganger: `${DASHBOARD_PREFIX}/saksganger`,
@@ -231,6 +232,11 @@ export function isPublicDashboardValgomatPath(pathname: string): boolean {
 /** Side-ved-side-sammenligning av partier og politikere (åpen data). */
 export function isPublicDashboardSammenlignPath(pathname: string): boolean {
   return pathname === routes.sammenlign || pathname.startsWith(`${routes.sammenlign}/`);
+}
+
+/** Partikartet — partienighet på tvers av saker (åpen data). */
+export function isPublicDashboardPartikartetPath(pathname: string): boolean {
+  return pathname === routes.partikartet || pathname.startsWith(`${routes.partikartet}/`);
 }
 
 export function isPublicProfilePath(pathname: string): boolean {

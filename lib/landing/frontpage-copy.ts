@@ -32,6 +32,12 @@ export const FRONTPAGE_EXPLORE_CARDS = [
     href: routes.sammenlign,
   },
   {
+    key: 'partikartet',
+    title: 'Partikartet',
+    description: 'Enighetskart, allianser og filtre på komité og tema.',
+    href: routes.partikartet,
+  },
+  {
     key: 'valgomat',
     title: 'Valgomat',
     description: 'Sammenlign dine holdninger med partiene på Stortinget.',
