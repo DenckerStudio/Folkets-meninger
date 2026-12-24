@@ -13,7 +13,7 @@ export const PRIVACY_PROCESSING_TABLE = [
   {
     purpose: 'Anonym besøksstatistikk (drift og forbedring)',
     data:
-      'Aggregert sidebruk (sti uten søkestreng), henvisning/kanal, anonymiserte besøksstrømmer (funneler) og tekniske feilkoder — via egen analyse, self-hostet Umami og self-hostet Rybbit på våre servere i Norge, uten tredjeparts annonsenettverk og uten analyse-informasjonskapsler. Session replay i Rybbit maskerer automatisk skjemafelt, stemmer, holdninger, valgomat og meninger før opptak; admin-sider telles ikke. Vi måler ikke innlogging, Min side eller andre sider med persondata eller id-er i URL-en der det er praktisk',
+      'Aggregert sidebruk (sti uten søkestreng), henvisning/kanal, anonymiserte besøksstrømmer (funneler) og tekniske feilkoder — via egen analyse, self-hostet Umami og self-hostet Rybbit på våre servere i Norge, uten tredjeparts annonsenettverk og uten analyse-informasjonskapsler. Session replay i Rybbit maskerer automatisk skjemafelt, stemmer, holdninger, valgomat og meninger før opptak. Vi måler ikke innlogging, Min side eller andre sider med persondata eller id-er i URL-en der det er praktisk',
     legalBasis: 'Berettiget interesse (art. 6(1)(f))',
     retention: 'Inntil 365 dager, deretter slettes råhendelser',
   },
@@ -84,7 +84,7 @@ export const PRIVACY_COOKIES =
 
 /** Beskriver Rybbit (sidevisning, funneler, maskert session replay) i personvernerklæringen. */
 export const PRIVACY_RYBBIT_ANALYTICS =
-  'Vi bruker self-hostet Rybbit-analyse på server hos oss i Norge for å forstå hvordan folk navigerer på nettstedet (sidevisninger og funneler) og, når det er aktivert, for å forbedre brukeropplevelsen med sterkt maskerte session replay-opptak. All trafikk går via førsteparts adresser på www.folkets-meninger.no — ikke direkte til eksterne analyseverktøy. Rybbit bruker ikke informasjonskapsler for analyse og driver ikke kryss-nettstedssporing. Alle skjemainput, fritekstfelt, stemmer i avstemninger, holdningsvalg, valgomat-svar, meningsutkast og Stemme+-chat er automatisk maskert eller utelatt fra replay før noe lagres; admin-områder er ekskludert. Formålet er drift og forbedring av nettstedet (berettiget interesse, GDPR art. 6(1)(f)); vi selger ikke dataene og deler dem ikke med annonsenettverk.';
+  'Vi bruker self-hostet Rybbit-analyse på server hos oss i Norge for å forstå hvordan folk navigerer på nettstedet (sidevisninger og funneler) og, når det er aktivert, for å forbedre brukeropplevelsen med sterkt maskerte session replay-opptak. All trafikk går via førsteparts adresser på www.folkets-meninger.no — ikke direkte til eksterne analyseverktøy. Rybbit bruker ikke informasjonskapsler for analyse og driver ikke kryss-nettstedssporing. Alle skjemainput, fritekstfelt, stemmer i avstemninger, holdningsvalg, valgomat-svar, meningsutkast og Stemme+-chat er automatisk maskert eller utelatt fra replay før noe lagres. Formålet er drift og forbedring av nettstedet (berettiget interesse, GDPR art. 6(1)(f)); vi selger ikke dataene og deler dem ikke med annonsenettverk.';
 
 export const PRIVACY_AGE = `Du må være minst ${MIN_ACCOUNT_AGE_YEARS} år for å opprette konto. Vi gjennomfører ikke aldersverifisering utover det du bekrefter ved registrering.`;
 
