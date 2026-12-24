@@ -17,7 +17,7 @@ export async function getCachedPartikartet(
 
   const run = unstable_cache(
     async () => computePartikartet(filters, pairPartyA, pairPartyB),
-    ['partikartet-v2', filterKey, pairKey],
+    ['partikartet-v3', filterKey, pairKey],
     { revalidate: 3600 },
   );
 

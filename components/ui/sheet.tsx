@@ -67,12 +67,13 @@ function SheetContent({
                 variant="ghost"
                 className="absolute top-3 right-3"
                 size="icon-sm"
+                aria-label="Lukk"
               />
             }
           >
             <XIcon
             />
-            <span className="sr-only">Close</span>
+            <span className="sr-only">Lukk</span>
           </SheetPrimitive.Close>
         )}
       </SheetPrimitive.Popup>

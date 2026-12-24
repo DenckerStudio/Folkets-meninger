@@ -2,6 +2,12 @@ import 'server-only';
 
 import type { PartikartetFilters } from '@/lib/partikartet/filters';
 import type { PartikartetFilterOptions } from '@/lib/partikartet/types';
+import {
+  issueActivityAnchorMs,
+  issueMatchesFilters,
+  mapDetailToIssueRefCore,
+  type PartikartetIssueRefCore,
+} from '@/lib/partikartet/issue-corpus-core';
 import { getServiceSupabase } from '@/lib/supabase';
 import { STORTINGET_ACTIVE_SESSION_ID } from '@/lib/stortinget-config';
 import type { StortingetSakDetail } from '@/lib/stortinget';
@@ -11,56 +17,13 @@ import { isValgomatPartyVoteIssueId, normalizeValgomatIssueId } from '@/lib/valg
 export const PARTIKARTET_MAX_ISSUES = 48;
 export const PARTIKARTET_FILTER_META_LIMIT = 320;
 
-export type PartikartetIssueRef = {
-  issueId: string;
-  title: string;
-  komiteNavn: string | null;
-  sessionId: string | null;
-  emneNavn: string | null;
-};
+export type PartikartetIssueRef = PartikartetIssueRefCore;
 
 function hasServiceSupabase(): boolean {
   return Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() &&
       process.env.SUPABASE_SERVICE_ROLE_KEY?.trim(),
   );
-}
-
-function emneFromDetail(detail: StortingetSakDetail | null): string | null {
-  const main = detail?.emne_liste?.find((e) => e?.navn?.trim()) ?? detail?.emne_liste?.[0];
-  return main?.navn?.trim() ?? null;
-}
-
-function komiteFromDetail(detail: StortingetSakDetail | null): string | null {
-  const komite = detail?.komite;
-  if (typeof komite === 'string' && komite.trim()) return komite.trim();
-  if (komite && typeof komite === 'object' && typeof komite.navn === 'string' && komite.navn.trim()) {
-    return komite.navn.trim();
-  }
-  return null;
-}
-
-function sessionFromDetail(detail: StortingetSakDetail | null): string | null {
-  const raw = detail?.sak_sesjon?.trim();
-  return raw || null;
-}
-
-function issueMatchesFilters(
-  ref: PartikartetIssueRef,
-  filters: PartikartetFilters,
-  twelveMonthsAgoMs: number,
-  lastSyncedAtMs: number | null,
-): boolean {
-  if (filters.period === 'current_session' && filters.sessionId) {
-    if (ref.sessionId && ref.sessionId !== filters.sessionId) return false;
-  }
-  if (filters.period === 'last_12_months') {
-    const anchor = lastSyncedAtMs ?? Date.now();
-    if (anchor < twelveMonthsAgoMs) return false;
-  }
-  if (filters.committee && ref.komiteNavn !== filters.committee) return false;
-  if (filters.topic && ref.emneNavn !== filters.topic) return false;
-  return true;
 }
 
 type DbIssueRow = {
@@ -70,7 +33,7 @@ type DbIssueRow = {
   last_synced_at?: string | null;
 };
 
-function mapDbRow(row: DbIssueRow): PartikartetIssueRef | null {
+function mapDbRow(row: DbIssueRow, nowMs: number): { ref: PartikartetIssueRef; activityAnchorMs: number | null } | null {
   const id = normalizeValgomatIssueId(String(row.id));
   if (!id || !isValgomatPartyVoteIssueId(id)) return null;
   const detail = row.detail_json ?? null;
@@ -79,20 +42,18 @@ function mapDbRow(row: DbIssueRow): PartikartetIssueRef | null {
     typeof titleRaw === 'string' && titleRaw.trim()
       ? titleRaw.trim()
       : detail?.tittel?.trim() || `Sak ${id}`;
-  return {
-    issueId: id,
-    title,
-    komiteNavn: komiteFromDetail(detail),
-    sessionId: sessionFromDetail(detail),
-    emneNavn: emneFromDetail(detail),
-  };
+  const syncedRaw = row.last_synced_at;
+  const lastSyncedMs = syncedRaw ? Date.parse(syncedRaw) : null;
+  const ref = mapDetailToIssueRefCore(id, title, detail);
+  const activityAnchorMs = issueActivityAnchorMs(detail, lastSyncedMs, nowMs);
+  return { ref, activityAnchorMs };
 }
 
 async function loadIssueRowsFromDb(limit: number): Promise<DbIssueRow[]> {
   if (!hasServiceSupabase()) return [];
 
   const service = getServiceSupabase();
-  let query = service
+  const query = service
     .from('stortinget_issues')
     .select('id, title, detail_json, last_synced_at')
     .eq('ferdigbehandlet', true)
@@ -104,7 +65,7 @@ async function loadIssueRowsFromDb(limit: number): Promise<DbIssueRow[]> {
   return data as DbIssueRow[];
 }
 
-function curatedFallback(): PartikartetIssueRef[] {
+function curatedFallbackRefs(): PartikartetIssueRef[] {
   return VALGOMAT_PUBLIC_DECK_ISSUE_IDS.map((id) => normalizeValgomatIssueId(id))
     .filter((id): id is string => Boolean(id && isValgomatPartyVoteIssueId(id)))
     .map((issueId) => ({
@@ -112,54 +73,109 @@ function curatedFallback(): PartikartetIssueRef[] {
       title: `Sak ${issueId}`,
       komiteNavn: null,
       sessionId: STORTINGET_ACTIVE_SESSION_ID,
-      emneNavn: null,
+      topicNavnListe: [],
     }));
+}
+
+function dbFetchLimit(filters: PartikartetFilters, maxIssues: number): number {
+  if (filters.committee || filters.topic) return PARTIKARTET_FILTER_META_LIMIT;
+  return Math.max(maxIssues * 4, 120);
+}
+
+function matchesWithAnchor(
+  ref: PartikartetIssueRef,
+  filters: PartikartetFilters,
+  twelveMonthsAgoMs: number,
+  nowMs: number,
+  activityAnchorMs: number | null,
+): boolean {
+  return issueMatchesFilters(ref, filters, {
+    twelveMonthsAgoMs,
+    nowMs,
+    activityAnchorMs,
+  });
 }
 
 export async function loadPartikartetIssueCorpus(
   filters: PartikartetFilters,
   maxIssues = PARTIKARTET_MAX_ISSUES,
 ): Promise<PartikartetIssueRef[]> {
-  const twelveMonthsAgoMs = Date.now() - 365 * 24 * 60 * 60 * 1000;
-  const rows = await loadIssueRowsFromDb(Math.max(maxIssues * 4, 120));
+  const nowMs = Date.now();
+  const twelveMonthsAgoMs = nowMs - 365 * 24 * 60 * 60 * 1000;
+  const rows = await loadIssueRowsFromDb(dbFetchLimit(filters, maxIssues));
 
-  const mapped: Array<{ ref: PartikartetIssueRef; lastSyncedMs: number | null }> = [];
+  const detailById = new Map<string, StortingetSakDetail | null>();
+  const lastSyncedById = new Map<string, number | null>();
+  const scored: Array<{ ref: PartikartetIssueRef; activityAnchorMs: number | null }> = [];
+
   for (const row of rows) {
-    const ref = mapDbRow(row);
-    if (!ref) continue;
+    const mapped = mapDbRow(row, nowMs);
+    if (!mapped) continue;
     const syncedRaw = row.last_synced_at;
     const lastSyncedMs = syncedRaw ? Date.parse(syncedRaw) : null;
-    if (!issueMatchesFilters(ref, filters, twelveMonthsAgoMs, lastSyncedMs)) continue;
-    mapped.push({ ref, lastSyncedMs });
-  }
-
-  const byId = new Map<string, PartikartetIssueRef>();
-  for (const entry of mapped) {
-    byId.set(entry.ref.issueId, entry.ref);
-  }
-
-  if (byId.size < 6) {
-    for (const fallback of curatedFallback()) {
-      if (!issueMatchesFilters(fallback, filters, twelveMonthsAgoMs, Date.now())) continue;
-      if (!byId.has(fallback.issueId)) byId.set(fallback.issueId, fallback);
+    detailById.set(mapped.ref.issueId, row.detail_json ?? null);
+    lastSyncedById.set(mapped.ref.issueId, lastSyncedMs);
+    if (!matchesWithAnchor(mapped.ref, filters, twelveMonthsAgoMs, nowMs, mapped.activityAnchorMs)) {
+      continue;
     }
+    scored.push(mapped);
   }
 
-  return [...byId.values()].slice(0, maxIssues);
+  scored.sort((a, b) => (b.activityAnchorMs ?? 0) - (a.activityAnchorMs ?? 0));
+
+  const titleById = new Map(scored.map((entry) => [entry.ref.issueId, entry.ref.title] as const));
+  const byId = new Map<string, PartikartetIssueRef>();
+
+  for (const fallback of curatedFallbackRefs()) {
+    const detail = detailById.get(fallback.issueId) ?? null;
+    const title = titleById.get(fallback.issueId) ?? fallback.title;
+    const enriched =
+      detail != null ? mapDetailToIssueRefCore(fallback.issueId, title, detail) : { ...fallback, title };
+    const anchor = issueActivityAnchorMs(detail, lastSyncedById.get(fallback.issueId) ?? null, nowMs);
+    if (!matchesWithAnchor(enriched, filters, twelveMonthsAgoMs, nowMs, anchor)) continue;
+    byId.set(enriched.issueId, enriched);
+  }
+
+  for (const entry of scored) {
+    if (!byId.has(entry.ref.issueId)) byId.set(entry.ref.issueId, entry.ref);
+  }
+
+  const merged = [...byId.values()];
+  merged.sort((a, b) => {
+    const anchorA =
+      issueActivityAnchorMs(
+        detailById.get(a.issueId) ?? null,
+        lastSyncedById.get(a.issueId) ?? null,
+        nowMs,
+      ) ?? 0;
+    const anchorB =
+      issueActivityAnchorMs(
+        detailById.get(b.issueId) ?? null,
+        lastSyncedById.get(b.issueId) ?? null,
+        nowMs,
+      ) ?? 0;
+    return anchorB - anchorA;
+  });
+
+  return merged.slice(0, maxIssues);
 }
 
 export async function loadPartikartetFilterOptions(): Promise<PartikartetFilterOptions> {
   const rows = await loadIssueRowsFromDb(PARTIKARTET_FILTER_META_LIMIT);
+  const nowMs = Date.now();
   const sessions = new Set<string>();
   const committees = new Set<string>();
   const topics = new Set<string>();
 
   for (const row of rows) {
-    const ref = mapDbRow(row);
-    if (!ref) continue;
+    const mapped = mapDbRow(row, nowMs);
+    if (!mapped) continue;
+    const { ref } = mapped;
     if (ref.sessionId) sessions.add(ref.sessionId);
     if (ref.komiteNavn) committees.add(ref.komiteNavn);
-    if (ref.emneNavn) topics.add(ref.emneNavn);
+    for (const topic of ref.topicNavnListe) {
+      topics.add(topic);
+    }
   }
 
   const sortNb = (a: string, b: string) => a.localeCompare(b, 'no');

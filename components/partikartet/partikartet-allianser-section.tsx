@@ -4,6 +4,7 @@ import { PartyLogo } from '@/components/politikere/party-logo';
 import { SurfaceCard } from '@/components/dashboard/surface-card';
 import type { PartikartetPartyRankings } from '@/lib/partikartet/types';
 import type { CrossBlocSurprise } from '@/lib/partikartet/party-pair-agreement';
+import { partyBlocLabelNb } from '@/lib/partikartet/copy';
 import { PARTY_BLOC } from '@/lib/partikartet/party-pair-agreement';
 import { PARTY_LABELS as PARTY_NAMES } from '@/lib/stortinget-votering-rag';
 import { cn } from '@/lib/utils';
@@ -204,7 +205,7 @@ function OverviewCards({
               </button>
             ) : null}
             <p className="text-[10px] text-muted-foreground">
-              {PARTY_BLOC[id] ? `Blokk: ${PARTY_BLOC[id]}` : null}
+              {PARTY_BLOC[id] ? `Blokk: ${partyBlocLabelNb(PARTY_BLOC[id])}` : null}
             </p>
           </SurfaceCard>
         );
