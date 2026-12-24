@@ -148,6 +148,14 @@ export const adminHubSections: AdminHubNavSection[] = [
         status: 'active',
         badgeCountKey: 'contact_messages_ny',
       },
+      {
+        id: 'begrepsliste',
+        title: 'Begrepsliste',
+        description: 'Forklaringer på sentrale stortings- og politikkord',
+        href: adminHubRoutes.innhold.begreper,
+        icon: BookOpen,
+        status: 'active',
+      },
     ],
   },
   {
@@ -315,6 +323,12 @@ export function adminCommandActions(): Array<{
       label: 'Kontaktmeldinger',
       href: adminHubRoutes.innhold.kontaktmeldinger,
       keywords: ['kontakt', 'e-post', 'henvendelse'],
+    },
+    {
+      id: 'cmd-innhold-begreper',
+      label: 'Begrepsliste',
+      href: adminHubRoutes.innhold.begreper,
+      keywords: ['glossary', 'tooltip', 'stortinget', 'forklaring'],
     },
     {
       id: 'cmd-data-research',

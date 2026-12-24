@@ -15,6 +15,7 @@ export const adminHubRoutes = {
     blogg: `${routes.admin}/innhold/blogg`,
     innspill: `${routes.admin}/innhold/innspill`,
     kontaktmeldinger: `${routes.admin}/innhold/kontaktmeldinger`,
+    begreper: routes.adminGlossary,
     publiseringsstudio: routes.adminPubliseringsstudio,
   },
   brukere: {
