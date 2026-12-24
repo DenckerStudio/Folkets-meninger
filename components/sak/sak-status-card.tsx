@@ -4,6 +4,7 @@ import { SakProcessingBadge } from '@/components/sak/sak-meta';
 import { cn } from '@/lib/utils';
 import { ExternalLink } from 'lucide-react';
 import { getStortingetSakUrl } from '@/lib/stortinget-horinger';
+import { PartyInlinePlainText } from '@/components/saker/party-inline-plain-text';
 
 const linkFocus =
   'rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card';
@@ -41,7 +42,7 @@ export function SakStatusCard({
       {highlight.vedtakExcerpt ? (
         <p className="mt-2 text-sm leading-relaxed font-medium text-foreground sm:text-base">
           <span className="sr-only">Vedtak: </span>
-          {highlight.vedtakExcerpt}
+          <PartyInlinePlainText text={highlight.vedtakExcerpt} />
         </p>
       ) : null}
 
