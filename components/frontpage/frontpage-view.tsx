@@ -1,0 +1,40 @@
+import { FrontpageCommunitySection } from '@/components/frontpage/frontpage-community-section';
+import { FrontpageExploreSection } from '@/components/frontpage/frontpage-explore-section';
+import { FrontpageHeroSection } from '@/components/frontpage/frontpage-hero-section';
+import { FrontpageVoteringStrip } from '@/components/frontpage/frontpage-votering-strip';
+import { fetchFrontpageData } from '@/lib/landing/frontpage-data';
+
+export async function FrontpageView() {
+  const data = await fetchFrontpageData();
+
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-14 px-4 pb-16 pt-8 sm:px-6 sm:pt-10 lg:gap-16">
+      <header className="sr-only">
+        <h1>Folkets forside</h1>
+        <p>Levende oversikt over Stortinget og debatten i Folkets Meninger.</p>
+      </header>
+
+      <FrontpageHeroSection
+        hero={data.hero}
+        secondarySaker={data.secondarySaker}
+        loadFailed={!data.loadFlags.hero}
+      />
+
+      <FrontpageVoteringStrip
+        items={data.voteringer}
+        loadFailed={!data.loadFlags.voteringer}
+      />
+
+      <FrontpageCommunitySection
+        opinions={data.opinions}
+        polls={data.polls}
+        pollsSnapshot={data.pollsSnapshot}
+        heroPoll={data.heroPoll}
+        opinionsFailed={!data.loadFlags.opinions}
+        pollsFailed={!data.loadFlags.polls}
+      />
+
+      <FrontpageExploreSection />
+    </div>
+  );
+}

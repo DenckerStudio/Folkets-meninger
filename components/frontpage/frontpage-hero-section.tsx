@@ -1,0 +1,105 @@
+import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
+import type { FrontpageHero, FrontpageSakCard } from '@/lib/landing/frontpage-data';
+import { FRONTPAGE_SECTION } from '@/lib/landing/frontpage-copy';
+import { routes } from '@/lib/routes';
+import { cn } from '@/lib/utils';
+import { FrontpageEmptyState, FrontpageSection, frontpageFocusRing } from '@/components/frontpage/frontpage-section';
+
+type FrontpageHeroSectionProps = {
+  hero: FrontpageHero | null;
+  secondarySaker: FrontpageSakCard[];
+  loadFailed?: boolean;
+};
+
+function HeroFeaturedCard({ hero }: { hero: FrontpageHero }) {
+  return (
+    <Link
+      href={hero.href}
+      className={cn(
+        frontpageFocusRing,
+        'group flex h-full min-h-[18rem] flex-col rounded-3xl border border-border bg-card p-6 shadow-sm transition-shadow hover:shadow-md sm:p-8 lg:col-span-2',
+      )}
+    >
+      <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
+        <span className="rounded-full bg-brand/10 px-2.5 py-1 text-brand">{hero.badge}</span>
+        {hero.category ? (
+          <span className="rounded-full border border-border px-2.5 py-1 text-muted-foreground">
+            {hero.category}
+          </span>
+        ) : null}
+        {hero.meta ? <span className="text-muted-foreground">{hero.meta}</span> : null}
+      </div>
+      <h3 className="mt-4 text-balance text-2xl font-bold tracking-tight text-foreground transition-colors group-hover:text-brand sm:text-3xl">
+        {hero.title}
+      </h3>
+      <p className="mt-3 flex-1 text-pretty text-base leading-relaxed text-muted-foreground line-clamp-4">
+        {hero.summary || 'Les mer på sakssiden.'}
+      </p>
+      <span className="mt-6 inline-flex min-h-11 items-center text-sm font-semibold text-brand">
+        Les mer <ArrowRight className="ml-1 h-4 w-4" aria-hidden />
+      </span>
+    </Link>
+  );
+}
+
+function SecondarySakCard({ card }: { card: FrontpageSakCard }) {
+  return (
+    <Link
+      href={card.href}
+      className={cn(
+        frontpageFocusRing,
+        'group flex flex-col rounded-2xl border border-border bg-card p-5 transition-colors hover:border-brand/30 hover:bg-muted/30',
+      )}
+    >
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="font-medium text-brand">{card.statusLabel}</span>
+        <span className="text-muted-foreground">{card.category}</span>
+      </div>
+      <h3 className="mt-2 text-lg font-semibold leading-snug text-foreground line-clamp-2 group-hover:text-brand">
+        {card.title}
+      </h3>
+      <p className="mt-2 text-sm text-muted-foreground line-clamp-2">{card.summary}</p>
+      {card.meta ? <p className="mt-3 text-xs text-muted-foreground">{card.meta}</p> : null}
+    </Link>
+  );
+}
+
+export function FrontpageHeroSection({ hero, secondarySaker, loadFailed }: FrontpageHeroSectionProps) {
+  return (
+    <FrontpageSection
+      id="frontpage-hero"
+      eyebrow={FRONTPAGE_SECTION.heroEyebrow}
+      title={FRONTPAGE_SECTION.heroTitle}
+      description="Hva Stortinget behandler nå — med direkte vei inn i sakene."
+    >
+      {loadFailed ? (
+        <FrontpageEmptyState
+          action={{ href: routes.saker, label: 'Gå til saker' }}
+        >
+          Kunne ikke laste aktuelle saker akkurat nå.
+        </FrontpageEmptyState>
+      ) : hero ? (
+        <div className="grid gap-5 lg:grid-cols-3 lg:gap-6">
+          <HeroFeaturedCard hero={hero} />
+          <div className="flex flex-col gap-5">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              {FRONTPAGE_SECTION.heroSecondary}
+            </p>
+            {secondarySaker.length ? (
+              secondarySaker.map((card) => <SecondarySakCard key={card.id} card={card} />)
+            ) : (
+              <FrontpageEmptyState action={{ href: routes.saker, label: 'Utforsk saker' }}>
+                Ingen flere saker å vise her ennå.
+              </FrontpageEmptyState>
+            )}
+          </div>
+        </div>
+      ) : (
+        <FrontpageEmptyState action={{ href: routes.saker, label: 'Gå til saker' }}>
+          Ingen saker eller analyser å vise akkurat nå. Utforsk Stortingssakene i appen.
+        </FrontpageEmptyState>
+      )}
+    </FrontpageSection>
+  );
+}

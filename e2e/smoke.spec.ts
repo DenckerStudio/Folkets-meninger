@@ -3,7 +3,9 @@ import { test, expect } from '@playwright/test';
 test.describe('Folkets Meninger smoke', () => {
   test('landing page loads', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: /Folkets Meninger|Slik fungerer det/i }).first()).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: /Aktuelt på Stortinget nå|Folkets Meninger|Slik fungerer det/i }).first(),
+    ).toBeVisible();
   });
 
   test('main routes send enforcing Content-Security-Policy without unsafe-eval', async ({ request }) => {
@@ -40,14 +42,16 @@ test.describe('Folkets Meninger smoke', () => {
     });
 
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: /Folkets Meninger|Slik fungerer det/i }).first()).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: /Aktuelt på Stortinget nå|Folkets Meninger|Slik fungerer det/i }).first(),
+    ).toBeVisible();
     await page.waitForTimeout(1_500);
     expect(cspErrors).toEqual([]);
   });
 
-  test('landing about section does not mention BankID or MinID', async ({ page }) => {
-    await page.goto('/#om-oss');
-    await expect(page.getByText(/Om Folkets Meninger/i)).toBeVisible();
+  test('forsiden nevner ikke BankID eller MinID', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Aktuelt på Stortinget nå' })).toBeVisible();
     await expect(page.getByText(/BankID|MinID/i)).toHaveCount(0);
   });
 
