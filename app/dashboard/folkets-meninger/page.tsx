@@ -8,6 +8,7 @@ import type { Metadata } from 'next';
 import { FolketsMeningerClient } from '@/components/opinions/folkets-meninger-client';
 import { loadCachedPublicListingVisibility } from '@/lib/public-pages/cached-listing-visibility';
 import { buildPageMetadata } from '@/lib/seo/metadata';
+import { GlossaryPublicScope } from '@/components/glossary/glossary-public-scope';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,11 +47,13 @@ export default async function FolketsMeningerPage({ searchParams }: PageProps) {
   }
 
   return (
-    <FolketsMeningerClient
-      opinions={opinions}
-      sakOptions={options}
-      issueId={issueId}
-      initialCompose={initialCompose}
-    />
+    <GlossaryPublicScope>
+      <FolketsMeningerClient
+        opinions={opinions}
+        sakOptions={options}
+        issueId={issueId}
+        initialCompose={initialCompose}
+      />
+    </GlossaryPublicScope>
   );
 }

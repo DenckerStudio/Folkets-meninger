@@ -8,6 +8,7 @@ import { formatOpinionDate, stanceLabel, STANCE_VISUAL } from '@/lib/opinions/la
 import type { OpinionListItem } from '@/lib/opinions/types';
 import { formatNumber } from '@/lib/utils';
 import { routes } from '@/lib/routes';
+import { GlossaryRichText } from '@/components/glossary/glossary-rich-text';
 
 type OpinionCardProps = {
   opinion: OpinionListItem;
@@ -39,7 +40,9 @@ export function OpinionCard({ opinion }: OpinionCardProps) {
         <h2 className="mb-2 text-xl font-semibold text-foreground">{opinion.title}</h2>
         <OpinionPointsList points={opinion.points} compact className="mb-4" />
         {opinion.body.trim() ? (
-          <p className="mb-4 line-clamp-2 text-muted-foreground">{opinion.body}</p>
+          <p className="mb-4 line-clamp-2 text-muted-foreground">
+            <GlossaryRichText text={opinion.body} isolateInteraction />
+          </p>
         ) : null}
 
         <div className="mt-4 flex items-center justify-between">

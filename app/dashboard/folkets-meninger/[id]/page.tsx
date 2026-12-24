@@ -5,6 +5,7 @@ import { getCitizenOpinion } from '@/lib/opinions/service';
 import { getServerSupabase } from '@/lib/supabase-server';
 import { buildPageMetadata, truncateDescription } from '@/lib/seo/metadata';
 import { opinionShareDescription } from '@/lib/opinions/share';
+import { GlossaryPublicScope } from '@/components/glossary/glossary-public-scope';
 import {
   findHearingLinkForSak,
   getOpinionInnspill,
@@ -58,6 +59,7 @@ export default async function OpinionDetailPage({ params }: PageProps) {
   ]);
 
   return (
+    <GlossaryPublicScope>
     <OpinionDetailClient
       opinion={opinion}
       isAuthor={Boolean(user && user.id === opinion.authorUserId)}
@@ -71,5 +73,6 @@ export default async function OpinionDetailPage({ params }: PageProps) {
         endorsedByViewer: endorsed.has(id),
       }}
     />
+    </GlossaryPublicScope>
   );
 }

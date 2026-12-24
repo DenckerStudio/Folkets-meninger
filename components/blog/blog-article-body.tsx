@@ -1,4 +1,5 @@
 import { ChatMarkdown } from '@/components/chat/chat-markdown';
+import { GlossaryRichText } from '@/components/glossary/glossary-rich-text';
 import { extractMarkdownHeadings } from '@/lib/blog/markdown-headings';
 import type { ChatSourceLink } from '@/lib/chat/source-links';
 import { cn } from '@/lib/utils';
@@ -51,13 +52,13 @@ export function BlogArticleBody({ markdown, className, citationSources }: BlogAr
           if (level === '##') {
             return (
               <h2 key={index} id={id} className="scroll-mt-28 text-2xl font-bold text-[#001433]">
-                {text}
+                <GlossaryRichText text={text} />
               </h2>
             );
           }
           return (
             <h3 key={index} id={id} className="scroll-mt-28 text-xl font-semibold text-[#001433]">
-              {text}
+              <GlossaryRichText text={text} />
             </h3>
           );
         }

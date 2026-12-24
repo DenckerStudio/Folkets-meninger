@@ -198,10 +198,13 @@ jobs:
           source .env.test
           set +a
           export PORT=3000
+          export FM_GLOSSARY_E2E_PAGE=1
           npm run start &
           npx --yes wait-on@8.0.1 -t 120000 http://127.0.0.1:3000
           npx playwright test e2e/smoke.spec.ts --grep "landing page loads|om-oss page loads|faq page loads|horinger list page loads|public avstemninger page loads|cron endpoint rejects"
           npx playwright test e2e/pr-pakke-3-public.spec.ts
+          export FM_GLOSSARY_E2E_PAGE=1
+          npx playwright test e2e/glossary-tooltips.spec.ts
 
   migration-sql-lint:
     runs-on: ubuntu-latest

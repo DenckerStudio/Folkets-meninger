@@ -7,6 +7,7 @@ import { FRONTPAGE_SECTION } from '@/lib/landing/frontpage-copy';
 import { routes } from '@/lib/routes';
 import { cn, formatNumber } from '@/lib/utils';
 import { FrontpageEmptyState, frontpageFocusRing } from '@/components/frontpage/frontpage-section';
+import { GlossaryRichText } from '@/components/glossary/glossary-rich-text';
 
 type FrontpageCommunitySectionProps = {
   opinions: FrontpageOpinionCard[];
@@ -34,7 +35,9 @@ function OpinionCard({ opinion }: { opinion: FrontpageOpinionCard }) {
       <h3 className="mt-2 text-lg font-semibold leading-snug text-foreground line-clamp-2 group-hover:text-brand">
         {opinion.title}
       </h3>
-      <p className="mt-2 flex-1 text-sm text-muted-foreground line-clamp-3">{opinion.excerpt}</p>
+      <p className="mt-2 flex-1 text-sm text-muted-foreground line-clamp-3">
+        <GlossaryRichText text={opinion.excerpt} isolateInteraction />
+      </p>
       <p className="mt-3 text-xs text-muted-foreground">
         {formatNumber(opinion.engagementTotal)} reaksjoner
       </p>

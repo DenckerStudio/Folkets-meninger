@@ -5,6 +5,7 @@ import { LandingExpiredLinkNotice } from '@/components/landing-expired-link-noti
 import { JsonLd } from '@/components/blog/json-ld';
 import { siteOrganizationJsonLd, siteWebSiteJsonLd } from '@/lib/blog/json-ld';
 import { homepageMetadata } from '@/lib/seo/metadata';
+import { GlossaryPublicScope } from '@/components/glossary/glossary-public-scope';
 
 export const metadata = homepageMetadata();
 
@@ -27,7 +28,9 @@ export default function LandingPage() {
             </div>
           }
         >
-          <FrontpageView />
+          <GlossaryPublicScope>
+            <FrontpageView />
+          </GlossaryPublicScope>
         </Suspense>
       </div>
     </>

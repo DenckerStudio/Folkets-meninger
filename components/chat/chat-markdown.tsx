@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
+import { GlossaryRichText } from '@/components/glossary/glossary-rich-text';
 import { parseMarkdown, type InlineNode } from '@/lib/chat/markdown';
 import type { ChatSourceLink } from '@/lib/chat/source-links';
 import { cn } from '@/lib/utils';
@@ -46,6 +47,8 @@ function renderCitation(n: number, key: number, sources?: SourceMap): ReactNode 
 function renderInline(nodes: InlineNode[], sources?: SourceMap): ReactNode[] {
   return nodes.map((node, index) => {
     switch (node.type) {
+      case 'text':
+        return <GlossaryRichText key={index} text={node.value} />;
       case 'citation':
         return renderCitation(node.n, index, sources);
       case 'strong':
@@ -78,8 +81,10 @@ function renderInline(nodes: InlineNode[], sources?: SourceMap): ReactNode[] {
             <span className="sr-only"> ({NEW_TAB_TEXT})</span>
           </a>
         );
-      default:
-        return <span key={index}>{node.value}</span>;
+      default: {
+        const _exhaustive: never = node;
+        return _exhaustive;
+      }
     }
   });
 }
