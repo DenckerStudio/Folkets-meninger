@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   issueActivityAnchorMs,
+  issueLikelyHasPartyVote,
   issueMatchesFilters,
   issueMatchesTopic,
   mapDetailToIssueRefCore,
@@ -42,6 +43,8 @@ const statsbudsjettDetail: StortingetSakDetail = {
 };
 
 assert.deepEqual(topicNavnListeFromDetail(statsbudsjettDetail), ['Statsbudsjettet']);
+assert.equal(issueLikelyHasPartyVote(statsbudsjettDetail, NOW_MS), true);
+assert.equal(issueLikelyHasPartyVote(null, NOW_MS), false);
 
 const ref = mapDetailToIssueRefCore('103200', 'Statsbudsjettet 2027', statsbudsjettDetail);
 assert.equal(ref.komiteNavn, 'Finanskomiteen');

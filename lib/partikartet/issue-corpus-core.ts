@@ -84,6 +84,14 @@ export function issueActivityAnchorMs(
   return parseDetailAnchorMs(detail, nowMs) ?? lastSyncedAtMs ?? null;
 }
 
+/** Sak har sannsynlig hovedvotering i Stortinget (VEDTAK/VOT i saksgang). */
+export function issueLikelyHasPartyVote(
+  detail: StortingetSakDetail | null,
+  nowMs: number = Date.now(),
+): boolean {
+  return getLastPastVoteEventDate(detail, nowMs) != null;
+}
+
 export function issueMatchesTopic(ref: Pick<PartikartetIssueRefCore, 'topicNavnListe'>, topic: string | null): boolean {
   if (!topic) return true;
   return ref.topicNavnListe.some((navn) => sameTopicLabel(navn, topic));
