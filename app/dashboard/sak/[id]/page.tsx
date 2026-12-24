@@ -55,6 +55,16 @@ import StanceSection from './stance-section';
 import { SakRelatedSakerHoringer } from '@/components/sak/sak-related-saker-horinger';
 import { loadSakRelatedDiscovery } from '@/lib/sak/sak-related-discovery.server';
 import { ContentListenPlayer } from '@/components/audio/content-listen-player';
+import { SaksbriefJumpNav } from '@/components/sak/saksbrief-jump-nav';
+import { SaksbriefMetaHeader } from '@/components/sak/saksbrief-meta-header';
+import { SaksbriefStemmekartAsync } from '@/components/sak/saksbrief-stemmekart-async';
+import { komiteNameFromDetail } from '@/lib/sak/similar-issues-labels';
+import {
+  SAKSBRIEF_DOKUMENTER_ANCHOR_ID,
+  SAKSBRIEF_FOLKET_ANCHOR_ID,
+  SAKSBRIEF_SAMMENDRAG_ANCHOR_ID,
+  SAKSBRIEF_STEMMEKART_ANCHOR_ID,
+} from '@/lib/sak/anchors';
 
 export const dynamic = 'force-dynamic';
 
@@ -244,6 +254,35 @@ export default async function SakPage({
         })
       : null;
 
+  const komiteName = komiteNameFromDetail(detailedContent?.komite);
+  const briefOfficialTitle = (
+    detailedContent?.korttittel ||
+    detailedContent?.tittel ||
+    sak.title
+  ).trim();
+  const briefOfficialDescription = (detailedContent?.tittel || sak.summary || '').trim();
+  const briefDescriptionLead =
+    briefOfficialDescription && briefOfficialDescription !== briefOfficialTitle
+      ? briefOfficialDescription
+      : '';
+  const henvisningForBrief =
+    (sak.henvisning || henvisning || briefDescriptionLead || '').trim() || null;
+  const saksbriefJumpLinks = [
+    { id: SAKSBRIEF_SAMMENDRAG_ANCHOR_ID, label: 'Sammendrag' },
+    ...(!isDedicatedResearchSak
+      ? [{ id: SAKSBRIEF_STEMMEKART_ANCHOR_ID, label: 'Stemmekart' }]
+      : []),
+    ...(!isDedicatedResearchSak
+      ? [
+          {
+            id: SAKSBRIEF_DOKUMENTER_ANCHOR_ID,
+            label: 'Dokumenter og tidslinje',
+          },
+        ]
+      : []),
+    { id: SAKSBRIEF_FOLKET_ANCHOR_ID, label: 'Folkets meninger' },
+  ];
+
   return (
     <DashboardPage
       className={cn(
@@ -261,7 +300,18 @@ export default async function SakPage({
         />
       </div>
 
-      <div className="space-y-4 sm:space-y-5">
+      <SaksbriefJumpNav links={saksbriefJumpLinks} className="sm:mb-1" />
+
+      <section id={SAKSBRIEF_SAMMENDRAG_ANCHOR_ID} className="scroll-mt-24 space-y-4 sm:space-y-5">
+        {!isDedicatedResearchSak ? (
+          <SaksbriefMetaHeader
+            highlight={statusHighlight}
+            komiteName={komiteName}
+            sakNummer={detailedContent?.sak_nummer}
+            sakSesjon={detailedContent?.sak_sesjon}
+            henvisning={henvisningForBrief}
+          />
+        ) : null}
         <div className="flex flex-wrap items-center gap-1.5 opacity-90">
           {displaySakKind ? (
             <SakStatusBadge
@@ -323,11 +373,6 @@ export default async function SakPage({
           <SakStatusCard sakId={sak.id} highlight={statusHighlight} />
         ) : null}
         {!isDedicatedResearchSak ? <SakKortFortalt summary={storedSummary} /> : null}
-        <StanceSection
-          sakId={sak.id}
-          sakTitle={pageHeading}
-          sakSummary={officialTitleUnderHeading || pageHeading}
-        />
         {!isDedicatedResearchSak ? (
           <SakAiSummaryDeferred
             sakId={sak.id}
@@ -336,9 +381,6 @@ export default async function SakPage({
             stortingetPageUrl={`https://www.stortinget.no/no/Saker-og-publikasjoner/Saker/Sak/?p=${sak.id}`}
           />
         ) : null}
-        {sak.henvisning || henvisning ? (
-          <p className="text-sm text-muted-foreground">{sak.henvisning || henvisning}</p>
-        ) : null}
         {similarIssueLinks.length > 0 ? (
           <SakDraftSimilarIssues items={similarIssueLinks} />
         ) : null}
@@ -346,7 +388,40 @@ export default async function SakPage({
           <SakRelatedSakerHoringer items={relatedDiscovery} />
         ) : null}
         <SakPartyPromisesSection promises={partyPromises} />
+      </section>
+
+      {!isDedicatedResearchSak ? (
+        <Suspense
+          fallback={
+            <div
+              className="rounded-2xl border border-border bg-muted/20 p-6 text-sm text-muted-foreground"
+              role="status"
+              aria-live="polite"
+            >
+              Henter stemmekart…
+            </div>
+          }
+        >
+          <SaksbriefStemmekartAsync
+            sakId={sak.id}
+            sakVedtak={{
+              kortvedtak: kortvedtak ?? null,
+              vedtakstekst: vedtakstekst ?? null,
+            }}
+            treatmentStatus={sak.status}
+          />
+        </Suspense>
+      ) : null}
+
+      <div id={SAKSBRIEF_FOLKET_ANCHOR_ID} className="scroll-mt-24">
+        <StanceSection
+          sakId={sak.id}
+          sakTitle={pageHeading}
+          sakSummary={officialTitleUnderHeading || pageHeading}
+        />
       </div>
+
+      <div id={SAKSBRIEF_DOKUMENTER_ANCHOR_ID} className="scroll-mt-24" aria-hidden />
 
       <Suspense fallback={<SakPageDeferredFallback />}>
         <SakPageDeferred

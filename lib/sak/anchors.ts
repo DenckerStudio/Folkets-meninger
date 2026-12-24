@@ -6,6 +6,11 @@ export const SAK_TITTEL_ANCHOR_ID = 'sak-tittel';
 export const SAK_OFFISIELL_BESKRIVELSE_ANCHOR_ID = 'sak-offisiell-beskrivelse';
 export const SAK_STANCE_SECTION_ANCHOR_ID = 'sak-holdning';
 
+export const SAKSBRIEF_SAMMENDRAG_ANCHOR_ID = 'saksbrief-sammendrag';
+export const SAKSBRIEF_STEMMEKART_ANCHOR_ID = 'saksbrief-stemmekart';
+export const SAKSBRIEF_DOKUMENTER_ANCHOR_ID = 'saksbrief-dokumenter';
+export const SAKSBRIEF_FOLKET_ANCHOR_ID = 'saksbrief-folket';
+
 export function sakStanceSectionHeadingId(): string {
   return `${SAK_STANCE_SECTION_ANCHOR_ID}-overskrift`;
 }
