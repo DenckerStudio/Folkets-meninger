@@ -113,6 +113,7 @@ test('dashboard sidebar has exact title order', () => {
     'Kalender',
     'Innsikt',
     'Valgomat',
+    'Partikartet',
     'Appens fremtid',
     'Min side',
   ];
