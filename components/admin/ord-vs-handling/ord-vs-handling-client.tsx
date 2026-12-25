@@ -1,8 +1,10 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
-import { AlertTriangle, Copy, Loader2, Save } from 'lucide-react';
+import { AlertTriangle, Copy, Loader2, Plus, Save } from 'lucide-react';
+import { OrdVsHandlingDraftCard } from '@/components/admin/ord-vs-handling/ord-vs-handling-draft-card';
 import { RedaksjonspultFaktakvitteringPanel } from '@/components/admin/redaksjonspult-faktakvittering-panel';
+import { FilterTokenBar } from '@/components/ui/filter-token-bar';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -22,6 +24,12 @@ import {
   type OrdVsHandlingFormPayload,
   type OrdVsHandlingValidationResult,
 } from '@/lib/admin/ord-vs-handling/types';
+import {
+  filterOrdVsHandlingDraftsByStatus,
+  ORD_VS_HANDLING_QUEUE_FILTER_OPTIONS,
+  sortOrdVsHandlingDraftsForQueue,
+  type OrdVsHandlingQueueFilter,
+} from '@/lib/admin/ord-vs-handling/workflow-status';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { cn } from '@/lib/utils';
 
@@ -52,11 +60,10 @@ export function OrdVsHandlingClient({
   storageConfigured,
 }: Props) {
   const [drafts, setDrafts] = useState(initialDrafts);
-  const [selectedId, setSelectedId] = useState<string | null>(initialDrafts[0]?.id ?? null);
-  const [form, setForm] = useState<OrdVsHandlingFormPayload>(() => {
-    if (initialDrafts[0]) return structuredClone(initialDrafts[0].formPayload);
-    return emptyOrdVsHandlingForm();
-  });
+  const [queueFilter, setQueueFilter] = useState<OrdVsHandlingQueueFilter>('til_vurdering');
+  const [manualFormOpen, setManualFormOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [form, setForm] = useState<OrdVsHandlingFormPayload>(emptyOrdVsHandlingForm);
   const [validation, setValidation] = useState<OrdVsHandlingValidationResult | null>(null);
   const [factReceiptJson, setFactReceiptJson] = useState<string>('');
   const [markdown, setMarkdown] = useState<string>('');
@@ -64,25 +71,41 @@ export function OrdVsHandlingClient({
   const [busy, setBusy] = useState(false);
   const [cmsLink, setCmsLink] = useState<string | null>(null);
 
+  const queueDrafts = useMemo(() => {
+    const filtered = filterOrdVsHandlingDraftsByStatus(drafts, queueFilter);
+    return sortOrdVsHandlingDraftsForQueue(filtered);
+  }, [drafts, queueFilter]);
+
   const selectedDraft = useMemo(
     () => drafts.find((d) => d.id === selectedId) ?? null,
     [drafts, selectedId],
+  );
+
+  const handleDraftUpdated = useCallback((draft: OrdVsHandlingDraftRow) => {
+    setDrafts((prev) => {
+      const rest = prev.filter((d) => d.id !== draft.id);
+      return [draft, ...rest];
+    });
+  }, []);
+
+  const openManualEdit = useCallback(
+    (draft: OrdVsHandlingDraftRow) => {
+      setSelectedId(draft.id);
+      setForm(structuredClone(draft.formPayload));
+      setValidation(null);
+      setFactReceiptJson(JSON.stringify(draft.internalFactReceipt, null, 2));
+      setMarkdown('');
+      setStatus(null);
+      setCmsLink(draft.cmsSlug ? `CMS-utkast: ${draft.cmsSlug}` : null);
+      setManualFormOpen(true);
+    },
+    [],
   );
 
   const parsedReceipt = useMemo(
     () => parseEditorialFactReceipt(factReceiptJson || null),
     [factReceiptJson],
   );
-
-  const loadDraft = useCallback((draft: OrdVsHandlingDraftRow) => {
-    setSelectedId(draft.id);
-    setForm(structuredClone(draft.formPayload));
-    setValidation(null);
-    setFactReceiptJson(JSON.stringify(draft.internalFactReceipt, null, 2));
-    setMarkdown('');
-    setStatus(null);
-    setCmsLink(draft.cmsSlug ? `CMS-utkast: ${draft.cmsSlug}` : null);
-  }, []);
 
   const patchForm = useCallback((patch: Partial<OrdVsHandlingFormPayload>) => {
     setForm((prev) => ({ ...prev, ...patch }));
@@ -197,65 +220,101 @@ export function OrdVsHandlingClient({
   const warnings = validation?.issues.filter((i) => i.severity === 'warning') ?? [];
 
   return (
-    <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-      <div className="min-w-0 space-y-6">
-        {tableMissing ? (
-          <div
-            className="rounded-xl border border-border bg-muted/30 p-4 text-sm text-muted-foreground"
-            role="status"
+    <div className="min-w-0 space-y-8">
+      {tableMissing ? (
+        <div
+          className="rounded-xl border border-border bg-muted/30 p-4 text-sm text-muted-foreground"
+          role="status"
+        >
+          Database-tabellen for utkast er ikke tatt i bruk i miljøet ennå. Du kan fortsatt fylle ut
+          skjema manuelt, validere og kopiere Markdown og faktakvittering.
+        </div>
+      ) : null}
+
+      <section className="min-w-0 space-y-4" aria-labelledby="ovh-queue-heading">
+        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <h3 id="ovh-queue-heading" className="text-lg font-semibold text-foreground">
+              Utkastkø
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Innkommende utkast fra n8n og manuelle lagringer — godkjenn sender kun utkast til CMS.
+            </p>
+          </div>
+          <FilterTokenBar
+            aria-label="Filtrer utkastkø"
+            className="min-w-0 max-w-full"
+            tokens={[
+              {
+                id: 'status',
+                label: 'Status',
+                value: queueFilter,
+                options: ORD_VS_HANDLING_QUEUE_FILTER_OPTIONS.map((opt) => ({
+                  value: opt.value,
+                  label: opt.label,
+                })),
+                onChange: (value) => setQueueFilter(value as OrdVsHandlingQueueFilter),
+              },
+            ]}
+          />
+        </div>
+
+        {queueDrafts.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Ingen utkast i dette filteret. Nye saker dukker opp her når n8n-workflowen leverer dem.
+          </p>
+        ) : (
+          <ul className="flex min-w-0 flex-col gap-4">
+            {queueDrafts.map((draft) => (
+              <li key={draft.id} className="min-w-0">
+                <OrdVsHandlingDraftCard
+                  draft={draft}
+                  onDraftUpdated={handleDraftUpdated}
+                  onEdit={openManualEdit}
+                  disabled={!storageConfigured || tableMissing}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="min-w-0 space-y-3 border-t border-border pt-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-base font-semibold text-foreground">Opprett manuelt</h3>
+            <p className="text-sm text-muted-foreground">
+              Sekundært skjema — brukes sjeldnere når køen er aktiv.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            onClick={() => {
+              if (manualFormOpen) {
+                setManualFormOpen(false);
+                return;
+              }
+              setSelectedId(null);
+              setForm(emptyOrdVsHandlingForm());
+              setValidation(null);
+              setFactReceiptJson('');
+              setMarkdown('');
+              setStatus(null);
+              setCmsLink(null);
+              setManualFormOpen(true);
+            }}
           >
-            Database-tabellen for utkast er ikke tatt i bruk i miljøet ennå. Du kan fortsatt fylle
-            ut skjema, validere og kopiere Markdown og faktakvittering.
-          </div>
-        ) : null}
+            <Plus className="mr-2 h-4 w-4" aria-hidden />
+            {manualFormOpen ? 'Skjul skjema' : 'Åpne manuelt skjema'}
+          </Button>
+        </div>
 
-        <SurfaceCard className="space-y-4 p-4 sm:p-5" padded={false}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-base font-semibold text-foreground">Lagrede utkast</h3>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              onClick={() => {
-                setSelectedId(null);
-                setForm(emptyOrdVsHandlingForm());
-                setValidation(null);
-                setFactReceiptJson('');
-                setMarkdown('');
-                setStatus(null);
-                setCmsLink(null);
-              }}
-            >
-              Nytt skjema
-            </Button>
-          </div>
-          {drafts.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Ingen utkast lagret ennå.</p>
-          ) : (
-            <ul className="divide-y divide-border rounded-lg border border-border">
-              {drafts.map((draft) => (
-                <li key={draft.id}>
-                  <button
-                    type="button"
-                    onClick={() => loadDraft(draft)}
-                    className={cn(
-                      'flex min-h-11 w-full flex-col items-start gap-0.5 px-3 py-3 text-left text-sm',
-                      VURDER_FOCUS_RING,
-                      selectedId === draft.id ? 'bg-muted/50' : 'hover:bg-muted/30',
-                    )}
-                  >
-                    <span className="font-medium text-foreground">{draft.workingTitle}</span>
-                    <span className="text-xs text-muted-foreground">
-                      Oppdatert {new Date(draft.updatedAt).toLocaleString('nb-NO')}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </SurfaceCard>
-
-        <form
+        {manualFormOpen ? (
+          <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+            <div className="min-w-0 space-y-6">
+            <form
           className="space-y-6"
           onSubmit={(event) => {
             event.preventDefault();
@@ -716,9 +775,9 @@ export function OrdVsHandlingClient({
             ) : null}
           </SurfaceCard>
         ) : null}
-      </div>
+            </div>
 
-      <aside className="min-w-0 space-y-4 lg:sticky lg:top-4 lg:self-start">
+            <aside className="min-w-0 space-y-4 lg:sticky lg:top-4 lg:self-start">
         <SurfaceCard className="space-y-3 p-4 sm:p-5" padded={false}>
           <h3 className="text-base font-semibold text-foreground">Intern faktakvittering</h3>
           <p className="text-sm text-muted-foreground">
@@ -763,7 +822,10 @@ export function OrdVsHandlingClient({
             Tilknyttet CMS-slug: <span className="font-mono">{selectedDraft.cmsSlug}</span>
           </p>
         ) : null}
-      </aside>
+            </aside>
+          </div>
+        ) : null}
+      </section>
     </div>
   );
 }

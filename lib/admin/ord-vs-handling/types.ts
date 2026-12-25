@@ -1,3 +1,5 @@
+import type { OrdVsHandlingWorkflowStatus } from '@/lib/admin/ord-vs-handling/workflow-status';
+
 export const ORD_VS_HANDLING_SUBJECT_KINDS = [
   'enkeltpolitiker',
   'partilinje',
@@ -55,14 +57,19 @@ export type OrdVsHandlingFormPayload = {
   articleMarkdown?: string | null;
 };
 
+export type OrdVsHandlingDraftSource = 'manuel' | 'n8n';
+
 export type OrdVsHandlingDraftRow = {
   id: string;
-  workflowStatus: 'draft';
+  workflowStatus: OrdVsHandlingWorkflowStatus;
   workingTitle: string;
   formPayload: OrdVsHandlingFormPayload;
   internalFactReceipt: Record<string, unknown>;
   cmsPostId: string | null;
   cmsSlug: string | null;
+  ingestFingerprint: string | null;
+  rejectionReason: string | null;
+  source: OrdVsHandlingDraftSource;
   updatedAt: string;
   createdAt: string;
 };
