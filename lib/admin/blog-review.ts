@@ -23,6 +23,8 @@ export type BlogDraftReviewItem = {
   payloadAdminUrl: string | null;
   categorySlug: string | null;
   argumentMap: BlogArgumentMapSnapshot | null;
+  interestScore?: number;
+  interestRationale?: string;
 };
 
 /** Query flags for admin review lists — always read Payload draft versions. */

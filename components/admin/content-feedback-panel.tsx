@@ -16,6 +16,11 @@ import type {
   ContentFeedbackVerdict,
 } from '@/lib/content-feedback/types';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
+import {
+  defaultNextOsloMorningUtc,
+  osloLocalDateTimeToUtcDate,
+  utcIsoToOsloLocalInput,
+} from '@/lib/format/oslo-datetime';
 import { cn } from '@/lib/utils';
 
 type AspectMark = '+' | '-';
@@ -50,6 +55,8 @@ export type ContentFeedbackPanelProps = {
   onSkip: () => void;
   onSaved?: () => void;
   className?: string;
+  /** Når minst ett blogginnlegg er publisert/planlagt i dag (Oslo), vis planleggingsvalg. */
+  blogPostsTodayOslo?: number;
 };
 
 export function ContentFeedbackPanel({
@@ -63,6 +70,7 @@ export function ContentFeedbackPanel({
   onSkip,
   onSaved,
   className,
+  blogPostsTodayOslo = 0,
 }: ContentFeedbackPanelProps) {
   const titleId = useId();
   const noteId = useId();
@@ -90,6 +98,10 @@ export function ContentFeedbackPanel({
   const closeTimerRef = useRef<number | null>(null);
   const skipRef = useRef<HTMLButtonElement>(null);
   const aspectsPanelRef = useRef<HTMLDivElement>(null);
+  const [blogPublishMode, setBlogPublishMode] = useState<'now' | 'schedule'>('now');
+  const [blogScheduleLocal, setBlogScheduleLocal] = useState(() =>
+    utcIsoToOsloLocalInput(defaultNextOsloMorningUtc().toISOString()),
+  );
 
   const effectiveVerdict = lockedVerdict ?? verdict;
   const isReject = effectiveVerdict === 'reject';
@@ -114,6 +126,12 @@ export function ContentFeedbackPanel({
     setSuccess('');
     setError('');
     setRejectSubmitAttempted(false);
+  }, [contentType, contentId]);
+
+  useEffect(() => {
+    if (contentType !== 'blog_post') return;
+    setBlogPublishMode('now');
+    setBlogScheduleLocal(utcIsoToOsloLocalInput(defaultNextOsloMorningUtc().toISOString()));
   }, [contentType, contentId]);
 
   useEffect(() => {
@@ -273,6 +291,20 @@ export function ContentFeedbackPanel({
       return;
     }
 
+    let scheduledPublishAt: string | undefined;
+    if (
+      contentType === 'blog_post' &&
+      effectiveVerdict === 'approve' &&
+      blogPublishMode === 'schedule'
+    ) {
+      const utc = osloLocalDateTimeToUtcDate(blogScheduleLocal);
+      if (!utc || utc.getTime() <= Date.now()) {
+        setError('Velg et gyldig tidspunkt i fremtiden (Europe/Oslo) for planlagt publisering.');
+        return;
+      }
+      scheduledPublishAt = utc.toISOString();
+    }
+
     setSaving(true);
     try {
       const res = await fetch('/api/admin/content-feedback', {
@@ -285,6 +317,7 @@ export function ContentFeedbackPanel({
           aspects,
           reason_tags: reasonTags,
           note: note.trim() || null,
+          ...(scheduledPublishAt ? { scheduled_publish_at: scheduledPublishAt } : {}),
         }),
       });
       const json = (await res.json().catch(() => ({}))) as {
@@ -567,6 +600,63 @@ export function ContentFeedbackPanel({
         </div>
       ) : null}
 
+      {!loadingExisting &&
+      contentType === 'blog_post' &&
+      isApprove &&
+      blogPostsTodayOslo >= 1 ? (
+        <div className="mt-4 space-y-3 rounded-xl border border-border bg-muted/20 p-4">
+          <p className="text-sm text-muted-foreground">
+            {blogPostsTodayOslo === 1
+              ? 'Det finnes allerede 1 blogginnlegg publisert eller planlagt i dag (Europe/Oslo).'
+              : `Det finnes allerede ${blogPostsTodayOslo} blogginnlegg publisert eller planlagt i dag (Europe/Oslo).`}
+          </p>
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <button
+              type="button"
+              aria-pressed={blogPublishMode === 'now'}
+              onClick={() => setBlogPublishMode('now')}
+              className={cn(
+                'inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border px-4 py-2.5 text-sm font-medium sm:min-w-[10rem]',
+                VURDER_FOCUS_RING,
+                blogPublishMode === 'now'
+                  ? 'border-brand bg-brand/15 text-brand'
+                  : 'border-border bg-card text-muted-foreground hover:bg-muted/50',
+              )}
+            >
+              Publiser nå
+            </button>
+            <button
+              type="button"
+              aria-pressed={blogPublishMode === 'schedule'}
+              onClick={() => setBlogPublishMode('schedule')}
+              className={cn(
+                'inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border px-4 py-2.5 text-sm font-medium sm:min-w-[12rem]',
+                VURDER_FOCUS_RING,
+                blogPublishMode === 'schedule'
+                  ? 'border-brand bg-brand/15 text-brand'
+                  : 'border-border bg-card text-muted-foreground hover:bg-muted/50',
+              )}
+            >
+              Planlegg til neste dag (kl. 08:00)
+            </button>
+          </div>
+          {blogPublishMode === 'schedule' ? (
+            <div className="space-y-2">
+              <label htmlFor={`${noteId}-blog-schedule`} className="text-sm font-medium text-foreground">
+                Planlagt tid (Europe/Oslo)
+              </label>
+              <input
+                id={`${noteId}-blog-schedule`}
+                type="datetime-local"
+                value={blogScheduleLocal}
+                onChange={(event) => setBlogScheduleLocal(event.target.value)}
+                className="flex min-h-11 w-full max-w-md rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground"
+              />
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       {!loadingExisting ? (
         <div className="mt-4 space-y-2">
           <label htmlFor={noteId} className="text-sm font-medium text-foreground">
@@ -621,7 +711,9 @@ export function ContentFeedbackPanel({
           )}
         >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-          Lagre tilbakemelding
+          {contentType === 'blog_post' && effectiveVerdict === 'approve' && blogPublishMode === 'schedule'
+            ? 'Godkjenn og planlegg'
+            : 'Lagre tilbakemelding'}
         </button>
       </div>
     </section>

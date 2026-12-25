@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/page-header';
 import { requireAdminPage } from '@/lib/admin/gate';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
 import { loadPublishingStudioCapabilities } from '@/lib/admin/publishing-studio/integration-status';
+import { countPostizPublishedOrScheduledTodayOslo } from '@/lib/admin/editorial-scheduling/postiz-day-count';
 import {
   listNewsletterDraftsForAdmin,
   listSomeDraftsForAdmin,
@@ -39,8 +40,12 @@ async function PublishingStudioBody({
   const seedTitle = readParam(searchParams, 'tittel');
 
   const capabilities = loadPublishingStudioCapabilities();
-  const [{ drafts: someDrafts, tableMissing: someTableMissing }, newsletterList] =
-    await Promise.all([listSomeDraftsForAdmin(), listNewsletterDraftsForAdmin()]);
+  const [{ drafts: someDrafts, tableMissing: someTableMissing }, newsletterList, someToday] =
+    await Promise.all([
+      listSomeDraftsForAdmin(),
+      listNewsletterDraftsForAdmin(),
+      countPostizPublishedOrScheduledTodayOslo(),
+    ]);
 
   const seedRelated =
     sakId && seedTitle
@@ -58,6 +63,8 @@ async function PublishingStudioBody({
       someTableMissing={someTableMissing}
       newsletterTableMissing={newsletterList.tableMissing}
       seedRelated={seedRelated}
+      somePostsTodayOslo={someToday.count}
+      postizCalendarConfigured={someToday.configured}
     />
   );
 }

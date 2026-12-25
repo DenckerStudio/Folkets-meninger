@@ -12,6 +12,7 @@ function isPublicPath(pathname: string): boolean {
   if (pathname === routes.login || pathname.startsWith(`${routes.login}/`)) return true;
   if (pathname.startsWith('/auth/')) return true;
   if (pathname.startsWith('/api/auth/')) return true;
+  if (pathname === '/api/admin/ord-vs-handling/ingest') return true;
   return false;
 }
 

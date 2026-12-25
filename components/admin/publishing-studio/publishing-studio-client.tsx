@@ -27,6 +27,11 @@ import {
 import type { NewsletterDraftRow, SomeDraftRow } from '@/lib/admin/publishing-studio/service';
 import { PUBLIC_APP_URL, routes } from '@/lib/routes';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
+import {
+  defaultNextOsloMorningUtc,
+  osloLocalDateTimeToUtcDate,
+  utcIsoToOsloLocalInput,
+} from '@/lib/format/oslo-datetime';
 import { cn } from '@/lib/utils';
 
 type StudioTab = 'some' | 'nyhetsbrev';
@@ -43,6 +48,8 @@ type Props = {
     id: string;
     title: string;
   } | null;
+  somePostsTodayOslo?: number;
+  postizCalendarConfigured?: boolean;
 };
 
 function newItemId(): string {
@@ -57,6 +64,8 @@ export function PublishingStudioClient({
   someTableMissing,
   newsletterTableMissing,
   seedRelated,
+  somePostsTodayOslo = 0,
+  postizCalendarConfigured = false,
 }: Props) {
   const tablistId = useId();
   const [tab, setTab] = useState<StudioTab>(initialTab);
@@ -177,6 +186,40 @@ export function PublishingStudioClient({
       setSelectedSomeId(json.draft.id);
       syncSomeForm(json.draft);
       setMessage('SoMe-utkast opprettet.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const planSomeInPostiz = async () => {
+    if (!selectedSome) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const publishAtLocal = someForm.scheduledAtLocal.trim()
+        ? someForm.scheduledAtLocal
+        : utcIsoToOsloLocalInput(defaultNextOsloMorningUtc().toISOString());
+      const publishAt = osloLocalDateTimeToUtcDate(publishAtLocal);
+      if (!publishAt || publishAt.getTime() <= Date.now()) {
+        setMessage('Velg et planlagt tidspunkt i fremtiden (Europe/Oslo).');
+        return;
+      }
+      const res = await fetch(
+        `/api/admin/publishing-studio/some-drafts/${encodeURIComponent(selectedSome.id)}/postiz`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ publish_at: publishAt.toISOString() }),
+        },
+      );
+      const json = (await res.json()) as { draft?: SomeDraftRow; error?: string; message?: string };
+      if (!res.ok || !json.draft) {
+        setMessage(json.error ?? 'Kunne ikke planlegge utkast i Postiz.');
+        return;
+      }
+      setSomeDrafts((prev) => prev.map((d) => (d.id === json.draft!.id ? json.draft! : d)));
+      syncSomeForm(json.draft);
+      setMessage(json.message ?? 'Planlagt i Postiz.');
     } finally {
       setBusy(false);
     }
@@ -466,9 +509,16 @@ export function PublishingStudioClient({
                         {hashtagCheck.message}
                       </p>
                     </div>
+                    {postizCalendarConfigured && somePostsTodayOslo >= 1 ? (
+                      <p className="text-sm text-muted-foreground">
+                        {somePostsTodayOslo === 1
+                          ? 'Det finnes allerede 1 SoMe-innlegg publisert eller planlagt i dag (Europe/Oslo). Standardforslag er i morgen kl. 08:00.'
+                          : `Det finnes allerede ${somePostsTodayOslo} SoMe-innlegg publisert eller planlagt i dag (Europe/Oslo). Standardforslag er i morgen kl. 08:00.`}
+                      </p>
+                    ) : null}
                     <div className="space-y-2">
                       <label htmlFor="some-schedule" className="text-sm font-medium text-foreground">
-                        Planlagt tid (kun notat)
+                        Planlagt tid (Europe/Oslo)
                       </label>
                       <Input
                         id="some-schedule"
@@ -521,6 +571,22 @@ export function PublishingStudioClient({
                         {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
                         Lagre utkast
                       </Button>
+                      {capabilities.some.postizSyncAvailable ? (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          className="min-h-11"
+                          disabled={busy || someTableMissing}
+                          onClick={() => void planSomeInPostiz()}
+                        >
+                          Planlegg utkast i Postiz
+                        </Button>
+                      ) : (
+                        <p className="text-xs text-destructive">
+                          Postiz-synk mangler — sett POSTIZ_API_URL, POSTIZ_API_KEY og
+                          POSTIZ_INTEGRATION_ID_* i miljøet.
+                        </p>
+                      )}
                       {capabilities.some.postizAdminUrl ? (
                         <a
                           href={capabilities.some.postizAdminUrl}
@@ -534,8 +600,7 @@ export function PublishingStudioClient({
                       ) : null}
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      Ingen innlegg publiseres fra studioet. Fullfør manuelt i Postiz etter
-                      redaksjonell godkjenning.
+                      Ingenting sendes til Postiz uten at du trykker «Planlegg utkast i Postiz».
                     </p>
                   </div>
                   <SomeChannelPreviewCard
@@ -849,16 +914,13 @@ function defaultNewsletterItems(
 
 function toLocalInputValue(iso: string | null | undefined): string {
   if (!iso) return '';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return utcIsoToOsloLocalInput(iso);
 }
 
 function fromLocalInputValue(value: string): string | null {
   const trimmed = value.trim();
   if (!trimmed) return null;
-  const date = new Date(trimmed);
-  if (Number.isNaN(date.getTime())) return null;
+  const date = osloLocalDateTimeToUtcDate(trimmed);
+  if (!date) return null;
   return date.toISOString();
 }

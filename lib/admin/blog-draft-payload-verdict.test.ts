@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   applyBlogDraftPayloadVerdict,
+  scheduleBlogDraftPayload,
   type BlogDraftPayloadVerdictDeps,
 } from '@/lib/admin/blog-draft-payload-verdict';
 import type { PayloadPost } from '@/lib/cms/types';
@@ -171,5 +172,12 @@ void (async () => {
     blueskyText: '',
   });
 
-  console.log('lib/admin/blog-draft-payload-verdict.test.ts ok');
+  const scheduleFuture = await scheduleBlogDraftPayload(
+  'post-1',
+  '2030-01-15T07:00:00.000Z',
+  depsWithPost(draftPost({ _status: 'draft', review: { state: 'til_vurdering' } })),
+);
+assert.equal(scheduleFuture.ok, true);
+
+console.log('lib/admin/blog-draft-payload-verdict.test.ts ok');
 })();
