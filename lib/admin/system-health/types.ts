@@ -1,0 +1,66 @@
+export const SYSTEM_HEALTH_FETCH_TIMEOUT_MS = 5_000;
+
+export type SystemHealthServiceStatus = 'not_configured' | 'unavailable' | 'ready';
+
+export type SystemHealthN8nRecentRun = {
+  id: string;
+  status: string;
+  startedAt: string | null;
+  stoppedAt: string | null;
+  workflowId: string | null;
+};
+
+export type SystemHealthN8nReady = {
+  status: 'ready';
+  adminUrl: string;
+  failedLast24Hours: number;
+  failedCountCapped: boolean;
+  recentRuns: SystemHealthN8nRecentRun[];
+};
+
+export type SystemHealthN8n = SystemHealthN8nReady | { status: 'not_configured' | 'unavailable' };
+
+export type SystemHealthGlitchTipReady = {
+  status: 'ready';
+  adminUrl: string;
+  unresolvedIssues: number;
+  unresolvedCountCapped: boolean;
+};
+
+export type SystemHealthGlitchTip =
+  | SystemHealthGlitchTipReady
+  | { status: 'not_configured' | 'unavailable' };
+
+export type SystemHealthRybbitPeriodHours = 24 | 168;
+
+export type SystemHealthRybbitReady = {
+  status: 'ready';
+  adminUrl: string;
+  periodHours: SystemHealthRybbitPeriodHours;
+  sessions: number;
+  pageviews: number;
+  users: number;
+};
+
+export type SystemHealthRybbit =
+  | SystemHealthRybbitReady
+  | { status: 'not_configured' | 'unavailable' };
+
+export type SystemHealthEditorialDraftsReady = {
+  status: 'ready';
+  href: string;
+  pendingCount: number;
+  cmsConfigured: boolean;
+};
+
+export type SystemHealthEditorialDrafts =
+  | SystemHealthEditorialDraftsReady
+  | { status: 'not_configured' | 'unavailable' };
+
+export type SystemHealthSnapshot = {
+  updatedAt: string;
+  n8n: SystemHealthN8n;
+  glitchtip: SystemHealthGlitchTip;
+  rybbit: SystemHealthRybbit;
+  editorialDrafts: SystemHealthEditorialDrafts;
+};

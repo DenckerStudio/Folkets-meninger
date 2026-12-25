@@ -9,7 +9,7 @@
     "start": "next start --port 3002",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test:unit": "npx tsx lib/admin-role-gate.test.ts && npx tsx lib/admin-shell-block.test.ts && npx tsx lib/admin-sidebar-prod.test.ts && npx tsx lib/admin-server-client-boundary.test.ts && npx tsx app/dashboard/admin/data/valgomat-partistandpunkt/valgomat-admin-view.test.ts"
+    "test:unit": "npx tsx lib/admin-role-gate.test.ts && npx tsx lib/admin-shell-block.test.ts && npx tsx lib/admin-sidebar-prod.test.ts && npx tsx lib/admin-server-client-boundary.test.ts && npx tsx app/dashboard/admin/data/valgomat-partistandpunkt/valgomat-admin-view.test.ts && npx tsx ../../lib/admin/system-health/aggregate.test.ts"
   },
   "dependencies": {}
 }
