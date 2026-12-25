@@ -11,6 +11,7 @@ assert.ok(flatIds.includes('kontaktmeldinger'));
 assert.ok(flatIds.includes('begrepsliste'));
 assert.ok(flatIds.includes('sak-avstemning'));
 assert.ok(flatIds.includes('publiseringsstudio'));
+assert.ok(flatIds.includes('ord-vs-handling'));
 assert.ok(flatIds.includes('appens-fremtid'));
 assert.ok(!flatIds.includes('oppgaver'));
 

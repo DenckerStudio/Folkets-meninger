@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import {
+  ArrowLeftRight,
   BookOpen,
   ClipboardCheck,
   Gavel,
@@ -120,6 +121,14 @@ export const adminHubSections: AdminHubNavSection[] = [
         description: 'SoMe- og nyhetsbrev-utkast til manuell publisering',
         href: adminHubRoutes.innhold.publiseringsstudio,
         icon: Megaphone,
+        status: 'active',
+      },
+      {
+        id: 'ord-vs-handling',
+        title: 'Ord vs. handling',
+        description: 'Løftesjekk med intern faktakvittering — kun utkast, aldri auto-publisering',
+        href: adminHubRoutes.innhold.ordVsHandling,
+        icon: ArrowLeftRight,
         status: 'active',
       },
       {
@@ -305,6 +314,12 @@ export function adminCommandActions(): Array<{
       label: 'Åpne publiseringsstudio',
       href: adminHubRoutes.innhold.publiseringsstudio,
       keywords: ['some', 'nyhetsbrev', 'postiz', 'listmonk', 'sosiale medier'],
+    },
+    {
+      id: 'cmd-innhold-ord-vs-handling',
+      label: 'Ord vs. handling — løftesjekk',
+      href: adminHubRoutes.innhold.ordVsHandling,
+      keywords: ['løfte', 'faktakvittering', 'storting', 'hindsight', 'stemte mot'],
     },
     {
       id: 'cmd-innhold-om-fm',
