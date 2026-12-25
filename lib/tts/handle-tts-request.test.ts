@@ -10,6 +10,8 @@ assert.match(handlerSrc, /trustedClientIp\(request\)/);
 assert.match(handlerSrc, /resolvePublishedTtsContent/);
 assert.match(handlerSrc, /normalizeNbForTts/);
 assert.match(handlerSrc, /synthesizeTts/);
+assert.match(handlerSrc, /readCachedTtsAudio/);
+assert.doesNotMatch(handlerSrc, /readTtsAudioFromCache/);
 assert.match(handlerSrc, /isTtsConfigured/);
 assert.match(handlerSrc, /voice: url\.searchParams\.get\('voice'\)/);
 assert.match(handlerSrc, /max-age=3600/);

@@ -16,6 +16,7 @@ import {
   storePlaybackSpeed,
   type PlaybackSpeed,
 } from '@/lib/audio/playback-speed';
+import { isAutoplayNotAllowedError } from '@/lib/audio/media-playback-error';
 import {
   shouldRunProgressLoopWhilePlaying,
   waitForAudioMetadata,
@@ -72,9 +73,15 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
   const [speed, setSpeed] = React.useState<PlaybackSpeed>(() => readStoredPlaybackSpeed());
   const speedRef = React.useRef<PlaybackSpeed>(speed);
   const [voice, setVoice] = React.useState<CanoraVoice>(() => readStoredTtsVoice());
-  const [sourceGeneration, setSourceGeneration] = React.useState(0);
+  const sourceGenerationRef = React.useRef(0);
+  const fetchAbortRef = React.useRef<AbortController | null>(null);
 
   const src = React.useMemo(() => ttsUrl(kind, id, voice), [kind, id, voice]);
+
+  const abortInflightFetch = React.useCallback(() => {
+    fetchAbortRef.current?.abort();
+    fetchAbortRef.current = null;
+  }, []);
 
   React.useEffect(() => {
     speedRef.current = speed;
@@ -177,17 +184,21 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
 
   React.useEffect(
     () => () => {
+      abortInflightFetch();
       stopProgressLoop();
       revokeObjectUrl();
     },
-    [revokeObjectUrl, stopProgressLoop],
+    [abortInflightFetch, revokeObjectUrl, stopProgressLoop],
   );
 
   const resetLoadedAudio = React.useCallback(() => {
+    abortInflightFetch();
+    sourceGenerationRef.current += 1;
     const audio = audioRef.current;
     if (audio) {
       audio.pause();
       audio.removeAttribute('src');
+      audio.load();
     }
     stopProgressLoop();
     revokeObjectUrl();
@@ -198,8 +209,7 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
     setHasAudio(false);
     setMessage(null);
     setState('idle');
-    setSourceGeneration((g) => g + 1);
-  }, [revokeObjectUrl, stopProgressLoop]);
+  }, [abortInflightFetch, revokeObjectUrl, stopProgressLoop]);
 
   React.useEffect(() => {
     resetLoadedAudio();
@@ -219,9 +229,28 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
     setMessage(null);
     setState('loading');
 
-    const generationAtFetch = sourceGeneration;
-    const res = await fetch(src);
-    if (generationAtFetch !== sourceGeneration) {
+    const generationAtFetch = sourceGenerationRef.current;
+    abortInflightFetch();
+    const abortController = new AbortController();
+    fetchAbortRef.current = abortController;
+
+    let res: Response;
+    try {
+      res = await fetch(src, { signal: abortController.signal });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return false;
+      }
+      setState('error');
+      setMessage('Kunne ikke laste opplesningen. Prøv igjen om litt.');
+      return false;
+    } finally {
+      if (fetchAbortRef.current === abortController) {
+        fetchAbortRef.current = null;
+      }
+    }
+
+    if (generationAtFetch !== sourceGenerationRef.current) {
       return false;
     }
     if (!res.ok) {
@@ -231,7 +260,7 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
     }
 
     const blob = await res.blob();
-    if (generationAtFetch !== sourceGeneration) {
+    if (generationAtFetch !== sourceGenerationRef.current) {
       return false;
     }
     revokeObjectUrl();
@@ -276,8 +305,13 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
       syncFromAudio();
       startProgressLoop();
       setState('playing');
-    } catch {
+    } catch (err) {
       stopProgressLoop();
+      if (isAutoplayNotAllowedError(err)) {
+        setState('ready');
+        setMessage('Opplesningen er klar – trykk for å spille av.');
+        return;
+      }
       setState('error');
       setMessage('Kunne ikke starte opplesningen. Prøv igjen om litt.');
     }
@@ -322,7 +356,7 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
           size="sm"
           className="min-h-11 max-w-full gap-2"
           onClick={() => void togglePlay()}
-          disabled={busy || state === 'error'}
+          disabled={busy}
           aria-pressed={playing}
         >
           {busy ? (
