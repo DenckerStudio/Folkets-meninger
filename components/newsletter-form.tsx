@@ -80,47 +80,27 @@ export function NewsletterForm({
     return (
       <div
         className={cn(
-          inline
-            ? 'rounded-xl border border-border bg-card p-4 sm:p-5 text-center'
-            : 'rounded-2xl border border-[#00205b]/12 bg-white p-8 text-center sm:p-10',
+          'rounded-2xl border border-border bg-card text-center',
+          inline ? 'rounded-xl p-4 sm:p-5' : 'p-8 sm:p-10',
           className,
         )}
       >
         <div
           className={cn(
-            'mx-auto mb-3 inline-flex items-center justify-center rounded-full',
-            inline
-              ? 'h-10 w-10 bg-brand/10 text-brand'
-              : 'mb-4 h-12 w-12 bg-[#00205b]/[0.06] text-[#00205b]',
+            'mx-auto mb-3 inline-flex items-center justify-center rounded-full bg-brand/10 text-brand',
+            inline ? 'h-10 w-10' : 'mb-4 h-12 w-12',
           )}
         >
           <Mail className={inline ? 'h-5 w-5' : 'h-6 w-6'} aria-hidden />
         </div>
-        <h2
-          className={cn(
-            'font-bold text-foreground',
-            inline ? 'text-lg' : 'text-xl text-[#001433]',
-          )}
-        >
+        <h2 className={cn('font-bold text-foreground', inline ? 'text-lg' : 'text-xl')}>
           Sjekk innboksen din
         </h2>
-        <p
-          className={cn(
-            'mt-2 text-base leading-relaxed',
-            inline ? 'text-muted-foreground' : 'text-[#001433]/65',
-          )}
-        >
-          {successMessage}
-        </p>
+        <p className="mt-2 text-base leading-relaxed text-muted-foreground">{successMessage}</p>
         <button
           type="button"
           onClick={() => setStatus('idle')}
-          className={cn(
-            'mt-4 inline-flex min-h-11 items-center justify-center rounded-full border px-5 py-2.5 text-sm font-semibold transition-colors',
-            inline
-              ? 'border-border bg-background text-foreground hover:bg-muted'
-              : 'border-[#00205b]/15 bg-white text-[#00205b] hover:border-[#00205b]/40',
-          )}
+          className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full border border-border bg-background px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           Meld på en annen adresse
         </button>
@@ -132,9 +112,8 @@ export function NewsletterForm({
     <form
       onSubmit={handleSubmit}
       className={cn(
-        inline
-          ? 'space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5'
-          : 'relative space-y-5 rounded-2xl border border-[#00205b]/12 bg-white p-6 sm:p-8',
+        'relative space-y-5 rounded-2xl border border-border bg-card',
+        inline ? 'space-y-4 rounded-xl p-4 sm:p-5' : 'p-6 sm:p-8',
         className,
       )}
       noValidate
@@ -162,13 +141,7 @@ export function NewsletterForm({
       </div>
 
       <div>
-        <label
-          htmlFor="newsletter-email"
-          className={cn(
-            'block text-sm font-medium',
-            inline ? 'text-foreground' : 'text-[#001433]',
-          )}
-        >
+        <label htmlFor="newsletter-email" className="block text-sm font-medium text-foreground">
           E-post
         </label>
         <input
@@ -179,12 +152,7 @@ export function NewsletterForm({
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className={cn(
-            'mt-2 min-h-11 w-full rounded-xl border px-4 text-base focus:outline-none focus:ring-2',
-            inline
-              ? 'border-border bg-background text-foreground placeholder:text-muted-foreground focus:border-brand/40 focus:ring-brand/15'
-              : 'border-[#00205b]/15 bg-white text-[#001433] placeholder:text-[#001433]/40 focus:border-[#00205b]/40 focus:ring-[#00205b]/15',
-          )}
+          className="mt-2 min-h-11 w-full rounded-xl border border-border bg-background px-4 text-base text-foreground placeholder:text-muted-foreground focus:border-brand/40 focus:outline-none focus:ring-2 focus:ring-brand/15"
           placeholder="din@epost.no"
         />
       </div>
@@ -196,26 +164,14 @@ export function NewsletterForm({
           type="checkbox"
           checked={consent}
           onChange={(e) => setConsent(e.target.checked)}
-          className={cn(
-            'mt-1 h-5 w-5 shrink-0 rounded',
-            inline ? 'border-border' : 'border-[#00205b]/20',
-          )}
+          className="mt-1 h-5 w-5 shrink-0 rounded border-border accent-brand"
           required
         />
-        <label
-          htmlFor="newsletter-consent"
-          className={cn(
-            'text-sm leading-relaxed',
-            inline ? 'text-muted-foreground' : 'text-[#001433]/75',
-          )}
-        >
+        <label htmlFor="newsletter-consent" className="text-sm leading-relaxed text-muted-foreground">
           Jeg samtykker til å motta nyhetsbrev på e-post fra Folkets Meninger, og har lest{' '}
           <Link
             href={routes.personvern}
-            className={cn(
-              'font-medium underline-offset-2 hover:underline',
-              inline ? 'text-brand' : 'text-[#00205b]',
-            )}
+            className="font-medium text-brand underline-offset-2 hover:underline"
           >
             personvernerklæringen
           </Link>
@@ -226,7 +182,7 @@ export function NewsletterForm({
       <CapWidgetField ref={capRef} action="newsletter" />
 
       {error ? (
-        <p className={cn('text-sm', inline ? 'text-destructive' : 'text-[#ba0c2f]')} role="alert">
+        <p className="text-sm text-destructive" role="alert">
           {error}
         </p>
       ) : null}
@@ -234,10 +190,7 @@ export function NewsletterForm({
       <button
         type="submit"
         disabled={status === 'submitting'}
-        className={cn(
-          'inline-flex min-h-11 w-full items-center justify-center rounded-full px-6 py-3 text-base font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-60',
-          inline ? 'bg-brand' : 'bg-[#00205b]',
-        )}
+        className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-brand px-6 py-3 text-base font-semibold text-brand-foreground transition-colors hover:bg-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-60"
       >
         {status === 'submitting' ? 'Sender …' : 'Meld meg på'}
       </button>
