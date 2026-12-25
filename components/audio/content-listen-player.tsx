@@ -9,6 +9,7 @@ import {
   formatPlaybackClock,
   readAudioTiming,
 } from '@/lib/audio/playback-progress';
+import { applyPlaybackSpeed } from '@/lib/audio/playback-speed';
 import {
   shouldRunProgressLoopWhilePlaying,
   waitForAudioMetadata,
@@ -61,8 +62,18 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
   const [currentTime, setCurrentTime] = React.useState(0);
   const [duration, setDuration] = React.useState(0);
   const [speed, setSpeed] = React.useState<(typeof SPEED_OPTIONS)[number]>(DEFAULT_PLAYBACK_SPEED);
+  const speedRef = React.useRef<(typeof SPEED_OPTIONS)[number]>(DEFAULT_PLAYBACK_SPEED);
 
   const src = ttsUrl(kind, id);
+
+  React.useEffect(() => {
+    speedRef.current = speed;
+  }, [speed]);
+
+  const applyCurrentPlaybackSpeed = React.useCallback(() => {
+    const audio = audioRef.current;
+    if (audio) applyPlaybackSpeed(audio, speedRef.current);
+  }, []);
 
   const revokeObjectUrl = React.useCallback(() => {
     if (objectUrlRef.current) {
@@ -105,12 +116,17 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
     if (!audio) return undefined;
 
     const onTiming = () => syncFromAudio();
+    const onLoadedMetadata = () => {
+      applyCurrentPlaybackSpeed();
+      syncFromAudio();
+    };
     const onEnded = () => {
       stopProgressLoop();
       syncFromAudio();
       setState('ready');
     };
     const onPlay = () => {
+      applyCurrentPlaybackSpeed();
       setState('playing');
       startProgressLoop();
     };
@@ -121,7 +137,7 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
     };
 
     audio.addEventListener('timeupdate', onTiming);
-    audio.addEventListener('loadedmetadata', onTiming);
+    audio.addEventListener('loadedmetadata', onLoadedMetadata);
     audio.addEventListener('durationchange', onTiming);
     audio.addEventListener('progress', onTiming);
     audio.addEventListener('ended', onEnded);
@@ -136,19 +152,18 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
     return () => {
       stopProgressLoop();
       audio.removeEventListener('timeupdate', onTiming);
-      audio.removeEventListener('loadedmetadata', onTiming);
+      audio.removeEventListener('loadedmetadata', onLoadedMetadata);
       audio.removeEventListener('durationchange', onTiming);
       audio.removeEventListener('progress', onTiming);
       audio.removeEventListener('ended', onEnded);
       audio.removeEventListener('play', onPlay);
       audio.removeEventListener('pause', onPause);
     };
-  }, [startProgressLoop, stopProgressLoop, syncFromAudio]);
+  }, [applyCurrentPlaybackSpeed, startProgressLoop, stopProgressLoop, syncFromAudio]);
 
   React.useEffect(() => {
-    const audio = audioRef.current;
-    if (audio) audio.playbackRate = speed;
-  }, [speed]);
+    applyCurrentPlaybackSpeed();
+  }, [speed, applyCurrentPlaybackSpeed]);
 
   React.useEffect(
     () => () => {
@@ -178,7 +193,9 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
     const objectUrl = URL.createObjectURL(blob);
     objectUrlRef.current = objectUrl;
     audio.preload = 'auto';
+    applyCurrentPlaybackSpeed();
     audio.src = objectUrl;
+    applyCurrentPlaybackSpeed();
     try {
       await waitForAudioMetadata(audio);
     } catch {
@@ -188,6 +205,7 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
       setMessage('Kunne ikke laste opplesningen. Prøv igjen om litt.');
       return false;
     }
+    applyCurrentPlaybackSpeed();
     syncFromAudio();
     setHasAudio(true);
     return true;
@@ -208,6 +226,7 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
         return;
       }
       setState('loading');
+      applyCurrentPlaybackSpeed();
       await audio.play();
       syncFromAudio();
       startProgressLoop();
