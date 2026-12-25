@@ -18,4 +18,5 @@ export type PublicPoliticalGlossaryTerm = {
   aliases: string[];
   short_definition: string;
   category: GlossaryCategory;
+  read_more_url?: string | null;
 };

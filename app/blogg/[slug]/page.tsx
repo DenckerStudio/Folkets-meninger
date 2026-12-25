@@ -39,6 +39,8 @@ import { NewsletterForm } from '@/components/newsletter-form';
 import { FormbricksContentView } from '@/components/formbricks/formbricks-content-view';
 import { FORMBRICKS_ACTION_BLOGG_READ } from '@/lib/formbricks/actions';
 import { ContentListenPlayer } from '@/components/audio/content-listen-player';
+import { GlossaryPublicScope } from '@/components/glossary/glossary-public-scope';
+import { GlossaryRichText } from '@/components/glossary/glossary-rich-text';
 import { PartyInlineMarkProvider } from '@/components/saker/party-inline-mark-context';
 
 export const revalidate = 3600;
@@ -111,6 +113,7 @@ export default async function BlogPostPage({ params }: PageProps) {
   const canonicalUrl = absoluteUrl(blogPostPath(post.slug));
 
   return (
+    <GlossaryPublicScope>
     <LandingSectionContainer>
       <FormbricksContentView action={FORMBRICKS_ACTION_BLOGG_READ} />
       <JsonLd data={[blogArticleJsonLd(post), blogBreadcrumbJsonLd(post)]} />
@@ -146,7 +149,9 @@ export default async function BlogPostPage({ params }: PageProps) {
           </h1>
           <LandingHeadingRule />
           {post.excerpt ? (
-            <p className="mt-5 text-xl leading-relaxed text-[#001433]/75">{post.excerpt}</p>
+            <p className="mt-5 text-xl leading-relaxed text-[#001433]/75">
+              <GlossaryRichText text={post.excerpt} />
+            </p>
           ) : null}
           <div className="mt-6 flex flex-wrap items-center gap-4">
             <ContentListenPlayer
@@ -237,5 +242,6 @@ export default async function BlogPostPage({ params }: PageProps) {
         </div>
       </article>
     </LandingSectionContainer>
+    </GlossaryPublicScope>
   );
 }

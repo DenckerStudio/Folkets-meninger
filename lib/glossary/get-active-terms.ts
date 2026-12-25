@@ -14,7 +14,7 @@ async function fetchActiveGlossaryTermsUncached(): Promise<PublicPoliticalGlossa
     const supabase = getAnonSupabase();
     const { data, error } = await supabase
       .from('political_glossary_terms')
-      .select('slug, term, aliases, short_definition, category')
+      .select('slug, term, aliases, short_definition, category, read_more_url')
       .eq('is_active', true)
       .order('term', { ascending: true });
 

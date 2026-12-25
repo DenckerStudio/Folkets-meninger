@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
+import { GlossaryRichText } from '@/components/glossary/glossary-rich-text';
 
 const DEFAULT_PREVIEW_LENGTH = 220;
 
@@ -22,7 +23,9 @@ export function SakOfficialDescription({
 
   return (
     <div className="space-y-2">
-      <p className="text-base leading-relaxed text-muted-foreground">{displayText}</p>
+      <p className="text-base leading-relaxed text-muted-foreground">
+        <GlossaryRichText text={displayText} />
+      </p>
       {isLong ? (
         <button
           type="button"

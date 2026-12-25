@@ -23,6 +23,7 @@ import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { AI_SUMMARY_LABEL } from '@/lib/trust/ai-transparency';
 import { routes } from '@/lib/routes';
 import { SAK_META_TOOLTIPS } from '@/lib/stortinget-sak-tooltips';
+import { GlossaryRichText } from '@/components/glossary/glossary-rich-text';
 import { useSakTooltipsEnabled } from '@/components/theme-provider';
 import { isDisplayableAiSummaryKostnad } from '@/lib/ai-summary/display-kostnad';
 import {
@@ -309,7 +310,9 @@ export default function AiSummary({
       ) : null}
 
       {showLead ? (
-        <p className="basis-full text-base leading-relaxed text-foreground">{lead}</p>
+        <p className="basis-full text-base leading-relaxed text-foreground">
+          <GlossaryRichText text={lead ?? ''} />
+        </p>
       ) : null}
 
       <Dialog
@@ -491,7 +494,7 @@ function FactTile({
           bodyClassName,
         )}
       >
-        {text}
+        <GlossaryRichText text={text} />
       </p>
     </article>
   );
@@ -516,7 +519,9 @@ function V2Summary({ data }: { data: AiSummaryV2 }) {
       ) : null}
 
       {safe.narrative ? (
-        <p className="text-base leading-relaxed break-words text-foreground">{safe.narrative}</p>
+        <p className="text-base leading-relaxed break-words text-foreground">
+          <GlossaryRichText text={safe.narrative} />
+        </p>
       ) : null}
 
       {forslag.length > 0 ? (
@@ -527,7 +532,7 @@ function V2Summary({ data }: { data: AiSummaryV2 }) {
           <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed text-foreground">
             {forslag.map((item, index) => (
               <li key={`${index}-${item.slice(0, 48)}`} className="break-words pl-1">
-                {item}
+                <GlossaryRichText text={item} />
               </li>
             ))}
           </ol>
@@ -567,7 +572,9 @@ function LegacySummary({ data }: { data: AiSummaryLegacy }) {
   return (
     <div className="min-w-0 space-y-4">
       {safe.hva.trim() ? (
-        <p className="text-base leading-relaxed break-words text-foreground">{safe.hva}</p>
+        <p className="text-base leading-relaxed break-words text-foreground">
+          <GlossaryRichText text={safe.hva} />
+        </p>
       ) : null}
       <FactTileGrid>
         <FactTile icon={Users} label="Hvem berøres?" text={safe.hvem} />

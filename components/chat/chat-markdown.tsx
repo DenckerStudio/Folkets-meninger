@@ -49,6 +49,8 @@ function renderCitation(n: number, key: number, sources?: SourceMap): ReactNode 
 function renderInline(nodes: InlineNode[], sources?: SourceMap): ReactNode[] {
   return nodes.map((node, index) => {
     switch (node.type) {
+      case 'text':
+        return <PartyInlinePlainText key={index} text={node.value} as="span" />;
       case 'citation':
         return renderCitation(node.n, index, sources);
       case 'strong':
@@ -81,10 +83,10 @@ function renderInline(nodes: InlineNode[], sources?: SourceMap): ReactNode[] {
             <span className="sr-only"> ({NEW_TAB_TEXT})</span>
           </a>
         );
-      default:
-        return (
-          <PartyInlinePlainText key={index} text={node.value} as="span" />
-        );
+      default: {
+        const _exhaustive: never = node;
+        return _exhaustive;
+      }
     }
   });
 }

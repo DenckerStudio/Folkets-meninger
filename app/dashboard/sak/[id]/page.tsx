@@ -28,6 +28,8 @@ import { SakKortFortalt } from '@/components/sak/sak-kort-fortalt';
 import { SakStatusCard } from '@/components/sak/sak-status-card';
 import { SakAiSummaryDeferred } from '@/components/sak/sak-ai-summary-deferred';
 import { SakPageDeferredFallback } from '@/components/sak/sak-page-deferred-fallback';
+import { GlossaryPublicScope } from '@/components/glossary/glossary-public-scope';
+import { GlossaryRichText } from '@/components/glossary/glossary-rich-text';
 import { SakOpenPollStickySlot } from '@/components/sak/sak-open-poll-sticky-slot';
 import { SakDraftSimilarIssues } from '@/components/sak/sak-draft-similar-issues';
 import { SakPublishedTags } from '@/components/sak/sak-published-tags';
@@ -286,6 +288,7 @@ export default async function SakPage({
   ];
 
   return (
+    <GlossaryPublicScope>
     <PartyInlineMarkProvider>
     <DashboardPage
       className={cn(
@@ -375,7 +378,9 @@ export default async function SakPage({
         {officialTitleUnderHeading ? (
           <div className="space-y-1" id="sak-offisiell-tittel">
             <p className="text-sm font-medium text-muted-foreground">Offisiell tittel</p>
-            <p className="text-sm leading-relaxed text-muted-foreground">{officialTitleUnderHeading}</p>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              <GlossaryRichText text={officialTitleUnderHeading} />
+            </p>
           </div>
         ) : null}
         {!isDedicatedResearchSak && statusHighlight ? (
@@ -453,5 +458,6 @@ export default async function SakPage({
       <NewsletterForm variant="inline" trackingSource="sak_page" className="mt-8" />
     </DashboardPage>
     </PartyInlineMarkProvider>
+    </GlossaryPublicScope>
   );
 }

@@ -5,6 +5,7 @@ import { FRONTPAGE_SECTION } from '@/lib/landing/frontpage-copy';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 import { FrontpageEmptyState, FrontpageSection, frontpageFocusRing } from '@/components/frontpage/frontpage-section';
+import { GlossaryRichText } from '@/components/glossary/glossary-rich-text';
 
 type FrontpageHeroSectionProps = {
   hero: FrontpageHero | null;
@@ -34,7 +35,10 @@ function HeroFeaturedCard({ hero }: { hero: FrontpageHero }) {
         {hero.title}
       </h3>
       <p className="mt-3 flex-1 text-pretty text-base leading-relaxed text-muted-foreground line-clamp-4">
-        {hero.summary || 'Les mer på sakssiden.'}
+        <GlossaryRichText
+          text={hero.summary || 'Les mer på sakssiden.'}
+          isolateInteraction
+        />
       </p>
       <span className="mt-6 inline-flex min-h-11 items-center text-sm font-semibold text-brand">
         Les mer <ArrowRight className="ml-1 h-4 w-4" aria-hidden />
@@ -59,7 +63,9 @@ function SecondarySakCard({ card }: { card: FrontpageSakCard }) {
       <h3 className="mt-2 text-lg font-semibold leading-snug text-foreground line-clamp-2 group-hover:text-brand">
         {card.title}
       </h3>
-      <p className="mt-2 text-sm text-muted-foreground line-clamp-2">{card.summary}</p>
+      <p className="mt-2 text-sm text-muted-foreground line-clamp-2">
+        <GlossaryRichText text={card.summary} isolateInteraction />
+      </p>
       {card.meta ? <p className="mt-3 text-xs text-muted-foreground">{card.meta}</p> : null}
     </Link>
   );

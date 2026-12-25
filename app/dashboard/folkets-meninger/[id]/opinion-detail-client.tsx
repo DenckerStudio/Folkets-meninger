@@ -17,6 +17,7 @@ import { formatOpinionDate, stanceLabel, STANCE_VISUAL } from '@/lib/opinions/la
 import { OPINION_REPLY_BODY_MIN, type OpinionDetail, type OpinionStance } from '@/lib/opinions/types';
 import { routes } from '@/lib/routes';
 import { formatNumber } from '@/lib/utils';
+import { GlossaryRichText } from '@/components/glossary/glossary-rich-text';
 
 type OpinionInnspillView = {
   status: string | null;
@@ -101,7 +102,9 @@ export function OpinionDetailClient({ opinion, isAuthor, innspill }: OpinionDeta
           <OpinionAuthorLabel opinion={opinion} className="mt-2" />
           <OpinionPointsList points={opinion.points} className="mt-4" />
           {opinion.body.trim() ? (
-            <p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed text-foreground">{opinion.body}</p>
+            <p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed text-foreground">
+              <GlossaryRichText text={opinion.body} />
+            </p>
           ) : (
             <p className="mt-4 text-sm text-muted-foreground">Ingen begrunnelse — blank stemme.</p>
           )}
@@ -191,7 +194,9 @@ export function OpinionDetailClient({ opinion, isAuthor, innspill }: OpinionDeta
                       <OpinionReportButton targetType="citizen_opinion_reply" targetId={reply.id} />
                     ) : null}
                   </div>
-                  <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{reply.body}</p>
+                  <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
+                    <GlossaryRichText text={reply.body} />
+                  </p>
                 </li>
               );
             })}
