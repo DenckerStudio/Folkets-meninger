@@ -4,19 +4,30 @@ import { decodeByteaFromPostgrest, encodeByteaForPostgrest } from '@/lib/tts/byt
 import { getPiperLengthScale, PIPER_VOICE_NO_NB } from '@/lib/tts/config';
 import { TTS_NB_NORMALIZE_VERSION } from '@/lib/tts/normalize-nb';
 import type { TtsContentKind } from '@/lib/tts/types';
+import { canoraCacheVoiceKey, type CanoraVoice } from '@/lib/tts/voice';
 
+/**
+ * Hash-nøkkel for oppslag i `tts_synthesis_cache`.
+ * Inkluderer alltid `normalize_nb` (uttale-regelversjon).
+ * Canora: `canora:lars` / `canora:ingrid` (uten length_scale).
+ * Piper: `no_NO-talesyntese-medium` + length_scale.
+ */
 export function ttsContentHash(
   plainText: string,
-  voice = PIPER_VOICE_NO_NB,
+  cacheVoiceKey: string,
   lengthScale = getPiperLengthScale(),
   normalizeVersion = TTS_NB_NORMALIZE_VERSION,
 ): string {
-  return createHash('sha256')
-    .update(
-      `${voice}\nlength_scale=${lengthScale}\nnormalize_nb=${normalizeVersion}\n${plainText}`,
-      'utf8',
-    )
-    .digest('hex');
+  const normalizeLine = `normalize_nb=${normalizeVersion}\n`;
+  const payload = cacheVoiceKey.startsWith('canora:')
+    ? `${cacheVoiceKey}\n${normalizeLine}${plainText}`
+    : `${cacheVoiceKey}\nlength_scale=${lengthScale}\n${normalizeLine}${plainText}`;
+  return createHash('sha256').update(payload, 'utf8').digest('hex');
+}
+
+/** Primær cache-nøkkel for forespørsel med valgt Canora-stemme. */
+export function ttsRequestCacheVoiceKey(canoraVoice: CanoraVoice, useCanora: boolean): string {
+  return useCanora ? canoraCacheVoiceKey(canoraVoice) : PIPER_VOICE_NO_NB;
 }
 
 export async function readTtsAudioFromCache(contentHash: string): Promise<Uint8Array | null> {
@@ -37,6 +48,7 @@ export async function writeTtsAudioToCache(args: {
   kind: TtsContentKind;
   contentId: string;
   audio: Uint8Array;
+  cacheVoiceKey: string;
 }): Promise<void> {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return;
   const service = getServiceSupabase();
@@ -45,7 +57,7 @@ export async function writeTtsAudioToCache(args: {
       content_hash: args.contentHash,
       content_type: args.kind,
       content_id: args.contentId,
-      voice: PIPER_VOICE_NO_NB,
+      voice: args.cacheVoiceKey,
       audio: encodeByteaForPostgrest(args.audio),
     },
     { onConflict: 'content_hash' },

@@ -42,4 +42,46 @@ test.describe('Lytt-spiller', () => {
     );
     expect(cspViolations).toEqual([]);
   });
+
+  test('stemmevalg Lars/Ingrid, localStorage og voice= i TTS-kall', async ({ page }) => {
+    test.setTimeout(90_000);
+    const wav = buildSilentWav(2);
+    const ttsRequests: string[] = [];
+
+    await page.route(/\/api\/tts\?/, async (route) => {
+      ttsRequests.push(route.request().url());
+      await route.fulfill({
+        status: 200,
+        contentType: 'audio/wav',
+        body: wav,
+      });
+    });
+
+    await page.goto('/dashboard/sak/200329');
+    const section = page.getByRole('region', { name: /Lytt til saken/i });
+    await expect(section).toBeVisible({ timeout: 15_000 });
+
+    await expect(section.getByRole('button', { name: 'Lars', pressed: true })).toBeVisible();
+
+    await section.getByRole('button', { name: /Lytt til saken/i }).click();
+    await expect(section.getByRole('button', { name: 'Pause' })).toBeVisible({ timeout: 15_000 });
+
+    await expect.poll(() => ttsRequests.length, { timeout: 10_000 }).toBeGreaterThan(0);
+    expect(ttsRequests[0]).toContain('voice=lars');
+
+    await section.getByRole('button', { name: 'Ingrid' }).click();
+    await expect(section.getByRole('button', { name: 'Ingrid', pressed: true })).toBeVisible();
+
+    await section.getByRole('button', { name: /Lytt til saken/i }).click();
+    await expect.poll(() => ttsRequests.length, { timeout: 10_000 }).toBeGreaterThan(1);
+    expect(ttsRequests.at(-1)).toContain('voice=ingrid');
+
+    const stored = await page.evaluate(() => window.localStorage.getItem('fm_tts_voice'));
+    expect(stored).toBe('ingrid');
+
+    await page.reload();
+    await expect(section.getByRole('button', { name: 'Ingrid', pressed: true })).toBeVisible({
+      timeout: 15_000,
+    });
+  });
 });
