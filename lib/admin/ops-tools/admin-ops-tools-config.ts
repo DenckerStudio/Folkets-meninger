@@ -4,6 +4,7 @@ export type AdminOpsToolId =
   | 'feilsporing'
   | 'oppetid'
   | 'nyhetsbrev'
+  | 'ai-minne'
   | 'seo-ytelse'
   | 'serverovervaking'
   | 'docker-logger'
@@ -11,7 +12,7 @@ export type AdminOpsToolId =
   | 'undersokelser'
   | 'kortlenker';
 
-export type AdminOpsToolPanelKind = 'iframe' | 'formbricks' | 'shlink';
+export type AdminOpsToolPanelKind = 'iframe' | 'formbricks' | 'shlink' | 'hindsight';
 
 export type AdminOpsToolDefinition = {
   id: AdminOpsToolId;
@@ -50,6 +51,15 @@ export const ADMIN_OPS_TOOL_DEFINITIONS: readonly AdminOpsToolDefinition[] = [
     toolName: 'Listmonk',
     description: 'Administrer abonnenter, kampanjer og utsendelser.',
     envVar: 'LISTMONK_ADMIN_URL',
+  },
+  {
+    id: 'ai-minne',
+    label: 'AI-minne',
+    toolName: 'Hindsight',
+    description:
+      'Søk i og legg til felles AI-minne for drift, produkt og redaksjon.',
+    envVar: 'HINDSIGHT_ADMIN_URL',
+    panelKind: 'hindsight',
   },
   {
     id: 'seo-ytelse',

@@ -96,6 +96,7 @@ export const routes = {
   adminWakeupReports: `${DASHBOARD_PREFIX}/admin/innhold/vekkerklokke-rapport`,
   adminPubliseringsstudio: `${DASHBOARD_PREFIX}/admin/innhold/publiseringsstudio`,
   adminVerktoy: `${DASHBOARD_PREFIX}/admin/verktoy`,
+  adminHindsight: `${DASHBOARD_PREFIX}/admin/hindsight`,
   adminSakPoll: (id: string) =>
     `${DASHBOARD_PREFIX}/admin/innhold/sak-avstemninger/${encodeURIComponent(id)}`,
   innsikt: `${DASHBOARD_PREFIX}/innsikt`,
