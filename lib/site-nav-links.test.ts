@@ -101,6 +101,16 @@ test('avstemninger is item index 2 in dashboard sidebar; politiker-hub still abs
   );
 });
 
+test('blogg is in extendedNavItems without loginRequired', () => {
+  const blogg = extendedNavItems.find((item) => item.href === routes.blogg);
+  assert.ok(blogg);
+  assert.equal(blogg.title, 'Blogg');
+  assert.equal(blogg.loginRequired, undefined);
+  assert.equal(blogg.isActive?.(routes.blogg), true);
+  assert.equal(blogg.isActive?.('/blogg/eksempel'), true);
+  assert.equal(blogg.isActive?.(routes.saker), false);
+});
+
 test('dashboard sidebar has exact title order', () => {
   const expectedTitles = [
     'Folkets meninger',
@@ -111,6 +121,7 @@ test('dashboard sidebar has exact title order', () => {
     'Søk',
     'Politikere',
     'Kalender',
+    'Blogg',
     'Innsikt',
     'Valgomat',
     'Partikartet',

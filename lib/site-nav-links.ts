@@ -7,6 +7,7 @@ import {
   Lightbulb,
   MessagesSquare,
   Network,
+  Newspaper,
   Scale,
   Search,
   TextSearch,
@@ -70,6 +71,9 @@ export const isForslagActive: NavIsActive = (pathname) =>
 
 export const isKalenderActive: NavIsActive = (pathname) =>
   pathname === routes.kalender || pathname.startsWith(`${routes.kalender}/`);
+
+export const isBloggActive: NavIsActive = (pathname) =>
+  pathname === routes.blogg || pathname.startsWith(`${routes.blogg}/`);
 
 export const isMinSideActive: NavIsActive = (pathname) => pathname.startsWith(routes.minSide);
 
@@ -141,6 +145,12 @@ export const extendedNavItems: SiteNavLinkItem[] = [
     href: routes.kalender,
     icon: Calendar,
     isActive: isKalenderActive,
+  },
+  {
+    title: 'Blogg',
+    href: routes.blogg,
+    icon: Newspaper,
+    isActive: isBloggActive,
   },
   {
     title: 'Innsikt',
