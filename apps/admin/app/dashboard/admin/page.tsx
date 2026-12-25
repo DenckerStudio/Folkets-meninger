@@ -26,7 +26,7 @@ export default async function AdminHubPage() {
         aria-labelledby="admin-oversikt-godkjenning"
       >
         <h2 id="admin-oversikt-godkjenning" className="text-lg font-semibold text-foreground">
-          Til godkjenning
+          Utkastkø
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Samlet innboks for utkast, blogg og forslag som trenger en vurdering.

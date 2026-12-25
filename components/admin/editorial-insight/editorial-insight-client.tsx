@@ -112,9 +112,38 @@ export function EditorialInsightClient() {
 
       {data ? (
         <>
+          {data.themes.length > 0 ? (
+            <InsightSection
+              title="Temaer og neste steg"
+              description={
+                data.themeGrouping === 'ai'
+                  ? 'Relaterte signaler gruppert med lokal AI på klever (med deterministisk fallback).'
+                  : 'Relaterte signaler gruppert deterministisk i TypeScript.'
+              }
+              badge={{ status: 'ready' }}
+            >
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {data.themes.map((theme) => (
+                  <li
+                    key={theme.id}
+                    className="rounded-xl border border-border bg-card p-4 shadow-sm"
+                  >
+                    <p className="font-semibold text-foreground">{theme.title}</p>
+                    <p className="mt-2 text-sm text-muted-foreground">{theme.suggestedAction}</p>
+                    {theme.relatedKeywords.length > 0 ? (
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        Nøkkelord: {theme.relatedKeywords.join(', ')}
+                      </p>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </InsightSection>
+          ) : null}
+
           <InsightSection
             title="Mest leste saker og sider"
-            description="Aggregerer anonym trafikk fra Rybbit, Umami og førsteparts statistikk."
+            description="Kun konkrete innholdssider med ekte titler — lister og navigasjon er filtrert bort."
             badge={data.sources.topPages}
           >
             {data.topPages.length === 0 ? (
@@ -136,8 +165,17 @@ export function EditorialInsightClient() {
                       <p className="text-xs text-muted-foreground">
                         {row.views.toLocaleString('nb-NO')} visninger · {row.sources.join(', ')}
                       </p>
+                      {row.gap?.summary ? (
+                        <p className="text-xs text-foreground">{row.gap.summary}</p>
+                      ) : null}
                     </div>
-                    <DraftButton onClick={() => openDraft({ kind: 'page', item: row })} />
+                    {row.draftEligible ? (
+                      <DraftButton onClick={() => openDraft({ kind: 'page', item: row })} />
+                    ) : (
+                      <p className="text-xs text-muted-foreground sm:max-w-[10rem] sm:text-right">
+                        Ingen utkast anbefales — dekning OK eller lav trafikk.
+                      </p>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -165,14 +203,39 @@ export function EditorialInsightClient() {
                         <p className="text-xs text-muted-foreground">
                           {row.hits.toLocaleString('nb-NO')} treff · {row.source}
                         </p>
+                        {row.gapSummary ? (
+                          <p className="text-xs text-foreground">{row.gapSummary}</p>
+                        ) : null}
                       </div>
                     </div>
-                    <DraftButton onClick={() => openDraft({ kind: 'search', item: row })} />
+                    {row.draftEligible ? (
+                      <DraftButton onClick={() => openDraft({ kind: 'search', item: row })} />
+                    ) : null}
                   </li>
                 ))}
               </ul>
             )}
           </InsightSection>
+
+          {data.readerSignals.length > 0 ? (
+            <InsightSection
+              title="Anonymiserte lesersignaler"
+              description="Korte, avidentifiserte temaer fra innspill og søk — aldri brukernavn eller rå nettdebatt."
+              badge={{ status: 'ready' }}
+            >
+              <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+                {data.readerSignals.map((signal) => (
+                  <li key={signal.id} className="p-4">
+                    <p className="text-sm text-foreground">{signal.label}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {signal.source}
+                      {signal.hits > 1 ? ` · ${signal.hits.toLocaleString('nb-NO')} treff` : ''}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </InsightSection>
+          ) : null}
 
           <InsightSection
             title="Tilbakemeldinger og spørsmål"

@@ -82,7 +82,7 @@ export function RedaksjonspultGjennomgangClient() {
     return (
       <p className="text-sm text-muted-foreground">
         Åpne et utkast fra{' '}
-        <Link href={adminHubRoutes.innhold.redaksjonspult} className="text-brand hover:underline">
+        <Link href={adminHubRoutes.godkjenning} className="text-brand hover:underline">
           Redaksjonspulten
         </Link>
         .
@@ -93,7 +93,7 @@ export function RedaksjonspultGjennomgangClient() {
   return (
     <div className="min-w-0 space-y-6">
       <Link
-        href={adminHubRoutes.innhold.redaksjonspult}
+        href={adminHubRoutes.godkjenning}
         className={cn(
           'inline-flex min-h-11 items-center gap-2 text-sm font-medium text-brand hover:underline',
           VURDER_FOCUS_RING,
@@ -200,10 +200,10 @@ export function RedaksjonspultGjennomgangClient() {
               contentSubjectTitle={detail.draft.title}
               title="Godkjenn eller be om revidering"
               description="Godkjenning publiserer manuelt i bloggen. Avvisning lagrer tilbakemelding og markerer utkastet avvist."
-              onSkip={() => router.push(adminHubRoutes.innhold.redaksjonspult)}
+              onSkip={() => router.push(adminHubRoutes.godkjenning)}
               onSaved={() => {
                 setMessage('Takk, vurderingen er lagret.');
-                router.push(adminHubRoutes.innhold.redaksjonspult);
+                router.push(adminHubRoutes.godkjenning);
               }}
             />
           </section>

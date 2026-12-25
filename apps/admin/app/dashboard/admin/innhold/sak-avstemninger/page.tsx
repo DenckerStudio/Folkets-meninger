@@ -62,46 +62,77 @@ export default async function AdminSakPollIndexPage({ searchParams }: PageProps)
             : 'Ingen Stortinget-avstemninger funnet ennå.'}
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="min-w-[6rem]">Saks-id</TableHead>
-                <TableHead className="min-w-[12rem]">Tittel</TableHead>
-                <TableHead className="min-w-[7rem]">Avstemning</TableHead>
-                <TableHead className="min-w-[6rem] text-right">Handling</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={`${row.issueId}:${row.pollId ?? 'none'}`}>
-                  <TableCell className="font-mono text-sm tabular-nums">{row.issueId}</TableCell>
-                  <TableCell className="max-w-md text-sm text-foreground">
-                    <span className="line-clamp-2">{row.issueTitle ?? row.pollTitle ?? '—'}</span>
-                  </TableCell>
-                  <TableCell>
-                    <span
-                      className={cn(
-                        'inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium capitalize',
-                        STATUS_CLASS[row.pollStatusLabel] ?? STATUS_CLASS.annet,
-                      )}
-                    >
-                      {row.pollStatusLabel}
-                    </span>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Link
-                      href={routes.adminSakPoll(row.issueId)}
-                      className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-                    >
-                      Administrer
-                    </Link>
-                  </TableCell>
+        <>
+          <ul className="space-y-3 md:hidden">
+            {rows.map((row) => (
+              <li
+                key={`${row.issueId}:${row.pollId ?? 'none'}`}
+                className="rounded-xl border border-border bg-card p-4 shadow-sm"
+              >
+                <p className="font-mono text-xs tabular-nums text-muted-foreground">{row.issueId}</p>
+                <p className="mt-1 text-sm font-medium text-foreground">
+                  {row.issueTitle ?? row.pollTitle ?? '—'}
+                </p>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <span
+                    className={cn(
+                      'inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium capitalize',
+                      STATUS_CLASS[row.pollStatusLabel] ?? STATUS_CLASS.annet,
+                    )}
+                  >
+                    {row.pollStatusLabel}
+                  </span>
+                  <Link
+                    href={routes.adminSakPoll(row.issueId)}
+                    className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                  >
+                    Administrer
+                  </Link>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto rounded-xl border border-border md:block">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="min-w-[6rem]">Saks-id</TableHead>
+                  <TableHead className="min-w-[12rem]">Tittel</TableHead>
+                  <TableHead className="min-w-[7rem]">Avstemning</TableHead>
+                  <TableHead className="min-w-[6rem] text-right">Handling</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+              </TableHeader>
+              <TableBody>
+                {rows.map((row) => (
+                  <TableRow key={`${row.issueId}:${row.pollId ?? 'none'}`}>
+                    <TableCell className="font-mono text-sm tabular-nums">{row.issueId}</TableCell>
+                    <TableCell className="max-w-md text-sm text-foreground">
+                      <span className="line-clamp-2">{row.issueTitle ?? row.pollTitle ?? '—'}</span>
+                    </TableCell>
+                    <TableCell>
+                      <span
+                        className={cn(
+                          'inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium capitalize',
+                          STATUS_CLASS[row.pollStatusLabel] ?? STATUS_CLASS.annet,
+                        )}
+                      >
+                        {row.pollStatusLabel}
+                      </span>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Link
+                        href={routes.adminSakPoll(row.issueId)}
+                        className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                      >
+                        Administrer
+                      </Link>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </>
       )}
     </div>
   );

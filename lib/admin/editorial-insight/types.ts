@@ -5,12 +5,39 @@ export type EditorialInsightSourceState =
   | { status: 'not_configured'; message: string }
   | { status: 'unavailable'; message: string };
 
+export type EditorialInsightContentGap = {
+  hasGap: boolean;
+  summary: string;
+  reasons: string[];
+};
+
 export type EditorialInsightTopPageRow = {
   id: string;
   path: string;
   label: string;
   views: number;
   sources: Array<'rybbit' | 'umami' | 'supabase'>;
+  gap?: EditorialInsightContentGap;
+  draftEligible?: boolean;
+};
+
+export type EditorialInsightReaderSignal = {
+  id: string;
+  source: 'innspill' | 'sok' | 'mening' | 'begrep';
+  label: string;
+  hits: number;
+  pagePath?: string | null;
+};
+
+export type EditorialInsightThemeGroup = {
+  id: string;
+  title: string;
+  score: number;
+  suggestedAction: string;
+  relatedPaths: string[];
+  relatedKeywords: string[];
+  readerSignals: string[];
+  groupedBy: 'deterministic' | 'ai';
 };
 
 export type EditorialInsightSearchRow = {
@@ -18,6 +45,8 @@ export type EditorialInsightSearchRow = {
   keyword: string;
   hits: number;
   source: 'rybbit' | 'umami' | 'supabase';
+  draftEligible?: boolean;
+  gapSummary?: string;
 };
 
 export type EditorialInsightFeedbackRow = {
@@ -41,6 +70,9 @@ export type EditorialInsightPayload = {
   topPages: EditorialInsightTopPageRow[];
   searchKeywords: EditorialInsightSearchRow[];
   feedback: EditorialInsightFeedbackRow[];
+  readerSignals: EditorialInsightReaderSignal[];
+  themes: EditorialInsightThemeGroup[];
+  themeGrouping: 'ai' | 'deterministic';
 };
 
 export type EditorialInsightDraftKind = 'page' | 'search' | 'feedback';

@@ -52,13 +52,12 @@ assert.match(
   /Ingen oppfrisking ble startet/,
 );
 
-const reelsSrc = readFileSync(
-  join(process.cwd(), 'apps/admin/app/dashboard/admin/reels/admin-reels-client.tsx'),
+const reelReviewSrc = readFileSync(
+  join(process.cwd(), 'components/admin/reel-draft-review.tsx'),
   'utf8',
 );
-assert.match(reelsSrc, /pipeline-catchup-user-message/);
-assert.doesNotMatch(reelsSrc, /from '@\/lib\/n8n\/pipeline-catchup'/);
-assert.doesNotMatch(reelsSrc, /embeddingsConfigured/);
+assert.match(reelReviewSrc, /VURDER_REELS_QUEUE_INTRO/);
+assert.doesNotMatch(reelReviewSrc, /from '@\/lib\/n8n\/pipeline-catchup'/);
 
 const userMessageSrc = readFileSync(
   join(process.cwd(), 'lib/n8n/pipeline-catchup-user-message.ts'),

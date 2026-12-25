@@ -37,4 +37,9 @@ assert.match(
 );
 assert.match(mapVurderQueryToGodkjenning('?fane=reels&pollId=p1'), /pollId=p1/);
 
+assert.equal(
+  resolveAdminLegacyRedirect('/dashboard/admin/innhold/redaksjonspult', ''),
+  adminHubRoutes.godkjenning,
+);
+
 console.log('lib/admin/hub-routes.test.ts: ok');

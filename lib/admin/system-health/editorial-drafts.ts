@@ -19,7 +19,7 @@ export async function loadSystemHealthEditorialDrafts(): Promise<SystemHealthEdi
 
     return {
       status: 'ready',
-      href: adminHubRoutes.innhold.redaksjonspult,
+      href: adminHubRoutes.godkjenning,
       pendingCount,
       cmsConfigured: isCmsConfigured(),
     };

@@ -1,7 +1,8 @@
 import {
-  humanLabelForInsightPath,
-  normalizeInsightPath,
-} from '@/lib/admin/editorial-insight/page-labels';
+  classifyInsightContentPath,
+  isExcludedInsightPath,
+} from '@/lib/admin/editorial-insight/path-filter';
+import { normalizeInsightPath } from '@/lib/admin/editorial-insight/page-labels';
 import type { EditorialInsightTopPageRow } from '@/lib/admin/editorial-insight/types';
 
 export type RawTopPageContribution = {
@@ -26,14 +27,15 @@ export function mergeEditorialInsightTopPages(
 
   for (const row of contributions) {
     const path = normalizeInsightPath(row.path);
-    if (!path) continue;
+    if (!path || isExcludedInsightPath(path)) continue;
+    if (!classifyInsightContentPath(path)) continue;
     const views = Math.max(0, Math.floor(row.views));
     if (views <= 0) continue;
     const existing = byPath.get(path);
     if (!existing) {
       byPath.set(path, {
         path,
-        label: humanLabelForInsightPath(path),
+        label: path,
         views,
         sources: new Set([row.source]),
       });

@@ -14,12 +14,8 @@ const panelSrc = readFileSync(
   join(process.cwd(), 'components/admin/content-feedback-panel.tsx'),
   'utf8',
 );
-const reelsSrc = readFileSync(
-  join(process.cwd(), 'apps/admin/app/dashboard/admin/reels/admin-reels-client.tsx'),
-  'utf8',
-);
-const vurderSrc = readFileSync(
-  join(process.cwd(), 'apps/admin/app/dashboard/admin/vurder/admin-vurder-client.tsx'),
+const godkjenningSrc = readFileSync(
+  join(process.cwd(), 'apps/admin/app/dashboard/admin/godkjenning/admin-godkjenning-client.tsx'),
   'utf8',
 );
 
@@ -32,12 +28,10 @@ assert.match(reviewSrc, /preview=\{<ReelContentPreview poll=\{reviewed\.poll\} \
 assert.match(reviewSrc, /setReviewed\(\{/);
 assert.match(panelSrc, /preview \? title : \(contentSubjectTitle \?\? title\)/);
 assert.match(panelSrc, /\{preview\}/);
-assert.doesNotMatch(reelsSrc, /ContentFeedbackPanel/);
-assert.doesNotMatch(reelsSrc, /patchPoll/);
-assert.match(vurderSrc, /ReelDraftReview/);
-assert.match(vurderSrc, /BlogDraftReview/);
-assert.match(vurderSrc, /AiSummaryReview/);
-assert.match(vurderSrc, /role="tablist"/);
+assert.match(godkjenningSrc, /ReelDraftReview/);
+assert.match(godkjenningSrc, /BlogDraftReview/);
+assert.match(godkjenningSrc, /AiSummaryReview/);
+assert.match(godkjenningSrc, /EditorialQueueSection/);
 assert.match(reviewSrc, /DraftReviewQueueToggle/);
 assert.match(reviewSrc, /DraftExpiryBadge/);
 assert.match(reviewSrc, /UtenKontekstBadge/);
@@ -49,13 +43,6 @@ assert.match(reviewSrc, /routes\.avstemninger/);
 assert.match(reviewSrc, /getUtenKontekstPrefixNoticeMessage/);
 assert.match(reviewSrc, /role="note"/);
 assert.match(reviewSrc, /Gjenopprett/);
-
-assert.match(reelsSrc, /STATUS_PILL_DISMISS_BUTTON/);
-assert.match(reelsSrc, /h-6 w-6 shrink-0 items-center justify-center rounded-full/);
-assert.match(reelsSrc, /after:-inset-2\.5 after:content-\[""\]/);
-assert.match(reelsSrc, /aria-label="Lukk status"/);
-assert.doesNotMatch(reelsSrc, /pr-10/);
-assert.doesNotMatch(reelsSrc, /absolute right-0 top-1\/2 inline-flex h-11 w-11/);
 
 const utenKontekstBadgeSrc = readFileSync(
   join(process.cwd(), 'components/admin/uten-kontekst-badge.tsx'),

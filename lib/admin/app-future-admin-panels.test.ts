@@ -6,7 +6,9 @@ function read(rel: string): string {
   return readFileSync(join(process.cwd(), rel), 'utf8');
 }
 
-const adminForslag = read('apps/admin/app/dashboard/admin/forslag/admin-forslag-client.tsx');
+const adminForslag = read(
+  'apps/admin/app/dashboard/admin/data/appens-fremtid/admin-forslag-client.tsx',
+);
 const changelog = read('components/admin/app-future/changelog-admin-panel.tsx');
 const roadmap = read('components/admin/app-future/roadmap-admin-panel.tsx');
 

@@ -1,0 +1,307 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
+import { CalendarDays, ChevronLeft, ChevronRight, Newspaper, Search } from 'lucide-react';
+import { EmptyState } from '@/components/dashboard/empty-state';
+import { FilterTokenBar } from '@/components/ui/filter-token-bar';
+import {
+  bucketEditorialQueueByOsloWeek,
+  formatOsloWeekRangeLabel,
+  startOfIsoWeekOslo,
+  addOsloCalendarDays,
+} from '@/lib/admin/redaksjonspult/weekly-calendar';
+import {
+  EDITORIAL_CONTENT_TYPE_LABELS,
+  EDITORIAL_QUEUE_CONTENT_TYPES,
+  type EditorialQueueItem,
+} from '@/lib/admin/redaksjonspult/types';
+import { formatMediumDateTime } from '@/lib/format/date';
+import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
+import { cn } from '@/lib/utils';
+
+const TYPE_OPTIONS = [
+  { value: 'alle', label: 'Alle typer' },
+  ...EDITORIAL_QUEUE_CONTENT_TYPES.map((value) => ({
+    value,
+    label: EDITORIAL_CONTENT_TYPE_LABELS[value],
+  })),
+];
+
+const READINESS_LABEL = {
+  klar: 'Faktakvittering klar',
+  delvis: 'Delvis grunnlag',
+  mangler: 'Mangler kvittering',
+} as const;
+
+function readinessClass(readiness: EditorialQueueItem['factReceiptReadiness']): string {
+  switch (readiness) {
+    case 'klar':
+      return 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200';
+    case 'delvis':
+      return 'bg-amber-100 text-amber-950 dark:bg-amber-950/40 dark:text-amber-100';
+    case 'mangler':
+      return 'bg-muted text-muted-foreground';
+    default: {
+      const unreachable: never = readiness;
+      return unreachable;
+    }
+  }
+}
+
+type EditorialQueueSectionProps = {
+  /** EditorialQueueContentType eller `alle`. */
+  typeFilter: string;
+  /** Skjul typevelger når overordnet fane styrer typen. */
+  hideTypeFilter?: boolean;
+};
+
+export function EditorialQueueSection({
+  typeFilter,
+  hideTypeFilter = false,
+}: EditorialQueueSectionProps) {
+  const [items, setItems] = useState<EditorialQueueItem[]>([]);
+  const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const [showCalendar, setShowCalendar] = useState(true);
+  const [weekOffset, setWeekOffset] = useState(0);
+  const [pending, startTransition] = useTransition();
+
+  const load = useCallback(() => {
+    startTransition(async () => {
+      setError('');
+      const params = new URLSearchParams();
+      if (typeFilter !== 'alle') params.set('type', typeFilter);
+      if (search.trim()) params.set('q', search.trim());
+      const res = await fetch(`/api/admin/redaksjonspult/queue?${params.toString()}`);
+      const json = (await res.json()) as { items?: EditorialQueueItem[]; error?: string };
+      if (!res.ok) {
+        setItems([]);
+        setError(typeof json.error === 'string' ? json.error : 'Kunne ikke laste køen.');
+        return;
+      }
+      setItems(json.items ?? []);
+    });
+  }, [search, typeFilter]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const weekStart = useMemo(() => {
+    const anchor = addOsloCalendarDays(startOfIsoWeekOslo(new Date()), weekOffset * 7);
+    return anchor;
+  }, [weekOffset]);
+
+  const calendarBuckets = useMemo(
+    () => bucketEditorialQueueByOsloWeek(items, weekStart),
+    [items, weekStart],
+  );
+
+  return (
+    <div className="min-w-0 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+        {hideTypeFilter ? null : (
+          <FilterTokenBar
+            aria-label="Filtrer utkastkø"
+            className="max-w-full flex-1"
+            tokens={[
+              {
+                id: 'type',
+                label: 'Type',
+                value: typeFilter,
+                options: TYPE_OPTIONS,
+                onChange: () => {},
+              },
+            ]}
+          />
+        )}
+        <div className="relative min-w-0 flex-1 sm:max-w-xs">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Søk i tittel eller ingress"
+            className={cn(
+              'min-h-11 w-full rounded-xl border border-border bg-card py-2.5 pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground',
+              VURDER_FOCUS_RING,
+            )}
+            aria-label="Søk i utkastkøen"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowCalendar((value) => !value)}
+          className={cn(
+            'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted/40',
+            VURDER_FOCUS_RING,
+          )}
+        >
+          <CalendarDays className="h-4 w-4 shrink-0" aria-hidden />
+          {showCalendar ? 'Skjul ukekalender' : 'Vis ukekalender'}
+        </button>
+      </div>
+
+      {error ? (
+        <p className="text-sm text-destructive" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      {showCalendar ? (
+        <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-foreground">Ukekalender</h2>
+              <p className="text-xs text-muted-foreground">
+                Uke {formatOsloWeekRangeLabel(weekStart)} · Europe/Oslo · aktivitet på utkast
+              </p>
+            </div>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setWeekOffset((value) => value - 1)}
+                className={cn(
+                  'inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border hover:bg-muted/40',
+                  VURDER_FOCUS_RING,
+                )}
+                aria-label="Forrige uke"
+              >
+                <ChevronLeft className="h-4 w-4" aria-hidden />
+              </button>
+              <button
+                type="button"
+                onClick={() => setWeekOffset(0)}
+                className={cn(
+                  'inline-flex min-h-11 items-center justify-center rounded-lg px-3 text-sm font-medium text-brand hover:underline',
+                  VURDER_FOCUS_RING,
+                )}
+              >
+                Denne uken
+              </button>
+              <button
+                type="button"
+                onClick={() => setWeekOffset((value) => value + 1)}
+                className={cn(
+                  'inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border hover:bg-muted/40',
+                  VURDER_FOCUS_RING,
+                )}
+                aria-label="Neste uke"
+              >
+                <ChevronRight className="h-4 w-4" aria-hidden />
+              </button>
+            </div>
+          </div>
+          <CalendarWeekGrid buckets={calendarBuckets} />
+        </section>
+      ) : null}
+
+      {pending && items.length === 0 ? (
+        <p className="text-sm text-muted-foreground" aria-live="polite">
+          Laster utkastkø…
+        </p>
+      ) : null}
+
+      {!pending && items.length === 0 ? (
+        <EmptyState
+          title="Ingen utkast i køen"
+          description="Når blogg-, debatt- eller avstemningsutkast trenger redaksjonell oppfølging, samles de her."
+          className="py-10"
+        />
+      ) : null}
+
+      <ul className="space-y-3" aria-busy={pending}>
+        {items.map((item) => (
+          <li key={item.key}>
+            <article className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground">
+                      {EDITORIAL_CONTENT_TYPE_LABELS[item.contentType]}
+                    </span>
+                    <span className="rounded-full bg-brand/10 px-2.5 py-0.5 text-xs font-medium text-brand">
+                      {item.statusLabel}
+                    </span>
+                    <span
+                      className={cn(
+                        'rounded-full px-2.5 py-0.5 text-xs font-medium',
+                        readinessClass(item.factReceiptReadiness),
+                      )}
+                    >
+                      {READINESS_LABEL[item.factReceiptReadiness]}
+                    </span>
+                    {item.sourceCount > 0 ? (
+                      <span className="text-xs text-muted-foreground">
+                        {item.sourceCount} {item.sourceCount === 1 ? 'kilde' : 'kilder'}
+                      </span>
+                    ) : null}
+                  </div>
+                  <h3 className="text-base font-semibold text-foreground">{item.title}</h3>
+                  {item.ingress ? (
+                    <p className="line-clamp-2 text-sm text-muted-foreground">{item.ingress}</p>
+                  ) : null}
+                  <p className="text-xs text-muted-foreground">
+                    Oppdatert {formatMediumDateTime(item.updatedAt)}
+                    {item.hint ? ` · ${item.hint}` : ''}
+                  </p>
+                </div>
+                <Link
+                  href={item.reviewHref}
+                  className={cn(
+                    'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:opacity-90 lg:w-auto',
+                    VURDER_FOCUS_RING,
+                  )}
+                >
+                  <Newspaper className="h-4 w-4 shrink-0" aria-hidden />
+                  Gjennomgang
+                </Link>
+              </div>
+            </article>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function CalendarWeekGrid(props: {
+  buckets: ReturnType<typeof bucketEditorialQueueByOsloWeek>;
+}) {
+  return (
+    <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-7">
+      {props.buckets.map((bucket) => (
+        <li
+          key={bucket.day.dayKey}
+          className="min-h-24 rounded-xl border border-border bg-muted/20 p-2"
+        >
+          <p className="text-xs font-semibold text-foreground">{bucket.day.label}</p>
+          {bucket.items.length === 0 ? (
+            <p className="mt-2 text-xs text-muted-foreground">—</p>
+          ) : (
+            <ul className="mt-2 space-y-1">
+              {bucket.items.slice(0, 4).map((item) => (
+                <li key={item.key}>
+                  <Link
+                    href={item.reviewHref}
+                    className="block truncate text-xs text-brand hover:underline"
+                    title={item.title}
+                  >
+                    {item.title}
+                  </Link>
+                </li>
+              ))}
+              {bucket.items.length > 4 ? (
+                <li className="text-xs text-muted-foreground">+{bucket.items.length - 4} til</li>
+              ) : null}
+            </ul>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}

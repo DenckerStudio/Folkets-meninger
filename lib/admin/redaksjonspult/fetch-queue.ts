@@ -221,5 +221,5 @@ export async function fetchEditorialQueueItems(
 }
 
 export function redaksjonspultHubHref(): string {
-  return adminHubRoutes.innhold.redaksjonspult;
+  return adminHubRoutes.godkjenning;
 }
