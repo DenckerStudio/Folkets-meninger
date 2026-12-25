@@ -13,7 +13,18 @@ assert.ok(flatIds.includes('sak-avstemning'));
 assert.ok(flatIds.includes('publiseringsstudio'));
 assert.ok(flatIds.includes('ord-vs-handling'));
 assert.ok(flatIds.includes('appens-fremtid'));
+assert.ok(flatIds.includes('redaksjonell-kalender'));
+assert.ok(flatIds.includes('redaksjonsinnsikt'));
 assert.ok(!flatIds.includes('oppgaver'));
+
+const kalender = adminNavItems.find((item) => item.id === 'redaksjonell-kalender');
+assert.ok(kalender);
+assert.equal(kalender.href, adminHubRoutes.kalender);
+
+const innsikt = adminNavItems.find((item) => item.id === 'redaksjonsinnsikt');
+assert.ok(innsikt);
+assert.equal(innsikt.href, adminHubRoutes.innsikt);
+assert.equal(innsikt.href, routes.adminRedaksjonsinnsikt);
 
 const innspill = adminNavItems.find((item) => item.id === 'innspill');
 assert.ok(innspill);

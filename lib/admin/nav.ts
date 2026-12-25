@@ -16,6 +16,7 @@ import {
   PenLine,
   Radar,
   Scale,
+  Sparkles,
   Users,
   Wrench,
 } from 'lucide-react';
@@ -61,6 +62,14 @@ export const adminHubSections: AdminHubNavSection[] = [
         description: 'Blogg, nyhetsbrev og sosiale medier på tvers av kanaler',
         href: adminHubRoutes.kalender,
         icon: CalendarDays,
+        status: 'active',
+      },
+      {
+        id: 'redaksjonsinnsikt',
+        title: 'Hva lurer folk på?',
+        description: 'Mest lest, søk og Formbricks — lag redaksjonelle utkast',
+        href: adminHubRoutes.innsikt,
+        icon: Sparkles,
         status: 'active',
       },
     ],
@@ -299,6 +308,12 @@ export function adminCommandActions(): Array<{
       label: 'Gå til godkjenning',
       href: adminHubRoutes.godkjenning,
       keywords: ['vurder', 'innboks', 'utkast'],
+    },
+    {
+      id: 'cmd-redaksjonsinnsikt',
+      label: 'Åpne Hva lurer folk på?',
+      href: adminHubRoutes.innsikt,
+      keywords: ['innsikt', 'søk', 'formbricks', 'trafikk', 'utkast'],
     },
     {
       id: 'cmd-redaksjonspult',
