@@ -25,6 +25,7 @@ export const adminHubRoutes = {
   },
   drift: {
     verktoy: routes.adminVerktoy,
+    hindsight: routes.adminHindsight,
   },
   data: {
     research: `${routes.admin}/data/research`,

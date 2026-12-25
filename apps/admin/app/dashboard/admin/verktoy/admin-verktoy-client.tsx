@@ -8,6 +8,7 @@ import type {
 } from '@/lib/admin/ops-tools/admin-ops-tools-config';
 import { AdminFormbricksPanel } from '@/components/admin/ops-tools/admin-formbricks-panel';
 import { AdminOpsToolPanel } from '@/components/admin/ops-tools/admin-ops-tool-panel';
+import { AdminHindsightPanel } from '@/components/admin/ops-tools/admin-hindsight-panel';
 import { AdminShlinkPanel } from '@/components/admin/ops-tools/admin-shlink-panel';
 import { AdminBackLink } from '@/admin-components/admin-app-shell';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
@@ -90,6 +91,8 @@ export default function AdminVerktoyClient({ tools, initialTabId }: AdminVerktoy
           <AdminFormbricksPanel tool={activeTool} />
         ) : activeTool.panelKind === 'shlink' ? (
           <AdminShlinkPanel tool={activeTool} />
+        ) : activeTool.panelKind === 'hindsight' ? (
+          <AdminHindsightPanel tool={activeTool} />
         ) : (
           <AdminOpsToolPanel tool={activeTool} />
         )}
