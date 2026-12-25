@@ -4,6 +4,7 @@ import {
   PIPER_VOICE_NO_NB,
   TTS_SYNTHESIS_TIMEOUT_MS,
 } from '@/lib/tts/config';
+import { normalizeNbForTts } from '@/lib/tts/normalize-nb';
 
 export type PiperSynthesisResult =
   | { ok: true; audio: Uint8Array; contentType: string }
@@ -15,6 +16,8 @@ export async function synthesizeWithPiper(text: string): Promise<PiperSynthesisR
     return { ok: false, error: 'Opplesning er ikke tilgjengelig akkurat nå', status: 503 };
   }
 
+  const spokenText = normalizeNbForTts(text);
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TTS_SYNTHESIS_TIMEOUT_MS);
 
@@ -23,7 +26,7 @@ export async function synthesizeWithPiper(text: string): Promise<PiperSynthesisR
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        text,
+        text: spokenText,
         voice: PIPER_VOICE_NO_NB,
         length_scale: getPiperLengthScale(),
       }),
