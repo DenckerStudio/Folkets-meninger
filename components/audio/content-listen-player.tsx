@@ -9,7 +9,13 @@ import {
   formatPlaybackClock,
   readAudioTiming,
 } from '@/lib/audio/playback-progress';
-import { applyPlaybackSpeed } from '@/lib/audio/playback-speed';
+import {
+  applyPlaybackSpeed,
+  PLAYBACK_SPEED_OPTIONS,
+  readStoredPlaybackSpeed,
+  storePlaybackSpeed,
+  type PlaybackSpeed,
+} from '@/lib/audio/playback-speed';
 import {
   shouldRunProgressLoopWhilePlaying,
   waitForAudioMetadata,
@@ -26,10 +32,6 @@ import {
 export type ContentListenKind = TtsContentKind;
 
 type PlayerState = 'idle' | 'ready' | 'loading' | 'playing' | 'error';
-
-/** Standard 0,9× er roligere; 1× matcher «vanlig» tempo etter Piper length_scale. */
-const SPEED_OPTIONS = [0.9, 1, 1.25, 1.5] as const;
-const DEFAULT_PLAYBACK_SPEED: (typeof SPEED_OPTIONS)[number] = 0.9;
 
 type ContentListenPlayerProps = {
   kind: ContentListenKind;
@@ -67,8 +69,8 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
   const [progress, setProgress] = React.useState(0);
   const [currentTime, setCurrentTime] = React.useState(0);
   const [duration, setDuration] = React.useState(0);
-  const [speed, setSpeed] = React.useState<(typeof SPEED_OPTIONS)[number]>(DEFAULT_PLAYBACK_SPEED);
-  const speedRef = React.useRef<(typeof SPEED_OPTIONS)[number]>(DEFAULT_PLAYBACK_SPEED);
+  const [speed, setSpeed] = React.useState<PlaybackSpeed>(() => readStoredPlaybackSpeed());
+  const speedRef = React.useRef<PlaybackSpeed>(speed);
   const [voice, setVoice] = React.useState<CanoraVoice>(() => readStoredTtsVoice());
   const [sourceGeneration, setSourceGeneration] = React.useState(0);
 
@@ -282,9 +284,11 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
   };
 
   const cycleSpeed = () => {
-    const idx = SPEED_OPTIONS.indexOf(speed);
-    const next = SPEED_OPTIONS[(idx + 1) % SPEED_OPTIONS.length];
+    const idx = PLAYBACK_SPEED_OPTIONS.indexOf(speed);
+    const currentIdx = idx >= 0 ? idx : 0;
+    const next = PLAYBACK_SPEED_OPTIONS[(currentIdx + 1) % PLAYBACK_SPEED_OPTIONS.length];
     setSpeed(next);
+    storePlaybackSpeed(next);
   };
 
   const onSeek = (value: number) => {

@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
 import EventEmitter from 'node:events';
-import { applyPlaybackSpeed } from '@/lib/audio/playback-speed';
+import {
+  applyPlaybackSpeed,
+  DEFAULT_PLAYBACK_SPEED,
+  parseStoredPlaybackSpeed,
+  PLAYBACK_SPEED_OPTIONS,
+} from '@/lib/audio/playback-speed';
 
-const DEFAULT_SPEED = 0.9;
+const TEST_SPEED = DEFAULT_PLAYBACK_SPEED;
 
 /**
  * Simulerer at nettleseren setter playbackRate = defaultPlaybackRate når src endres.
@@ -47,23 +52,30 @@ function simulateListenPlayerLoadAndPlay(audio: SrcResetsPlaybackRateAudio, spee
   applyPlaybackSpeed(audio, speed);
 }
 
+assert.deepEqual([...PLAYBACK_SPEED_OPTIONS], [1, 1.25, 1.5]);
+assert.equal(parseStoredPlaybackSpeed(null), 1);
+assert.equal(parseStoredPlaybackSpeed('0.9'), 1);
+assert.equal(parseStoredPlaybackSpeed('1.25'), 1.25);
+assert.equal(parseStoredPlaybackSpeed('2'), 1);
+assert.equal(parseStoredPlaybackSpeed('not-a-number'), 1);
+
 async function run() {
   const audio = new SrcResetsPlaybackRateAudio();
 
-  simulateListenPlayerLoadAndPlay(audio, DEFAULT_SPEED);
-  assert.equal(audio.playbackRate, DEFAULT_SPEED);
-  assert.equal(audio.defaultPlaybackRate, DEFAULT_SPEED);
+  simulateListenPlayerLoadAndPlay(audio, TEST_SPEED);
+  assert.equal(audio.playbackRate, TEST_SPEED);
+  assert.equal(audio.defaultPlaybackRate, TEST_SPEED);
 
   await audio.play();
-  applyPlaybackSpeed(audio, DEFAULT_SPEED);
-  assert.equal(audio.playbackRate, DEFAULT_SPEED);
+  applyPlaybackSpeed(audio, TEST_SPEED);
+  assert.equal(audio.playbackRate, TEST_SPEED);
 
-  audio.playbackRate = 1;
-  assert.equal(audio.playbackRate, 1);
+  audio.playbackRate = 1.25;
+  assert.equal(audio.playbackRate, 1.25);
 
   await audio.play();
-  applyPlaybackSpeed(audio, DEFAULT_SPEED);
-  assert.equal(audio.playbackRate, DEFAULT_SPEED);
+  applyPlaybackSpeed(audio, TEST_SPEED);
+  assert.equal(audio.playbackRate, TEST_SPEED);
 
   console.log('lib/audio/playback-speed.test.ts: ok');
 }
