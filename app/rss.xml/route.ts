@@ -1,7 +1,14 @@
 import { blogRssPath } from '@/lib/blog/urls';
-import { NextResponse } from 'next/server';
+
+const RSS_REDIRECT_CACHE = 'public, max-age=3600';
 
 /** Classic `/rss.xml` path — blogg is the primary public RSS surface. */
-export function GET(request: Request) {
-  return NextResponse.redirect(new URL(blogRssPath(), request.url), 308);
+export function GET(_request: Request) {
+  return new Response(null, {
+    status: 308,
+    headers: {
+      Location: blogRssPath(),
+      'Cache-Control': RSS_REDIRECT_CACHE,
+    },
+  });
 }
