@@ -6,6 +6,11 @@ import {
   listExpiredBlogDraftsForReview,
   restoreExpiredBlogDraft,
 } from '@/lib/admin/blog-review';
+import { countBlogPublishedOrScheduledTodayOslo } from '@/lib/admin/editorial-scheduling/blog-day-count';
+import {
+  enrichBlogDraftsWithInterestScores,
+  sortBlogDraftsByInterest,
+} from '@/lib/admin/editorial-insight/interest-score';
 import { isCmsConfigured } from '@/lib/cms/payload-client';
 
 export const dynamic = 'force-dynamic';
@@ -25,18 +30,32 @@ export async function GET(request: Request) {
   const includeAvvist =
     url.searchParams.get('include_rejected') === '1' ||
     url.searchParams.get('vis_avviste') === '1';
+  const sort =
+    url.searchParams.get('sort') === '-updatedAt' ? ('-updatedAt' as const) : ('interest' as const);
   const listOptions = { includeAvvist };
 
   try {
-    const drafts =
+    const [rawDrafts, blogToday] = await Promise.all([
       queue === 'expired'
-        ? await listExpiredBlogDraftsForReview(40, listOptions)
-        : await listBlogDraftsForReview(40, listOptions);
+        ? listExpiredBlogDraftsForReview(40, listOptions)
+        : listBlogDraftsForReview(40, listOptions),
+      countBlogPublishedOrScheduledTodayOslo(),
+    ]);
+    const drafts =
+      queue === 'pending'
+        ? sortBlogDraftsByInterest(
+            await enrichBlogDraftsWithInterestScores(rawDrafts, { skipAi: false }),
+            sort,
+          )
+        : rawDrafts;
     return NextResponse.json({
       drafts,
       cmsConfigured: true,
       editEnabled: isBlogDraftEditConfigured(),
       queue,
+      sort,
+      blogPostsTodayOslo: blogToday.count,
+      blogCalendarConfigured: blogToday.configured,
     });
   } catch (error) {
     console.error('blog-drafts list failed', error);

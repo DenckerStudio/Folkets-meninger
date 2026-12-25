@@ -8,6 +8,11 @@ import {
   someDraftPatchSchema,
 } from '@/lib/admin/publishing-studio/schemas';
 import {
+  composeSomePostText,
+  isPublishingSomeChannel,
+} from '@/lib/admin/publishing-studio/channels';
+import { createPostizDraftFromStudio } from '@/lib/admin/publishing-studio/postiz-client';
+import {
   createNewsletterDraftForAdmin,
   createSomeDraftForAdmin,
   getNewsletterDraftForAdmin,
@@ -187,6 +192,101 @@ export async function handleSomeDraftPatch(
     return { status: 404, body: { error: 'SoMe-utkastet ble ikke funnet.' } };
   }
   return { status: 200, body: { draft } };
+}
+
+export async function handleSomeDraftPostizPlanPost(
+  id: string,
+  request: Request,
+  deps: PublishingStudioApiDeps = publishingStudioApiDeps,
+): Promise<{ status: number; body: JsonBody }> {
+  const auth = await deps.requireAdmin();
+  if (!auth.ok) {
+    return { status: auth.status, body: { error: auth.error } };
+  }
+  if (!deps.serviceRoleConfigured()) {
+    return storageUnavailable();
+  }
+
+  const caps = deps.capabilities();
+  if (!caps.some.postizSyncAvailable) {
+    return {
+      status: 503,
+      body: {
+        error:
+          'Postiz-synk er ikke konfigurert (sett POSTIZ_API_URL, POSTIZ_API_KEY og integrasjons-id per kanal).',
+      },
+    };
+  }
+
+  const { draft, tableMissing } = await deps.getSome(id);
+  if (tableMissing) {
+    return { status: 503, body: { error: 'Database-tabellen for SoMe-utkast mangler ennå.' } };
+  }
+  if (!draft) {
+    return { status: 404, body: { error: 'SoMe-utkastet ble ikke funnet.' } };
+  }
+
+  const parsedJson = await parseJson(request);
+  if (!parsedJson.ok) {
+    return { status: 400, body: { error: 'Ugyldig JSON' } };
+  }
+  const record =
+    parsedJson.data && typeof parsedJson.data === 'object' && !Array.isArray(parsedJson.data)
+      ? (parsedJson.data as Record<string, unknown>)
+      : null;
+  const publishAt =
+    typeof record?.publish_at === 'string' ? record.publish_at.trim() : draft.scheduledAt;
+  if (!publishAt || Date.parse(publishAt) <= Date.now()) {
+    return {
+      status: 400,
+      body: { error: 'Velg et planlagt tidspunkt i fremtiden (Europe/Oslo).' },
+    };
+  }
+
+  if (!isPublishingSomeChannel(draft.channel)) {
+    return { status: 400, body: { error: 'Ukjent SoMe-kanal.' } };
+  }
+
+  const postiz = await createPostizDraftFromStudio({
+    channel: draft.channel,
+    content: composeSomePostText({
+      body: draft.bodyText,
+      linkUrl: draft.linkUrl,
+      hashtags: draft.hashtags,
+    }),
+    publishAtUtc: publishAt,
+    type: 'schedule',
+  });
+  if (!postiz.ok) {
+    return { status: postiz.status, body: { error: postiz.error } };
+  }
+
+  const { draft: updated, tableMissing: patchMissing } = await deps.updateSome(
+    id,
+    {
+      scheduled_at: publishAt,
+      workflow_status: 'scheduled',
+      postiz_draft_ref: postiz.postId,
+    },
+    auth.userId,
+  );
+  if (patchMissing) {
+    return { status: 503, body: { error: 'Database-tabellen for SoMe-utkast mangler ennå.' } };
+  }
+  if (!updated) {
+    return { status: 500, body: { error: 'Postiz-utkast ble opprettet, men lokal lagring feilet.' } };
+  }
+
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      postizPostId: postiz.postId,
+      draft: updated,
+      message:
+        'Planlagt i Postiz med valgt tidspunkt. Bekreft i Postiz om du vil se innlegget i køen.',
+    },
+  };
 }
 
 export async function handleNewsletterDraftsGet(

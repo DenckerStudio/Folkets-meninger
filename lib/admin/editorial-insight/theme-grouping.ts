@@ -96,6 +96,80 @@ export function groupInsightThemesDeterministic(
 
 const AI_GROUP_TIMEOUT_MS = 12_000;
 
+function normalizeLabel(value: string): string {
+  return value.toLocaleLowerCase('nb-NO').trim();
+}
+
+function resolveAiThemeFromBaseline(
+  baseline: EditorialInsightThemeGroup[],
+  title: string,
+  memberLabels: string[],
+): {
+  score: number;
+  suggestedAction: string;
+  relatedPaths: string[];
+  relatedKeywords: string[];
+  readerSignals: string[];
+} {
+  const titleKey = normalizeLabel(title);
+  const members = new Set(memberLabels.map((label) => normalizeLabel(label)).filter(Boolean));
+
+  const direct = baseline.find((row) => normalizeLabel(row.title) === titleKey);
+  if (direct) {
+    return {
+      score: direct.score,
+      suggestedAction: direct.suggestedAction,
+      relatedPaths: direct.relatedPaths,
+      relatedKeywords: direct.relatedKeywords,
+      readerSignals: direct.readerSignals,
+    };
+  }
+
+  const relatedPaths: string[] = [];
+  const relatedKeywords: string[] = [];
+  const readerSignals: string[] = [];
+  let score = 0;
+  let suggestedAction = 'Vurder neste redaksjonelle steg.';
+
+  for (const row of baseline) {
+    const rowTitle = normalizeLabel(row.title);
+  const overlapsMember = [...members].some(
+      (member) => member.includes(rowTitle) || rowTitle.includes(member),
+    );
+    if (!overlapsMember) continue;
+    score += row.score;
+    suggestedAction = row.suggestedAction || suggestedAction;
+    relatedPaths.push(...row.relatedPaths);
+    relatedKeywords.push(...row.relatedKeywords);
+    readerSignals.push(...row.readerSignals);
+  }
+
+  if (score === 0 && members.size > 0) {
+    for (const row of baseline) {
+      for (const path of row.relatedPaths) {
+        if ([...members].some((member) => normalizeLabel(path).includes(member))) {
+          score += Math.max(1, Math.floor(row.score / 2));
+          relatedPaths.push(...row.relatedPaths);
+        }
+      }
+      for (const keyword of row.relatedKeywords) {
+        if (members.has(normalizeLabel(keyword))) {
+          score += Math.max(1, row.score);
+          relatedKeywords.push(...row.relatedKeywords);
+        }
+      }
+    }
+  }
+
+  return {
+    score: score > 0 ? score : memberLabels.length * 3,
+    suggestedAction,
+    relatedPaths: [...new Set(relatedPaths)].slice(0, 8),
+    relatedKeywords: [...new Set(relatedKeywords)].slice(0, 8),
+    readerSignals: [...new Set(readerSignals)].slice(0, 4),
+  };
+}
+
 export async function groupInsightThemesHybrid(
   input: ThemeGroupingInput,
 ): Promise<{ themes: EditorialInsightThemeGroup[]; aiUsed: boolean }> {
@@ -136,21 +210,27 @@ ${input.readerSignals
     if (!Array.isArray(parsed) || parsed.length === 0) {
       return { themes: baseline, aiUsed: false };
     }
-    const themes: EditorialInsightThemeGroup[] = parsed.slice(0, 8).map((row, index) => ({
-      id: `theme-ai:${index + 1}`,
-      title: typeof row.title === 'string' && row.title.trim() ? row.title.trim() : `Tema ${index + 1}`,
-      score: 0,
-      suggestedAction:
-        typeof row.suggestedAction === 'string' && row.suggestedAction.trim()
-          ? row.suggestedAction.trim()
-          : 'Vurder neste redaksjonelle steg.',
-      relatedPaths: [],
-      relatedKeywords: Array.isArray(row.memberLabels)
-        ? row.memberLabels.filter((v): v is string => typeof v === 'string').slice(0, 8)
-        : [],
-      readerSignals: [],
-      groupedBy: 'ai' as const,
-    }));
+    const themes: EditorialInsightThemeGroup[] = parsed.slice(0, 8).map((row, index) => {
+      const memberLabels = Array.isArray(row.memberLabels)
+        ? row.memberLabels.filter((v): v is string => typeof v === 'string')
+        : [];
+      const title =
+        typeof row.title === 'string' && row.title.trim() ? row.title.trim() : `Tema ${index + 1}`;
+      const resolved = resolveAiThemeFromBaseline(baseline, title, memberLabels);
+      return {
+        id: `theme-ai:${index + 1}`,
+        title,
+        score: resolved.score,
+        suggestedAction:
+          typeof row.suggestedAction === 'string' && row.suggestedAction.trim()
+            ? row.suggestedAction.trim()
+            : resolved.suggestedAction,
+        relatedPaths: resolved.relatedPaths,
+        relatedKeywords: resolved.relatedKeywords,
+        readerSignals: resolved.readerSignals,
+        groupedBy: 'ai' as const,
+      };
+    });
     return { themes, aiUsed: true };
   } catch {
     return { themes: baseline, aiUsed: false };

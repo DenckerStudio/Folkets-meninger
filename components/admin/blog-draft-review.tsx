@@ -37,6 +37,8 @@ type DraftsResponse = {
   drafts?: BlogDraftReviewItem[];
   cmsConfigured?: boolean;
   editEnabled?: boolean;
+  sort?: 'interest' | '-updatedAt';
+  blogPostsTodayOslo?: number;
 };
 
 function DraftListSkeleton() {
@@ -74,6 +76,8 @@ export function BlogDraftReview({ excludeCategorySlug }: BlogDraftReviewProps = 
   const [pending, startTransition] = useTransition();
   const [initialLoad, setInitialLoad] = useState(true);
   const [, setSaveSuccessTick] = useState(0);
+  const [sort, setSort] = useState<'interest' | '-updatedAt'>('interest');
+  const [blogPostsTodayOslo, setBlogPostsTodayOslo] = useState(0);
 
   const loadDrafts = () => {
     startTransition(async () => {
@@ -82,6 +86,7 @@ export function BlogDraftReview({ excludeCategorySlug }: BlogDraftReviewProps = 
         const params = new URLSearchParams();
         params.set('queue', queue === 'expired' ? 'expired' : 'pending');
         if (includeAvvist) params.set('vis_avviste', '1');
+        if (queue === 'pending' && sort === '-updatedAt') params.set('sort', '-updatedAt');
         const res = await fetch(`/api/admin/blog-drafts?${params.toString()}`);
         const json = (await res.json()) as DraftsResponse & { error?: string };
         if (!res.ok) {
@@ -97,6 +102,7 @@ export function BlogDraftReview({ excludeCategorySlug }: BlogDraftReviewProps = 
         );
         setCmsConfigured(json.cmsConfigured !== false);
         setEditEnabled((prev) => nextEditEnabledState(prev, json.editEnabled));
+        setBlogPostsTodayOslo(json.blogPostsTodayOslo ?? 0);
       } catch {
         setDrafts([]);
         setError('Kunne ikke laste utkast.');
@@ -109,7 +115,7 @@ export function BlogDraftReview({ excludeCategorySlug }: BlogDraftReviewProps = 
   useEffect(() => {
     loadDrafts();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when queue changes
-  }, [queue, includeAvvist]);
+  }, [queue, includeAvvist, sort]);
 
   useEffect(() => {
     const hasVisible = Object.values(saveSuccessUntilByDraftId).some((until) => until > Date.now());
@@ -159,6 +165,38 @@ export function BlogDraftReview({ excludeCategorySlug }: BlogDraftReviewProps = 
   return (
     <div className="min-w-0 space-y-4">
       <DraftReviewQueueToggle queue={queue} onQueueChange={setQueue} className="max-w-md" />
+      {queue === 'pending' ? (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Sorter utkast">
+          <button
+            type="button"
+            aria-pressed={sort === 'interest'}
+            onClick={() => setSort('interest')}
+            className={cn(
+              'inline-flex min-h-11 items-center rounded-lg border px-4 py-2 text-sm font-medium',
+              VURDER_FOCUS_RING,
+              sort === 'interest'
+                ? 'border-brand bg-brand/15 text-brand'
+                : 'border-border text-muted-foreground hover:bg-muted/50',
+            )}
+          >
+            Høyest interesse først
+          </button>
+          <button
+            type="button"
+            aria-pressed={sort === '-updatedAt'}
+            onClick={() => setSort('-updatedAt')}
+            className={cn(
+              'inline-flex min-h-11 items-center rounded-lg border px-4 py-2 text-sm font-medium',
+              VURDER_FOCUS_RING,
+              sort === '-updatedAt'
+                ? 'border-brand bg-brand/15 text-brand'
+                : 'border-border text-muted-foreground hover:bg-muted/50',
+            )}
+          >
+            Nyeste først
+          </button>
+        </div>
+      ) : null}
       <div className="flex min-h-11 items-center gap-2">
         <Checkbox
           id="blog-draft-vis-avviste"
@@ -218,6 +256,18 @@ export function BlogDraftReview({ excludeCategorySlug }: BlogDraftReviewProps = 
                       {draft.factReceipt}
                     </p>
                   </SurfaceCard>
+                ) : null}
+                {typeof draft.interestScore === 'number' ? (
+                  <p className="mt-3 text-sm text-foreground">
+                    <span className="inline-flex min-h-8 items-center rounded-full bg-brand/15 px-3 py-1 text-xs font-semibold text-brand">
+                      Interesse {draft.interestScore}/100
+                    </span>
+                    {draft.interestRationale ? (
+                      <span className="mt-2 block text-xs text-muted-foreground">
+                        {draft.interestRationale}
+                      </span>
+                    ) : null}
+                  </p>
                 ) : null}
                 <p className="mt-2 text-xs text-muted-foreground">
                   {formatBlogReviewState(draft.reviewState) ?? 'Utkast'}
@@ -341,6 +391,7 @@ export function BlogDraftReview({ excludeCategorySlug }: BlogDraftReviewProps = 
                 contentSubjectTitle={draft.title}
                 title="Vurder blogginnlegg"
                 description="Hva fungerte med utkastet, og hva bør justeres før publisering?"
+                blogPostsTodayOslo={blogPostsTodayOslo}
                 onSkip={() => setActiveId(null)}
                 onSaved={() => {
                   loadDrafts();

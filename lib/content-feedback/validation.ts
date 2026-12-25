@@ -49,6 +49,7 @@ export const adminContentFeedbackBodySchema = z
         const trimmed = value.trim();
         return trimmed.length > 0 ? trimmed : null;
       }),
+    scheduled_publish_at: z.string().datetime().optional().nullable(),
   })
   .strict()
   .superRefine((data, ctx) => {
@@ -58,6 +59,20 @@ export const adminContentFeedbackBodySchema = z
         message: 'Ugyldig content_id for innholdstype',
         path: ['content_id'],
       });
+    }
+    if (
+      data.content_type === 'blog_post' &&
+      data.verdict === 'approve' &&
+      data.scheduled_publish_at
+    ) {
+      const ms = Date.parse(data.scheduled_publish_at);
+      if (Number.isNaN(ms) || ms <= Date.now()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Planlagt tidspunkt må ligge i fremtiden',
+          path: ['scheduled_publish_at'],
+        });
+      }
     }
   });
 

@@ -20,4 +20,10 @@ const themes = groupInsightThemesDeterministic({
 assert.ok(themes.length >= 1);
 assert.equal(themes[0]?.groupedBy, 'deterministic');
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const src = readFileSync(join(process.cwd(), 'lib/admin/editorial-insight/theme-grouping.ts'), 'utf8');
+assert.match(src, /resolveAiThemeFromBaseline/);
+
 console.log('lib/admin/editorial-insight/theme-grouping.test.ts: ok');

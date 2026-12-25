@@ -1,4 +1,7 @@
-import { applyBlogDraftPayloadVerdict } from '@/lib/admin/blog-draft-payload-verdict';
+import {
+  applyBlogDraftPayloadVerdict,
+  scheduleBlogDraftPayload,
+} from '@/lib/admin/blog-draft-payload-verdict';
 import { revalidateBlogPublicCaches } from '@/lib/blog/revalidate-public';
 import {
   adminContentFeedbackBodySchema,
@@ -42,11 +45,19 @@ export async function submitAdminContentFeedback(
 
   let blogSlug: string | null = null;
   if (body.content_type === 'blog_post') {
-    const cms = await applyBlogDraftPayloadVerdict(body.content_id, body.verdict);
-    if (!cms.ok) {
-      return { ok: false, status: cms.status, error: cms.error };
+    if (body.verdict === 'approve' && body.scheduled_publish_at) {
+      const cms = await scheduleBlogDraftPayload(body.content_id, body.scheduled_publish_at);
+      if (!cms.ok) {
+        return { ok: false, status: cms.status, error: cms.error };
+      }
+      blogSlug = cms.slug;
+    } else {
+      const cms = await applyBlogDraftPayloadVerdict(body.content_id, body.verdict);
+      if (!cms.ok) {
+        return { ok: false, status: cms.status, error: cms.error };
+      }
+      blogSlug = cms.slug;
     }
-    blogSlug = cms.slug;
   }
 
   try {
