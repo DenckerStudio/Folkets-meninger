@@ -85,6 +85,69 @@ test.describe('Lytt-spiller', () => {
     });
   });
 
+  test('kan prøve opplesning på nytt etter feil', async ({ page }) => {
+    test.setTimeout(90_000);
+    const wav = buildSilentWav(2);
+    let callCount = 0;
+
+    await page.route(/\/api\/tts\?/, async (route) => {
+      callCount += 1;
+      if (callCount === 1) {
+        await route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'Opplesning er ikke tilgjengelig akkurat nå' }),
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'audio/wav',
+        body: wav,
+      });
+    });
+
+    await page.goto('/dashboard/sak/200329');
+    const section = page.getByRole('region', { name: /Lytt til saken/i });
+    await expect(section).toBeVisible({ timeout: 15_000 });
+
+    const playButton = section.getByRole('button', { name: /Lytt til saken/i });
+    await playButton.click();
+    await expect(section.getByText(/ikke tilgjengelig/i)).toBeVisible({ timeout: 10_000 });
+    await expect(playButton).toBeEnabled();
+
+    await playButton.click();
+    await expect(section.getByRole('button', { name: 'Pause' })).toBeVisible({ timeout: 15_000 });
+    expect(callCount).toBeGreaterThanOrEqual(2);
+  });
+
+  test('bruker Ingrid-URL selv om Lars/Piper allerede er i cache (ingen voice=lars ved bytte)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const wav = buildSilentWav(2);
+    const ttsRequests: string[] = [];
+
+    await page.route(/\/api\/tts\?/, async (route) => {
+      ttsRequests.push(route.request().url());
+      await route.fulfill({
+        status: 200,
+        contentType: 'audio/wav',
+        body: wav,
+      });
+    });
+
+    await page.goto('/dashboard/sak/200329');
+    const section = page.getByRole('region', { name: /Lytt til saken/i });
+    await expect(section).toBeVisible({ timeout: 15_000 });
+
+    await section.getByRole('button', { name: 'Ingrid' }).click();
+    await section.getByRole('button', { name: /Lytt til saken/i }).click();
+    await expect.poll(() => ttsRequests.length, { timeout: 10_000 }).toBeGreaterThan(0);
+    expect(ttsRequests.at(-1)).toContain('voice=ingrid');
+    expect(ttsRequests.at(-1)).not.toContain('voice=lars');
+  });
+
   test('viser 1× som standard og ignorerer utdatert 0,9× i localStorage', async ({ page }) => {
     test.setTimeout(90_000);
     const wav = buildSilentWav(2);

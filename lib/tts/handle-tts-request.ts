@@ -1,18 +1,9 @@
 import { NextResponse } from 'next/server';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { trustedClientIp } from '@/lib/trusted-client-ip';
-import {
-  isCanoraTtsConfigured,
-  isPiperTtsConfigured,
-  isTtsConfigured,
-  PIPER_VOICE_NO_NB,
-} from '@/lib/tts/config';
-import {
-  readTtsAudioFromCache,
-  ttsContentHash,
-  ttsRequestCacheVoiceKey,
-  writeTtsAudioToCache,
-} from '@/lib/tts/cache';
+import { isTtsConfigured } from '@/lib/tts/config';
+import { ttsContentHash, writeTtsAudioToCache } from '@/lib/tts/cache';
+import { readCachedTtsAudio } from '@/lib/tts/read-cached-audio';
 import { parseTtsContentQuery } from '@/lib/tts/api-query';
 import { normalizeNbForTts } from '@/lib/tts/normalize-nb';
 import { resolvePublishedTtsContent } from '@/lib/tts/resolve-published-content';
@@ -29,25 +20,6 @@ function readTtsQuery(url: URL) {
     slug: url.searchParams.get('slug'),
     voice: url.searchParams.get('voice'),
   });
-}
-
-async function readCachedAudio(
-  speechText: string,
-  canoraVoice: Parameters<typeof ttsRequestCacheVoiceKey>[0],
-): Promise<Uint8Array | null> {
-  if (isCanoraTtsConfigured()) {
-    const canoraKey = ttsRequestCacheVoiceKey(canoraVoice, true);
-    const canoraHash = ttsContentHash(speechText, canoraKey);
-    const hit = await readTtsAudioFromCache(canoraHash);
-    if (hit) return hit;
-  }
-
-  if (isPiperTtsConfigured()) {
-    const piperHash = ttsContentHash(speechText, PIPER_VOICE_NO_NB);
-    return readTtsAudioFromCache(piperHash);
-  }
-
-  return null;
 }
 
 export async function handleTtsGet(request: Request): Promise<Response> {
@@ -86,7 +58,7 @@ export async function handleTtsGet(request: Request): Promise<Response> {
   }
 
   const speechText = normalizeNbForTts(resolved.plainText);
-  const cached = await readCachedAudio(speechText, parsed.voice);
+  const cached = await readCachedTtsAudio(speechText, parsed.voice);
   if (cached) {
     return buildWavAudioResponse(cached, request, {
       'Cache-Control': AUDIO_CACHE_HEADER,
