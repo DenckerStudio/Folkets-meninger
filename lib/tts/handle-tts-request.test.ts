@@ -8,6 +8,7 @@ const dashboardRouteSrc = readFileSync('app/api/dashboard/tts/route.ts', 'utf8')
 assert.match(handlerSrc, /checkRateLimit\(`tts:\$\{ip\}`/);
 assert.match(handlerSrc, /trustedClientIp\(request\)/);
 assert.match(handlerSrc, /resolvePublishedTtsContent/);
+assert.match(handlerSrc, /normalizeNbForTts/);
 assert.match(handlerSrc, /max-age=3600/);
 assert.match(handlerSrc, /searchParams\.get\('type'\)/);
 assert.doesNotMatch(handlerSrc, /request\.json/);

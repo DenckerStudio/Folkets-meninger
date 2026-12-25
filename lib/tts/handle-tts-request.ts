@@ -5,6 +5,7 @@ import { isPiperTtsConfigured } from '@/lib/tts/config';
 import { readTtsAudioFromCache, ttsContentHash, writeTtsAudioToCache } from '@/lib/tts/cache';
 import { parseTtsContentQuery } from '@/lib/tts/api-query';
 import { resolvePublishedTtsContent } from '@/lib/tts/resolve-published-content';
+import { normalizeNbForTts } from '@/lib/tts/normalize-nb';
 import { synthesizeWithPiper } from '@/lib/tts/synthesize';
 import { buildWavAudioResponse } from '@/lib/tts/wav-response';
 
@@ -54,7 +55,8 @@ export async function handleTtsGet(request: Request): Promise<Response> {
     );
   }
 
-  const hash = ttsContentHash(resolved.plainText);
+  const speechText = normalizeNbForTts(resolved.plainText);
+  const hash = ttsContentHash(speechText);
   const cached = await readTtsAudioFromCache(hash);
   if (cached) {
     return buildWavAudioResponse(cached, request, {
@@ -63,7 +65,7 @@ export async function handleTtsGet(request: Request): Promise<Response> {
     });
   }
 
-  const synth = await synthesizeWithPiper(resolved.plainText);
+  const synth = await synthesizeWithPiper(speechText);
   if (!synth.ok) {
     return NextResponse.json(
       { error: synth.error, available: false },
