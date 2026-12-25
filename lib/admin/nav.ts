@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import {
   BookOpen,
+  CalendarDays,
   ClipboardCheck,
   Gavel,
   Inbox,
@@ -51,6 +52,14 @@ export const adminHubSections: AdminHubNavSection[] = [
         description: 'Nøkkeltall, trender og snarveier',
         href: adminHubRoutes.oversikt,
         icon: LayoutDashboard,
+        status: 'active',
+      },
+      {
+        id: 'redaksjonell-kalender',
+        title: 'Redaksjonell kalender',
+        description: 'Blogg, nyhetsbrev og sosiale medier på tvers av kanaler',
+        href: adminHubRoutes.kalender,
+        icon: CalendarDays,
         status: 'active',
       },
     ],
@@ -287,6 +296,12 @@ export function adminCommandActions(): Array<{
       label: 'Åpne Redaksjonspulten',
       href: adminHubRoutes.innhold.redaksjonspult,
       keywords: ['redaksjon', 'kø', 'kalender', 'faktakvittering'],
+    },
+    {
+      id: 'cmd-redaksjonell-kalender',
+      label: 'Redaksjonell kalender',
+      href: adminHubRoutes.kalender,
+      keywords: ['blogg', 'nyhetsbrev', 'postiz', 'listmonk', 'planlagt', 'publiseringsplan'],
     },
     {
       id: 'cmd-godkjenning-system',
