@@ -84,4 +84,41 @@ test.describe('Lytt-spiller', () => {
       timeout: 15_000,
     });
   });
+
+  test('viser 1× som standard og ignorerer utdatert 0,9× i localStorage', async ({ page }) => {
+    test.setTimeout(90_000);
+    const wav = buildSilentWav(2);
+
+    await page.addInitScript(() => {
+      window.localStorage.setItem('fm_tts_playback_speed', '0.9');
+    });
+
+    await page.route(/\/api\/tts\?/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'audio/wav',
+        body: wav,
+      });
+    });
+
+    await page.goto('/dashboard/sak/200329');
+    const section = page.getByRole('region', { name: /Lytt til saken/i });
+    await expect(section).toBeVisible({ timeout: 15_000 });
+
+    await section.getByRole('button', { name: /Lytt til saken/i }).click();
+    await expect(section.getByRole('button', { name: 'Pause' })).toBeVisible({ timeout: 15_000 });
+
+    await expect(section.getByRole('button', { name: '1×' })).toBeVisible();
+
+    const stored = await page.evaluate(() => window.localStorage.getItem('fm_tts_playback_speed'));
+    expect(stored).toBe('0.9');
+
+    await section.getByRole('button', { name: '1×' }).click();
+    await expect(section.getByRole('button', { name: '1,25×' })).toBeVisible();
+
+    const storedAfterCycle = await page.evaluate(() =>
+      window.localStorage.getItem('fm_tts_playback_speed'),
+    );
+    expect(storedAfterCycle).toBe('1.25');
+  });
 });
