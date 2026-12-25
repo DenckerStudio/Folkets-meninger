@@ -4,6 +4,7 @@ import { requireAdminPage } from '@/lib/admin/gate';
 import { adminHubRoutes, godkjenningHref } from '@/lib/admin/hub-routes';
 import { routes } from '@/lib/routes';
 import AdminStatistikkClient from './statistikk/admin-statistikk-client';
+import { AdminSystemHealthCard } from './system-health-card';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +20,7 @@ export default async function AdminHubPage() {
         title="Oversikt"
         description="Nøkkeltall, trender og det som venter på deg i admin-huben."
       />
+      <AdminSystemHealthCard />
       <section
         className="rounded-xl border border-border bg-card p-5 shadow-sm"
         aria-labelledby="admin-oversikt-godkjenning"
