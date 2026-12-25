@@ -23,7 +23,7 @@ export default async function AdminOrdVsHandlingPage() {
       <PageHeader
         as="h2"
         title="Ord vs. handling"
-        description="Strukturert løftesjekk med intern faktakvittering. Alt lagres kun som utkast — ingen automatisk publisering."
+        description="Automatisert utkastkø fra n8n med intern faktakvittering og 1-klikks godkjenning til CMS — kun utkast, aldri auto-publisering."
       />
       <OrdVsHandlingClient
         initialDrafts={drafts}

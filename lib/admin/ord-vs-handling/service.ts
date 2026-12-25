@@ -3,8 +3,14 @@ import {
   buildOrdVsHandlingFactReceipt,
   type OrdVsHandlingInternalFactReceipt,
 } from '@/lib/admin/ord-vs-handling/fact-receipt';
+import { buildOrdVsHandlingIngestFingerprint } from '@/lib/admin/ord-vs-handling/ingest-fingerprint';
+import {
+  isOrdVsHandlingWorkflowStatus,
+  type OrdVsHandlingQueueFilter,
+} from '@/lib/admin/ord-vs-handling/workflow-status';
 import type {
   OrdVsHandlingDraftRow,
+  OrdVsHandlingDraftSource,
   OrdVsHandlingFormPayload,
 } from '@/lib/admin/ord-vs-handling/types';
 import {
@@ -16,7 +22,7 @@ import { getServiceSupabase } from '@/lib/supabase';
 const TABLE = 'ord_vs_handling_drafts';
 
 const SELECT =
-  'id, workflow_status, working_title, form_payload, internal_fact_receipt, cms_post_id, cms_slug, created_at, updated_at';
+  'id, workflow_status, working_title, form_payload, internal_fact_receipt, cms_post_id, cms_slug, ingest_fingerprint, rejection_reason, source, created_at, updated_at';
 
 function isTableMissing(error: { code?: string; message?: string }): boolean {
   return error.code === '42P01' || Boolean(error.message?.includes('does not exist'));
@@ -32,29 +38,64 @@ function parseRow(raw: Record<string, unknown>): OrdVsHandlingDraftRow | null {
       ? (raw.internal_fact_receipt as Record<string, unknown>)
       : {};
 
+  const workflowRaw = String(raw.workflow_status ?? 'til_vurdering');
+  const workflowStatus = isOrdVsHandlingWorkflowStatus(workflowRaw)
+    ? workflowRaw
+    : 'til_vurdering';
+
+  const sourceRaw = String(raw.source ?? 'manuel');
+  const source: OrdVsHandlingDraftSource = sourceRaw === 'n8n' ? 'n8n' : 'manuel';
+
   return {
     id: String(raw.id),
-    workflowStatus: 'draft',
+    workflowStatus,
     workingTitle: String(raw.working_title ?? form.workingTitle),
     formPayload: form,
     internalFactReceipt: receipt,
     cmsPostId: typeof raw.cms_post_id === 'string' ? raw.cms_post_id : null,
     cmsSlug: typeof raw.cms_slug === 'string' ? raw.cms_slug : null,
+    ingestFingerprint:
+      typeof raw.ingest_fingerprint === 'string' ? raw.ingest_fingerprint : null,
+    rejectionReason:
+      typeof raw.rejection_reason === 'string' ? raw.rejection_reason : null,
+    source,
     updatedAt: String(raw.updated_at ?? ''),
     createdAt: String(raw.created_at ?? ''),
   };
 }
 
-export async function listOrdVsHandlingDraftsForAdmin(): Promise<{
+export async function countOrdVsHandlingPendingReview(): Promise<number> {
+  const service = getServiceSupabase();
+  const { count, error } = await service
+    .from(TABLE)
+    .select('id', { count: 'exact', head: true })
+    .eq('workflow_status', 'til_vurdering');
+
+  if (error) {
+    if (isTableMissing(error)) return 0;
+    logPostgrestError('[admin/ord-vs-handling] count pending', error);
+    return 0;
+  }
+  return count ?? 0;
+}
+
+export async function listOrdVsHandlingDraftsForAdmin(options?: {
+  status?: OrdVsHandlingQueueFilter;
+  limit?: number;
+}): Promise<{
   drafts: OrdVsHandlingDraftRow[];
   tableMissing: boolean;
 }> {
   const service = getServiceSupabase();
-  const { data, error } = await service
-    .from(TABLE)
-    .select(SELECT)
+  let query = service.from(TABLE).select(SELECT);
+
+  if (options?.status && options.status !== 'alle') {
+    query = query.eq('workflow_status', options.status);
+  }
+
+  const { data, error } = await query
     .order('updated_at', { ascending: false })
-    .limit(100);
+    .limit(options?.limit ?? 100);
 
   if (error) {
     logPostgrestError('[admin/ord-vs-handling] list', error);
@@ -137,13 +178,17 @@ export async function createOrdVsHandlingDraftForAdmin(
   const { validation, factReceipt } = prepared;
 
   const service = getServiceSupabase();
+  const fingerprint = buildOrdVsHandlingIngestFingerprint(form);
+
   const { data, error } = await service
     .from(TABLE)
     .insert({
       working_title: form.workingTitle,
       form_payload: form,
       internal_fact_receipt: factReceipt,
-      workflow_status: 'draft',
+      workflow_status: 'til_vurdering',
+      ingest_fingerprint: fingerprint,
+      source: 'manuel',
       created_by: actorUserId,
       updated_by: actorUserId,
     })
@@ -180,6 +225,9 @@ export async function updateOrdVsHandlingDraftForAdmin(
       working_title: form.workingTitle,
       form_payload: form,
       internal_fact_receipt: factReceipt,
+      workflow_status: 'til_vurdering',
+      rejection_reason: null,
+      ingest_fingerprint: buildOrdVsHandlingIngestFingerprint(form),
       updated_by: actorUserId,
     })
     .eq('id', id)
@@ -196,6 +244,175 @@ export async function updateOrdVsHandlingDraftForAdmin(
   const draft = parseRow(data as Record<string, unknown>);
   if (!draft) return { ok: false, reason: 'storage_error', validation };
   return { ok: true, draft, validation, factReceipt };
+}
+
+export type IngestOrdVsHandlingResult =
+  | {
+      ok: true;
+      draft: OrdVsHandlingDraftRow;
+      validation: ReturnType<typeof validateOrdVsHandlingForm>;
+      factReceipt: OrdVsHandlingInternalFactReceipt;
+      created: boolean;
+    }
+  | {
+      ok: false;
+      reason:
+        | 'invalid_form'
+        | 'validation_failed'
+        | 'storage_error'
+        | 'table_missing';
+      validation?: ReturnType<typeof validateOrdVsHandlingForm>;
+      tableMissing?: boolean;
+    };
+
+export async function ingestOrdVsHandlingDraftFromN8n(
+  rawForm: unknown,
+): Promise<IngestOrdVsHandlingResult> {
+  const form = normalizeOrdVsHandlingForm(rawForm);
+  if (!form) return { ok: false, reason: 'invalid_form' };
+
+  const validation = validateOrdVsHandlingForm(form);
+  const factReceipt = buildOrdVsHandlingFactReceipt(form, validation);
+  if (!validation.ok) {
+    return { ok: false, reason: 'validation_failed', validation };
+  }
+
+  const fingerprint = buildOrdVsHandlingIngestFingerprint(form);
+  const service = getServiceSupabase();
+
+  const existing = await service
+    .from(TABLE)
+    .select(SELECT)
+    .eq('ingest_fingerprint', fingerprint)
+    .maybeSingle();
+
+  if (existing.error && !isTableMissing(existing.error)) {
+    logPostgrestError('[admin/ord-vs-handling] ingest lookup', existing.error);
+    return { ok: false, reason: 'storage_error', validation };
+  }
+  if (existing.error && isTableMissing(existing.error)) {
+    return { ok: false, reason: 'table_missing', tableMissing: true, validation };
+  }
+
+  if (existing.data) {
+    const draft = parseRow(existing.data as Record<string, unknown>);
+    if (draft) {
+      return {
+        ok: true,
+        draft,
+        validation,
+        factReceipt,
+        created: false,
+      };
+    }
+  }
+
+  const { data, error } = await service
+    .from(TABLE)
+    .insert({
+      working_title: form.workingTitle,
+      form_payload: form,
+      internal_fact_receipt: factReceipt,
+      workflow_status: 'til_vurdering',
+      ingest_fingerprint: fingerprint,
+      source: 'n8n',
+      rejection_reason: null,
+    })
+    .select(SELECT)
+    .single();
+
+  if (error) {
+    logPostgrestError('[admin/ord-vs-handling] ingest insert', error);
+    if (error.code === '23505') {
+      const again = await service
+        .from(TABLE)
+        .select(SELECT)
+        .eq('ingest_fingerprint', fingerprint)
+        .maybeSingle();
+      const draft = again.data
+        ? parseRow(again.data as Record<string, unknown>)
+        : null;
+      if (draft) {
+        return {
+          ok: true,
+          draft,
+          validation,
+          factReceipt,
+          created: false,
+        };
+      }
+    }
+    if (isTableMissing(error)) return { ok: false, reason: 'table_missing', tableMissing: true };
+    return { ok: false, reason: 'storage_error', validation };
+  }
+
+  const draft = parseRow(data as Record<string, unknown>);
+  if (!draft) return { ok: false, reason: 'storage_error', validation };
+  return { ok: true, draft, validation, factReceipt, created: true };
+}
+
+export async function rejectOrdVsHandlingDraftForAdmin(
+  id: string,
+  reason: string,
+  actorUserId: string,
+): Promise<{ ok: boolean; draft: OrdVsHandlingDraftRow | null; tableMissing: boolean }> {
+  const trimmed = reason.trim();
+  if (trimmed.length < 8) {
+    return { ok: false, draft: null, tableMissing: false };
+  }
+
+  const service = getServiceSupabase();
+  const { data, error } = await service
+    .from(TABLE)
+    .update({
+      workflow_status: 'avvist',
+      rejection_reason: trimmed,
+      updated_by: actorUserId,
+    })
+    .eq('id', id)
+    .select(SELECT)
+    .maybeSingle();
+
+  if (error) {
+    logPostgrestError('[admin/ord-vs-handling] reject', error);
+    return { ok: false, draft: null, tableMissing: isTableMissing(error) };
+  }
+  return {
+    ok: Boolean(data),
+    draft: data ? parseRow(data as Record<string, unknown>) : null,
+    tableMissing: false,
+  };
+}
+
+export async function markOrdVsHandlingDraftApprovedForAdmin(
+  id: string,
+  actorUserId: string,
+  cmsPostId: string,
+  cmsSlug: string,
+): Promise<{ ok: boolean; draft: OrdVsHandlingDraftRow | null; tableMissing: boolean }> {
+  const service = getServiceSupabase();
+  const { data, error } = await service
+    .from(TABLE)
+    .update({
+      workflow_status: 'godkjent_cms',
+      cms_post_id: cmsPostId,
+      cms_slug: cmsSlug,
+      rejection_reason: null,
+      updated_by: actorUserId,
+    })
+    .eq('id', id)
+    .select(SELECT)
+    .maybeSingle();
+
+  if (error) {
+    logPostgrestError('[admin/ord-vs-handling] approve status', error);
+    return { ok: false, draft: null, tableMissing: isTableMissing(error) };
+  }
+  return {
+    ok: Boolean(data),
+    draft: data ? parseRow(data as Record<string, unknown>) : null,
+    tableMissing: false,
+  };
 }
 
 export async function attachOrdVsHandlingCmsDraft(
