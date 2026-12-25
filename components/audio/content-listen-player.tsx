@@ -16,6 +16,12 @@ import {
 } from '@/lib/audio/wait-for-audio-metadata';
 
 import type { TtsContentKind } from '@/lib/tts/types';
+import {
+  readStoredTtsVoice,
+  storeTtsVoice,
+  TTS_VOICE_OPTIONS,
+  type CanoraVoice,
+} from '@/lib/tts/voice-preference';
 
 export type ContentListenKind = TtsContentKind;
 
@@ -33,8 +39,8 @@ type ContentListenPlayerProps = {
   className?: string;
 };
 
-function ttsUrl(kind: ContentListenKind, id: string): string {
-  const params = new URLSearchParams({ kind, id });
+function ttsUrl(kind: ContentListenKind, id: string, voice: CanoraVoice): string {
+  const params = new URLSearchParams({ kind, id, voice });
   return `/api/tts?${params.toString()}`;
 }
 
@@ -63,8 +69,10 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
   const [duration, setDuration] = React.useState(0);
   const [speed, setSpeed] = React.useState<(typeof SPEED_OPTIONS)[number]>(DEFAULT_PLAYBACK_SPEED);
   const speedRef = React.useRef<(typeof SPEED_OPTIONS)[number]>(DEFAULT_PLAYBACK_SPEED);
+  const [voice, setVoice] = React.useState<CanoraVoice>(() => readStoredTtsVoice());
+  const [sourceGeneration, setSourceGeneration] = React.useState(0);
 
-  const src = ttsUrl(kind, id);
+  const src = React.useMemo(() => ttsUrl(kind, id, voice), [kind, id, voice]);
 
   React.useEffect(() => {
     speedRef.current = speed;
@@ -173,6 +181,34 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
     [revokeObjectUrl, stopProgressLoop],
   );
 
+  const resetLoadedAudio = React.useCallback(() => {
+    const audio = audioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.removeAttribute('src');
+    }
+    stopProgressLoop();
+    revokeObjectUrl();
+    progressRef.current = 0;
+    setProgress(0);
+    setCurrentTime(0);
+    setDuration(0);
+    setHasAudio(false);
+    setMessage(null);
+    setState('idle');
+    setSourceGeneration((g) => g + 1);
+  }, [revokeObjectUrl, stopProgressLoop]);
+
+  React.useEffect(() => {
+    resetLoadedAudio();
+  }, [kind, id, voice, resetLoadedAudio]);
+
+  const onVoiceChange = (next: CanoraVoice) => {
+    if (next === voice) return;
+    setVoice(next);
+    storeTtsVoice(next);
+  };
+
   const ensureAudioLoaded = async (): Promise<boolean> => {
     const audio = audioRef.current;
     if (!audio) return false;
@@ -181,7 +217,11 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
     setMessage(null);
     setState('loading');
 
+    const generationAtFetch = sourceGeneration;
     const res = await fetch(src);
+    if (generationAtFetch !== sourceGeneration) {
+      return false;
+    }
     if (!res.ok) {
       setState('error');
       setMessage(await readTtsErrorMessage(res));
@@ -189,6 +229,9 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
     }
 
     const blob = await res.blob();
+    if (generationAtFetch !== sourceGeneration) {
+      return false;
+    }
     revokeObjectUrl();
     const objectUrl = URL.createObjectURL(blob);
     objectUrlRef.current = objectUrl;
@@ -287,6 +330,25 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
           )}
           <span className="truncate">{playLabel}</span>
         </Button>
+        <fieldset className="flex flex-wrap items-center gap-1.5 border-0 p-0">
+          <legend className="sr-only">Velg stemme</legend>
+          {TTS_VOICE_OPTIONS.map((option) => {
+            const selected = voice === option.value;
+            return (
+              <Button
+                key={option.value}
+                type="button"
+                variant={selected ? 'default' : 'outline'}
+                size="sm"
+                className="min-h-11 px-3"
+                aria-pressed={selected}
+                onClick={() => onVoiceChange(option.value)}
+              >
+                {option.label}
+              </Button>
+            );
+          })}
+        </fieldset>
         {hasAudio ? (
           <Button
             type="button"

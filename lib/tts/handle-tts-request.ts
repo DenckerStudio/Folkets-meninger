@@ -1,12 +1,22 @@
 import { NextResponse } from 'next/server';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { trustedClientIp } from '@/lib/trusted-client-ip';
-import { isPiperTtsConfigured } from '@/lib/tts/config';
-import { readTtsAudioFromCache, ttsContentHash, writeTtsAudioToCache } from '@/lib/tts/cache';
+import {
+  isCanoraTtsConfigured,
+  isPiperTtsConfigured,
+  isTtsConfigured,
+  PIPER_VOICE_NO_NB,
+} from '@/lib/tts/config';
+import {
+  readTtsAudioFromCache,
+  ttsContentHash,
+  ttsRequestCacheVoiceKey,
+  writeTtsAudioToCache,
+} from '@/lib/tts/cache';
 import { parseTtsContentQuery } from '@/lib/tts/api-query';
-import { resolvePublishedTtsContent } from '@/lib/tts/resolve-published-content';
 import { normalizeNbForTts } from '@/lib/tts/normalize-nb';
-import { synthesizeWithPiper } from '@/lib/tts/synthesize';
+import { resolvePublishedTtsContent } from '@/lib/tts/resolve-published-content';
+import { synthesizeTts } from '@/lib/tts/synthesize';
 import { buildWavAudioResponse } from '@/lib/tts/wav-response';
 
 const AUDIO_CACHE_HEADER = 'public, max-age=3600, stale-while-revalidate=86400';
@@ -17,7 +27,27 @@ function readTtsQuery(url: URL) {
     kind: typeOrKind,
     id: url.searchParams.get('id'),
     slug: url.searchParams.get('slug'),
+    voice: url.searchParams.get('voice'),
   });
+}
+
+async function readCachedAudio(
+  speechText: string,
+  canoraVoice: Parameters<typeof ttsRequestCacheVoiceKey>[0],
+): Promise<Uint8Array | null> {
+  if (isCanoraTtsConfigured()) {
+    const canoraKey = ttsRequestCacheVoiceKey(canoraVoice, true);
+    const canoraHash = ttsContentHash(speechText, canoraKey);
+    const hit = await readTtsAudioFromCache(canoraHash);
+    if (hit) return hit;
+  }
+
+  if (isPiperTtsConfigured()) {
+    const piperHash = ttsContentHash(speechText, PIPER_VOICE_NO_NB);
+    return readTtsAudioFromCache(piperHash);
+  }
+
+  return null;
 }
 
 export async function handleTtsGet(request: Request): Promise<Response> {
@@ -26,7 +56,7 @@ export async function handleTtsGet(request: Request): Promise<Response> {
 
   if (!parsed.ok) {
     return NextResponse.json(
-      { error: 'Ugyldig forespørsel', available: isPiperTtsConfigured() },
+      { error: 'Ugyldig forespørsel', available: isTtsConfigured() },
       { status: 400 },
     );
   }
@@ -35,12 +65,12 @@ export async function handleTtsGet(request: Request): Promise<Response> {
   const rate = await checkRateLimit(`tts:${ip}`, 30, 60_000);
   if (!rate.ok) {
     return NextResponse.json(
-      { error: 'For mange forespørsler. Prøv igjen om litt.', available: isPiperTtsConfigured() },
+      { error: 'For mange forespørsler. Prøv igjen om litt.', available: isTtsConfigured() },
       { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } },
     );
   }
 
-  if (!isPiperTtsConfigured()) {
+  if (!isTtsConfigured()) {
     return NextResponse.json(
       { error: 'Opplesning er ikke tilgjengelig akkurat nå', available: false },
       { status: 503 },
@@ -56,8 +86,7 @@ export async function handleTtsGet(request: Request): Promise<Response> {
   }
 
   const speechText = normalizeNbForTts(resolved.plainText);
-  const hash = ttsContentHash(speechText);
-  const cached = await readTtsAudioFromCache(hash);
+  const cached = await readCachedAudio(speechText, parsed.voice);
   if (cached) {
     return buildWavAudioResponse(cached, request, {
       'Cache-Control': AUDIO_CACHE_HEADER,
@@ -65,7 +94,7 @@ export async function handleTtsGet(request: Request): Promise<Response> {
     });
   }
 
-  const synth = await synthesizeWithPiper(speechText);
+  const synth = await synthesizeTts(speechText, parsed.voice);
   if (!synth.ok) {
     return NextResponse.json(
       { error: synth.error, available: false },
@@ -73,11 +102,13 @@ export async function handleTtsGet(request: Request): Promise<Response> {
     );
   }
 
+  const contentHash = ttsContentHash(speechText, synth.cacheVoiceKey);
   void writeTtsAudioToCache({
-    contentHash: hash,
+    contentHash,
     kind: resolved.kind,
     contentId: resolved.id,
     audio: synth.audio,
+    cacheVoiceKey: synth.cacheVoiceKey,
   });
 
   const contentType =
@@ -91,7 +122,7 @@ export async function handleTtsGet(request: Request): Promise<Response> {
 
 /** Lightweight status for UI (no synthesis). */
 export function handleTtsHead(): Response {
-  const available = isPiperTtsConfigured();
+  const available = isTtsConfigured();
   return new NextResponse(null, {
     status: available ? 204 : 503,
     headers: { 'X-TTS-Available': available ? '1' : '0' },
