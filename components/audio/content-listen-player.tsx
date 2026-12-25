@@ -9,6 +9,10 @@ import {
   formatPlaybackClock,
   readAudioTiming,
 } from '@/lib/audio/playback-progress';
+import {
+  shouldRunProgressLoopWhilePlaying,
+  waitForAudioMetadata,
+} from '@/lib/audio/wait-for-audio-metadata';
 
 import type { TtsContentKind } from '@/lib/tts/types';
 
@@ -16,7 +20,9 @@ export type ContentListenKind = TtsContentKind;
 
 type PlayerState = 'idle' | 'ready' | 'loading' | 'playing' | 'error';
 
-const SPEED_OPTIONS = [1, 1.25, 1.5] as const;
+/** Standard 0,9× er roligere; 1× matcher «vanlig» tempo etter Piper length_scale. */
+const SPEED_OPTIONS = [0.9, 1, 1.25, 1.5] as const;
+const DEFAULT_PLAYBACK_SPEED: (typeof SPEED_OPTIONS)[number] = 0.9;
 
 type ContentListenPlayerProps = {
   kind: ContentListenKind;
@@ -54,7 +60,7 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
   const [progress, setProgress] = React.useState(0);
   const [currentTime, setCurrentTime] = React.useState(0);
   const [duration, setDuration] = React.useState(0);
-  const [speed, setSpeed] = React.useState<(typeof SPEED_OPTIONS)[number]>(1);
+  const [speed, setSpeed] = React.useState<(typeof SPEED_OPTIONS)[number]>(DEFAULT_PLAYBACK_SPEED);
 
   const src = ttsUrl(kind, id);
 
@@ -96,7 +102,7 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
 
   React.useEffect(() => {
     const audio = audioRef.current;
-    if (!audio || !hasAudio) return undefined;
+    if (!audio) return undefined;
 
     const onTiming = () => syncFromAudio();
     const onEnded = () => {
@@ -121,6 +127,12 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
     audio.addEventListener('ended', onEnded);
     audio.addEventListener('play', onPlay);
     audio.addEventListener('pause', onPause);
+
+    syncFromAudio();
+    if (shouldRunProgressLoopWhilePlaying(audio)) {
+      startProgressLoop();
+    }
+
     return () => {
       stopProgressLoop();
       audio.removeEventListener('timeupdate', onTiming);
@@ -131,7 +143,7 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
       audio.removeEventListener('play', onPlay);
       audio.removeEventListener('pause', onPause);
     };
-  }, [hasAudio, startProgressLoop, stopProgressLoop, syncFromAudio]);
+  }, [startProgressLoop, stopProgressLoop, syncFromAudio]);
 
   React.useEffect(() => {
     const audio = audioRef.current;
@@ -167,6 +179,16 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
     objectUrlRef.current = objectUrl;
     audio.preload = 'auto';
     audio.src = objectUrl;
+    try {
+      await waitForAudioMetadata(audio);
+    } catch {
+      revokeObjectUrl();
+      audio.removeAttribute('src');
+      setState('error');
+      setMessage('Kunne ikke laste opplesningen. Prøv igjen om litt.');
+      return false;
+    }
+    syncFromAudio();
     setHasAudio(true);
     return true;
   };
@@ -187,6 +209,8 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
       }
       setState('loading');
       await audio.play();
+      syncFromAudio();
+      startProgressLoop();
       setState('playing');
     } catch {
       stopProgressLoop();
@@ -251,9 +275,9 @@ export function ContentListenPlayer({ kind, id, label, className }: ContentListe
             size="sm"
             className="min-h-11"
             onClick={cycleSpeed}
-            aria-label={`Avspillingshastighet ${speed} ganger`}
+            aria-label={`Avspillingshastighet ${speed.toString().replace('.', ',')} ganger`}
           >
-            {speed}×
+            {speed.toString().replace('.', ',')}×
           </Button>
         ) : null}
       </div>
