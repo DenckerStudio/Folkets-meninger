@@ -21,6 +21,13 @@ export type AdminRecommendationLink = {
   path: string;
 };
 
+export type AdminRecommendationRefType = 'issue' | 'politician' | 'blog_post';
+
+export type AdminRecommendationRef = {
+  type: AdminRecommendationRefType | null;
+  id: string | null;
+};
+
 export type AdminRecommendationItem = {
   kind: AdminRecommendationKind;
   title: string;
@@ -28,6 +35,7 @@ export type AdminRecommendationItem = {
   priority: 1 | 2 | 3;
   metrics: AdminRecommendationMetrics | null;
   links: AdminRecommendationLink[];
+  ref: AdminRecommendationRef | null;
 };
 
 export type AdminRecommendationsSnapshot = {

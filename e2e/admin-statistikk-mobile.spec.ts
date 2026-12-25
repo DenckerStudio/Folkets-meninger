@@ -128,10 +128,39 @@ async function openStatistikkAsAdmin(page: Page) {
   await expect(page.getByText('Strømpris og energipolitikk')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Åpne i bloggredaksjonen' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Administrer sak' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Se terskelkandidater' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Åpne profil' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Opprett avstemning' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Sjekk i valgomat' })).toHaveCount(0);
+  await expect(page.getByText('e2e-mock-local-model')).toHaveCount(0);
   return true;
 }
 
 test.describe('Admin statistikk mobil layout', () => {
+  test('anbefalinger vises tidlig på mobil (over diagram)', async ({ page }) => {
+    const ready = await openStatistikkAsAdmin(page);
+    if (!ready) return;
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const recHeading = page.getByRole('heading', { name: 'Anbefalinger' });
+    const chartHeading = page.getByRole('heading', { name: 'Utvikling over tid' });
+    await expect(recHeading).toBeVisible();
+    await expect(chartHeading).toBeVisible();
+    const order = await page.evaluate(() => {
+      const recCard = Array.from(document.querySelectorAll('h2')).find(
+        (h) => h.textContent === 'Anbefalinger',
+      )?.closest('.rounded-xl');
+      const chart = Array.from(document.querySelectorAll('h2')).find(
+        (h) => h.textContent === 'Utvikling over tid',
+      );
+      return {
+        recTop: recCard?.getBoundingClientRect().top ?? 0,
+        chartTop: chart?.getBoundingClientRect().top ?? Infinity,
+      };
+    });
+    expect(order.recTop).toBeLessThan(order.chartTop);
+  });
+
   test('ingen horisontal scroll på smale skjermer (375 og 390)', async ({ page }) => {
     const ready = await openStatistikkAsAdmin(page);
     if (!ready) return;

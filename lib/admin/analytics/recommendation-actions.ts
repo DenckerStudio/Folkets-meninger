@@ -23,10 +23,17 @@ export type RecommendationActionContext = {
   secondaryPublicPath?: string | null;
 };
 
+const AGGREGATE_ISSUE_PATHS = new Set([
+  '/dashboard/saker',
+  '/dashboard/utforsk',
+  '/saker',
+  routes.saker,
+]);
+
 function normalizePath(path: string): string {
   const trimmed = path.trim();
   if (!trimmed.startsWith('/')) return `/${trimmed}`;
-  return trimmed;
+  return trimmed.split(/[?#]/)[0] ?? trimmed;
 }
 
 function pickPublicPath(links: AdminRecommendationLink[]): string | null {
@@ -65,6 +72,53 @@ export function parsePoliticianIdFromPublicPath(path: string | null | undefined)
   const normalized = normalizePath(path);
   const m = normalized.match(/^\/dashboard\/politikere\/([^/?#]+)/);
   return m?.[1] ? decodeURIComponent(m[1]) : null;
+}
+
+function refIssueId(item: AdminRecommendationItem): string | null {
+  if (item.ref?.type === 'issue' && item.ref.id?.trim()) {
+    return item.ref.id.trim();
+  }
+  return null;
+}
+
+function refPoliticianId(item: AdminRecommendationItem): string | null {
+  if (item.ref?.type === 'politician' && item.ref.id?.trim()) {
+    return item.ref.id.trim();
+  }
+  return null;
+}
+
+function resolveIssueId(item: AdminRecommendationItem, publicPath: string | null): string | null {
+  const fromRef = refIssueId(item);
+  if (fromRef) return fromRef;
+  const fromPath = parseIssueIdFromPublicPath(publicPath);
+  if (fromPath) return fromPath;
+  for (const link of item.links) {
+    const id = parseIssueIdFromPublicPath(link.path);
+    if (id) return id;
+  }
+  return null;
+}
+
+function resolvePoliticianId(item: AdminRecommendationItem, publicPath: string | null): string | null {
+  const fromRef = refPoliticianId(item);
+  if (fromRef) return fromRef;
+  const fromPath = parsePoliticianIdFromPublicPath(publicPath);
+  if (fromPath) return fromPath;
+  for (const link of item.links) {
+    const id = parsePoliticianIdFromPublicPath(link.path);
+    if (id) return id;
+  }
+  return null;
+}
+
+function isAggregateIssueContext(item: AdminRecommendationItem, publicPath: string | null): boolean {
+  if (resolveIssueId(item, publicPath)) return false;
+  const paths = [
+    publicPath,
+    ...item.links.map((l) => normalizePath(l.path)),
+  ].filter((p): p is string => Boolean(p));
+  return paths.some((path) => AGGREGATE_ISSUE_PATHS.has(path));
 }
 
 function secondaryPublicAction(
@@ -121,40 +175,50 @@ function mapIssueActions(
   item: AdminRecommendationItem,
   publicPath: string | null,
 ): RecommendationMappedAction[] {
-  const issueId =
-    parseIssueIdFromPublicPath(publicPath) ??
-    item.links
-      .map((l) => parseIssueIdFromPublicPath(l.path))
-      .find((id): id is string => Boolean(id)) ??
-    null;
+  const issueId = resolveIssueId(item, publicPath);
 
-  const actions: RecommendationMappedAction[] = issueId
-    ? [
-        {
-          type: 'link',
-          label: 'Administrer sak',
-          href: routes.adminSakPoll(issueId),
-          variant: 'primary',
-        },
-      ]
-    : [
-        {
-          type: 'link',
-          label: 'Administrer saker',
-          href: routes.adminSak,
-          variant: 'primary',
-        },
-        {
-          type: 'link',
-          label: 'Opprett avstemning',
-          href: adminHubRoutes.innhold.sak,
-          variant: 'secondary',
-        },
-      ];
+  if (issueId) {
+    const actions: RecommendationMappedAction[] = [
+      {
+        type: 'link',
+        label: 'Administrer sak',
+        href: routes.adminSakPoll(issueId),
+        variant: 'primary',
+      },
+    ];
+    const profilePath =
+      publicPath && parseIssueIdFromPublicPath(publicPath) === issueId
+        ? publicPath
+        : routes.sak(issueId);
+    const secondary = secondaryPublicAction(profilePath, 'Åpne saken');
+    if (secondary) actions.push(secondary);
+    return dedupeActions(actions);
+  }
 
+  if (isAggregateIssueContext(item, publicPath)) {
+    const actions: RecommendationMappedAction[] = [
+      {
+        type: 'link',
+        label: 'Se terskelkandidater',
+        href: adminHubRoutes.innhold.terskelKandidater,
+        variant: 'primary',
+      },
+    ];
+    const secondary = secondaryPublicAction(publicPath, 'Åpne siden');
+    if (secondary) actions.push(secondary);
+    return dedupeActions(actions);
+  }
+
+  const actions: RecommendationMappedAction[] = [
+    {
+      type: 'link',
+      label: 'Administrer saker',
+      href: routes.adminSak,
+      variant: 'primary',
+    },
+  ];
   const secondary = secondaryPublicAction(publicPath, 'Åpne siden');
   if (secondary) actions.push(secondary);
-
   return dedupeActions(actions);
 }
 
@@ -162,19 +226,22 @@ function mapPoliticianActions(
   item: AdminRecommendationItem,
   publicPath: string | null,
 ): RecommendationMappedAction[] {
-  const actions: RecommendationMappedAction[] = [
-    {
-      type: 'link',
-      label: 'Sjekk i valgomat',
-      href: routes.adminValgomatPartistandpunkt,
-      variant: 'primary',
-    },
-  ];
+  const politicianId = resolvePoliticianId(item, publicPath);
+
+  if (politicianId) {
+    const profilePath = routes.politiker(politicianId);
+    return dedupeActions([
+      {
+        type: 'link',
+        label: 'Åpne profil',
+        href: profilePath,
+        variant: 'primary',
+      },
+    ]);
+  }
 
   const secondary = secondaryPublicAction(publicPath, 'Åpne siden');
-  if (secondary) actions.push(secondary);
-
-  return dedupeActions(actions);
+  return secondary ? [secondary] : [];
 }
 
 function mapTrendActions(
@@ -190,12 +257,6 @@ function mapTrendActions(
       label: 'Åpne debattutkast',
       href: routes.adminResearchDebateDrafts,
       variant: 'primary',
-    });
-    actions.push({
-      type: 'link',
-      label: 'Administrer meninger',
-      href: routes.adminResearchDebateDrafts,
-      variant: 'secondary',
     });
   } else if (path.includes('/blogg')) {
     actions.push({
@@ -248,15 +309,47 @@ function dedupeActions(actions: RecommendationMappedAction[]): RecommendationMap
   return out;
 }
 
-function looksLikeErrorRecommendation(item: AdminRecommendationItem): boolean {
+export function looksLikeErrorRecommendation(item: AdminRecommendationItem): boolean {
   const blob = `${item.title} ${item.reason}`.toLowerCase();
-  return (
-    blob.includes('feil') ||
-    blob.includes('4xx') ||
-    blob.includes('5xx') ||
-    blob.includes('http-feil') ||
-    blob.includes('traefik')
-  );
+  if (/\b[45]\d{2}\b/.test(blob) || blob.includes('4xx') || blob.includes('5xx')) return true;
+  if (blob.includes('http-feil') || blob.includes('statuskode')) return true;
+  if (/\b(krasj|crash|unntak|exception)\b/.test(blob)) return true;
+  if (/\b404-feil\b/.test(blob) || /\bmange\s+404\b/.test(blob)) return true;
+  if (
+    blob.includes('traefik') &&
+    (blob.includes('404') || blob.includes('4xx') || blob.includes('5xx') || blob.includes('feilrate'))
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function capRecommendationActions(
+  actions: RecommendationMappedAction[],
+  max = 2,
+): RecommendationMappedAction[] {
+  if (actions.length <= max) return actions;
+  const primary = actions.filter((a) => a.variant === 'primary');
+  const secondary = actions.filter((a) => a.variant === 'secondary');
+  const out: RecommendationMappedAction[] = [];
+  for (const action of [...primary, ...secondary]) {
+    if (out.length >= max) break;
+    const key =
+      action.type === 'stat_tab'
+        ? `tab:${action.tab}`
+        : `link:${action.href}:${action.label}`;
+    if (out.some((existing) => {
+      const existingKey =
+        existing.type === 'stat_tab'
+          ? `tab:${existing.tab}`
+          : `link:${existing.href}:${existing.label}`;
+      return existingKey === key;
+    })) {
+      continue;
+    }
+    out.push(action);
+  }
+  return out;
 }
 
 /**
@@ -268,24 +361,31 @@ export function mapRecommendationActions(
 ): RecommendationMappedAction[] {
   const publicPath = context.secondaryPublicPath ?? pickPublicPath(item.links);
 
+  let actions: RecommendationMappedAction[];
   if (looksLikeErrorRecommendation(item)) {
-    return mapErrorLikeActions(publicPath);
-  }
-
-  switch (item.kind) {
-    case 'blog_topic':
-      return mapBlogTopicActions(item, publicPath);
-    case 'issue':
-      return mapIssueActions(item, publicPath);
-    case 'politician':
-      return mapPoliticianActions(item, publicPath);
-    case 'trend':
-      return mapTrendActions(item, publicPath);
-    default: {
-      const _exhaustive: never = item.kind;
-      return _exhaustive;
+    actions = mapErrorLikeActions(publicPath);
+  } else {
+    switch (item.kind) {
+      case 'blog_topic':
+        actions = mapBlogTopicActions(item, publicPath);
+        break;
+      case 'issue':
+        actions = mapIssueActions(item, publicPath);
+        break;
+      case 'politician':
+        actions = mapPoliticianActions(item, publicPath);
+        break;
+      case 'trend':
+        actions = mapTrendActions(item, publicPath);
+        break;
+      default: {
+        const _exhaustive: never = item.kind;
+        actions = _exhaustive;
+      }
     }
   }
+
+  return capRecommendationActions(actions);
 }
 
 /** Fallback when recommendation has no kind-specific mapping or empty item. */
@@ -303,5 +403,5 @@ export function mapRecommendationActionsFallback(
   ];
   const secondary = secondaryPublicAction(publicPath, 'Åpne siden');
   if (secondary) actions.push(secondary);
-  return actions;
+  return capRecommendationActions(actions);
 }

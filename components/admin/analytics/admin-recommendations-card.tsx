@@ -135,9 +135,7 @@ export function AdminRecommendationsCard({ state, onStatTabRequest }: AdminRecom
           Lages automatisk hver morgen basert på besøkstallene.
         </p>
         {snapshot && generatedLabel ? (
-          <p className="text-xs text-muted-foreground">
-            Generert {generatedLabel} (Europe/Oslo) · modell: {snapshot.model}
-          </p>
+          <p className="text-xs text-muted-foreground">Generert {generatedLabel} (Europe/Oslo)</p>
         ) : null}
       </div>
 
@@ -175,9 +173,9 @@ export function AdminRecommendationsCard({ state, onStatTabRequest }: AdminRecom
                         </p>
                       ) : null}
                       {actions.length > 0 ? (
-                        <ul className="mt-3 flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
+                        <ul className="mt-3 flex min-w-0 flex-wrap gap-2">
                           {actions.map((action) => (
-                            <li key={`${itemKey}-${action.type}-${action.label}`} className="min-w-0 sm:max-w-full">
+                            <li key={`${itemKey}-${action.type}-${action.label}`} className="min-w-0 max-w-full">
                               <RecommendationActionControl
                                 action={action}
                                 onStatTabRequest={onStatTabRequest}
