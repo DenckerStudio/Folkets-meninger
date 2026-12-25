@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {
   formatRecommendationMetricsLine,
+  formatSignedPercent,
   groupRecommendationsByKind,
+  parseAdminRecommendationsRpcPayload,
 } from '@/lib/admin/analytics/recommendations.shared';
 import type { AdminRecommendationItem } from '@/lib/admin/analytics/recommendations.types';
 
@@ -13,6 +15,7 @@ const sampleItems: AdminRecommendationItem[] = [
     priority: 2,
     metrics: null,
     links: [],
+    ref: null,
   },
   {
     kind: 'blog_topic',
@@ -21,6 +24,7 @@ const sampleItems: AdminRecommendationItem[] = [
     priority: 1,
     metrics: null,
     links: [],
+    ref: null,
   },
   {
     kind: 'issue',
@@ -29,6 +33,7 @@ const sampleItems: AdminRecommendationItem[] = [
     priority: 1,
     metrics: null,
     links: [],
+    ref: null,
   },
   {
     kind: 'trend',
@@ -37,8 +42,34 @@ const sampleItems: AdminRecommendationItem[] = [
     priority: 3,
     metrics: null,
     links: [],
+    ref: null,
   },
 ];
+
+const parsed = parseAdminRecommendationsRpcPayload({
+  id: 'id-1',
+  run_date: '2026-12-14',
+  generated_at: '2026-12-14T06:00:00+01:00',
+  stored_at: '2026-12-14T05:05:00.000Z',
+  period_days: 7,
+  model: 'gemma4:12b-it-qat',
+  items: [
+    {
+      kind: 'issue',
+      title: 'En sak',
+      reason: 'Grunn',
+      priority: 1,
+      ref: { type: 'issue', id: '200365' },
+      links: [{ label: 'Sak', path: '/dashboard/utforsk' }],
+    },
+  ],
+});
+assert.ok(parsed);
+assert.equal(parsed?.items[0]?.ref?.type, 'issue');
+assert.equal(parsed?.items[0]?.ref?.id, '200365');
+
+assert.equal(formatSignedPercent(139.6), '(+140 %)');
+assert.equal(formatSignedPercent(12.4), '(+12 %)');
 
 const grouped = groupRecommendationsByKind(sampleItems);
 assert.equal(grouped.length, 3);

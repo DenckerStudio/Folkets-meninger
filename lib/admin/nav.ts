@@ -286,6 +286,27 @@ export function isAdminPath(pathname: string): boolean {
   return pathname === routes.admin || pathname.startsWith(`${routes.admin}/`);
 }
 
+/** Tittel i topplinjen ut fra aktiv admin-rute (lengste treff). */
+export function resolveAdminHeaderTitle(pathname: string): string {
+  const path = pathname.replace(/\/$/, '') || '/';
+  let best: { href: string; title: string } | null = null;
+
+  for (const section of adminHubSections) {
+    for (const item of section.items) {
+      if (!item.href || item.status !== 'active') continue;
+      const href = item.href.replace(/\/$/, '');
+      if (path !== href && !path.startsWith(`${href}/`)) continue;
+      if (!best || href.length > best.href.length) {
+        best = { href, title: item.title };
+      }
+    }
+  }
+
+  if (best) return best.title;
+  if (path.startsWith(routes.admin)) return 'Oversikt';
+  return 'Admin-hub';
+}
+
 export function adminNavIsActive(pathname: string, href: string): boolean {
   if (href === routes.admin) {
     return pathname === routes.admin;

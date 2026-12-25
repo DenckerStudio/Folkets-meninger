@@ -138,6 +138,23 @@ export const mockAdminRecommendations = {
         links: [{ label: 'Saken', path: '/saker/103102' }],
       },
       {
+        kind: 'issue' as const,
+        title: 'Sakssider samlet',
+        reason: 'Mer trafikk til saksoversikten uten enkeltstående topp-sak.',
+        priority: 1 as const,
+        metrics: null,
+        links: [{ label: 'Utforsk', path: '/dashboard/utforsk' }],
+      },
+      {
+        kind: 'politician' as const,
+        title: 'Kari Hansen',
+        reason: 'Profilen får flere besøk fra søk.',
+        priority: 2 as const,
+        metrics: null,
+        links: [{ label: 'Profil', path: '/dashboard/politikere/TEST-POL' }],
+        ref: { type: 'politician' as const, id: 'TEST-POL' },
+      },
+      {
         kind: 'trend' as const,
         title: 'Bolig og utleie',
         reason: 'Økende interesse på tvers av stier med «bolig» i URL.',

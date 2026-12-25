@@ -212,7 +212,14 @@ function OversiktPanel({
       ) : null}
 
       <div className="grid min-w-0 gap-6 lg:grid-cols-12 lg:items-start">
-        <div className="min-w-0 space-y-6 lg:col-span-8">
+        <aside className="order-1 min-w-0 lg:order-2 lg:col-span-4">
+          <AdminRecommendationsCard
+            state={recommendationsState}
+            onStatTabRequest={onRecommendationStatTab}
+          />
+        </aside>
+
+        <div className="order-2 min-w-0 space-y-6 lg:order-1 lg:col-span-8">
           {umamiData ? (
             <UmamiKeyMetrics
               data={umamiData}
@@ -271,13 +278,6 @@ function OversiktPanel({
             )
           ) : null}
         </div>
-
-        <aside className="min-w-0 lg:col-span-4">
-          <AdminRecommendationsCard
-            state={recommendationsState}
-            onStatTabRequest={onRecommendationStatTab}
-          />
-        </aside>
       </div>
     </div>
   );

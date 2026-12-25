@@ -4,6 +4,7 @@ import {
   type AdminRecommendationKind,
   type AdminRecommendationLink,
   type AdminRecommendationMetrics,
+  type AdminRecommendationRef,
   type AdminRecommendationsSnapshot,
 } from '@/lib/admin/analytics/recommendations.types';
 
@@ -54,6 +55,31 @@ function mapLink(raw: unknown): AdminRecommendationLink | null {
   return { label, path };
 }
 
+const ADMIN_RECOMMENDATION_REF_TYPES = ['issue', 'politician', 'blog_post'] as const;
+
+function mapRef(raw: unknown): AdminRecommendationRef | null {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const row = raw as Record<string, unknown>;
+  const typeRaw = row.type;
+  const type =
+    typeRaw === null
+      ? null
+      : typeof typeRaw === 'string' &&
+          (ADMIN_RECOMMENDATION_REF_TYPES as readonly string[]).includes(typeRaw.trim())
+        ? (typeRaw.trim() as AdminRecommendationRef['type'])
+        : null;
+  const idRaw = row.id;
+  const id =
+    idRaw === null || idRaw === undefined
+      ? null
+      : typeof idRaw === 'string'
+        ? idRaw.trim() || null
+        : null;
+  if (type === null && id === null) return null;
+  return { type, id };
+}
+
 function mapItem(raw: unknown): AdminRecommendationItem | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const row = raw as Record<string, unknown>;
@@ -81,6 +107,7 @@ function mapItem(raw: unknown): AdminRecommendationItem | null {
     priority,
     metrics: mapMetrics(row.metrics),
     links,
+    ref: mapRef(row.ref),
   };
 }
 
@@ -144,7 +171,8 @@ export function groupRecommendationsByKind(
   })).filter((group) => group.items.length > 0);
 }
 
-function formatSignedPercent(value: number): string {
+/** Avrundet heltall for visning i anbefalingskort (matcher stats-linje). */
+export function formatSignedPercent(value: number): string {
   const rounded = Math.round(value);
   const formatted = Math.abs(rounded).toLocaleString('nb-NO');
   if (rounded > 0) return `(+${formatted} %)`;
