@@ -4,7 +4,7 @@ import { adminHubRoutes, godkjenningHref } from '@/lib/admin/hub-routes';
 import { routes } from '@/lib/routes';
 
 assert.equal(resolveAdminHeaderTitle(routes.admin), 'Oversikt');
-assert.equal(resolveAdminHeaderTitle(godkjenningHref()), 'Til godkjenning');
+assert.equal(resolveAdminHeaderTitle(godkjenningHref()), 'Utkastkø');
 assert.equal(
   resolveAdminHeaderTitle(adminHubRoutes.innhold.terskelKandidater),
   'Terskelkandidater',

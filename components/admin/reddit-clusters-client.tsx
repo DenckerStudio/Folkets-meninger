@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ExternalLink, Layers, Radar } from 'lucide-react';
-import { AdminBackLink } from '@/components/admin/admin-shell';
+import { AdminBackLink } from '@/components/admin/admin-back-link';
 import { RedditLearningStatsPanel } from '@/components/admin/reddit-learning-stats-panel';
 import { ResearchViewTabs } from '@/components/admin/research-view-tabs';
 import { EmptyState } from '@/components/dashboard/empty-state';

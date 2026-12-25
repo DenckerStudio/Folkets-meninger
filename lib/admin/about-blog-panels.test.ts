@@ -49,7 +49,8 @@ const adminPanels = readFileSync(
   'utf8',
 );
 assert.match(adminPanels, /AboutBlogSuggestionsPanel/);
-assert.match(adminPanels, /AboutBlogPendingPanel/);
+assert.doesNotMatch(adminPanels, /AboutBlogPendingPanel/);
+assert.match(adminPanels, /godkjenningHref\('om-folkets-meninger'\)/);
 assert.doesNotMatch(adminPanels, /about-blog-draft-panel/);
 
 const pendingPanel = readFileSync(

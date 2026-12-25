@@ -48,6 +48,8 @@ export type GodkjenningInboxType =
   | 'systemutkast'
   | 'blogginnlegg'
   | 'om-folkets-meninger'
+  | 'debattutkast'
+  | 'avstemningsutkast'
   | 'sammendrag'
   | 'sak-utkast'
   | 'oversettelser'
@@ -57,6 +59,8 @@ export const GODKJENNING_TYPE_LABELS: Record<Exclude<GodkjenningInboxType, 'alle
   systemutkast: 'Systemutkast',
   blogginnlegg: 'Blogginnlegg',
   'om-folkets-meninger': 'Om Folkets Meninger',
+  debattutkast: 'Debattutkast',
+  avstemningsutkast: 'Avstemningsutkast',
   sammendrag: 'Sammendrag',
   'sak-utkast': 'Sak-utkast',
   oversettelser: 'Oversettelser',
@@ -68,6 +72,8 @@ export function parseGodkjenningType(value: string | null | undefined): Godkjenn
     case 'systemutkast':
     case 'blogginnlegg':
     case 'om-folkets-meninger':
+    case 'debattutkast':
+    case 'avstemningsutkast':
     case 'sammendrag':
     case 'sak-utkast':
     case 'oversettelser':
@@ -166,6 +172,12 @@ export const ADMIN_LEGACY_PATH_REDIRECTS: readonly AdminLegacyRedirect[] = [
   {
     sourcePath: '/dashboard/admin/forslag',
     destinationPath: adminHubRoutes.data.appensFremtid,
+  },
+  {
+    sourcePath: '/dashboard/admin/innhold/redaksjonspult',
+    destinationPath: adminHubRoutes.godkjenning,
+    preserveQuery: true,
+    remapSearch: () => godkjenningHref('alle'),
   },
   {
     sourcePath: '/dashboard/admin/oppgaver',

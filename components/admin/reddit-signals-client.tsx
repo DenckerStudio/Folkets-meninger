@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { PublicSiteLink } from '@/components/admin/public-site-link';
 import { useRouter } from 'next/navigation';
 import { ExternalLink, Loader2, Radar } from 'lucide-react';
-import { AdminBackLink } from '@/components/admin/admin-shell';
+import { AdminBackLink } from '@/components/admin/admin-back-link';
 import { RedditSignalSparkline } from '@/components/admin/reddit-signal-sparkline';
 import {
   RedditSpikeActiveRowMark,
