@@ -12,6 +12,7 @@ import {
   resolvePoliticianTrafficLabelMode,
 } from '@/lib/blog/about-suggestions-traffic.shared';
 import { createAboutSuggestion } from '@/lib/blog/about-suggestions';
+import { sanitizeAboutSuggestionKey } from '@/lib/blog/about-suggestion-key-sanitize';
 
 const AI_TIMEOUT_MS = 12_000;
 
@@ -59,8 +60,11 @@ ${context}`;
     const parsed = JSON.parse(raw) as { suggestions?: AiSuggestionPayload[] };
     if (!Array.isArray(parsed.suggestions)) return null;
     const items: AboutSuggestion[] = [];
-    for (const row of parsed.suggestions.slice(0, 3)) {
-      const key = typeof row.key === 'string' && row.key.startsWith('trafikk:') ? row.key : '';
+    for (const [index, row] of parsed.suggestions.slice(0, 3).entries()) {
+      const rawKey = typeof row.key === 'string' ? row.key : '';
+      const key = rawKey.trim()
+        ? sanitizeAboutSuggestionKey(rawKey, { fallbackIndex: index })
+        : '';
       const title = typeof row.title === 'string' ? row.title.trim() : '';
       const angle = typeof row.angle === 'string' ? row.angle.trim() : '';
       const reason = typeof row.reason === 'string' ? row.reason.trim() : '';
