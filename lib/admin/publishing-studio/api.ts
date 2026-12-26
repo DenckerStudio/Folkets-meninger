@@ -13,7 +13,7 @@ import {
 } from '@/lib/admin/publishing-studio/channels';
 import { createPostizDraftFromStudio } from '@/lib/admin/publishing-studio/postiz-client';
 import { defaultNextOsloMorningUtc } from '@/lib/format/oslo-datetime';
-import { verifySomeMotorAgentAuth } from '@/lib/admin/publishing-studio/motor-auth';
+import { authorizeSomeMotorGenerateRequest } from '@/lib/admin/publishing-studio/motor-auth';
 import { runSomeMotorGeneration } from '@/lib/admin/publishing-studio/some-motor/run';
 import {
   createNewsletterDraftForAdmin,
@@ -258,11 +258,24 @@ export async function handleSomeDraftPostizPlanPost(
     return { status: 400, body: { error: 'Ukjent SoMe-kanal.' } };
   }
 
+  let linkUrlForPostiz = draft.linkUrl?.trim() || null;
+  if (linkUrlForPostiz) {
+    const { createShlinkShortUrlSequential } = await import(
+      '@/lib/admin/publishing-studio/some-motor/short-link'
+    );
+    const short = await createShlinkShortUrlSequential(linkUrlForPostiz, {
+      tags: ['some', 'postiz'],
+    });
+    if (short.ok) {
+      linkUrlForPostiz = short.shortUrl.shortUrl;
+    }
+  }
+
   const postiz = await createPostizDraftFromStudio({
     channel: draft.channel,
     content: composeSomePostText({
       body: draft.bodyText,
-      linkUrl: draft.linkUrl,
+      linkUrl: linkUrlForPostiz,
       hashtags: draft.hashtags,
     }),
     publishAtUtc: publishAt,
@@ -272,16 +285,21 @@ export async function handleSomeDraftPostizPlanPost(
     return { status: postiz.status, body: { error: postiz.error } };
   }
 
+  const linkPatch =
+    linkUrlForPostiz && linkUrlForPostiz !== draft.linkUrl ? { link_url: linkUrlForPostiz } : {};
+
   const patch =
     mode === 'schedule'
       ? {
           scheduled_at: publishAt,
           workflow_status: 'scheduled' as const,
           postiz_draft_ref: postiz.postId,
+          ...linkPatch,
         }
       : {
           workflow_status: 'draft' as const,
           postiz_draft_ref: postiz.postId,
+          ...linkPatch,
         };
 
   const { draft: updated, tableMissing: patchMissing } = await deps.updateSome(
@@ -425,31 +443,25 @@ export async function handleNewsletterDraftPatch(
   return { status: 200, body: { draft } };
 }
 
+export type SomeMotorGenerateApiDeps = PublishingStudioApiDeps & {
+  runSomeMotor?: typeof runSomeMotorGeneration;
+};
+
 export async function handleSomeMotorGeneratePost(
   request: Request,
-  deps: PublishingStudioApiDeps = publishingStudioApiDeps,
+  deps: SomeMotorGenerateApiDeps = publishingStudioApiDeps,
 ): Promise<{ status: number; body: JsonBody }> {
-  const agentAuth = verifySomeMotorAgentAuth(request);
-  let actorUserId: string | null = null;
-
-  if (agentAuth.ok) {
-    actorUserId = null;
-  } else {
-    const auth = await deps.requireAdmin();
-    if (!auth.ok) {
-      return {
-        status: agentAuth.status === 503 ? agentAuth.status : auth.status,
-        body: { error: auth.error },
-      };
-    }
-    actorUserId = auth.userId;
+  const authorized = await authorizeSomeMotorGenerateRequest(request, () => deps.requireAdmin());
+  if (!authorized.ok) {
+    return { status: authorized.status, body: { error: authorized.error } };
   }
+  const actorUserId = authorized.actorUserId;
 
   if (!deps.serviceRoleConfigured()) {
     return storageUnavailable();
   }
 
-  const result = await runSomeMotorGeneration(new Date(), actorUserId);
+  const result = await (deps.runSomeMotor ?? runSomeMotorGeneration)(new Date(), actorUserId);
   return {
     status: 200,
     body: {

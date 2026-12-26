@@ -9,7 +9,6 @@ import {
 } from '@/lib/admin/publishing-studio/some-motor/config';
 import { runSomeMotorEditorialGuard } from '@/lib/admin/publishing-studio/some-motor/editorial-guard';
 import { evaluateSomeMotorIssueFreshness } from '@/lib/admin/publishing-studio/some-motor/freshness';
-import { createShlinkShortUrlSequential } from '@/lib/admin/publishing-studio/some-motor/short-link';
 import type { SomeMotorRunResult, SomeMotorSkipEntry } from '@/lib/admin/publishing-studio/some-motor/types';
 import {
   createAutoSomeDraftIfAbsent,
@@ -64,27 +63,35 @@ export async function runSomeMotorGeneration(
         continue;
       }
 
-      let linkUrl = candidate.canonicalUrl;
-      const short = await createShlinkShortUrlSequential(linkUrl, {
-        tags: ['some', candidate.autoSourceKind],
-      });
-      if (short.ok) {
-        linkUrl = short.shortUrl.shortUrl;
+      const linkUrl = candidate.canonicalUrl;
+
+      async function composeAndGuard(skipLlm: boolean) {
+        const composed = await composeSomeMotorPost({
+          channel,
+          linkUrl,
+          deterministicTemplate: candidate.suggestedBody,
+          llmFactsBlock: candidate.sourceCorpus,
+          skipLlm,
+        });
+        const length = someLengthStatus(channel, composed.composedPreview);
+        const guard = runSomeMotorEditorialGuard({
+          postText: composed.composedPreview,
+          sourceCorpus: candidate.sourceCorpus,
+        });
+        return { composed, length, guard };
       }
 
-      const composed = await composeSomeMotorPost({
-        channel,
-        linkUrl,
-        deterministicTemplate: candidate.suggestedBody,
-        llmFactsBlock: candidate.sourceCorpus,
-      });
+      let { composed, length, guard } = await composeAndGuard(false);
+
+      if (!guard.ok && composed.copySource === 'ai') {
+        ({ composed, length, guard } = await composeAndGuard(true));
+      }
 
       if (!composed.bodyText.trim()) {
         skipped.push({ fingerprint, reason: 'empty_copy', detail: 'Tom tekst etter generering.' });
         continue;
       }
 
-      const length = someLengthStatus(channel, composed.composedPreview);
       if (length.status === 'over') {
         skipped.push({
           fingerprint,
@@ -94,12 +101,6 @@ export async function runSomeMotorGeneration(
         continue;
       }
 
-      const guard = runSomeMotorEditorialGuard({
-        postText: composed.composedPreview,
-        sourceCorpus: candidate.sourceCorpus,
-        personNames: [],
-        exactDates: [],
-      });
       if (!guard.ok) {
         skipped.push({
           fingerprint,

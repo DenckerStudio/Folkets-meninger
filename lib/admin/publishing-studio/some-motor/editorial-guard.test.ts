@@ -17,6 +17,24 @@ const badDate = runSomeMotorEditorialGuard({
 });
 assert.equal(badDate.ok, false);
 
+const ghostName = runSomeMotorEditorialGuard({
+  postText: 'Kari Nordmann sa ja til forslaget.',
+  sourceCorpus: corpus,
+});
+assert.equal(ghostName.ok, false);
+
+const ghostNumber = runSomeMotorEditorialGuard({
+  postText: 'Saken har 88 888 sidevisninger.',
+  sourceCorpus: 'Sak 12345\n2026-12-20\n45 %',
+});
+assert.equal(ghostNumber.ok, false);
+
+const relativeNow = runSomeMotorEditorialGuard({
+  postText: 'Mange leser om saken i dag.',
+  sourceCorpus: 'label\n2026-12-01–2026-12-08',
+});
+assert.equal(relativeNow.ok, false);
+
 const reddit = runSomeMotorEditorialGuard({
   postText: 'Se reddit-tråden',
   sourceCorpus: corpus,

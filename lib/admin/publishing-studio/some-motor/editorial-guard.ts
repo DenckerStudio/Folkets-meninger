@@ -1,4 +1,9 @@
 import { containsRelativeTimeWords, isExactIsoDate } from '@/lib/admin/ord-vs-handling/text-guard';
+import {
+  extractNumericTokensFromPostText,
+  extractPersonNamesFromPostText,
+  numericTokenSupportedByCorpus,
+} from '@/lib/admin/publishing-studio/some-motor/fact-check-extract';
 
 const ISO_DATE_IN_TEXT =
   /\b(19|20)\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\b/g;
@@ -41,7 +46,13 @@ export function runSomeMotorEditorialGuard(input: {
     }
   }
 
-  for (const name of input.personNames ?? []) {
+  const personNames = [
+    ...new Set([
+      ...(input.personNames ?? []),
+      ...extractPersonNamesFromPostText(text),
+    ]),
+  ];
+  for (const name of personNames) {
     const trimmed = name.trim();
     if (trimmed.length < 3) continue;
     if (!normalizeForContains(corpus, trimmed) && normalizeForContains(text, trimmed)) {
@@ -64,10 +75,9 @@ export function runSomeMotorEditorialGuard(input: {
     }
   }
 
-  const percentMatches = text.match(/\b\d{1,3}\s*%/g) ?? [];
-  for (const pct of percentMatches) {
-    if (!corpus.includes(pct.replace(/\s+/g, '')) && !corpus.includes(pct)) {
-      reasons.push(`Tallet ${pct} finnes ikke i kildeteksten.`);
+  for (const token of extractNumericTokensFromPostText(text)) {
+    if (!numericTokenSupportedByCorpus(token, corpus)) {
+      reasons.push(`Tallet ${token} finnes ikke i kildeteksten.`);
     }
   }
 

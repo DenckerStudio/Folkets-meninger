@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { isFmAdminMiddlewarePublicPath } from '@/lib/admin/middleware-public-paths';
 import { routes } from '@/lib/routes';
 import {
   isMiddlewareUserAdmin,
@@ -7,12 +8,11 @@ import {
 } from '@/lib/supabase-middleware';
 
 function isPublicPath(pathname: string): boolean {
-  if (pathname === '/api/health') return true;
+  if (isFmAdminMiddlewarePublicPath(pathname)) return true;
   if (pathname === '/ingen-tilgang') return true;
   if (pathname === routes.login || pathname.startsWith(`${routes.login}/`)) return true;
   if (pathname.startsWith('/auth/')) return true;
   if (pathname.startsWith('/api/auth/')) return true;
-  if (pathname === '/api/admin/ord-vs-handling/ingest') return true;
   return false;
 }
 

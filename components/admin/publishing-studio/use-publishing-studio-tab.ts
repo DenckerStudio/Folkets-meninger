@@ -31,7 +31,7 @@ export function usePublishingStudioTab(initialTab: PublishingStudioTab): [
       const href = publiseringsstudioHref(next);
       const parsed = new URL(href, 'http://placeholder.local');
       const qs = parsed.search;
-      router.replace(qs ? `${pathname}${parsed.search}` : pathname, { scroll: false });
+      router.push(qs ? `${pathname}${parsed.search}` : pathname, { scroll: false });
     },
     [pathname, router],
   );

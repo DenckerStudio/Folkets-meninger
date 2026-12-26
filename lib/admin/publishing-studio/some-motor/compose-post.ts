@@ -36,12 +36,13 @@ export async function composeSomeMotorPost(args: {
   linkUrl: string | null;
   deterministicTemplate: string;
   llmFactsBlock: string;
+  skipLlm?: boolean;
 }): Promise<ComposeSomeMotorPostResult> {
   const hashtags = normalizeHashtags(['FolketsMeninger']);
   let body = deterministicBody(args.deterministicTemplate);
   let copySource: 'deterministic' | 'ai' = 'deterministic';
 
-  if (isAnswerLlmConfigured()) {
+  if (!args.skipLlm && isAnswerLlmConfigured()) {
     const prompt = [
       'Skriv ett kort sosiale-medier-innlegg på bokmål for Folkets Meninger.',
       `Maks ${SOME_CHANNEL_CHAR_LIMITS[args.channel]} tegn inkludert lenke og emneknagg (ikke skriv lenken selv).`,

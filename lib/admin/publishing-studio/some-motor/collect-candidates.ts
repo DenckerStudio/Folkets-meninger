@@ -1,11 +1,5 @@
 import 'server-only';
 
-import { fallbackInsightLabel } from '@/lib/admin/editorial-insight/resolve-page-title-fallback';
-
-function issueIdFromSakPath(path: string): string | null {
-  const match = /\/(?:sak|saker)\/([^/]+)/i.exec(path);
-  return match?.[1]?.trim() ?? null;
-}
 import {
   fetchRybbitTopPages,
   readRybbitAdminClientConfigFromEnv,
@@ -17,11 +11,17 @@ import {
   ordVsHandlingVotePositionLabel,
 } from '@/lib/admin/ord-vs-handling/vote-verification';
 import type { SomeMotorFreshnessConfig } from '@/lib/admin/publishing-studio/some-motor/config';
+import { buildSomeMotorSearchCandidates } from '@/lib/admin/publishing-studio/some-motor/search-candidates';
 import type { SomeMotorCandidate } from '@/lib/admin/publishing-studio/some-motor/types';
 import { listPublishedBlogPosts } from '@/lib/blog/service';
 import { PUBLIC_APP_URL, routes } from '@/lib/routes';
-import { listTopSearchQueriesSince } from '@/lib/search/search-query-log.server';
 import { getServiceSupabase } from '@/lib/supabase';
+import { fallbackInsightLabel } from '@/lib/admin/editorial-insight/resolve-page-title-fallback';
+
+function issueIdFromSakPath(path: string): string | null {
+  const match = /\/(?:sak|saker)\/([^/]+)/i.exec(path);
+  return match?.[1]?.trim() ?? null;
+}
 
 function isoDaysAgo(now: Date, days: number): string {
   const d = new Date(now);
@@ -38,6 +38,8 @@ export async function collectSomeMotorCandidates(
   const debattenCutoff = isoDaysAgo(now, config.debattenLookbackDays);
   const searchSince = new Date(now);
   searchSince.setDate(searchSince.getDate() - 7);
+  const trafficPeriodEnd = now.toISOString().slice(0, 10);
+  const trafficPeriodStart = isoDaysAgo(now, 7);
 
   try {
     const posts = await listPublishedBlogPosts(30);
@@ -76,7 +78,7 @@ export async function collectSomeMotorCandidates(
       if (!issueId) continue;
       const label = fallbackInsightLabel(row.path) ?? `Sak ${issueId}`;
       const url = `${PUBLIC_APP_URL}${routes.sak(issueId)}`;
-      const corpus = `${label}\n${row.path}\n${row.pageviews} sidevisninger siste 7 d`;
+      const corpus = `${label}\n${row.path}\n${row.pageviews} sidevisninger ${trafficPeriodStart}–${trafficPeriodEnd}`;
       out.push({
         fingerprint: `traffic:${issueId}`,
         autoSourceKind: 'traffic',
@@ -85,12 +87,12 @@ export async function collectSomeMotorCandidates(
         relatedTitle: label,
         canonicalUrl: url,
         sourceCorpus: corpus,
-        suggestedBody: `Mange leser om ${label} nå (${row.pageviews.toLocaleString('nb-NO')} visninger på en uke). Hva mener du?`,
+        suggestedBody: `Mange leser om ${label} (${row.pageviews.toLocaleString('nb-NO')} sidevisninger ${trafficPeriodStart}–${trafficPeriodEnd}). Hva mener du?`,
         factReceipt: {
           sources: [{ label: 'Rybbit trafikk', url }],
           verifiedNumbers: [
             {
-              label: 'Sidevisninger (7 d)',
+              label: `Sidevisninger (${trafficPeriodStart}–${trafficPeriodEnd})`,
               value: String(row.pageviews),
               source: row.path,
             },
@@ -101,30 +103,11 @@ export async function collectSomeMotorCandidates(
     }
   }
 
-  const topSearches = await listTopSearchQueriesSince(searchSince.toISOString(), 8).catch(() => []);
-  for (const row of topSearches.slice(0, 3)) {
-    const query = row.query.trim();
-    if (!query || query.length < 3) continue;
-    const searchUrl = `${PUBLIC_APP_URL}${routes.tverrsok}?q=${encodeURIComponent(query)}`;
-    const corpus = `Søk: ${query}\nAntall: ${row.count}`;
-    out.push({
-      fingerprint: `search:${query.toLowerCase()}`,
-      autoSourceKind: 'search',
-      relatedKind: 'search',
-      relatedId: query,
-      relatedTitle: query,
-      canonicalUrl: searchUrl,
-      sourceCorpus: corpus,
-      suggestedBody: `Flere søker etter «${query}» på Folkets Meninger — se hva som finnes.`,
-      factReceipt: {
-        sources: [{ label: 'Anonyme søk (search_query_logs)', url: searchUrl }],
-        verifiedNumbers: [
-          { label: 'Antall søk (7 d)', value: String(row.count), source: 'search_query_logs' },
-        ],
-      },
-      issueId: null,
-    });
-  }
+  const searchCandidates = await buildSomeMotorSearchCandidates(searchSince.toISOString(), {
+    start: trafficPeriodStart,
+    end: trafficPeriodEnd,
+  }).catch(() => []);
+  out.push(...searchCandidates);
 
   const { drafts: ordDrafts } = await listOrdVsHandlingDraftsForAdmin();
   for (const draft of ordDrafts) {

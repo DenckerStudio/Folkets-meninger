@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const migration = readFileSync(
-  join(repoRoot, 'supabase/migrations/20261226140000_publishing_some_auto.sql'),
+  join(repoRoot, 'supabase/migrations/20261226221000_publishing_some_auto.sql'),
   'utf8',
 );
 
