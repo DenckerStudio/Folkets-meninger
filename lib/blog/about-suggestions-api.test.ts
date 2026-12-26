@@ -88,7 +88,7 @@ function makeDeps(overrides: Partial<AboutSuggestionsApiDeps> = {}): {
       calls.statuses.push(args.status);
       return { ok: true };
     },
-    prepare: () => ({
+    prepare: async () => ({
       visible: [suggestion],
       plan: { insert: [suggestion], update: [], deleteKeys: [] },
     }),

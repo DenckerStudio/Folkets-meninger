@@ -1,13 +1,9 @@
 import {
   buildInternalAboutSuggestions,
-  planAboutSuggestionWrites,
-  visibleAboutSuggestions,
   withEvergreenFallback,
   type AboutChangelogSignal,
   type AboutRoadmapSignal,
   type AboutSuggestion,
-  type AboutSuggestionFeedback,
-  type AboutSuggestionWritePlan,
   type AboutWrittenPiece,
 } from '@/lib/blog/about-suggestions';
 import {
@@ -51,25 +47,4 @@ export function collectAboutSuggestionCandidates(
     ...buildWebAboutSuggestions(input.webHits, input.written),
   ]);
   return { live, proposed: withEvergreenFallback(live, input.written) };
-}
-
-export function prepareAboutSuggestionRefresh(args: {
-  input: AboutSuggestionCandidateInput;
-  existing: AboutSuggestionFeedback[];
-  now: Date;
-}): { visible: AboutSuggestion[]; plan: AboutSuggestionWritePlan } {
-  const { live, proposed } = collectAboutSuggestionCandidates(args.input);
-  return {
-    visible: visibleAboutSuggestions({
-      live,
-      written: args.input.written,
-      feedback: args.existing,
-      now: args.now,
-    }),
-    plan: planAboutSuggestionWrites({
-      existing: args.existing,
-      proposed,
-      now: args.now,
-    }),
-  };
 }

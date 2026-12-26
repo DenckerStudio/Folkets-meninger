@@ -26,6 +26,7 @@ import { PollMethodologyLink } from '@/components/trust/poll-methodology-link';
 import { cn } from '@/lib/utils';
 import { FORMBRICKS_ACTION_POLL_VOTED } from '@/lib/formbricks/actions';
 import { trackFormbricksAction } from '@/lib/formbricks/track-client';
+import { trackRybbitEvent } from '@/lib/analytics/rybbit-events';
 
 type PollBallotProps = {
   pollId: string;
@@ -87,6 +88,7 @@ export function PollBallot({
       if (data.totals) setTotals(data.totals);
       setUserVote(choice);
       trackFormbricksAction(FORMBRICKS_ACTION_POLL_VOTED);
+      trackRybbitEvent('poll_vote', { poll_id: pollId });
     } catch {
       setError('En feil oppstod');
     } finally {

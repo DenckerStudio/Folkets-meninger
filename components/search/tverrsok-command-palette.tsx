@@ -8,6 +8,8 @@ import { Dialog } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { routes } from '@/lib/routes';
+import { sanitizeSearchQueryForLog } from '@/lib/search/search-query-sanitize';
+import { trackRybbitEvent } from '@/lib/analytics/rybbit-events';
 import type { MeiliCrossSearchKind, TverrsokPublicHit } from '@/lib/meilisearch/types';
 
 const KIND_LABELS: Record<MeiliCrossSearchKind, string> = {
@@ -71,7 +73,15 @@ export function TverrsokCommandPalette({ open, onOpenChange }: TverrsokCommandPa
     try {
       const res = await fetch(`/api/dashboard/tverrsok?q=${encodeURIComponent(q)}`);
       const data = (await res.json()) as SearchResponse;
-      setHits(Array.isArray(data.hits) ? data.hits : []);
+      const nextHits = Array.isArray(data.hits) ? data.hits : [];
+      setHits(nextHits);
+      const sanitized = sanitizeSearchQueryForLog(q);
+      if (res.ok && sanitized.shouldLog) {
+        trackRybbitEvent('site_search', {
+          query: sanitized.query,
+          result_count: nextHits.length,
+        });
+      }
     } catch {
       setHits([]);
     } finally {

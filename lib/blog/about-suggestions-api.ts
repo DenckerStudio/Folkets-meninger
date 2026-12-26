@@ -1,5 +1,5 @@
 import { requireAdmin } from '@/lib/admin/gate';
-import { prepareAboutSuggestionRefresh } from '@/lib/blog/about-suggestions-assemble';
+import type { AboutSuggestionCandidateInput } from '@/lib/blog/about-suggestions-assemble';
 import {
   enrichAboutSuggestionFeedback,
   reconcileOrphanAboutSuggestions,
@@ -14,7 +14,12 @@ import {
   setAboutSuggestionStatus,
 } from '@/lib/blog/about-suggestions-store';
 import type { AboutSuggestionStored } from '@/lib/blog/about-suggestions-store';
-import { aboutSuggestionSourceLabel, type AboutSuggestion } from '@/lib/blog/about-suggestions';
+import {
+  aboutSuggestionSourceLabel,
+  type AboutSuggestion,
+  type AboutSuggestionFeedback,
+  type AboutSuggestionWritePlan,
+} from '@/lib/blog/about-suggestions';
 import { cmsBlogOpsLookup } from '@/lib/cms/blog-ops-client';
 import { getSearxngBaseUrl } from '@/lib/chat/searxng';
 
@@ -29,13 +34,26 @@ export type AboutSuggestionsApiResponse = {
   body: Record<string, unknown>;
 };
 
+export type PrepareAboutSuggestionRefresh = (args: {
+  input: AboutSuggestionCandidateInput;
+  existing: AboutSuggestionFeedback[];
+  now: Date;
+}) => Promise<{ visible: AboutSuggestion[]; plan: AboutSuggestionWritePlan }>;
+
+async function defaultPrepareAboutSuggestionRefresh(
+  args: Parameters<PrepareAboutSuggestionRefresh>[0],
+): ReturnType<PrepareAboutSuggestionRefresh> {
+  const { prepareAboutSuggestionRefresh } = await import('@/lib/blog/about-suggestions-assemble.server');
+  return prepareAboutSuggestionRefresh(args);
+}
+
 export type AboutSuggestionsApiDeps = {
   requireAdmin: typeof requireAdmin;
   listRows: typeof listAboutSuggestionRows;
   loadSources: typeof loadAboutSuggestionSources;
   applyPlan: typeof applyAboutSuggestionPlan;
   setStatus: typeof setAboutSuggestionStatus;
-  prepare: typeof prepareAboutSuggestionRefresh;
+  prepare: PrepareAboutSuggestionRefresh;
   lookupPost: typeof cmsBlogOpsLookup;
   reopenOrphan: typeof reopenAboutSuggestion;
   searxngConfigured: () => boolean;
@@ -48,7 +66,7 @@ export const aboutSuggestionsApiDeps: AboutSuggestionsApiDeps = {
   loadSources: loadAboutSuggestionSources,
   applyPlan: applyAboutSuggestionPlan,
   setStatus: setAboutSuggestionStatus,
-  prepare: prepareAboutSuggestionRefresh,
+  prepare: defaultPrepareAboutSuggestionRefresh,
   lookupPost: cmsBlogOpsLookup,
   reopenOrphan: reopenAboutSuggestion,
   searxngConfigured: () => getSearxngBaseUrl() !== null,
@@ -174,7 +192,7 @@ export async function handleAboutSuggestionsRefresh(
     rows: reconciled,
     lookupPost: deps.lookupPost,
   });
-  const prepared = deps.prepare({
+  const prepared = await deps.prepare({
     input: {
       written: sources.written,
       changelog: sources.changelog,

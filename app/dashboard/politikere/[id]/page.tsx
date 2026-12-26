@@ -12,6 +12,7 @@ import { PolitikerStemmerServerPanel } from '@/components/politikere/politiker-s
 import { PolitikerStemmerLoading } from '@/components/politikere/politiker-stemmer-loading';
 import { PolitikerPartyPromisesSection } from '@/components/party-promises/politiker-party-promises-section';
 import { loadPartyPromisesForPoliticianParty } from '@/lib/party-promises/public-read.server';
+import { RybbitPoliticianView } from '@/components/analytics/rybbit-view-events';
 
 export const revalidate = 1800;
 
@@ -109,6 +110,7 @@ export default async function PolitikerDetailPage({
 
   return (
     <Suspense fallback={<div className="mx-auto max-w-7xl py-12 text-center text-muted-foreground">Laster profil…</div>}>
+      <RybbitPoliticianView politicianId={String(rep.id)} />
       <PolitikerProfileShell
         rep={rep}
         profile={profile}

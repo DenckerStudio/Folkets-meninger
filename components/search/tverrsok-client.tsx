@@ -12,6 +12,8 @@ import {
 } from '@/lib/search/tverrsok-kind-filter';
 import { cn } from '@/lib/utils';
 import type { MeiliCrossSearchKind, TverrsokPublicHit } from '@/lib/meilisearch/types';
+import { sanitizeSearchQueryForLog } from '@/lib/search/search-query-sanitize';
+import { trackRybbitEvent } from '@/lib/analytics/rybbit-events';
 
 const KIND_LABELS: Record<MeiliCrossSearchKind, string> = {
   sak: 'Sak',
@@ -69,8 +71,16 @@ export function TverrsokClient() {
     try {
       const res = await fetch(`/api/dashboard/tverrsok?q=${encodeURIComponent(q)}`);
       const data = (await res.json()) as SearchResponse;
-      setHits(Array.isArray(data.hits) ? data.hits : []);
+      const nextHits = Array.isArray(data.hits) ? data.hits : [];
+      setHits(nextHits);
       setMode(data.mode ?? (res.ok ? 'meilisearch' : 'error'));
+      const sanitized = sanitizeSearchQueryForLog(q);
+      if (res.ok && sanitized.shouldLog) {
+        trackRybbitEvent('site_search', {
+          query: sanitized.query,
+          result_count: nextHits.length,
+        });
+      }
     } catch {
       setHits([]);
       setMode('error');

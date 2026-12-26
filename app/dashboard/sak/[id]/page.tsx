@@ -57,6 +57,7 @@ import StanceSection from './stance-section';
 import { SakRelatedSakerHoringer } from '@/components/sak/sak-related-saker-horinger';
 import { loadSakRelatedDiscovery } from '@/lib/sak/sak-related-discovery.server';
 import { ContentListenPlayer } from '@/components/audio/content-listen-player';
+import { RybbitSakView } from '@/components/analytics/rybbit-view-events';
 import { SaksbriefJumpNav } from '@/components/sak/saksbrief-jump-nav';
 import { SaksbriefMetaHeader } from '@/components/sak/saksbrief-meta-header';
 import { SaksbriefSaksgangStrip } from '@/components/sak/saksbrief-saksgang-strip';
@@ -289,6 +290,7 @@ export default async function SakPage({
 
   return (
     <GlossaryPublicScope>
+    <RybbitSakView sakId={sak.id} />
     <PartyInlineMarkProvider>
     <DashboardPage
       className={cn(

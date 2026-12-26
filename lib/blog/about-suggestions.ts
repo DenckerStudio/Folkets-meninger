@@ -9,6 +9,7 @@ import {
   OM_STEMME_PLUS_FEATURES,
   OM_WHY_POINTS,
 } from '@/lib/landing/om-content';
+import { normalizeAboutSuggestionKeyForDb } from '@/lib/blog/about-suggestion-key-sanitize';
 import { STEMME_PLUS_NON_INFLUENCE_NOTE } from '@/lib/stemme-plus/constants';
 
 export const ABOUT_SUGGESTION_SOURCES = [
@@ -17,6 +18,7 @@ export const ABOUT_SUGGESTION_SOURCES = [
   'veikart',
   'research',
   'nett',
+  'trafikk',
   'staende',
 ] as const;
 
@@ -111,6 +113,8 @@ export function aboutSuggestionSourceLabel(source: AboutSuggestionSource): strin
       return 'Research';
     case 'nett':
       return 'Nett';
+    case 'trafikk':
+      return 'Trafikk og data';
     case 'staende':
       return 'Stående forslag';
     default: {
@@ -283,14 +287,19 @@ export function createAboutSuggestion(seed: {
   written: AboutWrittenPiece[];
   provenance?: AboutSuggestionProvenance;
   evergreen?: boolean;
+  keyFallbackIndex?: number;
 }): AboutSuggestion | null {
   const title = clipSentence(seed.title, BLOG_TITLE_MAX);
   const angle = clipSentence(seed.angle, 600);
   const reason = clipSentence(seed.reason, 280);
   if (!writable(title, angle, reason)) return null;
   if (isAlreadyWritten(title, seed.written)) return null;
+  const key = normalizeAboutSuggestionKeyForDb(seed.key, {
+    source: seed.source,
+    fallbackIndex: seed.keyFallbackIndex,
+  });
   return {
-    key: seed.key,
+    key,
     title,
     angle,
     reason,
@@ -474,6 +483,8 @@ export function visibleAboutSuggestions(args: {
   written: AboutWrittenPiece[];
   feedback: AboutSuggestionFeedback[];
   now?: Date;
+  /** Når false: ikke fyll på med stående Om-forslag (brukes når live trafikk-/DB-signaler finnes). */
+  allowEvergreenFallback?: boolean;
 }): AboutSuggestion[] {
   const now = args.now ?? new Date();
   const blockedKeys = new Set(
@@ -489,7 +500,12 @@ export function visibleAboutSuggestions(args: {
       !blockedKeys.has(item.key) &&
       !isAlreadyWritten(item.title, blockedTitles),
   );
-  return withEvergreenFallback(keptLive, [...args.written, ...blockedTitles]).filter(
+  const mergedWritten = [...args.written, ...blockedTitles];
+  const withFallback =
+    args.allowEvergreenFallback === false
+      ? keptLive
+      : withEvergreenFallback(keptLive, mergedWritten);
+  return withFallback.filter(
     (item) => !blockedKeys.has(item.key) && !isAlreadyWritten(item.title, blockedTitles),
   );
 }

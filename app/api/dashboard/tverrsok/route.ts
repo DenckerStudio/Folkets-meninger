@@ -12,6 +12,11 @@ import {
   TVERRSOK_IP_WINDOW_MS,
 } from '@/lib/search/tverrsok-api';
 import { trustedClientIp } from '@/lib/trusted-client-ip';
+import {
+  pickSearchLogEntityHint,
+  sanitizeSearchQueryForLog,
+} from '@/lib/search/search-query-sanitize';
+import { insertSearchQueryLog } from '@/lib/search/search-query-log.server';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,6 +50,19 @@ export async function GET(request: Request) {
   if (!result.ok) {
     return NextResponse.json({ ok: false, mode: result.mode, error: result.error, hits: [] }, {
       status: 503,
+    });
+  }
+
+  const sanitized = sanitizeSearchQueryForLog(query);
+  if (sanitized.shouldLog && result.hits) {
+    const hint = pickSearchLogEntityHint(
+      result.hits.map((hit) => ({ kind: hit.kind, id: hit.id })),
+    );
+    void insertSearchQueryLog({
+      query: sanitized.query,
+      resultCount: result.hits.length,
+      matchedKind: hint.matchedKind,
+      matchedEntityHint: hint.matchedEntityHint,
     });
   }
 
