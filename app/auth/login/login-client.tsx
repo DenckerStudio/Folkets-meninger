@@ -22,6 +22,7 @@ import {
   normalizeEmailOtp,
 } from '@/lib/auth/email-otp';
 import { resolvePostAuthDestination } from '@/lib/auth/post-auth-destination';
+import { EmailOtpInput } from '@/components/auth/email-otp-input';
 
 type LoginMode = 'email-otp' | 'password';
 
@@ -32,6 +33,7 @@ export default function LoginClient() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
+  const [otpVerified, setOtpVerified] = useState(false);
   const [error, setError] = useState('');
   const [otpSentAt, setOtpSentAt] = useState<number | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
@@ -90,6 +92,7 @@ export default function LoginClient() {
 
       setOtpStep('code');
       setOtp('');
+      setOtpVerified(false);
       setOtpSentAt(Date.now());
     } catch {
       setError('Kunne ikke sende kode. Prøv igjen om litt.');
@@ -100,6 +103,9 @@ export default function LoginClient() {
 
   const handleVerifyEmailOtp = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) {
+      return;
+    }
     setError('');
     const token = normalizeEmailOtp(otp);
     if (!isCompleteEmailOtp(token)) {
@@ -120,6 +126,7 @@ export default function LoginClient() {
         return;
       }
       if (data.user) {
+        setOtpVerified(true);
         try {
           await fetch('/api/auth/welcome-email', { method: 'POST' });
         } catch {
@@ -349,19 +356,25 @@ export default function LoginClient() {
                       Vi sendte en kode til <span className="font-medium text-foreground">{email}</span>.
                     </p>
                     <div>
-                      <label htmlFor="email-otp" className="block text-sm font-medium text-foreground">
+                      <label id="email-otp-label" htmlFor="email-otp" className="block text-sm font-medium text-foreground">
                         6-sifret kode
                       </label>
-                      <input
-                        id="email-otp"
-                        inputMode="numeric"
-                        autoComplete="one-time-code"
-                        maxLength={6}
-                        value={otp}
-                        onChange={(e) => setOtp(normalizeEmailOtp(e.target.value))}
-                        className="mt-1 block w-full rounded-xl border border-border px-3 py-3 text-center text-lg tracking-[0.35em] shadow-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand/30"
-                        data-email-otp-input=""
-                      />
+                      <div className="mt-2">
+                        <EmailOtpInput
+                          id="email-otp"
+                          value={otp}
+                          onChange={(next) => {
+                            setOtp(next);
+                            if (error) {
+                              setError('');
+                            }
+                          }}
+                          disabled={isLoading}
+                          error={Boolean(error && !otpVerified)}
+                          success={otpVerified}
+                          autoFocus
+                        />
+                      </div>
                     </div>
                     <button
                       type="submit"
