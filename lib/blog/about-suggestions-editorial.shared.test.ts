@@ -4,6 +4,7 @@ import {
   buildEditorialContextDocument,
 } from '@/lib/blog/about-suggestions-editorial.shared';
 import type { AboutEditorialSignals } from '@/lib/blog/about-suggestions-editorial.types';
+import { ABOUT_SUGGESTION_KEY_RE } from '@/lib/blog/about-suggestion-key-sanitize';
 
 function mockSignals(overrides: Partial<AboutEditorialSignals> = {}): AboutEditorialSignals {
   const crossRef = {
@@ -72,5 +73,31 @@ assert.ok(
 assert.ok(
   suggestions.some((item) => item.title === 'Saken flest leser nå – og hva folk mener'),
 );
+
+const uppercasePoliticianSignals = mockSignals({
+  topPoliticians7: [{ id: 'JGS', path: '/dashboard/politikere/JGS', pageviews: 55 }],
+  politicianNames: new Map([['JGS', 'Testpolitiker']]),
+});
+
+const uppercaseSuggestions = buildDeterministicEditorialAboutSuggestions(
+  uppercasePoliticianSignals,
+  [],
+);
+const politicianSuggestion = uppercaseSuggestions.find((item) => item.key.includes('politikere'));
+assert.ok(politicianSuggestion, 'forventet politiker-forslag');
+assert.match(politicianSuggestion!.key, ABOUT_SUGGESTION_KEY_RE);
+assert.equal(politicianSuggestion!.key, 'trafikk:politikere:jgs');
+assert.doesNotMatch(politicianSuggestion!.key, /[A-Z]/);
+
+const uppercaseSakSignals = mockSignals({
+  topSaker7: [{ id: 'ES', path: '/dashboard/sak/ES', pageviews: 80 }],
+  sakTitles: new Map([['ES', 'Sak med stor id']]),
+  topPoliticians7: [],
+});
+
+const sakSuggestions = buildDeterministicEditorialAboutSuggestions(uppercaseSakSignals, []);
+const sakSuggestion = sakSuggestions.find((item) => item.key.startsWith('trafikk:sak:'));
+assert.ok(sakSuggestion);
+assert.equal(sakSuggestion!.key, 'trafikk:sak:es');
 
 console.log('lib/blog/about-suggestions-editorial.shared.test.ts ok');

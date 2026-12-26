@@ -16,27 +16,40 @@ function clipSuggestionKey(value: string): string {
   return collapseSeparators(value.slice(0, 160));
 }
 
-/**
- * Normaliserer AI-genererte forslagsnøkler til databasens CHECK-mønster.
- * Fallback `trafikk:ai-{index}` når resultatet fortsatt er ugyldig.
- */
-export function sanitizeAboutSuggestionKey(
-  raw: string,
-  options: { fallbackIndex?: number; requiredPrefix?: string } = {},
-): string {
-  const requiredPrefix = options.requiredPrefix ?? DEFAULT_EDITORIAL_PREFIX;
-  const fallbackIndex = options.fallbackIndex ?? 0;
-  const fallback = `trafikk:ai-${fallbackIndex}`;
-
+function normalizeKeyCharacters(raw: string): string {
   let key = raw.trim().toLocaleLowerCase('nb');
   key = key
     .replace(/æ/g, 'ae')
     .replace(/ø/g, 'o')
     .replace(/å/g, 'a');
   key = key.replace(/[^a-z0-9:_-]+/g, '-');
-  key = collapseSeparators(key);
+  return collapseSeparators(key);
+}
 
-  if (key && !key.startsWith(requiredPrefix)) {
+type SanitizeAboutSuggestionKeyOptions = {
+  fallbackIndex?: number;
+  fallbackKey?: string;
+  /** Når satt (default `trafikk:`): sørg for at nøkkelen starter med prefix. Tom streng = ingen prefix-tvang. */
+  requiredPrefix?: string;
+};
+
+/**
+ * Normaliserer forslagsnøkler til databasens CHECK-mønster.
+ */
+export function sanitizeAboutSuggestionKey(
+  raw: string,
+  options: SanitizeAboutSuggestionKeyOptions = {},
+): string {
+  const requiredPrefix =
+    options.requiredPrefix === undefined ? DEFAULT_EDITORIAL_PREFIX : options.requiredPrefix;
+  const fallbackIndex = options.fallbackIndex ?? 0;
+  const fallback =
+    options.fallbackKey ??
+    (requiredPrefix === '' ? `gen-${fallbackIndex}` : `trafikk:ai-${fallbackIndex}`);
+
+  let key = normalizeKeyCharacters(raw);
+
+  if (requiredPrefix && key && !key.startsWith(requiredPrefix)) {
     key = collapseSeparators(`${requiredPrefix}${key}`);
   }
 
@@ -46,9 +59,30 @@ export function sanitizeAboutSuggestionKey(
     return key;
   }
 
-  if (ABOUT_SUGGESTION_KEY_RE.test(fallback)) {
-    return fallback;
+  const fallbackNormalized = normalizeKeyCharacters(fallback);
+  if (fallbackNormalized.length >= 3 && ABOUT_SUGGESTION_KEY_RE.test(fallbackNormalized)) {
+    return fallbackNormalized;
   }
 
   return 'trafikk:ai-0';
+}
+
+/**
+ * Normaliserer alle Om-forslagsnøkler før lagring (trafikk, dekning, …).
+ */
+export function normalizeAboutSuggestionKeyForDb(
+  raw: string,
+  options: { source?: string; fallbackIndex?: number } = {},
+): string {
+  const source = options.source?.trim() ?? '';
+  const fallbackIndex = options.fallbackIndex ?? 0;
+  if (source === 'trafikk') {
+    return sanitizeAboutSuggestionKey(raw, { fallbackIndex });
+  }
+  const sourceSlug = source.replace(/[^a-z0-9]+/g, '') || 'suggestion';
+  return sanitizeAboutSuggestionKey(raw, {
+    requiredPrefix: '',
+    fallbackIndex,
+    fallbackKey: `${sourceSlug}:gen-${fallbackIndex}`,
+  });
 }

@@ -9,6 +9,7 @@ import {
   OM_STEMME_PLUS_FEATURES,
   OM_WHY_POINTS,
 } from '@/lib/landing/om-content';
+import { normalizeAboutSuggestionKeyForDb } from '@/lib/blog/about-suggestion-key-sanitize';
 import { STEMME_PLUS_NON_INFLUENCE_NOTE } from '@/lib/stemme-plus/constants';
 
 export const ABOUT_SUGGESTION_SOURCES = [
@@ -286,14 +287,19 @@ export function createAboutSuggestion(seed: {
   written: AboutWrittenPiece[];
   provenance?: AboutSuggestionProvenance;
   evergreen?: boolean;
+  keyFallbackIndex?: number;
 }): AboutSuggestion | null {
   const title = clipSentence(seed.title, BLOG_TITLE_MAX);
   const angle = clipSentence(seed.angle, 600);
   const reason = clipSentence(seed.reason, 280);
   if (!writable(title, angle, reason)) return null;
   if (isAlreadyWritten(title, seed.written)) return null;
+  const key = normalizeAboutSuggestionKeyForDb(seed.key, {
+    source: seed.source,
+    fallbackIndex: seed.keyFallbackIndex,
+  });
   return {
-    key: seed.key,
+    key,
     title,
     angle,
     reason,
