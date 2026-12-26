@@ -37,4 +37,17 @@ if (structured.kind === 'structured') {
 
 assert.deepEqual(extractUrlsFromPlainFactReceipt('Ingen lenke her'), []);
 
+const camelCase = parseEditorialFactReceipt(
+  JSON.stringify({
+    verifiedNumbers: [{ label: 'Sidevisninger', value: '1200' }],
+    verifiedDates: [{ label: 'Publisert', value: '2026-12-20' }],
+    sources: [{ label: 'Kilde', url: 'https://www.folkets-meninger.no/blogg/test' }],
+  }),
+);
+assert.equal(camelCase.kind, 'structured');
+if (camelCase.kind === 'structured') {
+  assert.equal(camelCase.verifiedNumbers[0]?.value, '1200');
+  assert.equal(camelCase.verifiedDates[0]?.value, '2026-12-20');
+}
+
 console.log('lib/admin/redaksjonspult/fact-receipt-display.test.ts ok');

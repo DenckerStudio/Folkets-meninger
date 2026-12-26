@@ -1,8 +1,10 @@
 import { containsRelativeTimeWords, isExactIsoDate } from '@/lib/admin/ord-vs-handling/text-guard';
 import {
+  extractKnownPoliticianSurnamesFromPostText,
   extractNumericTokensFromPostText,
   extractPersonNamesFromPostText,
   numericTokenSupportedByCorpus,
+  surnameSupportedByCorpus,
 } from '@/lib/admin/publishing-studio/some-motor/fact-check-extract';
 
 const ISO_DATE_IN_TEXT =
@@ -57,6 +59,12 @@ export function runSomeMotorEditorialGuard(input: {
     if (trimmed.length < 3) continue;
     if (!normalizeForContains(corpus, trimmed) && normalizeForContains(text, trimmed)) {
       reasons.push(`Personnavnet «${trimmed}» finnes ikke i kildeteksten.`);
+    }
+  }
+
+  for (const surname of extractKnownPoliticianSurnamesFromPostText(text)) {
+    if (!surnameSupportedByCorpus(surname, corpus)) {
+      reasons.push(`Politikernavnet «${surname}» finnes ikke i kildeteksten.`);
     }
   }
 

@@ -26,7 +26,7 @@ export type FreshnessDecision = {
 };
 
 export type FreshnessLogPayload = {
-  scope: 'poll_threshold' | 'wakeup_report';
+  scope: 'poll_threshold' | 'wakeup_report' | 'some_motor';
   kind: 'issue' | 'hearing' | 'topic';
   id: string;
   reason: FreshnessReasonCode;

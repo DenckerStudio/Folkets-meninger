@@ -1,89 +1,99 @@
 import 'server-only';
 
 import type { SomeMotorFreshnessConfig } from '@/lib/admin/publishing-studio/some-motor/config';
+import type { FreshnessConfig } from '@/lib/freshness/config';
+import { evaluateFreshness, freshnessAgeDaysForLog } from '@/lib/freshness/evaluate';
+import { loadFreshnessFactsForStortingetIssue } from '@/lib/freshness/load-facts';
+import { logFreshnessBlocked } from '@/lib/freshness/log';
 import { getServiceSupabase } from '@/lib/supabase';
-
-function daysBetween(from: Date, to: Date): number {
-  return (to.getTime() - from.getTime()) / (24 * 60 * 60 * 1000);
-}
-
-function parseIso(value: string | null | undefined): Date | null {
-  if (!value?.trim()) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
 
 export type FreshnessEvalResult =
   | { ok: true }
   | { ok: false; reason: string };
+
+function toFreshnessConfig(config: SomeMotorFreshnessConfig): Partial<FreshnessConfig> {
+  return {
+    staleDays: config.staleAfterDays,
+    recentDays: config.recentActivityDays,
+  };
+}
+
+async function passesResearchThresholdForIssue(
+  issueId: string,
+  minSeriousness: number,
+): Promise<boolean> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return false;
+
+  const service = getServiceSupabase();
+  const { data } = await service
+    .from('research_topics')
+    .select('seriousness_score, updated_at')
+    .eq('stortinget_issue_id', issueId)
+    .order('seriousness_score', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const score =
+    data && typeof data.seriousness_score === 'number' ? data.seriousness_score : 0;
+  return score >= minSeriousness;
+}
+
+function formatStaleReason(decision: ReturnType<typeof evaluateFreshness>): string {
+  switch (decision.reason) {
+    case 'stale_no_exception':
+      return 'Saken er for gammel uten nylig relatert aktivitet, forskningsterskel eller brukermeninger.';
+    case 'fresh':
+      return 'Saken anses fersk.';
+    case 'exception_new_related_item':
+      return 'Unntak: ny relatert sak, høring eller votering.';
+    case 'exception_research_threshold':
+      return 'Unntak: temaet krysser forskningsterskelen.';
+    case 'exception_recent_opinion':
+      return 'Unntak: nye brukermeninger.';
+    default: {
+      const _exhaustive: never = decision.reason;
+      return _exhaustive;
+    }
+  }
+}
 
 export async function evaluateSomeMotorIssueFreshness(args: {
   issueId: string;
   now: Date;
   config: SomeMotorFreshnessConfig;
 }): Promise<FreshnessEvalResult> {
-  const service = getServiceSupabase();
-  const { data, error } = await service
-    .from('stortinget_issues')
-    .select('id, last_synced_at')
-    .eq('id', args.issueId)
-    .maybeSingle();
-
-  if (error || !data) {
-    return { ok: true };
-  }
-
-  const lastSynced = parseIso(
-    typeof data.last_synced_at === 'string' ? data.last_synced_at : null,
+  const passesResearch = await passesResearchThresholdForIssue(
+    args.issueId,
+    args.config.researchSeriousnessMin,
   );
-  if (!lastSynced) {
+  const freshnessConfig = toFreshnessConfig(args.config);
+  const facts = await loadFreshnessFactsForStortingetIssue(args.issueId, {
+    passes_research_threshold: passesResearch,
+    config: freshnessConfig,
+    now: args.now,
+  });
+  const decision = evaluateFreshness(facts, args.now, freshnessConfig);
+
+  if (decision.allowed) {
     return { ok: true };
   }
 
-  const idleDays = daysBetween(lastSynced, args.now);
-  if (idleDays <= args.config.staleAfterDays) {
-    return { ok: true };
-  }
+  logFreshnessBlocked({
+    scope: 'some_motor',
+    kind: facts.kind,
+    id: facts.id,
+    reason: decision.reason,
+    exception: decision.exception,
+    last_activity_at: facts.last_activity_at,
+    related_new_item_at: facts.related_new_item_at ?? null,
+    latest_opinion_at: facts.latest_opinion_at ?? null,
+    passes_research_threshold: facts.passes_research_threshold,
+    age_days: freshnessAgeDaysForLog(facts, args.now),
+  });
 
-  const recentCutoff = new Date(args.now);
-  recentCutoff.setDate(recentCutoff.getDate() - args.config.recentActivityDays);
-
-  const poll = await service
-    .from('polls')
-    .select('id, updated_at')
-    .eq('stortinget_issue_id', args.issueId)
-    .order('updated_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  const pollUpdated = parseIso(
-    poll.data && typeof poll.data.updated_at === 'string' ? poll.data.updated_at : null,
-  );
-  if (pollUpdated && pollUpdated >= recentCutoff) {
-    return { ok: true };
-  }
-
-  const topic = await service
-    .from('research_topics')
-    .select('id, seriousness_score, updated_at')
-    .eq('stortinget_issue_id', args.issueId)
-    .order('seriousness_score', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  const topicUpdated = parseIso(
-    topic.data && typeof topic.data.updated_at === 'string' ? topic.data.updated_at : null,
-  );
-  const seriousness =
-    topic.data && typeof topic.data.seriousness_score === 'number'
-      ? topic.data.seriousness_score
-      : 0;
-  if (topicUpdated && topicUpdated >= recentCutoff && seriousness >= 55) {
-    return { ok: true };
-  }
-
+  const ageDays = freshnessAgeDaysForLog(facts, args.now);
   return {
     ok: false,
-    reason: `Sak ${args.issueId} uten aktivitet på ${Math.floor(idleDays)} dager (terskel ${args.config.staleAfterDays} d).`,
+    reason: `Sak ${args.issueId}: ${formatStaleReason(decision)} (siste aktivitet for ${ageDays} d siden, terskel ${args.config.staleAfterDays} d).`,
   };
 }

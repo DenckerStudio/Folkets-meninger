@@ -203,11 +203,17 @@ export function parseEditorialFactReceipt(
       : [];
 
     const verifiedNumbers = parseVerifiedRows(
-      inner.verified_numbers ?? inner.sjekkede_tall ?? inner.tall,
+      inner.verified_numbers ??
+        inner.verifiedNumbers ??
+        inner.sjekkede_tall ??
+        inner.tall,
       'Tall',
     );
     const verifiedDates = parseVerifiedRows(
-      inner.verified_dates ?? inner.sjekkede_datoer ?? inner.datoer,
+      inner.verified_dates ??
+        inner.verifiedDates ??
+        inner.sjekkede_datoer ??
+        inner.datoer,
       'Dato',
     );
 
