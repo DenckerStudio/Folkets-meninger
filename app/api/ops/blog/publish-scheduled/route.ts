@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { BLOG_DRAFT_EDIT_NOT_CONFIGURED_MESSAGE } from '@/lib/admin/blog-draft-edit-fields';
 import { cronAuthResponse } from '@/lib/cron-auth';
 import { publishScheduledBlogDrafts } from '@/lib/blog/publish-scheduled-drafts';
 import { verifyOpsSecret } from '@/lib/ops-auth';
@@ -32,7 +33,10 @@ export async function POST(request: Request) {
     return NextResponse.json(result);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Uventet feil';
-    if (message.includes('CMS er ikke konfigurert')) {
+    if (
+      message === BLOG_DRAFT_EDIT_NOT_CONFIGURED_MESSAGE ||
+      message.includes('CMS er ikke konfigurert')
+    ) {
       return NextResponse.json({ error: message }, { status: 503 });
     }
     console.error('[ops/blog/publish-scheduled]', error);

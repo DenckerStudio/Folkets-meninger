@@ -9,5 +9,6 @@ const routeSrc = readFileSync(
 
 assert.match(routeSrc, /publishScheduledBlogDrafts/);
 assert.match(routeSrc, /verifyOpsSecret/);
+assert.match(routeSrc, /BLOG_DRAFT_EDIT_NOT_CONFIGURED_MESSAGE/);
 
 console.log('app/api/ops/blog/publish-scheduled/route.test.ts: ok');
