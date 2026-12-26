@@ -2,7 +2,10 @@ import { z } from 'zod';
 import { PUBLISHING_SOME_CHANNELS, normalizeHashtags } from '@/lib/admin/publishing-studio/channels';
 import { PUBLISHING_WORKFLOW_STATUSES } from '@/lib/admin/publishing-studio/draft-state';
 
-const relatedKindSchema = z.enum(['blog', 'sak']).nullable().optional();
+const relatedKindSchema = z
+  .enum(['blog', 'sak', 'ord_vs_handling', 'debatten', 'search'])
+  .nullable()
+  .optional();
 
 const optionalHttpUrl = z.preprocess(
   (value) => {

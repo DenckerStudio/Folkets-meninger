@@ -52,7 +52,7 @@ export const adminHubSections: AdminHubNavSection[] = [
       {
         id: 'oversikt',
         title: 'Oversikt',
-        description: 'Driftsstatus, utkastkø og snarveier',
+        description: 'Utkastkø, statistikk og snarveier',
         href: adminHubRoutes.oversikt,
         icon: LayoutDashboard,
         status: 'active',

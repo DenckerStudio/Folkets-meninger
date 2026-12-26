@@ -5,7 +5,9 @@ import { BlogDraftReview } from '@/components/admin/blog-draft-review';
 import { AboutBlogAdminPanels } from '@/components/admin/about-blog-admin-panels';
 import { OrdVsHandlingClient } from '@/components/admin/ord-vs-handling/ord-vs-handling-client';
 import { WeeklyNewsletterBuilder } from '@/components/admin/publishing-studio/weekly-newsletter-builder';
-import { ExternalLink, Loader2, Plus } from 'lucide-react';
+import { ExternalLink, Loader2, Plus, Sparkles, XCircle } from 'lucide-react';
+import { RedaksjonspultFaktakvitteringPanel } from '@/components/admin/redaksjonspult-faktakvittering-panel';
+import { usePublishingStudioTab } from '@/components/admin/publishing-studio/use-publishing-studio-tab';
 import { PublishingIntegrationStatusBanner } from '@/components/admin/publishing-studio/integration-status-banner';
 import { NewsletterEmailPreview } from '@/components/admin/publishing-studio/newsletter-email-preview';
 import { SomeChannelPreviewCard } from '@/components/admin/publishing-studio/some-channel-preview';
@@ -42,6 +44,7 @@ import {
   osloLocalDateTimeToUtcDate,
   utcIsoToOsloLocalInput,
 } from '@/lib/format/oslo-datetime';
+import { parseEditorialFactReceipt } from '@/lib/admin/redaksjonspult/fact-receipt-display';
 import { cn } from '@/lib/utils';
 
 type Props = {
@@ -84,7 +87,7 @@ export function PublishingStudioClient({
   storageConfigured,
 }: Props) {
   const tablistId = useId();
-  const [tab, setTab] = useState<PublishingStudioTab>(initialTab);
+  const [tab, setTab] = usePublishingStudioTab(initialTab);
   const [someDrafts, setSomeDrafts] = useState(initialSomeDrafts);
   const [newsletterDrafts, setNewsletterDrafts] = useState(initialNewsletterDrafts);
   const [selectedSomeId, setSelectedSomeId] = useState<string | null>(
@@ -163,6 +166,73 @@ export function PublishingStudioClient({
   const lengthInfo = someLengthStatus(someForm.channel, composedSome);
   const linkCheck = checkSomeLinkUrl(someForm.linkUrl);
   const hashtagCheck = checkSomeHashtags(someForm.hashtagsText.split(/\s+/).filter(Boolean));
+
+  const selectedSomeFactReceipt = useMemo(() => {
+    const receipt = selectedSome?.internalFactReceipt;
+    if (!receipt || Object.keys(receipt).length === 0) {
+      return parseEditorialFactReceipt(null);
+    }
+    return parseEditorialFactReceipt(JSON.stringify(receipt));
+  }, [selectedSome]);
+
+  const runSomeMotor = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const res = await fetch('/api/admin/publishing-studio/some-motor/generate', {
+        method: 'POST',
+      });
+      const json = (await res.json()) as {
+        error?: string;
+        createdCount?: number;
+        skippedCount?: number;
+      };
+      if (!res.ok) {
+        setMessage(json.error ?? 'Kunne ikke kjøre SoMe-motoren.');
+        return;
+      }
+      const listRes = await fetch('/api/admin/publishing-studio/some-drafts', { cache: 'no-store' });
+      const listJson = (await listRes.json()) as { drafts?: SomeDraftRow[] };
+      if (listRes.ok && listJson.drafts) {
+        setSomeDrafts(listJson.drafts);
+        if (listJson.drafts[0]) {
+          setSelectedSomeId(listJson.drafts[0].id);
+          syncSomeForm(listJson.drafts[0]);
+        }
+      }
+      setMessage(
+        `SoMe-motor ferdig: ${json.createdCount ?? 0} nye utkast, ${json.skippedCount ?? 0} hoppet over (ingen auto-publisering).`,
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const rejectSomeDraft = async () => {
+    if (!selectedSome) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const res = await fetch(
+        `/api/admin/publishing-studio/some-drafts/${encodeURIComponent(selectedSome.id)}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ workflow_status: 'avvist' }),
+        },
+      );
+      const json = (await res.json()) as { draft?: SomeDraftRow; error?: string };
+      if (!res.ok) {
+        setMessage(json.error ?? 'Kunne ikke avvise utkastet.');
+        return;
+      }
+      setSomeDrafts((prev) => prev.filter((d) => d.id !== selectedSome.id));
+      setSelectedSomeId(null);
+      setMessage('Utkastet er avvist og skjules fra listen.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const newsletterChecklist = useMemo(
     () =>
@@ -433,6 +503,20 @@ export function PublishingStudioClient({
               <Plus className="size-4" aria-hidden />
               Nytt utkast
             </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              className="min-h-11 w-full justify-start gap-2"
+              disabled={busy || someTableMissing}
+              onClick={() => void runSomeMotor()}
+            >
+              <Sparkles className="size-4" aria-hidden />
+              Generer forslag (X + Bluesky)
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              Motoren lager kun lokale utkast. Postiz får innlegg først når du selv trykker «Send som
+              utkast til Postiz».
+            </p>
             <ul className="space-y-2">
               {someDrafts.map((draft) => (
                 <li key={draft.id}>
@@ -657,6 +741,23 @@ export function PublishingStudioClient({
                       Ingenting sendes til Postiz uten at du trykker en av Postiz-knappene over.
                       Standard er utkast — planlegging krever eget valg.
                     </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11 gap-2 text-destructive hover:text-destructive"
+                      disabled={busy || someTableMissing}
+                      onClick={() => void rejectSomeDraft()}
+                    >
+                      <XCircle className="size-4" aria-hidden />
+                      Avvis utkast
+                    </Button>
+                    <div className="border-t border-border pt-4">
+                      <h4 className="text-sm font-semibold text-foreground">Intern faktakvittering</h4>
+                      <RedaksjonspultFaktakvitteringPanel
+                        parsed={selectedSomeFactReceipt}
+                        className="mt-3"
+                      />
+                    </div>
                   </div>
                   <SomeChannelPreviewCard
                     channel={someForm.channel}

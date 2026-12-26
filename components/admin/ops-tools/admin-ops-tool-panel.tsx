@@ -48,8 +48,9 @@ export function AdminOpsToolPanel({ tool }: AdminOpsToolPanelProps) {
             {tool.label} ({tool.toolName})
           </h2>
           <p className="text-sm text-muted-foreground">{tool.description}</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Dersom innlogging i rammen blokkeres, bruk «Åpne i ny fane».
+          <p className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-foreground">
+            Dette verktøyet ligger bak Cloudflare Access. Innloggingssiden kan ikke vises i iframe —
+            logg inn via «Åpne i ny fane», og last deretter admin-siden på nytt for å oppdatere rammen.
           </p>
         </div>
         <a

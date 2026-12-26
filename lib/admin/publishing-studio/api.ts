@@ -13,6 +13,8 @@ import {
 } from '@/lib/admin/publishing-studio/channels';
 import { createPostizDraftFromStudio } from '@/lib/admin/publishing-studio/postiz-client';
 import { defaultNextOsloMorningUtc } from '@/lib/format/oslo-datetime';
+import { verifySomeMotorAgentAuth } from '@/lib/admin/publishing-studio/motor-auth';
+import { runSomeMotorGeneration } from '@/lib/admin/publishing-studio/some-motor/run';
 import {
   createNewsletterDraftForAdmin,
   createSomeDraftForAdmin,
@@ -421,4 +423,42 @@ export async function handleNewsletterDraftPatch(
     return { status: 404, body: { error: 'Nyhetsbrev-utkastet ble ikke funnet.' } };
   }
   return { status: 200, body: { draft } };
+}
+
+export async function handleSomeMotorGeneratePost(
+  request: Request,
+  deps: PublishingStudioApiDeps = publishingStudioApiDeps,
+): Promise<{ status: number; body: JsonBody }> {
+  const agentAuth = verifySomeMotorAgentAuth(request);
+  let actorUserId: string | null = null;
+
+  if (agentAuth.ok) {
+    actorUserId = null;
+  } else {
+    const auth = await deps.requireAdmin();
+    if (!auth.ok) {
+      return {
+        status: agentAuth.status === 503 ? agentAuth.status : auth.status,
+        body: { error: auth.error },
+      };
+    }
+    actorUserId = auth.userId;
+  }
+
+  if (!deps.serviceRoleConfigured()) {
+    return storageUnavailable();
+  }
+
+  const result = await runSomeMotorGeneration(new Date(), actorUserId);
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      createdCount: result.created.length,
+      skippedCount: result.skipped.length,
+      created: result.created,
+      skipped: result.skipped,
+      channels: result.channels,
+    },
+  };
 }

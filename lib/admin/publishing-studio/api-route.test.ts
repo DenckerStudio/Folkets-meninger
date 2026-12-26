@@ -24,5 +24,12 @@ const apiSrc = readFileSync(
 );
 assert.match(apiSrc, /requireAdmin/);
 assert.match(apiSrc, /Kunne ikke lagre/);
+assert.match(apiSrc, /handleSomeMotorGeneratePost/);
+
+const motorRoute = readFileSync(
+  join(process.cwd(), 'apps/admin/app/api/admin/publishing-studio/some-motor/generate/route.ts'),
+  'utf8',
+);
+assert.match(motorRoute, /x-cron-secret/);
 
 console.log('lib/admin/publishing-studio/api-route.test.ts: ok');

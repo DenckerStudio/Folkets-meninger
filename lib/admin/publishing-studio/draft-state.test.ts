@@ -16,5 +16,10 @@ assert.equal(
 
 assert.equal(workflowStatusBadge('draft').label, 'Utkast');
 assert.equal(workflowStatusBadge('scheduled').label, 'Planlagt utkast');
+assert.equal(workflowStatusBadge('avvist').label, 'Avvist');
+assert.equal(
+  resolveWorkflowStatus({ workflowStatus: 'avvist', scheduledAt: '2026-12-25T10:00:00.000Z' }),
+  'avvist',
+);
 
 console.log('lib/admin/publishing-studio/draft-state.test.ts: ok');

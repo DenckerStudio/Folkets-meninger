@@ -11,6 +11,7 @@ import { AdminOpsToolPanel } from '@/components/admin/ops-tools/admin-ops-tool-p
 import { AdminHindsightPanel } from '@/components/admin/ops-tools/admin-hindsight-panel';
 import { AdminShlinkPanel } from '@/components/admin/ops-tools/admin-shlink-panel';
 import { AdminBackLink } from '@/admin-components/admin-app-shell';
+import { AdminN8nDriftStrip } from '@/components/admin/system-health/admin-n8n-drift-strip';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { cn } from '@/lib/utils';
 
@@ -52,6 +53,7 @@ export default function AdminVerktoyClient({ tools, initialTabId }: AdminVerktoy
 
   return (
     <div className="min-w-0 max-w-full space-y-6 overflow-x-clip">
+      <AdminN8nDriftStrip />
       <div
         className="-mx-1 flex gap-1 overflow-x-auto rounded-xl bg-muted/50 p-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden"
         role="tablist"
