@@ -1,4 +1,8 @@
 import { validateAdminToolUrl } from '@/lib/admin/ops-tools/validate-admin-tool-url';
+import {
+  resolvePostizApiBase,
+  resolvePostizAuthHeader,
+} from '@/lib/admin/redaksjonell-kalender/channel-env';
 
 export type PublishingStudioCapabilities = {
   some: {
@@ -21,16 +25,13 @@ export function loadPublishingStudioCapabilities(): PublishingStudioCapabilities
   const postizAdminUrl = validateAdminToolUrl(env('POSTIZ_ADMIN_URL'));
   const listmonkAdminUrl = validateAdminToolUrl(env('LISTMONK_ADMIN_URL'));
 
-  const postizApiKey = env('POSTIZ_API_KEY');
-  const postizApiBase = validateAdminToolUrl(env('POSTIZ_API_URL')) ?? postizAdminUrl;
-
   const listmonkApiKey = env('LISTMONK_API_KEY');
   const listmonkApiBase = validateAdminToolUrl(env('LISTMONK_API_URL')) ?? listmonkAdminUrl;
 
   return {
     some: {
       postizAdminUrl,
-      postizSyncAvailable: Boolean(postizApiKey && postizApiBase),
+      postizSyncAvailable: Boolean(resolvePostizApiBase() && resolvePostizAuthHeader()),
       channels: ['x', 'bluesky', 'facebook', 'linkedin'],
     },
     newsletter: {

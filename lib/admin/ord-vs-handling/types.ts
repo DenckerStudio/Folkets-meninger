@@ -9,11 +9,19 @@ export const ORD_VS_HANDLING_SUBJECT_KINDS = [
 
 export type OrdVsHandlingSubjectKind = (typeof ORD_VS_HANDLING_SUBJECT_KINDS)[number];
 
-export const ORD_VS_HANDLING_VOTE_POSITIONS = [
+export const ORD_VS_HANDLING_VERIFIED_VOTE_POSITIONS = [
   'for',
   'mot',
   'blank',
   'ikke_tilstede',
+] as const;
+
+export type OrdVsHandlingVerifiedVotePosition =
+  (typeof ORD_VS_HANDLING_VERIFIED_VOTE_POSITIONS)[number];
+
+export const ORD_VS_HANDLING_VOTE_POSITIONS = [
+  ...ORD_VS_HANDLING_VERIFIED_VOTE_POSITIONS,
+  'ikke_verifisert',
 ] as const;
 
 export type OrdVsHandlingVotePosition = (typeof ORD_VS_HANDLING_VOTE_POSITIONS)[number];

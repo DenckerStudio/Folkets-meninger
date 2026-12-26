@@ -191,35 +191,48 @@ export function PublishingStudioClient({
     }
   };
 
-  const planSomeInPostiz = async () => {
+  const sendSomeDraftToPostiz = async (mode: 'draft' | 'schedule') => {
     if (!selectedSome) return;
     setBusy(true);
     setMessage(null);
     try {
-      const publishAtLocal = someForm.scheduledAtLocal.trim()
-        ? someForm.scheduledAtLocal
-        : utcIsoToOsloLocalInput(defaultNextOsloMorningUtc().toISOString());
-      const publishAt = osloLocalDateTimeToUtcDate(publishAtLocal);
-      if (!publishAt || publishAt.getTime() <= Date.now()) {
-        setMessage('Velg et planlagt tidspunkt i fremtiden (Europe/Oslo).');
-        return;
+      const body: { mode: 'draft' | 'schedule'; publish_at?: string } = { mode };
+      if (mode === 'schedule') {
+        const publishAtLocal = someForm.scheduledAtLocal.trim()
+          ? someForm.scheduledAtLocal
+          : utcIsoToOsloLocalInput(defaultNextOsloMorningUtc().toISOString());
+        const publishAt = osloLocalDateTimeToUtcDate(publishAtLocal);
+        if (!publishAt || publishAt.getTime() <= Date.now()) {
+          setMessage('Velg et planlagt tidspunkt i fremtiden (Europe/Oslo).');
+          return;
+        }
+        body.publish_at = publishAt.toISOString();
       }
+
       const res = await fetch(
         `/api/admin/publishing-studio/some-drafts/${encodeURIComponent(selectedSome.id)}/postiz`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ publish_at: publishAt.toISOString() }),
+          body: JSON.stringify(body),
         },
       );
       const json = (await res.json()) as { draft?: SomeDraftRow; error?: string; message?: string };
       if (!res.ok || !json.draft) {
-        setMessage(json.error ?? 'Kunne ikke planlegge utkast i Postiz.');
+        setMessage(
+          json.error ??
+            (mode === 'draft'
+              ? 'Kunne ikke sende utkast til Postiz.'
+              : 'Kunne ikke planlegge utkast i Postiz.'),
+        );
         return;
       }
       setSomeDrafts((prev) => prev.map((d) => (d.id === json.draft!.id ? json.draft! : d)));
       syncSomeForm(json.draft);
-      setMessage(json.message ?? 'Planlagt i Postiz.');
+      setMessage(
+        json.message ??
+          (mode === 'draft' ? 'Utkast sendt til Postiz.' : 'Planlagt i Postiz.'),
+      );
     } finally {
       setBusy(false);
     }
@@ -572,19 +585,29 @@ export function PublishingStudioClient({
                         Lagre utkast
                       </Button>
                       {capabilities.some.postizSyncAvailable ? (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          className="min-h-11"
-                          disabled={busy || someTableMissing}
-                          onClick={() => void planSomeInPostiz()}
-                        >
-                          Planlegg utkast i Postiz
-                        </Button>
+                        <>
+                          <Button
+                            type="button"
+                            className="min-h-11"
+                            disabled={busy || someTableMissing}
+                            onClick={() => void sendSomeDraftToPostiz('draft')}
+                          >
+                            Send som utkast til Postiz
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            className="min-h-11"
+                            disabled={busy || someTableMissing}
+                            onClick={() => void sendSomeDraftToPostiz('schedule')}
+                          >
+                            Planlegg i Postiz (08:00 neste dag)
+                          </Button>
+                        </>
                       ) : (
                         <p className="text-xs text-destructive">
-                          Postiz-synk mangler — sett POSTIZ_API_URL, POSTIZ_API_KEY og
-                          POSTIZ_INTEGRATION_ID_* i miljøet.
+                          Postiz-synk mangler — sett POSTIZ_API_URL eller POSTIZ_ADMIN_URL,
+                          POSTIZ_API_KEY og POSTIZ_INTEGRATION_ID_* i miljøet.
                         </p>
                       )}
                       {capabilities.some.postizAdminUrl ? (
@@ -600,7 +623,8 @@ export function PublishingStudioClient({
                       ) : null}
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      Ingenting sendes til Postiz uten at du trykker «Planlegg utkast i Postiz».
+                      Ingenting sendes til Postiz uten at du trykker en av Postiz-knappene over.
+                      Standard er utkast — planlegging krever eget valg.
                     </p>
                   </div>
                   <SomeChannelPreviewCard

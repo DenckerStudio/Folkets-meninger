@@ -1,5 +1,6 @@
 import type { OrdVsHandlingFormPayload, OrdVsHandlingValidationResult } from '@/lib/admin/ord-vs-handling/types';
 import { validateOrdVsHandlingForm } from '@/lib/admin/ord-vs-handling/validation';
+import { isOrdVsHandlingVoteVerified } from '@/lib/admin/ord-vs-handling/vote-verification';
 
 export type OrdVsHandlingApprovalReadiness = {
   canApprove: boolean;
@@ -33,6 +34,10 @@ export function assessOrdVsHandlingApprovalReadiness(
 
   if (!form.statement.primarySourceUrl?.trim() || !form.stortingetVote.primarySourceUrl?.trim()) {
     blockers.push('Primærkilder for uttalelse og votering må være utfylt.');
+  }
+
+  if (!isOrdVsHandlingVoteVerified(form.stortingetVote.position)) {
+    blockers.push('Mangler verifisert votering — bekreft stemmegivning før godkjenning til CMS.');
   }
 
   const uniqueBlockers = [...new Set(blockers)];

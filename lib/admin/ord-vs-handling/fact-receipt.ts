@@ -39,6 +39,7 @@ const VOTE_LABELS: Record<OrdVsHandlingFormPayload['stortingetVote']['position']
   mot: 'Mot',
   blank: 'Blank',
   ikke_tilstede: 'Ikke til stede',
+  ikke_verifisert: 'Ikke verifisert',
 };
 
 export function buildOrdVsHandlingFactReceipt(
