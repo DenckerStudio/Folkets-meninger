@@ -18,8 +18,8 @@ assert.equal(draftBody.type, 'draft');
 assert.equal(draftBody.date, publishAt);
 const draftPosts = draftBody.posts as Array<Record<string, unknown>>;
 assert.equal(draftPosts.length, 1);
-assert.deepEqual((draftPosts[0].integration as { id: string }).id, integrationX);
-assert.equal((draftPosts[0].settings as { __type: string }).__type, 'x');
+assert.equal((draftPosts[0].integration as { id: string }).id, integrationX);
+assert.deepStrictEqual(draftPosts[0].settings, { __type: 'x' });
 
 const scheduleBody = buildPostizCreatePostRequestBody({
   channel: 'bluesky',
@@ -30,6 +30,9 @@ const scheduleBody = buildPostizCreatePostRequestBody({
 });
 
 assert.equal(scheduleBody.type, 'schedule');
-assert.equal((scheduleBody.posts as Array<Record<string, unknown>>)[0].settings, { __type: 'bluesky' });
+assert.deepStrictEqual(
+  (scheduleBody.posts as Array<Record<string, unknown>>)[0].settings,
+  { __type: 'bluesky' },
+);
 
 console.log('lib/admin/publishing-studio/postiz-client.test.ts ok');
