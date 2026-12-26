@@ -2,15 +2,14 @@ import { NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import {
+  absolutePublicRedirectUrl,
   buildAuthCallbackFailureRedirect,
-  buildAuthCallbackSuccessRedirect,
   buildCompleteProfileRedirect,
-  buildOnboardingRedirect,
   resolveAuthCallbackNext,
 } from '@/lib/auth/oauth-callback-redirect';
 import { ensurePublicUser } from '@/lib/ensure-public-user';
 import { userHasPublicIdentityInDb } from '@/lib/identity/require-public-identity';
-import { shouldStartSignupOnboarding } from '@/lib/onboarding';
+import { resolvePostAuthDestination } from '@/lib/auth/post-auth-destination';
 import { routes } from '@/lib/routes';
 import { getPublicSupabaseAnonKey } from '@/lib/supabase-public-env';
 
@@ -60,10 +59,8 @@ export async function GET(request: Request) {
           return NextResponse.redirect(buildCompleteProfileRedirect(next));
         }
       }
-      if (user && shouldStartSignupOnboarding(user)) {
-        return NextResponse.redirect(buildOnboardingRedirect(next));
-      }
-      return NextResponse.redirect(buildAuthCallbackSuccessRedirect(next));
+      const destination = user ? resolvePostAuthDestination(user, next) : next;
+      return NextResponse.redirect(absolutePublicRedirectUrl(destination));
     }
   }
 

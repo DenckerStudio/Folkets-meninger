@@ -192,6 +192,7 @@ async function main() {
       'Kort ingress med æøå for typografi.',
       'grunnlovsforslag-uavhengig-påtale',
       'Politikk',
+      '2026-01-15T08:00:00.000Z',
     ),
   );
 

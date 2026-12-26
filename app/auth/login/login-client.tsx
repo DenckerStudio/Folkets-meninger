@@ -5,53 +5,169 @@ import {
   CapWidgetField,
   type CapWidgetFieldHandle,
 } from '@/components/cap/cap-widget-field';
-import { ShieldCheck, ArrowRight, Phone } from 'lucide-react';
+import { ShieldCheck, ArrowRight } from 'lucide-react';
 import FadeIn from '@/components/fade-in';
 import { useRouter, useSearchParams } from 'next/navigation';
+import type { User } from '@supabase/supabase-js';
 import { getBrowserSupabase } from '@/lib/supabase';
-import { onboardingPathWithNext, shouldStartSignupOnboarding } from '@/lib/onboarding';
 import { labelForLoginNext } from '@/lib/login-next-label';
 import { toRelativeNext } from '@/lib/safe-redirect';
 import { routes } from '@/lib/routes';
 import Link from 'next/link';
+import { isGoogleOAuthEnabled } from '@/lib/auth/google-oauth-enabled';
+import {
+  isCompleteEmailOtp,
+  isValidEmailForOtp,
+  mapEmailOtpError,
+  normalizeEmailOtp,
+} from '@/lib/auth/email-otp';
+import { resolvePostAuthDestination } from '@/lib/auth/post-auth-destination';
+
+type LoginMode = 'email-otp' | 'password';
 
 export default function LoginClient() {
+  const [mode, setMode] = useState<LoginMode>('email-otp');
+  const [otpStep, setOtpStep] = useState<'email' | 'code'>('email');
   const [isLoading, setIsLoading] = useState(false);
-  const [isRegister, setIsRegister] = useState(false);
-  const [showPhoneVerify, setShowPhoneVerify] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
   const [error, setError] = useState('');
+  const [otpSentAt, setOtpSentAt] = useState<number | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const capRef = useRef<CapWidgetFieldHandle>(null);
 
-  const emailLooksValid = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
   const router = useRouter();
   const searchParams = useSearchParams();
   const rawNextParam = searchParams.get('next');
   const nextPath = toRelativeNext(rawNextParam);
   const hasExplicitNext = Boolean(rawNextParam?.trim());
   const supabase = getBrowserSupabase();
+  const googleEnabled = isGoogleOAuthEnabled();
 
-  const handleEmailAuth = async (e: React.FormEvent) => {
+  const finishAuth = (user: User) => {
+    router.push(resolvePostAuthDestination(user, nextPath));
+    router.refresh();
+  };
+
+  const handleSendEmailOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    if (!ageConfirmed) {
+      setError('Du må bekrefte at du er 16 år eller eldre for å fortsette.');
+      return;
+    }
+    if (!isValidEmailForOtp(email)) {
+      setFieldErrors({ email: 'Skriv inn en gyldig e-postadresse.' });
+      return;
+    }
+    setFieldErrors({});
+
+    setIsLoading(true);
+    try {
+      const capToken = await capRef.current?.solveForToken();
+      if (!capToken) {
+        setError('Bekreft at du er et menneske før vi sender koden.');
+        setIsLoading(false);
+        return;
+      }
+
+      const { error: otpError } = await supabase.auth.signInWithOtp({
+        email: email.trim(),
+        options: {
+          shouldCreateUser: true,
+          data: { age_confirmed_16: true },
+          captchaToken: capToken,
+        },
+      });
+
+      if (otpError) {
+        setError(mapEmailOtpError(otpError.message));
+        setIsLoading(false);
+        return;
+      }
+
+      setOtpStep('code');
+      setOtp('');
+      setOtpSentAt(Date.now());
+    } catch {
+      setError('Kunne ikke sende kode. Prøv igjen om litt.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleVerifyEmailOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    const token = normalizeEmailOtp(otp);
+    if (!isCompleteEmailOtp(token)) {
+      setError('Skriv inn den 6-sifrede koden fra e-posten.');
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const { data, error: verifyError } = await supabase.auth.verifyOtp({
+        email: email.trim(),
+        token,
+        type: 'email',
+      });
+      if (verifyError) {
+        setError(mapEmailOtpError(verifyError.message));
+        setIsLoading(false);
+        return;
+      }
+      if (data.user) {
+        try {
+          await fetch('/api/auth/welcome-email', { method: 'POST' });
+        } catch {
+          // optional
+        }
+        finishAuth(data.user);
+      }
+    } catch {
+      setError('Kunne ikke bekrefte koden.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (otpSentAt && Date.now() - otpSentAt < 30_000) {
+      setError('Vent litt før du ber om en ny kode.');
+      return;
+    }
+    setError('');
+    setIsLoading(true);
+    try {
+      const { error: otpError } = await supabase.auth.signInWithOtp({
+        email: email.trim(),
+        options: { shouldCreateUser: true },
+      });
+      if (otpError) {
+        setError(mapEmailOtpError(otpError.message));
+      } else {
+        setOtpSentAt(Date.now());
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handlePasswordLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     setError('');
     const nextFieldErrors: { email?: string; password?: string } = {};
     if (!email.trim()) {
       nextFieldErrors.email = 'Skriv inn e-postadressen din.';
-    } else if (!emailLooksValid(email)) {
+    } else if (!isValidEmailForOtp(email)) {
       nextFieldErrors.email = 'E-postadressen ser ikke gyldig ut.';
     }
     if (!password) {
       nextFieldErrors.password = 'Skriv inn passordet.';
-    } else if (isRegister && password.length < 8) {
-      nextFieldErrors.password = 'Passordet må være minst 8 tegn.';
     }
     if (Object.keys(nextFieldErrors).length > 0) {
       setFieldErrors(nextFieldErrors);
@@ -61,70 +177,17 @@ export default function LoginClient() {
     setFieldErrors({});
 
     try {
-      if (isRegister) {
-        if (!ageConfirmed) {
-          setError('Du må bekrefte at du er 16 år eller eldre for å registrere deg.');
-          setIsLoading(false);
-          return;
-        }
-        const trimmedFirst = firstName.trim();
-        const trimmedLast = lastName.trim();
-        if (trimmedFirst.length < 2 || trimmedLast.length < 2) {
-          setError('Fornavn og etternavn må være minst 2 tegn.');
-          setIsLoading(false);
-          return;
-        }
-        const capToken = await capRef.current?.solveForToken();
-        if (!capToken) {
-          setError('Bekreft at du er et menneske før du registrerer deg.');
-          setIsLoading(false);
-          return;
-        }
-
-        const registerRes = await fetch('/api/auth/register', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            email,
-            password,
-            firstName: trimmedFirst,
-            lastName: trimmedLast,
-            capToken,
-          }),
-        });
-        const registerData = (await registerRes.json().catch(() => ({}))) as { error?: string };
-        if (!registerRes.ok) {
-          setError(registerData.error || 'Kunne ikke opprette kontoen. Prøv igjen.');
-          setIsLoading(false);
-          return;
-        }
-
-        const { error: signInAfterRegisterError } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
-        if (signInAfterRegisterError) {
-          setError(signInAfterRegisterError.message);
-          setIsLoading(false);
-          return;
-        }
-        setShowPhoneVerify(true);
-      } else {
-        const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
-        if (signInError) {
-          setError(signInError.message);
-          setIsLoading(false);
-          return;
-        }
-        if (shouldStartSignupOnboarding(signInData.user)) {
-          router.push(onboardingPathWithNext(nextPath));
-        } else {
-          router.push(nextPath);
-        }
-        router.refresh();
+      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      if (signInError) {
+        setError(signInError.message);
+        setIsLoading(false);
+        return;
+      }
+      if (signInData.user) {
+        finishAuth(signInData.user);
       }
     } catch {
       setError('En uventet feil oppstod.');
@@ -133,146 +196,24 @@ export default function LoginClient() {
     }
   };
 
-  const handleSocialLogin = async (provider: 'google' | 'github') => {
-    if (isRegister && !ageConfirmed) {
-      setError('Du må bekrefte at du er 16 år eller eldre for å registrere deg.');
+  const handleSocialLogin = async () => {
+    if (!ageConfirmed) {
+      setError('Du må bekrefte at du er 16 år eller eldre for å fortsette.');
       return;
     }
     setIsLoading(true);
     setError('');
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider,
+    const { error: oauthError } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
       options: {
         redirectTo: `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(nextPath)}`,
       },
     });
-    if (error) {
-      setError(error.message);
+    if (oauthError) {
+      setError(oauthError.message);
       setIsLoading(false);
     }
   };
-
-  const handleSendOtp = async () => {
-    if (!phone) return;
-    setIsLoading(true);
-    setError('');
-    const { error } = await supabase.auth.signInWithOtp({ phone });
-    if (error) {
-      setError('Kunne ikke sende SMS. Sjekk nummeret og prøv igjen.');
-    }
-    setIsLoading(false);
-  };
-
-  const handleVerifyOtp = async () => {
-    if (!otp) return;
-    setIsLoading(true);
-    setError('');
-    const { error } = await supabase.auth.verifyOtp({
-      phone,
-      token: otp,
-      type: 'sms',
-    });
-    if (error) {
-      setError('Ugyldig kode. Prøv igjen.');
-      setIsLoading(false);
-      return;
-    }
-    try {
-      await fetch('/api/auth/welcome-email', { method: 'POST' });
-    } catch {
-      // ignore
-    }
-    router.push(onboardingPathWithNext(nextPath));
-    router.refresh();
-  };
-
-  if (showPhoneVerify) {
-    return (
-      <div className="flex flex-col px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
-        <FadeIn delay={0.1}>
-          <div className="sm:mx-auto sm:w-full sm:max-w-md">
-            <div className="flex justify-center">
-              <div className="w-16 h-16 bg-emerald-100 dark:bg-emerald-950/50 rounded-2xl flex items-center justify-center">
-                <Phone className="w-8 h-8 text-emerald-600 dark:text-emerald-400" />
-              </div>
-            </div>
-            <h2 className="mt-6 text-center text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">Bekreft telefonnummer</h2>
-            <p className="mt-2 text-center text-sm text-muted-foreground">
-              SMS-bekreftelse er valgfri — du kan hoppe over og fortsette med e-postkontoen.
-            </p>
-          </div>
-        </FadeIn>
-
-        <FadeIn delay={0.2} direction="up">
-          <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-            <div className="bg-card py-6 px-4 shadow-sm rounded-2xl sm:py-8 sm:rounded-3xl sm:px-10 border border-border space-y-6">
-              {error && <div className="bg-destructive/10 border border-destructive/30 text-destructive px-4 py-3 rounded-xl text-sm">{error}</div>}
-
-              <div>
-                <label htmlFor="phone" className="block text-sm font-medium text-foreground">
-                  Telefonnummer (med landskode)
-                </label>
-                <div className="mt-1 flex gap-2">
-                  <input
-                    id="phone"
-                    type="tel"
-                    placeholder="+47 XXX XX XXX"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="appearance-none block w-full px-3 py-3 border border-border rounded-xl shadow-sm placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-brand/30 focus:border-brand sm:text-sm"
-                  />
-                  <button
-                    onClick={handleSendOtp}
-                    disabled={isLoading || !phone}
-                    className="min-h-11 px-4 py-3 bg-brand text-brand-foreground rounded-xl text-sm font-medium hover:bg-brand/90 disabled:opacity-50 whitespace-nowrap"
-                  >
-                    Send SMS
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="otp" className="block text-sm font-medium text-foreground">
-                  Verifiseringskode
-                </label>
-                <div className="mt-1">
-                  <input
-                    id="otp"
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    placeholder="123456"
-                    value={otp}
-                    onChange={(e) => setOtp(e.target.value)}
-                    className="appearance-none block w-full px-3 py-3 border border-border rounded-xl shadow-sm placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-brand/30 focus:border-brand sm:text-sm tracking-widest text-center text-lg"
-                  />
-                </div>
-              </div>
-
-              <button
-                onClick={handleVerifyOtp}
-                disabled={isLoading || !otp}
-                className="w-full flex justify-center py-3 px-4 border border-transparent rounded-xl shadow-sm text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 transition-colors"
-              >
-                {isLoading ? 'Bekrefter …' : 'Bekreft og fortsett'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  router.push(onboardingPathWithNext(nextPath));
-                  router.refresh();
-                }}
-                className="inline-flex min-h-11 w-full items-center justify-center text-sm text-muted-foreground hover:text-foreground"
-              >
-                Fortsett uten SMS-verifisering
-              </button>
-            </div>
-          </div>
-        </FadeIn>
-      </div>
-    );
-  }
 
   return (
     <div className="flex flex-col px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
@@ -285,39 +226,67 @@ export default function LoginClient() {
             ← Til forsiden
           </Link>
           <div className="flex justify-center">
-            <div className="w-16 h-16 bg-brand/10 rounded-2xl flex items-center justify-center">
-              <ShieldCheck className="w-8 h-8 text-brand" />
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-brand/10">
+              <ShieldCheck className="h-8 w-8 text-brand" />
             </div>
           </div>
           <h1 className="mt-6 text-center text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
-            {isRegister ? 'Registrer ny bruker' : 'Logg inn på din konto'}
+            Logg inn eller registrer deg
           </h1>
+          <p className="mt-2 text-center text-sm text-muted-foreground">
+            Gratis konto med e-postkode eller Google. Ingen SMS.
+          </p>
+          {hasExplicitNext ? (
             <p className="mt-2 text-center text-sm text-muted-foreground">
-              {isRegister
-                ? 'Opprett konto med e-post eller Google for å stemme og delta.'
-                : 'Logg inn med e-post eller Google for å stemme og delta.'}
+              Fortsett til{' '}
+              <span className="font-medium text-foreground">{labelForLoginNext(nextPath)}</span> etter innlogging.
             </p>
-            {!isRegister && hasExplicitNext ? (
-              <p className="mt-2 text-center text-sm text-muted-foreground">
-                Logg inn for å fortsette til{' '}
-                <span className="font-medium text-foreground">{labelForLoginNext(nextPath)}</span>.
-              </p>
-            ) : null}
+          ) : null}
         </div>
       </FadeIn>
 
       <FadeIn delay={0.2} direction="up">
         <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-          <div className="bg-card py-6 px-4 shadow-sm rounded-2xl sm:py-8 sm:rounded-3xl sm:px-10 border border-border">
-            {error && <div className="mb-6 bg-destructive/10 border border-destructive/30 text-destructive px-4 py-3 rounded-xl text-sm">{error}</div>}
+          <div className="rounded-2xl border border-border bg-card px-4 py-6 shadow-sm sm:rounded-3xl sm:px-10 sm:py-8">
+            {error ? (
+              <div className="mb-6 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                {error}
+              </div>
+            ) : null}
 
-            <div className="space-y-3 mb-6">
+            <label className="mb-6 flex gap-3 text-sm text-foreground">
+              <input
+                type="checkbox"
+                className="mt-1 h-4 w-4 shrink-0 accent-brand"
+                checked={ageConfirmed}
+                onChange={(e) => setAgeConfirmed(e.target.checked)}
+                data-age-confirm=""
+              />
+              <span className="space-y-1">
+                <span className="block">Jeg bekrefter at jeg er 16 år eller eldre</span>
+                <span className="block text-xs text-muted-foreground">
+                  Les{' '}
+                  <Link href={routes.personvern} className="underline hover:text-brand">
+                    personvernerklæringen
+                  </Link>{' '}
+                  og{' '}
+                  <Link href={routes.vilkar} className="underline hover:text-brand">
+                    brukervilkårene
+                  </Link>
+                  .
+                </span>
+              </span>
+            </label>
+
+            {googleEnabled ? (
               <button
-                onClick={() => handleSocialLogin('google')}
-                disabled={isLoading || (isRegister && !ageConfirmed)}
-                className="w-full flex items-center justify-center gap-3 py-3 px-4 border border-border rounded-xl shadow-sm text-sm font-medium text-foreground bg-card hover:bg-muted/50 disabled:opacity-50 transition-colors"
+                type="button"
+                onClick={() => void handleSocialLogin()}
+                disabled={isLoading || !ageConfirmed}
+                data-google-oauth=""
+                className="mb-6 flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-card py-3 px-4 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-muted/50 disabled:opacity-50"
               >
-                <svg className="w-5 h-5" viewBox="0 0 24 24">
+                <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden>
                   <path
                     d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"
                     fill="#4285F4"
@@ -337,192 +306,136 @@ export default function LoginClient() {
                 </svg>
                 Fortsett med Google
               </button>
-            </div>
+            ) : null}
 
-            <div className="relative mb-6">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-border" />
-              </div>
-              <div className="relative flex justify-center text-sm">
-                <span className="px-4 bg-card text-muted-foreground">eller med e-post</span>
-              </div>
-            </div>
-
-            <form className="space-y-6" onSubmit={handleEmailAuth} noValidate>
-              {isRegister && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label htmlFor="first-name" className="block text-sm font-medium text-foreground">
-                      Fornavn
-                    </label>
-                    <div className="mt-1">
+            {mode === 'email-otp' ? (
+              <>
+                {otpStep === 'email' ? (
+                  <form className="space-y-6" onSubmit={handleSendEmailOtp} noValidate>
+                    <CapWidgetField ref={capRef} action="signup" className="pt-1" />
+                    <div>
+                      <label htmlFor="email" className="block text-sm font-medium text-foreground">
+                        E-post
+                      </label>
                       <input
-                        id="first-name"
-                        name="first-name"
-                        type="text"
-                        required
-                        minLength={2}
-                        value={firstName}
-                        onChange={(e) => setFirstName(e.target.value)}
-                        className="appearance-none block w-full px-3 py-3 border border-border rounded-xl shadow-sm placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-brand/30 focus:border-brand sm:text-sm"
+                        id="email"
+                        type="email"
+                        autoComplete="email"
+                        value={email}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                        }}
+                        className="mt-1 block w-full rounded-xl border border-border px-3 py-3 text-sm shadow-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand/30"
+                      />
+                      {fieldErrors.email ? (
+                        <p className="mt-1 text-sm text-destructive" role="alert">
+                          {fieldErrors.email}
+                        </p>
+                      ) : null}
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={isLoading || !ageConfirmed}
+                      data-email-otp-send=""
+                      className="flex w-full min-h-11 items-center justify-center rounded-xl bg-brand px-4 py-3 text-sm font-medium text-brand-foreground hover:bg-brand/90 disabled:opacity-50"
+                    >
+                      {isLoading ? 'Sender …' : 'Send 6-sifret kode'}
+                    </button>
+                  </form>
+                ) : (
+                  <form className="space-y-6" onSubmit={handleVerifyEmailOtp} noValidate>
+                    <p className="text-sm text-muted-foreground">
+                      Vi sendte en kode til <span className="font-medium text-foreground">{email}</span>.
+                    </p>
+                    <div>
+                      <label htmlFor="email-otp" className="block text-sm font-medium text-foreground">
+                        6-sifret kode
+                      </label>
+                      <input
+                        id="email-otp"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        value={otp}
+                        onChange={(e) => setOtp(normalizeEmailOtp(e.target.value))}
+                        className="mt-1 block w-full rounded-xl border border-border px-3 py-3 text-center text-lg tracking-[0.35em] shadow-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand/30"
+                        data-email-otp-input=""
                       />
                     </div>
-                  </div>
-                  <div>
-                    <label htmlFor="last-name" className="block text-sm font-medium text-foreground">
-                      Etternavn
-                    </label>
-                    <div className="mt-1">
-                      <input
-                        id="last-name"
-                        name="last-name"
-                        type="text"
-                        required
-                        minLength={2}
-                        value={lastName}
-                        onChange={(e) => setLastName(e.target.value)}
-                        className="appearance-none block w-full px-3 py-3 border border-border rounded-xl shadow-sm placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-brand/30 focus:border-brand sm:text-sm"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div>
-                <label htmlFor="email" className="block text-sm font-medium text-foreground">
-                  E-post
-                </label>
-                <div className="mt-1">
+                    <button
+                      type="submit"
+                      disabled={isLoading}
+                      data-email-otp-verify=""
+                      className="flex w-full min-h-11 items-center justify-center rounded-xl bg-brand px-4 py-3 text-sm font-medium text-brand-foreground hover:bg-brand/90 disabled:opacity-50"
+                    >
+                      {isLoading ? 'Bekrefter …' : 'Bekreft og fortsett'}
+                    </button>
+                    <EmailOtpActions
+                      onBack={() => setOtpStep('email')}
+                      onResend={() => void handleResendOtp()}
+                      resendDisabled={isLoading}
+                    />
+                  </form>
+                )}
+              </>
+            ) : (
+              <form className="space-y-6" onSubmit={handlePasswordLogin} noValidate>
+                <div>
+                  <label htmlFor="email-password" className="block text-sm font-medium text-foreground">
+                    E-post
+                  </label>
                   <input
-                    id="email"
-                    name="email"
+                    id="email-password"
                     type="email"
                     autoComplete="email"
-                    required
                     value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
-                    }}
-                    aria-invalid={fieldErrors.email ? true : undefined}
-                    aria-describedby={fieldErrors.email ? 'email-error' : undefined}
-                    className="appearance-none block w-full px-3 py-3 border border-border rounded-xl shadow-sm placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-brand/30 focus:border-brand sm:text-sm"
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="mt-1 block w-full rounded-xl border border-border px-3 py-3 text-sm shadow-sm"
                   />
-                  {fieldErrors.email ? (
-                    <p id="email-error" className="mt-1 text-sm text-destructive" role="alert">
-                      {fieldErrors.email}
-                    </p>
-                  ) : null}
                 </div>
-              </div>
-
-              <div>
-                <label htmlFor="password" className="block text-sm font-medium text-foreground">
-                  Passord
-                </label>
-                <div className="mt-1">
+                <div>
+                  <label htmlFor="password" className="block text-sm font-medium text-foreground">
+                    Passord
+                  </label>
                   <input
                     id="password"
-                    name="password"
                     type="password"
-                    autoComplete={isRegister ? 'new-password' : 'current-password'}
-                    required
+                    autoComplete="current-password"
                     value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
-                    }}
-                    aria-invalid={fieldErrors.password ? true : undefined}
-                    aria-describedby={fieldErrors.password ? 'password-error' : undefined}
-                    className="appearance-none block w-full px-3 py-3 border border-border rounded-xl shadow-sm placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-brand/30 focus:border-brand sm:text-sm"
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="mt-1 block w-full rounded-xl border border-border px-3 py-3 text-sm shadow-sm"
                   />
-                  {fieldErrors.password ? (
-                    <p id="password-error" className="mt-1 text-sm text-destructive" role="alert">
-                      {fieldErrors.password}
-                    </p>
-                  ) : null}
-                </div>
-                {!isRegister ? (
                   <p className="mt-2 text-right">
-                    <Link
-                      href={routes.glemtPassord}
-                      className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:text-brand/80"
-                    >
+                    <Link href={routes.glemtPassord} className="text-sm font-medium text-brand hover:text-brand/80">
                       Glemt passord?
                     </Link>
                   </p>
-                ) : null}
-              </div>
-
-              {isRegister ? (
-                <CapWidgetField ref={capRef} action="signup" className="pt-1" />
-              ) : null}
-
-              {isRegister ? (
-                <label className="flex gap-3 text-sm text-foreground">
-                  <input
-                    type="checkbox"
-                    className="mt-1 h-4 w-4 shrink-0 accent-brand"
-                    checked={ageConfirmed}
-                    onChange={(e) => setAgeConfirmed(e.target.checked)}
-                    required
-                  />
-                  <span className="space-y-1">
-                    <span className="block">Jeg bekrefter at jeg er 16 år eller eldre</span>
-                    <span className="block text-xs text-muted-foreground">
-                      Les vår <Link href={routes.personvern} className="underline hover:text-brand">personvernerklæring</Link>{' '}
-                      og <Link href={routes.vilkar} className="underline hover:text-brand">brukervilkår</Link>.
-                    </span>
-                  </span>
-                </label>
-              ) : null}
-
-              <div>
+                </div>
                 <button
                   type="submit"
-                  disabled={isLoading || (isRegister && !ageConfirmed)}
-                  className="w-full flex justify-center py-3 px-4 border border-transparent rounded-xl shadow-sm text-sm font-medium text-brand-foreground bg-brand hover:bg-brand/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand/30 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  disabled={isLoading}
+                  className="flex w-full min-h-11 items-center justify-center rounded-xl bg-brand px-4 py-3 text-sm font-medium text-brand-foreground hover:bg-brand/90 disabled:opacity-50"
                 >
-                  {isLoading ? (
-                    <span className="flex items-center">
-                      <svg
-                        className="animate-spin -ml-1 mr-3 h-5 w-5 text-white"
-                        xmlns="http://www.w3.org/2000/svg"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                      >
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                        <path
-                          className="opacity-75"
-                          fill="currentColor"
-                          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                        ></path>
-                      </svg>
-                      Vent litt …
-                    </span>
-                  ) : (
-                    <span className="flex items-center">
-                      {isRegister ? 'Registrer deg' : 'Logg inn'}
-                      <ArrowRight className="ml-2 w-4 h-4" />
-                    </span>
-                  )}
+                  {isLoading ? 'Logger inn …' : 'Logg inn med passord'}
+                  <ArrowRight className="ml-2 h-4 w-4" />
                 </button>
-              </div>
+              </form>
+            )}
 
-              <div className="text-center mt-4">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsRegister(!isRegister);
-                    setError('');
-                    setAgeConfirmed(false);
-                  }}
-                  className="inline-flex min-h-11 items-center px-2 text-sm font-medium text-brand hover:text-brand/80"
-                >
-                  {isRegister ? 'Har du allerede konto? Logg inn her' : 'Trenger du konto? Registrer deg'}
-                </button>
-              </div>
-            </form>
+            <div className="mt-6 text-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode(mode === 'email-otp' ? 'password' : 'email-otp');
+                  setError('');
+                  setOtpStep('email');
+                }}
+                className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:text-brand/80"
+              >
+                {mode === 'email-otp' ? 'Har du passord fra før? Logg inn med passord' : 'Bruk e-postkode i stedet'}
+              </button>
+            </div>
           </div>
         </div>
       </FadeIn>
@@ -530,3 +443,33 @@ export default function LoginClient() {
   );
 }
 
+function EmailOtpActions({
+  onBack,
+  onResend,
+  resendDisabled,
+}: {
+  onBack: () => void;
+  onResend: () => void;
+  resendDisabled: boolean;
+}) {
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row sm:justify-between">
+      <button
+        type="button"
+        onClick={onBack}
+        className="inline-flex min-h-11 items-center justify-center text-sm text-muted-foreground hover:text-foreground"
+      >
+        Endre e-post
+      </button>
+      <button
+        type="button"
+        onClick={onResend}
+        disabled={resendDisabled}
+        data-email-otp-resend=""
+        className="inline-flex min-h-11 items-center justify-center text-sm font-medium text-brand hover:underline disabled:opacity-50"
+      >
+        Send kode på nytt
+      </button>
+    </div>
+  );
+}
