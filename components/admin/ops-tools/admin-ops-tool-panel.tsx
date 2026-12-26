@@ -6,8 +6,17 @@ import type { AdminOpsToolConfig } from '@/lib/admin/ops-tools/admin-ops-tools-c
 import { cn } from '@/lib/utils';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 
+/** Felles felt for iframe-innbygging (drift eller statistikk). */
+export type AdminIframeEmbedTool = {
+  label: string;
+  toolName: string;
+  description: string;
+  envVar: string;
+  url: string | null;
+};
+
 type AdminOpsToolPanelProps = {
-  tool: AdminOpsToolConfig;
+  tool: AdminOpsToolConfig | AdminIframeEmbedTool;
 };
 
 export function AdminOpsToolPanel({ tool }: AdminOpsToolPanelProps) {

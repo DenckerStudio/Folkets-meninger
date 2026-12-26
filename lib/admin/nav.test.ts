@@ -40,10 +40,18 @@ const bloggArtikler = adminNavItems.find((item) => item.id === 'blogg-artikler')
 assert.ok(bloggArtikler);
 assert.equal(bloggArtikler.title, 'Artikler og utkast');
 
+const statistikk = adminNavItems.find((item) => item.id === 'statistikk');
+assert.ok(statistikk);
+assert.equal(statistikk.href, adminHubRoutes.statistikk);
+
 const omFm = adminNavItems.find((item) => item.id === 'om-folkets-meninger');
 assert.ok(omFm);
 assert.equal(omFm.title, 'Om Folkets Meninger');
-assert.equal(omFm.href, routes.adminBlogg);
+assert.equal(omFm.href, adminHubRoutes.innhold.omFolketsMeninger);
+
+const bloggHref = adminNavItems.find((item) => item.id === 'blogg-artikler');
+assert.ok(bloggHref);
+assert.equal(bloggHref.href, `${adminHubRoutes.innhold.publiseringsstudio}?fane=blogg`);
 
 const vurder = adminNavItems.find((item) => item.id === 'godkjenning');
 assert.ok(vurder);

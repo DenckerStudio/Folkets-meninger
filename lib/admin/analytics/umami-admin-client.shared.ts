@@ -496,11 +496,10 @@ export async function fetchUmamiAdminDashboard(
     views: row.views,
   }));
 
+  const activeVisitors = parseUmamiActiveVisitors(active);
+
   return {
-    activeVisitors:
-      active && typeof active.visitors === 'number' && Number.isFinite(active.visitors)
-        ? active.visitors
-        : null,
+    activeVisitors,
     visits,
     pageViews,
     uniqueVisitors,
@@ -519,4 +518,26 @@ export async function fetchUmamiAdminDashboard(
     browsers: mapMetricRows(browserRaw),
     countries: mapMetricRows(countryRaw),
   };
+}
+
+function parseUmamiActiveVisitors(active: UmamiActiveResponse | null): number | null {
+  if (active && typeof active.visitors === 'number' && Number.isFinite(active.visitors)) {
+    return active.visitors;
+  }
+  return null;
+}
+
+/** Sanntid — uavhengig av valgt statistikkperiode. */
+export async function fetchUmamiActiveVisitors(
+  config: UmamiAdminClientConfig,
+  fetchImpl: UmamiFetchFn = fetch,
+): Promise<number | null> {
+  const websiteBase = `/api/websites/${encodeURIComponent(config.websiteId)}`;
+  const active = await umamiGetJsonSafe<UmamiActiveResponse>(
+    config,
+    fetchImpl,
+    `${websiteBase}/active`,
+    {},
+  );
+  return parseUmamiActiveVisitors(active);
 }

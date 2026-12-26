@@ -5,20 +5,16 @@ import { PageHeader } from '@/components/page-header';
 import { requireAdminPage } from '@/lib/admin/gate';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
 import { loadPublishingStudioCapabilities } from '@/lib/admin/publishing-studio/integration-status';
+import { parsePublishingStudioTab } from '@/lib/admin/publishing-studio/navigation';
 import { countPostizPublishedOrScheduledTodayOslo } from '@/lib/admin/editorial-scheduling/postiz-day-count';
 import {
   listNewsletterDraftsForAdmin,
   listSomeDraftsForAdmin,
 } from '@/lib/admin/publishing-studio/service';
+import { listOrdVsHandlingDraftsForAdmin } from '@/lib/admin/ord-vs-handling/service';
+import { isCmsConfigured } from '@/lib/cms/payload-client';
 
 export const dynamic = 'force-dynamic';
-
-type StudioTab = 'some' | 'nyhetsbrev';
-
-function parseTab(value: string | string[] | undefined): StudioTab {
-  const raw = Array.isArray(value) ? value[0] : value;
-  return raw === 'nyhetsbrev' ? 'nyhetsbrev' : 'some';
-}
 
 function readParam(
   searchParams: Record<string, string | string[] | undefined>,
@@ -34,17 +30,23 @@ async function PublishingStudioBody({
 }: {
   searchParams: Record<string, string | string[] | undefined>;
 }) {
-  const tab = parseTab(searchParams.fane);
+  const tab = parsePublishingStudioTab(searchParams.fane);
   const sakId = readParam(searchParams, 'sak');
   const blogSlug = readParam(searchParams, 'blogg');
   const seedTitle = readParam(searchParams, 'tittel');
 
   const capabilities = loadPublishingStudioCapabilities();
-  const [{ drafts: someDrafts, tableMissing: someTableMissing }, newsletterList, someToday] =
+  const storageConfigured = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
+  const cmsConfigured = isCmsConfigured();
+
+  const [{ drafts: someDrafts, tableMissing: someTableMissing }, newsletterList, someToday, ordList] =
     await Promise.all([
       listSomeDraftsForAdmin(),
       listNewsletterDraftsForAdmin(),
       countPostizPublishedOrScheduledTodayOslo(),
+      storageConfigured
+        ? listOrdVsHandlingDraftsForAdmin()
+        : Promise.resolve({ drafts: [], tableMissing: false }),
     ]);
 
   const seedRelated =
@@ -65,6 +67,10 @@ async function PublishingStudioBody({
       seedRelated={seedRelated}
       somePostsTodayOslo={someToday.count}
       postizCalendarConfigured={someToday.configured}
+      ordVsHandlingDrafts={ordList.drafts}
+      ordVsHandlingTableMissing={ordList.tableMissing}
+      cmsConfigured={cmsConfigured}
+      storageConfigured={storageConfigured}
     />
   );
 }
@@ -83,7 +89,7 @@ export default async function AdminPubliseringsstudioPage({
       <PageHeader
         as="h2"
         title="Publiseringsstudio"
-        description="Forbered SoMe-innlegg og nyhetsbrev som utkast. Ingenting publiseres eller sendes automatisk fra studioet."
+        description="Samlet arbeidsflate for blogg, SoMe, nyhetsbrev, Ord vs. handling og Om Folkets Meninger — kun utkast."
       />
       <Suspense
         fallback={<p className="text-sm text-muted-foreground">Laster publiseringsstudio …</p>}

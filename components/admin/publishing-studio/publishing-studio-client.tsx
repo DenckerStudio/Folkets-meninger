@@ -1,6 +1,10 @@
 'use client';
 
 import { useCallback, useId, useMemo, useState } from 'react';
+import { BlogDraftReview } from '@/components/admin/blog-draft-review';
+import { AboutBlogAdminPanels } from '@/components/admin/about-blog-admin-panels';
+import { OrdVsHandlingClient } from '@/components/admin/ord-vs-handling/ord-vs-handling-client';
+import { WeeklyNewsletterBuilder } from '@/components/admin/publishing-studio/weekly-newsletter-builder';
 import { ExternalLink, Loader2, Plus } from 'lucide-react';
 import { PublishingIntegrationStatusBanner } from '@/components/admin/publishing-studio/integration-status-banner';
 import { NewsletterEmailPreview } from '@/components/admin/publishing-studio/newsletter-email-preview';
@@ -25,6 +29,12 @@ import {
   type NewsletterDraftItem,
 } from '@/lib/admin/publishing-studio/newsletter-checklist';
 import type { NewsletterDraftRow, SomeDraftRow } from '@/lib/admin/publishing-studio/service';
+import {
+  PUBLISHING_STUDIO_TAB_LABELS,
+  type PublishingStudioTab,
+} from '@/lib/admin/publishing-studio/navigation';
+import type { OrdVsHandlingDraftRow } from '@/lib/admin/ord-vs-handling/types';
+import { ABOUT_BLOG_CATEGORY_SLUG } from '@/lib/blog/about-blog-constants';
 import { PUBLIC_APP_URL, routes } from '@/lib/routes';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import {
@@ -34,10 +44,8 @@ import {
 } from '@/lib/format/oslo-datetime';
 import { cn } from '@/lib/utils';
 
-type StudioTab = 'some' | 'nyhetsbrev';
-
 type Props = {
-  initialTab: StudioTab;
+  initialTab: PublishingStudioTab;
   capabilities: PublishingStudioCapabilities;
   initialSomeDrafts: SomeDraftRow[];
   initialNewsletterDrafts: NewsletterDraftRow[];
@@ -50,6 +58,10 @@ type Props = {
   } | null;
   somePostsTodayOslo?: number;
   postizCalendarConfigured?: boolean;
+  ordVsHandlingDrafts: OrdVsHandlingDraftRow[];
+  ordVsHandlingTableMissing: boolean;
+  cmsConfigured: boolean;
+  storageConfigured: boolean;
 };
 
 function newItemId(): string {
@@ -66,9 +78,13 @@ export function PublishingStudioClient({
   seedRelated,
   somePostsTodayOslo = 0,
   postizCalendarConfigured = false,
+  ordVsHandlingDrafts,
+  ordVsHandlingTableMissing,
+  cmsConfigured,
+  storageConfigured,
 }: Props) {
   const tablistId = useId();
-  const [tab, setTab] = useState<StudioTab>(initialTab);
+  const [tab, setTab] = useState<PublishingStudioTab>(initialTab);
   const [someDrafts, setSomeDrafts] = useState(initialSomeDrafts);
   const [newsletterDrafts, setNewsletterDrafts] = useState(initialNewsletterDrafts);
   const [selectedSomeId, setSelectedSomeId] = useState<string | null>(
@@ -348,10 +364,7 @@ export function PublishingStudioClient({
         aria-label="Publiseringsstudio"
       >
         {(
-          [
-            ['some', 'SoMe-utkast (Postiz)'],
-            ['nyhetsbrev', 'Nyhetsbrev-utkast (Listmonk)'],
-          ] as const
+          Object.entries(PUBLISHING_STUDIO_TAB_LABELS) as Array<[PublishingStudioTab, string]>
         ).map(([id, label]) => {
           const selected = tab === id;
           return (
@@ -381,7 +394,25 @@ export function PublishingStudioClient({
         </p>
       ) : null}
 
-      {tab === 'some' ? (
+      {tab === 'blogg' ? (
+        <section className="space-y-4" aria-labelledby={`${tablistId}-blogg`}>
+          <h3 id={`${tablistId}-blogg`} className="text-base font-semibold text-foreground">
+            Bloggutkast til vurdering
+          </h3>
+          <BlogDraftReview />
+        </section>
+      ) : tab === 'ord-vs-handling' ? (
+        <OrdVsHandlingClient
+          initialDrafts={ordVsHandlingDrafts}
+          tableMissing={ordVsHandlingTableMissing}
+          cmsConfigured={cmsConfigured}
+          storageConfigured={storageConfigured}
+        />
+      ) : tab === 'om-folkets-meninger' ? (
+        <AboutBlogAdminPanels publicCategoryHref={`${routes.blogg}/tema/${ABOUT_BLOG_CATEGORY_SLUG}`} />
+      ) : tab === 'ukens-nyhetsbrev' ? (
+        <WeeklyNewsletterBuilder capabilities={capabilities} />
+      ) : tab === 'some' ? (
         <section className="grid gap-6 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]" aria-labelledby={`${tablistId}-some`}>
           <div className="space-y-3">
             <h3 id={`${tablistId}-some`} className="text-base font-semibold text-foreground">

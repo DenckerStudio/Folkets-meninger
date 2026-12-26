@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import {
   ArrowLeftRight,
+  BarChart3,
   BookOpen,
   CalendarDays,
   ClipboardCheck,
@@ -51,9 +52,17 @@ export const adminHubSections: AdminHubNavSection[] = [
       {
         id: 'oversikt',
         title: 'Oversikt',
-        description: 'Nøkkeltall, trender og snarveier',
+        description: 'Driftsstatus, utkastkø og snarveier',
         href: adminHubRoutes.oversikt,
         icon: LayoutDashboard,
+        status: 'active',
+      },
+      {
+        id: 'statistikk',
+        title: 'Statistikk',
+        description: 'Plattformtall, trafikk, deling, feil og innebygde analyseverktøy',
+        href: adminHubRoutes.statistikk,
+        icon: BarChart3,
         status: 'active',
       },
       {
@@ -120,15 +129,15 @@ export const adminHubSections: AdminHubNavSection[] = [
       {
         id: 'blogg-artikler',
         title: 'Artikler og utkast',
-        description: 'Redaksjonelle bloggutkast til vurdering',
-        href: godkjenningHref('blogginnlegg'),
+        description: 'Bloggutkast i publiseringsstudio',
+        href: `${adminHubRoutes.innhold.publiseringsstudio}?fane=blogg`,
         icon: Newspaper,
         status: 'active',
       },
       {
         id: 'publiseringsstudio',
         title: 'Publiseringsstudio',
-        description: 'SoMe- og nyhetsbrev-utkast til manuell publisering',
+        description: 'Samlet utkast: blogg, SoMe, nyhetsbrev, Ord vs. handling og Om FM',
         href: adminHubRoutes.innhold.publiseringsstudio,
         icon: Megaphone,
         status: 'active',
@@ -136,7 +145,7 @@ export const adminHubSections: AdminHubNavSection[] = [
       {
         id: 'ord-vs-handling',
         title: 'Ord vs. handling',
-        description: 'Løftesjekk med intern faktakvittering — kun utkast, aldri auto-publisering',
+        description: 'Løftesjekk — åpnes i publiseringsstudio',
         href: adminHubRoutes.innhold.ordVsHandling,
         icon: ArrowLeftRight,
         status: 'active',
@@ -144,8 +153,8 @@ export const adminHubSections: AdminHubNavSection[] = [
       {
         id: 'om-folkets-meninger',
         title: 'Om Folkets Meninger',
-        description: 'Utkast og forslag om tjenesten',
-        href: adminHubRoutes.innhold.blogg,
+        description: 'Forslag og utkast — åpnes i publiseringsstudio',
+        href: adminHubRoutes.innhold.omFolketsMeninger,
         icon: PenLine,
         status: 'active',
       },
@@ -348,8 +357,8 @@ export function adminCommandActions(): Array<{
     },
     {
       id: 'cmd-innhold-blogg-artikler',
-      label: 'Bloggutkast til vurdering',
-      href: godkjenningHref('blogginnlegg'),
+      label: 'Bloggutkast i publiseringsstudio',
+      href: `${adminHubRoutes.innhold.publiseringsstudio}?fane=blogg`,
       keywords: ['artikler', 'blogg', 'redaksjon'],
     },
     {
@@ -367,7 +376,7 @@ export function adminCommandActions(): Array<{
     {
       id: 'cmd-innhold-om-fm',
       label: 'Om Folkets Meninger — utkast',
-      href: adminHubRoutes.innhold.blogg,
+      href: adminHubRoutes.innhold.omFolketsMeninger,
       keywords: ['om folkets meninger', 'forslag'],
     },
     {

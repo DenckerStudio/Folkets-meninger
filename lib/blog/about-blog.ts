@@ -3,11 +3,14 @@ import {
   type BlogOpsListedDraft,
 } from '@/lib/cms/blog-ops-client';
 
-/** Payload category seeded in `cms/src/seed/seedBaseData.ts`. */
-export const ABOUT_BLOG_CATEGORY_SLUG = 'om-folkets-meninger';
-export const ABOUT_BLOG_SOURCE_PREFIX = 'about:';
-export const ABOUT_BLOG_TITLE_MIN = 3;
-export const ABOUT_BLOG_ANGLE_MAX = 600;
+import { ABOUT_BLOG_SOURCE_PREFIX } from '@/lib/blog/about-blog-constants';
+
+export {
+  ABOUT_BLOG_ANGLE_MAX,
+  ABOUT_BLOG_CATEGORY_SLUG,
+  ABOUT_BLOG_SOURCE_PREFIX,
+  ABOUT_BLOG_TITLE_MIN,
+} from '@/lib/blog/about-blog-constants';
 
 const NOT_WORD_BEFORE = '(?<![\\p{L}\\p{N}])';
 const NOT_WORD_AFTER = '(?![\\p{L}\\p{N}])';

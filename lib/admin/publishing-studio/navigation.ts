@@ -1,0 +1,44 @@
+import { adminHubRoutes } from '@/lib/admin/hub-routes';
+
+export const PUBLISHING_STUDIO_TABS = [
+  'blogg',
+  'some',
+  'nyhetsbrev',
+  'ukens-nyhetsbrev',
+  'ord-vs-handling',
+  'om-folkets-meninger',
+] as const;
+
+export type PublishingStudioTab = (typeof PUBLISHING_STUDIO_TABS)[number];
+
+export function parsePublishingStudioTab(
+  value: string | string[] | undefined,
+): PublishingStudioTab {
+  const raw = Array.isArray(value) ? value[0] : value;
+  switch (raw) {
+    case 'some':
+    case 'nyhetsbrev':
+    case 'ukens-nyhetsbrev':
+    case 'ord-vs-handling':
+    case 'om-folkets-meninger':
+    case 'blogg':
+      return raw;
+    default:
+      return 'some';
+  }
+}
+
+export function publiseringsstudioHref(tab?: PublishingStudioTab): string {
+  const base = adminHubRoutes.innhold.publiseringsstudio;
+  if (!tab || tab === 'some') return base;
+  return `${base}?fane=${encodeURIComponent(tab)}`;
+}
+
+export const PUBLISHING_STUDIO_TAB_LABELS: Record<PublishingStudioTab, string> = {
+  blogg: 'Bloggutkast',
+  some: 'SoMe (Postiz)',
+  nyhetsbrev: 'Nyhetsbrev-utkast',
+  'ukens-nyhetsbrev': 'Ukens nyhetsbrev',
+  'ord-vs-handling': 'Ord vs. handling',
+  'om-folkets-meninger': 'Om Folkets Meninger',
+};

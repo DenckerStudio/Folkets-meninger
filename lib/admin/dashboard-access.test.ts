@@ -47,7 +47,7 @@ const statsPage = readFileSync(
   join(root, 'apps/admin/app/dashboard/admin/statistikk/page.tsx'),
   'utf8',
 );
-assert.match(statsPage, /legacyAdminPageRedirect\('\/dashboard\/admin\/statistikk'/);
+assert.match(statsPage, /requireAdminPage\(adminHubRoutes\.statistikk\)/);
 
 const meRoute = readFileSync(join(root, 'apps/admin/app/api/admin/me/route.ts'), 'utf8');
 assert.match(meRoute, /status:\s*401/);

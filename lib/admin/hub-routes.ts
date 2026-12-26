@@ -6,6 +6,7 @@ export const ABOUT_BLOG_INBOX_CATEGORY_SLUG = 'om-folkets-meninger';
 /** Kanoniske admin-hub-ruter etter moderniseringen. */
 export const adminHubRoutes = {
   oversikt: routes.admin,
+  statistikk: routes.adminStatistikk,
   innsikt: routes.adminRedaksjonsinnsikt,
   godkjenning: `${routes.admin}/godkjenning`,
   kalender: `${routes.admin}/kalender`,
@@ -19,7 +20,10 @@ export const adminHubRoutes = {
     kontaktmeldinger: `${routes.admin}/innhold/kontaktmeldinger`,
     begreper: routes.adminGlossary,
     publiseringsstudio: routes.adminPubliseringsstudio,
-    ordVsHandling: routes.adminOrdVsHandling,
+    /** Kanonisk — Ord vs. handling vises i Publiseringsstudio. */
+    ordVsHandling: `${routes.adminPubliseringsstudio}?fane=ord-vs-handling`,
+    /** Kanonisk — Om FM-forslag vises i Publiseringsstudio. */
+    omFolketsMeninger: `${routes.adminPubliseringsstudio}?fane=om-folkets-meninger`,
   },
   brukere: {
     liste: `${routes.admin}/brukere`,
@@ -137,7 +141,6 @@ export type AdminLegacyRedirect = {
 
 /** Legacy path → ny rute (uten query). Brukes i next.config og enhetstester. */
 export const ADMIN_LEGACY_PATH_REDIRECTS: readonly AdminLegacyRedirect[] = [
-  { sourcePath: '/dashboard/admin/statistikk', destinationPath: adminHubRoutes.oversikt },
   {
     sourcePath: '/dashboard/admin/vurder',
     destinationPath: adminHubRoutes.godkjenning,
@@ -153,7 +156,7 @@ export const ADMIN_LEGACY_PATH_REDIRECTS: readonly AdminLegacyRedirect[] = [
   { sourcePath: '/dashboard/admin/sak', destinationPath: adminHubRoutes.innhold.sak },
   {
     sourcePath: '/dashboard/admin/blogg',
-    destinationPath: adminHubRoutes.innhold.blogg,
+    destinationPath: adminHubRoutes.innhold.omFolketsMeninger,
   },
   { sourcePath: '/dashboard/admin/innspill', destinationPath: adminHubRoutes.innhold.innspill },
   {
@@ -172,6 +175,14 @@ export const ADMIN_LEGACY_PATH_REDIRECTS: readonly AdminLegacyRedirect[] = [
   {
     sourcePath: '/dashboard/admin/forslag',
     destinationPath: adminHubRoutes.data.appensFremtid,
+  },
+  {
+    sourcePath: '/dashboard/admin/innhold/ord-vs-handling',
+    destinationPath: adminHubRoutes.innhold.ordVsHandling,
+  },
+  {
+    sourcePath: '/dashboard/admin/innhold/blogg',
+    destinationPath: adminHubRoutes.innhold.omFolketsMeninger,
   },
   {
     sourcePath: '/dashboard/admin/innhold/redaksjonspult',

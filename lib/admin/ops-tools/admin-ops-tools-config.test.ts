@@ -22,16 +22,14 @@ function restoreEnv() {
 }
 
 try {
-  process.env.GLITCHTIP_ADMIN_URL = 'https://glitch.example.test';
   process.env.UPTIME_KUMA_ADMIN_URL = 'https://uptime.example.test';
   process.env.LISTMONK_ADMIN_URL = 'https://listmonk.example.test';
-  process.env.UNLIGHTHOUSE_ADMIN_URL = 'https://lighthouse.example.test';
   delete process.env.BESZEL_ADMIN_URL;
   delete process.env.DOZZLE_ADMIN_URL;
   delete process.env.POSTIZ_ADMIN_URL;
 
   const allSet = loadAdminOpsToolsConfig();
-  assert.equal(allSet.length, 10);
+  assert.equal(allSet.length, 8);
   assert.ok(
     allSet.every(
       (row) =>
@@ -43,29 +41,25 @@ try {
   );
 
   const visibleOnlyCore = loadAdminOpsToolsForPage();
-  assert.equal(visibleOnlyCore.length, 7);
+  assert.equal(visibleOnlyCore.length, 5);
   assert.ok(!visibleOnlyCore.some((row) => row.hideTabWhenUnconfigured));
 
   process.env.BESZEL_ADMIN_URL = 'https://beszel.example.test';
   const withBeszel = loadAdminOpsToolsForPage();
-  assert.equal(withBeszel.length, 8);
+  assert.equal(withBeszel.length, 6);
   assert.ok(withBeszel.some((row) => row.id === 'serverovervaking'));
 
-  process.env.GLITCHTIP_ADMIN_URL = 'javascript:evil()';
   process.env.UPTIME_KUMA_ADMIN_URL = '';
   delete process.env.LISTMONK_ADMIN_URL;
-  process.env.UNLIGHTHOUSE_ADMIN_URL = 'data:text/html,x';
   process.env.DOZZLE_ADMIN_URL = 'not-valid';
 
   const partial = loadAdminOpsToolsConfig();
-  assert.equal(partial.find((r) => r.id === 'feilsporing')?.url, null);
   assert.equal(partial.find((r) => r.id === 'oppetid')?.url, null);
   assert.equal(partial.find((r) => r.id === 'nyhetsbrev')?.url, null);
-  assert.equal(partial.find((r) => r.id === 'seo-ytelse')?.url, null);
   assert.equal(partial.find((r) => r.id === 'docker-logger')?.url, null);
 
   const partialVisible = visibleAdminOpsTools(partial);
-  assert.equal(partialVisible.length, 8);
+  assert.equal(partialVisible.length, 6);
   assert.ok(partialVisible.every((row) => !row.hideTabWhenUnconfigured || row.url));
   assert.ok(!partialVisible.some((row) => row.id === 'docker-logger'));
 
@@ -76,6 +70,7 @@ try {
   assert.equal(resolveAdminOpsToolTabId('nyhetsbrev', withLocal), 'nyhetsbrev');
   assert.equal(resolveAdminOpsToolTabId('bogus', withLocal), 'nyhetsbrev');
   assert.equal(resolveAdminOpsToolTabId('docker-logger', withLocal), 'nyhetsbrev');
+  assert.equal(resolveAdminOpsToolTabId('feilsporing', withLocal), 'nyhetsbrev');
 
   process.env.POSTIZ_ADMIN_URL = 'https://postiz.example.test';
   const withPostiz = loadAdminOpsToolsForPage();
@@ -87,7 +82,7 @@ try {
       url: null,
     }),
   );
-  assert.equal(resolveAdminOpsToolTabId(null, coreOnlyVisible), 'feilsporing');
+  assert.equal(resolveAdminOpsToolTabId(null, coreOnlyVisible), 'oppetid');
 } finally {
   restoreEnv();
 }
