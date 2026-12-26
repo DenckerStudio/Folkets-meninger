@@ -5,6 +5,7 @@ import {
   normalizeOrdVsHandlingVotePosition,
   ordVsHandlingIngestRequiresPassingValidation,
 } from '@/lib/admin/ord-vs-handling/vote-verification';
+import { assessOrdVsHandlingApprovalReadiness } from '@/lib/admin/ord-vs-handling/approval-gate';
 import {
   normalizeOrdVsHandlingForm,
   validateOrdVsHandlingForm,
@@ -57,8 +58,18 @@ assert.ok(unverifiedNormalized);
 assert.equal(unverifiedNormalized!.stortingetVote.position, 'ikke_verifisert');
 
 const unverifiedValidation = validateOrdVsHandlingForm(unverifiedNormalized!);
-assert.equal(unverifiedValidation.ok, false);
+assert.equal(unverifiedValidation.ok, true);
+assert.ok(
+  unverifiedValidation.issues.some(
+    (issue) =>
+      issue.field === 'stortingetVote.position' && issue.severity === 'warning',
+  ),
+);
 assert.equal(ordVsHandlingIngestRequiresPassingValidation(unverifiedNormalized!), false);
+assert.equal(
+  assessOrdVsHandlingApprovalReadiness(unverifiedNormalized!).canApprove,
+  false,
+);
 
 const verifiedForm: OrdVsHandlingFormPayload = {
   ...ingestFormShell,
