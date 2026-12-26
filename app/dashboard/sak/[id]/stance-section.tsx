@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { ThumbsUp, ThumbsDown, EyeOff, CheckCircle, LogIn } from 'lucide-react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { ThumbsUp, ThumbsDown, EyeOff, CheckCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useAuth } from '@/hooks/use-auth';
 import Link from 'next/link';
@@ -12,7 +12,15 @@ import { usePoliticalConsent } from '@/hooks/use-political-consent';
 import { pollBallotSlugPhrase } from '@/lib/polls/ballot-buttons';
 import { STANCE_LOCKED_UI_HEADING } from '@/lib/stances/issue-stance-locked';
 import { SAK_STANCE_SECTION_ANCHOR_ID, sakStanceSectionHeadingId } from '@/lib/sak/anchors';
+import { SakDelBar } from '@/components/sak/sak-del-bar';
 import { SakNextStepCard } from '@/components/sak/sak-next-step-card';
+import { SakStanceInlineComparison } from '@/components/sak/sak-stance-inline-comparison';
+import { SakTrialStanceSaveCta } from '@/components/sak/sak-trial-stance-save-cta';
+import {
+  clearTrialStance,
+  readTrialStanceForIssue,
+  writeTrialStance,
+} from '@/lib/stances/trial-stance-storage';
 
 interface StanceSectionProps {
   sakId: string;
@@ -28,19 +36,38 @@ export default function StanceSection({
   onStanceSaved,
 }: StanceSectionProps) {
   const [userStance, setUserStance] = useState<IssueStance | null>(null);
+  const [trialStance, setTrialStance] = useState<IssueStance | null>(null);
   const [stancesLocked, setStancesLocked] = useState(false);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [consentOpen, setConsentOpen] = useState(false);
   const [pendingStance, setPendingStance] = useState<IssueStance | null>(null);
+  const [transferringTrial, setTransferringTrial] = useState(false);
+  const trialTransferStarted = useRef(false);
   const { user } = useAuth();
   const { hasStorageConsent, refresh: refreshConsent } = usePoliticalConsent(Boolean(user));
+
+  const displayStance = userStance ?? trialStance;
+  const isTrialPreview = Boolean(!user && trialStance);
+
+  useEffect(() => {
+    if (!user) {
+      setTrialStance(readTrialStanceForIssue(sakId));
+    }
+  }, [sakId, user]);
 
   useEffect(() => {
     let cancelled = false;
 
     async function loadStance() {
+      if (!user) {
+        setUserStance(null);
+        setIsLoading(false);
+        return;
+      }
+
+      setIsLoading(true);
       try {
         const res = await fetch(`/api/stance?issueId=${encodeURIComponent(sakId)}`);
         const data = await res.json();
@@ -61,65 +88,102 @@ export default function StanceSection({
       }
     }
 
-    loadStance();
+    void loadStance();
     return () => {
       cancelled = true;
     };
-  }, [sakId, user?.id, onStanceSaved]);
+  }, [sakId, user?.id, onStanceSaved, user]);
 
-  const submitStance = async (stance: IssueStance) => {
-    setIsSubmitting(true);
-    setError('');
+  const submitStance = useCallback(
+    async (stance: IssueStance) => {
+      setIsSubmitting(true);
+      setError('');
 
-    try {
-      const res = await fetch('/api/stance', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          issueId: sakId,
-          stance,
-          title: sakTitle,
-          summary: sakSummary,
-        }),
-      });
+      try {
+        const res = await fetch('/api/stance', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            issueId: sakId,
+            stance,
+            title: sakTitle,
+            summary: sakSummary,
+          }),
+        });
 
-      const data = await res.json();
+        const data = await res.json();
 
-      if (!res.ok) {
-        if (data.code === 'STANCE_LOCKED') {
-          setStancesLocked(true);
-          setError(data.error || 'Saken er avsluttet – du kan ikke endre holdningen.');
+        if (!res.ok) {
+          if (data.code === 'STANCE_LOCKED') {
+            setStancesLocked(true);
+            setError(data.error || 'Saken er avsluttet – du kan ikke endre holdningen.');
+            setIsSubmitting(false);
+            return false;
+          }
+          if (data.code === 'POLITICAL_CONSENT_REQUIRED') {
+            setPendingStance(stance);
+            setConsentOpen(true);
+            setIsSubmitting(false);
+            return false;
+          }
+          setError(data.error || 'Kunne ikke lagre holdning.');
           setIsSubmitting(false);
-          return;
+          return false;
         }
-        if (data.code === 'POLITICAL_CONSENT_REQUIRED') {
-          setPendingStance(stance);
-          setConsentOpen(true);
-          setIsSubmitting(false);
-          return;
-        }
-        setError(data.error || 'Kunne ikke lagre holdning.');
+
+        const saved = (data.stance as IssueStance) ?? stance;
+        setUserStance(saved);
+        setTrialStance(null);
+        clearTrialStance();
+        onStanceSaved?.(saved);
+        return true;
+      } catch {
+        setError('En feil oppstod. Prøv igjen.');
+        return false;
+      } finally {
         setIsSubmitting(false);
-        return;
       }
+    },
+    [onStanceSaved, sakId, sakSummary, sakTitle],
+  );
 
-      const saved = (data.stance as IssueStance) ?? stance;
-      setUserStance(saved);
-      onStanceSaved?.(saved);
-    } catch {
-      setError('En feil oppstod. Prøv igjen.');
-    } finally {
-      setIsSubmitting(false);
+  useEffect(() => {
+    if (!user || isLoading || userStance || trialTransferStarted.current) return;
+    const pending = readTrialStanceForIssue(sakId);
+    if (!pending) return;
+
+    trialTransferStarted.current = true;
+
+    if (!hasStorageConsent) {
+      setPendingStance(pending);
+      setConsentOpen(true);
+      return;
     }
-  };
+
+    let cancelled = false;
+    setTransferringTrial(true);
+
+    void (async () => {
+      const ok = await submitStance(pending);
+      if (!cancelled && ok) {
+        clearTrialStance();
+        setTrialStance(null);
+      }
+      if (!cancelled) setTransferringTrial(false);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, isLoading, userStance, sakId, submitStance, hasStorageConsent]);
 
   const handleStance = async (stance: IssueStance) => {
-    if (isSubmitting) return;
+    if (isSubmitting || stancesLocked) return;
 
     if (!user) {
       setError('');
-      const next = `${routes.login}?next=${encodeURIComponent(routes.sak(sakId))}`;
-      window.location.assign(next);
+      writeTrialStance(sakId, stance);
+      setTrialStance(stance);
       return;
     }
 
@@ -132,7 +196,7 @@ export default function StanceSection({
     await submitStance(stance);
   };
 
-  const canChoose = !stancesLocked && !isSubmitting && (!user || !isLoading);
+  const canChoose = !stancesLocked && !isSubmitting && (!user || !isLoading) && !transferringTrial;
 
   return (
     <section
@@ -153,26 +217,17 @@ export default function StanceSection({
         </p>
       ) : (
         <p className="mb-6 text-center text-sm text-muted-foreground">
-          Marker om du er enig, uenig eller ikke interessert. Holdningen lagres på kontoen din og brukes til
-          valgomat og hjertesaker. Andre ser bare samlet statistikk — aldri ditt navn.
+          Trykk enig, uenig eller ikke interessert — uten innlogging får du en forhåndsvisning. Logg inn for å
+          lagre holdningen på kontoen din til valgomat og hjertesaker. Andre ser bare samlet statistikk — aldri
+          ditt navn.
         </p>
       )}
 
-      {isLoading && user && (
-        <p className="mb-4 text-center text-sm text-muted-foreground">Laster din holdning…</p>
-      )}
-
-      {!user && (
-        <div className="mb-6 space-y-2 text-center">
-          <Link
-            href={`${routes.login}?next=${encodeURIComponent(routes.sak(sakId))}`}
-            className="inline-flex items-center text-sm font-medium text-brand hover:text-brand/80"
-          >
-            <LogIn className="mr-1.5 h-4 w-4" />
-            Logg inn for å lagre holdning
-          </Link>
-        </div>
-      )}
+      {(isLoading && user) || transferringTrial ? (
+        <p className="mb-4 text-center text-sm text-muted-foreground" role="status">
+          {transferringTrial ? 'Lagrer prøvestemmen din på kontoen …' : 'Laster din holdning…'}
+        </p>
+      ) : null}
 
       {error && (
         <div className="mb-6 rounded-lg bg-destructive/10 py-2 text-center text-sm font-medium text-destructive dark:bg-red-950/40 dark:text-red-400">
@@ -180,12 +235,19 @@ export default function StanceSection({
         </div>
       )}
 
+      <SakDelBar
+        sakId={sakId}
+        title={sakTitle ?? 'Stortingssak'}
+        description={sakSummary}
+        className="mb-6"
+      />
+
       <div
         data-fm-political-ui=""
         className="rr-mask mb-6 grid grid-cols-3 gap-2 sm:mb-8 sm:gap-4"
       >
         {(['enig', 'uenig', 'ikke_interessert'] as IssueStance[]).map((stance) => {
-          const selected = userStance === stance;
+          const selected = displayStance === stance;
           const tone =
             stance === 'enig'
               ? {
@@ -221,10 +283,11 @@ export default function StanceSection({
               key={stance}
               whileTap={canChoose ? { scale: 0.95 } : {}}
               whileHover={canChoose ? { scale: 1.02 } : {}}
-              onClick={() => handleStance(stance)}
+              onClick={() => void handleStance(stance)}
               disabled={!canChoose}
               aria-pressed={selected}
               aria-label={ISSUE_STANCE_LABELS[stance]}
+              data-stance-choice={stance}
               className={`relative flex min-h-[5.5rem] flex-col items-center justify-center rounded-xl border-2 px-1 py-3 transition-all duration-200 sm:min-h-0 sm:px-4 sm:py-6 ${
                 selected ? tone.active : canChoose ? `${tone.idle} cursor-pointer` : 'border-border bg-muted text-muted-foreground opacity-50 cursor-not-allowed'
               }`}
@@ -258,6 +321,15 @@ export default function StanceSection({
             Lagret: {ISSUE_STANCE_LABELS[userStance]}. Du kan endre valget når som helst.
           </motion.div>
         ) : null}
+        {isTrialPreview && trialStance ? (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-2 text-center text-sm font-medium text-foreground"
+          >
+            Du valgte {ISSUE_STANCE_LABELS[trialStance]} (forhåndsvisning).
+          </motion.div>
+        ) : null}
         {userStance && stancesLocked ? (
           <motion.div
             initial={{ opacity: 0, y: -10 }}
@@ -268,6 +340,21 @@ export default function StanceSection({
           </motion.div>
         ) : null}
       </AnimatePresence>
+
+      {isTrialPreview ? <SakTrialStanceSaveCta sakId={sakId} className="mb-4" /> : null}
+
+      {displayStance ? (
+        <>
+          <SakStanceInlineComparison sakId={sakId} userStance={displayStance} />
+          <SakDelBar
+            sakId={sakId}
+            title={sakTitle ?? 'Stortingssak'}
+            description={sakSummary}
+            emphasize
+            className="mt-4"
+          />
+        </>
+      ) : null}
 
       {userStance && !stancesLocked ? (
         <SakNextStepCard sakId={sakId} title={sakTitle} summary={sakSummary} />

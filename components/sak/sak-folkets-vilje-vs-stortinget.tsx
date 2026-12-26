@@ -29,20 +29,26 @@ function SplitBar({
 export function SakFolketsViljeVsStortinget({
   sakId,
   model,
+  compact = false,
 }: {
   sakId: string;
   model: SakFolkVsStortingetViewModel;
+  compact?: boolean;
 }) {
   return (
     <section
-      id="sak-folk-vs-stortinget"
+      id={compact ? undefined : 'sak-folk-vs-stortinget'}
       data-sak-folk-vs-stortinget=""
-      className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-8"
+      className={cn(
+        compact ? 'space-y-3' : 'rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-8',
+      )}
     >
-      <h2 className="flex items-center gap-2 text-xl font-bold text-foreground sm:text-2xl">
-        <Scale className="h-6 w-6 text-brand" aria-hidden />
-        Folkets vilje vs. Stortinget
-      </h2>
+      {compact ? null : (
+        <h2 className="flex items-center gap-2 text-xl font-bold text-foreground sm:text-2xl">
+          <Scale className="h-6 w-6 text-brand" aria-hidden />
+          Folkets vilje vs. Stortinget
+        </h2>
+      )}
 
       {model.emptyMessage ? (
         <p className="mt-3 text-sm text-muted-foreground">{model.emptyMessage}</p>

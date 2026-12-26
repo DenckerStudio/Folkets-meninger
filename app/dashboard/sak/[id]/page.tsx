@@ -363,6 +363,17 @@ export default async function SakPage({
         >
           {pageHeading}
         </h1>
+
+        {!isDedicatedResearchSak ? (
+          <div id={SAKSBRIEF_FOLKET_ANCHOR_ID} className="scroll-mt-24">
+            <StanceSection
+              sakId={sak.id}
+              sakTitle={pageHeading}
+              sakSummary={officialTitleUnderHeading || pageHeading}
+            />
+          </div>
+        ) : null}
+
         {!isDedicatedResearchSak ? (
           <ContentListenPlayer kind="sak" id={sak.id} label="Lytt til saken" />
         ) : null}
@@ -428,14 +439,6 @@ export default async function SakPage({
           />
         </Suspense>
       ) : null}
-
-      <div id={SAKSBRIEF_FOLKET_ANCHOR_ID} className="scroll-mt-24">
-        <StanceSection
-          sakId={sak.id}
-          sakTitle={pageHeading}
-          sakSummary={officialTitleUnderHeading || pageHeading}
-        />
-      </div>
 
       <div id={SAKSBRIEF_DOKUMENTER_ANCHOR_ID} className="scroll-mt-24" aria-hidden />
 

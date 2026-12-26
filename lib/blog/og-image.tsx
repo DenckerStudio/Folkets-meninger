@@ -1,4 +1,5 @@
 import { ImageResponse } from 'next/og';
+import { formatBlogDate } from '@/lib/blog/format';
 import { blogCoverVariant, blogCoverVariantStyle } from '@/lib/blog/cover-variant';
 import { blogHeroImageOgCandidateUrls, blogOgImageSource } from '@/lib/blog/og-image-source';
 import { SITE_NAME } from '@/lib/seo/metadata';
@@ -82,6 +83,7 @@ export async function renderBlogCmsUnavailableOgImage() {
     'Vi klarte ikke å hente artikkelen fra redaksjonssystemet akkurat nå.',
     '',
     null,
+    null,
   );
 }
 
@@ -90,10 +92,12 @@ export async function renderBlogPostOgImage(
   excerpt: string,
   slug: string,
   categoryName: string | null,
+  publishedAt: string | null,
 ) {
   const variant = blogCoverVariant(slug);
   const variantStyle = blogCoverVariantStyle(variant);
   const category = categoryName?.trim() || 'Blogg';
+  const publishedLabel = formatBlogDate(publishedAt);
   const fonts = await loadOgFonts();
 
   const excerptColor =
@@ -150,6 +154,9 @@ export async function renderBlogPostOgImage(
           </div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          {publishedLabel ? (
+            <div style={{ fontSize: 24, fontWeight: 600, opacity: 0.85 }}>{publishedLabel}</div>
+          ) : null}
           <div style={{ fontSize: OG_TITLE_MAX_PX, fontWeight: 700, lineHeight: 1.08 }}>
             {truncate(title, 120)}
           </div>
@@ -174,10 +181,17 @@ export async function renderBlogPostOgImageForPost(input: {
   slug: string;
   category_name: string | null;
   hero_image_url: string | null;
+  published_at: string | null;
 }): Promise<ImageResponse | Response> {
   if (blogOgImageSource(input.hero_image_url) === 'hero' && input.hero_image_url) {
     const fromHero = await renderBlogPostOgImageFromHero(input.hero_image_url);
     if (fromHero) return fromHero;
   }
-  return renderBlogPostOgImage(input.title, input.excerpt, input.slug, input.category_name);
+  return renderBlogPostOgImage(
+    input.title,
+    input.excerpt,
+    input.slug,
+    input.category_name,
+    input.published_at,
+  );
 }

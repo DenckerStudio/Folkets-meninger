@@ -15,13 +15,19 @@ const deferredSrc = readFileSync(
 const actionsSrc = readFileSync(join(process.cwd(), 'components/sak/sak-page-actions.tsx'), 'utf8');
 const stanceSrc = readFileSync(join(process.cwd(), 'app/dashboard/sak/[id]/stance-section.tsx'), 'utf8');
 
+const h1Index = pageSrc.indexOf('id="sak-tittel"');
 const kortFortaltIndex = pageSrc.indexOf('<SakKortFortalt');
 const stanceIndex = pageSrc.indexOf('<StanceSection');
+assert.ok(h1Index >= 0, 'page.tsx skal rendre sak-tittel');
 assert.ok(kortFortaltIndex >= 0, 'page.tsx skal rendre SakKortFortalt');
 assert.ok(stanceIndex >= 0, 'page.tsx skal rendre StanceSection');
 assert.ok(
-  kortFortaltIndex < stanceIndex,
-  'StanceSection skal komme etter SakKortFortalt på sakssiden',
+  h1Index < stanceIndex,
+  'StanceSection skal ligge rett etter tittelen for rask stemmegivning',
+);
+assert.ok(
+  stanceIndex < kortFortaltIndex,
+  'StanceSection skal komme før SakKortFortalt',
 );
 
 assert.doesNotMatch(deferredSrc, /<StanceSection/, 'Deferred skal ikke lenger rendre StanceSection');
@@ -32,6 +38,10 @@ assert.match(
   'SakPageActions skal scrolle til holdningskortet',
 );
 assert.match(stanceSrc, /id=\{SAK_STANCE_SECTION_ANCHOR_ID\}/, 'stance-section skal ha anker-id');
+assert.match(stanceSrc, /SakDelBar/, 'stance-section skal ha Del-kontroller');
+assert.match(stanceSrc, /SakStanceInlineComparison/, 'stance-section skal vise sammenligning etter stemme');
+assert.match(stanceSrc, /SakTrialStanceSaveCta/, 'stance-section skal vise lagre-prøvestemme CTA');
+assert.match(stanceSrc, /writeTrialStance/, 'stance-section skal lagre prøvestemme lokalt');
 assert.match(
   stanceSrc,
   new RegExp(`id=\\{sakStanceSectionHeadingId\\(\\)\\}`),
