@@ -25,6 +25,7 @@ import {
 import { pollChoiceLabel } from '@/lib/polls/labels';
 import { FORMBRICKS_ACTION_POLL_VOTED } from '@/lib/formbricks/actions';
 import { trackFormbricksAction } from '@/lib/formbricks/track-client';
+import { trackRybbitEvent } from '@/lib/analytics/rybbit-events';
 import type { PollChoice, PollTotals } from '@/lib/polls/types';
 import {
   DEFAULT_EMBED_RADIUS,
@@ -188,6 +189,7 @@ export function SharePollWidget({
         setPending(null);
         stashPollChoice(pollId, null);
         trackFormbricksAction(FORMBRICKS_ACTION_POLL_VOTED);
+        trackRybbitEvent('poll_vote', { poll_id: pollId });
         if (variant === 'embed') {
           window.parent.postMessage({ version: 1, type: 'fm:voted', pollId }, '*');
         }

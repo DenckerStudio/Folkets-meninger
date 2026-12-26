@@ -159,6 +159,7 @@ function OversiktPanel({
   recommendationsState,
   stemmePlusActive,
   onRecommendationStatTab,
+  embedded,
 }: {
   platformState: PlatformLoadState;
   periodDays: AdminStatsPeriodDays;
@@ -168,6 +169,7 @@ function OversiktPanel({
   recommendationsState: RecommendationsLoadState;
   stemmePlusActive: number | null;
   onRecommendationStatTab: (tab: AdminStatistikkTabAction) => void;
+  embedded: boolean;
 }) {
   const trafficCollectionEnabled = isAnalyticsEnabled();
   const umamiData = umamiReadyData(umamiState);
@@ -267,7 +269,10 @@ function OversiktPanel({
             </div>
           ) : null}
 
-          {loadState.status === 'ready' && loadState.data.ready && loadState.data.user && loadState.data.traffic ? (
+          {embedded ? null : loadState.status === 'ready' &&
+            loadState.data.ready &&
+            loadState.data.user &&
+            loadState.data.traffic ? (
             trafficCollectionEnabled ? (
               <OverviewCards user={loadState.data.user} traffic={loadState.data.traffic} />
             ) : (
@@ -298,6 +303,7 @@ function StatTabPanel({
   umamiShareUrl,
   umamiAdminUrl,
   onRecommendationStatTab,
+  embedded,
 }: {
   tab: StatTabId;
   loadState: LoadState;
@@ -316,6 +322,7 @@ function StatTabPanel({
   umamiShareUrl: string | null;
   umamiAdminUrl: string | null;
   onRecommendationStatTab: (tab: AdminStatistikkTabAction) => void;
+  embedded: boolean;
 }) {
   const trafficCollectionEnabled = isAnalyticsEnabled();
 
@@ -363,6 +370,7 @@ function StatTabPanel({
         recommendationsState={recommendationsState}
         stemmePlusActive={stemmePlusActive}
         onRecommendationStatTab={onRecommendationStatTab}
+        embedded={embedded}
       />
     );
   }
@@ -706,6 +714,7 @@ export default function AdminStatistikkClient({
           umamiShareUrl={umamiShareHref}
           umamiAdminUrl={umamiHref}
           onRecommendationStatTab={handleRecommendationStatTab}
+          embedded={embedded}
         />
       </section>
 

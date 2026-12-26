@@ -17,6 +17,7 @@ export const ABOUT_SUGGESTION_SOURCES = [
   'veikart',
   'research',
   'nett',
+  'trafikk',
   'staende',
 ] as const;
 
@@ -111,6 +112,8 @@ export function aboutSuggestionSourceLabel(source: AboutSuggestionSource): strin
       return 'Research';
     case 'nett':
       return 'Nett';
+    case 'trafikk':
+      return 'Trafikk og data';
     case 'staende':
       return 'Stående forslag';
     default: {
@@ -474,6 +477,8 @@ export function visibleAboutSuggestions(args: {
   written: AboutWrittenPiece[];
   feedback: AboutSuggestionFeedback[];
   now?: Date;
+  /** Når false: ikke fyll på med stående Om-forslag (brukes når live trafikk-/DB-signaler finnes). */
+  allowEvergreenFallback?: boolean;
 }): AboutSuggestion[] {
   const now = args.now ?? new Date();
   const blockedKeys = new Set(
@@ -489,7 +494,12 @@ export function visibleAboutSuggestions(args: {
       !blockedKeys.has(item.key) &&
       !isAlreadyWritten(item.title, blockedTitles),
   );
-  return withEvergreenFallback(keptLive, [...args.written, ...blockedTitles]).filter(
+  const mergedWritten = [...args.written, ...blockedTitles];
+  const withFallback =
+    args.allowEvergreenFallback === false
+      ? keptLive
+      : withEvergreenFallback(keptLive, mergedWritten);
+  return withFallback.filter(
     (item) => !blockedKeys.has(item.key) && !isAlreadyWritten(item.title, blockedTitles),
   );
 }

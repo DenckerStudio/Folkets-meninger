@@ -11,6 +11,7 @@ import type { PollChoice, PollTotals } from '@/lib/polls/types';
 import { routes } from '@/lib/routes';
 import { FORMBRICKS_ACTION_POLL_VOTED } from '@/lib/formbricks/actions';
 import { trackFormbricksAction } from '@/lib/formbricks/track-client';
+import { trackRybbitEvent } from '@/lib/analytics/rybbit-events';
 
 type HeroOpenPollBallotProps = {
   poll: LandingHeroOpenPoll;
@@ -46,6 +47,7 @@ export function HeroOpenPollBallot({ poll }: HeroOpenPollBallotProps) {
         setUserVote(stashed);
         stashPollChoice(poll.pollId, null);
         trackFormbricksAction(FORMBRICKS_ACTION_POLL_VOTED);
+        trackRybbitEvent('poll_vote', { poll_id: poll.pollId });
       } catch {
         restoreStarted.current = false;
       }
