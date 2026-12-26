@@ -1,11 +1,9 @@
 import { validateAdminToolUrl } from '@/lib/admin/ops-tools/validate-admin-tool-url';
 
 export type AdminOpsToolId =
-  | 'feilsporing'
   | 'oppetid'
   | 'nyhetsbrev'
   | 'ai-minne'
-  | 'seo-ytelse'
   | 'serverovervaking'
   | 'docker-logger'
   | 'sosiale-medier'
@@ -32,13 +30,6 @@ export type AdminOpsToolConfig = AdminOpsToolDefinition & {
 /** Fast rekkefølge for faner — URL leses fra miljø ved runtime (server). */
 export const ADMIN_OPS_TOOL_DEFINITIONS: readonly AdminOpsToolDefinition[] = [
   {
-    id: 'feilsporing',
-    label: 'Feilsporing',
-    toolName: 'GlitchTip',
-    description: 'Overvåk og triager feil og unntak fra produksjon.',
-    envVar: 'GLITCHTIP_ADMIN_URL',
-  },
-  {
     id: 'oppetid',
     label: 'Oppetid',
     toolName: 'Uptime Kuma',
@@ -60,13 +51,6 @@ export const ADMIN_OPS_TOOL_DEFINITIONS: readonly AdminOpsToolDefinition[] = [
       'Søk i og legg til felles AI-minne for drift, produkt og redaksjon.',
     envVar: 'HINDSIGHT_ADMIN_URL',
     panelKind: 'hindsight',
-  },
-  {
-    id: 'seo-ytelse',
-    label: 'SEO & Ytelse',
-    toolName: 'Unlighthouse',
-    description: 'Ytelses- og SEO-gjennomgang av offentlige sider.',
-    envVar: 'UNLIGHTHOUSE_ADMIN_URL',
   },
   {
     id: 'serverovervaking',

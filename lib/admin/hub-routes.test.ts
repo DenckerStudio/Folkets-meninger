@@ -14,7 +14,18 @@ for (const row of ADMIN_LEGACY_PATH_REDIRECTS) {
   assert.notEqual(dest, row.sourcePath);
 }
 
-assert.equal(resolveAdminLegacyRedirect('/dashboard/admin/statistikk', ''), routes.admin);
+assert.equal(
+  resolveAdminLegacyRedirect('/dashboard/admin/statistikk', ''),
+  null,
+);
+assert.equal(
+  resolveAdminLegacyRedirect('/dashboard/admin/innhold/blogg', ''),
+  adminHubRoutes.innhold.omFolketsMeninger,
+);
+assert.equal(
+  resolveAdminLegacyRedirect('/dashboard/admin/innhold/ord-vs-handling', ''),
+  adminHubRoutes.innhold.ordVsHandling,
+);
 assert.equal(
   resolveAdminLegacyRedirect('/dashboard/admin/sak', ''),
   adminHubRoutes.innhold.sak,

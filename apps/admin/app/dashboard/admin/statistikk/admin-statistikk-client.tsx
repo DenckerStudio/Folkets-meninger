@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { PublicSiteLink } from '@/components/admin/public-site-link';
-import { BarChart3, Download } from 'lucide-react';
+import { Download } from 'lucide-react';
 import type { AdminAnalyticsOverview } from '@/lib/admin/analytics/overview';
 import type { AdminHttpErrorsOverview } from '@/lib/admin/analytics/http-errors';
 import type { AdminPlatformMetrics } from '@/lib/admin/analytics/platform-metrics';
@@ -17,7 +17,13 @@ import { AnalyticsCollectionDisabled } from '@/components/admin/analytics/analyt
 import { PlatformKeyMetrics } from '@/components/admin/analytics/platform-key-metrics';
 import { PlatformTimeSeriesChart } from '@/components/admin/analytics/platform-time-series-chart';
 import { AdminStatsPeriodPicker } from '@/components/admin/analytics/admin-stats-period-picker';
+import { AdminAnalyticsEmbedPanel } from '@/components/admin/analytics/admin-analytics-embed-panel';
 import { UmamiActiveBadge } from '@/components/admin/analytics/umami-active-badge';
+import { useUmamiActiveVisitors } from '@/components/admin/analytics/use-umami-active-visitors';
+import type {
+  AdminAnalyticsEmbedToolConfig,
+  AdminAnalyticsEmbedToolId,
+} from '@/lib/admin/analytics/admin-analytics-embed-tools';
 import type { AdminStatistikkTabAction } from '@/lib/admin/analytics/recommendation-actions';
 import { UmamiKeyMetrics } from '@/components/admin/analytics/umami-key-metrics';
 import { UmamiTrafficDistributions } from '@/components/admin/analytics/umami-traffic-distributions';
@@ -42,6 +48,7 @@ const STAT_TABS = [
   { id: 'umami', label: 'Umami' },
   { id: 'deling', label: 'Deling' },
   { id: 'feil', label: 'Feil' },
+  { id: 'verktoy', label: 'Verktøy' },
   { id: 'eksport', label: 'Eksport' },
 ] as const;
 
@@ -158,8 +165,9 @@ function OversiktPanel({
   umamiState,
   recommendationsState,
   stemmePlusActive,
+  activeVisitors,
+  activeVisitorsLoading,
   onRecommendationStatTab,
-  embedded,
 }: {
   platformState: PlatformLoadState;
   periodDays: AdminStatsPeriodDays;
@@ -168,8 +176,9 @@ function OversiktPanel({
   umamiState: UmamiLoadState;
   recommendationsState: RecommendationsLoadState;
   stemmePlusActive: number | null;
+  activeVisitors: number | null;
+  activeVisitorsLoading: boolean;
   onRecommendationStatTab: (tab: AdminStatistikkTabAction) => void;
-  embedded: boolean;
 }) {
   const trafficCollectionEnabled = isAnalyticsEnabled();
   const umamiData = umamiReadyData(umamiState);
@@ -185,10 +194,7 @@ function OversiktPanel({
     <div className="min-w-0 space-y-6 overflow-x-hidden">
       <div className="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-muted/20 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-wrap items-center gap-3">
-          <UmamiActiveBadge
-            count={umamiData?.activeVisitors ?? null}
-            loading={umamiLoading}
-          />
+          <UmamiActiveBadge count={activeVisitors} loading={activeVisitorsLoading} />
           <AdminStatsPeriodPicker
             periodDays={periodDays}
             onPeriodChange={onPeriodChange}
@@ -269,7 +275,7 @@ function OversiktPanel({
             </div>
           ) : null}
 
-          {embedded ? null : loadState.status === 'ready' &&
+          {loadState.status === 'ready' &&
             loadState.data.ready &&
             loadState.data.user &&
             loadState.data.traffic ? (
@@ -302,8 +308,12 @@ function StatTabPanel({
   stemmePlusActive,
   umamiShareUrl,
   umamiAdminUrl,
+  analyticsEmbedTools,
+  analyticsEmbedTabId,
+  onAnalyticsEmbedTabChange,
+  activeVisitors,
+  activeVisitorsLoading,
   onRecommendationStatTab,
-  embedded,
 }: {
   tab: StatTabId;
   loadState: LoadState;
@@ -321,13 +331,27 @@ function StatTabPanel({
   stemmePlusActive: number | null;
   umamiShareUrl: string | null;
   umamiAdminUrl: string | null;
+  analyticsEmbedTools: AdminAnalyticsEmbedToolConfig[];
+  analyticsEmbedTabId: AdminAnalyticsEmbedToolId | null;
+  onAnalyticsEmbedTabChange: (id: AdminAnalyticsEmbedToolId) => void;
+  activeVisitors: number | null;
+  activeVisitorsLoading: boolean;
   onRecommendationStatTab: (tab: AdminStatistikkTabAction) => void;
-  embedded: boolean;
 }) {
   const trafficCollectionEnabled = isAnalyticsEnabled();
 
   if (tab === 'eksport') {
     return <ExportPanel downloading={downloading} onDownloadCsv={onDownloadCsv} />;
+  }
+
+  if (tab === 'verktoy') {
+    return (
+      <AdminAnalyticsEmbedPanel
+        tools={analyticsEmbedTools}
+        selectedId={analyticsEmbedTabId}
+        onSelectId={onAnalyticsEmbedTabChange}
+      />
+    );
   }
 
   if (tab === 'umami') {
@@ -369,8 +393,9 @@ function StatTabPanel({
         umamiState={umamiState}
         recommendationsState={recommendationsState}
         stemmePlusActive={stemmePlusActive}
+        activeVisitors={activeVisitors}
+        activeVisitorsLoading={activeVisitorsLoading}
         onRecommendationStatTab={onRecommendationStatTab}
-        embedded={embedded}
       />
     );
   }
@@ -461,12 +486,15 @@ function normalizedUmamiAdminHref(value: string | null | undefined): string | nu
 export default function AdminStatistikkClient({
   umamiAdminUrl = null,
   umamiShareUrl = null,
-  embedded = false,
+  analyticsEmbedTools = [],
+  initialAnalyticsEmbedTabId = null,
 }: {
   umamiAdminUrl?: string | null;
   umamiShareUrl?: string | null;
-  embedded?: boolean;
+  analyticsEmbedTools?: AdminAnalyticsEmbedToolConfig[];
+  initialAnalyticsEmbedTabId?: AdminAnalyticsEmbedToolId | null;
 }) {
+  const { count: activeVisitors, loading: activeVisitorsLoading } = useUmamiActiveVisitors();
   const umamiHref = normalizedUmamiAdminHref(umamiAdminUrl);
   const umamiShareHref = normalizedUmamiAdminHref(umamiShareUrl);
   const tablistId = useId();
@@ -479,6 +507,9 @@ export default function AdminStatistikkClient({
   const [recommendationsState, setRecommendationsState] =
     useState<RecommendationsLoadState>({ status: 'loading' });
   const [downloading, setDownloading] = useState(false);
+  const [analyticsEmbedTabId, setAnalyticsEmbedTabId] = useState<AdminAnalyticsEmbedToolId | null>(
+    initialAnalyticsEmbedTabId,
+  );
 
   const loadUmami = useCallback(async (days: AdminStatsPeriodDays) => {
     setUmamiState({ status: 'loading' });
@@ -608,9 +639,10 @@ export default function AdminStatistikkClient({
 
   return (
     <div className="min-w-0 max-w-full space-y-6 overflow-x-clip">
-      {embedded ? (
+      <div>
         <p className="text-sm text-muted-foreground">
-          Plattformtall fra databasen, besøk og deling. Myndighetseksport finnes under fanen Eksport.
+          Plattformtall fra databasen, besøk og deling. Rybbit, GlitchTip og Unlighthouse finnes under
+          fanen Verktøy. Myndighetseksport finnes under Eksport.
           {umamiHref ? (
             <>
               {' '}
@@ -623,46 +655,13 @@ export default function AdminStatistikkClient({
                   VURDER_FOCUS_RING,
                 )}
               >
-                Åpne trafikk i Umami
-                <span className="sr-only">
-                  {' '}
-                  (åpnes i ny fane med detaljert trafikk i Umami)
-                </span>
+                Åpne detaljert trafikk i Umami
+                <span aria-hidden="true"> ↗</span>
               </a>
             </>
           ) : null}
         </p>
-      ) : (
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
-            <BarChart3 className="w-6 h-6 text-brand" aria-hidden />
-            Statistikk
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Plattformtall fra databasen, besøk og deling. Myndighetseksport finnes under fanen Eksport.
-          </p>
-          {umamiHref ? (
-            <p className="mt-2 text-sm">
-              <a
-                href={umamiHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={cn(
-                  'font-medium text-brand underline-offset-4 hover:underline',
-                  VURDER_FOCUS_RING,
-                )}
-              >
-                Åpne detaljert trafikk i Umami
-                <span aria-hidden="true"> ↗</span>
-                <span className="sr-only">
-                  {' '}
-                  (åpnes i ny fane med detaljert trafikk i Umami)
-                </span>
-              </a>
-            </p>
-          ) : null}
-        </div>
-      )}
+      </div>
 
       <div
         className="-mx-1 flex gap-1 overflow-x-auto rounded-xl bg-muted/50 p-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden"
@@ -713,12 +712,16 @@ export default function AdminStatistikkClient({
           stemmePlusActive={stemmePlusActive}
           umamiShareUrl={umamiShareHref}
           umamiAdminUrl={umamiHref}
+          analyticsEmbedTools={analyticsEmbedTools}
+          analyticsEmbedTabId={analyticsEmbedTabId}
+          onAnalyticsEmbedTabChange={setAnalyticsEmbedTabId}
+          activeVisitors={activeVisitors}
+          activeVisitorsLoading={activeVisitorsLoading}
           onRecommendationStatTab={handleRecommendationStatTab}
-          embedded={embedded}
         />
       </section>
 
-      {embedded ? null : <AdminBackLink />}
+      <AdminBackLink />
     </div>
   );
 }

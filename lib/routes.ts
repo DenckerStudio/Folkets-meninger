@@ -69,8 +69,9 @@ export const routes = {
   profile: (id: string) => `/profil/${id}`,
   admin: `${DASHBOARD_PREFIX}/admin`,
   adminGodkjenning: `${DASHBOARD_PREFIX}/admin/godkjenning`,
-  /** Statistikk er slått sammen med oversikt på `admin`. */
-  adminStats: `${DASHBOARD_PREFIX}/admin`,
+  adminStatistikk: `${DASHBOARD_PREFIX}/admin/statistikk`,
+  /** @deprecated Bruk `adminStatistikk`. */
+  adminStats: `${DASHBOARD_PREFIX}/admin/statistikk`,
   adminReels: `${DASHBOARD_PREFIX}/admin/godkjenning`,
   adminForslag: `${DASHBOARD_PREFIX}/admin/data/appens-fremtid`,
   adminInnholdInnspill: `${DASHBOARD_PREFIX}/admin/innhold/innspill`,
