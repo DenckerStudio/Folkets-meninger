@@ -12,6 +12,7 @@ import {
   isPublishingSomeChannel,
 } from '@/lib/admin/publishing-studio/channels';
 import { createPostizDraftFromStudio } from '@/lib/admin/publishing-studio/postiz-client';
+import { defaultNextOsloMorningUtc } from '@/lib/format/oslo-datetime';
 import {
   createNewsletterDraftForAdmin,
   createSomeDraftForAdmin,
@@ -234,13 +235,21 @@ export async function handleSomeDraftPostizPlanPost(
     parsedJson.data && typeof parsedJson.data === 'object' && !Array.isArray(parsedJson.data)
       ? (parsedJson.data as Record<string, unknown>)
       : null;
-  const publishAt =
-    typeof record?.publish_at === 'string' ? record.publish_at.trim() : draft.scheduledAt;
-  if (!publishAt || Date.parse(publishAt) <= Date.now()) {
-    return {
-      status: 400,
-      body: { error: 'Velg et planlagt tidspunkt i fremtiden (Europe/Oslo).' },
-    };
+  const mode = record?.mode === 'schedule' ? 'schedule' : 'draft';
+
+  let publishAt: string;
+  if (mode === 'schedule') {
+    const scheduled =
+      typeof record?.publish_at === 'string' ? record.publish_at.trim() : draft.scheduledAt;
+    publishAt = scheduled?.trim() || defaultNextOsloMorningUtc().toISOString();
+    if (!publishAt || Date.parse(publishAt) <= Date.now()) {
+      return {
+        status: 400,
+        body: { error: 'Velg et planlagt tidspunkt i fremtiden (Europe/Oslo).' },
+      };
+    }
+  } else {
+    publishAt = draft.scheduledAt?.trim() || new Date().toISOString();
   }
 
   if (!isPublishingSomeChannel(draft.channel)) {
@@ -255,19 +264,27 @@ export async function handleSomeDraftPostizPlanPost(
       hashtags: draft.hashtags,
     }),
     publishAtUtc: publishAt,
-    type: 'schedule',
+    type: mode,
   });
   if (!postiz.ok) {
     return { status: postiz.status, body: { error: postiz.error } };
   }
 
+  const patch =
+    mode === 'schedule'
+      ? {
+          scheduled_at: publishAt,
+          workflow_status: 'scheduled' as const,
+          postiz_draft_ref: postiz.postId,
+        }
+      : {
+          workflow_status: 'draft' as const,
+          postiz_draft_ref: postiz.postId,
+        };
+
   const { draft: updated, tableMissing: patchMissing } = await deps.updateSome(
     id,
-    {
-      scheduled_at: publishAt,
-      workflow_status: 'scheduled',
-      postiz_draft_ref: postiz.postId,
-    },
+    patch,
     auth.userId,
   );
   if (patchMissing) {
@@ -277,14 +294,19 @@ export async function handleSomeDraftPostizPlanPost(
     return { status: 500, body: { error: 'Postiz-utkast ble opprettet, men lokal lagring feilet.' } };
   }
 
+  const message =
+    mode === 'schedule'
+      ? 'Planlagt i Postiz med valgt tidspunkt. Bekreft i Postiz om du vil se innlegget i køen.'
+      : 'Utkast sendt til Postiz — ingenting er publisert eller planlagt automatisk.';
+
   return {
     status: 200,
     body: {
       ok: true,
       postizPostId: postiz.postId,
       draft: updated,
-      message:
-        'Planlagt i Postiz med valgt tidspunkt. Bekreft i Postiz om du vil se innlegget i køen.',
+      mode,
+      message,
     },
   };
 }

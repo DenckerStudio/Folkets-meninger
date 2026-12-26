@@ -44,4 +44,14 @@ assert.ok(
   blockedResult.blockers.some((line) => line.includes('alternativeProposalChecked')),
 );
 
+const unverifiedVote = structuredClone(readyForm);
+unverifiedVote.stortingetVote.position = 'ikke_verifisert';
+const unverifiedResult = assessOrdVsHandlingApprovalReadiness(unverifiedVote);
+assert.equal(unverifiedResult.canApprove, false);
+assert.ok(
+  unverifiedResult.blockers.some((line) =>
+    line.includes('Mangler verifisert votering'),
+  ),
+);
+
 console.log('lib/admin/ord-vs-handling/approval-gate.test.ts ok');

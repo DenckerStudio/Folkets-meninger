@@ -8,6 +8,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { SurfaceCard } from '@/components/dashboard/surface-card';
 import { assessOrdVsHandlingApprovalReadiness } from '@/lib/admin/ord-vs-handling/approval-gate';
 import {
+  isOrdVsHandlingVoteVerified,
+  ordVsHandlingVotePositionLabel,
+} from '@/lib/admin/ord-vs-handling/vote-verification';
+import {
   ORD_VS_HANDLING_WORKFLOW_STATUS_LABELS,
 } from '@/lib/admin/ord-vs-handling/workflow-status';
 import type { OrdVsHandlingDraftRow } from '@/lib/admin/ord-vs-handling/types';
@@ -80,6 +84,7 @@ export function OrdVsHandlingDraftCard({
 
   const statusLabel = ORD_VS_HANDLING_WORKFLOW_STATUS_LABELS[draft.workflowStatus];
   const canAct = draft.workflowStatus === 'til_vurdering' && !disabled;
+  const voteVerified = isOrdVsHandlingVoteVerified(draft.formPayload.stortingetVote.position);
 
   async function approve() {
     setBusy(true);
@@ -166,6 +171,12 @@ export function OrdVsHandlingDraftCard({
             {draft.source === 'n8n' ? (
               <span className="text-xs text-muted-foreground">Fra n8n</span>
             ) : null}
+            {!voteVerified ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-950 dark:bg-amber-950/50 dark:text-amber-100">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                Mangler verifisert votering – bekreft før godkjenning til CMS
+              </span>
+            ) : null}
           </div>
           <h3 className="text-base font-semibold text-foreground break-words">
             {draft.workingTitle}
@@ -231,6 +242,9 @@ export function OrdVsHandlingDraftCard({
               label="Votering"
               date={draft.formPayload.stortingetVote.date}
               url={draft.formPayload.stortingetVote.primarySourceUrl}
+              detail={`Stemmegivning: ${ordVsHandlingVotePositionLabel(
+                draft.formPayload.stortingetVote.position,
+              )}`}
             />
           </div>
 
@@ -321,13 +335,16 @@ export function OrdVsHandlingDraftCard({
   );
 }
 
-function MotionFactRow(props: { label: string; date: string; url: string }) {
+function MotionFactRow(props: { label: string; date: string; url: string; detail?: string }) {
   return (
     <div className="min-w-0 rounded-xl border border-border bg-muted/20 p-3">
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
         {props.label}
       </p>
       <p className="mt-1 font-medium text-foreground">{props.date}</p>
+      {props.detail ? (
+        <p className="mt-1 text-sm text-muted-foreground">{props.detail}</p>
+      ) : null}
       {props.url ? (
         <a
           href={props.url}

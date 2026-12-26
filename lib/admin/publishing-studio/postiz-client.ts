@@ -24,6 +24,30 @@ export type CreatePostizDraftInput = {
   type?: 'draft' | 'schedule';
 };
 
+export type BuildPostizCreatePostRequestBodyInput = CreatePostizDraftInput & {
+  integrationId: string;
+  type: 'draft' | 'schedule';
+};
+
+/** Ren payload-bygger — brukes av API og enhetstester. */
+export function buildPostizCreatePostRequestBody(
+  input: BuildPostizCreatePostRequestBodyInput,
+): Record<string, unknown> {
+  return {
+    type: input.type,
+    date: input.publishAtUtc,
+    shortLink: true,
+    tags: [{ value: '', label: '' }],
+    posts: [
+      {
+        integration: { id: input.integrationId },
+        value: [{ content: input.content, image: [] as string[] }],
+        settings: { __type: POSTIZ_TYPE_BY_CHANNEL[input.channel] },
+      },
+    ],
+  };
+}
+
 export type CreatePostizDraftResult =
   | { ok: true; postId: string; postizType: 'draft' | 'schedule' }
   | { ok: false; status: number; error: string };
@@ -54,20 +78,14 @@ export async function createPostizDraftFromStudio(
     };
   }
 
-  const postizType = input.type ?? 'schedule';
-  const body = {
+  const postizType = input.type ?? 'draft';
+  const body = buildPostizCreatePostRequestBody({
+    channel: input.channel,
+    content: input.content,
+    publishAtUtc: input.publishAtUtc,
+    integrationId,
     type: postizType,
-    date: input.publishAtUtc,
-    shortLink: true,
-    tags: [{ value: '', label: '' }],
-    posts: [
-      {
-        integration: { id: integrationId },
-        value: [{ content: input.content, image: [] as string[] }],
-        settings: { __type: POSTIZ_TYPE_BY_CHANNEL[input.channel] },
-      },
-    ],
-  };
+  });
 
   try {
     const res = await fetch(`${base.replace(/\/+$/, '')}/posts`, {

@@ -54,4 +54,5 @@ export const ORD_VS_HANDLING_VOTE_LABELS: Record<
   mot: 'Mot',
   blank: 'Blank',
   ikke_tilstede: 'Ikke til stede',
+  ikke_verifisert: 'Ikke verifisert (må bekreftes)',
 };

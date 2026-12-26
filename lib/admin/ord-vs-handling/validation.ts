@@ -1,11 +1,11 @@
 import {
   ORD_VS_HANDLING_COUNTERPART_MODES,
   ORD_VS_HANDLING_SUBJECT_KINDS,
-  ORD_VS_HANDLING_VOTE_POSITIONS,
   type OrdVsHandlingFormPayload,
   type OrdVsHandlingValidationIssue,
   type OrdVsHandlingValidationResult,
 } from '@/lib/admin/ord-vs-handling/types';
+import { normalizeOrdVsHandlingVotePosition } from '@/lib/admin/ord-vs-handling/vote-verification';
 import {
   containsRelativeTimeWords,
   isExactIsoDate,
@@ -81,10 +81,7 @@ export function normalizeOrdVsHandlingForm(raw: unknown): OrdVsHandlingFormPaylo
     return null;
   }
 
-  const position = asKind(vote.position);
-  if (!position || !(ORD_VS_HANDLING_VOTE_POSITIONS as readonly string[]).includes(position)) {
-    return null;
-  }
+  const position = normalizeOrdVsHandlingVotePosition(vote.position);
 
   const mode = asKind(counterpart.mode);
   if (!mode || !(ORD_VS_HANDLING_COUNTERPART_MODES as readonly string[]).includes(mode)) {
@@ -112,7 +109,7 @@ export function normalizeOrdVsHandlingForm(raw: unknown): OrdVsHandlingFormPaylo
     stortingetVote: {
       issueId: typeof vote.issueId === 'string' ? vote.issueId.trim() : '',
       date: typeof vote.date === 'string' ? vote.date.trim() : '',
-      position: position as OrdVsHandlingFormPayload['stortingetVote']['position'],
+      position,
       primarySourceUrl:
         typeof vote.primarySourceUrl === 'string' ? vote.primarySourceUrl.trim() : '',
       voteNote: typeof vote.voteNote === 'string' ? vote.voteNote.trim() || null : null,
@@ -192,6 +189,15 @@ export function validateOrdVsHandlingForm(
 
   if (!isHttpUrl(form.statement.primarySourceUrl)) {
     pushIssue(issues, 'statement.primarySourceUrl', 'Primærkilde må være en gyldig http(s)-URL.');
+  }
+
+  if (form.stortingetVote.position === 'ikke_verifisert') {
+    pushIssue(
+      issues,
+      'stortingetVote.position',
+      'Votering er ikke verifisert mot Stortinget — bekreft stemmegivning før godkjenning.',
+      'warning',
+    );
   }
 
   if (!/^\d{3,12}$/.test(form.stortingetVote.issueId)) {

@@ -17,6 +17,7 @@ import {
   normalizeOrdVsHandlingForm,
   validateOrdVsHandlingForm,
 } from '@/lib/admin/ord-vs-handling/validation';
+import { ordVsHandlingIngestRequiresPassingValidation } from '@/lib/admin/ord-vs-handling/vote-verification';
 import { getServiceSupabase } from '@/lib/supabase';
 
 const TABLE = 'ord_vs_handling_drafts';
@@ -273,7 +274,10 @@ export async function ingestOrdVsHandlingDraftFromN8n(
 
   const validation = validateOrdVsHandlingForm(form);
   const factReceipt = buildOrdVsHandlingFactReceipt(form, validation);
-  if (!validation.ok) {
+  if (
+    !validation.ok &&
+    ordVsHandlingIngestRequiresPassingValidation(form)
+  ) {
     return { ok: false, reason: 'validation_failed', validation };
   }
 
