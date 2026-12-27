@@ -5,7 +5,8 @@ import { createNotification } from '@/lib/notifications';
 import { cronAuthResponse, verifyCronAuth } from '@/lib/cron-auth';
 import { buildCategoryAlertBody } from '@/lib/notifications/enrichment';
 import { capLastSeenMs, isCaseFinished, isCaseOlderThan, DEFAULT_MAX_CASE_AGE_DAYS } from '@/lib/notifications/filters';
-import { userHasStemmePlus } from '@/lib/stemme-plus/service';
+import { getUserSubscription } from '@/lib/stemme-plus/service';
+import { hasFullNotificationEntitlements } from '@/lib/stemme-plus/gates';
 
 export const dynamic = 'force-dynamic';
 
@@ -76,7 +77,8 @@ export async function GET(request: Request) {
 
       const results = await Promise.all(
         [...userIds].map(async (userId) => {
-          const isPlus = await userHasStemmePlus(userId);
+          const subscription = await getUserSubscription(userId);
+          const richAlerts = hasFullNotificationEntitlements(subscription);
           return createNotification({
             userId,
             type: 'new_case_in_category',
@@ -84,7 +86,7 @@ export async function GET(request: Request) {
             title: `Ny sak i ${issue.category}`,
             body: buildCategoryAlertBody(
               { title: issue.title, category: issue.category, status: issue.status },
-              isPlus,
+              richAlerts,
             ),
             url: `/dashboard/sak/${issue.id}`,
             data: {
@@ -92,7 +94,7 @@ export async function GET(request: Request) {
               category: issue.category,
               status: issue.status,
               date: issue.date,
-              stemmePlus: isPlus,
+              stemmePlus: richAlerts,
             },
             origin,
           });

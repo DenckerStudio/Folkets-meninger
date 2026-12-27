@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { Loader2, Search, SpellCheck } from 'lucide-react';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { Button } from '@/components/ui/button';
-import { StemmePlusBadge } from '@/components/profile/stemme-plus-badge';
 import { useAuth } from '@/hooks/use-auth';
+import { isStemmePlusProductPausedPublic } from '@/lib/product/flags';
 import {
   RETTSSKRIVING_DRAFT_MIN,
   SOURCE_QUERY_MIN,
@@ -40,6 +41,7 @@ export function ComposerStemmeAssists({
   className,
 }: ComposerStemmeAssistsProps) {
   const { user, loading: authLoading } = useAuth();
+  const pathname = usePathname();
   const [fetchedGate, setFetchedGate] = useState<ChatGateReason | 'loading'>('loading');
   const [tab, setTab] = useState<AssistTab>(null);
 
@@ -115,13 +117,15 @@ export function ComposerStemmeAssists({
       >
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          Laster Stemme+-hjelp…
+          Laster skrivehjelp…
         </p>
       </div>
     );
   }
 
   if (gate === 'login' || gate === 'free') {
+    const paused = isStemmePlusProductPausedPublic();
+    const loginHref = loginWithNext(pathname ?? routes.minSide);
     return (
       <div
         data-composer-assists="gated"
@@ -131,20 +135,28 @@ export function ComposerStemmeAssists({
         )}
       >
         <div className="min-w-0 space-y-1">
-          <p className="text-sm font-medium text-foreground">Rettskriv og kilder med Stemme+</p>
+          <p className="text-sm font-medium text-foreground">Rettskriving og kildesøk</p>
           <p className="text-xs text-muted-foreground">
-            Få rettskriving av begrunnelsen og søk etter oppdaterte kilder mens du skriver.
+            Sjekk begrunnelsen og søk etter oppdaterte kilder mens du skriver.
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <StemmePlusBadge size="sm" />
+        {gate === 'login' ? (
           <Link
-            href={gate === 'login' ? loginWithNext(routes.stemmePlus) : routes.stemmePlus}
-            className="inline-flex rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground"
+            href={loginHref}
+            className="inline-flex shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground"
           >
-            {gate === 'login' ? 'Logg inn' : 'Se Stemme+'}
+            Logg inn
           </Link>
-        </div>
+        ) : paused ? (
+          <p className="text-xs text-muted-foreground shrink-0">Kun for innloggede</p>
+        ) : (
+          <Link
+            href={routes.stemmePlus}
+            className="inline-flex shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground"
+          >
+            Se Stemme+
+          </Link>
+        )}
       </div>
     );
   }
@@ -160,7 +172,7 @@ export function ComposerStemmeAssists({
       className={cn('space-y-3 rounded-2xl border border-border bg-muted/10 px-3 py-3', className)}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <p className="mr-auto text-xs font-medium text-muted-foreground">Stemme+-hjelp</p>
+        <p className="mr-auto text-xs font-medium text-muted-foreground">Skrivehjelp</p>
         <Button
           type="button"
           size="sm"

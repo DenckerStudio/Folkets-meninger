@@ -33,6 +33,9 @@ import { requirePremiumFeatureAccess } from '@/lib/stemme-plus/entitlement';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
+  const disabled = blockIfUserByokDisabled();
+  if (disabled) return disabled;
+
   const gate = await requirePremiumFeatureAccess();
   if (!gate.ok) {
     return NextResponse.json({ error: gate.error }, { status: gate.status });

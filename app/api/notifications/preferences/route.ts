@@ -6,7 +6,7 @@ import {
   normalizeNotificationPreferences,
   isMissingColumnError,
 } from '@/lib/notifications/filters';
-import { normalizeFrequenciesForTier } from '@/lib/stemme-plus/gates';
+import { hasFullNotificationEntitlements, normalizeFrequenciesForTier } from '@/lib/stemme-plus/gates';
 import { getOwnSubscription } from '@/lib/stemme-plus/service';
 import { isStemmePlusActive } from '@/lib/stemme-plus/tier';
 
@@ -41,6 +41,7 @@ function buildResponse(
   hasV2: boolean,
 ) {
   const isPlus = isStemmePlusActive(subscription);
+  const fullEntitlements = hasFullNotificationEntitlements(subscription);
   return {
     preferences: {
       email_enabled: (row?.email_enabled as boolean | null | undefined) ?? true,
@@ -48,9 +49,10 @@ function buildResponse(
         normalizeEmailFrequencyByChannel((row?.email_frequency_by_channel ?? null) as Record<string, unknown> | null),
         subscription,
       ),
-      ...normalizeNotificationPreferences(hasV2 ? row : null, isPlus),
+      ...normalizeNotificationPreferences(hasV2 ? row : null, fullEntitlements),
     },
     stemme_plus: isPlus,
+    full_notification_entitlements: fullEntitlements,
     v2_available: hasV2,
   };
 }
@@ -110,7 +112,7 @@ export async function POST(request: Request) {
     }
 
     const subscription = await getOwnSubscription(user.id);
-    const isPlus = isStemmePlusActive(subscription);
+    const fullEntitlements = hasFullNotificationEntitlements(subscription);
 
     const legacyUpdate: Record<string, unknown> = { user_id: user.id };
     if (typeof payload.email_enabled === 'boolean') legacyUpdate.email_enabled = payload.email_enabled;
@@ -139,7 +141,7 @@ export async function POST(request: Request) {
     if (touchesV2) {
       // Merge with stored values, then normalize for tier: free users always get
       // the free defaults for Stemme+ fields (A, B, C, e-post, frekvens).
-      const merged = normalizeNotificationPreferences({ ...(current.data ?? {}), ...payload }, isPlus);
+      const merged = normalizeNotificationPreferences({ ...(current.data ?? {}), ...payload }, fullEntitlements);
       Object.assign(update, merged);
     }
 

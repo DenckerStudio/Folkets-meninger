@@ -1,4 +1,8 @@
 import { isFormbricksE2eMode } from '@/lib/admin/formbricks/e2e-mode';
+import {
+  isBrukereDetailE2eMode,
+  isHenvendelserE2eMode,
+} from '@/lib/admin/henvendelser/e2e-mode';
 
 /**
  * fm-admin middleware: paths som slipper gjennom uten innlogget admin-økt.
@@ -25,10 +29,21 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
     if (pathname === '/e2e/admin-hub-nav') return true;
     if (pathname === '/e2e/admin-legacy-redirect') return true;
   }
+  if (process.env.FM_ADMIN_OVERSIKT_E2E === '1' && pathname === '/e2e/admin-oversikt') {
+    return true;
+  }
   if (isFormbricksE2eMode()) {
     if (pathname === '/e2e/formbricks') return true;
     if (pathname === '/e2e/formbricks/godkjenning') return true;
     if (pathname.startsWith('/api/e2e/formbricks')) return true;
+  }
+  if (isHenvendelserE2eMode()) {
+    if (pathname === '/e2e/henvendelser') return true;
+    if (pathname.startsWith('/api/e2e/henvendelser')) return true;
+  }
+  if (isBrukereDetailE2eMode()) {
+    if (pathname === '/e2e/brukere') return true;
+    if (pathname.startsWith('/api/e2e/brukere')) return true;
   }
   return false;
 }

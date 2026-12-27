@@ -1,3 +1,4 @@
+import { blockIfAiChatDisabled } from '@/lib/chat/server-guard';
 import { runSakContextRetrieve } from '@/lib/chat/sak-context';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { requirePremiumFeatureAccess } from '@/lib/stemme-plus/entitlement';
@@ -6,6 +7,9 @@ import { trustedClientIp } from '@/lib/trusted-client-ip';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
+  const chatOff = blockIfAiChatDisabled();
+  if (chatOff) return chatOff;
+
   const gate = await requirePremiumFeatureAccess();
   if (!gate.ok) {
     return Response.json({ error: gate.error }, { status: gate.status });

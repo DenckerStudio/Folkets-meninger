@@ -1,7 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState, useTransition } from 'react';
+import { StemmePlusLiveSupportPanel } from '@/components/admin/stemme-plus-live-support-panel';
 import { SupportGoalsAdmin } from '@/components/admin/support-goals-admin';
+import type { StemmePlusSupportSnapshot } from '@/lib/admin/users/stemme-plus-support-snapshot';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { PageHeader } from '@/components/page-header';
 import { STEMME_PLUS_SUBSCRIPTION_MIN_NOK } from '@/lib/stemme-plus/amount-nok';
@@ -17,11 +19,15 @@ type Supporter = {
 
 type StemmePlusAdminProps = {
   checkoutConfigured: boolean;
+  liveSupport: StemmePlusSupportSnapshot;
 };
 
 type AdminTab = 'supporters' | 'goals';
 
-export function StemmePlusAdmin({ checkoutConfigured: serverCheckoutConfigured }: StemmePlusAdminProps) {
+export function StemmePlusAdmin({
+  checkoutConfigured: serverCheckoutConfigured,
+  liveSupport,
+}: StemmePlusAdminProps) {
   const productPaused = isStemmePlusProductPaused();
   const [tab, setTab] = useState<AdminTab>(productPaused ? 'goals' : 'supporters');
   const [email, setEmail] = useState('');
@@ -95,6 +101,8 @@ export function StemmePlusAdmin({ checkoutConfigured: serverCheckoutConfigured }
             : `Tildel eller fjern Stemme+ (fra ${STEMME_PLUS_SUBSCRIPTION_MIN_NOK} kr/mnd) og styr støttemål.`
         }
       />
+
+      <StemmePlusLiveSupportPanel snapshot={liveSupport} />
 
       <div
         className="flex flex-wrap gap-2"

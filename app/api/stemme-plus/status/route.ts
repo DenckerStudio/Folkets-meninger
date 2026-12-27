@@ -6,7 +6,7 @@ import {
   isStemmePlusProductPaused,
   isUserByokEnabled,
 } from '@/lib/product/flags';
-import { isStripeCheckoutConfigured } from '@/lib/stripe/config';
+import { isStripeDonationCheckoutConfigured, isStripeSubscriptionCheckoutConfigured } from '@/lib/stripe/config';
 import { STEMME_PLUS_MONTHLY_PRICE_NOK } from '@/lib/stemme-plus/constants';
 import { readUserSubscription } from '@/lib/stemme-plus/service';
 import { isStemmePlusActive } from '@/lib/stemme-plus/tier';
@@ -42,7 +42,9 @@ export async function GET() {
     subscription_status: row.subscription_status ?? null,
     subscription_period_end: row.subscription_period_end ?? null,
     monthly_price_nok: STEMME_PLUS_MONTHLY_PRICE_NOK,
-    checkout_configured: isStripeCheckoutConfigured() && !paused,
+    checkout_configured: isStripeSubscriptionCheckoutConfigured() && !paused,
+    donations_checkout_configured:
+      isStripeDonationCheckoutConfigured() && isPublicDonationsEnabled(),
     purchases_paused: paused,
     has_stripe_customer: Boolean(row.stripe_customer_id),
     byok_encryption_ready: byokStorageReady(),
