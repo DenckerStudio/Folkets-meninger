@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import {
   emailMatchesInquiry,
-  escapePgIlikePattern,
+  inquiryEmailLookupValues,
   normalizeInquiryEmail,
 } from '@/lib/admin/users/email-inquiry-match';
 
 assert.equal(normalizeInquiryEmail('  A@B.COM '), 'a@b.com');
-assert.equal(escapePgIlikePattern('a_b%c*d'), 'a\\_b\\%c\\*d');
+assert.deepEqual(inquiryEmailLookupValues('  A@B.COM '), ['a@b.com', 'A@B.COM']);
+assert.deepEqual(inquiryEmailLookupValues('user*@example.com'), ['user*@example.com']);
 
 const target = normalizeInquiryEmail('user_x@example.com');
 assert.equal(emailMatchesInquiry('user_x@example.com', target), true);

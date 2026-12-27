@@ -1,25 +1,15 @@
-export type AdminSafeDisplayUrl = {
-  href: string;
-  external: boolean;
-};
-
-/** Kun http(s) eller intern relativ sti — for admin-visning av bruker-/skjemainndata. */
-export function adminSafeDisplayUrl(raw: string): AdminSafeDisplayUrl | null {
+/**
+ * Kun absolutte http(s)-URL-er — alt annet vises som ren tekst (ingen relative stier).
+ */
+export function adminSafeDisplayUrl(raw: string): string | null {
   const trimmed = raw.trim();
-  if (!trimmed) return null;
-
-  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
-    return { href: trimmed, external: false };
-  }
+  if (!trimmed || /\s/.test(trimmed)) return null;
 
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      return { href: parsed.href, external: true };
-    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    return parsed.href;
   } catch {
     return null;
   }
-
-  return null;
 }

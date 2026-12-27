@@ -14,6 +14,8 @@ export type StemmePlusSupportSnapshot = {
   dataMissing: boolean;
 };
 
+const CONTRIBUTION_PAGE_SIZE = 1000;
+
 function mapPoolRow(row: Record<string, unknown>): ActiveSupportPool {
   return {
     goal_id: String(row.goal_id),
@@ -28,6 +30,53 @@ function mapPoolRow(row: Record<string, unknown>): ActiveSupportPool {
   };
 }
 
+async function fetchContributionBreakdown(
+  service: ReturnType<typeof getServiceSupabase>,
+  periodStart: string,
+  periodEnd: string | null,
+): Promise<{ breakdown: StemmePlusSupportBreakdown } | { error: true }> {
+  let monthlyOre = 0;
+  let oneTimeOre = 0;
+  let offset = 0;
+
+  for (;;) {
+    let query = service
+      .from('support_contributions')
+      .select('kind, amount_ore, refunded_ore')
+      .gte('paid_at', periodStart)
+      .order('paid_at', { ascending: true })
+      .range(offset, offset + CONTRIBUTION_PAGE_SIZE - 1);
+    if (periodEnd) {
+      query = query.lte('paid_at', periodEnd);
+    }
+
+    const { data: rows, error } = await query;
+    if (error) return { error: true };
+
+    const batch = rows ?? [];
+    for (const row of batch) {
+      const net = Math.max(
+        Number((row as { amount_ore: number }).amount_ore) -
+          Number((row as { refunded_ore: number }).refunded_ore ?? 0),
+        0,
+      );
+      const kind = String((row as { kind: string }).kind);
+      if (kind === 'stemme_plus_subscription') monthlyOre += net;
+      else if (kind === 'one_time_donation') oneTimeOre += net;
+    }
+
+    if (batch.length < CONTRIBUTION_PAGE_SIZE) break;
+    offset += CONTRIBUTION_PAGE_SIZE;
+  }
+
+  return {
+    breakdown: {
+      monthlyNok: Math.floor(monthlyOre / 100),
+      oneTimeNok: Math.floor(oneTimeOre / 100),
+    },
+  };
+}
+
 export async function getStemmePlusSupportSnapshot(): Promise<StemmePlusSupportSnapshot> {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
     return { pool: null, breakdown: null, dataMissing: true };
@@ -36,47 +85,28 @@ export async function getStemmePlusSupportSnapshot(): Promise<StemmePlusSupportS
   const service = getServiceSupabase();
   const { data: poolRow, error: poolError } = await service.rpc('get_active_support_pool').maybeSingle();
 
-  if (poolError || !poolRow) {
+  if (poolError) {
+    return { pool: null, breakdown: null, dataMissing: true };
+  }
+
+  if (!poolRow) {
     return { pool: null, breakdown: null, dataMissing: false };
   }
 
   const pool = mapPoolRow(poolRow as Record<string, unknown>);
-  const periodStart = pool.period_start;
-  const periodEnd = pool.period_end;
+  const breakdownResult = await fetchContributionBreakdown(
+    service,
+    pool.period_start,
+    pool.period_end,
+  );
 
-  let query = service
-    .from('support_contributions')
-    .select('kind, amount_ore, refunded_ore')
-    .gte('paid_at', periodStart);
-  if (periodEnd) {
-    query = query.lte('paid_at', periodEnd);
-  }
-
-  const { data: rows, error: contribError } = await query;
-
-  if (contribError || !rows?.length) {
-    return { pool, breakdown: { monthlyNok: 0, oneTimeNok: 0 }, dataMissing: false };
-  }
-
-  let monthlyOre = 0;
-  let oneTimeOre = 0;
-  for (const row of rows) {
-    const net = Math.max(
-      Number((row as { amount_ore: number }).amount_ore) -
-        Number((row as { refunded_ore: number }).refunded_ore ?? 0),
-      0,
-    );
-    const kind = String((row as { kind: string }).kind);
-    if (kind === 'stemme_plus_subscription') monthlyOre += net;
-    else if (kind === 'one_time_donation') oneTimeOre += net;
+  if ('error' in breakdownResult) {
+    return { pool: null, breakdown: null, dataMissing: true };
   }
 
   return {
     pool,
-    breakdown: {
-      monthlyNok: Math.floor(monthlyOre / 100),
-      oneTimeNok: Math.floor(oneTimeOre / 100),
-    },
+    breakdown: breakdownResult.breakdown,
     dataMissing: false,
   };
 }

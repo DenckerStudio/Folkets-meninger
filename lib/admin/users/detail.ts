@@ -6,7 +6,7 @@ import type { ContactMessageAdminRow } from '@/lib/admin/contact-messages/types'
 import type { SiteFeedbackAdminRow } from '@/lib/admin/site-feedback/types';
 import {
   emailMatchesInquiry,
-  escapePgIlikePattern,
+  inquiryEmailLookupValues,
   normalizeInquiryEmail,
 } from '@/lib/admin/users/email-inquiry-match';
 import { getAdminUserById } from '@/lib/admin/users/service';
@@ -42,21 +42,28 @@ async function fetchInquiriesByEmail(email: string): Promise<AdminUserInquiries>
   }
 
   const service = getServiceSupabase();
-  const ilikeExact = escapePgIlikePattern(normalized);
+  const lookupValues = inquiryEmailLookupValues(email);
+  const emailOrFilter =
+    lookupValues.length === 1
+      ? null
+      : lookupValues.map((value) => `email.eq.${value}`).join(',');
+
+  const innspillQuery = service.from('site_feedback').select('*').order('created_at', {
+    ascending: false,
+  });
+  const kontaktQuery = service.from('contact_messages').select('*').order('created_at', {
+    ascending: false,
+  });
 
   const [innspillRes, kontaktRes] = await Promise.all([
-    service
-      .from('site_feedback')
-      .select('*')
-      .ilike('email', ilikeExact)
-      .order('created_at', { ascending: false })
-      .limit(20),
-    service
-      .from('contact_messages')
-      .select('*')
-      .ilike('email', ilikeExact)
-      .order('created_at', { ascending: false })
-      .limit(20),
+    (lookupValues.length === 1
+      ? innspillQuery.eq('email', lookupValues[0]!)
+      : innspillQuery.or(emailOrFilter!)
+    ).limit(50),
+    (lookupValues.length === 1
+      ? kontaktQuery.eq('email', lookupValues[0]!)
+      : kontaktQuery.or(emailOrFilter!)
+    ).limit(50),
   ]);
 
   const innspill: SiteFeedbackAdminRow[] = [];
@@ -106,7 +113,10 @@ async function fetchInquiriesByEmail(email: string): Promise<AdminUserInquiries>
     });
   }
 
-  return { innspill, kontakt };
+  return {
+    innspill: innspill.slice(0, 20),
+    kontakt: kontakt.slice(0, 20),
+  };
 }
 
 export async function getAdminUserDetail(

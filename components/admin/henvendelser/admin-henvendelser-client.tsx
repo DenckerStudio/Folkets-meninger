@@ -110,6 +110,7 @@ export function AdminHenvendelserClient({
   const [innspillSelected, setInnspillSelected] = useState<string | null>(null);
   const [innspillPinned, setInnspillPinned] = useState<SiteFeedbackAdminRow | null>(null);
   const innspillPinnedRef = useRef<SiteFeedbackAdminRow | null>(null);
+  const innspillSelectionLockRef = useRef<string | null>(null);
   useEffect(() => {
     innspillPinnedRef.current = innspillPinned;
   }, [innspillPinned]);
@@ -129,6 +130,7 @@ export function AdminHenvendelserClient({
 
   const focusInnspillById = useCallback(
     async (id: string) => {
+      innspillSelectionLockRef.current = id;
       setTab('innspill');
       setWorkflow('all');
       setCategoryFilter('all');
@@ -141,6 +143,7 @@ export function AdminHenvendelserClient({
         error?: string;
       };
       if (!res.ok || !data.item) {
+        innspillSelectionLockRef.current = null;
         setError(typeof data.error === 'string' ? data.error : 'Kunne ikke åpne innspillet.');
         return;
       }
@@ -174,6 +177,8 @@ export function AdminHenvendelserClient({
       setInnspillItems(items);
       setInnspillTotal(typeof data.total === 'number' ? data.total : 0);
       setInnspillSelected((current) => {
+        const lock = innspillSelectionLockRef.current;
+        if (lock) return lock;
         const pinned = innspillPinnedRef.current;
         if (current && (items.some((item) => item.id === current) || pinned?.id === current)) {
           return current;
@@ -243,10 +248,17 @@ export function AdminHenvendelserClient({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, status }),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        item?: SiteFeedbackAdminRow;
+      };
       if (!res.ok) {
         setError(typeof data.error === 'string' ? data.error : 'Kunne ikke oppdatere innspillet.');
         return;
+      }
+      if (data.item) {
+        setInnspillItems((prev) => prev.map((row) => (row.id === id ? data.item! : row)));
+        setInnspillPinned((prev) => (prev?.id === id ? data.item! : prev));
       }
       loadInnspill();
     });
@@ -433,7 +445,11 @@ export function AdminHenvendelserClient({
                       <button
                         type="button"
                         data-testid={`henvendelser-innspill-row-${item.id}`}
-                        onClick={() => setInnspillSelected(item.id)}
+                        onClick={() => {
+                          innspillSelectionLockRef.current = null;
+                          setInnspillPinned((prev) => (prev?.id === item.id ? prev : null));
+                          setInnspillSelected(item.id);
+                        }}
                         className={cn(
                           'w-full rounded-xl border p-3 text-left transition-colors',
                           active
@@ -733,15 +749,16 @@ function KontaktDetail({
 }
 
 function KontaktPageUrl({ url }: { url: string }) {
-  const safe = adminSafeDisplayUrl(url);
+  const href = adminSafeDisplayUrl(url);
   return (
     <p>
       <span className="text-muted-foreground">Side: </span>
-      {safe ? (
+      {href ? (
         <a
-          href={safe.href}
+          href={href}
           className="break-all text-brand underline-offset-4 hover:underline"
-          {...(safe.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+          target="_blank"
+          rel="noopener noreferrer"
         >
           {url}
         </a>
