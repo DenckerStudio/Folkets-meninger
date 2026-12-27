@@ -19,9 +19,10 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
 
-COPY --from=builder /app/apps/admin/public ./public
+# Standalone server runs with cwd `apps/admin`; static files are read from `apps/admin/public`.
+COPY --from=builder /app/apps/admin/public ./apps/admin/public
 # Root `public/brand` is the single source (also synced into apps/admin/public before build).
-COPY --from=builder /app/public/brand ./public/brand
+COPY --from=builder /app/public/brand ./apps/admin/public/brand
 COPY --from=builder --chown=nextjs:nodejs /app/apps/admin/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/apps/admin/.next/static ./apps/admin/.next/static
 
