@@ -10,7 +10,7 @@ export function AdminStatistikkE2eHarness({
   initialLegacyFane?: string | null;
 }) {
   return (
-    <div className="space-y-6" data-testid="admin-statistikk-e2e">
+    <div className="min-w-0 max-w-full space-y-6 overflow-x-hidden" data-testid="admin-statistikk-e2e">
       <PageHeader
         as="h1"
         title="Statistikk"

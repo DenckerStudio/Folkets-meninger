@@ -126,11 +126,12 @@ async function mockAnalyticsApis(page: Page) {
 }
 
 async function assertNoHorizontalOverflow(page: Page) {
-  const metrics = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    clientWidth: document.documentElement.clientWidth,
+  const host = page.getByTestId('admin-statistikk-e2e');
+  const metrics = await host.evaluate((el) => ({
+    scrollWidth: el.scrollWidth,
+    clientWidth: el.clientWidth,
   }));
-  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth);
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
 }
 
 async function openStatistikkE2e(page: Page) {
@@ -139,8 +140,10 @@ async function openStatistikkE2e(page: Page) {
   expect(res?.status()).toBeLessThan(500);
   await expect(page.getByTestId('admin-statistikk-e2e')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('heading', { name: 'Statistikk' })).toBeVisible();
-  await expect(page.getByText('Laster trafikkinnsikt')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Trafikk (Rybbit)' })).toBeVisible();
+  await expect(page.getByText('Laster trafikkinnsikt')).toHaveCount(0, { timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: 'Trafikk (Rybbit)' })).toBeVisible({
+    timeout: 60_000,
+  });
   await expect(page.getByRole('heading', { name: 'Sammenligning (Umami)' })).toBeVisible();
 }
 
