@@ -9,6 +9,7 @@ import {
   type PublishingWorkflowStatus,
 } from '@/lib/admin/publishing-studio/draft-state';
 import type { NewsletterDraftItem } from '@/lib/admin/publishing-studio/newsletter-checklist';
+import { milestoneFromGenerationFingerprint } from '@/lib/admin/publishing-studio/some-motor/sak-milestone';
 import { getServiceSupabase } from '@/lib/supabase';
 
 export type SomeDraftRow = {
@@ -275,6 +276,48 @@ export async function updateSomeDraftForAdmin(
   if (!data) return { draft: null, tableMissing: false };
   const draft = parseSomeRow(data as Record<string, unknown>);
   return { draft, tableMissing: false };
+}
+
+export async function listActiveSomeDraftMilestonesForSak(
+  channel: string,
+  issueId: string,
+): Promise<{
+  milestones: string[];
+  entries: Array<{ generationFingerprint: string | null }>;
+  tableMissing: boolean;
+}> {
+  const normalizedId = issueId.trim();
+  if (!normalizedId || !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+    return { milestones: [], entries: [], tableMissing: false };
+  }
+
+  const service = getServiceSupabase();
+  const { data, error } = await service
+    .from('publishing_some_drafts')
+    .select('generation_fingerprint')
+    .eq('channel', channel)
+    .neq('workflow_status', 'avvist')
+    .or(`related_id.eq.${normalizedId},generation_fingerprint.like.sak:${normalizedId}:%`);
+
+  if (error) {
+    logPostgrestError('[admin/publishing-studio] sak dedup some', error);
+    return { milestones: [], entries: [], tableMissing: isTableMissing(error) };
+  }
+
+  const entries = (data ?? []).map((row) => ({
+    generationFingerprint:
+      typeof row.generation_fingerprint === 'string' ? row.generation_fingerprint : null,
+  }));
+
+  const milestones = [
+    ...new Set(
+      entries
+        .map((e) => milestoneFromGenerationFingerprint(e.generationFingerprint))
+        .filter((m): m is string => Boolean(m)),
+    ),
+  ];
+
+  return { milestones, entries, tableMissing: false };
 }
 
 export async function hasActiveSomeDraftFingerprint(

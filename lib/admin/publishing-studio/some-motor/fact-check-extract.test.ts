@@ -14,6 +14,16 @@ const reviewCorpus = 'Statsbudsjettet / Sak 12345 / 2026-12-20 / 45 %';
 
 assert.deepEqual(extractPersonNamesFromPostText('Jonas Gahr Støre stemte for.'), ['Jonas Gahr Støre']);
 assert.ok(extractKnownPoliticianSurnamesFromPostText('Statsminister Støre var i debatten.').includes('Støre'));
+
+const maiSet = new Set(['mai']);
+assert.deepEqual(extractKnownPoliticianSurnamesFromPostText('Mai er en god måned for demokrati.', maiSet), []);
+assert.equal(
+  runSomeMotorEditorialGuard({
+    postText: 'Mai kan by på nye voteringer.',
+    sourceCorpus: 'Stortingssak / høringsfrist i mai',
+  }).ok,
+  true,
+);
 assert.equal(surnameSupportedByCorpus('Støre', 'Debatt med Jonas Gahr Støre'), true);
 
 assert.equal(normalizeNumberKey('4 200'), '4200');
@@ -27,6 +37,8 @@ assert.equal(numericTokenSupportedByCorpus('45 %', reviewCorpus), true);
 assert.equal(numericTokenSupportedByCorpus('45', reviewCorpus), true);
 assert.equal(numericTokenSupportedByCorpus('234', reviewCorpus), false);
 assert.equal(numericTokenSupportedByCorpus('999', reviewCorpus), false);
+assert.equal(numericTokenSupportedByCorpus('2026', 'Frist 2026-12-20 for høringen.'), true);
+assert.equal(numericTokenSupportedByCorpus('2027', 'Innspill senest 12. januar 2027.'), true);
 
 assert.deepEqual(extractNumericTokensFromPostText('Saken fikk 999 stemmer i Stortinget.'), ['999']);
 assert.equal(

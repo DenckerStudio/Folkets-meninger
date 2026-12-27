@@ -20,6 +20,8 @@ assert.doesNotMatch(routeSrc, /createPostizDraftFromStudio/);
 assert.match(routeSrc, /verifyOpsSecret/);
 assert.match(routeSrc, /handleSomeMotorOpsGeneratePost/);
 assert.match(routeSrc, /non_blog/);
+assert.match(routeSrc, /export async function GET/);
+assert.match(routeSrc, /dryRun/);
 
 const originalServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role';
@@ -70,7 +72,24 @@ async function run() {
   );
   assert.equal(nonBlog.status, 200);
   assert.equal(nonBlog.body.scope, 'non_blog');
-  assert.deepEqual(lastOptions.sourceKinds, ['traffic', 'search', 'ord_vs_handling', 'debatten']);
+  assert.deepEqual(lastOptions.sourceKinds, [
+    'stortinget_activity',
+    'traffic',
+    'search',
+    'ord_vs_handling',
+    'debatten',
+  ]);
+
+  const dryRunOnly = await handleSomeMotorOpsGeneratePost(
+    new Request('http://localhost', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ scope: 'non_blog', dryRun: true }),
+    }),
+    {},
+    mockDeps,
+  );
+  assert.equal(dryRunOnly.status, 400);
 
   const bad = await handleSomeMotorOpsGeneratePost(
     new Request('http://localhost', {

@@ -6,7 +6,8 @@ export type SomeMotorAutoSourceKind =
   | 'traffic'
   | 'search'
   | 'ord_vs_handling'
-  | 'debatten';
+  | 'debatten'
+  | 'stortinget_activity';
 
 export type SomeMotorRelatedKind =
   | 'blog'
@@ -26,6 +27,8 @@ export type SomeMotorCandidate = {
   suggestedBody: string;
   factReceipt: Record<string, unknown>;
   issueId: string | null;
+  /** Sak-milepæl for tverrgående dedup (vote/soon/hearing/summary/interest). */
+  sakMilestone?: string | null;
 };
 
 export type SomeMotorSkipReason =
@@ -43,11 +46,25 @@ export type SomeMotorSkipEntry = {
   detail: string;
 };
 
+export type SomeMotorRunPreview = {
+  fingerprint: string;
+  channel: PublishingSomeChannel;
+  autoSourceKind: SomeMotorAutoSourceKind;
+  relatedTitle: string;
+  composedPreview: string;
+  bodyText: string;
+  copySource: 'deterministic' | 'ai';
+  linkUrl: string | null;
+};
+
 export type SomeMotorRunResult = {
   ok: true;
   created: Array<{ id: string; fingerprint: string; channel: PublishingSomeChannel }>;
   skipped: SomeMotorSkipEntry[];
   channels: AutoSomeChannel[];
+  candidateCount?: number;
+  previews?: SomeMotorRunPreview[];
+  dryRun?: boolean;
 };
 
 export function isAutoSomeChannel(channel: PublishingSomeChannel): channel is AutoSomeChannel {

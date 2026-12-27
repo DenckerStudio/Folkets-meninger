@@ -5,6 +5,7 @@ import {
   SOME_CHANNEL_CHAR_LIMITS,
   type PublishingSomeChannel,
 } from '@/lib/admin/publishing-studio/channels';
+import { truncatePostBodyToLimit } from '@/lib/admin/publishing-studio/some-motor/text-complete';
 import { generateWithAnswerLlm, isAnswerLlmConfigured } from '@/lib/blog/answer-llm';
 
 export type ComposeSomeMotorPostResult = {
@@ -17,14 +18,16 @@ export type ComposeSomeMotorPostResult = {
 
 function truncateToLimit(channel: PublishingSomeChannel, body: string, linkUrl: string | null): string {
   const limit = SOME_CHANNEL_CHAR_LIMITS[channel];
-  let candidate = body.trim();
-  const composed = () =>
-    composeSomePostText({ body: candidate, linkUrl, hashtags: ['#FolketsMeninger'] });
-
-  while (effectiveSomeTextLength(channel, composed()) > limit && candidate.length > 40) {
-    candidate = `${candidate.slice(0, Math.max(40, candidate.length - 12)).trim()}…`;
-  }
-  return candidate;
+  const composedLength = (candidateBody: string) =>
+    effectiveSomeTextLength(
+      channel,
+      composeSomePostText({
+        body: candidateBody,
+        linkUrl,
+        hashtags: ['#FolketsMeninger'],
+      }),
+    );
+  return truncatePostBodyToLimit(body, limit, composedLength);
 }
 
 function deterministicBody(template: string): string {
@@ -45,8 +48,11 @@ export async function composeSomeMotorPost(args: {
   if (!args.skipLlm && isAnswerLlmConfigured()) {
     const prompt = [
       'Skriv ett kort sosiale-medier-innlegg på bokmål for Folkets Meninger.',
-      `Maks ${SOME_CHANNEL_CHAR_LIMITS[args.channel]} tegn inkludert lenke og emneknagg (ikke skriv lenken selv).`,
+      `Maks ${SOME_CHANNEL_CHAR_LIMITS[args.channel]} tegn inkludert lenke og emneknagg (ikke skriv lenken eller emneknagg selv).`,
+      'Forklar sakens substans: hva som er foreslått eller vedtatt, hvem som står bak, konkrete konsekvenser, stemmeresultat og frister når det finnes i faktablokken.',
       'Kun fakta fra blokken under. Ikke gjett motiv. Ikke sitér brukere. Ikke nevn Reddit.',
+      'Bruk bare eksakte datoer fra faktablokken — ingen «i dag», «nylig» eller «snart».',
+      'Fullstendige setninger. Ikke skriv generiske «les mer her» uten politisk innhold.',
       '',
       'Faktablokk:',
       args.llmFactsBlock,

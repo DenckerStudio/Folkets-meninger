@@ -11,7 +11,10 @@ import {
   ordVsHandlingVotePositionLabel,
 } from '@/lib/admin/ord-vs-handling/vote-verification';
 import type { SomeMotorFreshnessConfig } from '@/lib/admin/publishing-studio/some-motor/config';
+import { buildCorpusMapForIssueIds } from '@/lib/admin/publishing-studio/some-motor/issue-corpus';
 import { buildSomeMotorSearchCandidates } from '@/lib/admin/publishing-studio/some-motor/search-candidates';
+import { dedupeSomeMotorCandidatesByIssue } from '@/lib/admin/publishing-studio/some-motor/dedupe-candidates';
+import { buildSomeMotorStortingetActivityCandidates } from '@/lib/admin/publishing-studio/some-motor/stortinget-activity-candidates';
 import type { SomeMotorCandidate } from '@/lib/admin/publishing-studio/some-motor/types';
 import { listPublishedBlogPosts } from '@/lib/blog/service';
 import { PUBLIC_APP_URL, routes } from '@/lib/routes';
@@ -70,35 +73,68 @@ export async function collectSomeMotorCandidates(
     // CMS utilgjengelig — hopp over blogg
   }
 
+  const activityCandidates = await buildSomeMotorStortingetActivityCandidates(now, config).catch(
+    () => [],
+  );
+  out.push(...activityCandidates);
+
   const rybbitConfig = readRybbitAdminClientConfigFromEnv();
+  const trafficRows: Array<{ issueId: string; path: string; pageviews: number }> = [];
   if (rybbitConfig) {
     const pages = await fetchRybbitTopPages(rybbitConfig, 7).catch(() => null);
     for (const row of pages?.slice(0, 5) ?? []) {
       const issueId = issueIdFromSakPath(row.path);
       if (!issueId) continue;
-      const label = fallbackInsightLabel(row.path) ?? `Sak ${issueId}`;
-      const url = `${PUBLIC_APP_URL}${routes.sak(issueId)}`;
-      const corpus = `${label}\n${row.path}\n${row.pageviews} sidevisninger ${trafficPeriodStart}–${trafficPeriodEnd}`;
+      trafficRows.push({ issueId, path: row.path, pageviews: row.pageviews });
+    }
+  }
+
+  if (trafficRows.length > 0) {
+    const trafficPeriodLabel = `${trafficPeriodStart}–${trafficPeriodEnd}`;
+    const extras = new Map(
+      trafficRows.map((row) => [
+        row.issueId,
+        { trafficPageviews: row.pageviews, trafficPeriodLabel },
+      ]),
+    );
+    const corpusById = await buildCorpusMapForIssueIds(
+      trafficRows.map((r) => r.issueId),
+      extras,
+    );
+    for (const row of trafficRows) {
+      const enriched = corpusById.get(row.issueId);
+      const label = enriched?.title || fallbackInsightLabel(row.path) || `Sak ${row.issueId}`;
+      const url = `${PUBLIC_APP_URL}${routes.sak(row.issueId)}`;
+      const trafficNote = `${row.pageviews.toLocaleString('nb-NO')} sidevisninger ${trafficPeriodLabel}`;
+      const corpus = enriched
+        ? `${enriched.corpus}\nTrafikk: ${trafficNote}`
+        : `${label}\n${row.path}\n${trafficNote}`;
+      const suggestedBody =
+        enriched?.suggestedLead ||
+        `${label} — ${trafficNote} på Folkets Meninger.`;
+      const sakMilestone = enriched?.sakMilestone ?? 'interest';
       out.push({
-        fingerprint: `traffic:${issueId}`,
+        fingerprint: `sak:${row.issueId}:${sakMilestone}`,
         autoSourceKind: 'traffic',
         relatedKind: 'sak',
-        relatedId: issueId,
+        relatedId: row.issueId,
         relatedTitle: label,
         canonicalUrl: url,
         sourceCorpus: corpus,
-        suggestedBody: `Mange leser om ${label} (${row.pageviews.toLocaleString('nb-NO')} sidevisninger ${trafficPeriodStart}–${trafficPeriodEnd}). Hva mener du?`,
+        suggestedBody,
         factReceipt: {
-          sources: [{ label: 'Rybbit trafikk', url }],
+          sources: [{ label: 'Rybbit trafikk + Stortinget', url }],
           verifiedNumbers: [
             {
-              label: `Sidevisninger (${trafficPeriodStart}–${trafficPeriodEnd})`,
+              label: `Sidevisninger (${trafficPeriodLabel})`,
               value: String(row.pageviews),
               source: row.path,
             },
           ],
+          sakMilestone,
         },
-        issueId,
+        issueId: row.issueId,
+        sakMilestone,
       });
     }
   }
@@ -187,5 +223,5 @@ export async function collectSomeMotorCandidates(
     }
   }
 
-  return out;
+  return dedupeSomeMotorCandidatesByIssue(out);
 }

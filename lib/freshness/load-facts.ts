@@ -276,9 +276,7 @@ export async function loadFreshnessFactsForStortingetIssue(
   const voteringIso = voteringMs != null ? new Date(voteringMs).toISOString() : null;
 
   const last_activity_at =
-    maxActivityIso([issue?.last_updated_at, hearingAt, voteringIso, opinionAt]) ??
-    issue?.last_updated_at ??
-    null;
+    maxActivityIso([hearingAt, voteringIso, opinionAt]) ?? null;
 
   const related_new_item_at = await loadRelatedNewItemAt({
     issueId: normalizedId,

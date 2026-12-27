@@ -35,7 +35,16 @@ function isSetEnv(name: string): boolean {
 }
 
 export function getMissingRybbitInsightEnvKeys(): string[] {
-  const missing: string[] = RYBBIT_INSIGHT_ENV_KEYS.filter((key) => !isSetEnv(key));
+  if (isRybbitInsightConfigured()) return [];
+  const missing: string[] = [];
+  if (!isSetEnv('RYBBIT_LAN_URL')) {
+    missing.push('RYBBIT_LAN_URL');
+  }
+  const siteId =
+    process.env.RYBBIT_SITE_ID?.trim() || process.env.NEXT_PUBLIC_RYBBIT_SITE_ID?.trim();
+  if (!siteId) {
+    missing.push('RYBBIT_SITE_ID');
+  }
   const hasAuth = isSetEnv('RYBBIT_API_KEY') || isSetEnv('RYBBIT_PRIVATE_LINK_KEY');
   if (!hasAuth) {
     missing.push('RYBBIT_API_KEY');

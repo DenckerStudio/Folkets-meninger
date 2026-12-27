@@ -15,7 +15,24 @@ const ORG_PHRASE_BLOCKLIST = new Set(
 
 const PERSON_NAME_RE = /\b([A-ZÆØÅ][a-zæøåé]+(?:\s+[A-ZÆØÅ][a-zæøåé]+){1,3})\b/g;
 
-const SINGLE_CAPITALIZED_WORD_RE = /\b([A-ZÆØÅ][a-zæøåé]{2,})\b/g;
+const SINGLE_CAPITALIZED_WORD_RE = /\b([A-ZÆØÅ][a-zæøåé]{3,})\b/g;
+
+const NORWEGIAN_MONTH_NAMES = new Set(
+  [
+    'januar',
+    'februar',
+    'mars',
+    'april',
+    'mai',
+    'juni',
+    'juli',
+    'august',
+    'september',
+    'oktober',
+    'november',
+    'desember',
+  ].map((m) => m.toLowerCase()),
+);
 
 /** Heltall og desimaltall (norsk format), uten prosentkrav. */
 const NUMBER_TOKEN_RE =
@@ -60,12 +77,17 @@ export function extractPersonNamesFromPostText(text: string): string[] {
   return [...names];
 }
 
-export function extractKnownPoliticianSurnamesFromPostText(text: string): string[] {
+export function extractKnownPoliticianSurnamesFromPostText(
+  text: string,
+  surnameSet: ReadonlySet<string> = SOME_MOTOR_POLITICIAN_SURNAME_SET,
+): string[] {
   const found: string[] = [];
   for (const match of text.matchAll(SINGLE_CAPITALIZED_WORD_RE)) {
     const word = match[1]?.trim() ?? '';
-    if (!word || word.length < 3) continue;
-    if (SOME_MOTOR_POLITICIAN_SURNAME_SET.has(word.toLowerCase())) {
+    if (!word || word.length < 4) continue;
+    const lower = word.toLowerCase();
+    if (NORWEGIAN_MONTH_NAMES.has(lower)) continue;
+    if (surnameSet.has(lower)) {
       found.push(word);
     }
   }
@@ -85,6 +107,29 @@ export function extractNumericTokensFromPostText(text: string): string[] {
   return [...tokens];
 }
 
+const NB_MONTH_YEAR_RE =
+  /\b\d{1,2}\.\s*(?:januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember)\s+((?:19|20)\d{2})\b/gi;
+
+function yearsAnchoredInCorpus(corpus: string): Set<string> {
+  const years = new Set<string>();
+  const withUrls = stripUrlsFromText(corpus);
+  for (const match of withUrls.matchAll(ISO_DATE_RE)) {
+    const iso = match[0];
+    years.add(iso.slice(0, 4));
+  }
+  for (const match of withUrls.matchAll(NB_MONTH_YEAR_RE)) {
+    const year = match[1];
+    if (year) years.add(year);
+  }
+  for (const match of withUrls.matchAll(/\((?:19|20)\d{2}[–-](?:19|20)\d{2}\)/g)) {
+    const inner = match[0];
+    for (const y of inner.matchAll(/(?:19|20)\d{2}/g)) {
+      years.add(y[0]);
+    }
+  }
+  return years;
+}
+
 export function buildCorpusNumberKeys(corpus: string): Set<string> {
   const keys = new Set<string>();
   const scan = stripIsoDatesFromText(stripUrlsFromText(corpus));
@@ -92,6 +137,9 @@ export function buildCorpusNumberKeys(corpus: string): Set<string> {
     const raw = match[0]?.trim() ?? '';
     const key = normalizeNumberKey(raw);
     if (key != null) keys.add(key);
+  }
+  for (const year of yearsAnchoredInCorpus(corpus)) {
+    keys.add(year);
   }
   return keys;
 }

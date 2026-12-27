@@ -9,19 +9,21 @@ import {
 } from '@/lib/admin/publishing-studio/some-motor/config';
 import { runSomeMotorEditorialGuard } from '@/lib/admin/publishing-studio/some-motor/editorial-guard';
 import { evaluateSomeMotorIssueFreshness } from '@/lib/admin/publishing-studio/some-motor/freshness';
+import { loadSomeMotorPoliticianSurnameSet } from '@/lib/admin/publishing-studio/some-motor/politician-surnames-loader';
 import type {
   SomeMotorAutoSourceKind,
+  SomeMotorRunPreview,
   SomeMotorRunResult,
   SomeMotorSkipEntry,
 } from '@/lib/admin/publishing-studio/some-motor/types';
-import {
-  createAutoSomeDraftIfAbsent,
-  hasActiveSomeDraftFingerprint,
-} from '@/lib/admin/publishing-studio/service';
+import { checkSakDraftDedupForChannel } from '@/lib/admin/publishing-studio/some-motor/sak-draft-dedupe';
+import { createAutoSomeDraftIfAbsent } from '@/lib/admin/publishing-studio/service';
 
 export type RunSomeMotorOptions = {
   sourceKinds?: SomeMotorAutoSourceKind[];
   excludeBlogSlugs?: ReadonlySet<string>;
+  /** Ingen lagring i publishing_some_drafts; returnerer forhåndsvisning per kanal. */
+  dryRun?: boolean;
 };
 
 export async function runSomeMotorGeneration(
@@ -43,6 +45,8 @@ export async function runSomeMotorGeneration(
   }
   const created: SomeMotorRunResult['created'] = [];
   const skipped: SomeMotorSkipEntry[] = [];
+  const previews: SomeMotorRunPreview[] = [];
+  const politicianSurnameSet = await loadSomeMotorPoliticianSurnameSet();
 
   for (const candidate of candidates) {
     if (candidate.issueId) {
@@ -64,21 +68,38 @@ export async function runSomeMotorGeneration(
     }
 
     for (const channel of AUTO_SOME_CHANNELS) {
-      const fingerprint = `${candidate.fingerprint}:${channel}`;
-      const exists = await hasActiveSomeDraftFingerprint(channel, fingerprint);
-      if (exists.tableMissing) {
+      const sakMilestone =
+        candidate.sakMilestone ??
+        (candidate.issueId ? 'interest' : null);
+
+      const dedup =
+        candidate.issueId && sakMilestone
+          ? await checkSakDraftDedupForChannel({
+              candidate,
+              channel,
+              sakMilestone,
+            })
+          : {
+              allow: true as const,
+              generationFingerprint: `${candidate.fingerprint}:${channel}`,
+            };
+
+      const fingerprint = dedup.generationFingerprint;
+
+      if ('tableMissing' in dedup && dedup.tableMissing) {
         skipped.push({
           fingerprint,
           reason: 'table_missing',
-          detail: 'Tabellen publishing_some_drafts mangler.',
+          detail: dedup.detail,
         });
         continue;
       }
-      if (exists.exists) {
+
+      if (!dedup.allow) {
         skipped.push({
           fingerprint,
           reason: 'duplicate',
-          detail: 'Utkast finnes allerede for samme kanal og kilde.',
+          detail: dedup.detail,
         });
         continue;
       }
@@ -97,6 +118,7 @@ export async function runSomeMotorGeneration(
         const guard = runSomeMotorEditorialGuard({
           postText: composed.composedPreview,
           sourceCorpus: candidate.sourceCorpus,
+          politicianSurnameSet,
         });
         return { composed, length, guard };
       }
@@ -130,6 +152,20 @@ export async function runSomeMotorGeneration(
         continue;
       }
 
+      if (options.dryRun) {
+        previews.push({
+          fingerprint,
+          channel,
+          autoSourceKind: candidate.autoSourceKind,
+          relatedTitle: candidate.relatedTitle,
+          composedPreview: composed.composedPreview,
+          bodyText: composed.bodyText,
+          copySource: composed.copySource,
+          linkUrl: composed.linkUrl,
+        });
+        continue;
+      }
+
       const inserted = await createAutoSomeDraftIfAbsent(
         {
           channel,
@@ -139,7 +175,7 @@ export async function runSomeMotorGeneration(
           related_kind: candidate.relatedKind,
           related_id: candidate.relatedId,
           related_title: candidate.relatedTitle,
-          generation_fingerprint: fingerprint,
+          generation_fingerprint: dedup.generationFingerprint,
           auto_source_kind: candidate.autoSourceKind,
           internal_fact_receipt: {
             ...candidate.factReceipt,
@@ -179,5 +215,13 @@ export async function runSomeMotorGeneration(
     }
   }
 
-  return { ok: true, created, skipped, channels: [...AUTO_SOME_CHANNELS] };
+  return {
+    ok: true,
+    created,
+    skipped,
+    channels: [...AUTO_SOME_CHANNELS],
+    candidateCount: candidates.length,
+    previews: options.dryRun ? previews : undefined,
+    dryRun: options.dryRun === true,
+  };
 }

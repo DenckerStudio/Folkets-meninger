@@ -5,6 +5,8 @@ import type { FreshnessConfig } from '@/lib/freshness/config';
 import { evaluateFreshness, freshnessAgeDaysForLog } from '@/lib/freshness/evaluate';
 import { loadFreshnessFactsForStortingetIssue } from '@/lib/freshness/load-facts';
 import { logFreshnessBlocked } from '@/lib/freshness/log';
+import { loadResearchTopicSeriousnessSummary } from '@/lib/admin/research/topic-service';
+import type { ResearchTopicRow } from '@/lib/admin/research/topic-types';
 import { getServiceSupabase } from '@/lib/supabase';
 
 export type FreshnessEvalResult =
@@ -27,15 +29,22 @@ async function passesResearchThresholdForIssue(
   const service = getServiceSupabase();
   const { data } = await service
     .from('research_topics')
-    .select('seriousness_score, updated_at')
+    .select('id, source_kind, cluster_id, reddit_signal_id, stortinget_issue_id, updated_at')
     .eq('stortinget_issue_id', issueId)
-    .order('seriousness_score', { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .order('updated_at', { ascending: false })
+    .limit(8);
 
-  const score =
-    data && typeof data.seriousness_score === 'number' ? data.seriousness_score : 0;
-  return score >= minSeriousness;
+  const topics = (data ?? []) as ResearchTopicRow[];
+  if (!topics.length) return false;
+
+  let best = 0;
+  for (const topic of topics) {
+    const summary = await loadResearchTopicSeriousnessSummary(topic);
+    if (summary.seriousnessScore > best) {
+      best = summary.seriousnessScore;
+    }
+  }
+  return best >= minSeriousness;
 }
 
 function formatStaleReason(decision: ReturnType<typeof evaluateFreshness>): string {
