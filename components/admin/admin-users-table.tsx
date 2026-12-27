@@ -2,7 +2,10 @@
 
 import { formatDate as formatAppDate } from '@/lib/format/date';
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
-import { useSearchParams } from 'next/navigation';
+import {
+  isAdminUserIdQuery,
+  parseAdminUsersUrlQuery,
+} from '@/lib/admin/users/user-id-from-query';
 import {
   flexRender,
   getCoreRowModel,
@@ -136,9 +139,19 @@ function UsersTableSkeleton() {
   );
 }
 
-export function AdminUsersTable() {
-  const searchParams = useSearchParams();
-  const urlQuery = searchParams.get('q')?.trim() ?? '';
+export type AdminUsersTableProps = {
+  usersApiBase?: string;
+  userDetailApiBase?: string;
+  /** `?q=<uuid>` fra globalt søk — viser brukeren (skuff i 4B bruker samme kontrakt). */
+  initialOpenUserId?: string | null;
+};
+
+export function AdminUsersTable(props: AdminUsersTableProps = {}) {
+  const usersApiBase = props.usersApiBase ?? '/api/admin/users';
+  const userDetailApiBase = props.userDetailApiBase ?? '/api/admin/users';
+  const focusedUserId = isAdminUserIdQuery(props.initialOpenUserId)
+    ? props.initialOpenUserId.trim()
+    : null;
   const { message, variant, toast } = useAdminToast();
   const [pending, startTransition] = useTransition();
   const hasLoadedOnceRef = useRef(false);
@@ -149,8 +162,8 @@ export function AdminUsersTable() {
   const [total, setTotal] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [searchInput, setSearchInput] = useState(urlQuery);
-  const [debouncedQ, setDebouncedQ] = useState(urlQuery);
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedQ, setDebouncedQ] = useState('');
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [tierFilter, setTierFilter] = useState<TierFilter>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -166,12 +179,6 @@ export function AdminUsersTable() {
   const [hardDeleteError, setHardDeleteError] = useState('');
 
   useEffect(() => {
-    const next = searchParams.get('q')?.trim() ?? '';
-    setSearchInput(next);
-    setDebouncedQ(next);
-  }, [searchParams]);
-
-  useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedQ(searchInput.trim()), 300);
     return () => window.clearTimeout(timer);
   }, [searchInput]);
@@ -184,8 +191,40 @@ export function AdminUsersTable() {
     startTransition(async () => {
       setLoadError(null);
       setMisconfigured(false);
+
+      if (focusedUserId && !debouncedQ) {
+        try {
+          const res = await fetch(
+            `${userDetailApiBase.replace(/\/+$/, '')}/${encodeURIComponent(focusedUserId)}`,
+          );
+          const data = (await res.json().catch(() => ({}))) as {
+            user?: AdminUserRow;
+            error?: string;
+          };
+          if (!res.ok) {
+            setUsers([]);
+            setTotal(0);
+            setLoadError(
+              typeof data.error === 'string' ? data.error : 'Bruker ikke funnet',
+            );
+            return;
+          }
+          const user = data.user ?? null;
+          setUsers(user ? [user] : []);
+          setTotal(user ? 1 : 0);
+          setRowSelection({});
+        } finally {
+          if (!hasLoadedOnceRef.current) {
+            hasLoadedOnceRef.current = true;
+            setHasLoadedOnce(true);
+          }
+        }
+        return;
+      }
+
       const params = new URLSearchParams();
-      if (debouncedQ) params.set('q', debouncedQ);
+      const textQuery = parseAdminUsersUrlQuery(debouncedQ).textQuery;
+      if (textQuery) params.set('q', textQuery);
       if (roleFilter !== 'all') params.set('role', roleFilter);
       if (tierFilter !== 'all') params.set('tier', tierFilter);
       if (statusFilter !== 'all') params.set('status', statusFilter);
@@ -195,7 +234,7 @@ export function AdminUsersTable() {
       params.set('pageSize', String(pagination.pageSize));
 
       try {
-        const res = await fetch(`/api/admin/users?${params.toString()}`);
+        const res = await fetch(`${usersApiBase}?${params.toString()}`);
         const data = (await res.json().catch(() => ({}))) as ListResponse & { error?: string };
         if (!res.ok) {
           if (res.status === 503) {
@@ -231,6 +270,9 @@ export function AdminUsersTable() {
     sortParam,
     statusFilter,
     tierFilter,
+    focusedUserId,
+    userDetailApiBase,
+    usersApiBase,
   ]);
 
   useEffect(() => {
@@ -775,7 +817,15 @@ export function AdminUsersTable() {
             </TableHeader>
             <TableBody>
               {table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id} data-state={row.getIsSelected() ? 'selected' : undefined}>
+                <TableRow
+                  key={row.id}
+                  data-state={row.getIsSelected() ? 'selected' : undefined}
+                  data-testid={
+                    focusedUserId && row.original.userId === focusedUserId
+                      ? 'admin-user-focused-row'
+                      : undefined
+                  }
+                >
                   {row.getVisibleCells().map((cell) => (
                     <TableCell key={cell.id}>
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}

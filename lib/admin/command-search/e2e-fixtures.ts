@@ -6,6 +6,7 @@ import { routes } from '@/lib/routes';
 const E2E_ISSUE_ID = 'e2e-sak-12345';
 const E2E_DRAFT_KEY = 'blogginnlegg:e2e-draft-99';
 const E2E_MEMORY_ID = 'e2e-hindsight-memory-1';
+const E2E_USER_ID = 'e2e00000-0000-4000-8000-000000000001';
 const E2E_MENU_PATH = '/e2e/admin-command-menu';
 
 export function adminCommandSearchE2eFixture(query: string): AdminCommandSearchResponse {
@@ -38,11 +39,7 @@ export function adminCommandSearchE2eFixture(query: string): AdminCommandSearchR
       group: 'minne',
       title: 'E2E: avtale om manuell publisering',
       subtitle: 'Hindsight-minne',
-      href: adminCommandHindsightMemoryHref({
-        memoryId: E2E_MEMORY_ID,
-        text: 'E2E: avtale om manuell publisering',
-        documentId: 'e2e-doc',
-      }),
+      href: adminCommandHindsightMemoryHref(E2E_MEMORY_ID),
     });
   }
 
@@ -53,18 +50,15 @@ export const ADMIN_COMMAND_E2E_IDS = {
   sak: E2E_ISSUE_ID,
   draft: E2E_DRAFT_KEY,
   memory: E2E_MEMORY_ID,
+  user: E2E_USER_ID,
 } as const;
 
 /** Kanoniske admin-ruter som produksjons-treff bruker (for enhetstester og data-command-href). */
 export function adminCommandSearchE2eCanonicalHrefs() {
   return {
     sak: routes.adminSakPoll(E2E_ISSUE_ID),
-    minne: adminCommandHindsightMemoryHref({
-      memoryId: E2E_MEMORY_ID,
-      text: 'E2E: avtale om manuell publisering',
-      documentId: 'e2e-doc',
-    }),
+    minne: adminCommandHindsightMemoryHref(E2E_MEMORY_ID),
     shlink: adminQuickActionHref('shlink-open') ?? '',
-    bruker: `${routes.adminBrukere}?q=${encodeURIComponent('e2e-user-uuid')}`,
+    bruker: `${routes.adminBrukere}?q=${encodeURIComponent(E2E_USER_ID)}`,
   };
 }

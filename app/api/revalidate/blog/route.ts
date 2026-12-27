@@ -1,5 +1,6 @@
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { NextResponse } from 'next/server';
+import { filterAllowedRevalidatePaths } from '@/lib/admin/revalidate/allowed-paths';
 import { verifySignedRequest } from '@/lib/cms/hmac';
 
 export const dynamic = 'force-dynamic';
@@ -25,8 +26,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Ugyldig JSON' }, { status: 400 });
   }
 
-  const paths = (payload.paths ?? []).filter(
-    (path): path is string => typeof path === 'string' && path.startsWith('/'),
+  const paths = filterAllowedRevalidatePaths(
+    (payload.paths ?? []).filter((path): path is string => typeof path === 'string'),
   );
   if ((payload.paths?.length ?? 0) > 0 && paths.length === 0) {
     return NextResponse.json({ error: 'Ugyldige paths' }, { status: 400 });

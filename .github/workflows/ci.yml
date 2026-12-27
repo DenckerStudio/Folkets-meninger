@@ -231,6 +231,7 @@ jobs:
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_NAV_E2E=1 npx playwright test e2e/admin-nav-restructure.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_FORMBRICKS_E2E=1 npx playwright test e2e/admin-formbricks.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_COMMAND_SEARCH_E2E=1 npx playwright test e2e/admin-command-search.spec.ts
+          PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_COMMAND_SEARCH_E2E=1 npx playwright test e2e/admin-command-search-destinations.spec.ts
 
   migration-sql-lint:
     runs-on: ubuntu-latest

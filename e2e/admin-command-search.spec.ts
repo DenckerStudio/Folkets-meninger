@@ -65,7 +65,8 @@ test.describe('Admin kommandomeny (globalt søk)', () => {
     await page.getByPlaceholder('Søk eller skriv en handling…').fill('e2e minne');
     const item = page.getByText('E2E: avtale om manuell publisering');
     await expect(item).toHaveAttribute('data-command-href', /verktoy=ai-minne/);
-    await expect(item).toHaveAttribute('data-command-href', /minneUtdrag=/);
+    await expect(item).toHaveAttribute('data-command-href', /minne=e2e-hindsight-memory-1/);
+    await expect(item).not.toHaveAttribute('data-command-href', /minneUtdrag=/);
 
     await page.screenshot({
       path: path.join(ARTIFACT_DIR, 'admin-command-search-mobile.png'),

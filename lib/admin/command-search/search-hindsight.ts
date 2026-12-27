@@ -33,11 +33,7 @@ export async function searchAdminCommandHindsight(
       group: 'minne',
       title: memoryTitle(row.text),
       subtitle: row.documentId ? `Dokument ${row.documentId}` : 'AI-minne',
-      href: adminCommandHindsightMemoryHref({
-        memoryId: row.id,
-        text: row.text,
-        documentId: row.documentId,
-      }),
+      href: adminCommandHindsightMemoryHref(row.id),
     }),
   );
 

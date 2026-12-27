@@ -6,6 +6,7 @@ import { Command as CommandPrimitive } from 'cmdk';
 import { Loader2, Search, Zap } from 'lucide-react';
 import { adminHubSections } from '@/lib/admin/nav';
 import { ADMIN_COMMAND_GROUP_LABELS } from '@/lib/admin/command-search/group-labels';
+import { filterAdminCommandQuickActionsForSearch } from '@/lib/admin/command-search/filter-quick-actions';
 import { ADMIN_COMMAND_QUICK_ACTIONS } from '@/lib/admin/command-search/quick-actions';
 import type {
   AdminCommandQuickActionId,
@@ -35,13 +36,18 @@ async function defaultCommandSearchFetcher(query: string): Promise<AdminCommandS
     return {
       query,
       hits: [],
-      errors: [{ source: 'saker', message: data.error ?? 'Søket feilet' }],
+      errors: [],
+      fatalError: data.error ?? 'Søket feilet',
     };
   }
   return {
     query: data.query ?? query,
     hits: Array.isArray(data.hits) ? data.hits : [],
     errors: Array.isArray(data.errors) ? data.errors : [],
+    fatalError:
+      typeof data.fatalError === 'string' && data.fatalError.trim()
+        ? data.fatalError.trim()
+        : undefined,
   };
 }
 
@@ -80,6 +86,7 @@ export function AdminCommandMenu({
   const [debounced, setDebounced] = useState('');
   const [loading, setLoading] = useState(false);
   const [response, setResponse] = useState<AdminCommandSearchResponse | null>(null);
+  const [searchFatalError, setSearchFatalError] = useState('');
   const [pendingAction, setPendingAction] = useState<AdminCommandQuickActionId | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
@@ -118,6 +125,7 @@ export function AdminCommandMenu({
         setResponse(null);
         setActionMessage('');
         setActionFailed(false);
+        setSearchFatalError('');
       }, 0);
       return () => window.clearTimeout(timer);
     }
@@ -128,17 +136,31 @@ export function AdminCommandMenu({
     if (!open) return;
     if (debounced.length < 2) {
       setResponse(null);
+      setSearchFatalError('');
       setLoading(false);
       return;
     }
 
     let cancelled = false;
     setLoading(true);
-    void searchFetcher(debounced).then((result) => {
-      if (cancelled) return;
-      setResponse(result);
-      setLoading(false);
-    });
+    setSearchFatalError('');
+    void searchFetcher(debounced)
+      .then((result) => {
+        if (cancelled) return;
+        if (result.fatalError) {
+          setSearchFatalError(result.fatalError);
+          setResponse(null);
+        } else {
+          setResponse(result);
+        }
+        setLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setSearchFatalError('Søket feilet. Prøv igjen om litt.');
+        setResponse(null);
+        setLoading(false);
+      });
 
     return () => {
       cancelled = true;
@@ -165,6 +187,11 @@ export function AdminCommandMenu({
   }, [response?.hits]);
 
   const showStaticWhenEmpty = debounced.length < 2;
+
+  const quickActionsForView = useMemo(() => {
+    if (showStaticWhenEmpty) return ADMIN_COMMAND_QUICK_ACTIONS;
+    return filterAdminCommandQuickActionsForSearch(debounced, response?.hits ?? []);
+  }, [debounced, response?.hits, showStaticWhenEmpty]);
 
   const runQuickAction = async (actionId: AdminCommandQuickActionId) => {
     setActionBusy(true);
@@ -237,6 +264,12 @@ export function AdminCommandMenu({
             ) : null}
           </div>
           <CommandPrimitive.List className="max-h-[min(22rem,60vh)] overflow-y-auto p-2">
+            {searchFatalError ? (
+              <p className="px-2 py-3 text-sm text-destructive" role="alert">
+                {searchFatalError}
+              </p>
+            ) : null}
+
             {response?.errors.length ? (
               <p className="px-2 pb-2 text-xs text-muted-foreground" role="status">
                 Noen kilder svarte ikke ({response.errors.map((row) => row.source).join(', ')}).
@@ -249,7 +282,7 @@ export function AdminCommandMenu({
                   heading="Hurtighandlinger"
                   className="px-1 py-2 text-xs text-muted-foreground"
                 >
-                  {ADMIN_COMMAND_QUICK_ACTIONS.map((action) => (
+                  {quickActionsForView.map((action) => (
                     <CommandPrimitive.Item
                       key={action.id}
                       value={`${action.label} ${action.keywords.join(' ')}`}
@@ -307,22 +340,24 @@ export function AdminCommandMenu({
                     ))}
                   </CommandPrimitive.Group>
                 ))}
-                <CommandPrimitive.Group
-                  heading="Hurtighandlinger"
-                  className="px-1 py-2 text-xs text-muted-foreground"
-                >
-                  {ADMIN_COMMAND_QUICK_ACTIONS.map((action) => (
-                    <CommandPrimitive.Item
-                      key={action.id}
-                      value={`handling ${action.label} ${action.keywords.join(' ')}`}
-                      onSelect={() => openQuickActionConfirm(action.id)}
-                      className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm text-foreground aria-selected:bg-muted"
-                    >
-                      <Zap className="h-4 w-4 text-brand" aria-hidden />
-                      {action.label}
-                    </CommandPrimitive.Item>
-                  ))}
-                </CommandPrimitive.Group>
+                {quickActionsForView.length > 0 ? (
+                  <CommandPrimitive.Group
+                    heading="Hurtighandlinger"
+                    className="px-1 py-2 text-xs text-muted-foreground"
+                  >
+                    {quickActionsForView.map((action) => (
+                      <CommandPrimitive.Item
+                        key={action.id}
+                        value={`handling ${action.label} ${action.keywords.join(' ')}`}
+                        onSelect={() => openQuickActionConfirm(action.id)}
+                        className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm text-foreground aria-selected:bg-muted"
+                      >
+                        <Zap className="h-4 w-4 text-brand" aria-hidden />
+                        {action.label}
+                      </CommandPrimitive.Item>
+                    ))}
+                  </CommandPrimitive.Group>
+                ) : null}
               </>
             )}
           </CommandPrimitive.List>

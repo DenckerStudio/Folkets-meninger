@@ -38,19 +38,14 @@ assert.match(actionsRoute, /requireAdmin\(\)/);
 const shlinkHref = adminQuickActionHref('shlink-open');
 assert.equal(shlinkHref, `${adminHubRoutes.innhold.publiseringsstudio}?verktoy=kortlenker`);
 
-const hindsightHref = adminCommandHindsightMemoryHref({
-  memoryId: 'mem-1',
-  text: 'Fakta om prosessen',
-  documentId: 'doc-a',
-});
+const hindsightHref = adminCommandHindsightMemoryHref('mem-1');
 assert.ok(hindsightHref.startsWith(`${adminHubRoutes.data.research}?`));
 assert.match(hindsightHref, /verktoy=ai-minne/);
 assert.match(hindsightHref, /minne=mem-1/);
-assert.match(hindsightHref, /minneUtdrag=/);
-assert.match(hindsightHref, /minneDokument=doc-a/);
+assert.doesNotMatch(hindsightHref, /minneUtdrag=/);
 
 const canonical = adminCommandSearchE2eCanonicalHrefs();
-assert.match(canonical.minne, /minneUtdrag=/);
+assert.match(canonical.minne, /minne=/);
 assert.match(canonical.bruker, new RegExp(`^${routes.adminBrukere}\\?q=`));
 
 const minneHit = adminCommandSearchE2eFixture('e2e minne').hits.find((row) => row.group === 'minne');
@@ -63,5 +58,11 @@ const revalidateHome = readFileSync(
 );
 assert.match(revalidateHome, /\/api\/revalidate\/blog/);
 assert.match(revalidateHome, /REVALIDATE_SECRET/);
+
+const memoryRoute = readFileSync(
+  join(repoRoot, 'apps/admin/app/api/admin/hindsight/memories/[id]/route.ts'),
+  'utf8',
+);
+assert.match(memoryRoute, /requireAdmin\(\)/);
 
 console.log('lib/admin/command-search/command-search.test.ts ok');

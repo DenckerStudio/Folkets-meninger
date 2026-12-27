@@ -28,6 +28,8 @@ export type AdminCommandSearchResponse = {
   query: string;
   hits: AdminCommandSearchHit[];
   errors: AdminCommandSearchSourceError[];
+  /** Hele søkeforespørselen feilet (ikke bare enkeltkilder). */
+  fatalError?: string;
 };
 
 export type AdminCommandQuickActionId =

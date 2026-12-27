@@ -26,6 +26,8 @@ type RecallRow = {
 
 type AdminHindsightPanelProps = {
   tool?: Pick<AdminOpsToolConfig, 'label' | 'toolName' | 'description'>;
+  /** Standard `/api/admin/hindsight` — overstyres i E2E. */
+  apiBase?: string;
 };
 
 const DEFAULT_HEADING = {
@@ -35,12 +37,10 @@ const DEFAULT_HEADING = {
     'Søk i og legg til felles AI-minne for drift, produkt og redaksjon — kun for administratorer.',
 };
 
-export function AdminHindsightPanel({ tool }: AdminHindsightPanelProps) {
+export function AdminHindsightPanel({ tool, apiBase = '/api/admin/hindsight' }: AdminHindsightPanelProps) {
   const heading = tool ?? DEFAULT_HEADING;
   const searchParams = useSearchParams();
   const memoryFocusId = searchParams.get('minne')?.trim() ?? '';
-  const memorySnippet = searchParams.get('minneUtdrag')?.trim() ?? '';
-  const memoryDoc = searchParams.get('minneDokument')?.trim() ?? '';
 
   const [loading, setLoading] = useState(true);
   const [overview, setOverview] = useState<OverviewPayload | null>(null);
@@ -60,7 +60,7 @@ export function AdminHindsightPanel({ tool }: AdminHindsightPanelProps) {
   const loadOverview = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/admin/hindsight');
+      const res = await fetch(apiBase);
       const data = (await res.json()) as OverviewPayload;
       setOverview(data);
     } catch {
@@ -68,56 +68,38 @@ export function AdminHindsightPanel({ tool }: AdminHindsightPanelProps) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [apiBase]);
 
   useEffect(() => {
     void loadOverview();
-  }, [loadOverview]);
+  }, [apiBase, loadOverview]);
 
   useEffect(() => {
     if (!memoryFocusId) return;
 
-    if (memorySnippet) {
-      const preview =
-        memorySnippet.split('\n')[0]?.trim().slice(0, 160) || 'Valgt minne fra søk';
-      setRecallQuery(preview);
-      setRecallError('');
-      setRecallBusy(false);
-      setRecallResults([
-        {
-          id: memoryFocusId,
-          text: memorySnippet,
-          documentId: memoryDoc || null,
-        },
-      ]);
-      setRecallRan(true);
-      return;
-    }
-
     let cancelled = false;
-    setRecallQuery('');
     setRecallError('');
     setRecallBusy(true);
     setRecallRan(false);
+    setRecallResults([]);
     void (async () => {
       try {
-        const res = await fetch('/api/admin/hindsight/recall', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ query: memoryFocusId }),
-        });
-        const data = (await res.json()) as { error?: string; results?: RecallRow[] };
+        const res = await fetch(
+          `${apiBase.replace(/\/+$/, '')}/memories/${encodeURIComponent(memoryFocusId)}`,
+        );
+        const data = (await res.json()) as { error?: string; memory?: RecallRow };
         if (cancelled) return;
-        if (!res.ok) {
-          setRecallError(data.error ?? 'Recall feilet');
+        if (!res.ok || !data.memory) {
+          setRecallError(data.error ?? 'Kunne ikke laste valgt minne');
           return;
         }
-        const results = data.results ?? [];
-        const focused = results.find((row) => row.id === memoryFocusId);
-        setRecallResults(focused ? [focused, ...results.filter((row) => row.id !== memoryFocusId)] : results);
+        const preview =
+          data.memory.text.split('\n')[0]?.trim().slice(0, 160) || 'Valgt minne fra søk';
+        setRecallQuery(preview);
+        setRecallResults([data.memory]);
         setRecallRan(true);
       } catch {
-        if (!cancelled) setRecallError('En feil oppstod ved søk');
+        if (!cancelled) setRecallError('En feil oppstod ved lasting av minnet');
       } finally {
         if (!cancelled) setRecallBusy(false);
       }
@@ -125,7 +107,7 @@ export function AdminHindsightPanel({ tool }: AdminHindsightPanelProps) {
     return () => {
       cancelled = true;
     };
-  }, [memoryFocusId, memorySnippet, memoryDoc]);
+  }, [apiBase, memoryFocusId]);
 
   const adminUrl =
     overview && 'adminUrl' in overview && overview.adminUrl
@@ -139,7 +121,7 @@ export function AdminHindsightPanel({ tool }: AdminHindsightPanelProps) {
     setRecallResults([]);
     setRecallRan(false);
     try {
-      const res = await fetch('/api/admin/hindsight/recall', {
+      const res = await fetch(`${apiBase.replace(/\/+$/, '')}/recall`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: recallQuery }),
@@ -164,7 +146,7 @@ export function AdminHindsightPanel({ tool }: AdminHindsightPanelProps) {
     setRetainSuccess('');
     setRetainBusy(true);
     try {
-      const res = await fetch('/api/admin/hindsight/retain', {
+      const res = await fetch(`${apiBase.replace(/\/+$/, '')}/retain`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
