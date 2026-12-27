@@ -6,6 +6,8 @@ import {
   AVSTEMNINGER_LOADING_LABEL,
   AVSTEMNINGER_OPEN_EMPTY_DESCRIPTION,
   AVSTEMNINGER_OPEN_EMPTY_TITLE,
+  AVSTEMNINGER_OPEN_SECTION_HEADING,
+  AVSTEMNINGER_PAGE_EMPTY_TITLE,
   POLL_LIST_ITEM_SELECTOR,
   SAK_DETAIL_LINK_SUBSTRING,
   SAK_LIST_COUNT_RE,
@@ -31,12 +33,28 @@ export async function assertSakerHasCases(page: Page): Promise<void> {
 
 export async function assertAvstemningerLoaded(page: Page): Promise<void> {
   await expect(page.getByLabel(AVSTEMNINGER_LOADING_LABEL)).toHaveCount(0, { timeout: 120_000 });
+
+  const pageEmpty = page.getByText(AVSTEMNINGER_PAGE_EMPTY_TITLE, { exact: true });
   const pollCard = page.locator(POLL_LIST_ITEM_SELECTOR).first();
-  const emptyOpen = page.getByRole('heading', { name: AVSTEMNINGER_OPEN_EMPTY_TITLE });
-  await expect(pollCard.or(emptyOpen)).toBeVisible({ timeout: 60_000 });
-  if (await emptyOpen.isVisible()) {
-    await expect(page.getByText(AVSTEMNINGER_OPEN_EMPTY_DESCRIPTION)).toBeVisible();
+  const openSection = page.getByRole('heading', { name: AVSTEMNINGER_OPEN_SECTION_HEADING, level: 2 });
+  const sectionEmpty = page.getByText(AVSTEMNINGER_OPEN_EMPTY_TITLE, { exact: true });
+
+  await expect(pollCard.or(pageEmpty).or(openSection)).toBeVisible({ timeout: 120_000 });
+
+  if (await pageEmpty.isVisible()) {
+    return;
   }
+
+  await expect(openSection).toBeVisible({ timeout: 60_000 });
+
+  if ((await pollCard.count()) > 0) {
+    await pollCard.scrollIntoViewIfNeeded();
+    await expect(pollCard).toBeVisible({ timeout: 90_000 });
+    return;
+  }
+
+  await expect(sectionEmpty).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(AVSTEMNINGER_OPEN_EMPTY_DESCRIPTION, { exact: true })).toBeVisible();
 }
 
 export async function assertRouteLoadedOnPage(page: Page, route: MobileReadonlyRoute): Promise<void> {

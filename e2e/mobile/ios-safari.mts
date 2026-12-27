@@ -11,6 +11,8 @@ import {
   AVSTEMNINGER_LOADING_LABEL,
   AVSTEMNINGER_OPEN_EMPTY_DESCRIPTION,
   AVSTEMNINGER_OPEN_EMPTY_TITLE,
+  AVSTEMNINGER_OPEN_SECTION_HEADING,
+  AVSTEMNINGER_PAGE_EMPTY_TITLE,
   POLL_LIST_ITEM_SELECTOR,
   SAK_DETAIL_LINK_SUBSTRING,
   SAK_LIST_COUNT_RE,
@@ -90,17 +92,26 @@ async function assertAvstemningerLoaded(driver: Browser): Promise<void> {
     },
     { timeout: 120_000, timeoutMsg: 'avstemninger: loading state did not finish' },
   );
+
+  const source = await driver.getPageSource();
+  if (source.includes(AVSTEMNINGER_PAGE_EMPTY_TITLE)) {
+    return;
+  }
+
+  if (!source.includes(AVSTEMNINGER_OPEN_SECTION_HEADING)) {
+    throw new Error('avstemninger: missing “Åpne nå” section after load');
+  }
+
   const pollCard = await driver.$(POLL_LIST_ITEM_SELECTOR);
-  const emptyTitle = await driver.$(`*=${AVSTEMNINGER_OPEN_EMPTY_TITLE}`);
-  const hasPoll = await pollCard.isExisting();
-  const hasEmpty = await emptyTitle.isExisting();
-  if (!hasPoll && !hasEmpty) {
-    throw new Error('avstemninger: neither poll cards nor empty state visible');
+  if (await pollCard.isExisting()) {
+    await pollCard.waitForDisplayed({ timeout: 90_000 });
+    return;
   }
-  if (hasEmpty) {
-    const desc = await driver.$(`*=${AVSTEMNINGER_OPEN_EMPTY_DESCRIPTION}`);
-    await desc.waitForDisplayed({ timeout: 30_000 });
-  }
+
+  const sectionEmpty = await driver.$(`*=${AVSTEMNINGER_OPEN_EMPTY_TITLE}`);
+  await sectionEmpty.waitForDisplayed({ timeout: 60_000 });
+  const desc = await driver.$(`*=${AVSTEMNINGER_OPEN_EMPTY_DESCRIPTION}`);
+  await desc.waitForDisplayed({ timeout: 30_000 });
 }
 
 async function runRoute(driver: Browser, route: MobileReadonlyRoute): Promise<void> {
