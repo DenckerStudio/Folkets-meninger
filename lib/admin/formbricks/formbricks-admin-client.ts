@@ -1,6 +1,14 @@
 import 'server-only';
 
 import { mapWithConcurrency } from '@/lib/admin/analytics/async-pool';
+import {
+  formbricksManagementRequest,
+  readListData,
+  resolveFormbricksManagementConfig,
+  type FormbricksFetchFn,
+} from '@/lib/admin/formbricks/management-http';
+import { countFormbricksManagementResponses } from '@/lib/admin/formbricks/response-count';
+import { getFormbricksMockSurveysResult } from '@/lib/admin/formbricks/mock/fixtures';
 import { formbricksSurveyStatusLabel } from '@/lib/admin/formbricks/survey-status';
 import { getFormbricksServerConfig } from '@/lib/admin/formbricks/server-config';
 
@@ -18,18 +26,21 @@ export type FormbricksAdminSurveysResult =
       configured: true;
       appUrl: string;
       surveys: FormbricksAdminSurveyRow[];
+      fetchedAt: string;
     }
   | {
       ok: true;
       configured: false;
       appUrl: string;
       surveys: [];
+      fetchedAt: string;
     }
   | {
       ok: false;
       configured: true;
       appUrl: string;
       error: string;
+      fetchedAt: string;
     };
 
 type RawSurvey = {
@@ -51,41 +62,15 @@ function matchesEnvironmentFilter(
   return env === environmentId || workspace === environmentId;
 }
 
-async function formbricksManagementFetch(
-  path: string,
-  apiKey: string,
-  appUrl: string,
-): Promise<Response> {
-  const url = `${appUrl.replace(/\/+$/, '')}${path}`;
-  return fetch(url, {
-    method: 'GET',
-    headers: {
-      'x-api-key': apiKey,
-      Accept: 'application/json',
-    },
-    cache: 'no-store',
-  });
-}
-
-function parseSurveyList(payload: unknown): RawSurvey[] {
-  if (!payload || typeof payload !== 'object') return [];
-  const data = (payload as { data?: unknown }).data;
-  return Array.isArray(data) ? (data as RawSurvey[]) : [];
-}
-
-function parseResponseTotal(payload: unknown): number | null {
-  if (!payload || typeof payload !== 'object') return null;
-  const record = payload as Record<string, unknown>;
-  if (typeof record.total === 'number' && Number.isFinite(record.total)) {
-    return record.total;
+function readSurveyEmbeddedResponseCount(raw: RawSurvey): number | null {
+  const candidates = [
+    (raw as Record<string, unknown>).responseCount,
+    (raw as Record<string, unknown>).numResponses,
+    (raw as Record<string, unknown>).responsesCount,
+  ];
+  for (const value of candidates) {
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
   }
-  const meta = record.meta;
-  if (meta && typeof meta === 'object') {
-    const total = (meta as Record<string, unknown>).total;
-    if (typeof total === 'number' && Number.isFinite(total)) return total;
-  }
-  const data = record.data;
-  if (Array.isArray(data)) return data.length;
   return null;
 }
 
@@ -93,72 +78,62 @@ async function loadResponseCount(
   surveyId: string,
   apiKey: string,
   appUrl: string,
+  fetchImpl?: FormbricksFetchFn,
+  embeddedCount?: number | null,
 ): Promise<number | null> {
-  const res = await formbricksManagementFetch(
-    `/api/v1/management/responses?surveyId=${encodeURIComponent(surveyId)}&limit=1`,
+  if (embeddedCount !== null && embeddedCount !== undefined) return embeddedCount;
+  return countFormbricksManagementResponses({
+    surveyId,
     apiKey,
     appUrl,
-  );
-  if (!res.ok) return null;
-  try {
-    const json: unknown = await res.json();
-    return parseResponseTotal(json);
-  } catch {
-    return null;
-  }
+    fetchImpl,
+  });
 }
 
-export async function loadFormbricksAdminSurveys(): Promise<FormbricksAdminSurveysResult> {
+export async function loadFormbricksAdminSurveys(options?: {
+  fetchImpl?: FormbricksFetchFn;
+  useMock?: boolean;
+}): Promise<FormbricksAdminSurveysResult> {
+  const fetchedAt = new Date().toISOString();
   const config = getFormbricksServerConfig();
+
+  if (options?.useMock) {
+    const mock = getFormbricksMockSurveysResult();
+    return { ...mock, fetchedAt };
+  }
+
   if (!config.configured || !config.apiKey) {
     return {
       ok: true,
       configured: false,
       appUrl: config.appUrl,
       surveys: [],
+      fetchedAt,
     };
   }
 
-  const listRes = await formbricksManagementFetch(
+  const listResult = await formbricksManagementRequest(
     '/api/v1/management/surveys?limit=250',
-    config.apiKey,
-    config.appUrl,
+    {
+      apiKey: config.apiKey,
+      appUrl: config.appUrl,
+      fetchImpl: options?.fetchImpl,
+    },
   );
 
-  if (!listRes.ok) {
-    let message = `Formbricks svarte med HTTP ${listRes.status}`;
-    try {
-      const errJson: unknown = await listRes.json();
-      if (errJson && typeof errJson === 'object' && 'message' in errJson) {
-        const m = (errJson as { message?: unknown }).message;
-        if (typeof m === 'string' && m.trim()) message = m.trim();
-      }
-    } catch {
-      // ignore
-    }
+  if (!listResult.ok) {
     return {
       ok: false,
       configured: true,
       appUrl: config.appUrl,
-      error: message,
+      error: listResult.error.message,
+      fetchedAt,
     };
   }
 
-  let listJson: unknown;
-  try {
-    listJson = await listRes.json();
-  } catch {
-    return {
-      ok: false,
-      configured: true,
-      appUrl: config.appUrl,
-      error: 'Ugyldig svar fra Formbricks',
-    };
-  }
-
-  const rawSurveys = parseSurveyList(listJson).filter((row) =>
-    matchesEnvironmentFilter(row, config.environmentId),
-  );
+  const rawSurveys = readListData(listResult.data)
+    .filter((row): row is RawSurvey => Boolean(row && typeof row === 'object'))
+    .filter((row) => matchesEnvironmentFilter(row, config.environmentId));
 
   const rows = await mapWithConcurrency(rawSurveys, 4, async (row) => {
     const id = typeof row.id === 'string' ? row.id : '';
@@ -167,7 +142,13 @@ export async function loadFormbricksAdminSurveys(): Promise<FormbricksAdminSurve
     if (!id) {
       return null;
     }
-    const responseCount = await loadResponseCount(id, config.apiKey!, config.appUrl);
+    const responseCount = await loadResponseCount(
+      id,
+      config.apiKey!,
+      config.appUrl,
+      options?.fetchImpl,
+      readSurveyEmbeddedResponseCount(row),
+    );
     return {
       id,
       name,
@@ -182,5 +163,10 @@ export async function loadFormbricksAdminSurveys(): Promise<FormbricksAdminSurve
     configured: true,
     appUrl: config.appUrl,
     surveys: rows.filter((row): row is FormbricksAdminSurveyRow => row !== null),
+    fetchedAt,
   };
+}
+
+export function isFormbricksManagementReady(): boolean {
+  return Boolean(resolveFormbricksManagementConfig());
 }

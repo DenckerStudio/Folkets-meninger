@@ -12,6 +12,9 @@ import {
   type EditorialQueueContentType,
 } from '@/lib/admin/redaksjonspult/types';
 import { listIssueContentDraftsForAdminReview } from '@/lib/issue-content-drafts/admin-service';
+import { e2eGetPollDraft } from '@/lib/admin/formbricks/e2e-poll-suggestion-store';
+import { isFormbricksE2eMode } from '@/lib/admin/formbricks/e2e-mode';
+import { getFormbricksPollSuggestionById } from '@/lib/admin/formbricks/poll-suggestions.server';
 import { getPollById } from '@/lib/polls/service';
 
 export type EditorialBlogReviewDetail = {
@@ -43,17 +46,33 @@ export type EditorialIssueReviewDetail = {
 export type EditorialPollReviewDetail = {
   kind: 'poll';
   pollId: string;
+  /** Avstemningsspørsmål (lagres i `polls.title`). */
   title: string;
   neutralSummary: string;
+  headline: string | null;
+  editableFormbricksDraft: boolean;
   issueId: string | null;
   sourceUrls: string[];
+};
+
+export type EditorialFormbricksPollSuggestionDetail = {
+  kind: 'formbricksPollSuggestion';
+  suggestionId: string;
+  surveyName: string;
+  suggestedTitle: string;
+  suggestedQuestion: string;
+  themeSummary: string;
+  responseSampleCount: number;
 };
 
 export type EditorialReviewDetail =
   | EditorialBlogReviewDetail
   | EditorialDebateReviewDetail
   | EditorialIssueReviewDetail
-  | EditorialPollReviewDetail;
+  | EditorialPollReviewDetail
+  | EditorialFormbricksPollSuggestionDetail;
+
+const FORMBRICKS_QUEUE_PREFIX = 'formbricks:';
 
 async function findBlogDraft(postId: string): Promise<BlogDraftReviewItem | null> {
   const [pending, expired] = await Promise.all([
@@ -144,13 +163,52 @@ export async function loadEditorialReviewDetail(
   }
 
   if (contentType === 'avstemningsutkast') {
+    if (contentId.startsWith(FORMBRICKS_QUEUE_PREFIX)) {
+      const suggestionId = contentId.slice(FORMBRICKS_QUEUE_PREFIX.length);
+      const suggestion = await getFormbricksPollSuggestionById(suggestionId);
+      if (!suggestion) return null;
+      return {
+        kind: 'formbricksPollSuggestion',
+        suggestionId: suggestion.id,
+        surveyName: suggestion.survey_name,
+        suggestedTitle: suggestion.suggested_title,
+        suggestedQuestion: suggestion.suggested_question,
+        themeSummary: suggestion.theme_summary,
+        responseSampleCount: suggestion.response_sample_count,
+      };
+    }
+
+    if (isFormbricksE2eMode()) {
+      const e2ePoll = e2eGetPollDraft(contentId);
+      if (e2ePoll) {
+        return {
+          kind: 'poll',
+          pollId: e2ePoll.id,
+          title: e2ePoll.title,
+          neutralSummary: e2ePoll.neutralSummary,
+          headline: e2ePoll.headline,
+          editableFormbricksDraft: true,
+          issueId: null,
+          sourceUrls: [],
+        };
+      }
+    }
+
     const poll = await getPollById(contentId);
-    if (!poll || poll.status !== 'draft' || poll.track !== 'stortinget') return null;
+    if (!poll || poll.status !== 'draft') return null;
+    if (poll.track !== 'stortinget' && poll.track !== 'citizen') return null;
+    const meta = poll.generationMetadata;
+    const headline =
+      typeof meta?.formbricks_headline === 'string' ? meta.formbricks_headline.trim() : null;
+    const editableFormbricksDraft =
+      poll.track === 'citizen' && poll.status === 'draft' && meta?.origin === 'formbricks';
     return {
       kind: 'poll',
       pollId: poll.id,
       title: poll.title,
       neutralSummary: poll.neutralSummary ?? '',
+      headline,
+      editableFormbricksDraft,
       issueId: poll.stortingetIssueId ?? null,
       sourceUrls: (poll.sourceUrls ?? [])
         .map((entry) => entry.url?.trim())
