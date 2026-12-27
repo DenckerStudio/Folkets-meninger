@@ -12,6 +12,7 @@ import { getUserSubscription } from '@/lib/stemme-plus/service';
 import { isStemmePlusActive } from '@/lib/stemme-plus/tier';
 import {
   NOTIFICATION_PREFERENCE_COLUMNS,
+  NOTIFICATION_PREFERENCE_COLUMNS_WITH_OPT_IN,
   isMissingColumnError,
   normalizeNotificationPreferences,
   readCaseInfo,
@@ -61,9 +62,17 @@ async function getPreferences(userId: string) {
   let hasV2 = true;
   let { data, error } = await service
     .from('notification_preferences')
-    .select(`email_enabled,email_frequency_by_channel,${NOTIFICATION_PREFERENCE_COLUMNS}`)
+    .select(`email_enabled,email_frequency_by_channel,${NOTIFICATION_PREFERENCE_COLUMNS_WITH_OPT_IN}`)
     .eq('user_id', userId)
     .maybeSingle();
+
+  if (error && isMissingColumnError(error)) {
+    ({ data, error } = await service
+      .from('notification_preferences')
+      .select(`email_enabled,email_frequency_by_channel,${NOTIFICATION_PREFERENCE_COLUMNS}`)
+      .eq('user_id', userId)
+      .maybeSingle());
+  }
 
   if (error && isMissingColumnError(error)) {
     // Migration 20261014160000_notification_preferences_v2 not applied yet: fall back to legacy columns.

@@ -81,7 +81,7 @@ export function ProfileNotifications({
                 disabled={!emailEnabled}
                 className="min-h-11 rounded-lg border border-border bg-background px-3 py-2 text-sm disabled:opacity-60"
               >
-                <option value="realtime" disabled={!isStemmePlus}>
+                <option value="realtime" disabled={!isStemmePlus && !stemmePlusPaused}>
                   Sanntid (én e-post per varsel)
                   {!isStemmePlus && !stemmePlusPaused ? ' — Stemme+' : ''}
                 </option>

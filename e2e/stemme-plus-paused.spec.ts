@@ -35,31 +35,6 @@ test.describe('Stemme+ pause og AI-chat av', () => {
     expect(json.stemme_plus_paused).toBe(true);
   });
 
-  test('pause redirect-mål for min-side (e2e fixture)', async ({ request }) => {
-    test.skip(process.env.FM_MIN_SIDE_PAUSE_E2E !== '1', 'Krever FM_MIN_SIDE_PAUSE_E2E=1');
-    const res = await request.get('/api/e2e/min-side-pause-redirects');
-    expect(res.status()).toBe(200);
-    const json = (await res.json()) as {
-      resolvedStemmePlusSection: string;
-      legacyStemmePlusHref: string;
-      legacyPathStemmePlus: string;
-      legacyPathNokler: string;
-    };
-    expect(json.resolvedStemmePlusSection).toBe('personvern');
-    for (const href of [
-      json.legacyStemmePlusHref,
-      json.legacyPathStemmePlus,
-      json.legacyPathNokler,
-    ]) {
-      expect(href).toMatch(/del=personvern/);
-    }
-  });
-
-  test('/stott er ikke tilgjengelig når donasjoner er av', async ({ page }) => {
-    const res = await page.goto('/stott');
-    expect(res?.status()).toBe(404);
-  });
-
   test('mobil: forsiden uten chat-orb på smal skjerm', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');

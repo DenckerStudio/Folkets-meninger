@@ -97,26 +97,3 @@ export function digestV2PrefsForUser(
 ): NotificationPreferencesV2 {
   return normalizeNotificationPreferences(row, true);
 }
-
-/** True when a saved preferences POST should mark explicit e-mail opt-in. */
-export function shouldMarkNotificationEmailOptIn(payload: Record<string, unknown>): boolean {
-  if (payload.email_enabled === false) return false;
-  if (payload.email_enabled === true) return true;
-  if (payload.channel_email === true) return true;
-  if (
-    payload.frequency === 'realtime' ||
-    payload.frequency === 'daily' ||
-    payload.frequency === 'weekly'
-  ) {
-    return true;
-  }
-  if (payload.email_frequency_by_channel && typeof payload.email_frequency_by_channel === 'object') {
-    const freqs = normalizeEmailFrequencyByChannel(
-      payload.email_frequency_by_channel as Record<string, unknown>,
-    );
-    return Object.values(freqs).some(
-      (frequency) => frequency === 'realtime' || frequency === 'daily' || frequency === 'weekly',
-    );
-  }
-  return false;
-}

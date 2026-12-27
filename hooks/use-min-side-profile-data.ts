@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { EarnedBadge } from '@/lib/knowledge/types';
 import type { UserPointsProgress } from '@/lib/user-points-levels';
 import type { StanceHistoryItem } from '@/lib/stances/types';
@@ -53,6 +53,7 @@ export function useMinSideProfileData(): MinSideProfileData {
   const [fylkeCode, setFylkeCode] = useState<string | null>(null);
   const [isStemmePlus, setIsStemmePlus] = useState(false);
   const [fullNotificationEntitlements, setFullNotificationEntitlements] = useState(false);
+  const emailConsentTouchedRef = useRef(false);
 
   useEffect(() => {
     if (!user) {
@@ -114,6 +115,7 @@ export function useMinSideProfileData(): MinSideProfileData {
           setFullNotificationEntitlements(json.full_notification_entitlements);
         }
         if (json.preferences) {
+          emailConsentTouchedRef.current = false;
           if (typeof json.preferences.email_enabled === 'boolean') {
             setNotifEmailEnabled(json.preferences.email_enabled);
           }
@@ -185,19 +187,27 @@ export function useMinSideProfileData(): MinSideProfileData {
         setLabelsSaving(false);
       }
     },
-    onNotifEmailChange: setNotifEmailEnabled,
+    onNotifEmailChange: (value: boolean) => {
+      emailConsentTouchedRef.current = true;
+      setNotifEmailEnabled(value);
+    },
     onNotifFreqChange: (channel, value) => setNotifFreq((prev) => ({ ...prev, [channel]: value })),
     onNotifSave: async () => {
       setNotifSaving(true);
       try {
+        const body: Record<string, unknown> = {
+          email_enabled: notifEmailEnabled,
+          email_frequency_by_channel: notifFreq,
+        };
+        if (emailConsentTouchedRef.current && fullNotificationEntitlements && !isStemmePlus) {
+          body.notification_email_opt_in = notifEmailEnabled;
+        }
         await fetch('/api/notifications/preferences', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            email_enabled: notifEmailEnabled,
-            email_frequency_by_channel: notifFreq,
-          }),
+          body: JSON.stringify(body),
         });
+        emailConsentTouchedRef.current = false;
       } finally {
         setNotifSaving(false);
       }
