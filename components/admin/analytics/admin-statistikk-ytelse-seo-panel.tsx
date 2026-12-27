@@ -31,7 +31,7 @@ type Props = {
 };
 
 export function AdminStatistikkYtelseSeoPanel({
-  periodDays: _periodDays,
+  periodDays,
   loadState,
   edgeState,
   unlighthouseState,
@@ -53,6 +53,7 @@ export function AdminStatistikkYtelseSeoPanel({
       <div className="space-y-3">
         <h2 className="text-sm font-semibold text-foreground">HTTP-feil og app-feil</h2>
         <ErrorsPanel
+          periodDays={periodDays}
           collectionEnabled={trafficCollectionEnabled}
           appLoading={appLoading}
           appError={appError}

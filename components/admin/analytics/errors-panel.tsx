@@ -1,6 +1,7 @@
 import { formatDate } from '@/lib/format/date';
 import type { AdminAnalyticsOverview } from '@/lib/admin/analytics/overview';
 import type { AdminHttpErrorsOverview } from '@/lib/admin/analytics/http-errors';
+import type { AdminStatsPeriodDays } from '@/lib/admin/analytics/period-trend';
 import { AnalyticsCollectionDisabled } from '@/components/admin/analytics/analytics-collection-disabled';
 import { ResponsiveRankedTable } from '@/components/admin/analytics/responsive-ranked-table';
 
@@ -25,6 +26,7 @@ function formatBucketDateNb(raw: string): string {
 }
 
 type ErrorsPanelProps = {
+  periodDays: AdminStatsPeriodDays;
   collectionEnabled: boolean;
   appLoading: boolean;
   appError: boolean;
@@ -36,6 +38,7 @@ type ErrorsPanelProps = {
 };
 
 export function ErrorsPanel({
+  periodDays,
   collectionEnabled,
   appLoading,
   appError,
@@ -45,6 +48,7 @@ export function ErrorsPanel({
   edgeLoading,
   edgeError,
 }: ErrorsPanelProps) {
+  const appErrorsPeriodLabel = `siste ${periodDays} dager`;
   const showServerErrors = edgeLoading || edgeError || Boolean(edge?.ready);
   const showAppErrors = collectionEnabled && (appLoading || appError || appReady);
 
@@ -200,12 +204,14 @@ export function ErrorsPanel({
         ) : null}
         {appReady && appErrors.length === 0 ? (
           <p className="text-sm text-muted-foreground" role="status">
-            Ingen app-feil registrert siste 30 dager.
+            Ingen app-feil registrert {appErrorsPeriodLabel}.
           </p>
         ) : null}
         {appReady && appErrors.length > 0 ? (
           <div>
-            <h3 className="mb-3 text-sm font-semibold text-foreground">Topp app-feil siste 30 dager</h3>
+            <h3 className="mb-3 text-sm font-semibold text-foreground">
+              Topp app-feil ({appErrorsPeriodLabel})
+            </h3>
             <ul className="divide-y divide-border rounded-xl border border-border sm:hidden">
               {appErrors.map((row) => (
                 <li key={`${row.path}:${row.status}`} className="space-y-1 px-3 py-3">
@@ -226,7 +232,7 @@ export function ErrorsPanel({
             </ul>
             <div className="hidden overflow-x-auto rounded-xl border border-border sm:block">
               <table className="min-w-full text-sm">
-                <caption className="sr-only">Topp app-feil siste 30 dager</caption>
+                <caption className="sr-only">Topp app-feil {appErrorsPeriodLabel}</caption>
                 <thead>
                   <tr className="border-b border-border bg-muted/40 text-left">
                     <th scope="col" className="px-4 py-2.5 font-medium text-muted-foreground">

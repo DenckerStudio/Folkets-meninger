@@ -212,6 +212,7 @@ jobs:
           FM_PUBLISHING_STUDIO_E2E_SOME: '1'
           FM_FORMBRICKS_E2E: '1'
           FM_STATISTIKK_E2E: '1'
+          FM_ADMIN_COMMAND_SEARCH_E2E: '1'
           FM_ADMIN_OVERSIKT_E2E: '1'
           FM_ADMIN_HENVENDELSER_E2E: '1'
           FM_ADMIN_BRUKERE_E2E: '1'
@@ -224,6 +225,7 @@ jobs:
           export FM_PUBLISHING_STUDIO_E2E_SOME=1
           export FM_FORMBRICKS_E2E=1
           export FM_STATISTIKK_E2E=1
+          export FM_ADMIN_COMMAND_SEARCH_E2E=1
           export FM_ADMIN_OVERSIKT_E2E=1
           export FM_ADMIN_HENVENDELSER_E2E=1
           export FM_ADMIN_BRUKERE_E2E=1
@@ -237,6 +239,8 @@ jobs:
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_NAV_E2E=1 npx playwright test e2e/admin-nav-restructure.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_STATISTIKK_E2E=1 npx playwright test e2e/admin-statistikk-mobile.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_FORMBRICKS_E2E=1 npx playwright test e2e/admin-formbricks.spec.ts
+          PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_COMMAND_SEARCH_E2E=1 npx playwright test e2e/admin-command-search.spec.ts
+          PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_COMMAND_SEARCH_E2E=1 npx playwright test e2e/admin-command-search-destinations.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_OVERSIKT_E2E=1 npx playwright test e2e/admin-oversikt-dashboard.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_HENVENDELSER_E2E=1 FM_ADMIN_BRUKERE_E2E=1 FM_ADMIN_NAV_E2E=1 npx playwright test e2e/admin-henvendelser-brukere.spec.ts
 
