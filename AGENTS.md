@@ -63,17 +63,19 @@ copy `.env.example`; DB: `npm run supabase:start`. Optional: `npm run test:e2e`.
  Parser: `lib/app-future/pr-fields.ts`. Etter merge kaller n8n `ingest_pr_app_future` (se
  `docs/app-future-pr-ingest.md`).
 - **GitHub Actions** CI green (ignore Vercel): `pr-app-future-fields` (myk advarsel),
-  `lint-and-build`, `test-unit`, `unit-tests`, `db-security`, `migration-sql-lint`.
-- **Merge til `main`:** grønn GHA-CI og at boten som merger har gjennomgått og godkjent
-  **samme head-SHA** den merger. Kode skrives med **Grok Build** / skyagenter; de oppretter og
-  oppdaterer PR-er, merger ikke `main` med mindre de er eksplisitt merge-boten med portene over.
+  `lint-and-build`, `test-unit`, `unit-tests`, `db-security`, `migration-sql-lint`,
+  `playwright-smoke`.
+- **Grok Build** / **skyagenter** og andre kodeagenter skriver kode og **åpner og oppdaterer bare
+  PR-er**. De merger aldri, slår ikke på auto-merge og pusher ikke til `main`.
+- **Merge til `main`:** **Chief of Staff** merger rutine-PR-er i dette web-repoet;
+  **Folkets Mobil** merger egne mobil-PR-er (uten godkjenning fra Chief of Staff). Merge krever
+  grønn GHA-CI og at den som merger har gjennomgått og godkjent **samme head-SHA**.
 - **Chief of Staff** (fra 21.12.2026: Folkets Dev, N8N Expert og Coolify Expert slått sammen):
   kodeorkestrering, selvhostet n8n og Coolify-infra, inkl. **databasemigreringer**
-  (fortsatt backup + prøvekjøring før apply). Merger rutine-PR-er i dette web-repoet etter
-  mergereglene over. **Friction**, **Pixel** og **LOCAL-REVIEW** er satt på pause
-  (LOCAL-REVIEW av 21.12.2026 — mange falske feil og overså prod-feil); ingen kreves for merge.
-- **Folkets Mobil** eier mobilappen og PWA-en; merger egne mobil-PR-er etter samme mergeregel,
-  uten godkjenning fra Chief of Staff.
+  (fortsatt backup + prøvekjøring før apply). **Friction**, **Pixel** og **LOCAL-REVIEW** er satt
+  på pause (LOCAL-REVIEW av 21.12.2026 — mange falske feil og overså prod-feil); ingen kreves for
+  merge.
+- **Folkets Mobil** eier mobilappen og PWA-en.
 - **Mathias** personally: Stripe/money live, outgoing posts, irreversible deletes, opening
   services to the internet, secrets.
 - Update long-lived branches by **merging `main` in** (not rebase). No force-push to `main` or to

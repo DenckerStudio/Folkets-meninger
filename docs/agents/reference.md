@@ -6,18 +6,17 @@ Prefer short bullets here; co-located READMEs in [Documentation](#documentation)
 
 ## Hard rules (read first)
 
-- **Merges to `main`:** work on a branch (`cursor/…`), open a PR. **GitHub Actions** CI must be
-  green (ignore Vercel status). The bot that merges must have reviewed and approved the **same
-  head SHA** it merges. Code is written by **Grok Build** / cloud agents; they open and update
-  PRs by default, not merge `main`, unless they are explicitly the merging bot with the gates
-  above met.
+- **Grok Build / cloud agents and other coding agents:** write code on a branch (`cursor/…`), open
+  a PR, and **only open and update PRs**. They **never** merge, enable auto-merge, or push to
+  `main`, even if someone asks.
+- **Merges to `main`:** **Chief of Staff** merges routine PRs in this web repo. **Folkets Mobil**
+  merges its own mobile PRs (no Chief of Staff approval needed). Requires green **GitHub Actions**
+  CI (ignore Vercel status) and the merging role's own review and approval of the **same head SHA**.
 - **Chief of Staff** (from 2026-12-21: Folkets Dev, N8N Expert, and Coolify Expert merged into
   one role): code orchestration, self-hosted n8n, Coolify infrastructure (including DB
-  migrations), and routine merges in this web repo after the merge gates above. **Friction**,
-  **Pixel**, and **LOCAL-REVIEW** are paused (LOCAL-REVIEW disabled 2026-12-21 — false positives
-  and missed production issues); none are required for merge.
-- **Folkets Mobil** owns the mobile app and PWA; merges its own mobile PRs under the same merge
-  gates without Chief of Staff approval.
+  migrations). **Friction**, **Pixel**, and **LOCAL-REVIEW** are paused (LOCAL-REVIEW disabled
+  2026-12-21 — false positives and missed production issues); none are required for merge.
+- **Folkets Mobil** owns the mobile app and PWA.
 - **Mathias** personally decides: money / Stripe going live, outgoing posts, irreversible
   deletes, opening services to the internet, and secrets. No force-push to `main`.
 - **Migrations are never auto-applied.** Chief of Staff applies them manually (backup +
