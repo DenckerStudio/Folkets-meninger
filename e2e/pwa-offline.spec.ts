@@ -3,12 +3,33 @@ import { test, expect } from '@playwright/test';
 const OFFLINE_HEADING = 'Du er uten nett';
 
 async function waitForServiceWorkerReady(page: import('@playwright/test').Page) {
-  await page.goto('/');
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(async () => {
     if (!('serviceWorker' in navigator)) return false;
     const reg = await navigator.serviceWorker.getRegistration('/');
     return Boolean(reg?.active);
   });
+  // `active` precedes `clients.claim()` attaching this document; offline navigations need control.
+  if (!(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)))) {
+    await page.reload({ waitUntil: 'domcontentloaded' });
+  }
+  await page.waitForFunction(async () => {
+    if (!navigator.serviceWorker.controller) return false;
+    const cacheNames = await caches.keys();
+    for (const name of cacheNames) {
+      if (!name.startsWith('fm-offline-')) continue;
+      const cache = await caches.open(name);
+      if (await cache.match('/offline.html')) return true;
+    }
+    return false;
+  });
+}
+
+/** Full document navigation while offline; avoid Playwright `goto` (waits on Chrome error documents). */
+async function navigateOffline(page: import('@playwright/test').Page, path: string) {
+  await page.evaluate((target) => {
+    window.location.assign(target);
+  }, path);
 }
 
 async function listCachedUrls(page: import('@playwright/test').Page): Promise<string[]> {
@@ -43,9 +64,7 @@ test.describe('PWA offline shell', () => {
     await expect(page.getByRole('heading', { name: 'Om Folkets Meninger', level: 1 })).toBeVisible();
 
     await context.setOffline(true);
-    await page.evaluate(() => {
-      window.location.assign('/faq');
-    });
+    await navigateOffline(page, '/faq');
     await expect(page.getByRole('heading', { name: OFFLINE_HEADING, level: 1 })).toBeVisible({
       timeout: 15_000,
     });
@@ -59,10 +78,10 @@ test.describe('PWA offline shell', () => {
 
   test('sensitive navigations show offline page when offline', async ({ page, context }) => {
     await waitForServiceWorkerReady(page);
+    await page.goto('/om-oss', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
     await context.setOffline(true);
-    await page.evaluate(() => {
-      window.location.assign('/dashboard/min-side');
-    });
+    await navigateOffline(page, '/dashboard/min-side');
     await expect(page.getByRole('heading', { name: OFFLINE_HEADING, level: 1 })).toBeVisible({
       timeout: 15_000,
     });

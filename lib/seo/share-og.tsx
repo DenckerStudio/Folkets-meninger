@@ -1,4 +1,5 @@
 import { ImageResponse } from 'next/og';
+import { loadOgHorizontalLogoDataUrl, OgHorizontalBrandLogo } from '@/lib/seo/og-brand-logo';
 import { loadOgFonts, OG_FONT_FAMILY } from '@/lib/seo/og-fonts';
 
 export const SHARE_OG_SIZE = { width: 1200, height: 630 } as const;
@@ -65,6 +66,7 @@ export async function renderShareOgImage(
   cacheControl: string = SHARE_OG_LIVE_CACHE_CONTROL,
 ): Promise<ImageResponse> {
   const fonts = await loadOgFonts();
+  const brandLogoSrc = await loadOgHorizontalLogoDataUrl('dark');
   const title = clampOgText(input.title, 160);
   const description =
     input.description && title.length <= 110 ? clampOgText(input.description, 150) : '';
@@ -87,10 +89,7 @@ export async function renderShareOgImage(
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center' }}>
-          <div style={{ display: 'flex', fontSize: 34, fontWeight: 700, letterSpacing: -1 }}>
-            <span>Folkets&nbsp;</span>
-            <span style={{ color: '#ff9fb1' }}>Meninger</span>
-          </div>
+          <OgHorizontalBrandLogo dataUrl={brandLogoSrc} height={42} />
           <div
             style={{
               display: 'flex',

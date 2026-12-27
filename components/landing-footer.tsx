@@ -69,7 +69,7 @@ export function LandingFooter() {
               aria-label="Folkets meninger – til forsiden"
               className="inline-flex rounded-md transition-opacity hover:opacity-90"
             >
-              <LandingLogo clipId="fs-footer-bubble" />
+              <LandingLogo appearance="light" />
             </Link>
             <p className="mt-5 max-w-md text-sm leading-relaxed text-[#001433]/65">
               {LANDING_FOOTER_TAGLINE}

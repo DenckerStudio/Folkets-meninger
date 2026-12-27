@@ -7,6 +7,7 @@ import { DASHBOARD_SIDEBAR_INIT_SCRIPT } from '@/lib/dashboard/desktop-sidebar-i
 import { THEME_INIT_SCRIPT } from '@/lib/preferences/theme-init-script';
 import { Geist } from "next/font/google";
 import { cn } from "@/lib/utils";
+import { brandSvg } from '@/lib/brand/paths';
 import { SITE_NAME, defaultSiteMetadata, getMetadataBase } from '@/lib/seo/metadata';
 import { AnalyticsPageView } from '@/components/analytics/analytics-page-view';
 import { isAnalyticsEnabled, isUmamiEnabled } from '@/lib/analytics/flags';
@@ -30,6 +31,13 @@ const geist = Geist({
 export const metadata: Metadata = {
   metadataBase: getMetadataBase(),
   applicationName: SITE_NAME,
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: '48x48' },
+      { url: brandSvg.favicon, type: 'image/svg+xml' },
+    ],
+    apple: [{ url: '/apple-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
   appleWebApp: {
     capable: true,
     title: SITE_NAME,

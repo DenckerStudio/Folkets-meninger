@@ -1,3 +1,4 @@
+import { isAdminCommandSearchE2eMode } from '@/lib/admin/command-search/e2e-mode';
 import { isFormbricksE2eMode } from '@/lib/admin/formbricks/e2e-mode';
 import {
   isBrukereDetailE2eMode,
@@ -29,6 +30,9 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
     if (pathname === '/e2e/admin-hub-nav') return true;
     if (pathname === '/e2e/admin-legacy-redirect') return true;
   }
+  if (process.env.FM_ADMIN_OVERSIKT_E2E === '1' && pathname === '/e2e/admin-oversikt') {
+    return true;
+  }
   if (isFormbricksE2eMode()) {
     if (pathname === '/e2e/formbricks') return true;
     if (pathname === '/e2e/formbricks/godkjenning') return true;
@@ -41,6 +45,11 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
   if (isBrukereDetailE2eMode()) {
     if (pathname === '/e2e/brukere') return true;
     if (pathname.startsWith('/api/e2e/brukere')) return true;
+  }
+  if (isAdminCommandSearchE2eMode()) {
+    if (pathname === '/e2e/admin-command-menu') return true;
+    if (pathname === '/e2e/command-search-destinations') return true;
+    if (pathname.startsWith('/api/e2e/command-search/')) return true;
   }
   return false;
 }

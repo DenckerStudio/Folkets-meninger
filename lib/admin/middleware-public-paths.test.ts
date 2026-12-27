@@ -22,6 +22,12 @@ assert.equal(isFmAdminMiddlewarePublicPath('/e2e/admin-legacy-redirect'), true);
 if (prevNav === undefined) delete process.env.FM_ADMIN_NAV_E2E;
 else process.env.FM_ADMIN_NAV_E2E = prevNav;
 
+const prevOversikt = process.env.FM_ADMIN_OVERSIKT_E2E;
+process.env.FM_ADMIN_OVERSIKT_E2E = '1';
+assert.equal(isFmAdminMiddlewarePublicPath('/e2e/admin-oversikt'), true);
+if (prevOversikt === undefined) delete process.env.FM_ADMIN_OVERSIKT_E2E;
+else process.env.FM_ADMIN_OVERSIKT_E2E = prevOversikt;
+
 const prevFb = process.env.FM_FORMBRICKS_E2E;
 process.env['FM_FORMBRICKS_E2E'] = '1';
 assert.equal(isFmAdminMiddlewarePublicPath('/e2e/formbricks'), true);
@@ -43,5 +49,17 @@ assert.equal(isFmAdminMiddlewarePublicPath('/e2e/brukere'), true);
 assert.equal(isFmAdminMiddlewarePublicPath('/api/e2e/brukere/users'), true);
 if (prevBrukere === undefined) delete process.env.FM_ADMIN_BRUKERE_E2E;
 else process.env.FM_ADMIN_BRUKERE_E2E = prevBrukere;
+
+const prevCmd = process.env.FM_ADMIN_COMMAND_SEARCH_E2E;
+process.env['FM_ADMIN_COMMAND_SEARCH_E2E'] = '1';
+assert.equal(isFmAdminMiddlewarePublicPath('/e2e/admin-command-menu'), true);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/e2e/command-search/actions'), true);
+assert.equal(isFmAdminMiddlewarePublicPath('/e2e/command-search-destinations'), true);
+assert.equal(
+  isFmAdminMiddlewarePublicPath('/api/e2e/command-search/hindsight/memories/x'),
+  true,
+);
+if (prevCmd === undefined) delete process.env.FM_ADMIN_COMMAND_SEARCH_E2E;
+else process.env.FM_ADMIN_COMMAND_SEARCH_E2E = prevCmd;
 
 console.log('lib/admin/middleware-public-paths.test.ts: ok');
