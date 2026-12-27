@@ -57,7 +57,7 @@ function seedKontakt(): ContactMessageAdminRow[] {
     created_at: now,
     updated_at: now,
     name: 'Dashbord Bruker',
-    email: 'kontakt@example.com',
+    email: 'melder@example.com',
     category: 'annet',
     subject: 'Spørsmål om Stemme+',
     message: 'Hvordan oppgraderer jeg kontoen min?',
@@ -73,7 +73,7 @@ let kontakt: ContactMessageAdminRow[] = seedKontakt();
 
 const mockUser: AdminUserRow = {
   userId: 'e2e-user-1',
-  email: 'kontakt@example.com',
+  email: 'melder@example.com',
   firstName: 'Dashbord',
   lastName: 'Bruker',
   displayName: 'Dashbord Bruker',
