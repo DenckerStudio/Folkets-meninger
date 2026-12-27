@@ -28,7 +28,7 @@ assert.match(reviewSrc, /preview=\{<ReelContentPreview poll=\{reviewed\.poll\} \
 assert.match(reviewSrc, /setReviewed\(\{/);
 assert.match(panelSrc, /preview \? title : \(contentSubjectTitle \?\? title\)/);
 assert.match(panelSrc, /\{preview\}/);
-assert.match(godkjenningSrc, /ReelDraftReview/);
+assert.doesNotMatch(godkjenningSrc, /ReelDraftReview/);
 assert.match(godkjenningSrc, /BlogDraftReview/);
 assert.match(godkjenningSrc, /AiSummaryReview/);
 assert.match(godkjenningSrc, /EditorialQueueSection/);

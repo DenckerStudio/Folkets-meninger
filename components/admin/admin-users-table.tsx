@@ -750,7 +750,53 @@ export function AdminUsersTable() {
             />
           </div>
         ) : (
-          <Table>
+          <>
+            <ul className="divide-y divide-border md:hidden" data-testid="admin-users-mobile-cards">
+              {table.getRowModel().rows.map((row) => {
+                const user = row.original;
+                return (
+                  <li key={row.id} className="space-y-3 bg-card p-4">
+                    <div className="flex min-w-0 items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <Avatar className="size-9 shrink-0 border border-border">
+                          <AvatarFallback className="text-xs">{initialsFor(user)}</AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-foreground">
+                            {formatDisplayName(user)}
+                          </p>
+                          <p className="truncate text-xs text-muted-foreground">{user.email ?? '—'}</p>
+                        </div>
+                      </div>
+                      {(() => {
+                        const actionsCell = row.getVisibleCells().find((c) => c.column.id === 'actions');
+                        return actionsCell
+                          ? flexRender(actionsCell.column.columnDef.cell, actionsCell.getContext())
+                          : null;
+                      })()}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Badge variant={user.isDeactivated ? 'outline' : 'default'} className="text-xs">
+                        {user.isDeactivated ? 'Deaktivert' : 'Aktiv'}
+                      </Badge>
+                      <Badge
+                        variant={user.subscriptionTier === 'stemme_plus' ? 'secondary' : 'outline'}
+                        className="text-xs"
+                      >
+                        {user.subscriptionTier === 'stemme_plus' ? 'Stemme+' : 'Gratis'}
+                      </Badge>
+                      <span className="text-xs text-muted-foreground">
+                        {user.isAdmin ? 'Administrator' : 'Medlem'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Registrert {formatDate(user.createdAt)}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+            <Table className="hidden md:table">
             <TableHeader>
               {table.getHeaderGroups().map((headerGroup) => (
                 <TableRow key={headerGroup.id}>
@@ -776,6 +822,7 @@ export function AdminUsersTable() {
               ))}
             </TableBody>
           </Table>
+          </>
         )}
       </div>
 

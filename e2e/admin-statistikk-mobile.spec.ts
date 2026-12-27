@@ -206,8 +206,17 @@ test.describe('Admin statistikk (4 faner)', () => {
     await page.getByRole('tab', { name: 'Ytelse og SEO' }).click();
     await expect(page.getByRole('heading', { name: 'Unlighthouse' })).toBeVisible();
 
-    await page.getByRole('button', { name: '90 dager' }).click();
-    await expect(page.getByRole('button', { name: '90 dager' })).toHaveClass(/text-brand/);
+    await page.getByRole('tab', { name: 'Trafikk og innhold' }).click();
+    await expect(page.getByRole('heading', { name: 'Utvikling over tid' })).toBeVisible();
+    await page.getByRole('button', { name: '7 dager' }).click();
+    await expect(page.getByRole('button', { name: '7 dager' })).toHaveClass(/text-brand/);
+
+    const collectionDisabled = page
+      .getByRole('status')
+      .filter({ hasText: 'Besøkstelling er slått av' });
+    if ((await collectionDisabled.count()) > 0) {
+      await expect(collectionDisabled).toHaveCount(1);
+    }
 
     await assertNoHorizontalOverflow(page);
     await page.screenshot({

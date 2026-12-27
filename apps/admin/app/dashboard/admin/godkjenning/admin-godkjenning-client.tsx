@@ -6,7 +6,6 @@ import { AiSummaryReview } from '@/components/admin/ai-summary-review';
 import { BlogDraftReview } from '@/components/admin/blog-draft-review';
 import { IssueContentDraftReview } from '@/components/admin/issue-content-draft-review';
 import { IssueTranslationReview } from '@/components/admin/issue-translation-review';
-import { ReelDraftReview } from '@/components/admin/reel-draft-review';
 import { EditorialQueueSection } from '@/components/admin/editorial-queue-section';
 import { FilterTokenBar } from '@/components/ui/filter-token-bar';
 import {
@@ -30,8 +29,6 @@ const aboutBlogPublicCategoryHref = `${routes.blogg}/tema/${ABOUT_BLOG_INBOX_CAT
 
 function GodkjenningReviewPanel({ type }: { type: GodkjenningInboxType }) {
   switch (type) {
-    case 'systemutkast':
-      return <ReelDraftReview />;
     case 'blogginnlegg':
       return <BlogDraftReview excludeCategorySlug={ABOUT_BLOG_INBOX_CATEGORY_SLUG} />;
     case 'om-folkets-meninger':
@@ -46,6 +43,7 @@ function GodkjenningReviewPanel({ type }: { type: GodkjenningInboxType }) {
       return <AdminInnspillForslagPanel />;
     case 'debattutkast':
     case 'avstemningsutkast':
+    case 'systemutkast':
     case 'alle':
       return null;
     default: {
@@ -70,7 +68,6 @@ export default function AdminGodkjenningClient() {
   const setType = (next: GodkjenningInboxType) => {
     const extra: Record<string, string> = {};
     const pollId = searchParams.get('pollId')?.trim();
-    if (pollId && next === 'systemutkast') extra.pollId = pollId;
     router.replace(godkjenningHref(next, extra), { scroll: false });
   };
 
