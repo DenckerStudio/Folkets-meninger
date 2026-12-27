@@ -7,11 +7,14 @@ const html = buildWakeupReportPdfHtml({
   researchTopicId: 'topic',
   tema: 'Test <tema>',
   standpunkt: 'Ja',
-  omfang: {},
+  omfang: { antall_kommentarer: 12, poeng: 99 },
+  lovhenvisning: { tekst: 'Lov om eksempel § 1', usikker: false },
   argumenterFor: ['A'],
   argumenterMot: [],
-  lovhenvisning: null,
-  finnesHoringSakAvstemning: null,
+  finnesHoringSakAvstemning: {
+    finnes: true,
+    treff: [{ type: 'sak', id: 'abc', url: 'https://www.folkets-meninger.no/sak/abc' }],
+  },
   etikett: null,
   seriousnessScore: 50,
   webhookDispatchedAt: null,
@@ -21,6 +24,8 @@ const html = buildWakeupReportPdfHtml({
 });
 
 assert.match(html, /Test &lt;tema&gt;/);
-assert.match(html, /Gotenberg|vekkerklokke/i);
+assert.match(html, /Lovhenvisning/);
+assert.match(html, /12 kommentarer/);
+assert.match(html, /vekkerklokke/i);
 
 console.log('lib/admin/wakeup-reports/pdf-html.test.ts: ok');

@@ -33,7 +33,10 @@ else process.env.FM_FORMBRICKS_E2E = prevFb;
 const prevGq = process.env.FM_GODKJENNING_QUEUE_E2E;
 process.env.FM_GODKJENNING_QUEUE_E2E = '1';
 assert.equal(isFmAdminMiddlewarePublicPath('/e2e/godkjenning-queue'), true);
-assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/godkjenning/batch'), true);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/e2e/godkjenning-queue/queue'), true);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/redaksjonspult/queue'), false);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/godkjenning/batch'), false);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/ai-summaries'), false);
 if (prevGq === undefined) delete process.env.FM_GODKJENNING_QUEUE_E2E;
 else process.env.FM_GODKJENNING_QUEUE_E2E = prevGq;
 

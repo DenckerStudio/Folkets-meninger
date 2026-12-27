@@ -32,11 +32,7 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
   }
   if (isGodkjenningQueueE2eMode()) {
     if (pathname === '/e2e/godkjenning-queue') return true;
-    if (pathname === '/api/admin/redaksjonspult/queue') return true;
-    if (pathname === '/api/admin/redaksjonspult/review') return true;
-    if (pathname === '/api/admin/godkjenning/batch') return true;
-    if (pathname === '/api/admin/ai-summaries') return true;
-    if (pathname === '/api/admin/issue-translations') return true;
+    if (pathname.startsWith('/api/e2e/godkjenning-queue')) return true;
   }
   if (isFormbricksE2eMode()) {
     if (pathname === '/e2e/formbricks') return true;

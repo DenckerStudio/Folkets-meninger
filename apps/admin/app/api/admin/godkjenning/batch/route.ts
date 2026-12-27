@@ -2,9 +2,6 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireAdmin } from '@/lib/admin/gate';
 import { runGodkjenningBatchApprove } from '@/lib/admin/godkjenning/batch-actions';
-import { isGodkjenningQueueE2eMode } from '@/lib/admin/godkjenning/e2e-mode';
-import { e2eRunGodkjenningBatchApprove } from '@/lib/admin/godkjenning/e2e-queue-store';
-
 export const dynamic = 'force-dynamic';
 
 const bodySchema = z
@@ -25,16 +22,6 @@ export async function POST(request: Request) {
   const parsed = bodySchema.safeParse(raw);
   if (!parsed.success) {
     return NextResponse.json({ error: 'Ugyldig forespørsel' }, { status: 400 });
-  }
-
-  if (isGodkjenningQueueE2eMode()) {
-    const result = e2eRunGodkjenningBatchApprove(parsed.data.keys);
-    return NextResponse.json({
-      ok: true,
-      okCount: result.okCount,
-      skippedCount: result.skippedCount,
-      failed: [],
-    });
   }
 
   const auth = await requireAdmin();

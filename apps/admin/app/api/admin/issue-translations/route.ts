@@ -3,8 +3,6 @@ import { z } from 'zod';
 import { requireAdmin } from '@/lib/admin/gate';
 import { logPostgrestError } from '@/lib/admin/postgrest-error';
 import { listIssueTranslationsForAdmin } from '@/lib/issue-translations/admin-service';
-import { isGodkjenningQueueE2eMode } from '@/lib/admin/godkjenning/e2e-mode';
-import { e2eListTranslations } from '@/lib/admin/godkjenning/e2e-queue-store';
 import { getServiceSupabase } from '@/lib/supabase';
 
 export const dynamic = 'force-dynamic';
@@ -18,10 +16,6 @@ const patchSchema = z
   .strict();
 
 export async function GET() {
-  if (isGodkjenningQueueE2eMode()) {
-    return NextResponse.json({ items: e2eListTranslations() });
-  }
-
   const auth = await requireAdmin();
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });

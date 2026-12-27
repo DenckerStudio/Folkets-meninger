@@ -11,14 +11,25 @@ import {
   godkjenningQueueTypeFilterParam,
 } from '@/lib/admin/godkjenning/inbox-mapping';
 import { parseGodkjenningType, type GodkjenningInboxType } from '@/lib/admin/hub-routes';
+import {
+  defaultGodkjenningClientApiPaths,
+  type GodkjenningClientApiPaths,
+} from '@/lib/admin/godkjenning/api-paths';
 import { cn } from '@/lib/utils';
 
-export default function AdminGodkjenningClient() {
+type AdminGodkjenningClientProps = {
+  apiPaths?: GodkjenningClientApiPaths;
+};
+
+export default function AdminGodkjenningClient({
+  apiPaths = defaultGodkjenningClientApiPaths,
+}: AdminGodkjenningClientProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const type = parseGodkjenningType(searchParams.get('type'));
   const itemKey = searchParams.get('item')?.trim() ?? '';
+  const pollId = searchParams.get('pollId')?.trim() ?? '';
   const [queueTick, setQueueTick] = useState(0);
 
   const typeFilter = godkjenningQueueTypeFilterParam(type);
@@ -102,14 +113,20 @@ export default function AdminGodkjenningClient() {
           refreshToken={queueTick}
           batchEnabled={batchEnabled}
           onBatchComplete={refreshQueue}
+          queueApiPath={apiPaths.queue}
+          batchApiPath={apiPaths.batch}
+          highlightPollId={pollId || null}
+          className={itemKey ? 'max-lg:hidden' : undefined}
         />
         {itemKey ? (
           <div
-            className="min-w-0 max-lg:mt-4 lg:sticky lg:top-4"
+            className="min-w-0 lg:sticky lg:top-4"
             data-testid="godkjenning-review-slot"
           >
             <GodkjenningReviewPane
               itemKey={itemKey}
+              apiPaths={apiPaths}
+              showBackOnMobile
               onClose={() => setItemKey(null)}
               onQueueRefresh={refreshQueue}
             />

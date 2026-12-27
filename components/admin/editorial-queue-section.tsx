@@ -59,6 +59,10 @@ type EditorialQueueSectionProps = {
   refreshToken?: number;
   batchEnabled?: boolean;
   onBatchComplete?: () => void;
+  queueApiPath?: string;
+  batchApiPath?: string;
+  className?: string;
+  highlightPollId?: string | null;
 };
 
 const BATCH_TYPES = new Set<EditorialQueueItem['contentType']>(['sammendrag', 'oversettelse']);
@@ -71,6 +75,10 @@ export function EditorialQueueSection({
   refreshToken = 0,
   batchEnabled = false,
   onBatchComplete,
+  queueApiPath = '/api/admin/redaksjonspult/queue',
+  batchApiPath = '/api/admin/godkjenning/batch',
+  className,
+  highlightPollId = null,
 }: EditorialQueueSectionProps) {
   const [items, setItems] = useState<EditorialQueueItem[]>([]);
   const [error, setError] = useState('');
@@ -87,7 +95,7 @@ export function EditorialQueueSection({
       const params = new URLSearchParams();
       if (typeFilter !== 'alle') params.set('type', typeFilter);
       if (search.trim()) params.set('q', search.trim());
-      const res = await fetch(`/api/admin/redaksjonspult/queue?${params.toString()}`);
+      const res = await fetch(`${queueApiPath}?${params.toString()}`);
       const json = (await res.json()) as { items?: EditorialQueueItem[]; error?: string };
       if (!res.ok) {
         setItems([]);
@@ -96,7 +104,7 @@ export function EditorialQueueSection({
       }
       setItems(json.items ?? []);
     });
-  }, [search, typeFilter, refreshToken]);
+  }, [queueApiPath, search, typeFilter]);
 
   useEffect(() => {
     load();
@@ -108,7 +116,7 @@ export function EditorialQueueSection({
     startTransition(async () => {
       setBatchMessage('');
       setError('');
-      const res = await fetch('/api/admin/godkjenning/batch', {
+      const res = await fetch(batchApiPath, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'approve_vurdering', keys }),
@@ -124,10 +132,12 @@ export function EditorialQueueSection({
         return;
       }
       const failed = json.failed ?? [];
+      const approved = json.okCount ?? 0;
+      const skipped = json.skippedCount ?? 0;
       setBatchMessage(
         failed.length === 0
-          ? `Godkjente ${json.okCount ?? 0} utkast (${json.skippedCount ?? 0} hoppet over).`
-          : `Delvis fullført: ${json.okCount ?? 0} ok, ${failed.length} feilet.`,
+          ? `Godkjente ${approved} utkast${skipped > 0 ? ` (${skipped} hoppet over)` : ''}.`
+          : `Delvis fullført: ${approved} godkjent, ${skipped} hoppet over, ${failed.length} feilet.`,
       );
       setSelectedBatch(new Set());
       load();
@@ -155,7 +165,7 @@ export function EditorialQueueSection({
   );
 
   return (
-    <div className="min-w-0 space-y-6">
+    <div className={cn('min-w-0 space-y-6', className)}>
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         {hideTypeFilter ? null : (
           <FilterTokenBar
@@ -307,6 +317,11 @@ export function EditorialQueueSection({
                 selectedItemKey === item.key
                   ? 'border-brand ring-1 ring-brand/30'
                   : 'border-border',
+                highlightPollId &&
+                  item.contentType === 'avstemningsutkast' &&
+                  item.contentId === highlightPollId
+                  ? 'ring-2 ring-brand/50'
+                  : null,
               )}
             >
               <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">

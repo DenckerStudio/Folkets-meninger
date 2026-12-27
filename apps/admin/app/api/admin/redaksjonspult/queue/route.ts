@@ -11,9 +11,6 @@ import {
   type EditorialQueueContentType,
 } from '@/lib/admin/redaksjonspult/types';
 import { isCmsConfigured } from '@/lib/cms/payload-client';
-import { isGodkjenningQueueE2eMode } from '@/lib/admin/godkjenning/e2e-mode';
-import { e2eListGodkjenningQueueItems } from '@/lib/admin/godkjenning/e2e-queue-store';
-
 export const dynamic = 'force-dynamic';
 
 function parseTypesParam(value: string | null): EditorialQueueContentType[] | null {
@@ -29,17 +26,6 @@ function parseTypesParam(value: string | null): EditorialQueueContentType[] | nu
 }
 
 export async function GET(request: Request) {
-  if (isGodkjenningQueueE2eMode()) {
-    const url = new URL(request.url);
-    const typeParam = url.searchParams.get('type');
-    let items = e2eListGodkjenningQueueItems();
-    if (typeParam && typeParam !== 'alle') {
-      const allowed = new Set(typeParam.split(',').map((part) => part.trim()).filter(Boolean));
-      items = items.filter((item) => allowed.has(item.contentType));
-    }
-    return NextResponse.json({ items, cmsConfigured: true, editEnabled: true });
-  }
-
   const auth = await requireAdmin();
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });

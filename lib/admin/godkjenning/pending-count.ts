@@ -1,15 +1,8 @@
 import 'server-only';
 
-import { listAiSummariesForReview } from '@/lib/admin/ai-summary-review';
+import { countPendingEditorialQueueItems } from '@/lib/admin/godkjenning/pending-count-queue';
 import { fetchEditorialQueueItems } from '@/lib/admin/redaksjonspult/fetch-queue';
-import { siteFeedbackHasSuggestion } from '@/lib/admin/site-feedback/suggestion-display';
-import { listSiteFeedbackForAdmin } from '@/lib/admin/site-feedback/service';
-import { listIssueTranslationsForAdmin } from '@/lib/issue-translations/admin-service';
 import { countOrdVsHandlingPendingReview } from '@/lib/admin/ord-vs-handling/service';
-
-function isQueueItemPending(status: string): boolean {
-  return status !== 'utløpt' && status !== 'avvist';
-}
 
 /** Antall utkast som venter på redaksjonell handling i felles innboks. */
 export async function countGodkjenningPending(): Promise<number> {
@@ -18,31 +11,12 @@ export async function countGodkjenningPending(): Promise<number> {
   }
 
   try {
-    const [queueItems, summaries, translations, innspillPage, ordVsHandlingPending] =
-      await Promise.all([
+    const [queueItems, ordVsHandlingPending] = await Promise.all([
       fetchEditorialQueueItems({ includeExpiredBlog: false, includeAvvistBlog: false }),
-      listAiSummariesForReview(120).catch(() => []),
-      listIssueTranslationsForAdmin().catch(() => []),
-      listSiteFeedbackForAdmin({ page: 1, pageSize: 100, status: 'ny' }).catch(() => ({
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 100,
-      })),
       countOrdVsHandlingPendingReview().catch(() => 0),
     ]);
 
-    let total = queueItems.filter((item) => isQueueItemPending(item.status)).length;
-
-    total += summaries.filter(
-      (row) => row.reviewLookupOk && row.reviewMark == null,
-    ).length;
-
-    total += translations.filter((row) => !row.published).length;
-
-    const suggestionRows = innspillPage.items.filter((row) => siteFeedbackHasSuggestion(row));
-    total += suggestionRows.length;
-
+    let total = countPendingEditorialQueueItems(queueItems);
     total += ordVsHandlingPending;
 
     return total;

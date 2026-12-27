@@ -4,6 +4,8 @@ import type { EditorialReviewDetail } from '@/lib/admin/redaksjonspult/review-de
 import type { IssueTranslationAdminRow } from '@/lib/issue-translations/admin-service';
 
 let summaryApproved = false;
+let blogReviewState: 'utkast' | 'til_vurdering' | 'avvist' = 'utkast';
+const translationPublished = new Map<string, boolean>();
 
 const BASE_ITEMS: EditorialQueueItem[] = [
   {
@@ -65,12 +67,38 @@ export function e2eListGodkjenningQueueItems(): EditorialQueueItem[] {
         status: 'til_vurdering',
       };
     }
+    if (item.key === 'blogginnlegg:e2e-blog-1') {
+      if (blogReviewState === 'avvist') {
+        return { ...item, status: 'avvist', statusLabel: 'Avvist' };
+      }
+      if (blogReviewState === 'til_vurdering') {
+        return { ...item, status: 'til_vurdering', statusLabel: 'Til vurdering' };
+      }
+    }
+  if (item.key === 'oversettelse:e2e-issue-2:nn' && translationPublished.get('e2e-issue-2:nn')) {
+      return { ...item, status: 'til_vurdering', statusLabel: 'Godkjent' };
+    }
     return item;
   });
 }
 
+export function e2ePatchGodkjenningReviewState(
+  itemKey: string,
+  reviewState: 'til_vurdering' | 'ny' | 'avvist',
+): { ok: true } | { ok: false; error: string; status: number } {
+  if (itemKey !== 'blogginnlegg:e2e-blog-1') {
+    return { ok: false, error: 'Handlingen gjelder bare bloggutkast i E2E.', status: 400 };
+  }
+  if (reviewState === 'avvist') blogReviewState = 'avvist';
+  else if (reviewState === 'til_vurdering') blogReviewState = 'til_vurdering';
+  else blogReviewState = 'utkast';
+  return { ok: true };
+}
+
 export function e2eLoadGodkjenningReviewDetail(itemKey: string): EditorialReviewDetail | null {
   if (itemKey === 'blogginnlegg:e2e-blog-1') {
+    const reviewState =
+      blogReviewState === 'avvist' ? 'avvist' : blogReviewState === 'til_vurdering' ? 'til_vurdering' : 'ny';
     return {
       kind: 'blog',
       contentType: 'blogginnlegg',
@@ -82,7 +110,7 @@ export function e2eLoadGodkjenningReviewDetail(itemKey: string): EditorialReview
         bodyMarkdown: '## Avsnitt\n\nBrødtekst som kan redigeres i test.',
         sources: [{ label: 'Stortinget', url: 'https://www.stortinget.no' }],
         categorySlug: null,
-        reviewState: 'ny',
+        reviewState,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         expiredAt: null,
@@ -105,17 +133,38 @@ export function e2eRunGodkjenningBatchApprove(keys: string[]): { okCount: number
   for (const key of keys) {
     if (key === 'sammendrag:e2e-issue-1') {
       if (summaryApproved) skippedCount += 1;
-      else summaryApproved = true;
-      okCount += 1;
-    } else if (key.startsWith('oversettelse:')) {
-      okCount += 1;
+      else {
+        summaryApproved = true;
+        okCount += 1;
+      }
+    } else if (key === 'oversettelse:e2e-issue-2:nn') {
+      const mapKey = 'e2e-issue-2:nn';
+      if (translationPublished.get(mapKey)) skippedCount += 1;
+      else {
+        translationPublished.set(mapKey, true);
+        okCount += 1;
+      }
     }
   }
   return { okCount, skippedCount };
 }
 
+export function e2ePublishTranslation(
+  issueId: string,
+  lang: 'nn' | 'en',
+): { ok: true; skipped?: true } | { ok: false; error: string; status: number } {
+  const mapKey = `${issueId}:${lang}`;
+  if (translationPublished.get(mapKey)) {
+    return { ok: true, skipped: true };
+  }
+  translationPublished.set(mapKey, true);
+  return { ok: true };
+}
+
 export function resetGodkjenningE2eStore(): void {
   summaryApproved = false;
+  blogReviewState = 'utkast';
+  translationPublished.clear();
 }
 
 export function e2eListAiSummaries(): AiSummaryReviewItem[] {
@@ -142,7 +191,7 @@ export function e2eListTranslations(): IssueTranslationAdminRow[] {
       title: 'E2E oversettelse',
       summary: 'Nynorsk maskinoversettelse.',
       machineTranslated: true,
-      published: false,
+      published: translationPublished.get('e2e-issue-2:nn') === true,
       model: 'e2e',
       updatedAt: new Date().toISOString(),
     },

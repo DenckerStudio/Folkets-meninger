@@ -129,7 +129,6 @@ export async function runGodkjenningBatchApprove(
           failed.push(mark);
         } else if (mark.skipped) {
           skippedCount += 1;
-          okCount += 1;
         } else {
           okCount += 1;
         }
@@ -145,7 +144,6 @@ export async function runGodkjenningBatchApprove(
         const mapKey = `${parts.issueId}:${parts.lang}`;
         if (translationPublished.get(mapKey) === true) {
           skippedCount += 1;
-          okCount += 1;
           continue;
         }
         const mark = await batchApproveTranslation(parts.issueId, parts.lang);
@@ -153,7 +151,6 @@ export async function runGodkjenningBatchApprove(
           failed.push(mark);
         } else if (mark.skipped) {
           skippedCount += 1;
-          okCount += 1;
         } else {
           okCount += 1;
         }

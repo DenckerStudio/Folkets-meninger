@@ -25,6 +25,10 @@ import type { BlogDraftEditSaved } from '@/lib/admin/blog-draft-edit';
 import { routes } from '@/lib/routes';
 import { FormbricksPollDraftEditor } from '@/components/admin/formbricks-poll-draft-editor';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
+import {
+  defaultGodkjenningClientApiPaths,
+  type GodkjenningClientApiPaths,
+} from '@/lib/admin/godkjenning/api-paths';
 import { cn } from '@/lib/utils';
 
 const EDITORIAL_REVIEW_TYPES = new Set([
@@ -37,14 +41,18 @@ const EDITORIAL_REVIEW_TYPES = new Set([
 
 type GodkjenningReviewPaneProps = {
   itemKey: string;
+  apiPaths?: GodkjenningClientApiPaths;
   showBackLink?: boolean;
+  showBackOnMobile?: boolean;
   onClose?: () => void;
   onQueueRefresh?: () => void;
 };
 
 export function GodkjenningReviewPane({
   itemKey,
+  apiPaths = defaultGodkjenningClientApiPaths,
   showBackLink = false,
+  showBackOnMobile = false,
   onClose,
   onQueueRefresh,
 }: GodkjenningReviewPaneProps) {
@@ -96,7 +104,7 @@ export function GodkjenningReviewPane({
       setInnspillRow(null);
 
       if (key.contentType === 'sammendrag') {
-        const res = await fetch('/api/admin/ai-summaries');
+        const res = await fetch(apiPaths.aiSummaries);
         const json = (await res.json()) as { summaries?: AiSummaryReviewItem[]; error?: string };
         if (!res.ok) {
           setError(typeof json.error === 'string' ? json.error : 'Kunne ikke laste sammendraget.');
@@ -117,7 +125,7 @@ export function GodkjenningReviewPane({
           setError('Ugyldig oversettelses-id.');
           return;
         }
-        const res = await fetch('/api/admin/issue-translations');
+        const res = await fetch(apiPaths.issueTranslations);
         const json = (await res.json()) as {
           items?: IssueTranslationAdminRow[];
           error?: string;
@@ -152,21 +160,22 @@ export function GodkjenningReviewPane({
       }
 
       if (key.contentType === 'innspill-forslag') {
-        const res = await fetch('/api/admin/innspill?page=1&pageSize=50&status=ny');
+        const res = await fetch(
+          `/api/admin/innspill?id=${encodeURIComponent(key.contentId)}&status=ny`,
+        );
         const json = (await res.json()) as {
-          items?: SiteFeedbackAdminRow[];
+          item?: SiteFeedbackAdminRow;
           error?: string;
         };
         if (!res.ok) {
           setError(typeof json.error === 'string' ? json.error : 'Kunne ikke laste innspillet.');
           return;
         }
-        const row = (json.items ?? []).find((item) => item.id === key.contentId) ?? null;
-        if (!row) {
+        if (!json.item) {
           setError('Fant ikke innspill-forslaget.');
           return;
         }
-        setInnspillRow(row);
+        setInnspillRow(json.item);
         return;
       }
 
@@ -175,7 +184,7 @@ export function GodkjenningReviewPane({
         return;
       }
 
-      const res = await fetch(`/api/admin/redaksjonspult/review?item=${encodeURIComponent(itemKey)}`);
+      const res = await fetch(`${apiPaths.review}?item=${encodeURIComponent(itemKey)}`);
       const json = (await res.json()) as {
         detail?: EditorialReviewDetail;
         editEnabled?: boolean;
@@ -188,7 +197,7 @@ export function GodkjenningReviewPane({
       setDetail(json.detail ?? null);
       setEditEnabled(json.editEnabled === true);
     });
-  }, [itemKey]);
+  }, [apiPaths.aiSummaries, apiPaths.issueTranslations, apiPaths.review, itemKey]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch when item key changes
@@ -199,7 +208,7 @@ export function GodkjenningReviewPane({
     startTransition(async () => {
       setMessage('');
       setError('');
-      const res = await fetch('/api/admin/redaksjonspult/review', {
+      const res = await fetch(apiPaths.review, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ item: itemKey, action: 'set_review_state', reviewState }),
@@ -211,6 +220,7 @@ export function GodkjenningReviewPane({
       }
       setMessage(reviewState === 'til_vurdering' ? 'Markert klar til vurdering.' : 'Utkastet er avvist.');
       load();
+      onQueueRefresh?.();
     });
   };
 
@@ -223,7 +233,7 @@ export function GodkjenningReviewPane({
   }
 
   return (
-    <div className="min-w-0 space-y-4" data-testid="godkjenning-review-pane">
+    <div className="min-w-0 space-y-4 pb-2 max-lg:pb-0" data-testid="godkjenning-review-pane">
       {showBackLink ? (
         <Link
           href={adminHubRoutes.godkjenning}
@@ -243,9 +253,17 @@ export function GodkjenningReviewPane({
             'inline-flex min-h-11 items-center gap-2 text-sm font-medium text-brand hover:underline',
             VURDER_FOCUS_RING,
           )}
+          data-testid="godkjenning-back-to-list"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden />
-          Lukk forhåndsvisning
+          {showBackOnMobile ? (
+            <>
+              <span className="lg:hidden">Tilbake til listen</span>
+              <span className="hidden lg:inline">Lukk forhåndsvisning</span>
+            </>
+          ) : (
+            'Lukk forhåndsvisning'
+          )}
         </button>
       ) : null}
 
@@ -279,6 +297,7 @@ export function GodkjenningReviewPane({
       {translationItem ? (
         <TranslationQueueReview
           item={translationItem}
+          issueTranslationsApi={apiPaths.issueTranslations}
           onSaved={() => {
             load();
             onQueueRefresh?.();
@@ -837,9 +856,15 @@ function SummaryQueueReview(props: { item: AiSummaryReviewItem; onSaved: () => v
         />
       </section>
       <aside className="rounded-2xl border border-border bg-card p-4">
-        <RedaksjonspultFaktakvitteringPanel parsed={{ kind: 'empty' }} />
+        <RedaksjonspultFaktakvitteringPanel
+          parsed={{ kind: 'empty' }}
+          sourceLinks={item.sources.map((source) => ({
+            label: source.title,
+            url: source.url ?? '',
+          })).filter((link) => link.url.length > 0)}
+        />
         <p className="mt-3 text-xs text-muted-foreground">
-          Faktakvittering er internt og vises ikke på nettsiden.
+          Kilder fra sammendraget (kun admin). Full faktakvittering vises ikke på nettsiden.
         </p>
       </aside>
     </div>
@@ -848,6 +873,7 @@ function SummaryQueueReview(props: { item: AiSummaryReviewItem; onSaved: () => v
 
 function TranslationQueueReview(props: {
   item: IssueTranslationAdminRow;
+  issueTranslationsApi: string;
   onSaved: () => void;
 }) {
   const { item } = props;
@@ -857,7 +883,7 @@ function TranslationQueueReview(props: {
   const publish = () => {
     startTransition(async () => {
       setError('');
-      const res = await fetch('/api/admin/issue-translations', {
+      const res = await fetch(props.issueTranslationsApi, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
