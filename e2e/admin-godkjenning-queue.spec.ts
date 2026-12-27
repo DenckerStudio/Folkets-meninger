@@ -21,6 +21,7 @@ test.describe('Admin utkastkø (samlet kø)', () => {
     request,
     baseURL,
   }) => {
+    const base = baseURL ?? process.env.PLAYWRIGHT_BASE_URL;
     await page.emulateMedia({ colorScheme: 'light' });
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`${E2E_PAGE}?type=vurdering&pollId=e2e-poll-keep`, {
@@ -33,7 +34,7 @@ test.describe('Admin utkastkø (samlet kø)', () => {
     await expect(page.getByTestId('godkjenning-queue-list')).toBeVisible();
     await expect(page.getByTestId('godkjenning-queue-pending-count')).toHaveText('2');
 
-    const summaryKey = 'sammendrag--e2e-issue-1';
+    const summaryKey = 'sammendrag--900001';
     await page.getByTestId(`godkjenning-open-${summaryKey}`).click();
     await expect(page.getByTestId('godkjenning-review-pane')).toBeVisible();
     await page.getByRole('button', { name: 'Godkjenn', exact: true }).click();
@@ -42,7 +43,6 @@ test.describe('Admin utkastkø (samlet kø)', () => {
     await expect(page.getByTestId(`godkjenning-open-${summaryKey}`)).toHaveCount(0);
     await expect(page.getByTestId('godkjenning-queue-pending-count')).toHaveText('1');
 
-    const base = baseURL ?? process.env.PLAYWRIGHT_BASE_URL;
     if (base) {
       await request.post(`${base}/api/e2e/godkjenning-queue/reset`);
     }
@@ -83,13 +83,20 @@ test.describe('Admin utkastkø (samlet kø)', () => {
       fullPage: true,
     });
 
-    await page.getByTestId('godkjenning-batch-sammendrag--e2e-issue-1').check();
+    await page.getByTestId('godkjenning-batch-sammendrag--900001').check();
     await page.getByTestId('godkjenning-batch-bar').getByRole('button', { name: /Godkjenn valgte/ }).click();
     await expect(page.getByText(/Godkjente 1 utkast/)).toBeVisible();
+    await expect(page.getByTestId('godkjenning-queue-pending-count')).toHaveText('1');
+    await expect(page.getByTestId('godkjenning-open-sammendrag--900001')).toHaveCount(0);
 
-    await page.getByTestId('godkjenning-batch-sammendrag--e2e-issue-1').check();
-    await page.getByTestId('godkjenning-batch-bar').getByRole('button', { name: /Godkjenn valgte/ }).click();
-    await expect(page.getByText(/hoppet over/)).toBeVisible();
+    if (base) {
+      const skipRes = await request.post(`${base}/api/e2e/godkjenning-queue/batch`, {
+        data: { action: 'approve_vurdering', keys: ['sammendrag:900001'] },
+      });
+      expect(skipRes.ok()).toBeTruthy();
+      const skipBody = (await skipRes.json()) as { skippedCount?: number };
+      expect(skipBody.skippedCount).toBe(1);
+    }
   });
 
   test('mobil: enkelt forhåndsvisning, tilbake til liste, godkjenn og avvis blogg', async ({

@@ -9,9 +9,9 @@ const translationPublished = new Map<string, boolean>();
 
 const BASE_ITEMS: EditorialQueueItem[] = [
   {
-    key: 'sammendrag:e2e-issue-1',
+    key: 'sammendrag:900001',
     contentType: 'sammendrag',
-    contentId: 'e2e-issue-1',
+    contentId: '900001',
     title: 'E2E sammendrag: Klimapolitikk',
     ingress: 'Kort sammendrag for Playwright-test.',
     status: 'ny',
@@ -21,8 +21,8 @@ const BASE_ITEMS: EditorialQueueItem[] = [
     sourceCount: 1,
     factReceiptReadiness: 'delvis',
     priority: 90,
-    reviewHref: '/dashboard/admin/godkjenning?item=sammendrag%3Ae2e-issue-1',
-    hint: 'e2e-issue-1',
+    reviewHref: '/dashboard/admin/godkjenning?item=sammendrag%3A900001',
+    hint: '900001',
   },
   {
     key: 'oversettelse:e2e-issue-2:nn',
@@ -70,7 +70,7 @@ export function e2eListGodkjenningQueueItems(): EditorialQueueItem[] {
     }
     return item;
   }).filter((item) => {
-    if (item.key === 'sammendrag:e2e-issue-1' && summaryApproved) {
+    if (item.key === 'sammendrag:900001' && summaryApproved) {
       return false;
     }
     if (item.key === 'oversettelse:e2e-issue-2:nn' && translationPublished.get('e2e-issue-2:nn')) {
@@ -85,7 +85,7 @@ export function e2eApplyContentFeedback(input: {
   contentId: string;
   verdict: string;
 }): { ok: true } | { ok: false; error: string; status: number } {
-  if (input.contentType !== 'ai_summary' || input.contentId !== 'e2e-issue-1') {
+  if (input.contentType !== 'ai_summary' || input.contentId !== '900001') {
     return { ok: false, error: 'Ukjent innhold i E2E.', status: 400 };
   }
   if (input.verdict === 'approve' || input.verdict === 'reject' || input.verdict === 'neutral') {
@@ -144,7 +144,7 @@ export function e2eRunGodkjenningBatchApprove(keys: string[]): { okCount: number
   let okCount = 0;
   let skippedCount = 0;
   for (const key of keys) {
-    if (key === 'sammendrag:e2e-issue-1') {
+    if (key === 'sammendrag:900001') {
       if (summaryApproved) skippedCount += 1;
       else {
         summaryApproved = true;
@@ -183,7 +183,7 @@ export function resetGodkjenningE2eStore(): void {
 export function e2eListAiSummaries(): AiSummaryReviewItem[] {
   return [
     {
-      issueId: 'e2e-issue-1',
+      issueId: '900001',
       title: 'E2E sammendrag: Klimapolitikk',
       narrative: 'Kort sammendrag for Playwright-test.',
       updatedAt: new Date().toISOString(),

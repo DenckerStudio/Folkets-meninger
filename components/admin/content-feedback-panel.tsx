@@ -55,6 +55,8 @@ export type ContentFeedbackPanelProps = {
   description?: string;
   onSkip: () => void;
   onSaved?: () => void;
+  /** Kalles når lagring feiler, slik at utkastkøen kan synkroniseres. */
+  onQueueRefresh?: () => void;
   /** Standard: `/api/admin/content-feedback` */
   contentFeedbackApiPath?: string;
   className?: string;
@@ -72,6 +74,7 @@ export function ContentFeedbackPanel({
   description = 'Merker hva som fungerte eller ikke, slik at vi kan forbedre innholdet.',
   onSkip,
   onSaved,
+  onQueueRefresh,
   contentFeedbackApiPath = '/api/admin/content-feedback',
   className,
   blogPostsTodayOslo = 0,
@@ -100,10 +103,24 @@ export function ContentFeedbackPanel({
     boolean | null
   >(null);
   const closeTimerRef = useRef<number | null>(null);
-  const saveSucceededRef = useRef(false);
-  const onSavedRef = useRef(onSaved);
-  onSavedRef.current = onSaved;
+  const pendingSavedRef = useRef<{ draftKey: string; fire: () => void } | null>(null);
   const skipRef = useRef<HTMLButtonElement>(null);
+
+  const draftKey = `${contentType}:${contentId}`;
+
+  const clearCloseTimer = () => {
+    if (closeTimerRef.current !== null) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  const commitPendingSaved = () => {
+    const pending = pendingSavedRef.current;
+    if (!pending) return;
+    pendingSavedRef.current = null;
+    pending.fire();
+  };
   const aspectsPanelRef = useRef<HTMLDivElement>(null);
   const [blogPublishMode, setBlogPublishMode] = useState<'now' | 'schedule'>('now');
   const [blogScheduleLocal, setBlogScheduleLocal] = useState(() =>
@@ -114,31 +131,26 @@ export function ContentFeedbackPanel({
   const isReject = effectiveVerdict === 'reject';
   const isApprove = effectiveVerdict === 'approve';
 
-  const flushPendingOnSaved = useCallback(() => {
-    if (closeTimerRef.current !== null) {
-      clearTimeout(closeTimerRef.current);
-      closeTimerRef.current = null;
-    }
-    if (saveSucceededRef.current) {
-      saveSucceededRef.current = false;
-      onSavedRef.current?.();
-    }
+  useEffect(() => {
+    return () => {
+      clearCloseTimer();
+      commitPendingSaved();
+    };
   }, []);
 
   useEffect(() => {
-    return () => {
-      flushPendingOnSaved();
-    };
-  }, [flushPendingOnSaved]);
-
-  useEffect(() => {
-    flushPendingOnSaved();
+    clearCloseTimer();
+    const pending = pendingSavedRef.current;
+    if (pending && pending.draftKey !== draftKey) {
+      pendingSavedRef.current = null;
+      pending.fire();
+    }
     setSaveSucceeded(false);
     setShowRegenerationHint(false);
     setSuccess('');
     setError('');
     setRejectSubmitAttempted(false);
-  }, [contentType, contentId]);
+  }, [draftKey]);
 
   useEffect(() => {
     if (contentType !== 'blog_post') return;
@@ -340,6 +352,7 @@ export function ContentFeedbackPanel({
       if (!res.ok) {
         const message = typeof json.error === 'string' && json.error.trim() ? json.error.trim() : SAVE_ERROR_MESSAGE;
         setError(message.endsWith('.') ? message : `${message}.`);
+        onQueueRefresh?.();
         return;
       }
       setShowAdminReviewedBadge(true);
@@ -350,20 +363,29 @@ export function ContentFeedbackPanel({
         : SUCCESS_MESSAGE;
       setSuccess(savedMessage);
       setSaveSucceeded(true);
-      saveSucceededRef.current = true;
       setShowRegenerationHint(regenerationHintActive);
       if (regenerationHintActive) {
         setRegenerationOnRejectAvailable(false);
       }
       if (onSaved && !regenerationHintActive) {
-        closeTimerRef.current = window.setTimeout(() => {
-          closeTimerRef.current = null;
+        const fire = () => {
           skipRef.current?.focus();
           onSaved();
+        };
+        pendingSavedRef.current = { draftKey, fire };
+        closeTimerRef.current = window.setTimeout(() => {
+          closeTimerRef.current = null;
+          if (pendingSavedRef.current?.draftKey !== draftKey) {
+            return;
+          }
+          pendingSavedRef.current = null;
+          setSaveSucceeded(false);
+          fire();
         }, SAVE_CLOSE_DELAY_MS);
       }
     } catch {
       setError(SAVE_ERROR_MESSAGE);
+      onQueueRefresh?.();
     } finally {
       setSaving(false);
     }

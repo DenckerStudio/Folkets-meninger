@@ -29,6 +29,10 @@ import {
   defaultGodkjenningClientApiPaths,
   type GodkjenningClientApiPaths,
 } from '@/lib/admin/godkjenning/api-paths';
+import {
+  finishAdminJsonAction,
+  runAdminJsonAction,
+} from '@/lib/admin/godkjenning/client-json-action';
 import { cn } from '@/lib/utils';
 
 const EDITORIAL_REVIEW_TYPES = new Set([
@@ -217,19 +221,25 @@ export function GodkjenningReviewPane({
     startTransition(async () => {
       setMessage('');
       setError('');
-      const res = await fetch(apiPaths.review, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ item: itemKey, action: 'set_review_state', reviewState }),
+      const result = await runAdminJsonAction<{ error?: string }>(
+        apiPaths.review,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ item: itemKey, action: 'set_review_state', reviewState }),
+        },
+        'Kunne ikke oppdatere status.',
+      );
+      finishAdminJsonAction(result, {
+        setError,
+        onQueueRefresh: refreshQueueOnly,
+        onSuccess: () => {
+          setMessage(
+            reviewState === 'til_vurdering' ? 'Markert klar til vurdering.' : 'Utkastet er avvist.',
+          );
+          refreshDetailAndQueue();
+        },
       });
-      const json = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        setError(typeof json.error === 'string' ? json.error : 'Kunne ikke oppdatere status.');
-        refreshQueueOnly();
-        return;
-      }
-      setMessage(reviewState === 'til_vurdering' ? 'Markert klar til vurdering.' : 'Utkastet er avvist.');
-      refreshDetailAndQueue();
     });
   };
 
@@ -303,6 +313,7 @@ export function GodkjenningReviewPane({
         <SummaryQueueReview
           item={summaryItem}
           contentFeedbackApiPath={apiPaths.contentFeedback}
+          onQueueRefresh={refreshQueueOnly}
           onSaved={() => {
             load();
             afterSaved();
@@ -407,6 +418,7 @@ export function GodkjenningReviewPane({
               contentId={detail.draft.id}
               contentSubjectTitle={detail.draft.title}
               contentFeedbackApiPath={apiPaths.contentFeedback}
+              onQueueRefresh={refreshQueueOnly}
               title="Godkjenn eller be om revidering"
               description="Godkjenning publiserer manuelt i bloggen. Avvisning lagrer tilbakemelding og markerer utkastet avvist."
               onSkip={() => afterSaved()}
@@ -440,10 +452,8 @@ export function GodkjenningReviewPane({
       {detail?.kind === 'formbricksPollSuggestion' ? (
         <FormbricksPollSuggestionReview
           detail={detail}
-          onRefresh={() => {
-            load();
-            onQueueRefresh?.();
-          }}
+          onRefresh={refreshDetailAndQueue}
+          onQueueRefresh={refreshQueueOnly}
         />
       ) : null}
 
@@ -560,23 +570,20 @@ function IssuePublishControls(props: {
   const toggle = (published: boolean) => {
     startTransition(async () => {
       setError('');
-      try {
-        const res = await fetch('/api/admin/issue-content-drafts', {
+      const result = await runAdminJsonAction<{ error?: string }>(
+        '/api/admin/issue-content-drafts',
+        {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ issueId: props.issueId, published }),
-        });
-        const json = (await res.json()) as { error?: string };
-        if (!res.ok) {
-          setError(typeof json.error === 'string' ? json.error : 'Kunne ikke oppdatere.');
-          props.onQueueRefresh();
-          return;
-        }
-        props.onDone();
-      } catch {
-        setError('Nettverksfeil.');
-        props.onQueueRefresh();
-      }
+        },
+        'Kunne ikke oppdatere.',
+      );
+      finishAdminJsonAction(result, {
+        setError,
+        onQueueRefresh: props.onQueueRefresh,
+        onSuccess: props.onDone,
+      });
     });
   };
 
@@ -601,6 +608,7 @@ function IssuePublishControls(props: {
 function FormbricksPollSuggestionReview(props: {
   detail: Extract<EditorialReviewDetail, { kind: 'formbricksPollSuggestion' }>;
   onRefresh: () => void;
+  onQueueRefresh: () => void;
 }) {
   const { detail } = props;
   const [pending, startTransition] = useTransition();
@@ -611,26 +619,31 @@ function FormbricksPollSuggestionReview(props: {
     startTransition(async () => {
       setError('');
       setMessage('');
-      const res = await fetch('/api/admin/formbricks/poll-suggestions', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: detail.suggestionId, action }),
+      const result = await runAdminJsonAction<{ error?: string; pollId?: string }>(
+        '/api/admin/formbricks/poll-suggestions',
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: detail.suggestionId, action }),
+        },
+      );
+      finishAdminJsonAction(result, {
+        setError,
+        onQueueRefresh: props.onQueueRefresh,
+        onSuccess: () => {
+          const pollId = result.ok ? result.data.pollId : undefined;
+          if (action === 'approve') {
+            setMessage(
+              pollId
+                ? `Utkast opprettet (${pollId}). Publiseres ikke automatisk.`
+                : 'Utkast opprettet. Publiseres ikke automatisk.',
+            );
+          } else {
+            setMessage('Forslaget er avvist.');
+          }
+          props.onRefresh();
+        },
       });
-      const json = (await res.json()) as { error?: string; pollId?: string };
-      if (!res.ok) {
-        setError(typeof json.error === 'string' ? json.error : 'Handlingen feilet.');
-        return;
-      }
-      if (action === 'approve') {
-        setMessage(
-          json.pollId
-            ? `Utkast opprettet (${json.pollId}). Publiseres ikke automatisk.`
-            : 'Utkast opprettet. Publiseres ikke automatisk.',
-        );
-      } else {
-        setMessage('Forslaget er avvist.');
-      }
-      props.onRefresh();
     });
   };
 
@@ -723,23 +736,19 @@ function PollReview(props: {
   const runPollAction = (action: 'publish' | 'archive') => {
     startTransition(async () => {
       setError('');
-      try {
-        const res = await fetch('/api/admin/polls', {
+      const result = await runAdminJsonAction<{ error?: string }>(
+        '/api/admin/polls',
+        {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ id: detail.pollId, action }),
-        });
-        const json = (await res.json()) as { error?: string };
-        if (!res.ok) {
-          setError(typeof json.error === 'string' ? json.error : 'Handlingen feilet.');
-          props.onQueueRefresh();
-          return;
-        }
-        props.onRefresh();
-      } catch {
-        setError('Nettverksfeil.');
-        props.onQueueRefresh();
-      }
+        },
+      );
+      finishAdminJsonAction(result, {
+        setError,
+        onQueueRefresh: props.onQueueRefresh,
+        onSuccess: props.onRefresh,
+      });
     });
   };
 
@@ -882,6 +891,7 @@ function MobilePrimaryActions({ children }: { children: ReactNode }) {
 function SummaryQueueReview(props: {
   item: AiSummaryReviewItem;
   contentFeedbackApiPath: string;
+  onQueueRefresh: () => void;
   onSaved: () => void;
 }) {
   const { item } = props;
@@ -895,6 +905,7 @@ function SummaryQueueReview(props: {
           contentId={item.issueId}
           contentSubjectTitle={item.title}
           contentFeedbackApiPath={props.contentFeedbackApiPath}
+          onQueueRefresh={props.onQueueRefresh}
           title="Vurder sammendraget"
           description="Godkjenning lagres internt. Avvisning setter saken i kø for ny generering — ingenting publiseres automatisk."
           onSkip={props.onSaved}
@@ -930,22 +941,24 @@ function TranslationQueueReview(props: {
   const publish = () => {
     startTransition(async () => {
       setError('');
-      const res = await fetch(props.issueTranslationsApi, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          issueId: item.issueId,
-          lang: item.lang,
-          published: true,
-        }),
+      const result = await runAdminJsonAction<{ error?: string }>(
+        props.issueTranslationsApi,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            issueId: item.issueId,
+            lang: item.lang,
+            published: true,
+          }),
+        },
+        'Kunne ikke godkjenne.',
+      );
+      finishAdminJsonAction(result, {
+        setError,
+        onQueueRefresh: props.onQueueRefresh,
+        onSuccess: props.onSaved,
       });
-      const json = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        setError(typeof json.error === 'string' ? json.error : 'Kunne ikke godkjenne.');
-        props.onQueueRefresh();
-        return;
-      }
-      props.onSaved();
     });
   };
 
@@ -1036,18 +1049,20 @@ function InnspillQueueReview(props: {
   const patch = (status: 'lest' | 'besvart') => {
     startTransition(async () => {
       setError('');
-      const res = await fetch('/api/admin/innspill', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: row.id, status }),
+      const result = await runAdminJsonAction<{ error?: string }>(
+        '/api/admin/innspill',
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: row.id, status }),
+        },
+        'Kunne ikke oppdatere.',
+      );
+      finishAdminJsonAction(result, {
+        setError,
+        onQueueRefresh: props.onQueueRefresh,
+        onSuccess: props.onSaved,
       });
-      const json = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        setError(typeof json.error === 'string' ? json.error : 'Kunne ikke oppdatere.');
-        props.onQueueRefresh();
-        return;
-      }
-      props.onSaved();
     });
   };
 

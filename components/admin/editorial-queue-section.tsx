@@ -91,12 +91,14 @@ export function EditorialQueueSection({
   const [pending, startTransition] = useTransition();
   const loadGenerationRef = useRef(0);
 
-  const load = useCallback(() => {
+  const load = useCallback((options?: { preserveError?: boolean }) => {
     const generation = loadGenerationRef.current + 1;
     loadGenerationRef.current = generation;
 
     startTransition(async () => {
-      setError('');
+      if (!options?.preserveError) {
+        setError('');
+      }
       const params = new URLSearchParams();
       if (typeFilter !== 'alle') params.set('type', typeFilter);
       if (search.trim()) params.set('q', search.trim());
@@ -154,19 +156,19 @@ export function EditorialQueueSection({
           json = (await res.json()) as typeof json;
         } catch {
           setError('Kunne ikke lese svar fra serveren.');
-          load();
+          load({ preserveError: true });
           onBatchComplete?.();
           return;
         }
         if (!res.ok) {
           setError(typeof json.error === 'string' ? json.error : 'Batch-godkjenning feilet.');
-          load();
+          load({ preserveError: true });
           onBatchComplete?.();
           return;
         }
       } catch {
         setError('Nettverksfeil ved batch-godkjenning.');
-        load();
+        load({ preserveError: true });
         onBatchComplete?.();
         return;
       }

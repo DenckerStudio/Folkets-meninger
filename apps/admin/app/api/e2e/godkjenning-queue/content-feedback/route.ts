@@ -2,21 +2,17 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { assertGodkjenningQueueE2eApiEnabled } from '@/lib/admin/godkjenning/e2e-api-guard';
 import { e2eApplyContentFeedback } from '@/lib/admin/godkjenning/e2e-queue-store';
+import {
+  ADMIN_CONTENT_FEEDBACK_TYPES,
+} from '@/lib/content-feedback/constants';
+import { parseAdminContentFeedbackBody } from '@/lib/content-feedback/submit-admin-feedback';
 
 export const dynamic = 'force-dynamic';
 
 const querySchema = z.object({
-  content_type: z.string().min(1),
+  content_type: z.enum(ADMIN_CONTENT_FEEDBACK_TYPES),
   content_id: z.string().min(1),
 });
-
-const bodySchema = z
-  .object({
-    content_type: z.string().min(1),
-    content_id: z.string().min(1),
-    verdict: z.enum(['approve', 'reject', 'neutral']),
-  })
-  .strict();
 
 export async function GET(request: Request) {
   const guard = assertGodkjenningQueueE2eApiEnabled();
@@ -45,15 +41,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Ugyldig JSON' }, { status: 400 });
   }
 
-  const parsed = bodySchema.safeParse(raw);
-  if (!parsed.success) {
-    return NextResponse.json({ error: 'Ugyldig forespørsel' }, { status: 400 });
+  const parsed = parseAdminContentFeedbackBody(raw);
+  if (!parsed.ok) {
+    return NextResponse.json({ error: parsed.error }, { status: parsed.status });
   }
 
   const result = e2eApplyContentFeedback({
-    contentType: parsed.data.content_type,
-    contentId: parsed.data.content_id,
-    verdict: parsed.data.verdict,
+    contentType: parsed.body.content_type,
+    contentId: parsed.body.content_id,
+    verdict: parsed.body.verdict,
   });
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
