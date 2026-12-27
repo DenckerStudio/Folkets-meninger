@@ -20,6 +20,10 @@ const DEBOUNCE_MS = 280;
 
 export type AdminCommandSearchFetcher = (query: string) => Promise<AdminCommandSearchResponse>;
 
+export type AdminCommandQuickActionFetcher = (
+  actionId: AdminCommandQuickActionId,
+) => Promise<{ ok: boolean; message?: string; href?: string; error?: string }>;
+
 async function defaultCommandSearchFetcher(query: string): Promise<AdminCommandSearchResponse> {
   const res = await fetch(`/api/admin/command-search?q=${encodeURIComponent(query)}`, {
     credentials: 'same-origin',
@@ -41,18 +45,35 @@ async function defaultCommandSearchFetcher(query: string): Promise<AdminCommandS
   };
 }
 
-function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  const tag = target.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
-  return target.isContentEditable;
+async function defaultQuickActionFetcher(
+  actionId: AdminCommandQuickActionId,
+): Promise<{ ok: boolean; message?: string; href?: string; error?: string }> {
+  const res = await fetch('/api/admin/command-search/actions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify({ action: actionId }),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    message?: string;
+    href?: string;
+    error?: string;
+  };
+  if (!res.ok) {
+    return { ok: false, error: data.error ?? 'Handlingen feilet.' };
+  }
+  return { ok: true, message: data.message ?? 'Ferdig.', href: data.href };
 }
 
 type AdminCommandMenuProps = {
   searchFetcher?: AdminCommandSearchFetcher;
+  quickActionFetcher?: AdminCommandQuickActionFetcher;
 };
 
-export function AdminCommandMenu({ searchFetcher = defaultCommandSearchFetcher }: AdminCommandMenuProps) {
+export function AdminCommandMenu({
+  searchFetcher = defaultCommandSearchFetcher,
+  quickActionFetcher = defaultQuickActionFetcher,
+}: AdminCommandMenuProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -62,6 +83,7 @@ export function AdminCommandMenu({ searchFetcher = defaultCommandSearchFetcher }
   const [pendingAction, setPendingAction] = useState<AdminCommandQuickActionId | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
+  const [actionFailed, setActionFailed] = useState(false);
 
   const go = useCallback(
     (href: string) => {
@@ -75,7 +97,6 @@ export function AdminCommandMenu({ searchFetcher = defaultCommandSearchFetcher }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== 'k') return;
       if (!(event.metaKey || event.ctrlKey)) return;
-      if (isEditableTarget(event.target)) return;
       event.preventDefault();
       setOpen((value) => !value);
     };
@@ -96,6 +117,7 @@ export function AdminCommandMenu({ searchFetcher = defaultCommandSearchFetcher }
         setDebounced('');
         setResponse(null);
         setActionMessage('');
+        setActionFailed(false);
       }, 0);
       return () => window.clearTimeout(timer);
     }
@@ -147,19 +169,11 @@ export function AdminCommandMenu({ searchFetcher = defaultCommandSearchFetcher }
   const runQuickAction = async (actionId: AdminCommandQuickActionId) => {
     setActionBusy(true);
     setActionMessage('');
+    setActionFailed(false);
     try {
-      const res = await fetch('/api/admin/command-search/actions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ action: actionId }),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        message?: string;
-        href?: string;
-        error?: string;
-      };
-      if (!res.ok) {
+      const data = await quickActionFetcher(actionId);
+      if (!data.ok) {
+        setActionFailed(true);
         setActionMessage(data.error ?? 'Handlingen feilet.');
         return;
       }
@@ -171,6 +185,12 @@ export function AdminCommandMenu({ searchFetcher = defaultCommandSearchFetcher }
     } finally {
       setActionBusy(false);
     }
+  };
+
+  const openQuickActionConfirm = (actionId: AdminCommandQuickActionId) => {
+    setActionMessage('');
+    setActionFailed(false);
+    setPendingAction(actionId);
   };
 
   const pendingActionDef = ADMIN_COMMAND_QUICK_ACTIONS.find((row) => row.id === pendingAction);
@@ -217,12 +237,6 @@ export function AdminCommandMenu({ searchFetcher = defaultCommandSearchFetcher }
             ) : null}
           </div>
           <CommandPrimitive.List className="max-h-[min(22rem,60vh)] overflow-y-auto p-2">
-            {actionMessage ? (
-              <p className="px-2 py-2 text-sm text-muted-foreground" role="status">
-                {actionMessage}
-              </p>
-            ) : null}
-
             {response?.errors.length ? (
               <p className="px-2 pb-2 text-xs text-muted-foreground" role="status">
                 Noen kilder svarte ikke ({response.errors.map((row) => row.source).join(', ')}).
@@ -239,7 +253,7 @@ export function AdminCommandMenu({ searchFetcher = defaultCommandSearchFetcher }
                     <CommandPrimitive.Item
                       key={action.id}
                       value={`${action.label} ${action.keywords.join(' ')}`}
-                      onSelect={() => setPendingAction(action.id)}
+                      onSelect={() => openQuickActionConfirm(action.id)}
                       className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm text-foreground aria-selected:bg-muted"
                     >
                       <Zap className="h-4 w-4 text-brand" aria-hidden />
@@ -282,6 +296,7 @@ export function AdminCommandMenu({ searchFetcher = defaultCommandSearchFetcher }
                         key={hit.id}
                         value={`${hit.title} ${hit.subtitle ?? ''}`}
                         onSelect={() => go(hit.href)}
+                        data-command-href={hit.href}
                         className="flex min-h-11 cursor-pointer flex-col justify-center rounded-lg px-3 py-2 text-sm text-foreground aria-selected:bg-muted"
                       >
                         <span>{hit.title}</span>
@@ -300,7 +315,7 @@ export function AdminCommandMenu({ searchFetcher = defaultCommandSearchFetcher }
                     <CommandPrimitive.Item
                       key={action.id}
                       value={`handling ${action.label} ${action.keywords.join(' ')}`}
-                      onSelect={() => setPendingAction(action.id)}
+                      onSelect={() => openQuickActionConfirm(action.id)}
                       className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm text-foreground aria-selected:bg-muted"
                     >
                       <Zap className="h-4 w-4 text-brand" aria-hidden />
@@ -316,19 +331,39 @@ export function AdminCommandMenu({ searchFetcher = defaultCommandSearchFetcher }
 
       <Dialog
         open={pendingAction !== null}
-        onClose={() => !actionBusy && setPendingAction(null)}
+        onClose={() => {
+          if (actionBusy) return;
+          setPendingAction(null);
+          setActionMessage('');
+          setActionFailed(false);
+        }}
         title={pendingActionDef?.label ?? 'Bekreft handling'}
         description={pendingActionDef?.description}
         size="md"
       >
         <div className="flex flex-col gap-3 pt-2">
+          {actionMessage ? (
+            <p
+              className={cn(
+                'text-sm',
+                actionFailed ? 'text-destructive' : 'text-muted-foreground',
+              )}
+              role={actionFailed ? 'alert' : 'status'}
+            >
+              {actionMessage}
+            </p>
+          ) : null}
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
               variant="outline"
               className="min-h-11"
               disabled={actionBusy}
-              onClick={() => setPendingAction(null)}
+              onClick={() => {
+                setPendingAction(null);
+                setActionMessage('');
+                setActionFailed(false);
+              }}
             >
               Avbryt
             </Button>

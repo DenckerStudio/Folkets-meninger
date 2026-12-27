@@ -18,6 +18,19 @@ test.describe('Admin kommandomeny (globalt søk)', () => {
     await expect(page.getByPlaceholder('Søk eller skriv en handling…')).toBeVisible();
   }
 
+  test('⌘/Ctrl+K toggler menyen også når søkefeltet har fokus', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await openCommandMenu(page);
+    const input = page.getByPlaceholder('Søk eller skriv en handling…');
+    await input.click();
+    await input.fill('e2e');
+    const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+    await page.keyboard.press(`${mod}+KeyK`);
+    await expect(input).toBeHidden();
+    await page.keyboard.press(`${mod}+KeyK`);
+    await expect(input).toBeVisible();
+  });
+
   test('desktop: finn sak, utkast og minne og naviger', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await openCommandMenu(page);
@@ -45,19 +58,35 @@ test.describe('Admin kommandomeny (globalt søk)', () => {
     });
   });
 
-  test('mobil: søkeknapp og navigasjon til Hindsight-minne', async ({ page }) => {
+  test('mobil: kanonisk Hindsight-lenke på treff', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openCommandMenu(page);
 
     await page.getByPlaceholder('Søk eller skriv en handling…').fill('e2e minne');
-    await page.getByText('E2E: avtale om manuell publisering').click();
-    await expect(page).toHaveURL(/navigasjon=minne/);
-    await expect(page.getByTestId('command-nav-landmark')).toContainText('e2e-hindsight-memory-1');
+    const item = page.getByText('E2E: avtale om manuell publisering');
+    await expect(item).toHaveAttribute('data-command-href', /verktoy=ai-minne/);
+    await expect(item).toHaveAttribute('data-command-href', /minneUtdrag=/);
 
     await page.screenshot({
       path: path.join(ARTIFACT_DIR, 'admin-command-search-mobile.png'),
       fullPage: true,
     });
+  });
+
+  test('hurtighandling kortlenke og forside-feil i dialog', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await openCommandMenu(page);
+
+    await page.getByText('Opprett kortlenke', { exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Opprett kortlenke' })).toBeVisible();
+    await page.getByRole('button', { name: /Åpne kortlenker/i }).click();
+    await expect(page.getByTestId('command-nav-landmark')).toContainText('kortlenker');
+    await expect(page.getByTestId('command-nav-landmark')).toContainText('verktoy=kortlenker');
+
+    await openCommandMenu(page);
+    await page.getByText('Oppdater forside-cache', { exact: true }).click();
+    await page.getByRole('button', { name: /Oppdater forside/i }).click();
+    await expect(page.getByRole('alert')).toContainText('E2E: simulert forside-feil');
   });
 
   test('uten innlogging: command-search API avvises', async ({ request }) => {

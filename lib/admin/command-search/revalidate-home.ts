@@ -1,6 +1,7 @@
 import { buildSignedHeaders } from '@/lib/cms/hmac';
 import { routes } from '@/lib/routes';
 
+/** Samme HMAC-kontrakt som CMS → `POST /api/revalidate/blog` (eksisterende `REVALIDATE_SECRET`). */
 export async function requestPublicHomeRevalidation(): Promise<
   { ok: true } | { ok: false; error: string; status: number }
 > {
@@ -18,7 +19,7 @@ export async function requestPublicHomeRevalidation(): Promise<
   }
 
   const body = JSON.stringify({ paths: [routes.home] });
-  const target = `${siteUrl}/api/revalidate/home`;
+  const target = `${siteUrl}/api/revalidate/blog`;
 
   try {
     const res = await fetch(target, {

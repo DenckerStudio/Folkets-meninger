@@ -33,6 +33,7 @@ else process.env.FM_FORMBRICKS_E2E = prevFb;
 const prevCmd = process.env.FM_ADMIN_COMMAND_SEARCH_E2E;
 process.env['FM_ADMIN_COMMAND_SEARCH_E2E'] = '1';
 assert.equal(isFmAdminMiddlewarePublicPath('/e2e/admin-command-menu'), true);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/e2e/command-search/actions'), true);
 if (prevCmd === undefined) delete process.env.FM_ADMIN_COMMAND_SEARCH_E2E;
 else process.env.FM_ADMIN_COMMAND_SEARCH_E2E = prevCmd;
 

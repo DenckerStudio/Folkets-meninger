@@ -2,6 +2,7 @@
 
 import { formatDate as formatAppDate } from '@/lib/format/date';
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
   flexRender,
   getCoreRowModel,
@@ -136,6 +137,8 @@ function UsersTableSkeleton() {
 }
 
 export function AdminUsersTable() {
+  const searchParams = useSearchParams();
+  const urlQuery = searchParams.get('q')?.trim() ?? '';
   const { message, variant, toast } = useAdminToast();
   const [pending, startTransition] = useTransition();
   const hasLoadedOnceRef = useRef(false);
@@ -146,8 +149,8 @@ export function AdminUsersTable() {
   const [total, setTotal] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [searchInput, setSearchInput] = useState('');
-  const [debouncedQ, setDebouncedQ] = useState('');
+  const [searchInput, setSearchInput] = useState(urlQuery);
+  const [debouncedQ, setDebouncedQ] = useState(urlQuery);
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [tierFilter, setTierFilter] = useState<TierFilter>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -161,6 +164,12 @@ export function AdminUsersTable() {
   const [hardDeleteTarget, setHardDeleteTarget] = useState<AdminUserRow | null>(null);
   const [hardDeleteEmail, setHardDeleteEmail] = useState('');
   const [hardDeleteError, setHardDeleteError] = useState('');
+
+  useEffect(() => {
+    const next = searchParams.get('q')?.trim() ?? '';
+    setSearchInput(next);
+    setDebouncedQ(next);
+  }, [searchParams]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedQ(searchInput.trim()), 300);

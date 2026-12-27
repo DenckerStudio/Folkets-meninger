@@ -39,6 +39,8 @@ export function AdminHindsightPanel({ tool }: AdminHindsightPanelProps) {
   const heading = tool ?? DEFAULT_HEADING;
   const searchParams = useSearchParams();
   const memoryFocusId = searchParams.get('minne')?.trim() ?? '';
+  const memorySnippet = searchParams.get('minneUtdrag')?.trim() ?? '';
+  const memoryDoc = searchParams.get('minneDokument')?.trim() ?? '';
 
   const [loading, setLoading] = useState(true);
   const [overview, setOverview] = useState<OverviewPayload | null>(null);
@@ -74,8 +76,26 @@ export function AdminHindsightPanel({ tool }: AdminHindsightPanelProps) {
 
   useEffect(() => {
     if (!memoryFocusId) return;
+
+    if (memorySnippet) {
+      const preview =
+        memorySnippet.split('\n')[0]?.trim().slice(0, 160) || 'Valgt minne fra søk';
+      setRecallQuery(preview);
+      setRecallError('');
+      setRecallBusy(false);
+      setRecallResults([
+        {
+          id: memoryFocusId,
+          text: memorySnippet,
+          documentId: memoryDoc || null,
+        },
+      ]);
+      setRecallRan(true);
+      return;
+    }
+
     let cancelled = false;
-    setRecallQuery(memoryFocusId);
+    setRecallQuery('');
     setRecallError('');
     setRecallBusy(true);
     setRecallRan(false);
@@ -92,7 +112,9 @@ export function AdminHindsightPanel({ tool }: AdminHindsightPanelProps) {
           setRecallError(data.error ?? 'Recall feilet');
           return;
         }
-        setRecallResults(data.results ?? []);
+        const results = data.results ?? [];
+        const focused = results.find((row) => row.id === memoryFocusId);
+        setRecallResults(focused ? [focused, ...results.filter((row) => row.id !== memoryFocusId)] : results);
         setRecallRan(true);
       } catch {
         if (!cancelled) setRecallError('En feil oppstod ved søk');
@@ -103,7 +125,7 @@ export function AdminHindsightPanel({ tool }: AdminHindsightPanelProps) {
     return () => {
       cancelled = true;
     };
-  }, [memoryFocusId]);
+  }, [memoryFocusId, memorySnippet, memoryDoc]);
 
   const adminUrl =
     overview && 'adminUrl' in overview && overview.adminUrl
@@ -338,7 +360,11 @@ export function AdminHindsightPanel({ tool }: AdminHindsightPanelProps) {
             {recallResults.map((row) => (
               <li
                 key={row.id}
-                className="rounded-lg border border-border bg-muted/20 p-4 text-sm"
+                data-testid={row.id === memoryFocusId ? 'hindsight-focused-memory' : undefined}
+                className={cn(
+                  'rounded-lg border border-border bg-muted/20 p-4 text-sm',
+                  row.id === memoryFocusId && 'ring-2 ring-brand/40',
+                )}
               >
                 <p className="whitespace-pre-wrap text-foreground">{row.text}</p>
                 <p className="mt-2 text-xs text-muted-foreground">

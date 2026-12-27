@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { adminCommandSearchE2eFixture } from '@/lib/admin/command-search/e2e-fixtures';
+import {
+  adminCommandSearchE2eCanonicalHrefs,
+  adminCommandSearchE2eFixture,
+} from '@/lib/admin/command-search/e2e-fixtures';
+import { adminCommandHindsightMemoryHref } from '@/lib/admin/command-search/hindsight-href';
 import { normalizeAdminCommandSearchQuery } from '@/lib/admin/command-search/normalize-query';
 import { maskEmailForAdminSearch } from '@/lib/admin/command-search/mask-user';
+import { adminQuickActionHref } from '@/lib/admin/command-search/quick-actions';
+import { adminHubRoutes } from '@/lib/admin/hub-routes';
+import { routes } from '@/lib/routes';
 
 assert.equal(normalizeAdminCommandSearchQuery('  ab  ').shouldSearch, true);
 assert.equal(normalizeAdminCommandSearchQuery('a').shouldSearch, false);
@@ -27,5 +34,34 @@ const actionsRoute = readFileSync(
   'utf8',
 );
 assert.match(actionsRoute, /requireAdmin\(\)/);
+
+const shlinkHref = adminQuickActionHref('shlink-open');
+assert.equal(shlinkHref, `${adminHubRoutes.innhold.publiseringsstudio}?verktoy=kortlenker`);
+
+const hindsightHref = adminCommandHindsightMemoryHref({
+  memoryId: 'mem-1',
+  text: 'Fakta om prosessen',
+  documentId: 'doc-a',
+});
+assert.ok(hindsightHref.startsWith(`${adminHubRoutes.data.research}?`));
+assert.match(hindsightHref, /verktoy=ai-minne/);
+assert.match(hindsightHref, /minne=mem-1/);
+assert.match(hindsightHref, /minneUtdrag=/);
+assert.match(hindsightHref, /minneDokument=doc-a/);
+
+const canonical = adminCommandSearchE2eCanonicalHrefs();
+assert.match(canonical.minne, /minneUtdrag=/);
+assert.match(canonical.bruker, new RegExp(`^${routes.adminBrukere}\\?q=`));
+
+const minneHit = adminCommandSearchE2eFixture('e2e minne').hits.find((row) => row.group === 'minne');
+assert.ok(minneHit);
+assert.equal(minneHit.href, canonical.minne);
+
+const revalidateHome = readFileSync(
+  join(repoRoot, 'lib/admin/command-search/revalidate-home.ts'),
+  'utf8',
+);
+assert.match(revalidateHome, /\/api\/revalidate\/blog/);
+assert.match(revalidateHome, /REVALIDATE_SECRET/);
 
 console.log('lib/admin/command-search/command-search.test.ts ok');

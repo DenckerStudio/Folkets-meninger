@@ -1,4 +1,4 @@
-import { revalidateTag } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { NextResponse } from 'next/server';
 import { verifySignedRequest } from '@/lib/cms/hmac';
 
@@ -18,14 +18,27 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  let payload: { slug?: string; tags?: string[] } = {};
+  let payload: { slug?: string; tags?: string[]; paths?: string[] } = {};
   try {
-    payload = JSON.parse(rawBody) as { slug?: string; tags?: string[] };
+    payload = JSON.parse(rawBody) as { slug?: string; tags?: string[]; paths?: string[] };
   } catch {
     return NextResponse.json({ error: 'Ugyldig JSON' }, { status: 400 });
   }
 
-  const tags = payload.tags?.length ? payload.tags : ['blog'];
+  const paths = (payload.paths ?? []).filter(
+    (path): path is string => typeof path === 'string' && path.startsWith('/'),
+  );
+  if ((payload.paths?.length ?? 0) > 0 && paths.length === 0) {
+    return NextResponse.json({ error: 'Ugyldige paths' }, { status: 400 });
+  }
+
+  const pathsOnly =
+    paths.length > 0 && payload.slug === undefined && payload.tags === undefined;
+  const tags = pathsOnly ? [] : payload.tags?.length ? payload.tags : ['blog'];
+
+  for (const path of paths) {
+    revalidatePath(path);
+  }
   for (const tag of tags) {
     revalidateTag(tag);
   }
@@ -33,5 +46,5 @@ export async function POST(request: Request) {
     revalidateTag(`blog:${payload.slug}`);
   }
 
-  return NextResponse.json({ ok: true, revalidated: tags });
+  return NextResponse.json({ ok: true, revalidated: { tags, paths } });
 }

@@ -33,6 +33,7 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
   }
   if (isAdminCommandSearchE2eMode()) {
     if (pathname === '/e2e/admin-command-menu') return true;
+    if (pathname === '/api/e2e/command-search/actions') return true;
   }
   return false;
 }

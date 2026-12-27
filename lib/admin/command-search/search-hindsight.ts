@@ -1,4 +1,4 @@
-import { adminHubRoutes } from '@/lib/admin/hub-routes';
+import { adminCommandHindsightMemoryHref } from '@/lib/admin/command-search/hindsight-href';
 import { recallHindsightMemories } from '@/lib/admin/hindsight/hindsight-admin-client';
 import {
   ADMIN_COMMAND_SEARCH_LIMIT_PER_GROUP,
@@ -33,7 +33,11 @@ export async function searchAdminCommandHindsight(
       group: 'minne',
       title: memoryTitle(row.text),
       subtitle: row.documentId ? `Dokument ${row.documentId}` : 'AI-minne',
-      href: `${adminHubRoutes.data.research}?verktoy=ai-minne&minne=${encodeURIComponent(row.id)}`,
+      href: adminCommandHindsightMemoryHref({
+        memoryId: row.id,
+        text: row.text,
+        documentId: row.documentId,
+      }),
     }),
   );
 

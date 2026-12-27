@@ -27,7 +27,8 @@ export const ADMIN_COMMAND_QUICK_ACTIONS: AdminCommandQuickActionDefinition[] = 
   {
     id: 'revalidate-home',
     label: 'Oppdater forside-cache',
-    description: 'Ber fm-web om å hente fersk forside (krever REVALIDATE_SECRET).',
+    description:
+      'Ber fm-web om å hente fersk forside (samme REVALIDATE_SECRET som CMS/blogg-revalidering).',
     keywords: ['forside', 'cache', 'revalidate', 'isr'],
     confirmLabel: 'Oppdater forside',
   },
@@ -36,7 +37,7 @@ export const ADMIN_COMMAND_QUICK_ACTIONS: AdminCommandQuickActionDefinition[] = 
 export function adminQuickActionHref(id: AdminCommandQuickActionId): string | null {
   switch (id) {
     case 'shlink-open':
-      return `${adminHubRoutes.statistikk}?fane=verktoy&verktoy=kortlenker`;
+      return `${adminHubRoutes.innhold.publiseringsstudio}?verktoy=kortlenker`;
     case 'weekly-newsletter-draft':
       return `${adminHubRoutes.innhold.publiseringsstudio}?fane=nyhetsbrev`;
     default:
