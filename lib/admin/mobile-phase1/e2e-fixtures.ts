@@ -104,7 +104,17 @@ export const e2eAboutPendingDrafts = [
     is_milestone: false,
     review_state: 'til_vurdering',
     updated_at: '2026-12-27T08:00:00.000Z',
-    admin_url: null,
+    admin_url: 'https://cms.e2e.test/admin/collections/posts/e2e-about-1',
+  },
+  {
+    id: 'e2e-about-2',
+    slug: 'e2e-om-fm-2',
+    title: 'E2E Om FM nr. 2',
+    excerpt: 'Andre utkast for fokus-test.',
+    is_milestone: true,
+    review_state: 'til_vurdering',
+    updated_at: '2026-12-27T07:00:00.000Z',
+    admin_url: 'https://cms.e2e.test/admin/collections/posts/e2e-about-2',
   },
 ];
 

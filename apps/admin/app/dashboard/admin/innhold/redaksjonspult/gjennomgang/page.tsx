@@ -1,24 +1,15 @@
-import { Suspense } from 'react';
-import { RedaksjonspultGjennomgangClient } from '@/components/admin/redaksjonspult-gjennomgang-client';
-import { requireAdminPage } from '@/lib/admin/gate';
-import { adminHubRoutes } from '@/lib/admin/hub-routes';
+import { legacyAdminPageRedirect } from '@/lib/admin/legacy-admin-page';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AdminRedaksjonspultGjennomgangPage() {
-  await requireAdminPage(`${adminHubRoutes.innhold.redaksjonspult}/gjennomgang`);
+type PageProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
-  return (
-    <div className="min-w-0 space-y-6" lang="nb-NO">
-      <Suspense
-        fallback={
-          <p className="text-sm text-muted-foreground" aria-live="polite">
-            Laster gjennomgang…
-          </p>
-        }
-      >
-        <RedaksjonspultGjennomgangClient />
-      </Suspense>
-    </div>
+export default async function AdminRedaksjonspultGjennomgangPage({ searchParams }: PageProps) {
+  await legacyAdminPageRedirect(
+    '/dashboard/admin/innhold/redaksjonspult/gjennomgang',
+    await searchParams,
+    { permanent: false },
   );
 }

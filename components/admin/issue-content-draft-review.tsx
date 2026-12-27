@@ -5,11 +5,10 @@ import { PublicSiteLink } from '@/components/admin/public-site-link';
 import { useCallback, useEffect, useState, useTransition } from 'react';
 import { AlertTriangle, FileText } from 'lucide-react';
 import { formatWhen } from '@/components/appens-fremtid/format';
-import { AdminMobileGodkjennAvvisBar } from '@/components/admin/admin-mobile-godkjenn-avvis-bar';
+import { AdminMobileDraftActions } from '@/components/admin/admin-mobile-draft-actions';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import type { IssueContentDraftAdminRow } from '@/lib/issue-content-drafts/admin-service';
 import { routes } from '@/lib/routes';
-import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { cn } from '@/lib/utils';
 
 type IssueContentDraftReviewProps = {
@@ -49,7 +48,7 @@ export function IssueContentDraftReview({
     load();
   }, [load]);
 
-  const togglePublished = (issueId: string, published: boolean, onDone?: () => void) => {
+  const togglePublished = (issueId: string, published: boolean) => {
     startTransition(async () => {
       setError('');
       const res = await fetch(apiBase, {
@@ -62,7 +61,6 @@ export function IssueContentDraftReview({
         setError(typeof data.error === 'string' ? data.error : 'Kunne ikke oppdatere publisering.');
         return;
       }
-      onDone?.();
       load();
     });
   };
@@ -70,6 +68,26 @@ export function IssueContentDraftReview({
   const focusedItem = focusedIssueId
     ? items.find((row) => row.issueId === focusedIssueId) ?? null
     : null;
+
+  const publishCheckbox = (item: IssueContentDraftAdminRow) => (
+  <>
+    <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm text-foreground">
+      <input
+        type="checkbox"
+        className="h-5 w-5 shrink-0 rounded border-border"
+        checked={item.published}
+        disabled={pending || !item.seoDescription}
+        onChange={(event) => togglePublished(item.issueId, event.target.checked)}
+      />
+      <span>Publiser SEO-beskrivelse på sakssiden</span>
+    </label>
+    {!item.seoDescription ? (
+      <p className="mt-1 text-sm text-muted-foreground">
+        Legg inn SEO-utkast via jobben før publisering er mulig.
+      </p>
+    ) : null}
+  </>
+  );
 
   return (
     <div className="space-y-4" data-testid="admin-sak-utkast-review">
@@ -101,20 +119,14 @@ export function IssueContentDraftReview({
                 key={item.issueId}
                 data-testid={isFocused ? 'admin-sak-utkast-focused' : undefined}
                 className={cn(
-                  'rounded-xl border border-border bg-card p-4 shadow-sm',
+                  'rounded-xl border border-border bg-card p-4 shadow-sm max-md:cursor-pointer',
                   isFocused && 'ring-2 ring-brand/30',
                 )}
+                onClick={() => setFocusedIssueId(item.issueId)}
               >
-                <button
-                  type="button"
-                  className={cn(
-                    'w-full text-left md:pointer-events-none md:cursor-default',
-                    VURDER_FOCUS_RING,
-                  )}
-                  onClick={() => setFocusedIssueId(item.issueId)}
-                >
+                <div className="md:pointer-events-none">
                   <DraftListItemHeader item={item} />
-                </button>
+                </div>
 
                 {item.qualityFlag ? (
                   <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-sm text-foreground">
@@ -154,6 +166,7 @@ export function IssueContentDraftReview({
                           <PublicSiteLink
                             href={routes.sak(similarId)}
                             className="underline-offset-4 hover:underline"
+                            onClick={(event) => event.stopPropagation()}
                           >
                             {similarId}
                           </PublicSiteLink>
@@ -171,21 +184,9 @@ export function IssueContentDraftReview({
                   )}
                 </div>
 
-                <label className="mt-4 hidden min-h-11 cursor-pointer items-center gap-3 text-sm text-foreground md:flex">
-                  <input
-                    type="checkbox"
-                    className="h-5 w-5 shrink-0 rounded border-border"
-                    checked={item.published}
-                    disabled={pending || !item.seoDescription}
-                    onChange={(event) => togglePublished(item.issueId, event.target.checked)}
-                  />
-                  <span>Publiser SEO-beskrivelse på sakssiden</span>
-                </label>
-                {!item.seoDescription ? (
-                  <p className="mt-1 hidden text-sm text-muted-foreground md:block">
-                    Legg inn SEO-utkast via jobben før publisering er mulig.
-                  </p>
-                ) : null}
+                <div className="hidden md:block" onClick={(event) => event.stopPropagation()}>
+                  {publishCheckbox(item)}
+                </div>
                 {item.publishedAt ? (
                   <p className="mt-1 text-sm text-muted-foreground">
                     Publisert {formatWhen(item.publishedAt)}
@@ -197,24 +198,10 @@ export function IssueContentDraftReview({
         </ul>
       )}
 
-      {focusedItem && focusedItem.seoDescription ? (
-        <AdminMobileGodkjennAvvisBar
-          disabled={pending}
-          godkjennLabel="Godkjenn"
-          avvisLabel="Avvis"
-          onGodkjenn={() => {
-            if (!focusedItem.published) {
-              togglePublished(focusedItem.issueId, true);
-            }
-          }}
-          onAvvis={() => {
-            setFocusedIssueId((current) => {
-              const index = items.findIndex((row) => row.issueId === current);
-              const next = items[index + 1]?.issueId ?? items[index - 1]?.issueId ?? null;
-              return next;
-            });
-          }}
-        />
+      {focusedItem ? (
+        <AdminMobileDraftActions>
+          <div onClick={(event) => event.stopPropagation()}>{publishCheckbox(focusedItem)}</div>
+        </AdminMobileDraftActions>
       ) : null}
     </div>
   );
@@ -228,6 +215,7 @@ function DraftListItemHeader({ item }: { item: IssueContentDraftAdminRow }) {
           <PublicSiteLink
             href={routes.sak(item.issueId)}
             className="min-h-11 underline-offset-4 hover:underline"
+            onClick={(event) => event.stopPropagation()}
           >
             {item.issueTitle ?? item.issueId}
           </PublicSiteLink>
@@ -241,6 +229,7 @@ function DraftListItemHeader({ item }: { item: IssueContentDraftAdminRow }) {
         <Link
           href={routes.adminSakPoll(item.issueId)}
           className="text-foreground underline-offset-4 hover:underline"
+          onClick={(event) => event.stopPropagation()}
         >
           {item.issueId}
         </Link>

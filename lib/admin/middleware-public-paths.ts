@@ -1,6 +1,7 @@
 import { isAdminCommandSearchE2eMode } from '@/lib/admin/command-search/e2e-mode';
 import { isAdminMobilePhase1E2eMode } from '@/lib/admin/mobile-phase1/e2e-mode';
 import { isFormbricksE2eMode } from '@/lib/admin/formbricks/e2e-mode';
+import { isGodkjenningQueueE2eMode } from '@/lib/admin/godkjenning/e2e-mode';
 import {
   isBrukereDetailE2eMode,
   isHenvendelserE2eMode,
@@ -33,6 +34,10 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
   }
   if (process.env.FM_ADMIN_OVERSIKT_E2E === '1' && pathname === '/e2e/admin-oversikt') {
     return true;
+  }
+  if (isGodkjenningQueueE2eMode()) {
+    if (pathname === '/e2e/godkjenning-queue') return true;
+    if (pathname.startsWith('/api/e2e/godkjenning-queue')) return true;
   }
   if (isFormbricksE2eMode()) {
     if (pathname === '/e2e/formbricks') return true;

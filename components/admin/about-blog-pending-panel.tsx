@@ -143,7 +143,15 @@ export function AboutBlogPendingPanel({
         return;
       }
       setStatus(action === 'publish' ? 'Innlegget er publisert.' : 'Utkastet er forkastet.');
-      setDrafts((current) => current.filter((row) => row.id !== draft.id));
+      setDrafts((current) => {
+        const index = current.findIndex((row) => row.id === draft.id);
+        const remaining = current.filter((row) => row.id !== draft.id);
+        setFocusedDraftId((prev) => {
+          if (prev !== draft.id) return prev;
+          return remaining[index]?.id ?? remaining[index - 1]?.id ?? remaining[0]?.id ?? null;
+        });
+        return remaining;
+      });
     } catch {
       setError('Handlingen feilet.');
     } finally {
@@ -311,25 +319,41 @@ export function AboutBlogPendingPanel({
       {focusedDraft ? (
         <AdminMobileGodkjennAvvisBar
           disabled={focusedBusy || pendingId !== null}
-          godkjennLabel="Godkjenn"
-          avvisLabel="Avvis"
+          godkjennLabel="Publiser"
+          avvisLabel="Forkast"
           onGodkjenn={() => void runAction(focusedDraft, 'publish')}
           onAvvis={() => void runAction(focusedDraft, 'discard')}
           extraActions={
-            <label
-              className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm text-foreground"
-              htmlFor={`share-bluesky-mobile-${focusedDraft.id}`}
-            >
-              <Checkbox
-                id={`share-bluesky-mobile-${focusedDraft.id}`}
-                checked={shareOnBluesky[focusedDraft.id] ?? !focusedDraft.is_milestone}
-                disabled={focusedBusy || pendingId !== null}
-                onCheckedChange={(checked) =>
-                  setShareOnBluesky((current) => ({ ...current, [focusedDraft.id]: checked }))
-                }
-              />
-              <span>Del på Bluesky</span>
-            </label>
+            <>
+              <label
+                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm text-foreground"
+                htmlFor={`share-bluesky-mobile-${focusedDraft.id}`}
+              >
+                <Checkbox
+                  id={`share-bluesky-mobile-${focusedDraft.id}`}
+                  checked={shareOnBluesky[focusedDraft.id] ?? !focusedDraft.is_milestone}
+                  disabled={focusedBusy || pendingId !== null}
+                  onCheckedChange={(checked) =>
+                    setShareOnBluesky((current) => ({ ...current, [focusedDraft.id]: checked }))
+                  }
+                />
+                <span>Del på Bluesky</span>
+              </label>
+              {focusedDraft.admin_url ? (
+                <a
+                  href={focusedDraft.admin_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={cn(
+                    buttonVariants({ variant: 'outline' }),
+                    'min-h-11 w-full justify-center gap-1.5',
+                  )}
+                >
+                  Payload
+                  <ExternalLink className="size-3.5 shrink-0" aria-hidden />
+                </a>
+              ) : null}
+            </>
           }
         />
       ) : null}

@@ -57,7 +57,10 @@ export function LandingHeader() {
             aria-label="Folkets Meninger – til forsiden"
             className="min-w-0 shrink rounded-md p-1 transition-opacity hover:opacity-90"
           >
-            <LandingLogo clipId="fs-header-bubble" animate={pathname === '/'} className="max-h-9 w-auto max-w-[min(52vw,11rem)] sm:max-h-none sm:max-w-none" />
+            <LandingLogo
+              appearance="light"
+              className="max-h-9 max-w-[min(52vw,11rem)] sm:max-h-10 sm:max-w-none"
+            />
           </Link>
           <div className="relative z-[72] flex shrink-0 items-center gap-1 sm:gap-3">
           <Button

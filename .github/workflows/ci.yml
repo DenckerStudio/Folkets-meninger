@@ -205,12 +205,14 @@ jobs:
           npx playwright test e2e/pr-pakke-3-public.spec.ts
           npx playwright test e2e/glossary-tooltips.spec.ts
           npx playwright test e2e/email-otp-paste.spec.ts
+          npx playwright test e2e/site-logo-visibility.spec.ts
       - name: fm-admin build og Playwright (publiseringsstudio-faner)
         env:
           FM_PUBLISHING_STUDIO_E2E_PAGE: '1'
           FM_ADMIN_NAV_E2E: '1'
           FM_PUBLISHING_STUDIO_E2E_SOME: '1'
           FM_FORMBRICKS_E2E: '1'
+          FM_GODKJENNING_QUEUE_E2E: '1'
           FM_ADMIN_COMMAND_SEARCH_E2E: '1'
           FM_ADMIN_OVERSIKT_E2E: '1'
           FM_ADMIN_HENVENDELSER_E2E: '1'
@@ -224,6 +226,7 @@ jobs:
           export FM_ADMIN_NAV_E2E=1
           export FM_PUBLISHING_STUDIO_E2E_SOME=1
           export FM_FORMBRICKS_E2E=1
+          export FM_GODKJENNING_QUEUE_E2E=1
           export FM_ADMIN_COMMAND_SEARCH_E2E=1
           export FM_ADMIN_OVERSIKT_E2E=1
           export FM_ADMIN_HENVENDELSER_E2E=1
@@ -238,6 +241,7 @@ jobs:
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_PUBLISHING_STUDIO_E2E_SOME=1 npx playwright test e2e/admin-publiseringsstudio-some.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_NAV_E2E=1 npx playwright test e2e/admin-nav-restructure.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_FORMBRICKS_E2E=1 npx playwright test e2e/admin-formbricks.spec.ts
+          PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_GODKJENNING_QUEUE_E2E=1 npx playwright test e2e/admin-godkjenning-queue.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_COMMAND_SEARCH_E2E=1 npx playwright test e2e/admin-command-search.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_COMMAND_SEARCH_E2E=1 npx playwright test e2e/admin-command-search-destinations.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_OVERSIKT_E2E=1 npx playwright test e2e/admin-oversikt-dashboard.spec.ts

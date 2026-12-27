@@ -1,7 +1,10 @@
 import 'server-only';
 
-import { listAiSummariesForReview } from '@/lib/admin/ai-summary-review';
 import { adminHubRoutes, godkjenningHref, type GodkjenningInboxType } from '@/lib/admin/hub-routes';
+import {
+  countPendingEditorialQueueItems,
+  isEditorialQueueItemPending,
+} from '@/lib/admin/godkjenning/pending-count-queue';
 import { fetchEditorialQueueItems } from '@/lib/admin/redaksjonspult/fetch-queue';
 import {
   EDITORIAL_CONTENT_TYPE_LABELS,
@@ -9,16 +12,11 @@ import {
   type EditorialQueueContentType,
   type EditorialQueueItem,
 } from '@/lib/admin/redaksjonspult/types';
-import { siteFeedbackHasSuggestion } from '@/lib/admin/site-feedback/suggestion-display';
-import { listSiteFeedbackForAdmin } from '@/lib/admin/site-feedback/service';
-import { listIssueTranslationsForAdmin } from '@/lib/issue-translations/admin-service';
 import { countOrdVsHandlingPendingReview } from '@/lib/admin/ord-vs-handling/service';
 
 export type GodkjenningPendingBucketId =
   | EditorialQueueContentType
-  | 'sammendrag'
   | 'oversettelser'
-  | 'innspill-forslag'
   | 'ord-vs-handling';
 
 export type GodkjenningPendingBucket = {
@@ -27,12 +25,35 @@ export type GodkjenningPendingBucket = {
   pendingCount: number;
   nextHref: string | null;
   nextTitle: string | null;
-  /** Paneltyper åpner innboks, redaksjonskø bruker «Åpne neste». */
   openAction: 'neste' | 'innboks';
 };
 
-function isQueueItemPending(status: string): boolean {
-  return status !== 'utløpt' && status !== 'avvist';
+function editorialBucketId(contentType: EditorialQueueContentType): GodkjenningPendingBucketId {
+  return contentType === 'oversettelse' ? 'oversettelser' : contentType;
+}
+
+function godkjenningTypeForBucket(contentType: EditorialQueueContentType): GodkjenningInboxType {
+  switch (contentType) {
+    case 'oversettelse':
+      return 'oversettelser';
+    case 'blogginnlegg':
+    case 'om-folkets-meninger':
+    case 'debattutkast':
+      return 'blogg-redaksjon';
+    case 'sak-utkast':
+    case 'avstemningsutkast':
+      return 'saker-avstemninger';
+    case 'sammendrag':
+      return 'sammendrag';
+    case 'vekkerklokke-rapport':
+      return 'vekkerklokke-rapport';
+    case 'innspill-forslag':
+      return 'innspill-forslag';
+    default: {
+      const unreachable: never = contentType;
+      return unreachable;
+    }
+  }
 }
 
 function pickNextQueueItem(items: EditorialQueueItem[]): EditorialQueueItem | null {
@@ -47,81 +68,38 @@ function pickNextQueueItem(items: EditorialQueueItem[]): EditorialQueueItem | nu
 type GodkjenningPendingData = Awaited<ReturnType<typeof loadGodkjenningPendingData>>;
 
 async function loadGodkjenningPendingData() {
-  const [queueItems, summaries, translations, innspillPage, ordVsHandlingPending] =
-    await Promise.all([
-      fetchEditorialQueueItems({ includeExpiredBlog: false, includeAvvistBlog: false }),
-      listAiSummariesForReview(120).catch(() => []),
-      listIssueTranslationsForAdmin().catch(() => []),
-      listSiteFeedbackForAdmin({ page: 1, pageSize: 100, status: 'ny' }).catch(() => ({
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 100,
-      })),
-      countOrdVsHandlingPendingReview().catch(() => 0),
-    ]);
+  const [queueItems, ordVsHandlingPending] = await Promise.all([
+    fetchEditorialQueueItems({ includeExpiredBlog: false, includeAvvistBlog: false }),
+    countOrdVsHandlingPendingReview().catch(() => 0),
+  ]);
 
-  return {
-    queueItems,
-    summaries,
-    translations,
-    innspillPage,
-    ordVsHandlingPending,
-  };
+  return { queueItems, ordVsHandlingPending };
 }
 
+/** Teller og fordeler utkast kun fra samlet kø (ingen dobbeltelling mot innboks-panel). */
 function computeGodkjenningPendingBuckets(data: GodkjenningPendingData): GodkjenningPendingBucket[] {
-  const pendingQueue = data.queueItems.filter((item) => isQueueItemPending(item.status));
+  const pendingQueue = data.queueItems.filter((item) => isEditorialQueueItemPending(item.status));
 
   const editorialBuckets: GodkjenningPendingBucket[] = EDITORIAL_QUEUE_CONTENT_TYPES.map(
     (contentType) => {
       const ofType = pendingQueue.filter((row) => row.contentType === contentType);
       const next = pickNextQueueItem(ofType);
+      const inboxType = godkjenningTypeForBucket(contentType);
       return {
-        bucketId: contentType,
+        bucketId: editorialBucketId(contentType),
         label: EDITORIAL_CONTENT_TYPE_LABELS[contentType],
         pendingCount: ofType.length,
-        nextHref: next?.reviewHref ?? null,
+        nextHref:
+          next != null
+            ? next.reviewHref
+            : ofType.length > 0
+              ? godkjenningHref(inboxType)
+              : null,
         nextTitle: next?.title ?? null,
         openAction: 'neste' as const,
       };
     },
   );
-
-  const summaryCount = data.summaries.filter(
-    (row) => row.reviewLookupOk && row.reviewMark == null,
-  ).length;
-
-  const translationCount = data.translations.filter((row) => !row.published).length;
-
-  const innspillCount = data.innspillPage.items.filter((row) => siteFeedbackHasSuggestion(row)).length;
-
-  const panelTypes: Array<{
-    bucketId: Exclude<GodkjenningPendingBucketId, EditorialQueueContentType | 'ord-vs-handling'>;
-    type: GodkjenningInboxType;
-    label: string;
-  }> = [
-    { bucketId: 'sammendrag', type: 'sammendrag', label: 'Sammendrag' },
-    { bucketId: 'oversettelser', type: 'oversettelser', label: 'Oversettelser' },
-    { bucketId: 'innspill-forslag', type: 'innspill-forslag', label: 'Innspill-forslag' },
-  ];
-
-  const panelBuckets: GodkjenningPendingBucket[] = panelTypes.map(({ bucketId, type, label }) => {
-    const count =
-      type === 'sammendrag'
-        ? summaryCount
-        : type === 'oversettelser'
-          ? translationCount
-          : innspillCount;
-    return {
-      bucketId,
-      label,
-      pendingCount: count,
-      nextHref: count > 0 ? godkjenningHref(type, { visning: 'innboks' }) : null,
-      nextTitle: null,
-      openAction: 'innboks' as const,
-    };
-  });
 
   const ordCount = data.ordVsHandlingPending;
   const ordBucket: GodkjenningPendingBucket = {
@@ -133,7 +111,7 @@ function computeGodkjenningPendingBuckets(data: GodkjenningPendingData): Godkjen
     openAction: 'innboks',
   };
 
-  return [...editorialBuckets, ...panelBuckets, ordBucket];
+  return [...editorialBuckets, ordBucket];
 }
 
 /** Samme tall som Utkastkø-merket i sidemenyen. */
@@ -144,8 +122,8 @@ export async function countGodkjenningPending(): Promise<number> {
 
   try {
     const data = await loadGodkjenningPendingData();
-    const buckets = computeGodkjenningPendingBuckets(data);
-    return buckets.reduce((sum, row) => sum + row.pendingCount, 0);
+    const queuePending = countPendingEditorialQueueItems(data.queueItems);
+    return queuePending + data.ordVsHandlingPending;
   } catch (error) {
     console.error('[godkjenning] pending count failed', error);
     return 0;
@@ -164,7 +142,7 @@ export async function loadGodkjenningPendingBreakdown(): Promise<{
   try {
     const data = await loadGodkjenningPendingData();
     const items = computeGodkjenningPendingBuckets(data);
-    const totalPending = items.reduce((sum, row) => sum + row.pendingCount, 0);
+    const totalPending = countPendingEditorialQueueItems(data.queueItems) + data.ordVsHandlingPending;
     return { status: 'ready', items, totalPending };
   } catch (error) {
     console.error('[godkjenning] pending breakdown failed', error);

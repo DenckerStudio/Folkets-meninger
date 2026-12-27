@@ -12,8 +12,8 @@ test.describe('fm-admin mobil fase 1', () => {
     );
   });
 
-  test('mobil 390x844: kort, handlingsfelt og uten horisontal scroll', async ({ page }) => {
-    await page.goto(E2E_PATH, { waitUntil: 'domcontentloaded' });
+  test('mobil 390x844: responsive kort uten horisontal scroll', async ({ page }) => {
+    await page.goto(`${E2E_PATH}?panel=tables`, { waitUntil: 'domcontentloaded' });
     await page.setViewportSize({ width: 390, height: 844 });
 
     await expect(page.getByTestId('admin-mobile-phase1-e2e')).toBeVisible();
@@ -23,43 +23,9 @@ test.describe('fm-admin mobil fase 1', () => {
     await expect(page.getByTestId('admin-embeddings-models-table-cards')).toBeVisible();
     await expect(page.getByTestId('admin-hindsight-banks-table-cards')).toBeVisible();
 
-    await expect(page.getByTestId('admin-sak-utkast-focused')).toBeVisible();
-    await expect(page.getByTestId('admin-oversettelser-focused')).toBeVisible();
-    await expect(page.getByTestId('admin-om-fm-focused')).toBeVisible();
-
-    for (const sectionId of [
-      'admin-sak-utkast-review',
-      'admin-oversettelser-review',
-      'admin-om-fm-review',
-    ] as const) {
-      const section = page.getByTestId(sectionId);
-      await expect(section.getByTestId('admin-mobile-draft-actions')).toBeVisible();
-      await expect(section.getByRole('button', { name: 'Godkjenn' })).toBeVisible();
-      await expect(section.getByRole('button', { name: 'Avvis' })).toBeVisible();
-    }
-
     await expect(
       page.getByText('Eksisterende systemutkast kan forhåndsvises og arkiveres'),
     ).toHaveCount(0);
-
-    const bottomNav = page.getByTestId('admin-mobile-bottom-nav');
-    await expect(bottomNav).toBeVisible();
-
-    await page.getByTestId('admin-om-fm-review').scrollIntoViewIfNeeded();
-    const barMetrics = await page.evaluate(() => {
-      const bar = document.querySelector<HTMLElement>(
-        '[data-testid="admin-om-fm-review"] [data-testid="admin-mobile-draft-actions"]',
-      );
-      const bottomNavEl = document.querySelector<HTMLElement>('[data-testid="admin-mobile-bottom-nav"]');
-      if (!bar || !bottomNavEl) return null;
-      const barRect = bar.getBoundingClientRect();
-      const navRect = bottomNavEl.getBoundingClientRect();
-      return { barBottom: barRect.bottom, navTop: navRect.top };
-    });
-    expect(barMetrics).not.toBeNull();
-    if (barMetrics) {
-      expect(barMetrics.barBottom).toBeLessThanOrEqual(barMetrics.navTop + 2);
-    }
 
     const scrollMetrics = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
@@ -68,8 +34,91 @@ test.describe('fm-admin mobil fase 1', () => {
     expect(scrollMetrics.scrollWidth).toBeLessThanOrEqual(scrollMetrics.clientWidth + 1);
 
     await page.screenshot({
-      path: path.join(ARTIFACT_DIR, 'admin-mobile-phase1-390.png'),
+      path: path.join(ARTIFACT_DIR, 'admin-mobile-phase1-tables-390.png'),
       fullPage: true,
     });
+  });
+
+  test('mobil: sak-utkast publiserer SEO via PATCH', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${E2E_PATH}?panel=sak`, { waitUntil: 'domcontentloaded' });
+
+    await expect(page.getByTestId('admin-sak-utkast-focused')).toBeVisible();
+    const bar = page.getByTestId('admin-mobile-draft-actions');
+    await expect(bar).toBeVisible();
+
+    const patchPromise = page.waitForRequest(
+      (req) =>
+        req.method() === 'PATCH' &&
+        req.url().includes('/api/e2e/mobile-phase1/issue-content-drafts'),
+    );
+    await bar.getByRole('checkbox').check();
+    const patchReq = await patchPromise;
+    const body = patchReq.postDataJSON() as { issueId?: string; published?: boolean };
+    expect(body.issueId).toBe('e2e-sak-1');
+    expect(body.published).toBe(true);
+  });
+
+  test('mobil: godkjenn oversettelse via PATCH', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${E2E_PATH}?panel=oversettelser`, { waitUntil: 'domcontentloaded' });
+
+    await expect(page.getByTestId('admin-oversettelser-focused')).toBeVisible();
+    const bar = page.getByTestId('admin-mobile-draft-actions');
+    await expect(bar.getByRole('button', { name: 'Godkjenn oversettelse' })).toBeVisible();
+
+    const patchPromise = page.waitForRequest(
+      (req) =>
+        req.method() === 'PATCH' &&
+        req.url().includes('/api/e2e/mobile-phase1/issue-translations'),
+    );
+    await bar.getByRole('button', { name: 'Godkjenn oversettelse' }).click();
+    const patchReq = await patchPromise;
+    const body = patchReq.postDataJSON() as {
+      issueId?: string;
+      lang?: string;
+      published?: boolean;
+    };
+    expect(body.issueId).toBe('e2e-sak-1');
+    expect(body.lang).toBe('en');
+    expect(body.published).toBe(true);
+  });
+
+  test('mobil: Om FM forkast velger neste utkast og viser Payload', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${E2E_PATH}?panel=om-fm`, { waitUntil: 'domcontentloaded' });
+
+    await expect(page.getByTestId('admin-om-fm-focused')).toBeVisible();
+    const bar = page.getByTestId('admin-mobile-draft-actions');
+    await expect(bar.getByRole('link', { name: /Payload/ })).toBeVisible();
+
+    const patchPromise = page.waitForRequest(
+      (req) =>
+        req.method() === 'PATCH' &&
+        req.url().includes('/api/e2e/mobile-phase1/about-pending'),
+    );
+    await bar.getByRole('button', { name: 'Forkast' }).click();
+    const patchReq = await patchPromise;
+    const body = patchReq.postDataJSON() as { id?: string; action?: string };
+    expect(body.id).toBe('e2e-about-1');
+    expect(body.action).toBe('discard');
+
+    await expect(page.getByTestId('admin-om-fm-focused')).toContainText('E2E Om FM nr. 2');
+    await expect(bar).toBeVisible();
+
+    const bottomNav = page.getByTestId('admin-mobile-bottom-nav');
+    await expect(bottomNav).toBeVisible();
+    const barMetrics = await page.evaluate(() => {
+      const barEl = document.querySelector<HTMLElement>('[data-testid="admin-mobile-draft-actions"]');
+      const bottomNavEl = document.querySelector<HTMLElement>('[data-testid="admin-mobile-bottom-nav"]');
+      if (!barEl || !bottomNavEl) return null;
+      const barRect = barEl.getBoundingClientRect();
+      const navRect = bottomNavEl.getBoundingClientRect();
+      return { barBottom: barRect.bottom, navTop: navRect.top };
+    });
+    expect(barMetrics).not.toBeNull();
+    if (barMetrics) {
+      expect(barMetrics.barBottom).toBeLessThanOrEqual(barMetrics.navTop + 2);
+    }
   });
 });

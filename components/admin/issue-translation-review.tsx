@@ -1,15 +1,15 @@
 'use client';
 
 import { PublicSiteLink } from '@/components/admin/public-site-link';
-import { useCallback, useEffect, useState, useTransition } from 'react';
+import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
 import { Languages } from 'lucide-react';
 import { formatWhen } from '@/components/appens-fremtid/format';
-import { AdminMobileGodkjennAvvisBar } from '@/components/admin/admin-mobile-godkjenn-avvis-bar';
+import { AdminMobileDraftActions } from '@/components/admin/admin-mobile-draft-actions';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import type { IssueTranslationAdminRow } from '@/lib/issue-translations/admin-service';
 import { routes } from '@/lib/routes';
-import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { cn } from '@/lib/utils';
+import { buttonVariants } from '@/components/ui/button';
 
 const LANG_LABELS: Record<IssueTranslationAdminRow['lang'], string> = {
   nn: 'Nynorsk',
@@ -28,12 +28,21 @@ export function IssueTranslationReview({
   apiBase = '/api/admin/issue-translations',
 }: IssueTranslationReviewProps) {
   const [items, setItems] = useState<IssueTranslationAdminRow[]>([]);
-  const [reviewedKeys, setReviewedKeys] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState('');
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const visibleItems = items.filter((row) => !reviewedKeys.has(itemKey(row)));
+  const visibleItems = useMemo(
+    () => items.filter((row) => !row.published),
+    [items],
+  );
+
+  const resolvedFocusedKey = useMemo(() => {
+    if (focusedKey && visibleItems.some((row) => itemKey(row) === focusedKey)) {
+      return focusedKey;
+    }
+    return visibleItems[0] ? itemKey(visibleItems[0]) : null;
+  }, [focusedKey, visibleItems]);
 
   const load = useCallback(() => {
     startTransition(async () => {
@@ -55,24 +64,29 @@ export function IssueTranslationReview({
     load();
   }, [load]);
 
-  useEffect(() => {
-    setFocusedKey((current) => {
-      const visible = items.filter((row) => !reviewedKeys.has(itemKey(row)));
-      if (current && visible.some((row) => itemKey(row) === current)) return current;
-      return visible[0] ? itemKey(visible[0]) : null;
-    });
-  }, [items, reviewedKeys]);
-
-  const markReviewed = (key: string) => {
-    setReviewedKeys((current) => {
-      const next = new Set(current);
-      next.add(key);
-      return next;
+  const publishFocused = (row: IssueTranslationAdminRow) => {
+    startTransition(async () => {
+      setError('');
+      const res = await fetch(apiBase, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          issueId: row.issueId,
+          lang: row.lang,
+          published: true,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setError(typeof data.error === 'string' ? data.error : 'Kunne ikke godkjenne oversettelsen.');
+        return;
+      }
+      load();
     });
   };
 
-  const focusedItem = focusedKey
-    ? visibleItems.find((row) => itemKey(row) === focusedKey) ?? null
+  const focusedItem = resolvedFocusedKey
+    ? visibleItems.find((row) => itemKey(row) === resolvedFocusedKey) ?? null
     : null;
 
   return (
@@ -99,24 +113,18 @@ export function IssueTranslationReview({
         <ul className="space-y-3">
           {visibleItems.map((item) => {
             const key = itemKey(item);
-            const isFocused = key === focusedKey;
+            const isFocused = key === resolvedFocusedKey;
             return (
               <li
                 key={key}
                 data-testid={isFocused ? 'admin-oversettelser-focused' : undefined}
                 className={cn(
-                  'rounded-xl border border-border bg-card p-4 shadow-sm',
+                  'rounded-xl border border-border bg-card p-4 shadow-sm max-md:cursor-pointer',
                   isFocused && 'ring-2 ring-brand/30',
                 )}
+                onClick={() => setFocusedKey(key)}
               >
-                <button
-                  type="button"
-                  className={cn(
-                    'w-full text-left md:pointer-events-none md:cursor-default',
-                    VURDER_FOCUS_RING,
-                  )}
-                  onClick={() => setFocusedKey(key)}
-                >
+                <div className="md:pointer-events-none">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
                       Maskinoversatt
@@ -130,11 +138,12 @@ export function IssueTranslationReview({
                     <PublicSiteLink
                       href={routes.sak(item.issueId)}
                       className="min-h-11 underline-offset-4 hover:underline"
+                      onClick={(event) => event.stopPropagation()}
                     >
                       {item.issueTitle ?? item.issueId}
                     </PublicSiteLink>
                   </p>
-                </button>
+                </div>
                 {item.title ? (
                   <p className="mt-2 text-sm text-foreground">
                     <span className="text-muted-foreground">Tittel: </span>
@@ -144,6 +153,16 @@ export function IssueTranslationReview({
                 {item.summary ? (
                   <p className="mt-2 whitespace-pre-wrap text-sm text-foreground">{item.summary}</p>
                 ) : null}
+                <div className="mt-4 hidden md:block" onClick={(event) => event.stopPropagation()}>
+                  <button
+                    type="button"
+                    disabled={pending || item.published}
+                    onClick={() => publishFocused(item)}
+                    className={cn(buttonVariants({ variant: 'default' }), 'min-h-11')}
+                  >
+                    Godkjenn oversettelse
+                  </button>
+                </div>
               </li>
             );
           })}
@@ -151,11 +170,19 @@ export function IssueTranslationReview({
       )}
 
       {focusedItem ? (
-        <AdminMobileGodkjennAvvisBar
-          disabled={pending}
-          onGodkjenn={() => markReviewed(itemKey(focusedItem))}
-          onAvvis={() => markReviewed(itemKey(focusedItem))}
-        />
+        <AdminMobileDraftActions>
+          <button
+            type="button"
+            disabled={pending || focusedItem.published}
+            onClick={() => publishFocused(focusedItem)}
+            className={cn(
+              buttonVariants({ variant: 'default' }),
+              'min-h-11 w-full justify-center',
+            )}
+          >
+            Godkjenn oversettelse
+          </button>
+        </AdminMobileDraftActions>
       ) : null}
     </div>
   );

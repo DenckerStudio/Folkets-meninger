@@ -23,9 +23,9 @@ assert.match(previewSrc, /listReelPollSourceLinks/);
 assert.match(panelSrc, /preview \? title : \(contentSubjectTitle \?\? title\)/);
 assert.match(panelSrc, /\{preview\}/);
 assert.doesNotMatch(godkjenningSrc, /ReelDraftReview/);
-assert.match(godkjenningSrc, /BlogDraftReview/);
-assert.match(godkjenningSrc, /AiSummaryReview/);
+assert.match(godkjenningSrc, /GodkjenningReviewPane/);
 assert.match(godkjenningSrc, /EditorialQueueSection/);
+assert.match(godkjenningSrc, /router\.refresh\(\)/);
 
 const blogReviewSrc = readFileSync(
   join(process.cwd(), 'components/admin/blog-draft-review.tsx'),
@@ -33,6 +33,7 @@ const blogReviewSrc = readFileSync(
 );
 assert.match(blogReviewSrc, /DraftReviewQueueToggle/);
 assert.match(blogReviewSrc, /Utløpte/);
+assert.match(blogReviewSrc, /DraftExpiryBadge/);
 
 const queueToggleSrc = readFileSync(
   join(process.cwd(), 'components/admin/draft-review-queue-toggle.tsx'),

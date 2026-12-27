@@ -10,3 +10,18 @@ export async function GET() {
   }
   return NextResponse.json({ items: e2eIssueTranslations });
 }
+
+export async function PATCH(request: Request) {
+  if (!isAdminMobilePhase1E2eMode()) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
+  const body = (await request.json().catch(() => ({}))) as {
+    issueId?: string;
+    lang?: string;
+    published?: boolean;
+  };
+  if (!body.issueId || !body.lang || typeof body.published !== 'boolean') {
+    return NextResponse.json({ error: 'Ugyldig forespørsel' }, { status: 400 });
+  }
+  return NextResponse.json({ ok: true });
+}

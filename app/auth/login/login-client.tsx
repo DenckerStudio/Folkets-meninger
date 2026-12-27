@@ -5,7 +5,8 @@ import {
   CapWidgetField,
   type CapWidgetFieldHandle,
 } from '@/components/cap/cap-widget-field';
-import { ShieldCheck, ArrowRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
+import { SiteLogo } from '@/components/brand/site-logo';
 import FadeIn from '@/components/fade-in';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { User } from '@supabase/supabase-js';
@@ -233,9 +234,7 @@ export default function LoginClient() {
             ← Til forsiden
           </Link>
           <div className="flex justify-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-brand/10">
-              <ShieldCheck className="h-8 w-8 text-brand" />
-            </div>
+            <SiteLogo layout="symbol" className="h-16 w-16" />
           </div>
           <h1 className="mt-6 text-center text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
             Logg inn eller registrer deg
