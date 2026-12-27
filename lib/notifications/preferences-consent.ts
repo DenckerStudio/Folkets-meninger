@@ -35,10 +35,7 @@ export function applyNotificationEmailOptInFromPayload(args: {
 /** Default POST bodies from varsel UIs (no consent field). */
 export const MIN_SIDE_VARSLER_DEFAULT_POST_BODY = {
   email_enabled: true,
-  email_frequency_by_channel: {
-    categories: 'daily',
-    labels: 'daily',
-  },
+  frequency: 'daily',
 } as const;
 
 export const NOTIFICATION_MODAL_DEFAULT_POST_BODY = {

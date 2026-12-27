@@ -79,22 +79,53 @@ row = postMerge(
 );
 assert.equal(row.frequency, 'realtime');
 
-row.notification_email_opt_in = true;
-row.channel_email = true;
-row.email_enabled = true;
-
-row = postMerge({ frequency: 'daily' }, row);
-assert.equal(row.frequency, 'daily');
-assert.equal((row.email_frequency_by_channel as { categories: string }).categories, 'daily');
+// Min side: explicit opt-in is persisted from POST (not inferred afterward).
+let pausedFreeRow: Record<string, unknown> = {
+  email_enabled: true,
+  channel_email: true,
+  frequency: 'daily',
+  notification_email_opt_in: false,
+  email_frequency_by_channel: { categories: 'daily', labels: 'daily' },
+};
+pausedFreeRow = postMerge(
+  { notification_email_opt_in: true, email_enabled: true },
+  pausedFreeRow,
+);
+assert.equal(pausedFreeRow.notification_email_opt_in, true);
+assert.equal(pausedFreeRow.email_enabled, true);
+assert.equal(pausedFreeRow.channel_email, true);
 
 let delivery = resolveNotificationEmailDeliveryState({
-  row,
+  row: pausedFreeRow,
   subscription: free,
   fullEntitlements: true,
   hasV2: true,
 });
 assert.equal(delivery.eligibleDigestEmail, true);
 assert.equal(delivery.eligibleRealtimeEmail, false);
+
+// Min side: daily → weekly via unified `frequency` (not fastest legacy channel).
+pausedFreeRow = postMerge({ frequency: 'weekly' }, pausedFreeRow);
+assert.equal(pausedFreeRow.frequency, 'weekly');
+assert.equal(
+  (pausedFreeRow.email_frequency_by_channel as { categories: string }).categories,
+  'weekly',
+);
+assert.equal((pausedFreeRow.email_frequency_by_channel as { labels: string }).labels, 'weekly');
+
+pausedFreeRow = postMerge({ notification_email_opt_in: false }, pausedFreeRow);
+const optedOut = resolveNotificationEmailDeliveryState({
+  row: pausedFreeRow,
+  subscription: free,
+  fullEntitlements: true,
+  hasV2: true,
+});
+assert.equal(optedOut.eligibleDigestEmail, false);
+assert.equal(optedOut.eligibleRealtimeEmail, false);
+
+row = postMerge({ frequency: 'daily' }, row);
+assert.equal(row.frequency, 'daily');
+assert.equal((row.email_frequency_by_channel as { categories: string }).categories, 'daily');
 
 let plusRow: Record<string, unknown> = {
   email_enabled: true,
