@@ -831,7 +831,7 @@ export function AdminUsersTable(props: AdminUsersTableProps = {}) {
                 );
               })}
             </ul>
-            <Table className="hidden md:table">
+            <Table className="hidden md:table" data-testid="admin-users-desktop-table">
             <TableHeader>
               {table.getHeaderGroups().map((headerGroup) => (
                 <TableRow key={headerGroup.id}>

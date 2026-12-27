@@ -31,8 +31,9 @@ test.describe('Henvendelser og brukerdetalj', () => {
     await page.getByTestId('henvendelser-innspill-row-e2e-innspill-1').click();
     await page.getByRole('button', { name: 'Marker som under arbeid' }).click();
     await page.getByTestId('henvendelser-workflow-filter').selectOption('under_arbeid');
-    await expect(page.getByTestId('henvendelser-innspill-row-e2e-innspill-1')).toBeVisible();
-    await page.getByTestId('henvendelser-innspill-row-e2e-innspill-1').click();
+    const innspillRow = page.getByTestId('henvendelser-innspill-row-e2e-innspill-1');
+    await expect(innspillRow).toBeVisible();
+    await innspillRow.click();
     await expect(page.getByTestId('henvendelser-create-blog-draft')).toBeEnabled();
 
     await page.getByTestId('henvendelser-create-blog-draft').click();
@@ -91,7 +92,10 @@ test.describe('Henvendelser og brukerdetalj', () => {
 
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(E2E_BRUKERE);
-    await page.getByTestId('admin-user-open-e2e-user-1').click();
+    await page
+      .getByTestId('admin-users-desktop-table')
+      .getByTestId('admin-user-open-e2e-user-1')
+      .click();
     await expect(page.getByTestId('admin-user-detail-sheet')).toBeVisible();
     await expect(
       page.getByRole('heading', { name: 'Henvendelser', exact: true }),

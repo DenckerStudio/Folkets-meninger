@@ -111,6 +111,7 @@ export function AdminHenvendelserClient({
   const [innspillPinned, setInnspillPinned] = useState<SiteFeedbackAdminRow | null>(null);
   const innspillPinnedRef = useRef<SiteFeedbackAdminRow | null>(null);
   const innspillSelectionLockRef = useRef<string | null>(null);
+  const innspillLoadGenerationRef = useRef(0);
   useEffect(() => {
     innspillPinnedRef.current = innspillPinned;
   }, [innspillPinned]);
@@ -159,6 +160,7 @@ export function AdminHenvendelserClient({
   );
 
   const loadInnspill = useCallback(() => {
+    const generation = ++innspillLoadGenerationRef.current;
     startTransition(async () => {
       setError('');
       const params = new URLSearchParams({
@@ -169,6 +171,7 @@ export function AdminHenvendelserClient({
       if (categoryFilter !== 'all') params.set('category', categoryFilter);
       const res = await fetch(`${apiInnspillBase}?${params.toString()}`);
       const data = (await res.json().catch(() => ({}))) as SiteFeedbackListResult & { error?: string };
+      if (generation !== innspillLoadGenerationRef.current) return;
       if (!res.ok) {
         setError(typeof data.error === 'string' ? data.error : 'Kunne ikke laste innspill.');
         return;
