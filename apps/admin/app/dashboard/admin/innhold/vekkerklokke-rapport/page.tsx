@@ -1,5 +1,4 @@
-import { redirect } from 'next/navigation';
-import { resolveAdminLegacyRedirect } from '@/lib/admin/hub-routes';
+import { legacyAdminPageRedirect } from '@/lib/admin/legacy-admin-page';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,15 +7,8 @@ type PageProps = {
 };
 
 export default async function AdminWakeupReportsPage({ searchParams }: PageProps) {
-  const params = await searchParams;
-  const qs = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (typeof value === 'string') qs.set(key, value);
-    else if (Array.isArray(value) && value[0]) qs.set(key, value[0]);
-  }
-  const search = qs.toString() ? `?${qs.toString()}` : '';
-  const dest =
-    resolveAdminLegacyRedirect('/dashboard/admin/innhold/vekkerklokke-rapport', search) ??
-    '/dashboard/admin/godkjenning?type=vekkerklokke-rapport';
-  redirect(dest);
+  await legacyAdminPageRedirect(
+    '/dashboard/admin/innhold/vekkerklokke-rapport',
+    await searchParams,
+  );
 }
