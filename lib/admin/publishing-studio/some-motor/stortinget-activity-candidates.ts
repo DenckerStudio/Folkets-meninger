@@ -11,7 +11,12 @@ import {
   filterSummariesUpdatedInWindow,
   filterVotingSoonIssues,
 } from '@/lib/weekly-overview';
-import { formatDateNb } from '@/lib/stortinget-horinger';
+import {
+  calendarDayKeyFromStoredValue,
+  formatCalendarDayKeyNb,
+  formatNorwegianDateForDisplay,
+  formatNorwegianDateTimeForDisplay,
+} from '@/lib/format/date';
 
 type ActivityPick = {
   issueId: string;
@@ -92,7 +97,7 @@ export async function buildSomeMotorStortingetActivityCandidates(
       title: row.title?.trim() || `Sak ${id}`,
       milestone: formatSakMilestone('soon', day),
       activityAt: closes,
-      reasonLabel: `Votering planlagt (${formatDateNb(new Date(closes))})`,
+      reasonLabel: `Votering planlagt (${formatNorwegianDateForDisplay(closes)})`,
     });
   }
 
@@ -106,7 +111,7 @@ export async function buildSomeMotorStortingetActivityCandidates(
       title: row.title?.trim() || `Sak ${row.id}`,
       milestone: formatSakMilestone('vote', day),
       activityAt: row.votedAt.toISOString(),
-      reasonLabel: `Nylig votering (${formatDateNb(row.votedAt)})`,
+      reasonLabel: `Nylig votering (${formatNorwegianDateForDisplay(row.votedAt)})`,
     });
   }
 
@@ -127,7 +132,7 @@ export async function buildSomeMotorStortingetActivityCandidates(
       title,
       milestone: formatSakMilestone('hearing', frist),
       activityAt: `${frist}T12:00:00.000Z`,
-      reasonLabel: `Høringsfrist ${formatDateNb(new Date(frist))}`,
+      reasonLabel: `Høringsfrist ${formatCalendarDayKeyNb(frist)}`,
     });
   }
 
@@ -157,7 +162,7 @@ export async function buildSomeMotorStortingetActivityCandidates(
       title: row.title,
       milestone: formatSakMilestone('summary', day),
       activityAt: row.updatedAt,
-      reasonLabel: `Nytt sakssammendrag (${formatDateNb(new Date(row.updatedAt))})`,
+      reasonLabel: `Nytt sakssammendrag (${formatNorwegianDateTimeForDisplay(row.updatedAt)})`,
     });
   }
 
@@ -188,7 +193,13 @@ export async function buildSomeMotorStortingetActivityCandidates(
       factReceipt: {
         sources: [{ label: 'Stortinget / stortinget_issues', url }],
         verifiedDates: [
-          { label: pick.reasonLabel, value: pick.activityAt.slice(0, 10), source: pick.milestone },
+          {
+            label: pick.reasonLabel,
+            value:
+              calendarDayKeyFromStoredValue(pick.activityAt) ??
+              pick.activityAt.slice(0, 10),
+            source: pick.milestone,
+          },
         ],
         sakMilestone: pick.milestone,
       },

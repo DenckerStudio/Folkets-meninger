@@ -37,6 +37,7 @@ export type SomeMotorSkipReason =
   | 'editorial_guard'
   | 'unverified_vote'
   | 'empty_copy'
+  | 'blog_insufficient'
   | 'table_missing'
   | 'insert_failed';
 

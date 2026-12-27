@@ -15,7 +15,8 @@ import { buildCorpusMapForIssueIds } from '@/lib/admin/publishing-studio/some-mo
 import { buildSomeMotorSearchCandidates } from '@/lib/admin/publishing-studio/some-motor/search-candidates';
 import { dedupeSomeMotorCandidatesByIssue } from '@/lib/admin/publishing-studio/some-motor/dedupe-candidates';
 import { buildSomeMotorStortingetActivityCandidates } from '@/lib/admin/publishing-studio/some-motor/stortinget-activity-candidates';
-import type { SomeMotorCandidate } from '@/lib/admin/publishing-studio/some-motor/types';
+import type { SomeMotorCandidate, SomeMotorSkipEntry } from '@/lib/admin/publishing-studio/some-motor/types';
+import { buildBlogSomeBundle, isVagueSomeBody } from '@/lib/admin/publishing-studio/some-motor/blog-some-corpus';
 import { listPublishedBlogPosts } from '@/lib/blog/service';
 import { PUBLIC_APP_URL, routes } from '@/lib/routes';
 import { getServiceSupabase } from '@/lib/supabase';
@@ -32,11 +33,17 @@ function isoDaysAgo(now: Date, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+export type SomeMotorCollectResult = {
+  candidates: SomeMotorCandidate[];
+  preSkipped: SomeMotorSkipEntry[];
+};
+
 export async function collectSomeMotorCandidates(
   now = new Date(),
   config: SomeMotorFreshnessConfig,
-): Promise<SomeMotorCandidate[]> {
+): Promise<SomeMotorCollectResult> {
   const out: SomeMotorCandidate[] = [];
+  const preSkipped: SomeMotorSkipEntry[] = [];
   const blogCutoff = isoDaysAgo(now, config.blogLookbackDays);
   const debattenCutoff = isoDaysAgo(now, config.debattenLookbackDays);
   const searchSince = new Date(now);
@@ -50,23 +57,56 @@ export async function collectSomeMotorCandidates(
       const publishedAt = post.published_at?.slice(0, 10) ?? '';
       if (publishedAt && publishedAt < blogCutoff) continue;
       const slug = post.slug;
+      const fingerprint = `blog:${slug}`;
+      const bundle = buildBlogSomeBundle(post);
+      if (!bundle.ok) {
+        preSkipped.push({
+          fingerprint,
+          reason: 'blog_insufficient',
+          detail: bundle.reason,
+        });
+        continue;
+      }
+
+      let sourceCorpus = bundle.sourceCorpus;
+      let suggestedBody = bundle.suggestedBody;
+      const issueId = post.related_sak_ids?.[0]?.trim() ?? null;
+
+      if (issueId) {
+        const corpusById = await buildCorpusMapForIssueIds([issueId]);
+        const enriched = corpusById.get(issueId);
+        if (enriched) {
+          sourceCorpus = `${bundle.sourceCorpus}\n\n${enriched.corpus}`;
+          if (isVagueSomeBody(suggestedBody, post.title) && enriched.suggestedLead) {
+            suggestedBody = enriched.suggestedLead;
+          }
+        }
+      }
+
+      if (isVagueSomeBody(suggestedBody, post.title)) {
+        preSkipped.push({
+          fingerprint,
+          reason: 'blog_insufficient',
+          detail: 'Bloggutkastet ville blitt for vagt for publisering.',
+        });
+        continue;
+      }
+
       const url = `${PUBLIC_APP_URL}${routes.bloggPost(slug)}`;
-      const corpus = [post.title, post.excerpt ?? '', post.title].join('\n');
-      const template = `${post.title} — les mer på Folkets Meninger.`;
       out.push({
-        fingerprint: `blog:${slug}`,
+        fingerprint,
         autoSourceKind: 'blog',
         relatedKind: 'blog',
         relatedId: slug,
         relatedTitle: post.title,
         canonicalUrl: url,
-        sourceCorpus: corpus,
-        suggestedBody: template,
+        sourceCorpus,
+        suggestedBody,
         factReceipt: {
           sources: [{ label: 'Publisert blogg', url }],
           verifiedDates: publishedAt ? [{ label: 'Publisert', value: publishedAt, source: 'blog' }] : [],
         },
-        issueId: null,
+        issueId,
       });
     }
   } catch {
@@ -223,5 +263,5 @@ export async function collectSomeMotorCandidates(
     }
   }
 
-  return dedupeSomeMotorCandidatesByIssue(out);
+  return { candidates: dedupeSomeMotorCandidatesByIssue(out), preSkipped };
 }

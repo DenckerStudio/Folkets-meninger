@@ -72,10 +72,18 @@ assert.equal(stripUrlsFromText('a https://x.y/z b').includes('https'), false);
 
 assert.equal(
   runSomeMotorEditorialGuard({
-    postText: 'Statsbudsjettet — 45 % og sak 12345.',
+    postText: 'Statsbudsjettet — 45 % i henhold til dokumentene.',
     sourceCorpus: reviewCorpus,
   }).ok,
   true,
+);
+
+assert.equal(
+  runSomeMotorEditorialGuard({
+    postText: 'Sak 12345 behandles i komiteen.',
+    sourceCorpus: reviewCorpus,
+  }).ok,
+  false,
 );
 
 assert.equal(

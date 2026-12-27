@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import {
   APP_TIME_ZONE,
+  calendarDayKeyFromStoredValue,
+  formatCalendarDayKeyNb,
   formatDateTime,
+  formatNorwegianDateForDisplay,
+  formatNorwegianDateTimeForDisplay,
   formatPollDeadline,
   osloCalendarDaysBetween,
   osloCalendarDayNumber,
@@ -39,5 +43,20 @@ const diff = osloCalendarDaysBetween(
   new Date('2026-12-08T12:00:00Z'),
 );
 assert.equal(diff, 1);
+
+const fossilDeadline = '2027-01-07T23:59:59Z';
+assert.equal(calendarDayKeyFromStoredValue(fossilDeadline), '2027-01-07');
+assert.match(formatNorwegianDateForDisplay(fossilDeadline), /7\. januar 2027/);
+assert.doesNotMatch(formatNorwegianDateForDisplay(fossilDeadline), /8\. januar/);
+assert.equal(formatCalendarDayKeyNb('2027-01-07'), '7. januar 2027');
+
+assert.equal(formatNorwegianDateForDisplay('2027-01-07'), formatCalendarDayKeyNb('2027-01-07'));
+
+const summerEvent = '2026-06-15T14:30:00Z';
+assert.match(formatNorwegianDateForDisplay(summerEvent), /15\. juni 2026/);
+assert.match(formatNorwegianDateTimeForDisplay(summerEvent), /16:30/);
+
+const winterEvent = '2026-12-07T14:30:00Z';
+assert.match(formatNorwegianDateTimeForDisplay(winterEvent), /15:30/);
 
 console.log('lib/format/date.test.ts: ok');

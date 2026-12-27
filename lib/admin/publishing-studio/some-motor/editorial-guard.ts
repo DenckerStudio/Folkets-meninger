@@ -12,6 +12,9 @@ const ISO_DATE_IN_TEXT =
 
 const DOCUMENT_ID_RE = /\b(?:Innst\.|Prop\.|Dok\.|Dokument|Melding)\s+[\dA-Za-z./\-–]+/gi;
 
+const INTERNAL_STORTINGET_CASE_RE = /\b(?:Stortingssak|stortingssaken|Sak)\s+\d{4,}\b/i;
+const AWKWARD_STORTINGET_PHRASE_RE = /Stortingets\s+stortingssak/i;
+
 export type EditorialGuardResult =
   | { ok: true }
   | { ok: false; reasons: string[] };
@@ -37,6 +40,14 @@ export function runSomeMotorEditorialGuard(input: {
 
   if (containsRelativeTimeWords(text)) {
     reasons.push('Teksten bruker relative tidsuttrykk — bruk eksakte datoer fra kildene.');
+  }
+
+  if (INTERNAL_STORTINGET_CASE_RE.test(text)) {
+    reasons.push('Teksten inneholder internt saksnummer — ikke inkluder i innlegget.');
+  }
+
+  if (AWKWARD_STORTINGET_PHRASE_RE.test(text)) {
+    reasons.push('Teksten inneholder uhensiktsmessig formulering om stortingssak.');
   }
 
   for (const match of text.matchAll(ISO_DATE_IN_TEXT)) {

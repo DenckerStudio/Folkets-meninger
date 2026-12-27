@@ -33,7 +33,9 @@ export async function runSomeMotorGeneration(
   options: RunSomeMotorOptions = {},
 ): Promise<SomeMotorRunResult> {
   const config = readSomeMotorFreshnessConfig();
-  let candidates = await collectSomeMotorCandidates(now, config);
+  const collected = await collectSomeMotorCandidates(now, config);
+  let candidates = collected.candidates;
+  const skipped: SomeMotorSkipEntry[] = [...collected.preSkipped];
   if (options.sourceKinds?.length) {
     const allowed = new Set(options.sourceKinds);
     candidates = candidates.filter((c) => allowed.has(c.autoSourceKind));
@@ -45,7 +47,6 @@ export async function runSomeMotorGeneration(
     );
   }
   const created: SomeMotorRunResult['created'] = [];
-  const skipped: SomeMotorSkipEntry[] = [];
   const previews: SomeMotorRunPreview[] = [];
   const politicianSurnameSet = await loadSomeMotorPoliticianSurnameSet();
 
