@@ -57,10 +57,37 @@ export type SystemHealthEditorialDrafts =
   | SystemHealthEditorialDraftsReady
   | { status: 'not_configured' | 'unavailable' };
 
+export type SystemHealthUptimeKumaReady = {
+  status: 'ready';
+  adminUrl: string;
+  /** Når false: admin-URL er satt, men statusside-slug mangler — ikke vis grønt «alt ok». */
+  statusPageLinked: boolean;
+  monitorsTotal: number | null;
+  monitorsDown: number | null;
+  summary: string;
+};
+
+export type SystemHealthUptimeKuma =
+  | SystemHealthUptimeKumaReady
+  | { status: 'not_configured' | 'unavailable'; adminUrl?: string };
+
+export type SystemHealthLocalAiReady = {
+  status: 'ready';
+  model: string;
+  modelAvailable: boolean;
+  summary: string;
+};
+
+export type SystemHealthLocalAi =
+  | SystemHealthLocalAiReady
+  | { status: 'not_configured' | 'unavailable'; model?: string };
+
 export type SystemHealthSnapshot = {
   updatedAt: string;
   n8n: SystemHealthN8n;
   glitchtip: SystemHealthGlitchTip;
   rybbit: SystemHealthRybbit;
   editorialDrafts: SystemHealthEditorialDrafts;
+  uptimeKuma: SystemHealthUptimeKuma;
+  localAi: SystemHealthLocalAi;
 };

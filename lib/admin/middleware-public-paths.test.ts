@@ -22,6 +22,12 @@ assert.equal(isFmAdminMiddlewarePublicPath('/e2e/admin-legacy-redirect'), true);
 if (prevNav === undefined) delete process.env.FM_ADMIN_NAV_E2E;
 else process.env.FM_ADMIN_NAV_E2E = prevNav;
 
+const prevOversikt = process.env.FM_ADMIN_OVERSIKT_E2E;
+process.env.FM_ADMIN_OVERSIKT_E2E = '1';
+assert.equal(isFmAdminMiddlewarePublicPath('/e2e/admin-oversikt'), true);
+if (prevOversikt === undefined) delete process.env.FM_ADMIN_OVERSIKT_E2E;
+else process.env.FM_ADMIN_OVERSIKT_E2E = prevOversikt;
+
 const prevFb = process.env.FM_FORMBRICKS_E2E;
 process.env['FM_FORMBRICKS_E2E'] = '1';
 assert.equal(isFmAdminMiddlewarePublicPath('/e2e/formbricks'), true);

@@ -3,7 +3,9 @@ import { loadSystemHealthSnapshot } from '@/lib/admin/system-health/aggregate';
 import { formatCountWithCap, formatSystemHealthUpdatedAt } from '@/lib/admin/system-health/format';
 import { loadSystemHealthN8n } from '@/lib/admin/system-health/n8n';
 import { loadSystemHealthGlitchTip } from '@/lib/admin/system-health/glitchtip';
+import { loadSystemHealthLocalAi } from '@/lib/admin/system-health/local-ai';
 import { loadSystemHealthRybbit } from '@/lib/admin/system-health/rybbit';
+import { loadSystemHealthUptimeKuma } from '@/lib/admin/system-health/uptime-kuma';
 
 function withEnv(overrides: Record<string, string | undefined>, fn: () => Promise<void>) {
   const touched = new Set<string>(Object.keys(overrides));
@@ -44,6 +46,8 @@ async function run() {
       assert.equal(snapshot.glitchtip.status, 'not_configured');
       assert.equal(snapshot.rybbit.status, 'not_configured');
       assert.equal(snapshot.editorialDrafts.status, 'not_configured');
+      assert.equal(snapshot.uptimeKuma.status, 'not_configured');
+      assert.equal(snapshot.localAi.status, 'not_configured');
     },
   );
 
@@ -147,6 +151,73 @@ async function run() {
     async () => {
       const rybbit = await loadSystemHealthRybbit(24, async () => new Response('', { status: 500 }));
       assert.equal(rybbit.status, 'unavailable');
+    },
+  );
+
+  const uptimeFetch: typeof fetch = async (input) => {
+    const url = String(input);
+    assert.match(url, /\/api\/status-page\/heartbeat\/folkets$/);
+    return new Response(
+      JSON.stringify({
+        heartbeatList: {
+          '1': [{ status: 1 }, { status: 1 }],
+          '2': [{ status: 0 }],
+        },
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  };
+
+  await withEnv(
+    {
+      UPTIME_KUMA_ADMIN_URL: 'https://uptime.example.test',
+      UPTIME_KUMA_INTERNAL_URL: 'http://kuma.lan:3011',
+      UPTIME_KUMA_STATUS_PAGE_SLUG: 'folkets',
+    },
+    async () => {
+      const uptimeFetchInternal: typeof fetch = async (input) => {
+        const url = String(input);
+        assert.match(url, /^http:\/\/kuma\.lan:3011\/api\/status-page\/heartbeat\/folkets$/);
+        return uptimeFetch(input);
+      };
+      const uptime = await loadSystemHealthUptimeKuma(uptimeFetchInternal);
+      assert.equal(uptime.status, 'ready');
+      if (uptime.status !== 'ready') return;
+      assert.equal(uptime.statusPageLinked, true);
+      assert.equal(uptime.monitorsTotal, 2);
+      assert.equal(uptime.monitorsDown, 1);
+    },
+  );
+
+  await withEnv(
+    {
+      UPTIME_KUMA_ADMIN_URL: 'https://uptime.example.test',
+      UPTIME_KUMA_STATUS_PAGE_SLUG: undefined,
+    },
+    async () => {
+      const uptime = await loadSystemHealthUptimeKuma(async () => new Response('nope', { status: 500 }));
+      assert.equal(uptime.status, 'ready');
+      if (uptime.status !== 'ready') return;
+      assert.equal(uptime.statusPageLinked, false);
+    },
+  );
+
+  const tagsFetch: typeof fetch = async () =>
+    new Response(JSON.stringify({ models: [{ name: 'gemma4:26b' }] }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+
+  await withEnv(
+    {
+      ANSWER_LLM_URL: 'http://ollama.example.test',
+      ANSWER_LLM_MODEL: 'gemma4:26b',
+    },
+    async () => {
+      const localAi = await loadSystemHealthLocalAi(tagsFetch);
+      assert.equal(localAi.status, 'ready');
+      if (localAi.status !== 'ready') return;
+      assert.equal(localAi.modelAvailable, true);
     },
   );
 
