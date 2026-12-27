@@ -6,14 +6,23 @@ Prefer short bullets here; co-located READMEs in [Documentation](#documentation)
 
 ## Hard rules (read first)
 
-- **Merges to `main`:** work on a branch (`cursor/…`), open a PR, keep CI green.
-  **Chief of Staff** approves routine merges on Mathias's behalf (after Friction /
-  Pixel review as needed). **Mathias** personally decides: money / Stripe going
-  live, outgoing posts, irreversible deletes, opening services to the internet,
-  and secrets. No force-push to `main`.
-- **Migrations are never auto-applied.** The Coolify Expert applies them manually
-  (backup + dry-run + apply before merge approval). Never edit a migration that is
-  already applied. Write a new one.
+- **Merges to `main`:** work on a branch (`cursor/…`), open a PR. **GitHub Actions** CI must be
+  green (ignore Vercel status). The bot that merges must have reviewed and approved the **same
+  head SHA** it merges. Code is written by **Grok Build** / cloud agents; they open and update
+  PRs by default, not merge `main`, unless they are explicitly the merging bot with the gates
+  above met.
+- **Chief of Staff** (from 2026-12-21: Folkets Dev, N8N Expert, and Coolify Expert merged into
+  one role): code orchestration, self-hosted n8n, Coolify infrastructure (including DB
+  migrations), and routine merges in this web repo after the merge gates above. **Friction**,
+  **Pixel**, and **LOCAL-REVIEW** are paused (LOCAL-REVIEW disabled 2026-12-21 — false positives
+  and missed production issues); none are required for merge.
+- **Folkets Mobil** owns the mobile app and PWA; merges its own mobile PRs under the same merge
+  gates without Chief of Staff approval.
+- **Mathias** personally decides: money / Stripe going live, outgoing posts, irreversible
+  deletes, opening services to the internet, and secrets. No force-push to `main`.
+- **Migrations are never auto-applied.** Chief of Staff applies them manually (backup +
+  dry-run + apply before merge approval). Never edit a migration that is already applied. Write
+  a new one.
 - **Never put secrets in code, commits, PR text, or logs** (keys, `CRON_SECRET`,
   BYOK keys, service-role key, Stripe secrets).
 - **Hosting is Coolify.** Vercel is no longer used for hosting. Do not propose
@@ -48,7 +57,7 @@ All on **Coolify, server `klever`**:
 
 | Service | What |
 |---------|------|
-| `fm-web` | This Next.js 15 App Router app. **Auto-deploys from `folkets-meninger:main`.** |
+| `folkets-meninger:main-web` | Next.js 15 App Router (repo shorthand `fm-web`). **Auto-deploys from `main`.** |
 | `fm-cms` | Payload CMS 3 at `cms.folkets-meninger.no`, from `cms/` in this repo (`infra/coolify/cms.md`). Uses its own `payload` schema in the same Postgres. |
 | `supabase-folkets` | Self-hosted Supabase (Postgres + Auth + PostgREST), the production DB. |
 | n8n, Ollama, SearXNG | Automation, local LLMs, and search for chat (`infra/searxng/`). |
@@ -62,8 +71,8 @@ All on **Coolify, server `klever`**:
 ## Database rules (Supabase / Postgres)
 
 - Schema lives in `supabase/migrations/`; repair snippets live in `supabase/hotfix/`.
-  Both are applied **manually** by the Coolify Expert (backup + dry-run + apply;
-  not on agent command and not auto on merge).
+  Both are applied **manually** by Chief of Staff (backup + dry-run + apply; not on agent
+  command and not auto on merge).
 - After the 2026-10-18/19 lockdown, **every new function, table, or view needs
   explicit privileges**:
   - `REVOKE ALL … FROM PUBLIC, anon, authenticated`, then `GRANT` only what's needed.
@@ -155,7 +164,7 @@ All on **Coolify, server `klever`**:
   fm-cms (`afterChange` / `afterDelete`) mot `POST /api/ops/content-feedback` på fm-web
   (HMAC `x-fm-timestamp` + `x-fm-signature` over `ts.POST./api/ops/content-feedback.body`;
   secret **kun** `CMS_CONTENT_FEEDBACK_WEBHOOK_SECRET`). CMS trenger `FM_WEB_URL` (ingen fallback).
-  fm-cms pinnes manuelt i Coolify — ekspert må oppdatere pin og env ved deploy.
+  fm-cms pinnes manuelt i Coolify — Chief of Staff må oppdatere pin og env ved deploy.
   Blogg redigeres i Payload (`CMS_URL`/admin), ikke i fm-web admin-hub.
 - **«Om Folkets Meninger» på bloggen**: kategorien `om-folkets-meninger` viser publiserte innlegg
   som andre temaer. Utkast til kategorien lages av n8n utenfor repoet (ikke app-serverens
