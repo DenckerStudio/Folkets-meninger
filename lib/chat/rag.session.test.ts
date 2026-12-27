@@ -21,7 +21,8 @@ assert.doesNotMatch(ragSrc, /\.select\([^)]*embedding/);
 assert.match(toolsSrc, /client: ragClient/);
 assert.match(toolsSrc, /searchIssuesForChat\(query, 8, ragClient\)/);
 
-assert.match(routeSrc, /requireStemmePlus/);
+assert.match(routeSrc, /blockIfAiChatDisabled/);
+assert.match(routeSrc, /requirePremiumFeatureAccess/);
 assert.match(routeSrc, /getServerSupabase/);
 assert.match(routeSrc, /loadDecryptedByok\(gate\.userId, session\)/);
 assert.match(routeSrc, /createChatTools\(\{/);
@@ -32,13 +33,13 @@ assert.match(routeSrc, /isStepCount\(8\)/);
 assert.doesNotMatch(routeSrc, /getServiceSupabase/);
 assert.doesNotMatch(routeSrc, /runtime\s*=\s*['"]edge['"]/);
 
-assert.match(rettSrc, /requireStemmePlus/);
+assert.match(rettSrc, /requirePremiumFeatureAccess/);
 assert.match(rettSrc, /loadDecryptedByok\(gate\.userId, session\)/);
 assert.match(rettSrc, /getServerSupabase/);
 assert.match(rettSrc, /resolveRettsskrivingResult/);
 assert.doesNotMatch(rettSrc, /streamText/);
 assert.doesNotMatch(rettSrc, /runtime\s*=\s*['"]edge['"]/);
-assert.match(sourcesSrc, /requireStemmePlus/);
+assert.match(sourcesSrc, /requirePremiumFeatureAccess/);
 assert.match(sourcesSrc, /runUpdatedSourceSearch/);
 assert.doesNotMatch(sourcesSrc, /loadDecryptedByok/);
 assert.doesNotMatch(sourcesSrc, /streamText/);
