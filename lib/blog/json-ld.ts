@@ -2,7 +2,8 @@ import { stripModelNamesFromPublicDisplayText } from '@/lib/ai/public-display-te
 import { blogPostOgImagePath } from '@/lib/blog/urls';
 import { blogIndexPath, blogPostCanonicalUrl, blogPostPath } from '@/lib/blog/urls';
 import type { BlogPostPublic } from '@/lib/blog/types';
-import { DEFAULT_OG_IMAGE_PATH, SITE_LOCALE, SITE_NAME, absoluteUrl, getSiteUrl } from '@/lib/seo/metadata';
+import { ORGANIZATION_LOGO_PATH } from '@/lib/brand/paths';
+import { SITE_LOCALE, SITE_NAME, absoluteUrl, getSiteUrl } from '@/lib/seo/metadata';
 
 function authorJsonLd(post: BlogPostPublic): Record<string, unknown> {
   const primary = post.authors[0];
@@ -47,7 +48,7 @@ export function blogArticleJsonLd(post: BlogPostPublic): Record<string, unknown>
       url: getSiteUrl(),
       logo: {
         '@type': 'ImageObject',
-        url: absoluteUrl(DEFAULT_OG_IMAGE_PATH),
+        url: absoluteUrl(ORGANIZATION_LOGO_PATH),
       },
     },
     datePublished: published,
@@ -133,7 +134,7 @@ export function siteOrganizationJsonLd(): Record<string, unknown> {
     '@type': 'Organization',
     name: SITE_NAME,
     url: getSiteUrl(),
-    logo: absoluteUrl(DEFAULT_OG_IMAGE_PATH),
+    logo: absoluteUrl(ORGANIZATION_LOGO_PATH),
     sameAs: ['https://bsky.app/profile/folkets-meninger.bsky.social'],
   };
 }
