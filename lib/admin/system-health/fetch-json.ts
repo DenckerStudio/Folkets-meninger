@@ -2,7 +2,15 @@ import { SYSTEM_HEALTH_FETCH_TIMEOUT_MS } from '@/lib/admin/system-health/types'
 
 export type FetchJsonResult<T> =
   | { ok: true; data: T; status: number }
-  | { ok: false; reason: 'timeout' | 'network' | 'http'; status?: number };
+  | { ok: false; reason: 'timeout' | 'network' | 'http' | 'invalid_response'; status?: number };
+
+/** Cloudflare Access og lignende kan returnere HTML selv med HTTP 200. */
+export function responseBodyLooksLikeHtml(contentType: string | null, body: string): boolean {
+  const ct = contentType?.toLowerCase() ?? '';
+  if (ct.includes('text/html')) return true;
+  const start = body.trimStart().slice(0, 64).toLowerCase();
+  return start.startsWith('<!doctype') || start.startsWith('<html');
+}
 
 export type FetchFn = typeof fetch;
 

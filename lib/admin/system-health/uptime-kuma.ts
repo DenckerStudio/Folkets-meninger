@@ -1,6 +1,13 @@
 import { validateAdminToolUrl } from '@/lib/admin/ops-tools/validate-admin-tool-url';
-import { fetchJsonWithTimeout, type FetchFn } from '@/lib/admin/system-health/fetch-json';
-import type { SystemHealthUptimeKuma } from '@/lib/admin/system-health/types';
+import {
+  responseBodyLooksLikeHtml,
+  type FetchFn,
+  type FetchJsonResult,
+} from '@/lib/admin/system-health/fetch-json';
+import {
+  SYSTEM_HEALTH_FETCH_TIMEOUT_MS,
+  type SystemHealthUptimeKuma,
+} from '@/lib/admin/system-health/types';
 
 type HeartbeatPublicRow = {
   status?: number;
@@ -14,17 +21,60 @@ function readUptimeKumaAdminUrl(): string | null {
   return validateAdminToolUrl(process.env.UPTIME_KUMA_ADMIN_URL);
 }
 
+/** Base-URL for server-side API-kall (unngår Cloudflare Access på admin-URL). */
+export function readUptimeKumaFetchBaseUrl(): string | null {
+  const internal = validateAdminToolUrl(process.env.UPTIME_KUMA_INTERNAL_URL);
+  if (internal) return internal;
+  return readUptimeKumaAdminUrl();
+}
+
 function readStatusPageSlug(): string | null {
   const slug = process.env.UPTIME_KUMA_STATUS_PAGE_SLUG?.trim();
   return slug ? slug.toLowerCase() : null;
 }
 
-function readHeartbeatApiUrl(adminUrl: string, slug: string): string | null {
+export function buildUptimeKumaHeartbeatUrl(fetchBaseUrl: string, slug: string): string | null {
   try {
-    const origin = new URL(adminUrl).origin;
+    const origin = new URL(fetchBaseUrl).origin;
     return `${origin}/api/status-page/heartbeat/${encodeURIComponent(slug)}`;
   } catch {
     return null;
+  }
+}
+
+async function fetchHeartbeatJson(
+  url: string,
+  fetchImpl: FetchFn,
+  timeoutMs: number = SYSTEM_HEALTH_FETCH_TIMEOUT_MS,
+): Promise<FetchJsonResult<StatusPageHeartbeatResponse>> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetchImpl(url, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      return { ok: false, reason: 'http', status: response.status };
+    }
+    const text = await response.text();
+    if (responseBodyLooksLikeHtml(response.headers.get('content-type'), text)) {
+      return { ok: false, reason: 'invalid_response' };
+    }
+    try {
+      const data = JSON.parse(text) as StatusPageHeartbeatResponse;
+      return { ok: true, data, status: response.status };
+    } catch {
+      return { ok: false, reason: 'invalid_response' };
+    }
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      return { ok: false, reason: 'timeout' };
+    }
+    return { ok: false, reason: 'network' };
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
@@ -76,16 +126,17 @@ export async function loadSystemHealthUptimeKuma(
     };
   }
 
-  const heartbeatUrl = readHeartbeatApiUrl(adminUrl, slug);
+  const fetchBaseUrl = readUptimeKumaFetchBaseUrl();
+  if (!fetchBaseUrl) {
+    return { status: 'unavailable', adminUrl };
+  }
+
+  const heartbeatUrl = buildUptimeKumaHeartbeatUrl(fetchBaseUrl, slug);
   if (!heartbeatUrl) {
     return { status: 'unavailable', adminUrl };
   }
 
-  const result = await fetchJsonWithTimeout<StatusPageHeartbeatResponse>(
-    heartbeatUrl,
-    { method: 'GET', headers: { Accept: 'application/json' } },
-    fetchImpl,
-  );
+  const result = await fetchHeartbeatJson(heartbeatUrl, fetchImpl);
 
   if (!result.ok) {
     return { status: 'unavailable', adminUrl };

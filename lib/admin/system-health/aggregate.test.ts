@@ -171,10 +171,16 @@ async function run() {
   await withEnv(
     {
       UPTIME_KUMA_ADMIN_URL: 'https://uptime.example.test',
+      UPTIME_KUMA_INTERNAL_URL: 'http://kuma.lan:3011',
       UPTIME_KUMA_STATUS_PAGE_SLUG: 'folkets',
     },
     async () => {
-      const uptime = await loadSystemHealthUptimeKuma(uptimeFetch);
+      const uptimeFetchInternal: typeof fetch = async (input) => {
+        const url = String(input);
+        assert.match(url, /^http:\/\/kuma\.lan:3011\/api\/status-page\/heartbeat\/folkets$/);
+        return uptimeFetch(input);
+      };
+      const uptime = await loadSystemHealthUptimeKuma(uptimeFetchInternal);
       assert.equal(uptime.status, 'ready');
       if (uptime.status !== 'ready') return;
       assert.equal(uptime.statusPageLinked, true);
