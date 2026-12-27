@@ -727,11 +727,8 @@ export function ContentFeedbackPanel({
       {!loadingExisting ? (
         <AdminMobileDraftActions>
           {!lockedVerdict ? (
-            <div className="space-y-1 md:hidden">
-              <p className="text-sm font-medium text-foreground">
-                Dom <span className="text-xs font-normal text-muted-foreground">(påkrevd)</span>
-              </p>
-              <div className="grid grid-cols-2 gap-2">
+            <div className="md:hidden">
+              <div className="grid grid-cols-2 gap-2" role="group" aria-label="Velg dom før lagring">
                 {(
                   [
                     { value: 'approve' as const, label: 'Godkjenn' },
