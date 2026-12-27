@@ -19,5 +19,9 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
   if (process.env.FM_PUBLISHING_STUDIO_E2E_SOME === '1' && pathname === '/e2e/publiseringsstudio-some') {
     return true;
   }
+  if (process.env.FM_ADMIN_NAV_E2E === '1') {
+    if (pathname === '/e2e/admin-hub-nav') return true;
+    if (pathname === '/e2e/admin-legacy-redirect') return true;
+  }
   return false;
 }

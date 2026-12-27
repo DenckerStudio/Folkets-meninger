@@ -15,4 +15,11 @@ assert.equal(isFmAdminMiddlewarePublicPath('/e2e/publiseringsstudio-tabs'), true
 if (prev === undefined) delete process.env.FM_PUBLISHING_STUDIO_E2E_PAGE;
 else process.env.FM_PUBLISHING_STUDIO_E2E_PAGE = prev;
 
+const prevNav = process.env.FM_ADMIN_NAV_E2E;
+process.env.FM_ADMIN_NAV_E2E = '1';
+assert.equal(isFmAdminMiddlewarePublicPath('/e2e/admin-hub-nav'), true);
+assert.equal(isFmAdminMiddlewarePublicPath('/e2e/admin-legacy-redirect'), true);
+if (prevNav === undefined) delete process.env.FM_ADMIN_NAV_E2E;
+else process.env.FM_ADMIN_NAV_E2E = prevNav;
+
 console.log('lib/admin/middleware-public-paths.test.ts: ok');

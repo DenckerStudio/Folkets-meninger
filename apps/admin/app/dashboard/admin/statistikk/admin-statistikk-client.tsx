@@ -17,13 +17,14 @@ import { AnalyticsCollectionDisabled } from '@/components/admin/analytics/analyt
 import { PlatformKeyMetrics } from '@/components/admin/analytics/platform-key-metrics';
 import { PlatformTimeSeriesChart } from '@/components/admin/analytics/platform-time-series-chart';
 import { AdminStatsPeriodPicker } from '@/components/admin/analytics/admin-stats-period-picker';
-import { AdminAnalyticsEmbedPanel } from '@/components/admin/analytics/admin-analytics-embed-panel';
+import { AdminStatistikkVerktoyPanel } from '@/components/admin/analytics/admin-statistikk-verktoy-panel';
 import { UmamiActiveBadge } from '@/components/admin/analytics/umami-active-badge';
 import { useUmamiActiveVisitors } from '@/components/admin/analytics/use-umami-active-visitors';
 import type {
   AdminAnalyticsEmbedToolConfig,
   AdminAnalyticsEmbedToolId,
 } from '@/lib/admin/analytics/admin-analytics-embed-tools';
+import type { AdminOpsToolConfig, AdminOpsToolId } from '@/lib/admin/ops-tools/admin-ops-tools-config';
 import type { AdminStatistikkTabAction } from '@/lib/admin/analytics/recommendation-actions';
 import { UmamiKeyMetrics } from '@/components/admin/analytics/umami-key-metrics';
 import { UmamiTrafficDistributions } from '@/components/admin/analytics/umami-traffic-distributions';
@@ -37,6 +38,7 @@ import type { AdminRecommendationsLoadResult } from '@/lib/admin/analytics/recom
 import { ResponsiveRankedTable } from '@/components/admin/analytics/responsive-ranked-table';
 import { AdminBackLink } from '@/admin-components/admin-app-shell';
 import { AdminTrafficErrorsStrip } from '@/components/admin/system-health/admin-traffic-errors-strip';
+import { AdminN8nDriftStrip } from '@/components/admin/system-health/admin-n8n-drift-strip';
 import { isAnalyticsEnabled } from '@/lib/analytics/flags';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { PUBLIC_STATS_DISCLAIMER } from '@/lib/government-stats/snapshot';
@@ -54,6 +56,13 @@ const STAT_TABS = [
 ] as const;
 
 type StatTabId = (typeof STAT_TABS)[number]['id'];
+
+function parseInitialStatTab(value: string | null | undefined): StatTabId {
+  if (value && STAT_TABS.some((tab) => tab.id === value)) {
+    return value as StatTabId;
+  }
+  return 'oversikt';
+}
 
 type LoadState =
   | { status: 'loading' }
@@ -314,8 +323,9 @@ function StatTabPanel({
   umamiShareUrl,
   umamiAdminUrl,
   analyticsEmbedTools,
+  opsEmbedTools,
   analyticsEmbedTabId,
-  onAnalyticsEmbedTabChange,
+  opsEmbedTabId,
   activeVisitors,
   activeVisitorsLoading,
   onRecommendationStatTab,
@@ -337,8 +347,9 @@ function StatTabPanel({
   umamiShareUrl: string | null;
   umamiAdminUrl: string | null;
   analyticsEmbedTools: AdminAnalyticsEmbedToolConfig[];
+  opsEmbedTools: AdminOpsToolConfig[];
   analyticsEmbedTabId: AdminAnalyticsEmbedToolId | null;
-  onAnalyticsEmbedTabChange: (id: AdminAnalyticsEmbedToolId) => void;
+  opsEmbedTabId: AdminOpsToolId | null;
   activeVisitors: number | null;
   activeVisitorsLoading: boolean;
   onRecommendationStatTab: (tab: AdminStatistikkTabAction) => void;
@@ -351,10 +362,11 @@ function StatTabPanel({
 
   if (tab === 'verktoy') {
     return (
-      <AdminAnalyticsEmbedPanel
-        tools={analyticsEmbedTools}
-        selectedId={analyticsEmbedTabId}
-        onSelectId={onAnalyticsEmbedTabChange}
+      <AdminStatistikkVerktoyPanel
+        analyticsTools={analyticsEmbedTools}
+        opsTools={opsEmbedTools}
+        initialAnalyticsId={analyticsEmbedTabId}
+        initialOpsId={opsEmbedTabId}
       />
     );
   }
@@ -493,17 +505,23 @@ export default function AdminStatistikkClient({
   umamiShareUrl = null,
   analyticsEmbedTools = [],
   initialAnalyticsEmbedTabId = null,
+  opsEmbedTools = [],
+  initialOpsEmbedTabId = null,
+  initialTabId = null,
 }: {
   umamiAdminUrl?: string | null;
   umamiShareUrl?: string | null;
   analyticsEmbedTools?: AdminAnalyticsEmbedToolConfig[];
   initialAnalyticsEmbedTabId?: AdminAnalyticsEmbedToolId | null;
+  opsEmbedTools?: AdminOpsToolConfig[];
+  initialOpsEmbedTabId?: AdminOpsToolId | null;
+  initialTabId?: string | null;
 }) {
   const { count: activeVisitors, loading: activeVisitorsLoading } = useUmamiActiveVisitors();
   const umamiHref = normalizedUmamiAdminHref(umamiAdminUrl);
   const umamiShareHref = normalizedUmamiAdminHref(umamiShareUrl);
   const tablistId = useId();
-  const [tab, setTab] = useState<StatTabId>('oversikt');
+  const [tab, setTab] = useState<StatTabId>(() => parseInitialStatTab(initialTabId));
   const [periodDays, setPeriodDays] = useState<AdminStatsPeriodDays>(30);
   const [loadState, setLoadState] = useState<LoadState>({ status: 'loading' });
   const [platformState, setPlatformState] = useState<PlatformLoadState>({ status: 'loading' });
@@ -512,9 +530,8 @@ export default function AdminStatistikkClient({
   const [recommendationsState, setRecommendationsState] =
     useState<RecommendationsLoadState>({ status: 'loading' });
   const [downloading, setDownloading] = useState(false);
-  const [analyticsEmbedTabId, setAnalyticsEmbedTabId] = useState<AdminAnalyticsEmbedToolId | null>(
-    initialAnalyticsEmbedTabId,
-  );
+  const analyticsEmbedTabId = initialAnalyticsEmbedTabId;
+  const opsEmbedTabId = initialOpsEmbedTabId;
 
   const loadUmami = useCallback(async (days: AdminStatsPeriodDays) => {
     setUmamiState({ status: 'loading' });
@@ -644,10 +661,11 @@ export default function AdminStatistikkClient({
 
   return (
     <div className="min-w-0 max-w-full space-y-6 overflow-x-clip">
+      <AdminN8nDriftStrip />
       <div>
         <p className="text-sm text-muted-foreground">
-          Plattformtall fra databasen, besøk og deling. Rybbit, GlitchTip og Unlighthouse finnes under
-          fanen Verktøy. Myndighetseksport finnes under Eksport.
+          Plattformtall fra databasen, besøk og deling. Rybbit, GlitchTip, Unlighthouse og drift
+          finnes under fanen Verktøy. Myndighetseksport finnes under Eksport.
           {umamiHref ? (
             <>
               {' '}
@@ -718,8 +736,9 @@ export default function AdminStatistikkClient({
           umamiShareUrl={umamiShareHref}
           umamiAdminUrl={umamiHref}
           analyticsEmbedTools={analyticsEmbedTools}
+          opsEmbedTools={opsEmbedTools}
           analyticsEmbedTabId={analyticsEmbedTabId}
-          onAnalyticsEmbedTabChange={setAnalyticsEmbedTabId}
+          opsEmbedTabId={opsEmbedTabId}
           activeVisitors={activeVisitors}
           activeVisitorsLoading={activeVisitorsLoading}
           onRecommendationStatTab={handleRecommendationStatTab}

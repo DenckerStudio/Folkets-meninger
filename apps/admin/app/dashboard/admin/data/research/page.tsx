@@ -19,6 +19,10 @@ import { getLatestResearchBriefsByClusterIds } from '@/lib/admin/research/servic
 import { getResearchTopicSnapshotsBySources } from '@/lib/admin/research/topic-service';
 import { isOppfangetRedditRow } from '@/lib/admin/oppfanget/types';
 import { isResearchWebhookConfigured, getMissingResearchWebhookEnvKeys } from '@/lib/admin/research/webhook-status';
+import {
+  AdminPlacementOpsToolsSection,
+  readOpsToolTabParam,
+} from '@/components/admin/ops-tools/admin-placement-ops-tools-section';
 import { routes } from '@/lib/routes';
 import { getServerSupabase } from '@/lib/supabase-server';
 
@@ -120,18 +124,28 @@ export default async function AdminResearchPage({ searchParams }: PageProps) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  const initialOpsTab = readOpsToolTabParam('research', params);
+
   return (
-    <AdminOppfangetClient
-      initialData={initialData}
-      initialFilters={filters}
-      devPreview={preview}
-      adminUserId={user?.id}
-      initialResearchBriefsByCluster={researchBriefsByCluster}
-      initialResearchTopicsByCluster={researchTopicsByCluster}
-      initialResearchTopicsByRedditId={researchTopicsByRedditId}
-      researchWebhooksConfigured={researchWebhooksConfigured}
-      missingResearchWebhookEnvKeys={missingResearchWebhookEnvKeys}
-      spikeBadgeActive={spikeBadgeActive}
-    />
+    <div className="space-y-8">
+      <AdminOppfangetClient
+        initialData={initialData}
+        initialFilters={filters}
+        devPreview={preview}
+        adminUserId={user?.id}
+        initialResearchBriefsByCluster={researchBriefsByCluster}
+        initialResearchTopicsByCluster={researchTopicsByCluster}
+        initialResearchTopicsByRedditId={researchTopicsByRedditId}
+        researchWebhooksConfigured={researchWebhooksConfigured}
+        missingResearchWebhookEnvKeys={missingResearchWebhookEnvKeys}
+        spikeBadgeActive={spikeBadgeActive}
+      />
+      <AdminPlacementOpsToolsSection
+        placement="research"
+        title="AI-minne (Hindsight)"
+        description="Søk i og legg til felles AI-minne for produkt og redaksjon."
+        initialTabId={initialOpsTab}
+      />
+    </div>
   );
 }

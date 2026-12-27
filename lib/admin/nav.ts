@@ -1,6 +1,5 @@
 import type { ComponentType } from 'react';
 import {
-  ArrowLeftRight,
   BarChart3,
   BookOpen,
   CalendarDays,
@@ -10,16 +9,13 @@ import {
   Layers,
   LayoutDashboard,
   Lightbulb,
+  ListChecks,
   Mail,
   Megaphone,
-  ListChecks,
-  Newspaper,
-  PenLine,
   Radar,
   Scale,
   Sparkles,
   Users,
-  Wrench,
 } from 'lucide-react';
 import { CivicHeart } from '@/components/icons/civic';
 import { adminHubRoutes, godkjenningHref } from '@/lib/admin/hub-routes';
@@ -43,7 +39,7 @@ export type AdminHubNavSection = {
   items: AdminNavItem[];
 };
 
-/** Toppnivå i sidemenyen (fem områder). */
+/** Toppnivå i sidemenyen — én kilde for sidebar, mobilmeny og kommandomeny. */
 export const adminHubSections: AdminHubNavSection[] = [
   {
     id: 'oversikt',
@@ -66,14 +62,6 @@ export const adminHubSections: AdminHubNavSection[] = [
         status: 'active',
       },
       {
-        id: 'redaksjonell-kalender',
-        title: 'Redaksjonell kalender',
-        description: 'Blogg, nyhetsbrev og sosiale medier på tvers av kanaler',
-        href: adminHubRoutes.kalender,
-        icon: CalendarDays,
-        status: 'active',
-      },
-      {
         id: 'redaksjonsinnsikt',
         title: 'Hva lurer folk på?',
         description: 'Mest lest, søk og Formbricks — lag redaksjonelle utkast',
@@ -84,9 +72,17 @@ export const adminHubSections: AdminHubNavSection[] = [
     ],
   },
   {
-    id: 'godkjenning',
-    label: 'Utkastkø',
+    id: 'publisering',
+    label: 'Publisering',
     items: [
+      {
+        id: 'publiseringsstudio',
+        title: 'Publiseringsstudio',
+        description: 'Samlet utkast: blogg, SoMe, nyhetsbrev, Ord vs. handling og Om FM',
+        href: adminHubRoutes.innhold.publiseringsstudio,
+        icon: Megaphone,
+        status: 'active',
+      },
       {
         id: 'godkjenning',
         title: 'Utkastkø',
@@ -96,11 +92,27 @@ export const adminHubSections: AdminHubNavSection[] = [
         status: 'active',
         badgeCountKey: 'godkjenning_pending',
       },
+      {
+        id: 'redaksjonell-kalender',
+        title: 'Redaksjonell kalender',
+        description: 'Blogg, nyhetsbrev og sosiale medier på tvers av kanaler',
+        href: adminHubRoutes.kalender,
+        icon: CalendarDays,
+        status: 'active',
+      },
+      {
+        id: 'vekkerklokke-rapport',
+        title: 'Rapportutkast (vekkerklokke)',
+        description: 'Utkast til Stortingsrapport — sendes kun manuelt av Mathias',
+        href: adminHubRoutes.innhold.vekkerklokkeRapporter,
+        icon: Radar,
+        status: 'active',
+      },
     ],
   },
   {
-    id: 'innhold',
-    label: 'Innhold',
+    id: 'saker',
+    label: 'Saker og avstemninger',
     items: [
       {
         id: 'sak-avstemning',
@@ -119,62 +131,12 @@ export const adminHubSections: AdminHubNavSection[] = [
         status: 'active',
       },
       {
-        id: 'vekkerklokke-rapport',
-        title: 'Rapportutkast (vekkerklokke)',
-        description: 'Utkast til Stortingsrapport — sendes kun manuelt av Mathias',
-        href: adminHubRoutes.innhold.vekkerklokkeRapporter,
-        icon: Radar,
+        id: 'valgomat-partistandpunkt',
+        title: 'Valgomat',
+        description: 'Påstander og godkjenning av partistandpunkt',
+        href: adminHubRoutes.data.valgomatPartistandpunkt,
+        icon: ListChecks,
         status: 'active',
-      },
-      {
-        id: 'blogg-artikler',
-        title: 'Artikler og utkast',
-        description: 'Bloggutkast i publiseringsstudio',
-        href: `${adminHubRoutes.innhold.publiseringsstudio}?fane=blogg`,
-        icon: Newspaper,
-        status: 'active',
-      },
-      {
-        id: 'publiseringsstudio',
-        title: 'Publiseringsstudio',
-        description: 'Samlet utkast: blogg, SoMe, nyhetsbrev, Ord vs. handling og Om FM',
-        href: adminHubRoutes.innhold.publiseringsstudio,
-        icon: Megaphone,
-        status: 'active',
-      },
-      {
-        id: 'ord-vs-handling',
-        title: 'Ord vs. handling',
-        description: 'Løftesjekk — åpnes i publiseringsstudio',
-        href: adminHubRoutes.innhold.ordVsHandling,
-        icon: ArrowLeftRight,
-        status: 'active',
-      },
-      {
-        id: 'om-folkets-meninger',
-        title: 'Om Folkets Meninger',
-        description: 'Forslag og utkast — åpnes i publiseringsstudio',
-        href: adminHubRoutes.innhold.omFolketsMeninger,
-        icon: PenLine,
-        status: 'active',
-      },
-      {
-        id: 'innspill',
-        title: 'Innspill',
-        description: 'Meldinger fra «Gi innspill» på nettsiden',
-        href: adminHubRoutes.innhold.innspill,
-        icon: Inbox,
-        status: 'active',
-        badgeCountKey: 'site_feedback_ny',
-      },
-      {
-        id: 'kontaktmeldinger',
-        title: 'Kontaktmeldinger',
-        description: 'Meldinger fra Kontakt oss i dashbordet',
-        href: adminHubRoutes.innhold.kontaktmeldinger,
-        icon: Mail,
-        status: 'active',
-        badgeCountKey: 'contact_messages_ny',
       },
       {
         id: 'begrepsliste',
@@ -187,44 +149,8 @@ export const adminHubSections: AdminHubNavSection[] = [
     ],
   },
   {
-    id: 'brukere',
-    label: 'Brukere',
-    items: [
-      {
-        id: 'brukere',
-        title: 'Brukere',
-        description: 'Roller og tilganger for administratorer',
-        href: adminHubRoutes.brukere.liste,
-        icon: Users,
-        status: 'active',
-      },
-      {
-        id: 'stemme-plus',
-        title: 'Stemme+',
-        description: 'Manuell tildeling av støttemedlemskap',
-        href: adminHubRoutes.brukere.stemmePlus,
-        icon: CivicHeart,
-        status: 'active',
-      },
-    ],
-  },
-  {
-    id: 'drift',
-    label: 'Drift',
-    items: [
-      {
-        id: 'verktoy',
-        title: 'Drift & verktøy',
-        description: 'Overvåkning, logger og andre selvhostede verktøy',
-        href: adminHubRoutes.drift.verktoy,
-        icon: Wrench,
-        status: 'active',
-      },
-    ],
-  },
-  {
-    id: 'data',
-    label: 'Data og AI',
+    id: 'research',
+    label: 'Research',
     items: [
       {
         id: 'research',
@@ -258,13 +184,45 @@ export const adminHubSections: AdminHubNavSection[] = [
         icon: Layers,
         status: 'active',
       },
+    ],
+  },
+  {
+    id: 'brukere',
+    label: 'Brukere og henvendelser',
+    items: [
       {
-        id: 'valgomat-partistandpunkt',
-        title: 'Valgomat',
-        description: 'Påstander og godkjenning av partistandpunkt',
-        href: adminHubRoutes.data.valgomatPartistandpunkt,
-        icon: ListChecks,
+        id: 'brukere',
+        title: 'Brukere',
+        description: 'Roller og tilganger for administratorer',
+        href: adminHubRoutes.brukere.liste,
+        icon: Users,
         status: 'active',
+      },
+      {
+        id: 'stemme-plus',
+        title: 'Stemme+',
+        description: 'Manuell tildeling av støttemedlemskap',
+        href: adminHubRoutes.brukere.stemmePlus,
+        icon: CivicHeart,
+        status: 'active',
+      },
+      {
+        id: 'innspill',
+        title: 'Innspill',
+        description: 'Meldinger fra «Gi innspill» på nettsiden',
+        href: adminHubRoutes.innhold.innspill,
+        icon: Inbox,
+        status: 'active',
+        badgeCountKey: 'site_feedback_ny',
+      },
+      {
+        id: 'kontaktmeldinger',
+        title: 'Kontaktmeldinger',
+        description: 'Meldinger fra Kontakt oss i dashbordet',
+        href: adminHubRoutes.innhold.kontaktmeldinger,
+        icon: Mail,
+        status: 'active',
+        badgeCountKey: 'contact_messages_ny',
       },
       {
         id: 'appens-fremtid',
@@ -278,44 +236,94 @@ export const adminHubSections: AdminHubNavSection[] = [
   },
 ];
 
-/** Flatt liste for kommandomeny og bakoverkompatible tester. */
+/** Flatt liste for bakoverkompatible tester. */
 export const adminNavItems: AdminNavItem[] = adminHubSections.flatMap((section) => section.items);
 
 export const adminHubNavItem: AdminNavItem = adminHubSections[0]!.items[0]!;
+
+export function splitAdminNavHref(href: string): { path: string; query: URLSearchParams } {
+  const [rawPath, queryString] = href.split('?');
+  const path = (rawPath.replace(/\/$/, '') || '/') as string;
+  return { path, query: new URLSearchParams(queryString ?? '') };
+}
 
 export function isAdminPath(pathname: string): boolean {
   return pathname === routes.admin || pathname.startsWith(`${routes.admin}/`);
 }
 
 /** Tittel i topplinjen ut fra aktiv admin-rute (lengste treff). */
-export function resolveAdminHeaderTitle(pathname: string): string {
+export function resolveAdminHeaderTitle(pathname: string, search = ''): string {
   const path = pathname.replace(/\/$/, '') || '/';
-  let best: { href: string; title: string } | null = null;
+  const currentQuery = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+  let best: { href: string; title: string; pathLen: number } | null = null;
 
   for (const section of adminHubSections) {
     for (const item of section.items) {
       if (!item.href || item.status !== 'active') continue;
-      const href = item.href.replace(/\/$/, '');
-      if (path !== href && !path.startsWith(`${href}/`)) continue;
-      if (!best || href.length > best.href.length) {
-        best = { href, title: item.title };
+      const { path: hrefPath, query: hrefQuery } = splitAdminNavHref(item.href);
+      if (path !== hrefPath && !path.startsWith(`${hrefPath}/`)) continue;
+
+      if ([...hrefQuery.keys()].length > 0) {
+        let queryMatch = path === hrefPath;
+        for (const [key, value] of hrefQuery) {
+          if (currentQuery.get(key) !== value) {
+            queryMatch = false;
+            break;
+          }
+        }
+        if (!queryMatch) continue;
+      }
+
+      if (!best || hrefPath.length > best.pathLen) {
+        best = { href: item.href, title: item.title, pathLen: hrefPath.length };
       }
     }
   }
 
   if (best) return best.title;
+
+  if (path.startsWith(adminHubRoutes.innhold.publiseringsstudio)) {
+    return 'Publiseringsstudio';
+  }
+
   if (path.startsWith(routes.admin)) return 'Oversikt';
   return 'Admin-hub';
 }
 
-export function adminNavIsActive(pathname: string, href: string): boolean {
-  if (href === routes.admin) {
-    return pathname === routes.admin;
+export function adminNavIsActive(pathname: string, href: string, search = ''): boolean {
+  const normPath = pathname.replace(/\/$/, '') || '/';
+  const { path: hrefPath, query: hrefQuery } = splitAdminNavHref(href);
+  const currentQuery = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+
+  if (hrefPath === routes.admin) {
+    return normPath === routes.admin;
   }
-  if (href === adminHubRoutes.godkjenning) {
-    return pathname === adminHubRoutes.godkjenning;
+
+  if (hrefPath === adminHubRoutes.godkjenning) {
+    return normPath === adminHubRoutes.godkjenning;
   }
-  return pathname === href || pathname.startsWith(`${href}/`);
+
+  if ([...hrefQuery.keys()].length > 0) {
+    if (normPath !== hrefPath) return false;
+    for (const [key, value] of hrefQuery) {
+      if (currentQuery.get(key) !== value) return false;
+    }
+    return true;
+  }
+
+  if (hrefPath === adminHubRoutes.innhold.publiseringsstudio) {
+    return normPath === hrefPath;
+  }
+
+  if (hrefPath === adminHubRoutes.data.research) {
+    return (
+      normPath === hrefPath ||
+      (normPath.startsWith(`${hrefPath}/`) &&
+        normPath !== adminHubRoutes.data.researchArgumentkart)
+    );
+  }
+
+  return normPath === hrefPath || normPath.startsWith(`${hrefPath}/`);
 }
 
 export function adminCommandActions(): Array<{
@@ -327,21 +335,15 @@ export function adminCommandActions(): Array<{
   return [
     {
       id: 'cmd-godkjenning',
-      label: 'Gå til godkjenning',
+      label: 'Gå til utkastkøen',
       href: adminHubRoutes.godkjenning,
-      keywords: ['vurder', 'innboks', 'utkast'],
+      keywords: ['vurder', 'innboks', 'utkast', 'godkjenning'],
     },
     {
       id: 'cmd-redaksjonsinnsikt',
       label: 'Åpne Hva lurer folk på?',
       href: adminHubRoutes.innsikt,
       keywords: ['innsikt', 'søk', 'formbricks', 'trafikk', 'utkast'],
-    },
-    {
-      id: 'cmd-redaksjonspult',
-      label: 'Åpne utkastkøen',
-      href: adminHubRoutes.godkjenning,
-      keywords: ['redaksjon', 'redaksjonspult', 'kø', 'kalender', 'faktakvittering', 'godkjenning'],
     },
     {
       id: 'cmd-redaksjonell-kalender',
@@ -356,25 +358,25 @@ export function adminCommandActions(): Array<{
       keywords: ['reels', 'system'],
     },
     {
-      id: 'cmd-innhold-blogg-artikler',
+      id: 'cmd-innhold-publiseringsstudio',
+      label: 'Åpne publiseringsstudio',
+      href: adminHubRoutes.innhold.publiseringsstudio,
+      keywords: ['some', 'nyhetsbrev', 'postiz', 'listmonk', 'sosiale medier', 'blogg'],
+    },
+    {
+      id: 'cmd-innhold-publiseringsstudio-blogg',
       label: 'Bloggutkast i publiseringsstudio',
       href: `${adminHubRoutes.innhold.publiseringsstudio}?fane=blogg`,
       keywords: ['artikler', 'blogg', 'redaksjon'],
     },
     {
-      id: 'cmd-innhold-publiseringsstudio',
-      label: 'Åpne publiseringsstudio',
-      href: adminHubRoutes.innhold.publiseringsstudio,
-      keywords: ['some', 'nyhetsbrev', 'postiz', 'listmonk', 'sosiale medier'],
-    },
-    {
-      id: 'cmd-innhold-ord-vs-handling',
+      id: 'cmd-innhold-publiseringsstudio-ord',
       label: 'Ord vs. handling — løftesjekk',
       href: adminHubRoutes.innhold.ordVsHandling,
       keywords: ['løfte', 'faktakvittering', 'storting', 'hindsight', 'stemte mot'],
     },
     {
-      id: 'cmd-innhold-om-fm',
+      id: 'cmd-innhold-publiseringsstudio-om-fm',
       label: 'Om Folkets Meninger — utkast',
       href: adminHubRoutes.innhold.omFolketsMeninger,
       keywords: ['om folkets meninger', 'forslag'],
