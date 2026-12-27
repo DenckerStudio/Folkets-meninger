@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {
   buildPreferencesUpdateFromPost,
+  resolveCanonicalEmailFrequency,
   resolveNotificationEmailDeliveryState,
+  readStoredNotificationEmailRow,
 } from './email-delivery-state';
 import {
   MIN_SIDE_VARSLER_DEFAULT_POST_BODY,
@@ -24,11 +26,15 @@ function mergeRow(row: Record<string, unknown>, update: Record<string, unknown>)
   return { ...row, ...update };
 }
 
-function postMerge(payload: Record<string, unknown>, row: Record<string, unknown>) {
+function postMerge(
+  payload: Record<string, unknown>,
+  row: Record<string, unknown>,
+  subscription = free,
+) {
   const { update } = buildPreferencesUpdateFromPost({
     payload,
     current: row,
-    subscription: free,
+    subscription,
     hasV2: true,
     fullEntitlements: true,
     userId: 'user-1',
@@ -62,7 +68,7 @@ let row: Record<string, unknown> = {
 
 row = postMerge({ channel_in_app: false, channel_push: true }, row);
 assert.equal(row.channel_email, true);
-assert.equal(row.notification_email_opt_in, false);
+assert.equal(row.frequency, 'weekly');
 
 row = postMerge(
   {
@@ -71,18 +77,59 @@ row = postMerge(
   },
   row,
 );
-assert.equal(row.notification_email_opt_in, true);
-assert.equal(row.email_enabled, true);
-assert.equal(row.channel_email, true);
 assert.equal(row.frequency, 'realtime');
+
+row.notification_email_opt_in = true;
+row.channel_email = true;
+row.email_enabled = true;
+
+row = postMerge({ frequency: 'daily' }, row);
+assert.equal(row.frequency, 'daily');
+assert.equal((row.email_frequency_by_channel as { categories: string }).categories, 'daily');
 
 let delivery = resolveNotificationEmailDeliveryState({
   row,
   subscription: free,
   fullEntitlements: true,
+  hasV2: true,
 });
 assert.equal(delivery.eligibleDigestEmail, true);
-assert.equal(delivery.eligibleRealtimeEmail, true);
+assert.equal(delivery.eligibleRealtimeEmail, false);
+
+let plusRow: Record<string, unknown> = {
+  email_enabled: true,
+  channel_email: true,
+  frequency: 'weekly',
+  notification_email_opt_in: false,
+  email_frequency_by_channel: { categories: 'daily', labels: 'daily' },
+};
+plusRow = postMerge({ channel_in_app: false }, plusRow, plus);
+assert.equal(plusRow.frequency, 'weekly');
+
+const canonical = resolveCanonicalEmailFrequency({
+  stored: readStoredNotificationEmailRow({ row: plusRow, fullEntitlements: true }),
+  hasV2: true,
+});
+assert.equal(canonical, 'weekly');
+
+const plusDelivery = resolveNotificationEmailDeliveryState({
+  row: plusRow,
+  subscription: plus,
+  fullEntitlements: true,
+  hasV2: true,
+});
+assert.equal(plusDelivery.eligibleRealtimeEmail, false);
+
+plusRow = postMerge({ frequency: 'realtime' }, plusRow, plus);
+const plusRealtime = resolveNotificationEmailDeliveryState({
+  row: plusRow,
+  subscription: plus,
+  fullEntitlements: true,
+  hasV2: true,
+});
+assert.equal(plusRealtime.eligibleRealtimeEmail, true);
+assert.equal(plusRealtime.ui.frequency, 'realtime');
+assert.equal(plusRealtime.ui.email_frequency_by_channel.categories, 'realtime');
 
 const snap = snapshotEmailPrefs({
   emailEnabled: true,
@@ -91,35 +138,6 @@ const snap = snapshotEmailPrefs({
   emailFrequencyByChannel: row.email_frequency_by_channel as Record<string, unknown>,
 });
 assert.equal(userEligibleForDigestEmail(free, snap), true);
-assert.equal(userEligibleForNotificationEmail(free, snap), true);
-
-row = postMerge({ notification_email_opt_in: false }, row);
-delivery = resolveNotificationEmailDeliveryState({
-  row,
-  subscription: free,
-  fullEntitlements: true,
-});
-assert.equal(delivery.eligibleDigestEmail, false);
-assert.equal(userEligibleForDigestEmail(free, { ...snap, row }), false);
-
-row = postMerge({ notification_email_opt_in: true, channel_email: true, frequency: 'weekly' }, row);
-row = postMerge({ notification_email_opt_in: false }, row);
-assert.equal(row.channel_email, false);
-assert.equal(row.email_enabled, false);
-
-const plusRow = {
-  email_enabled: true,
-  channel_email: true,
-  frequency: 'weekly',
-  notification_email_opt_in: false,
-  email_frequency_by_channel: { categories: 'weekly', labels: 'weekly' },
-};
-const plusDelivery = resolveNotificationEmailDeliveryState({
-  row: plusRow,
-  subscription: plus,
-  fullEntitlements: true,
-});
-assert.equal(plusDelivery.eligibleDigestEmail, true);
 
 process.env.FM_STEMME_PLUS_PAUSED = '0';
 

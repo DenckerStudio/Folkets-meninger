@@ -71,6 +71,7 @@ function buildResponse(
     row,
     subscription,
     fullEntitlements,
+    hasV2,
   });
 
   return {

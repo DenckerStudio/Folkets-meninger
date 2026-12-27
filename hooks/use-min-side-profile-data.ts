@@ -56,6 +56,7 @@ export function useMinSideProfileData(): MinSideProfileData {
   const [isStemmePlus, setIsStemmePlus] = useState(false);
   const [fullNotificationEntitlements, setFullNotificationEntitlements] = useState(false);
   const emailConsentTouchedRef = useRef(false);
+  const freqTouchedRef = useRef(false);
 
   useEffect(() => {
     if (!user) {
@@ -118,6 +119,7 @@ export function useMinSideProfileData(): MinSideProfileData {
         }
         if (json.preferences) {
           emailConsentTouchedRef.current = false;
+          freqTouchedRef.current = false;
           if (typeof json.preferences.email_enabled === 'boolean') {
             setNotifEmailEnabled(json.preferences.email_enabled);
           }
@@ -194,14 +196,18 @@ export function useMinSideProfileData(): MinSideProfileData {
       emailConsentTouchedRef.current = true;
       setNotifEmailEnabled(value);
     },
-    onNotifFreqChange: (channel, value) => setNotifFreq((prev) => ({ ...prev, [channel]: value })),
+    onNotifFreqChange: (channel, value) => {
+      freqTouchedRef.current = true;
+      setNotifFreq((prev) => ({ ...prev, [channel]: value }));
+    },
     onNotifSave: async () => {
       setNotifSaving(true);
       setNotifError(null);
       try {
-        const body: Record<string, unknown> = {
-          email_frequency_by_channel: notifFreq,
-        };
+        const body: Record<string, unknown> = {};
+        if (freqTouchedRef.current) {
+          body.email_frequency_by_channel = notifFreq;
+        }
         if (emailConsentTouchedRef.current && fullNotificationEntitlements && !isStemmePlus) {
           body.notification_email_opt_in = notifEmailEnabled;
         } else if (isStemmePlus) {
@@ -218,6 +224,7 @@ export function useMinSideProfileData(): MinSideProfileData {
           return;
         }
         emailConsentTouchedRef.current = false;
+        freqTouchedRef.current = false;
       } catch {
         setNotifError('Kunne ikke lagre innstillinger');
       } finally {

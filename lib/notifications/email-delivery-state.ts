@@ -36,6 +36,7 @@ export type NotificationEmailUiState = {
 export type NotificationEmailDeliveryState = {
   stored: StoredNotificationEmailRow;
   ui: NotificationEmailUiState;
+  canonicalFrequency: NotificationFrequency;
   eligibleRealtimeEmail: boolean;
   eligibleDigestEmail: boolean;
 };
@@ -75,6 +76,17 @@ export function v2FrequencyToLegacyChannels(
   return { categories: frequency, labels: frequency };
 }
 
+export function applyUnifiedEmailFrequencyUpdate(
+  update: Record<string, unknown>,
+  frequency: NotificationFrequency,
+  hasV2: boolean,
+): void {
+  if (hasV2) {
+    update.frequency = frequency;
+  }
+  update.email_frequency_by_channel = v2FrequencyToLegacyChannels(frequency);
+}
+
 export function readStoredNotificationEmailRow(args: {
   row: Record<string, unknown> | null;
   fullEntitlements: boolean;
@@ -92,18 +104,32 @@ export function readStoredNotificationEmailRow(args: {
   };
 }
 
+/** Shared frequency for UI, digest (v2) and realtime delivery. */
+export function resolveCanonicalEmailFrequency(args: {
+  stored: StoredNotificationEmailRow;
+  hasV2: boolean;
+}): NotificationFrequency {
+  if (!args.hasV2) {
+    return legacyFrequenciesToV2Frequency(args.stored.legacyFreqByChannel);
+  }
+  return args.stored.frequency;
+}
+
 /** Single source for UI display and digest/realtime eligibility. */
 export function resolveNotificationEmailDeliveryState(args: {
   row: Record<string, unknown> | null;
   subscription: UserSubscriptionRow | null | undefined;
   fullEntitlements: boolean;
+  hasV2?: boolean;
 }): NotificationEmailDeliveryState {
+  const hasV2 = args.hasV2 ?? true;
   const stored = readStoredNotificationEmailRow({
     row: args.row,
     fullEntitlements: args.fullEntitlements,
   });
   const isPlus = isStemmePlusActive(args.subscription);
   const paused = isStemmePlusProductPaused();
+  const canonicalFrequency = resolveCanonicalEmailFrequency({ stored, hasV2 });
 
   const uiOptIn = stored.notification_email_opt_in;
   let uiEmailEnabled = stored.email_enabled;
@@ -118,8 +144,8 @@ export function resolveNotificationEmailDeliveryState(args: {
     notification_email_opt_in: uiOptIn,
     email_enabled: uiEmailEnabled,
     channel_email: uiChannelEmail,
-    frequency: stored.frequency,
-    email_frequency_by_channel: { ...stored.legacyFreqByChannel },
+    frequency: canonicalFrequency,
+    email_frequency_by_channel: v2FrequencyToLegacyChannels(canonicalFrequency),
   };
 
   let eligibleRealtimeEmail = false;
@@ -127,21 +153,16 @@ export function resolveNotificationEmailDeliveryState(args: {
 
   if (isPlus) {
     eligibleDigestEmail = stored.email_enabled && stored.channel_email;
-    eligibleRealtimeEmail =
-      eligibleDigestEmail &&
-      (stored.frequency === 'realtime' ||
-        Object.values(stored.legacyFreqByChannel).some((f) => f === 'realtime'));
+    eligibleRealtimeEmail = eligibleDigestEmail && canonicalFrequency === 'realtime';
   } else if (paused && stored.notification_email_opt_in) {
     eligibleDigestEmail = stored.email_enabled && stored.channel_email;
-    eligibleRealtimeEmail =
-      eligibleDigestEmail &&
-      (stored.frequency === 'realtime' ||
-        Object.values(stored.legacyFreqByChannel).some((f) => f === 'realtime'));
+    eligibleRealtimeEmail = eligibleDigestEmail && canonicalFrequency === 'realtime';
   }
 
   return {
     stored,
     ui,
+    canonicalFrequency,
     eligibleRealtimeEmail,
     eligibleDigestEmail,
   };
@@ -164,6 +185,16 @@ export type PreferencesPostMergeResult = {
   consent: EmailOptInApplyResult;
 };
 
+function mayChangeEmailFrequency(args: {
+  subscription: UserSubscriptionRow | null | undefined;
+  current: Record<string, unknown> | null;
+  consent: EmailOptInApplyResult;
+}): boolean {
+  if (isStemmePlusActive(args.subscription)) return true;
+  if (!isStemmePlusProductPaused()) return false;
+  return readNotificationEmailOptIn(args.current) || args.consent.requestedOptIn === true;
+}
+
 /** Build DB update from POST without writing UI-masked e-post values. */
 export function buildPreferencesUpdateFromPost(args: {
   payload: Record<string, unknown>;
@@ -183,34 +214,47 @@ export function buildPreferencesUpdateFromPost(args: {
     subscription: args.subscription,
   });
 
+  const frequencyAllowed = mayChangeEmailFrequency({
+    subscription: args.subscription,
+    current: args.current,
+    consent,
+  });
+
   if (consent.consentTouched && !isPlus && paused) {
     syncPausedFreeEmailStorageFields({
       optIn: Boolean(consent.requestedOptIn),
       update,
       hasV2: args.hasV2,
     });
-    if (consent.requestedOptIn && args.hasV2) {
-      if (typeof args.payload.frequency === 'string') {
-        update.frequency = args.payload.frequency;
-      } else if (args.payload.email_frequency_by_channel) {
-        const freqs = normalizeEmailFrequencyByChannel(
-          args.payload.email_frequency_by_channel as Record<string, unknown>,
-        );
-        update.frequency = legacyFrequenciesToV2Frequency(freqs);
-      }
-    }
   }
 
   if (typeof args.payload.email_enabled === 'boolean' && (isPlus || consent.consentTouched)) {
     update.email_enabled = args.payload.email_enabled;
   }
 
-  if (args.payload.email_frequency_by_channel && typeof args.payload.email_frequency_by_channel === 'object') {
+  if (
+    typeof args.payload.frequency === 'string' &&
+    frequencyAllowed &&
+    args.hasV2 &&
+  (args.payload.frequency === 'realtime' ||
+      args.payload.frequency === 'daily' ||
+      args.payload.frequency === 'weekly')
+  ) {
+    applyUnifiedEmailFrequencyUpdate(
+      update,
+      args.payload.frequency as NotificationFrequency,
+      args.hasV2,
+    );
+  } else if (
+    args.payload.email_frequency_by_channel &&
+    typeof args.payload.email_frequency_by_channel === 'object' &&
+    frequencyAllowed
+  ) {
     const freqs = normalizeEmailFrequencyByChannel(
       args.payload.email_frequency_by_channel as Record<string, unknown>,
     );
     update.email_frequency_by_channel = freqs;
-    if (args.hasV2 && (isPlus || paused)) {
+    if (args.hasV2) {
       update.frequency = legacyFrequenciesToV2Frequency(freqs);
     }
   }
@@ -233,22 +277,27 @@ export function buildPreferencesUpdateFromPost(args: {
         delete v2Payload.frequency;
       }
     }
+    if (!frequencyAllowed) {
+      delete v2Payload.frequency;
+    } else if ('frequency' in v2Payload && !('frequency' in update)) {
+      applyUnifiedEmailFrequencyUpdate(
+        update,
+        args.payload.frequency as NotificationFrequency,
+        true,
+      );
+      delete v2Payload.frequency;
+    } else if ('frequency' in v2Payload) {
+      delete v2Payload.frequency;
+    }
     const merged = normalizeNotificationPreferences(
       { ...(args.current ?? {}), ...v2Payload },
       args.fullEntitlements,
     );
     for (const key of V2_KEYS) {
-      if (key in v2Payload) {
+      if (key in v2Payload && key !== 'frequency') {
         update[key] = merged[key as keyof NotificationPreferencesV2];
       }
     }
-  }
-
-  if (consent.consentTouched && consent.requestedOptIn && args.hasV2 && typeof args.payload.frequency === 'string') {
-    update.frequency = args.payload.frequency;
-    update.email_frequency_by_channel = v2FrequencyToLegacyChannels(
-      args.payload.frequency as NotificationFrequency,
-    );
   }
 
   return { update, consent };
