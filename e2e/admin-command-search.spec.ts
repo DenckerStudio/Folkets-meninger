@@ -63,9 +63,9 @@ test.describe('Admin kommandomeny (globalt søk)', () => {
     await openCommandMenu(page);
 
     await page.getByPlaceholder('Søk eller skriv en handling…').fill('e2e minne');
-    const item = page.getByText('E2E: avtale om manuell publisering');
+    const item = page.locator('[data-command-href*="minne=e2e-hindsight-memory-1"]');
+    await expect(item).toBeVisible();
     await expect(item).toHaveAttribute('data-command-href', /verktoy=ai-minne/);
-    await expect(item).toHaveAttribute('data-command-href', /minne=e2e-hindsight-memory-1/);
     await expect(item).not.toHaveAttribute('data-command-href', /minneUtdrag=/);
 
     await page.screenshot({
@@ -87,7 +87,8 @@ test.describe('Admin kommandomeny (globalt søk)', () => {
     await openCommandMenu(page);
     await page.getByText('Oppdater forside-cache', { exact: true }).click();
     await page.getByRole('button', { name: /Oppdater forside/i }).click();
-    await expect(page.getByRole('alert')).toContainText('E2E: simulert forside-feil');
+    const forsideDialog = page.getByRole('dialog', { name: 'Oppdater forside-cache' });
+    await expect(forsideDialog.getByRole('alert')).toContainText('E2E: simulert forside-feil');
   });
 
   test('uten innlogging: command-search API avvises', async ({ request }) => {
