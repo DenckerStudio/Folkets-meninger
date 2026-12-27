@@ -79,4 +79,11 @@ assert.equal(isFmAdminMiddlewarePublicPath('/api/e2e/modernization-2c/reset'), t
 if (prev2c === undefined) delete process.env.FM_ADMIN_MODERNIZATION_2C_E2E;
 else process.env.FM_ADMIN_MODERNIZATION_2C_E2E = prev2c;
 
+const prevMobile = process.env.FM_ADMIN_MOBILE_PHASE1_E2E;
+process.env.FM_ADMIN_MOBILE_PHASE1_E2E = '1';
+assert.equal(isFmAdminMiddlewarePublicPath('/e2e/admin-mobile-phase1'), true);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/e2e/mobile-phase1/hindsight'), true);
+if (prevMobile === undefined) delete process.env.FM_ADMIN_MOBILE_PHASE1_E2E;
+else process.env.FM_ADMIN_MOBILE_PHASE1_E2E = prevMobile;
+
 console.log('lib/admin/middleware-public-paths.test.ts: ok');

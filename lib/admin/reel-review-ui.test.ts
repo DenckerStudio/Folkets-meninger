@@ -6,10 +6,6 @@ const previewSrc = readFileSync(
   join(process.cwd(), 'components/admin/reel-content-preview.tsx'),
   'utf8',
 );
-const reviewSrc = readFileSync(
-  join(process.cwd(), 'components/admin/reel-draft-review.tsx'),
-  'utf8',
-);
 const panelSrc = readFileSync(
   join(process.cwd(), 'components/admin/content-feedback-panel.tsx'),
   'utf8',
@@ -24,36 +20,12 @@ assert.match(previewSrc, /Beskrivelse/);
 assert.match(previewSrc, /Kilder/);
 assert.match(previewSrc, /neutralSummary/);
 assert.match(previewSrc, /listReelPollSourceLinks/);
-assert.match(reviewSrc, /preview=\{<ReelContentPreview poll=\{reviewed\.poll\} \/>\}/);
-assert.match(reviewSrc, /setReviewed\(\{/);
 assert.match(panelSrc, /preview \? title : \(contentSubjectTitle \?\? title\)/);
 assert.match(panelSrc, /\{preview\}/);
 assert.doesNotMatch(godkjenningSrc, /ReelDraftReview/);
 assert.match(godkjenningSrc, /GodkjenningReviewPane/);
 assert.match(godkjenningSrc, /EditorialQueueSection/);
 assert.match(godkjenningSrc, /router\.refresh\(\)/);
-assert.match(reviewSrc, /DraftReviewQueueToggle/);
-assert.match(reviewSrc, /DraftExpiryBadge/);
-assert.match(reviewSrc, /UtenKontekstBadge/);
-assert.match(reviewSrc, /isPollDraftUtenKontekst/);
-assert.doesNotMatch(reviewSrc, />\s*Publiser\s*</);
-assert.doesNotMatch(reviewSrc, /publishErrors/);
-assert.match(reviewSrc, /VURDER_REELS_QUEUE_INTRO/);
-assert.match(reviewSrc, /routes\.avstemninger/);
-assert.match(reviewSrc, /getUtenKontekstPrefixNoticeMessage/);
-assert.match(reviewSrc, /role="note"/);
-assert.match(reviewSrc, /Gjenopprett/);
-
-const utenKontekstBadgeSrc = readFileSync(
-  join(process.cwd(), 'components/admin/uten-kontekst-badge.tsx'),
-  'utf8',
-);
-assert.match(utenKontekstBadgeSrc, /Uten kontekst/);
-assert.match(utenKontekstBadgeSrc, /InfoTooltip/);
-assert.match(utenKontekstBadgeSrc, /AlertTriangle/);
-assert.match(utenKontekstBadgeSrc, /sr-only/);
-assert.match(utenKontekstBadgeSrc, /border-amber/);
-assert.doesNotMatch(utenKontekstBadgeSrc, /bg-amber-500\/15/);
 
 const blogReviewSrc = readFileSync(
   join(process.cwd(), 'components/admin/blog-draft-review.tsx'),
@@ -61,6 +33,7 @@ const blogReviewSrc = readFileSync(
 );
 assert.match(blogReviewSrc, /DraftReviewQueueToggle/);
 assert.match(blogReviewSrc, /Utløpte/);
+assert.match(blogReviewSrc, /DraftExpiryBadge/);
 
 const queueToggleSrc = readFileSync(
   join(process.cwd(), 'components/admin/draft-review-queue-toggle.tsx'),
@@ -77,5 +50,16 @@ assert.doesNotMatch(queueToggleSrc, /role="tab"/);
 assert.doesNotMatch(queueToggleSrc, /role="tablist"/);
 assert.doesNotMatch(badgeSrc, /min-h-\[2\.75rem\]/);
 assert.match(badgeSrc, /rounded-full/);
+
+const utenKontekstBadgeSrc = readFileSync(
+  join(process.cwd(), 'components/admin/uten-kontekst-badge.tsx'),
+  'utf8',
+);
+assert.match(utenKontekstBadgeSrc, /Uten kontekst/);
+assert.match(utenKontekstBadgeSrc, /InfoTooltip/);
+assert.match(utenKontekstBadgeSrc, /AlertTriangle/);
+assert.match(utenKontekstBadgeSrc, /sr-only/);
+assert.match(utenKontekstBadgeSrc, /border-amber/);
+assert.doesNotMatch(utenKontekstBadgeSrc, /bg-amber-500\/15/);
 
 console.log('admin/reel-review-ui.test.ts: ok');

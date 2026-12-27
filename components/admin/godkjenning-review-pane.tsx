@@ -547,6 +547,7 @@ function IssueReview(props: {
         <IssuePublishControls
           issueId={row.issueId}
           published={row.published}
+          seoDescription={row.seoDescription}
           onDone={props.onRefresh}
           onQueueRefresh={props.onQueueRefresh}
         />
@@ -561,11 +562,13 @@ function IssueReview(props: {
 function IssuePublishControls(props: {
   issueId: string;
   published: boolean;
+  seoDescription: string | null;
   onDone: () => void;
   onQueueRefresh: () => void;
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState('');
+  const canPublish = Boolean(props.seoDescription?.trim());
 
   const toggle = (published: boolean) => {
     startTransition(async () => {
@@ -587,20 +590,31 @@ function IssuePublishControls(props: {
     });
   };
 
+  const controls = (
+    <div className="space-y-2">
+      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-foreground">
+        <input
+          type="checkbox"
+          className="h-5 w-5 shrink-0 rounded border-border"
+          checked={props.published}
+          disabled={pending || !canPublish}
+          onChange={(event) => toggle(event.target.checked)}
+        />
+        <span>Publiser SEO-beskrivelse på sakssiden</span>
+      </label>
+      {!canPublish ? (
+        <p className="text-sm text-muted-foreground">
+          Legg inn SEO-utkast via jobben før publisering er mulig.
+        </p>
+      ) : null}
+    </div>
+  );
+
   return (
     <div className="space-y-2 border-t border-border pt-4">
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      <button
-        type="button"
-        disabled={pending || props.published}
-        onClick={() => toggle(true)}
-        className={cn(
-          'inline-flex min-h-11 items-center justify-center rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:opacity-90 disabled:opacity-50',
-          VURDER_FOCUS_RING,
-        )}
-      >
-        Godkjenn SEO/publisering
-      </button>
+      <div className="hidden md:block">{controls}</div>
+      <MobilePrimaryActions>{controls}</MobilePrimaryActions>
     </div>
   );
 }
