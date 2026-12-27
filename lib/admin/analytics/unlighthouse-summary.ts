@@ -19,8 +19,29 @@ function readUnlighthouseAdminUrl(): string | null {
   return validateAdminToolUrl(process.env.UNLIGHTHOUSE_ADMIN_URL?.trim());
 }
 
-function readUnlighthouseReportUrl(): string | null {
+function readUnlighthouseReportUrlOverride(): string | null {
   return validateAdminToolUrl(process.env.UNLIGHTHOUSE_REPORT_JSON_URL?.trim());
+}
+
+function defaultUnlighthouseReportUrl(adminUrl: string): string | null {
+  const base = adminUrl.endsWith('/') ? adminUrl : `${adminUrl}/`;
+  try {
+    return new URL('ci-result.json', base).href;
+  } catch {
+    return null;
+  }
+}
+
+function resolveUnlighthouseReportUrl(): { adminUrl: string | null; reportUrl: string | null } {
+  const adminUrl = readUnlighthouseAdminUrl();
+  const override = readUnlighthouseReportUrlOverride();
+  if (override) {
+    return { adminUrl, reportUrl: override };
+  }
+  if (!adminUrl) {
+    return { adminUrl: null, reportUrl: null };
+  }
+  return { adminUrl, reportUrl: defaultUnlighthouseReportUrl(adminUrl) };
 }
 
 function scoreFromUnknown(value: unknown): number | null {
@@ -69,22 +90,31 @@ function pathFromReportRow(row: Record<string, unknown>): string | null {
   return path.startsWith('/') ? path : `/${path}`;
 }
 
+function reportRowsFromPayload(json: unknown): unknown[] {
+  if (Array.isArray(json)) return json;
+  if (!json || typeof json !== 'object') return [];
+  const root = json as Record<string, unknown>;
+  if (Array.isArray(root.reports)) return root.reports;
+  if (Array.isArray(root.results)) return root.results;
+  return [];
+}
+
+function generatedAtFromPayload(json: unknown): string | null {
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return null;
+  const root = json as Record<string, unknown>;
+  if (typeof root.generatedAt === 'string') return root.generatedAt;
+  if (typeof root.scannedAt === 'string') return root.scannedAt;
+  if (typeof root.createdAt === 'string') return root.createdAt;
+  return null;
+}
+
 function parseUnlighthousePayload(
   json: unknown,
 ): { generatedAt: string | null; pages: AdminUnlighthousePageScore[] } | null {
-  if (!json || typeof json !== 'object') return null;
-  const root = json as Record<string, unknown>;
-  const generatedAt =
-    typeof root.generatedAt === 'string'
-      ? root.generatedAt
-      : typeof root.scannedAt === 'string'
-        ? root.scannedAt
-        : typeof root.createdAt === 'string'
-          ? root.createdAt
-          : null;
+  const reports = reportRowsFromPayload(json);
+  const generatedAt = generatedAtFromPayload(json);
 
   const pages: AdminUnlighthousePageScore[] = [];
-  const reports = Array.isArray(root.reports) ? root.reports : [];
   for (const item of reports) {
     if (!item || typeof item !== 'object') continue;
     const row = item as Record<string, unknown>;
@@ -101,11 +131,14 @@ function parseUnlighthousePayload(
     });
   }
 
-  if (pages.length === 0 && root.categories) {
-    pages.push({
-      path: '/',
-      scores: scoresFromCategories(root.categories),
-    });
+  if (pages.length === 0 && json && typeof json === 'object' && !Array.isArray(json)) {
+    const root = json as Record<string, unknown>;
+    if (root.categories) {
+      pages.push({
+        path: '/',
+        scores: scoresFromCategories(root.categories),
+      });
+    }
   }
 
   if (pages.length === 0) return null;
@@ -131,16 +164,9 @@ function averageScores(pages: AdminUnlighthousePageScore[]): AdminUnlighthouseCa
 export async function loadAdminUnlighthouseSummary(
   fetchImpl: FetchFn = fetch,
 ): Promise<AdminUnlighthouseSummaryResult> {
-  const adminUrl = readUnlighthouseAdminUrl();
-  const reportUrl = readUnlighthouseReportUrl();
-  if (!adminUrl && !reportUrl) {
-    return { status: 'not_configured' };
-  }
-
+  const { adminUrl, reportUrl } = resolveUnlighthouseReportUrl();
   if (!reportUrl) {
-    return adminUrl
-      ? { status: 'unavailable', adminUrl }
-      : { status: 'not_configured' };
+    return { status: 'not_configured' };
   }
 
   const result = await fetchJsonWithTimeout<unknown>(
@@ -153,12 +179,16 @@ export async function loadAdminUnlighthouseSummary(
   );
 
   if (!result.ok) {
-    return { status: 'unavailable' };
+    return adminUrl
+      ? { status: 'unavailable', adminUrl }
+      : { status: 'unavailable' };
   }
 
   const parsed = parseUnlighthousePayload(result.data);
   if (!parsed) {
-    return { status: 'unavailable' };
+    return adminUrl
+      ? { status: 'unavailable', adminUrl }
+      : { status: 'unavailable' };
   }
 
   return {

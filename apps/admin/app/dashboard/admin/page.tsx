@@ -3,6 +3,7 @@ import { PageHeader } from '@/components/page-header';
 import { requireAdminPage } from '@/lib/admin/gate';
 import { adminHubRoutes, godkjenningHref } from '@/lib/admin/hub-routes';
 import { routes } from '@/lib/routes';
+import { AdminOversiktRecommendations } from './admin-oversikt-recommendations';
 export const dynamic = 'force-dynamic';
 
 export default async function AdminHubPage() {
@@ -32,6 +33,7 @@ export default async function AdminHubPage() {
           Åpne innboksen
         </Link>
       </section>
+      <AdminOversiktRecommendations />
       <section
         className="rounded-xl border border-border bg-card p-5 shadow-sm"
         aria-labelledby="admin-oversikt-statistikk"

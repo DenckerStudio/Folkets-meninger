@@ -138,7 +138,6 @@ export function AdminStatistikkTrafikkInnholdPanel({
       {loadState.status === 'ready' && loadState.data.ready && loadState.data.traffic ? (
         <div className="space-y-3">
           <h2 className="text-sm font-semibold text-foreground">Førsteparts trafikk</h2>
-          {!collectionEnabled ? <AnalyticsCollectionDisabled /> : null}
           <TrafficTable
             topPaths={loadState.data.traffic.topPaths}
             channels={loadState.data.traffic.channels}
@@ -152,8 +151,14 @@ export function AdminStatistikkTrafikkInnholdPanel({
       loadState.data.user &&
       loadState.data.traffic ? (
         collectionEnabled ? (
-          <OverviewCards user={loadState.data.user} traffic={loadState.data.traffic} />
-        ) : null
+          <OverviewCards
+            user={loadState.data.user}
+            traffic={loadState.data.traffic}
+            periodDays={periodDays}
+          />
+        ) : (
+          <AnalyticsCollectionDisabled />
+        )
       ) : null}
 
       {insights?.umami.status === 'ready' ? (

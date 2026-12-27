@@ -223,27 +223,29 @@ export default function AdminStatistikkClient({
     }
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    async function loadOverview() {
-      setLoadState({ status: 'loading' });
-      try {
-        const res = await fetch('/api/admin/analytics/overview', { credentials: 'same-origin' });
-        if (!res.ok) {
-          if (!cancelled) setLoadState({ status: 'error' });
-          return;
-        }
-        const data = (await res.json()) as AdminAnalyticsOverview;
-        if (!cancelled) setLoadState({ status: 'ready', data });
-      } catch {
-        if (!cancelled) setLoadState({ status: 'error' });
+  const loadOverview = useCallback(async (days: AdminStatsPeriodDays) => {
+    setLoadState({ status: 'loading' });
+    try {
+      const res = await fetch(`/api/admin/analytics/overview?days=${days}`, {
+        credentials: 'same-origin',
+      });
+      if (!res.ok) {
+        setLoadState({ status: 'error' });
+        return;
       }
+      const data = (await res.json()) as AdminAnalyticsOverview;
+      setLoadState({ status: 'ready', data });
+    } catch {
+      setLoadState({ status: 'error' });
     }
-    void loadOverview();
+  }, []);
+
+  useEffect(() => {
+    void loadOverview(periodDays);
+  }, [loadOverview, periodDays]);
+
+  useEffect(() => {
     void loadUnlighthouse();
-    return () => {
-      cancelled = true;
-    };
   }, [loadUnlighthouse]);
 
   useEffect(() => {
@@ -263,6 +265,7 @@ export default function AdminStatistikkClient({
   }, [initialLegacyFane, initialVerktoy, openDriftOnLoad]);
 
   const periodLoading =
+    loadState.status === 'loading' ||
     platformState.status === 'loading' ||
     insightsState.status === 'loading' ||
     edgeState.status === 'loading';
@@ -288,8 +291,9 @@ export default function AdminStatistikkClient({
     <div className="min-w-0 max-w-full space-y-6 overflow-x-clip">
       <p className="text-sm text-muted-foreground">
         Fire faner med native tall fra Rybbit (primær), Umami (sammenligning), plattform og
-        Unlighthouse. Drift og iframe-verktøy ligger i seksjonen nederst inntil «Drift og helse»
-        er på plass.
+        Unlighthouse. Periodefilteret styrer førsteparts telling, oversiktskort og delingslenker;
+        Shlink viser livstidstal. Driftslenker ligger i seksjonen nederst inntil «Drift og helse» er
+        på plass.
       </p>
 
       <AdminStatistikkPeriodToolbar
@@ -301,7 +305,7 @@ export default function AdminStatistikkClient({
       />
 
       <div
-        className="-mx-1 flex gap-1 overflow-x-auto rounded-xl bg-muted/50 p-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden"
+        className="grid grid-cols-2 gap-1 rounded-xl bg-muted/50 p-1 sm:flex sm:flex-wrap"
         role="tablist"
         aria-label="Statistikkfaner"
       >
@@ -317,7 +321,7 @@ export default function AdminStatistikkClient({
               aria-controls={`${tablistId}-${item.id}-panel`}
               onClick={() => setTab(item.id)}
               className={cn(
-                'inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg px-3 py-2.5 text-sm font-medium transition-colors sm:min-w-[6.5rem] sm:flex-1',
+                'inline-flex min-h-11 items-center justify-center rounded-lg px-2 py-2.5 text-xs font-medium leading-tight transition-colors sm:min-w-[6.5rem] sm:flex-1 sm:px-3 sm:text-sm',
                 VURDER_FOCUS_RING,
                 selected
                   ? 'bg-card text-brand shadow-sm'
@@ -369,6 +373,10 @@ export default function AdminStatistikkClient({
         opsEmbedTools={opsEmbedTools}
         initialAnalyticsEmbedTabId={initialAnalyticsEmbedTabId}
         initialOpsEmbedTabId={initialOpsEmbedTabId}
+        defaultOpen={
+          openDriftOnLoad ||
+          statistikkShouldOpenDriftSection(initialLegacyFane, initialVerktoy)
+        }
       />
 
       <AdminBackLink />

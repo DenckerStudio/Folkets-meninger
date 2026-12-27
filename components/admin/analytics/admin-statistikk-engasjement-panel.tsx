@@ -62,7 +62,10 @@ export function AdminStatistikkEngasjementPanel({
   }, []);
 
   useEffect(() => {
-    void loadShlink();
+    const timeout = window.setTimeout(() => {
+      void loadShlink();
+    }, 0);
+    return () => window.clearTimeout(timeout);
   }, [loadShlink]);
 
   return (
@@ -98,11 +101,14 @@ export function AdminStatistikkEngasjementPanel({
         </p>
       ) : null}
       {loadState.status === 'ready' && loadState.data.ready ? (
-        <ShareLinksTable links={loadState.data.links} />
+        <ShareLinksTable links={loadState.data.links} periodDays={periodDays} />
       ) : null}
 
       <div className="space-y-2">
         <h2 className="text-sm font-semibold text-foreground">Topp kortlenker (Shlink)</h2>
+        <p className="text-xs text-muted-foreground">
+          Shlink viser livstidsklikk — ikke filtrert på valgt periode ({periodDays} dager).
+        </p>
         {shlinkState.status === 'loading' ? (
           <p className="mt-2 text-sm text-muted-foreground" role="status">
             Laster Shlink …

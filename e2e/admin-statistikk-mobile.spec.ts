@@ -46,7 +46,7 @@ const mockUnlighthouse = {
 };
 
 async function mockAnalyticsApis(page: Page) {
-  await page.route('**/api/admin/analytics/overview', async (route) => {
+  await page.route('**/api/admin/analytics/overview**', async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',

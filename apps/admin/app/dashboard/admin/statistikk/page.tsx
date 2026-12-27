@@ -45,7 +45,7 @@ export default async function AdminStatistikkPage({
       <PageHeader
         as="h1"
         title="Statistikk"
-        description="Trafikk, engasjement, ytelse og eksport — med driftverktøy i egen seksjon nederst."
+        description="Trafikk, engasjement, ytelse og eksport — med driftslenker i egen seksjon nederst."
       />
       <AdminStatistikkClient
         umamiAdminUrl={umamiAdminUrl}

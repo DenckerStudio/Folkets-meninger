@@ -68,7 +68,7 @@ export function HybridTimeSeriesChart({
   const usersSeriesAvailable = platformSeries.some((point) => point.users !== null);
   const stemmeSeriesAvailable = typeof stemmePlusActive === 'number';
 
-  const [active, setActive] = useState<HybridSeriesKey[]>(['umamiVisits', 'votes']);
+  const [active, setActive] = useState<HybridSeriesKey[]>(['votes', 'umamiVisits']);
 
   const granularity = resolveSeriesGranularity(periodDays);
   const granularityLabel = granularity === 'day' ? 'per dag' : 'per uke';
@@ -106,16 +106,16 @@ export function HybridTimeSeriesChart({
     [platformSeries, umamiVisitSeries, umamiPageviewSeries, stemmePlusActive],
   );
 
-  const allZero = chartData.every(
-    (point) =>
-      point.umamiVisits === 0 &&
-      point.umamiPageviews === 0 &&
-      (point.users ?? 0) === 0 &&
-      point.votes === 0 &&
-      point.stances === 0 &&
-      point.issues === 0 &&
-      (!stemmeSeriesAvailable || point.stemmePlus === 0),
-  );
+  const allZero = chartData.every((point) => {
+    const platformActivity =
+      point.votes > 0 ||
+      point.stances > 0 ||
+      point.issues > 0 ||
+      (point.users ?? 0) > 0;
+    const umamiActivity = point.umamiVisits > 0 || point.umamiPageviews > 0;
+    const stemmeActivity = stemmeSeriesAvailable && point.stemmePlus > 0;
+    return !platformActivity && !umamiActivity && !stemmeActivity;
+  });
 
   if (allZero) {
     return (
