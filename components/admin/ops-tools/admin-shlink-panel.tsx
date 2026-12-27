@@ -38,9 +38,12 @@ function formatCreatedAt(iso: string | null): string {
 
 type AdminShlinkPanelProps = {
   tool: AdminOpsToolConfig;
+  /** Standard `/api/admin/shlink` — overstyres i E2E. */
+  apiBase?: string;
 };
 
-export function AdminShlinkPanel({ tool }: AdminShlinkPanelProps) {
+export function AdminShlinkPanel({ tool, apiBase = '/api/admin/shlink' }: AdminShlinkPanelProps) {
+  const shortUrlsPath = `${apiBase.replace(/\/+$/, '')}/short-urls`;
   const [loading, setLoading] = useState(true);
   const [payload, setPayload] = useState<ListPayload | null>(null);
   const [longUrl, setLongUrl] = useState('');
@@ -53,7 +56,7 @@ export function AdminShlinkPanel({ tool }: AdminShlinkPanelProps) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/admin/shlink/short-urls');
+      const res = await fetch(shortUrlsPath);
       const data = (await res.json()) as ListPayload;
       setPayload(data);
     } catch {
@@ -61,7 +64,7 @@ export function AdminShlinkPanel({ tool }: AdminShlinkPanelProps) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [shortUrlsPath]);
 
   useEffect(() => {
     void load();
@@ -91,7 +94,7 @@ export function AdminShlinkPanel({ tool }: AdminShlinkPanelProps) {
       .map((tag) => tag.trim().toLowerCase())
       .filter(Boolean);
     try {
-      const res = await fetch('/api/admin/shlink/short-urls', {
+      const res = await fetch(shortUrlsPath, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

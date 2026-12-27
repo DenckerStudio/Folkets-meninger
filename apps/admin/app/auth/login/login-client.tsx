@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { ShieldCheck, ArrowRight, Phone } from 'lucide-react';
+import { ArrowRight, Phone } from 'lucide-react';
+import { SiteLogo } from '@/components/brand/site-logo';
 import FadeIn from '@/components/fade-in';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getBrowserSupabase } from '@/lib/supabase';
@@ -264,9 +265,7 @@ export default function LoginClient() {
             ← Til forsiden
           </PublicSiteLink>
           <div className="flex justify-center">
-            <div className="w-16 h-16 bg-brand/10 rounded-2xl flex items-center justify-center">
-              <ShieldCheck className="w-8 h-8 text-brand" />
-            </div>
+            <SiteLogo layout="symbol" className="h-16 w-16" />
           </div>
           <h1 className="mt-6 text-center text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
             {isRegister ? 'Registrer ny bruker' : 'Logg inn på din konto'}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { BookOpen, Loader2, Plus, Search, Trash2 } from 'lucide-react';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { SurfaceCard } from '@/components/dashboard/surface-card';
@@ -42,8 +43,10 @@ function buildQuery(input: { q: string; category: CategoryFilter; active: Active
 }
 
 export default function AdminBegreperClient() {
+  const searchParams = useSearchParams();
+  const initialQuery = searchParams.get('q')?.trim() ?? '';
   const [items, setItems] = useState<PoliticalGlossaryTermRow[]>([]);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(initialQuery);
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
   const [activeFilter, setActiveFilter] = useState<ActiveFilter>('all');
