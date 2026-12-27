@@ -154,11 +154,19 @@ async function run() {
     },
   );
 
-  const uptimeFetch: typeof fetch = async () =>
-    new Response(JSON.stringify({ heartbeatList: { '1': 1, '2': 0 } }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    });
+  const uptimeFetch: typeof fetch = async (input) => {
+    const url = String(input);
+    assert.match(url, /\/api\/status-page\/heartbeat\/folkets$/);
+    return new Response(
+      JSON.stringify({
+        heartbeatList: {
+          '1': [{ status: 1 }, { status: 1 }],
+          '2': [{ status: 0 }],
+        },
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  };
 
   await withEnv(
     {
@@ -169,8 +177,22 @@ async function run() {
       const uptime = await loadSystemHealthUptimeKuma(uptimeFetch);
       assert.equal(uptime.status, 'ready');
       if (uptime.status !== 'ready') return;
+      assert.equal(uptime.statusPageLinked, true);
       assert.equal(uptime.monitorsTotal, 2);
       assert.equal(uptime.monitorsDown, 1);
+    },
+  );
+
+  await withEnv(
+    {
+      UPTIME_KUMA_ADMIN_URL: 'https://uptime.example.test',
+      UPTIME_KUMA_STATUS_PAGE_SLUG: undefined,
+    },
+    async () => {
+      const uptime = await loadSystemHealthUptimeKuma(async () => new Response('nope', { status: 500 }));
+      assert.equal(uptime.status, 'ready');
+      if (uptime.status !== 'ready') return;
+      assert.equal(uptime.statusPageLinked, false);
     },
   );
 

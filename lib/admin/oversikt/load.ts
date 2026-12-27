@@ -6,12 +6,11 @@ import { loadSystemHealthSnapshot } from '@/lib/admin/system-health/aggregate';
 import { loadSystemHealthRybbit } from '@/lib/admin/system-health/rybbit';
 
 export async function loadAdminOversiktPayload(): Promise<AdminOversiktPayload> {
-  const [drafts, personvern, votes, health, rybbit24, rybbit7d] = await Promise.all([
+  const [drafts, personvern, votes, health, rybbit7d] = await Promise.all([
     loadAdminOversiktDraftSummaries(),
     loadAdminOversiktPersonvernAlerts(),
     loadAdminOversiktVoteActivity(),
     loadSystemHealthSnapshot({ rybbitPeriodHours: 24 }),
-    loadSystemHealthRybbit(24),
     loadSystemHealthRybbit(168),
   ]);
 
@@ -20,7 +19,7 @@ export async function loadAdminOversiktPayload(): Promise<AdminOversiktPayload> 
     drafts,
     health,
     rybbit: {
-      last24Hours: rybbit24,
+      last24Hours: health.rybbit,
       last7Days: rybbit7d,
     },
     votes,

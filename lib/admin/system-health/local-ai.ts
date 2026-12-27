@@ -50,6 +50,8 @@ export async function loadSystemHealthLocalAi(
     status: 'ready',
     model,
     modelAvailable: available,
-    summary: available ? 'Modellen svarer' : 'Modellen finnes ikke i Ollama',
+    summary: available
+      ? 'Modellen er installert i Ollama'
+      : 'Modellen mangler i Ollama (kun /api/tags sjekket)',
   };
 }

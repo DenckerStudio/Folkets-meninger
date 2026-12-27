@@ -43,6 +43,7 @@ function glitchTone(glitch: SystemHealthGlitchTip): HealthChipProps['tone'] {
 
 function uptimeTone(uptime: SystemHealthUptimeKuma): HealthChipProps['tone'] {
   if (uptime.status !== 'ready') return uptime.status === 'unavailable' ? 'error' : 'muted';
+  if (!uptime.statusPageLinked) return 'muted';
   if (uptime.monitorsDown != null && uptime.monitorsDown > 0) return 'error';
   return 'ok';
 }

@@ -1,13 +1,7 @@
-import type { EditorialQueueContentType } from '@/lib/admin/redaksjonspult/types';
+import type { GodkjenningPendingBucket } from '@/lib/admin/godkjenning/pending-count';
 import type { SystemHealthRybbit, SystemHealthSnapshot } from '@/lib/admin/system-health/types';
 
-export type AdminOversiktDraftTypeSummary = {
-  contentType: EditorialQueueContentType;
-  label: string;
-  pendingCount: number;
-  nextHref: string | null;
-  nextTitle: string | null;
-};
+export type AdminOversiktDraftTypeSummary = GodkjenningPendingBucket;
 
 export type AdminOversiktPersonvernAlert = {
   id: string;

@@ -60,6 +60,8 @@ export type SystemHealthEditorialDrafts =
 export type SystemHealthUptimeKumaReady = {
   status: 'ready';
   adminUrl: string;
+  /** Når false: admin-URL er satt, men statusside-slug mangler — ikke vis grønt «alt ok». */
+  statusPageLinked: boolean;
   monitorsTotal: number | null;
   monitorsDown: number | null;
   summary: string;

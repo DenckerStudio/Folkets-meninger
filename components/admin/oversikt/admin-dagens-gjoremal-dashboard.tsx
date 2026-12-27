@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 type LoadState =
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; data: AdminOversiktPayload };
+  | { status: 'ready'; data: AdminOversiktPayload; staleWarning?: string };
 
 function rybbitLine(label: string, rybbit: SystemHealthRybbit): React.ReactNode {
   if (rybbit.status === 'not_configured') {
@@ -56,39 +56,69 @@ export function AdminDagensGjoremalDashboard({
   const [loadState, setLoadState] = useState<LoadState>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
 
-  const load = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      const res = await fetch(fetchPath, { cache: 'no-store' });
-      if (!res.ok) {
-        const body = (await res.json().catch(() => ({}))) as { error?: string };
-        setLoadState({
-          status: 'error',
-          message: typeof body.error === 'string' ? body.error : 'Kunne ikke laste oversikten.',
+  const load = useCallback(
+    async (mode: 'initial' | 'refresh' = 'initial') => {
+      setRefreshing(true);
+      try {
+        const res = await fetch(fetchPath, { cache: 'no-store' });
+        if (!res.ok) {
+          const body = (await res.json().catch(() => ({}))) as { error?: string };
+          const message =
+            typeof body.error === 'string' ? body.error : 'Kunne ikke laste oversikten.';
+          setLoadState((prev) => {
+            if (mode === 'refresh' && prev.status === 'ready') {
+              return { ...prev, staleWarning: message };
+            }
+            return { status: 'error', message };
+          });
+          return;
+        }
+        const data = (await res.json()) as AdminOversiktPayload;
+        setLoadState({ status: 'ready', data });
+      } catch {
+        const message = 'Kunne ikke laste oversikten.';
+        setLoadState((prev) => {
+          if (mode === 'refresh' && prev.status === 'ready') {
+            return { ...prev, staleWarning: message };
+          }
+          return { status: 'error', message };
         });
-        return;
+      } finally {
+        setRefreshing(false);
       }
-      const data = (await res.json()) as AdminOversiktPayload;
-      setLoadState({ status: 'ready', data });
-    } catch {
-      setLoadState({ status: 'error', message: 'Kunne ikke laste oversikten.' });
-    } finally {
-      setRefreshing(false);
-    }
-  }, [fetchPath]);
+    },
+    [fetchPath],
+  );
 
   useEffect(() => {
-    void load();
+    void load('initial');
   }, [load]);
 
   const data = loadState.status === 'ready' ? loadState.data : null;
+  const staleWarning = loadState.status === 'ready' ? loadState.staleWarning : undefined;
+
+  const personvernOverdue =
+    data?.personvern.status === 'ready'
+      ? data.personvern.alerts.filter((alert) => alert.overdue)
+      : [];
+  const personvernApproaching =
+    data?.personvern.status === 'ready'
+      ? data.personvern.alerts.filter((alert) => !alert.overdue)
+      : [];
 
   return (
     <div className="space-y-8" data-testid="admin-dagens-gjoremal">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Link
+          href={adminHubRoutes.innhold.publiseringsstudio}
+          className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-border bg-muted/30 px-3 text-sm font-medium hover:bg-muted/50"
+        >
+          Publiseringsstudio
+          <ArrowRight className="h-4 w-4" aria-hidden />
+        </Link>
         <button
           type="button"
-          onClick={() => void load()}
+          onClick={() => void load('refresh')}
           disabled={refreshing}
           className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium hover:bg-muted/60 disabled:opacity-60"
         >
@@ -96,6 +126,16 @@ export function AdminDagensGjoremalDashboard({
           Oppdater
         </button>
       </div>
+
+      {staleWarning ? (
+        <div
+          className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-4 text-sm text-foreground"
+          role="status"
+          data-testid="admin-oversikt-stale-warning"
+        >
+          Oppdatering feilet: {staleWarning}. Viser forrige data.
+        </div>
+      ) : null}
 
       {loadState.status === 'loading' ? (
         <p className="text-sm text-muted-foreground" role="status">
@@ -108,7 +148,7 @@ export function AdminDagensGjoremalDashboard({
           <p className="text-sm text-destructive">{loadState.message}</p>
           <button
             type="button"
-            onClick={() => void load()}
+            onClick={() => void load('initial')}
             className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-border bg-background px-3 text-sm font-medium"
           >
             Prøv igjen
@@ -118,7 +158,44 @@ export function AdminDagensGjoremalDashboard({
 
       {data ? (
         <>
-          {data.personvern.status === 'ready' && data.personvern.alerts.length > 0 ? (
+          {data.personvern.status === 'unavailable' ? (
+            <div
+              className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive"
+              role="alert"
+              data-testid="admin-oversikt-personvern-unavailable"
+            >
+              Kunne ikke laste personvernvarsler. Sjekk innspill-innboksen manuelt.
+            </div>
+          ) : null}
+
+          {personvernOverdue.length > 0 ? (
+            <section
+              className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 shadow-sm"
+              aria-labelledby="admin-oversikt-personvern-overdue"
+              data-testid="admin-oversikt-personvern-overdue"
+            >
+              <h2
+                id="admin-oversikt-personvern-overdue"
+                className="flex items-center gap-2 text-base font-semibold text-destructive"
+              >
+                <AlertTriangle className="h-5 w-5 shrink-0" aria-hidden />
+                Utløpt svarfrist (personvern)
+              </h2>
+              <ul className="mt-3 space-y-2">
+                {personvernOverdue.map((alert) => (
+                  <li key={alert.id} className="text-sm text-foreground">
+                    Henvendelsen har passert svarfrist
+                    {alert.deadlineLabel ? ` (${alert.deadlineLabel})` : ''}.{' '}
+                    <Link href={alert.href} className="font-medium text-brand hover:opacity-90">
+                      Åpne henvendelsen
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          {personvernApproaching.length > 0 ? (
             <section
               className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-4 shadow-sm"
               aria-labelledby="admin-oversikt-personvern"
@@ -132,19 +209,13 @@ export function AdminDagensGjoremalDashboard({
                 Personvernhenvendelse med nær svarfrist
               </h2>
               <ul className="mt-3 space-y-2">
-                {data.personvern.alerts.map((alert) => (
+                {personvernApproaching.map((alert) => (
                   <li key={alert.id} className="text-sm text-foreground">
-                    {alert.overdue ? (
-                      <span className="font-medium text-destructive">Fristen er utløpt.</span>
-                    ) : (
-                      <span>
-                        Svarfrist{' '}
-                        {alert.deadlineLabel ? (
-                          <span className="font-medium">{alert.deadlineLabel}</span>
-                        ) : null}{' '}
-                        (om {alert.daysUntilDeadline} d.)
-                      </span>
-                    )}{' '}
+                    Svarfrist{' '}
+                    {alert.deadlineLabel ? (
+                      <span className="font-medium">{alert.deadlineLabel}</span>
+                    ) : null}{' '}
+                    (om {alert.daysUntilDeadline} d.){' '}
                     <Link href={alert.href} className="font-medium text-brand hover:opacity-90">
                       Åpne henvendelsen
                     </Link>
@@ -154,23 +225,6 @@ export function AdminDagensGjoremalDashboard({
             </section>
           ) : null}
 
-          <section aria-labelledby="admin-oversikt-helse">
-            <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-              <h2 id="admin-oversikt-helse" className="text-sm font-semibold text-foreground">
-                Drift
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Oppdatert {formatSystemHealthUpdatedAt(data.health.updatedAt)}
-              </p>
-            </div>
-            <AdminCompactHealthStrip
-              n8n={data.health.n8n}
-              glitchtip={data.health.glitchtip}
-              uptimeKuma={data.health.uptimeKuma}
-              localAi={data.health.localAi}
-            />
-          </section>
-
           <section aria-labelledby="admin-oversikt-utkast">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -178,14 +232,14 @@ export function AdminDagensGjoremalDashboard({
                   Ventende utkast
                 </h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Per type — tall fra redaksjonspulten. Ingen utkast betyr at køen er tom.
+                  Samme tall som Utkastkø i menyen — per type, med snarvei til neste eller innboks.
                 </p>
               </div>
               <Link
                 href={godkjenningHref()}
                 className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-border bg-muted/30 px-3 text-sm font-medium hover:bg-muted/50"
               >
-                Åpne utkastkøen
+                Åpne utkastkøen ({formatIntNb(data.drafts.totalPending)})
                 <ArrowRight className="h-4 w-4" aria-hidden />
               </Link>
             </div>
@@ -207,8 +261,8 @@ export function AdminDagensGjoremalDashboard({
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {data.drafts.items.map((row) => (
                   <article
-                    key={row.contentType}
-                    data-testid={`admin-oversikt-draft-${row.contentType}`}
+                    key={row.bucketId}
+                    data-testid={`admin-oversikt-draft-${row.bucketId}`}
                     className="flex flex-col rounded-xl border border-border bg-card p-4 shadow-sm"
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -231,9 +285,9 @@ export function AdminDagensGjoremalDashboard({
                           <Link
                             href={row.nextHref}
                             className="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand px-3 text-sm font-medium text-brand-foreground hover:opacity-90"
-                            data-testid={`admin-oversikt-apne-neste-${row.contentType}`}
+                            data-testid={`admin-oversikt-apne-neste-${row.bucketId}`}
                           >
-                            Åpne neste
+                            {row.openAction === 'innboks' ? 'Åpne innboks' : 'Åpne neste'}
                           </Link>
                         ) : null}
                       </div>
@@ -242,6 +296,23 @@ export function AdminDagensGjoremalDashboard({
                 ))}
               </div>
             ) : null}
+          </section>
+
+          <section aria-labelledby="admin-oversikt-helse">
+            <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+              <h2 id="admin-oversikt-helse" className="text-sm font-semibold text-foreground">
+                Drift
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Oppdatert {formatSystemHealthUpdatedAt(data.health.updatedAt)}
+              </p>
+            </div>
+            <AdminCompactHealthStrip
+              n8n={data.health.n8n}
+              glitchtip={data.health.glitchtip}
+              uptimeKuma={data.health.uptimeKuma}
+              localAi={data.health.localAi}
+            />
           </section>
 
           <section
