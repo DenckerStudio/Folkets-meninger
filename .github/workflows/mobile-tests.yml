@@ -6,11 +6,8 @@ on:
   pull_request:
     paths:
       - '.github/workflows/mobile-tests.yml'
-      - '.github/workflows/mobile-tests-ios.yml'
       - 'e2e/mobile/**'
       - 'playwright.mobile.config.ts'
-      - 'package.json'
-      - 'package-lock.json'
 
 concurrency:
   group: mobile-android-${{ github.event.pull_request.number || github.ref }}

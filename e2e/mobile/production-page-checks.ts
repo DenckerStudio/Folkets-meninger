@@ -2,22 +2,55 @@ import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 import type { MobileReadonlyRoute } from './fm-production-routes';
 import { FM_MOBILE_BASE_URL, HOME_NARROW_WIDTH_PX } from './fm-production-routes';
+import {
+  AVSTEMNINGER_LOADING_LABEL,
+  AVSTEMNINGER_OPEN_EMPTY_DESCRIPTION,
+  AVSTEMNINGER_OPEN_EMPTY_TITLE,
+  POLL_LIST_ITEM_SELECTOR,
+  SAK_DETAIL_LINK_SUBSTRING,
+  SAK_LIST_COUNT_RE,
+  SAK_LOADING_EMPTY_COPY,
+} from './route-content-expectations';
 
 export function routeUrl(route: MobileReadonlyRoute): string {
   return `${FM_MOBILE_BASE_URL}${route.path}`;
 }
 
+export function assertHttpSuccess(status: number, path: string): void {
+  expect(status, `HTTP ${status} for ${path}`).toBeGreaterThanOrEqual(200);
+  expect(status, `HTTP ${status} for ${path}`).toBeLessThan(400);
+}
+
+export async function assertSakerHasCases(page: Page): Promise<void> {
+  await expect(page.getByText(SAK_LOADING_EMPTY_COPY)).toHaveCount(0, { timeout: 120_000 });
+  await expect(page.getByText(SAK_LIST_COUNT_RE)).toBeVisible({ timeout: 120_000 });
+  await expect(page.locator(`a[href*="${SAK_DETAIL_LINK_SUBSTRING}"]`).first()).toBeVisible({
+    timeout: 60_000,
+  });
+}
+
+export async function assertAvstemningerLoaded(page: Page): Promise<void> {
+  await expect(page.getByLabel(AVSTEMNINGER_LOADING_LABEL)).toHaveCount(0, { timeout: 120_000 });
+  const pollCard = page.locator(POLL_LIST_ITEM_SELECTOR).first();
+  const emptyOpen = page.getByRole('heading', { name: AVSTEMNINGER_OPEN_EMPTY_TITLE });
+  await expect(pollCard.or(emptyOpen)).toBeVisible({ timeout: 60_000 });
+  if (await emptyOpen.isVisible()) {
+    await expect(page.getByText(AVSTEMNINGER_OPEN_EMPTY_DESCRIPTION)).toBeVisible();
+  }
+}
+
 export async function assertRouteLoadedOnPage(page: Page, route: MobileReadonlyRoute): Promise<void> {
   const url = routeUrl(route);
   const response = await page.goto(url, {
-    waitUntil: 'domcontentloaded',
+    waitUntil: 'load',
     timeout: 120_000,
   });
   expect(response, `missing navigation response for ${route.path}`).not.toBeNull();
-  const status = response!.status();
-  expect(status, `HTTP ${status} for ${route.path}`).toBeLessThan(500);
+  assertHttpSuccess(response!.status(), route.path);
 
-  const heading = page.getByRole('heading', typeof route.heading === 'string' ? { name: route.heading } : { name: route.heading }).first();
+  const heading = page
+    .getByRole('heading', typeof route.heading === 'string' ? { name: route.heading } : { name: route.heading })
+    .first();
   await expect(heading, `heading for ${route.path}`).toBeVisible({ timeout: 60_000 });
 
   if (route.id === 'home') {
@@ -28,8 +61,12 @@ export async function assertRouteLoadedOnPage(page: Page, route: MobileReadonlyR
       );
     }
   }
-}
 
-export async function screenshotRoute(page: Page, route: MobileReadonlyRoute, filePath: string): Promise<void> {
-  await page.screenshot({ path: filePath, fullPage: true });
+  if (route.id === 'saker') {
+    await assertSakerHasCases(page);
+  }
+
+  if (route.id === 'avstemninger') {
+    await assertAvstemningerLoaded(page);
+  }
 }

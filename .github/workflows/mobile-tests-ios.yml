@@ -6,10 +6,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/mobile-tests-ios.yml'
-      - '.github/workflows/mobile-tests.yml'
       - 'e2e/mobile/**'
-      - 'package.json'
-      - 'package-lock.json'
 
 concurrency:
   group: mobile-ios-${{ github.event.pull_request.number || github.ref }}
@@ -24,7 +21,7 @@ env:
 jobs:
   ios-safari:
     name: iOS Simulator (Safari)
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

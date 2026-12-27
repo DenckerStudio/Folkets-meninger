@@ -5,7 +5,7 @@ import { _android as android, type AndroidDevice, type Page } from 'playwright';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { FM_MOBILE_BASE_URL, MOBILE_READONLY_ROUTES } from './fm-production-routes';
-import { assertRouteLoadedOnPage, screenshotRoute } from './production-page-checks';
+import { assertRouteLoadedOnPage } from './production-page-checks';
 
 const ARTIFACT_DIR = path.join('e2e', 'mobile', 'artifacts', 'android');
 
@@ -37,9 +37,9 @@ test.describe('Folkets Meninger — Android Chrome (emulator)', () => {
   });
 
   for (const route of MOBILE_READONLY_ROUTES) {
-    test(`loads ${route.path}`, async ({ page }) => {
+    test(`loads ${route.path}`, async ({ page, androidDevice }) => {
       await assertRouteLoadedOnPage(page, route);
-      await screenshotRoute(page, route, path.join(ARTIFACT_DIR, `${route.id}.png`));
+      await androidDevice.screenshot({ path: path.join(ARTIFACT_DIR, `${route.id}.png`) });
     });
   }
 });

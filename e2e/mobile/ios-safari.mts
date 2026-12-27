@@ -7,6 +7,15 @@ import {
   MOBILE_READONLY_ROUTES,
   type MobileReadonlyRoute,
 } from './fm-production-routes';
+import {
+  AVSTEMNINGER_LOADING_LABEL,
+  AVSTEMNINGER_OPEN_EMPTY_DESCRIPTION,
+  AVSTEMNINGER_OPEN_EMPTY_TITLE,
+  POLL_LIST_ITEM_SELECTOR,
+  SAK_DETAIL_LINK_SUBSTRING,
+  SAK_LIST_COUNT_RE,
+  SAK_LOADING_EMPTY_COPY,
+} from './route-content-expectations';
 
 const ARTIFACT_DIR = path.join('e2e', 'mobile', 'artifacts', 'ios');
 const LOG_PATH = path.join(ARTIFACT_DIR, 'ios-safari.log');
@@ -15,6 +24,26 @@ function log(line: string): void {
   fs.mkdirSync(ARTIFACT_DIR, { recursive: true });
   fs.appendFileSync(LOG_PATH, `${line}\n`);
   console.log(line);
+}
+
+function assertHttpSuccess(status: number, routePath: string): void {
+  if (status < 200 || status >= 400) {
+    throw new Error(`HTTP ${status} for ${routePath}`);
+  }
+}
+
+async function fetchPageStatus(driver: Browser, url: string): Promise<number> {
+  const status = await driver.execute(
+    async (targetUrl: string) => {
+      const res = await fetch(targetUrl, { method: 'GET', credentials: 'omit', redirect: 'follow' });
+      return res.status;
+    },
+    url,
+  );
+  if (typeof status !== 'number') {
+    throw new Error(`could not read HTTP status for ${url}`);
+  }
+  return status;
 }
 
 async function assertHeading(driver: Browser, route: MobileReadonlyRoute): Promise<void> {
@@ -37,9 +66,47 @@ async function assertHeading(driver: Browser, route: MobileReadonlyRoute): Promi
   await heading.waitForDisplayed({ timeout: 60_000 });
 }
 
+async function assertSakerHasCases(driver: Browser): Promise<void> {
+  const empty = await driver.$(`*=${SAK_LOADING_EMPTY_COPY}`);
+  if (await empty.isExisting()) {
+    throw new Error('saker: list still empty or loading (Stortinget data not ready)');
+  }
+  await driver.waitUntil(
+    async () => {
+      const source = await driver.getPageSource();
+      return SAK_LIST_COUNT_RE.test(source);
+    },
+    { timeout: 120_000, timeoutMsg: 'saker: timed out waiting for loaded case count' },
+  );
+  const link = await driver.$(`a[href*="${SAK_DETAIL_LINK_SUBSTRING}"]`);
+  await link.waitForDisplayed({ timeout: 60_000 });
+}
+
+async function assertAvstemningerLoaded(driver: Browser): Promise<void> {
+  await driver.waitUntil(
+    async () => {
+      const loading = await driver.$(`[aria-label="${AVSTEMNINGER_LOADING_LABEL}"]`);
+      return !(await loading.isExisting());
+    },
+    { timeout: 120_000, timeoutMsg: 'avstemninger: loading state did not finish' },
+  );
+  const pollCard = await driver.$(POLL_LIST_ITEM_SELECTOR);
+  const emptyTitle = await driver.$(`*=${AVSTEMNINGER_OPEN_EMPTY_TITLE}`);
+  const hasPoll = await pollCard.isExisting();
+  const hasEmpty = await emptyTitle.isExisting();
+  if (!hasPoll && !hasEmpty) {
+    throw new Error('avstemninger: neither poll cards nor empty state visible');
+  }
+  if (hasEmpty) {
+    const desc = await driver.$(`*=${AVSTEMNINGER_OPEN_EMPTY_DESCRIPTION}`);
+    await desc.waitForDisplayed({ timeout: 30_000 });
+  }
+}
+
 async function runRoute(driver: Browser, route: MobileReadonlyRoute): Promise<void> {
   const url = `${FM_MOBILE_BASE_URL}${route.path}`;
   log(`navigate ${url}`);
+  assertHttpSuccess(await fetchPageStatus(driver, url), route.path);
   await driver.url(url);
 
   const title = await driver.getTitle();
@@ -56,6 +123,14 @@ async function runRoute(driver: Browser, route: MobileReadonlyRoute): Promise<vo
         `mobile-known-issue: homepage clientWidth=${width}px (pre-existing ~${HOME_NARROW_WIDTH_PX}px layout; not a workflow failure)`,
       );
     }
+  }
+
+  if (route.id === 'saker') {
+    await assertSakerHasCases(driver);
+  }
+
+  if (route.id === 'avstemninger') {
+    await assertAvstemningerLoaded(driver);
   }
 
   const screenshotPath = path.join(ARTIFACT_DIR, `${route.id}.png`);
