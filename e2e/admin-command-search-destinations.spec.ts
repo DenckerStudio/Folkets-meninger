@@ -11,10 +11,17 @@ test.describe('Admin kommandomeny — ekte destinasjonspaneler (E2E)', () => {
   });
 
   test('Publiseringsstudio-kortlenker: Shlink-panel viser liste', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`${BASE}?dest=shlink`, { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('command-dest-shlink')).toBeVisible();
     await expect(page.getByText('Opprett ny kortlenke')).toBeVisible();
-    await expect(page.getByText('e2e-test')).toBeVisible();
+    const shlinkList = page.getByTestId('admin-shlink-short-urls');
+    await expect(shlinkList).toBeVisible();
+    // Responsiv tabell: samme rad i kort (md:hidden) og tabell — kun den synlige visningen testes.
+    await expect(
+      shlinkList.getByTestId('admin-shlink-short-urls-table').getByRole('link', { name: /e2e-test/ }),
+    ).toBeVisible();
+    await expect(shlinkList.getByTestId('admin-shlink-short-urls-cards')).toBeHidden();
   });
 
   test('Hindsight-panel: valgt minne lastes fra ID', async ({ page }) => {
@@ -35,7 +42,7 @@ test.describe('Admin kommandomeny — ekte destinasjonspaneler (E2E)', () => {
     await expect(page.getByTestId('command-dest-brukere')).toBeVisible();
     await expect(page.getByLabel('Søk brukere')).toHaveValue('');
     await expect(page.getByTestId('admin-user-detail-sheet')).toBeVisible();
-    await expect(page.getByTestId('admin-user-detail-sheet')).toContainText('E2E Bruker');
+    await expect(page.getByRole('heading', { name: 'E2E Bruker' })).toBeVisible();
     await expect(page.getByTestId('admin-users-desktop-table')).toBeVisible();
   });
 
@@ -47,7 +54,7 @@ test.describe('Admin kommandomeny — ekte destinasjonspaneler (E2E)', () => {
     await expect(page.getByLabel('Søk brukere')).toHaveValue('');
     await expect(page.getByTestId('admin-users-mobile-cards')).toBeVisible();
     await expect(page.getByTestId('admin-user-detail-sheet')).toBeVisible();
-    await expect(page.getByTestId('admin-user-detail-sheet')).toContainText('E2E Bruker');
+    await expect(page.getByRole('heading', { name: 'E2E Bruker' })).toBeVisible();
     await expect(page.getByRole('table')).toBeHidden();
   });
 });
