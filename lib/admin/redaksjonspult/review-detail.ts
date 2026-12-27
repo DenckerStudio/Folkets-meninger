@@ -14,7 +14,7 @@ import {
 import { listIssueContentDraftsForAdminReview } from '@/lib/issue-content-drafts/admin-service';
 import { e2eGetPollDraft } from '@/lib/admin/formbricks/e2e-poll-suggestion-store';
 import { isFormbricksE2eMode } from '@/lib/admin/formbricks/e2e-mode';
-import { getFormbricksPollSuggestionById } from '@/lib/admin/formbricks/poll-suggestions';
+import { getFormbricksPollSuggestionById } from '@/lib/admin/formbricks/poll-suggestions.server';
 import { getPollById } from '@/lib/polls/service';
 
 export type EditorialBlogReviewDetail = {

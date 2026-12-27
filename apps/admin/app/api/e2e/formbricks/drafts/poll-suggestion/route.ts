@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { assertFormbricksE2eApiEnabled } from '@/lib/admin/formbricks/e2e-api-guard';
-import { insertFormbricksPollSuggestion } from '@/lib/admin/formbricks/poll-suggestions';
+import { insertFormbricksPollSuggestion } from '@/lib/admin/formbricks/poll-suggestions.server';
 
 export const dynamic = 'force-dynamic';
 

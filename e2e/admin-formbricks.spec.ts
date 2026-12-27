@@ -57,21 +57,30 @@ test.describe('Formbricks admin-panel', () => {
       },
     });
     expect(saveRes.ok()).toBeTruthy();
+    await expect
+      .poll(async () => {
+        const queueRes = await request.get(`${base}/api/e2e/formbricks/queue?type=avstemningsutkast`);
+        const queueJson = (await queueRes.json()) as { items?: unknown[] };
+        return queueJson.items?.length ?? 0;
+      })
+      .toBeGreaterThan(0);
+
+    const editedQuestion = 'Skal vi vise redigert spørsmål på seddelen?';
 
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/e2e/formbricks/godkjenning');
     await expect(page.getByRole('heading', { name: 'Formbricks utkastkø (E2E)' })).toBeVisible();
-    const queueItem = page.locator('section ul li button').first();
+    const queueItem = page.getByRole('button', { name: 'Klima og partistemmer' });
     await expect(queueItem).toBeVisible({ timeout: 10_000 });
     await queueItem.click();
-    await page.getByLabel('Avstemningsspørsmål').fill('Skal vi vise redigert spørsmål på seddelen?');
+    await page.getByLabel('Avstemningsspørsmål').fill(editedQuestion);
     await page.getByRole('button', { name: 'Lagre endringer' }).click();
     await expect(page.getByText('fortsatt upublisert')).toBeVisible({ timeout: 10_000 });
     await page.getByRole('button', { name: 'Godkjenn som utkast' }).click();
     await expect(page.getByText('Godkjent som utkast.')).toBeVisible({ timeout: 10_000 });
-    await expect(
-      page.getByRole('button', { name: /Klima og partistemmer/ }),
-    ).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole('button', { name: editedQuestion })).toBeVisible({
+      timeout: 10_000,
+    });
   });
 
   test('mobil: endre status med bekreftelse', async ({ page }) => {

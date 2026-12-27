@@ -1,6 +1,6 @@
 import type { FormbricksPollDraftFields } from '@/lib/admin/formbricks/poll-draft-fields';
 import { pollRowTextFromFormbricksFields } from '@/lib/admin/formbricks/poll-draft-fields';
-import type { FormbricksPollSuggestionRow } from '@/lib/admin/formbricks/poll-suggestions';
+import type { FormbricksPollSuggestionRow } from '@/lib/admin/formbricks/poll-suggestion-types';
 
 export type E2eFormbricksPollDraft = {
   id: string;

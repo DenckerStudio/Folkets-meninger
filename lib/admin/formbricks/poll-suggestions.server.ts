@@ -3,38 +3,17 @@ import 'server-only';
 import {
   e2eGetPollSuggestion,
   e2eInsertPollSuggestion,
-  e2eListPendingPollSuggestions,
 } from '@/lib/admin/formbricks/e2e-poll-suggestion-store';
 import { isFormbricksE2eMode } from '@/lib/admin/formbricks/e2e-mode';
-import { htmlToPlainText } from '@/lib/html-document';
-import type { FormbricksFreeTextTheme } from '@/lib/admin/formbricks/types';
-import { getServiceSupabase } from '@/lib/supabase';
+import { validateFormbricksPollQuestionLength } from '@/lib/admin/formbricks/poll-question-limits';
+import type {
+  FormbricksPollSuggestionInput,
+  FormbricksPollSuggestionResult,
+  FormbricksPollSuggestionRow,
+} from '@/lib/admin/formbricks/poll-suggestion-types';
 import { logPostgrestError } from '@/lib/admin/postgrest-error';
-
-export type FormbricksPollSuggestionInput = {
-  surveyId: string;
-  surveyName: string;
-  theme: FormbricksFreeTextTheme;
-  suggestedQuestion: string;
-  adminUserId: string;
-  responseSampleCount: number;
-};
-
-export type FormbricksPollSuggestionRow = {
-  id: string;
-  survey_id: string;
-  survey_name: string;
-  suggested_title: string;
-  suggested_question: string;
-  theme_summary: string;
-  response_sample_count: number;
-  status: string;
-  created_at: string;
-};
-
-export type FormbricksPollSuggestionResult =
-  | { ok: true; id: string }
-  | { ok: false; status: number; error: string };
+import { htmlToPlainText } from '@/lib/html-document';
+import { getServiceSupabase } from '@/lib/supabase';
 
 function plainThemeField(value: string): string {
   return htmlToPlainText(value).trim() || value.trim();
@@ -44,18 +23,28 @@ export async function insertFormbricksPollSuggestion(
   input: FormbricksPollSuggestionInput,
 ): Promise<FormbricksPollSuggestionResult> {
   const title = plainThemeField(input.theme.title).slice(0, 200);
-  const question = plainThemeField(input.suggestedQuestion).slice(0, 280);
+  const question = plainThemeField(input.suggestedQuestion);
   const summary = plainThemeField(input.theme.summary).slice(0, 2000);
-  if (title.length < 2 || question.length < 8) {
-    return { ok: false, status: 400, error: 'Tittel og avstemningstekst må fylles ut' };
+
+  if (title.length < 2) {
+    return { ok: false, status: 400, error: 'Tittel må fylles ut' };
   }
+  const questionCheck = validateFormbricksPollQuestionLength(question);
+  if (!questionCheck.ok) {
+    return { ok: false, status: 400, error: questionCheck.error };
+  }
+  if (summary.length < 10) {
+    return { ok: false, status: 400, error: 'Sammendrag må fylles ut' };
+  }
+
+  const normalizedQuestion = question.trim();
 
   if (isFormbricksE2eMode()) {
     const id = e2eInsertPollSuggestion({
       surveyId: input.surveyId,
       surveyName: input.surveyName.slice(0, 200),
       suggestedTitle: title,
-      suggestedQuestion: question,
+      suggestedQuestion: normalizedQuestion,
       themeSummary: summary,
       responseSampleCount: Math.max(0, input.responseSampleCount),
     });
@@ -73,7 +62,7 @@ export async function insertFormbricksPollSuggestion(
       survey_id: input.surveyId,
       survey_name: input.surveyName.slice(0, 200),
       suggested_title: title,
-      suggested_question: question,
+      suggested_question: normalizedQuestion,
       theme_summary: summary,
       response_sample_count: Math.max(0, input.responseSampleCount),
       created_by: input.adminUserId,
@@ -89,15 +78,9 @@ export async function insertFormbricksPollSuggestion(
   return { ok: true, id: String(data.id) };
 }
 
-export async function listPendingFormbricksPollSuggestions(
-  limit = 40,
+export async function listPendingFormbricksPollSuggestionsDb(
+  limit: number,
 ): Promise<FormbricksPollSuggestionRow[]> {
-  if (isFormbricksE2eMode()) {
-    return e2eListPendingPollSuggestions().slice(0, limit);
-  }
-
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return [];
-
   const client = getServiceSupabase();
   const { data, error } = await client
     .from('formbricks_poll_draft_suggestions')

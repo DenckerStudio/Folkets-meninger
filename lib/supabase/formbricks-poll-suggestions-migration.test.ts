@@ -17,5 +17,6 @@ assert.match(migration, /FOR UPDATE/);
 assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.formbricks_approve_poll_suggestion/);
 assert.match(migration, /REVOKE ALL ON FUNCTION public\.formbricks_approve_poll_suggestion/);
 assert.match(migration, /formbricks_update_poll_suggestion/);
+assert.match(migration, /formbricks_question_too_long/);
 
 console.log('lib/supabase/formbricks-poll-suggestions-migration.test.ts: ok');

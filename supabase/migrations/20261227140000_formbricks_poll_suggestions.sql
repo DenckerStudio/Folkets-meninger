@@ -80,11 +80,14 @@ BEGIN
     RAISE EXCEPTION 'formbricks_not_pending';
   END IF;
 
-  v_question := left(trim(v_row.suggested_question), 130);
+  v_question := trim(v_row.suggested_question);
   v_summary := left(trim(v_row.theme_summary), 2000);
 
   IF char_length(v_question) < 8 THEN
     RAISE EXCEPTION 'formbricks_invalid_question';
+  END IF;
+  IF char_length(v_question) > 130 THEN
+    RAISE EXCEPTION 'formbricks_question_too_long';
   END IF;
 
   v_meta := jsonb_build_object(
@@ -201,6 +204,9 @@ BEGIN
   IF char_length(trim(coalesce(p_suggested_question, ''))) < 8 THEN
     RAISE EXCEPTION 'formbricks_invalid_question';
   END IF;
+  IF char_length(trim(coalesce(p_suggested_question, ''))) > 130 THEN
+    RAISE EXCEPTION 'formbricks_question_too_long';
+  END IF;
   IF char_length(trim(coalesce(p_theme_summary, ''))) < 10 THEN
     RAISE EXCEPTION 'formbricks_invalid_summary';
   END IF;
@@ -208,7 +214,7 @@ BEGIN
   UPDATE public.formbricks_poll_draft_suggestions
   SET
     suggested_title = left(trim(p_suggested_title), 200),
-    suggested_question = left(trim(p_suggested_question), 280),
+    suggested_question = trim(p_suggested_question),
     theme_summary = left(trim(p_theme_summary), 2000),
     updated_at = now()
   WHERE id = p_suggestion_id

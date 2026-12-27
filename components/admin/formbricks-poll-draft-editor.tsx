@@ -57,11 +57,13 @@ export function FormbricksPollDraftEditor({
           className="min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2"
         />
       </label>
-      <label className="block space-y-1 text-sm" htmlFor="formbricks-draft-question">
-        <span className="font-medium text-foreground">Avstemningsspørsmål</span>
-        <span className="block text-xs text-muted-foreground">
+      <div className="block space-y-1 text-sm">
+        <label className="font-medium text-foreground" htmlFor="formbricks-draft-question">
+          Avstemningsspørsmål
+        </label>
+        <p className="text-xs text-muted-foreground">
           Vises som selve avstemningen på stemmeseddelen.
-        </span>
+        </p>
         <textarea
           id="formbricks-draft-question"
           value={question}
@@ -70,7 +72,7 @@ export function FormbricksPollDraftEditor({
           rows={3}
           className="min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2"
         />
-      </label>
+      </div>
       <label className="block space-y-1 text-sm" htmlFor="formbricks-draft-summary">
         <span className="font-medium text-foreground">Nøytralt sammendrag</span>
         <textarea

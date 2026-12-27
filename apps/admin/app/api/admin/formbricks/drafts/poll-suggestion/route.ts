@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin/gate';
-import { insertFormbricksPollSuggestion } from '@/lib/admin/formbricks/poll-suggestions';
+import { insertFormbricksPollSuggestion } from '@/lib/admin/formbricks/poll-suggestions.server';
 
 export const dynamic = 'force-dynamic';
 

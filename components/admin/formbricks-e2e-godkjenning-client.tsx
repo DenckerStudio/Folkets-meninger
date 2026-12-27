@@ -18,7 +18,7 @@ export function FormbricksE2eGodkjenningClient() {
   const [pending, startTransition] = useTransition();
 
   const loadQueue = useCallback(() => {
-    startTransition(async () => {
+    void (async () => {
       setError('');
       const res = await fetch(`${API_BASE}/queue?type=avstemningsutkast`);
       const json = (await res.json()) as { items?: EditorialQueueItem[]; error?: string };
@@ -28,11 +28,11 @@ export function FormbricksE2eGodkjenningClient() {
         return;
       }
       setItems(json.items ?? []);
-    });
+    })();
   }, []);
 
   const loadDetail = useCallback((itemKey: string) => {
-    startTransition(async () => {
+    void (async () => {
       setError('');
       setDetail(null);
       const res = await fetch(`${API_BASE}/review?item=${encodeURIComponent(itemKey)}`);
@@ -43,7 +43,7 @@ export function FormbricksE2eGodkjenningClient() {
       }
       setDetail(json.detail ?? null);
       setSelectedKey(itemKey);
-    });
+    })();
   }, []);
 
   useEffect(() => {
@@ -51,7 +51,7 @@ export function FormbricksE2eGodkjenningClient() {
   }, [loadQueue]);
 
   const runSuggestionAction = (suggestionId: string, action: 'approve' | 'dismiss') => {
-    startTransition(async () => {
+    void (async () => {
       setMessage('');
       setError('');
       const res = await fetch(`${API_BASE}/poll-suggestions`, {
@@ -68,7 +68,7 @@ export function FormbricksE2eGodkjenningClient() {
       loadQueue();
       setDetail(null);
       setSelectedKey(null);
-    });
+    })();
   };
 
   const suggestion =
@@ -143,9 +143,6 @@ export function FormbricksE2eGodkjenningClient() {
                   ok: false,
                   error: typeof json.error === 'string' ? json.error : 'Kunne ikke lagre.',
                 };
-              }
-              if (selectedKey) {
-                loadDetail(selectedKey);
               }
               return { ok: true };
             }}
