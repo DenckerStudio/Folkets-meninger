@@ -2,7 +2,6 @@ import type { GodkjenningInboxType } from '@/lib/admin/hub-routes';
 import type { EditorialQueueContentType } from '@/lib/admin/redaksjonspult/types';
 
 const PANEL_ONLY_TYPES: ReadonlySet<GodkjenningInboxType> = new Set([
-  'systemutkast',
   'sammendrag',
   'oversettelser',
   'innspill-forslag',
@@ -59,5 +58,4 @@ export const GODKJENNING_QUEUE_FILTER_OPTIONS: Array<{
   { value: 'sammendrag', label: 'Sammendrag' },
   { value: 'oversettelser', label: 'Oversettelser' },
   { value: 'innspill-forslag', label: 'Innspill-forslag' },
-  { value: 'systemutkast', label: 'Systemutkast' },
 ];

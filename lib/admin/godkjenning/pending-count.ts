@@ -6,7 +6,6 @@ import { siteFeedbackHasSuggestion } from '@/lib/admin/site-feedback/suggestion-
 import { listSiteFeedbackForAdmin } from '@/lib/admin/site-feedback/service';
 import { listIssueTranslationsForAdmin } from '@/lib/issue-translations/admin-service';
 import { countOrdVsHandlingPendingReview } from '@/lib/admin/ord-vs-handling/service';
-import { listSystemPollDrafts } from '@/lib/polls/service';
 
 function isQueueItemPending(status: string): boolean {
   return status !== 'utløpt' && status !== 'avvist';
@@ -19,12 +18,11 @@ export async function countGodkjenningPending(): Promise<number> {
   }
 
   try {
-    const [queueItems, summaries, translations, systemPolls, innspillPage, ordVsHandlingPending] =
+    const [queueItems, summaries, translations, innspillPage, ordVsHandlingPending] =
       await Promise.all([
       fetchEditorialQueueItems({ includeExpiredBlog: false, includeAvvistBlog: false }),
       listAiSummariesForReview(120).catch(() => []),
       listIssueTranslationsForAdmin().catch(() => []),
-      listSystemPollDrafts(80).catch(() => []),
       listSiteFeedbackForAdmin({ page: 1, pageSize: 100, status: 'ny' }).catch(() => ({
         items: [],
         total: 0,
@@ -41,8 +39,6 @@ export async function countGodkjenningPending(): Promise<number> {
     ).length;
 
     total += translations.filter((row) => !row.published).length;
-
-    total += systemPolls.length;
 
     const suggestionRows = innspillPage.items.filter((row) => siteFeedbackHasSuggestion(row));
     total += suggestionRows.length;

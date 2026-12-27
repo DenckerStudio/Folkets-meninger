@@ -35,19 +35,34 @@ test.describe('Admin navigasjon (etter rydding)', () => {
     await expect(page.getByRole('link', { name: 'Utkastkø' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Hva lurer folk på?' })).toBeVisible();
 
+    await expect(page.getByTestId('admin-mobile-bottom-nav')).toBeHidden();
+
     await page.screenshot({
       path: path.join(ARTIFACT_DIR, 'admin-nav-desktop-after.png'),
       fullPage: true,
     });
   });
 
-  test('mobilmeny via sidebar-trigger', async ({ page }) => {
+  test('mobil: bunnnavigasjon, kortvisning og uten horisontal scroll', async ({ page }) => {
     await page.goto(E2E_NAV_PATH, { waitUntil: 'domcontentloaded' });
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
 
-    await expect(page.getByRole('link', { name: 'Research' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Drift & verktøy' })).toHaveCount(0);
+    const bottomNav = page.getByTestId('admin-mobile-bottom-nav');
+    await expect(bottomNav).toBeVisible();
+    await expect(bottomNav.getByRole('link', { name: 'Oversikt' })).toBeVisible();
+    await expect(bottomNav.getByRole('link', { name: 'Utkastkø' })).toBeVisible();
+    await expect(bottomNav.getByRole('link', { name: 'Publiser' })).toBeVisible();
+    await expect(bottomNav.getByRole('link', { name: 'Statistikk' })).toBeVisible();
+    await expect(bottomNav.getByRole('button', { name: 'Mer' })).toBeVisible();
+
+    await expect(page.getByTestId('admin-responsive-table-e2e-cards')).toBeVisible();
+    await expect(page.getByTestId('admin-responsive-table-e2e-table')).toBeHidden();
+
+    const scrollMetrics = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    }));
+    expect(scrollMetrics.scrollWidth).toBeLessThanOrEqual(scrollMetrics.clientWidth + 1);
 
     await page.screenshot({
       path: path.join(ARTIFACT_DIR, 'admin-nav-mobile-after.png'),
@@ -86,5 +101,11 @@ test.describe('Admin navigasjon (etter rydding)', () => {
     expect(shlinkBody.destination).toBe(
       `${adminHubRoutes.innhold.publiseringsstudio}?verktoy=kortlenker`,
     );
+
+    const reelsLegacy = await request.get(
+      `${E2E_LEGACY_API}?path=${encodeURIComponent('/dashboard/admin/reels')}`,
+    );
+    const reelsBody = (await reelsLegacy.json()) as { destination: string };
+    expect(reelsBody.destination).toBe(adminHubRoutes.godkjenning);
   });
 });
