@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { ExternalLink } from 'lucide-react';
 import type { AdminOpsToolConfig } from '@/lib/admin/ops-tools/admin-ops-tools-config';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
@@ -36,6 +37,8 @@ const DEFAULT_HEADING = {
 
 export function AdminHindsightPanel({ tool }: AdminHindsightPanelProps) {
   const heading = tool ?? DEFAULT_HEADING;
+  const searchParams = useSearchParams();
+  const memoryFocusId = searchParams.get('minne')?.trim() ?? '';
 
   const [loading, setLoading] = useState(true);
   const [overview, setOverview] = useState<OverviewPayload | null>(null);
@@ -68,6 +71,39 @@ export function AdminHindsightPanel({ tool }: AdminHindsightPanelProps) {
   useEffect(() => {
     void loadOverview();
   }, [loadOverview]);
+
+  useEffect(() => {
+    if (!memoryFocusId) return;
+    let cancelled = false;
+    setRecallQuery(memoryFocusId);
+    setRecallError('');
+    setRecallBusy(true);
+    setRecallRan(false);
+    void (async () => {
+      try {
+        const res = await fetch('/api/admin/hindsight/recall', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: memoryFocusId }),
+        });
+        const data = (await res.json()) as { error?: string; results?: RecallRow[] };
+        if (cancelled) return;
+        if (!res.ok) {
+          setRecallError(data.error ?? 'Recall feilet');
+          return;
+        }
+        setRecallResults(data.results ?? []);
+        setRecallRan(true);
+      } catch {
+        if (!cancelled) setRecallError('En feil oppstod ved søk');
+      } finally {
+        if (!cancelled) setRecallBusy(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [memoryFocusId]);
 
   const adminUrl =
     overview && 'adminUrl' in overview && overview.adminUrl

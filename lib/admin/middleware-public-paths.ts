@@ -1,3 +1,4 @@
+import { isAdminCommandSearchE2eMode } from '@/lib/admin/command-search/e2e-mode';
 import { isFormbricksE2eMode } from '@/lib/admin/formbricks/e2e-mode';
 
 /**
@@ -29,6 +30,9 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
     if (pathname === '/e2e/formbricks') return true;
     if (pathname === '/e2e/formbricks/godkjenning') return true;
     if (pathname.startsWith('/api/e2e/formbricks')) return true;
+  }
+  if (isAdminCommandSearchE2eMode()) {
+    if (pathname === '/e2e/admin-command-menu') return true;
   }
   return false;
 }
