@@ -21,7 +21,7 @@ export default function StottPage() {
     <TrustDocLayout
       eyebrow="Støtte"
       title="Støtt Folkets Meninger"
-      description="Engangsdonasjon via Stripe. Du får ikke Stemme+ eller andre abonnementsfordeler."
+      description="Engangsdonasjon via Stripe. Pengene går til drift — det opprettes ikke abonnement eller ekstra stemme."
     >
       <StottDonationClient />
     </TrustDocLayout>

@@ -13,15 +13,6 @@ import { trustedClientIp } from '@/lib/trusted-client-ip';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
-  const ip = trustedClientIp(request);
-  const ipRate = await checkRateLimit(`stemme-plus-donate:ip:${ip}`, 10, 60_000);
-  if (!ipRate.ok) {
-    return NextResponse.json(
-      { error: 'For mange forespørsler. Prøv igjen om litt.' },
-      { status: 429, headers: { 'Retry-After': String(ipRate.retryAfterSeconds) } },
-    );
-  }
-
   if (!isPublicDonationsEnabled()) {
     return NextResponse.json(
       { configured: false, error: PUBLIC_DONATIONS_DISABLED_MESSAGE },
@@ -36,6 +27,15 @@ export async function POST(request: Request) {
         error: 'Betaling er ikke tilgjengelig akkurat nå. Prøv igjen senere.',
       },
       { status: 503 },
+    );
+  }
+
+  const ip = trustedClientIp(request);
+  const ipRate = await checkRateLimit(`stemme-plus-donate:ip:${ip}`, 10, 60_000);
+  if (!ipRate.ok) {
+    return NextResponse.json(
+      { error: 'For mange forespørsler. Prøv igjen om litt.' },
+      { status: 429, headers: { 'Retry-After': String(ipRate.retryAfterSeconds) } },
     );
   }
 
