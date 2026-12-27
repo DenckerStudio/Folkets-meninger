@@ -21,6 +21,7 @@ import {
 
 export type RunSomeMotorOptions = {
   sourceKinds?: SomeMotorAutoSourceKind[];
+  excludeBlogSlugs?: ReadonlySet<string>;
 };
 
 export async function runSomeMotorGeneration(
@@ -33,6 +34,12 @@ export async function runSomeMotorGeneration(
   if (options.sourceKinds?.length) {
     const allowed = new Set(options.sourceKinds);
     candidates = candidates.filter((c) => allowed.has(c.autoSourceKind));
+  }
+  if (options.excludeBlogSlugs?.size) {
+    const excluded = options.excludeBlogSlugs;
+    candidates = candidates.filter(
+      (c) => c.autoSourceKind !== 'blog' || !excluded.has(c.relatedId),
+    );
   }
   const created: SomeMotorRunResult['created'] = [];
   const skipped: SomeMotorSkipEntry[] = [];

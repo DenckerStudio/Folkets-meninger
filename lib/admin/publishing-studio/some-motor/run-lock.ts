@@ -3,6 +3,8 @@ type SomeMotorRunLockState = {
   startedAt: string | null;
 };
 
+const DEFAULT_LOCK_MAX_MS = 2 * 60 * 60 * 1000;
+
 const globalForLock = globalThis as typeof globalThis & {
   __fmSomeMotorRunLock?: SomeMotorRunLockState;
 };
@@ -14,17 +16,43 @@ function lockState(): SomeMotorRunLockState {
   return globalForLock.__fmSomeMotorRunLock;
 }
 
-export function someMotorRunLockStatus(): { running: boolean; startedAt: string | null } {
+function readLockMaxMs(): number {
+  const raw = process.env.PUBLISHING_SOME_MOTOR_RUN_LOCK_MAX_MS?.trim();
+  if (!raw) return DEFAULT_LOCK_MAX_MS;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_LOCK_MAX_MS;
+}
+
+function isLockStale(startedAt: string, maxMs: number): boolean {
+  const startedMs = Date.parse(startedAt);
+  if (!Number.isFinite(startedMs)) return true;
+  return Date.now() - startedMs > maxMs;
+}
+
+export function someMotorRunLockStatus(): {
+  running: boolean;
+  startedAt: string | null;
+  staleReleased?: boolean;
+} {
   const state = lockState();
   return { running: state.running, startedAt: state.startedAt };
 }
 
 /**
  * Hindrer parallelle motorkjøringer i samme Node-prosess (n8n-retry / overlappende cron).
- * Returnerer false når en kjøring allerede er aktiv.
+ * Returnerer false når en kjøring allerede er aktiv (med mindre låsen er utløpt).
  */
 export function tryAcquireSomeMotorRunLock(): boolean {
   const state = lockState();
+  const maxMs = readLockMaxMs();
+  if (state.running && state.startedAt && isLockStale(state.startedAt, maxMs)) {
+    console.warn(
+      '[some-motor] stale run lock released',
+      JSON.stringify({ startedAt: state.startedAt, maxMs }),
+    );
+    state.running = false;
+    state.startedAt = null;
+  }
   if (state.running) return false;
   state.running = true;
   state.startedAt = new Date().toISOString();
@@ -35,4 +63,11 @@ export function releaseSomeMotorRunLock(): void {
   const state = lockState();
   state.running = false;
   state.startedAt = null;
+}
+
+/** Kun for enhetstester */
+export function seedSomeMotorRunLockForTests(startedAt: string): void {
+  const state = lockState();
+  state.running = true;
+  state.startedAt = startedAt;
 }
