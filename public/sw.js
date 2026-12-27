@@ -71,7 +71,6 @@ self.addEventListener('fetch', (event) => {
   if (!isSameOrigin(request.url)) return;
 
   const url = new URL(request.url);
-  if (mustNotCachePath(url.pathname)) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(
@@ -83,6 +82,8 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
+
+  if (mustNotCachePath(url.pathname)) return;
 
   if (!isCacheableStaticPath(url.pathname)) return;
 

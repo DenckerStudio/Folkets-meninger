@@ -57,6 +57,17 @@ test.describe('PWA offline shell', () => {
     });
   });
 
+  test('sensitive navigations show offline page when offline', async ({ page, context }) => {
+    await waitForServiceWorkerReady(page);
+    await context.setOffline(true);
+    await page.evaluate(() => {
+      window.location.assign('/dashboard/min-side');
+    });
+    await expect(page.getByRole('heading', { name: OFFLINE_HEADING, level: 1 })).toBeVisible({
+      timeout: 15_000,
+    });
+  });
+
   test('cache holds only public static assets', async ({ page }) => {
     test.setTimeout(60_000);
     await waitForServiceWorkerReady(page);
