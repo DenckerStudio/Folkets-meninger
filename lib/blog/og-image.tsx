@@ -19,6 +19,11 @@ function truncate(text: string, max: number): string {
   return `${normalized.slice(0, max - 1).trimEnd()}…`;
 }
 
+function normalizeOgText(value: string | null | undefined, fallback: string): string {
+  const normalized = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+  return normalized || fallback;
+}
+
 function isSatoriRasterMime(mime: string): boolean {
   return mime === 'image/png' || mime === 'image/jpeg' || mime === 'image/jpg';
 }
@@ -96,7 +101,9 @@ export async function renderBlogPostOgImage(
 ) {
   const variant = blogCoverVariant(slug);
   const variantStyle = blogCoverVariantStyle(variant);
-  const category = categoryName?.trim() || 'Blogg';
+  const category = normalizeOgText(categoryName, 'Blogg');
+  const safeTitle = normalizeOgText(title, 'Blogginnlegg');
+  const safeExcerpt = typeof excerpt === 'string' ? excerpt.replace(/\s+/g, ' ').trim() : '';
   const publishedLabel = formatBlogDate(publishedAt);
   const fonts = await loadOgFonts();
 
@@ -117,8 +124,10 @@ export async function renderBlogPostOgImage(
           padding: '72px',
           color: variantStyle.color,
           fontFamily: OG_FONT_FAMILY,
-          border: variantStyle.borderColor ? `4px solid ${variantStyle.borderColor}` : undefined,
           boxSizing: 'border-box',
+          ...(variantStyle.borderColor
+            ? { border: `4px solid ${variantStyle.borderColor}` }
+            : {}),
         }}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -158,11 +167,11 @@ export async function renderBlogPostOgImage(
             <div style={{ fontSize: 24, fontWeight: 600, opacity: 0.85 }}>{publishedLabel}</div>
           ) : null}
           <div style={{ fontSize: OG_TITLE_MAX_PX, fontWeight: 700, lineHeight: 1.08 }}>
-            {truncate(title, 120)}
+            {truncate(safeTitle, 120)}
           </div>
-          {excerpt ? (
+          {safeExcerpt ? (
             <div style={{ fontSize: OG_BODY_MIN_PX, lineHeight: 1.35, color: excerptColor, maxWidth: 980 }}>
-              {truncate(excerpt, 160)}
+              {truncate(safeExcerpt, 160)}
             </div>
           ) : null}
         </div>
@@ -183,6 +192,7 @@ export async function renderBlogPostOgImageForPost(input: {
   hero_image_url: string | null;
   published_at: string | null;
 }): Promise<ImageResponse | Response> {
+  const slug = normalizeOgText(input.slug, 'blogginnlegg');
   if (blogOgImageSource(input.hero_image_url) === 'hero' && input.hero_image_url) {
     const fromHero = await renderBlogPostOgImageFromHero(input.hero_image_url);
     if (fromHero) return fromHero;
@@ -190,7 +200,7 @@ export async function renderBlogPostOgImageForPost(input: {
   return renderBlogPostOgImage(
     input.title,
     input.excerpt,
-    input.slug,
+    slug,
     input.category_name,
     input.published_at,
   );
