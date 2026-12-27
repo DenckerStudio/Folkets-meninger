@@ -206,6 +206,7 @@ jobs:
           npx playwright test e2e/glossary-tooltips.spec.ts
           npx playwright test e2e/email-otp-paste.spec.ts
           npx playwright test e2e/site-logo-visibility.spec.ts
+          CI=1 FM_PWA_E2E_REUSE_SERVER=1 npm run test:e2e:pwa-offline
       - name: fm-admin build og Playwright (publiseringsstudio-faner)
         env:
           FM_PUBLISHING_STUDIO_E2E_PAGE: '1'
