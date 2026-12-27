@@ -223,26 +223,33 @@ export default function AdminStatistikkClient({
     }
   }, []);
 
-  const loadOverview = useCallback(async (days: AdminStatsPeriodDays) => {
-    setLoadState({ status: 'loading' });
-    try {
-      const res = await fetch(`/api/admin/analytics/overview?days=${days}`, {
-        credentials: 'same-origin',
-      });
-      if (!res.ok) {
-        setLoadState({ status: 'error' });
-        return;
-      }
-      const data = (await res.json()) as AdminAnalyticsOverview;
-      setLoadState({ status: 'ready', data });
-    } catch {
-      setLoadState({ status: 'error' });
-    }
-  }, []);
-
   useEffect(() => {
-    void loadOverview(periodDays);
-  }, [loadOverview, periodDays]);
+    const controller = new AbortController();
+    setLoadState({ status: 'loading' });
+    void (async () => {
+      try {
+        const res = await fetch(`/api/admin/analytics/overview?days=${periodDays}`, {
+          credentials: 'same-origin',
+          signal: controller.signal,
+        });
+        if (!res.ok) {
+          if (!controller.signal.aborted) {
+            setLoadState({ status: 'error' });
+          }
+          return;
+        }
+        const data = (await res.json()) as AdminAnalyticsOverview;
+        if (!controller.signal.aborted) {
+          setLoadState({ status: 'ready', data });
+        }
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setLoadState({ status: 'error' });
+      }
+    })();
+    return () => controller.abort();
+  }, [periodDays]);
 
   useEffect(() => {
     void loadUnlighthouse();

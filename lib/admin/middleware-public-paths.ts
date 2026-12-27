@@ -28,6 +28,9 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
   if (process.env.FM_STATISTIKK_E2E === '1' && pathname === '/e2e/admin-statistikk') {
     return true;
   }
+  if (process.env.FM_ADMIN_OVERSIKT_E2E === '1' && pathname === '/e2e/admin-oversikt') {
+    return true;
+  }
   if (isFormbricksE2eMode()) {
     if (pathname === '/e2e/formbricks') return true;
     if (pathname === '/e2e/formbricks/godkjenning') return true;

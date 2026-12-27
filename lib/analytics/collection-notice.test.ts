@@ -25,6 +25,7 @@ const statistikkTrafikkPanel = readFileSync(
 );
 assert.match(statistikkTrafikkPanel, /isAnalyticsEnabled\(\)/);
 assert.match(statistikkTrafikkPanel, /AnalyticsCollectionDisabled/);
+assert.match(statistikkTrafikkPanel, /suppressDisabledNotice/);
 
 const personalShare = readFileSync(
   join(process.cwd(), 'components/share/personal-share-panel.tsx'),

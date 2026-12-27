@@ -124,7 +124,7 @@ DROP FUNCTION IF EXISTS public.admin_get_share_link_stats(uuid, int);
 CREATE OR REPLACE FUNCTION public.admin_get_share_link_stats(
   p_admin_user_id uuid,
   p_limit int DEFAULT 50,
-  p_days int DEFAULT 30
+  p_days int DEFAULT NULL
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -140,7 +140,12 @@ DECLARE
 BEGIN
   v_actor := public.require_admin_user_id(p_admin_user_id);
   v_limit := LEAST(GREATEST(COALESCE(p_limit, 50), 1), 200);
-  v_days := GREATEST(1, LEAST(COALESCE(p_days, 30), 90));
+
+  IF p_days IS NULL THEN
+    v_days := NULL;
+  ELSE
+    v_days := GREATEST(1, LEAST(p_days, 90));
+  END IF;
 
   SELECT COALESCE(jsonb_agg(row_to_json(t)::jsonb ORDER BY t.clicks DESC), '[]'::jsonb)
   INTO v_rows
@@ -158,7 +163,10 @@ BEGIN
     JOIN auth.users u ON u.id = sl.created_by
     LEFT JOIN public.analytics_events ae ON ae.share_link_id = sl.id
       AND ae.event_name = 'share_link_click'
-      AND ae.occurred_at >= now() - make_interval(days => v_days)
+      AND (
+        v_days IS NULL
+        OR ae.occurred_at >= now() - make_interval(days => v_days)
+      )
     WHERE sl.revoked_at IS NULL
     GROUP BY sl.id, u.email
     ORDER BY clicks DESC

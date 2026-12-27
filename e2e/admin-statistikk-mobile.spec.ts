@@ -199,6 +199,7 @@ test.describe('Admin statistikk (4 faner)', () => {
   test('gammel fane=trafikk viser fortsatt trafikkinnhold', async ({ page }) => {
     await mockAnalyticsApis(page);
     await page.goto(`${E2E_STATISTIKK_PATH}?fane=trafikk`, { waitUntil: 'networkidle' });
+    await expect(page.getByText('Laster trafikkinnsikt')).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Trafikk (Rybbit)' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Trafikk og innhold' })).toHaveAttribute(
       'aria-selected',

@@ -36,3 +36,25 @@ export function isPersonvernResponseOverdue(
   if (deadlineDay === null) return false;
   return osloCalendarDayNumber(now) > deadlineDay;
 }
+
+/** Kalenderdager til svarfrist (negativ = fristen er passert). */
+export function personvernDaysUntilDeadline(
+  createdAt: string,
+  now: Date = new Date(),
+): number | null {
+  const deadlineDay = personvernResponseDeadlineDayNumber(createdAt);
+  if (deadlineDay === null) return null;
+  return deadlineDay - osloCalendarDayNumber(now);
+}
+
+export function isPersonvernDeadlineApproaching(
+  createdAt: string,
+  now: Date = new Date(),
+  answered: boolean,
+  withinDays = 7,
+): boolean {
+  if (answered) return false;
+  const daysLeft = personvernDaysUntilDeadline(createdAt, now);
+  if (daysLeft === null) return false;
+  return daysLeft >= 0 && daysLeft <= withinDays;
+}
