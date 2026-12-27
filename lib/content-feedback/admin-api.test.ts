@@ -142,7 +142,7 @@ assert.match(panelSrc, /regeneration_hint/);
 assert.match(panelSrc, /json\.regeneration === false/);
 assert.match(panelSrc, /AI_SUMMARY_DESCRIPTION_WITHOUT_REGEN/);
 assert.match(panelSrc, /showRegenerationHint/);
-assert.match(panelSrc, /content-feedback\/capabilities/);
+assert.match(panelSrc, /contentFeedbackApiPath\}\/capabilities/);
 assert.match(panelSrc, /min-h-10/);
 assert.match(panelSrc, /skipDisabled/);
 assert.match(panelSrc, /Lukk/);
