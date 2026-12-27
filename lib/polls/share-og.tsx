@@ -4,6 +4,7 @@ import { isPollVotingOpen } from '@/lib/polls/format';
 import { redactPollTotalsForViewer } from '@/lib/polls/poll-distribution-reveal';
 import type { PollRecord, PollTotals } from '@/lib/polls/types';
 import { isPollOgTotalsOnlyReveal } from '@/lib/polls/share-og-bar';
+import { loadOgHorizontalLogoDataUrl, OgHorizontalBrandLogo } from '@/lib/seo/og-brand-logo';
 import { loadOgFonts, OG_FONT_FAMILY } from '@/lib/seo/og-fonts';
 import {
   SHARE_OG_FALLBACK_CACHE_CONTROL,
@@ -277,6 +278,7 @@ export async function renderPollShareOgImage(
   const votingOpen = isPollVotingOpen(poll);
   const ogTotals = redactPollTotalsForViewer(totals, votingOpen, false);
   const fonts = await loadOgFonts();
+  const brandLogoSrc = await loadOgHorizontalLogoDataUrl('dark');
   const measurer = await loadPollOgTitleMeasurer();
   const { fontSize: titleSize, titleLines } = resolvePollOgTitleDisplayWithMeasurer(
     poll.title,
@@ -300,10 +302,7 @@ export async function renderPollShareOgImage(
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center' }}>
-          <div style={{ display: 'flex', fontSize: 32, fontWeight: 700, letterSpacing: -1 }}>
-            <span>Folkets&nbsp;</span>
-            <span style={{ color: '#ff9fb1' }}>Meninger</span>
-          </div>
+          <OgHorizontalBrandLogo dataUrl={brandLogoSrc} height={40} />
           <div
             style={{
               display: 'flex',
@@ -364,6 +363,7 @@ export async function renderPollShareOgFallback(
   cacheControl: string = SHARE_OG_FALLBACK_CACHE_CONTROL,
 ): Promise<ImageResponse> {
   const fonts = await loadOgFonts();
+  const brandLogoSrc = await loadOgHorizontalLogoDataUrl('dark');
   return new ImageResponse(
     (
       <div
@@ -379,9 +379,7 @@ export async function renderPollShareOgFallback(
           background: 'linear-gradient(135deg, #001a4a 0%, #00205b 55%, #0a3d9e 100%)',
         }}
       >
-        <div style={{ display: 'flex', fontSize: 32, fontWeight: 700 }}>
-          Folkets <span style={{ color: '#ff9fb1' }}>Meninger</span>
-        </div>
+        <OgHorizontalBrandLogo dataUrl={brandLogoSrc} height={40} />
         <div style={{ display: 'flex', fontSize: OG_TITLE_MAX_PX, fontWeight: 700, lineHeight: 1.12 }}>
           Les saker, følg høringer og si din mening.
         </div>

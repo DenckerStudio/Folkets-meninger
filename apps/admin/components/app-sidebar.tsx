@@ -2,7 +2,7 @@
 
 import type { ComponentProps } from "react"
 import Link from "next/link"
-import { Shield } from "lucide-react"
+import { SiteLogo } from "@/components/brand/site-logo"
 import { AdminHubNav } from "@/admin-components/admin-hub-nav"
 import {
   Sidebar,
@@ -31,7 +31,7 @@ export function AppSidebar({ navBadgeCounts, cmsLink = null, ...props }: AppSide
               className="min-h-11"
               render={<Link href={adminHubRoutes.oversikt} />}
             >
-              <Shield className="size-5 shrink-0 text-brand" aria-hidden />
+              <SiteLogo layout="symbol" className="size-8 shrink-0" />
               <span className="text-base font-semibold tracking-tight">Admin</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
