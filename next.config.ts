@@ -25,6 +25,24 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        source: '/(favicon\\.ico|favicon\\.svg|apple-icon\\.png|icon-.*\\.png)',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=3600, must-revalidate',
+          },
+        ],
+      },
+      {
+        source: '/brand/:path*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=3600, must-revalidate',
+          },
+        ],
+      },
+      {
         // Embeddable widget: open to all hosts (the content is public and
         // votes cannot be cast inside the iframe).
         source: '/embed/:path*',
