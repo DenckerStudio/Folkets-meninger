@@ -9,7 +9,7 @@ import {
 import type { AdminOversiktPersonvernAlert } from '@/lib/admin/oversikt/types';
 import { getServiceSupabase } from '@/lib/supabase';
 
-const PERSONVERN_INBOX_HREF = `${adminHubRoutes.innhold.innspill}?category=personvern&status=ny`;
+const PERSONVERN_HENVENDELSER_INNSPILL_HREF = `${adminHubRoutes.innhold.henvendelser}?fane=innspill`;
 
 export async function loadAdminOversiktPersonvernAlerts(): Promise<{
   status: 'ready' | 'unavailable';
@@ -56,7 +56,7 @@ export async function loadAdminOversiktPersonvernAlerts(): Promise<{
       deadlineLabel: personvernResponseDeadlineLabel(createdAt),
       daysUntilDeadline,
       overdue,
-      href: `${PERSONVERN_INBOX_HREF}&highlight=${encodeURIComponent(id)}`,
+      href: PERSONVERN_HENVENDELSER_INNSPILL_HREF,
     });
   }
 

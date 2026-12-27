@@ -121,7 +121,11 @@ function AdminBrukereAdminsPanel() {
   );
 }
 
-export default function AdminBrukereClient() {
+export default function AdminBrukereClient({
+  openUserIdFromQuery,
+}: {
+  openUserIdFromQuery?: string;
+}) {
   const [tab, setTab] = useState<TabId>('all');
 
   return (
@@ -145,7 +149,11 @@ export default function AdminBrukereClient() {
       />
 
       <div role="tabpanel" aria-labelledby={`brukere-${tab}`}>
-        {tab === 'all' ? <AdminUsersTable /> : <AdminBrukereAdminsPanel />}
+        {tab === 'all' ? (
+          <AdminUsersTable initialOpenUserId={openUserIdFromQuery ?? null} />
+        ) : (
+          <AdminBrukereAdminsPanel />
+        )}
       </div>
 
       <AdminBackLink />
