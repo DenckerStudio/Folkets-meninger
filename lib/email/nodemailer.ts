@@ -11,6 +11,7 @@ import type { DigestFrequency } from '@/lib/notifications/channels';
 import type { PreparedDigest } from '@/lib/notifications/enrichment';
 import { contactMessageCategoryLabel, type ContactMessageCategoryId } from '@/lib/contact/categories';
 import { STEMME_PLUS_MONTHLY_PRICE_NOK } from '@/lib/stemme-plus/constants';
+import { transactionalEmailBrandLogoHtml } from '@/lib/email/brand-email-header';
 
 let cachedTransporter: Transporter | null = null;
 
@@ -41,6 +42,7 @@ export async function sendWelcomeEmail(input: WelcomeEmailInput) {
   const greeting = input.name?.trim() ? `Hei ${input.name.trim()}!` : 'Hei!';
   const html = `
     <div style="font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; line-height: 1.5;">
+      ${transactionalEmailBrandLogoHtml()}
       <h2>${greeting}</h2>
       <p>Takk for at du registrerte deg. Du kan nå følge saker, stemme og få varsler om det du bryr deg om.</p>
       <p>Hilsen<br/>Folkets Meninger</p>
