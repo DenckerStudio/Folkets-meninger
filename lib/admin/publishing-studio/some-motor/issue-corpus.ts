@@ -4,6 +4,10 @@ import { getLastPastVoteEventDate } from '@/lib/sak-voting-window';
 import type { SakVotering } from '@/lib/alignment/types';
 import { pickPrimaryVotering, voteringDecidedCount } from '@/lib/stortinget-voteringer';
 import { fetchSakVoteringer } from '@/lib/stortinget-voteringer';
+import { firstCompleteSentencesUpTo } from '@/lib/admin/publishing-studio/some-motor/text-complete';
+import {
+  resolveSakMilestoneFromIssueData,
+} from '@/lib/admin/publishing-studio/some-motor/sak-milestone';
 import { getServiceSupabase } from '@/lib/supabase';
 
 const MAX_SOME_CORPUS_CHARS = 6_500;
@@ -13,6 +17,8 @@ export type SomeMotorIssueRow = {
   title: string | null;
   summary: string | null;
   detail_json: unknown;
+  voting_closes_at?: string | null;
+  ferdigbehandlet?: boolean | null;
 };
 
 function clean(value: unknown): string | null {
@@ -57,7 +63,7 @@ export async function fetchSomeMotorIssueRows(ids: string[]): Promise<Map<string
   const service = getServiceSupabase();
   const { data } = await service
     .from('stortinget_issues')
-    .select('id, title, summary, detail_json')
+    .select('id, title, summary, detail_json, voting_closes_at, ferdigbehandlet')
     .in('id', unique);
   for (const row of data ?? []) {
     const id = typeof row.id === 'string' ? row.id : '';
@@ -67,9 +73,28 @@ export async function fetchSomeMotorIssueRows(ids: string[]): Promise<Map<string
       title: typeof row.title === 'string' ? row.title : null,
       summary: typeof row.summary === 'string' ? row.summary : null,
       detail_json: row.detail_json,
+      voting_closes_at:
+        typeof row.voting_closes_at === 'string' ? row.voting_closes_at : null,
+      ferdigbehandlet:
+        typeof row.ferdigbehandlet === 'boolean' ? row.ferdigbehandlet : null,
     });
   }
   return map;
+}
+
+export function sakMilestoneForIssueRow(
+  row: SomeMotorIssueRow,
+  now = new Date(),
+  lookbackDays = 14,
+): string {
+  const detail = detailFromRow(row);
+  return resolveSakMilestoneFromIssueData({
+    detail,
+    votingClosesAt: row.voting_closes_at ?? null,
+    ferdigbehandlet: row.ferdigbehandlet ?? null,
+    now,
+    lookbackDays,
+  });
 }
 
 export async function buildSomeMotorIssueCorpus(
@@ -122,10 +147,10 @@ export async function buildSomeMotorIssueCorpus(
     corpus = `${corpus.slice(0, MAX_SOME_CORPUS_CHARS)}\n[... avkortet ...]`;
   }
 
-  const suggestedLead =
-    innstilling?.slice(0, 220) ||
-    summary?.slice(0, 220) ||
-    `${title} — les dokumentene og stem på Folkets Meninger.`;
+  const suggestedLead = firstCompleteSentencesUpTo(
+    innstilling || summary || `${title} — les dokumentene og stem på Folkets Meninger.`,
+    280,
+  );
 
   return { corpus, suggestedLead };
 }
@@ -133,9 +158,14 @@ export async function buildSomeMotorIssueCorpus(
 export async function buildCorpusMapForIssueIds(
   ids: string[],
   extrasById?: Map<string, { trafficPageviews?: number; trafficPeriodLabel?: string }>,
-): Promise<Map<string, { corpus: string; suggestedLead: string; title: string }>> {
+): Promise<
+  Map<string, { corpus: string; suggestedLead: string; title: string; sakMilestone: string }>
+> {
   const rows = await fetchSomeMotorIssueRows(ids);
-  const out = new Map<string, { corpus: string; suggestedLead: string; title: string }>();
+  const out = new Map<
+    string,
+    { corpus: string; suggestedLead: string; title: string; sakMilestone: string }
+  >();
   await Promise.all(
     [...rows.entries()].map(async ([id, row]) => {
       const built = await buildSomeMotorIssueCorpus(row, extrasById?.get(id));
@@ -144,7 +174,8 @@ export async function buildCorpusMapForIssueIds(
         clean(detailFromRow(row)?.korttittel) ||
         clean(detailFromRow(row)?.tittel) ||
         `Sak ${id}`;
-      out.set(id, { ...built, title });
+      const sakMilestone = sakMilestoneForIssueRow(row);
+      out.set(id, { ...built, title, sakMilestone });
     }),
   );
   return out;

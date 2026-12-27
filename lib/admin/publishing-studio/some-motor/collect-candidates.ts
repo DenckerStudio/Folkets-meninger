@@ -112,8 +112,9 @@ export async function collectSomeMotorCandidates(
       const suggestedBody =
         enriched?.suggestedLead ||
         `${label} — ${trafficNote} på Folkets Meninger.`;
+      const sakMilestone = enriched?.sakMilestone ?? 'interest';
       out.push({
-        fingerprint: `traffic:${row.issueId}`,
+        fingerprint: `sak:${row.issueId}:${sakMilestone}`,
         autoSourceKind: 'traffic',
         relatedKind: 'sak',
         relatedId: row.issueId,
@@ -130,8 +131,10 @@ export async function collectSomeMotorCandidates(
               source: row.path,
             },
           ],
+          sakMilestone,
         },
         issueId: row.issueId,
+        sakMilestone,
       });
     }
   }

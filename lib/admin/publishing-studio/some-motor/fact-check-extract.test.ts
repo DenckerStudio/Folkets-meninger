@@ -14,6 +14,16 @@ const reviewCorpus = 'Statsbudsjettet / Sak 12345 / 2026-12-20 / 45 %';
 
 assert.deepEqual(extractPersonNamesFromPostText('Jonas Gahr Støre stemte for.'), ['Jonas Gahr Støre']);
 assert.ok(extractKnownPoliticianSurnamesFromPostText('Statsminister Støre var i debatten.').includes('Støre'));
+
+const maiSet = new Set(['mai']);
+assert.deepEqual(extractKnownPoliticianSurnamesFromPostText('Mai er en god måned for demokrati.', maiSet), []);
+assert.equal(
+  runSomeMotorEditorialGuard({
+    postText: 'Mai kan by på nye voteringer.',
+    sourceCorpus: 'Stortingssak / høringsfrist i mai',
+  }).ok,
+  true,
+);
 assert.equal(surnameSupportedByCorpus('Støre', 'Debatt med Jonas Gahr Støre'), true);
 
 assert.equal(normalizeNumberKey('4 200'), '4200');

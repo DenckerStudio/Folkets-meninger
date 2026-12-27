@@ -27,6 +27,8 @@ export type SomeMotorCandidate = {
   suggestedBody: string;
   factReceipt: Record<string, unknown>;
   issueId: string | null;
+  /** Sak-milepæl for tverrgående dedup (vote/soon/hearing/summary/interest). */
+  sakMilestone?: string | null;
 };
 
 export type SomeMotorSkipReason =

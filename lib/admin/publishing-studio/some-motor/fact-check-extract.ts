@@ -15,7 +15,24 @@ const ORG_PHRASE_BLOCKLIST = new Set(
 
 const PERSON_NAME_RE = /\b([A-ZÆØÅ][a-zæøåé]+(?:\s+[A-ZÆØÅ][a-zæøåé]+){1,3})\b/g;
 
-const SINGLE_CAPITALIZED_WORD_RE = /\b([A-ZÆØÅ][a-zæøåé]{2,})\b/g;
+const SINGLE_CAPITALIZED_WORD_RE = /\b([A-ZÆØÅ][a-zæøåé]{3,})\b/g;
+
+const NORWEGIAN_MONTH_NAMES = new Set(
+  [
+    'januar',
+    'februar',
+    'mars',
+    'april',
+    'mai',
+    'juni',
+    'juli',
+    'august',
+    'september',
+    'oktober',
+    'november',
+    'desember',
+  ].map((m) => m.toLowerCase()),
+);
 
 /** Heltall og desimaltall (norsk format), uten prosentkrav. */
 const NUMBER_TOKEN_RE =
@@ -67,8 +84,10 @@ export function extractKnownPoliticianSurnamesFromPostText(
   const found: string[] = [];
   for (const match of text.matchAll(SINGLE_CAPITALIZED_WORD_RE)) {
     const word = match[1]?.trim() ?? '';
-    if (!word || word.length < 3) continue;
-    if (surnameSet.has(word.toLowerCase())) {
+    if (!word || word.length < 4) continue;
+    const lower = word.toLowerCase();
+    if (NORWEGIAN_MONTH_NAMES.has(lower)) continue;
+    if (surnameSet.has(lower)) {
       found.push(word);
     }
   }

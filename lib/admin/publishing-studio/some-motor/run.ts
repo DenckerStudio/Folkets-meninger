@@ -16,10 +16,8 @@ import type {
   SomeMotorRunResult,
   SomeMotorSkipEntry,
 } from '@/lib/admin/publishing-studio/some-motor/types';
-import {
-  createAutoSomeDraftIfAbsent,
-  hasActiveSomeDraftFingerprint,
-} from '@/lib/admin/publishing-studio/service';
+import { checkSakDraftDedupForChannel } from '@/lib/admin/publishing-studio/some-motor/sak-draft-dedupe';
+import { createAutoSomeDraftIfAbsent } from '@/lib/admin/publishing-studio/service';
 
 export type RunSomeMotorOptions = {
   sourceKinds?: SomeMotorAutoSourceKind[];
@@ -70,21 +68,38 @@ export async function runSomeMotorGeneration(
     }
 
     for (const channel of AUTO_SOME_CHANNELS) {
-      const fingerprint = `${candidate.fingerprint}:${channel}`;
-      const exists = await hasActiveSomeDraftFingerprint(channel, fingerprint);
-      if (exists.tableMissing) {
+      const sakMilestone =
+        candidate.sakMilestone ??
+        (candidate.issueId ? 'interest' : null);
+
+      const dedup =
+        candidate.issueId && sakMilestone
+          ? await checkSakDraftDedupForChannel({
+              candidate,
+              channel,
+              sakMilestone,
+            })
+          : {
+              allow: true as const,
+              generationFingerprint: `${candidate.fingerprint}:${channel}`,
+            };
+
+      const fingerprint = dedup.generationFingerprint;
+
+      if ('tableMissing' in dedup && dedup.tableMissing) {
         skipped.push({
           fingerprint,
           reason: 'table_missing',
-          detail: 'Tabellen publishing_some_drafts mangler.',
+          detail: dedup.detail,
         });
         continue;
       }
-      if (exists.exists) {
+
+      if (!dedup.allow) {
         skipped.push({
           fingerprint,
           reason: 'duplicate',
-          detail: 'Utkast finnes allerede for samme kanal og kilde.',
+          detail: dedup.detail,
         });
         continue;
       }
@@ -160,7 +175,7 @@ export async function runSomeMotorGeneration(
           related_kind: candidate.relatedKind,
           related_id: candidate.relatedId,
           related_title: candidate.relatedTitle,
-          generation_fingerprint: fingerprint,
+          generation_fingerprint: dedup.generationFingerprint,
           auto_source_kind: candidate.autoSourceKind,
           internal_fact_receipt: {
             ...candidate.factReceipt,

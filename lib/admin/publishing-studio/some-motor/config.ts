@@ -27,6 +27,6 @@ export function readSomeMotorFreshnessConfig(): SomeMotorFreshnessConfig {
     blogLookbackDays: readPositiveInt('PUBLISHING_SOME_BLOG_LOOKBACK_DAYS', 14),
     debattenLookbackDays: readPositiveInt('PUBLISHING_SOME_DEBATTEN_LOOKBACK_DAYS', 14),
     stortingetLookbackDays: readPositiveInt('PUBLISHING_SOME_STORTINGET_LOOKBACK_DAYS', 14),
-    stortingetCandidateLimit: readPositiveInt('PUBLISHING_SOME_STORTINGET_CANDIDATE_LIMIT', 8),
+    stortingetCandidateLimit: readPositiveInt('PUBLISHING_SOME_STORTINGET_CANDIDATE_LIMIT', 4),
   };
 }

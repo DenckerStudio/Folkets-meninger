@@ -58,7 +58,10 @@ export async function buildSomeMotorSearchCandidates(
 
 async function rowToCandidate(
   row: MatchedSearchEntityRow,
-  issueCorpus: Map<string, { corpus: string; suggestedLead: string; title: string }>,
+  issueCorpus: Map<
+    string,
+    { corpus: string; suggestedLead: string; title: string; sakMilestone: string }
+  >,
   period: { start: string; end: string },
 ): Promise<SomeMotorCandidate | null> {
   const periodLabel = formatNbDateRange(period.start, period.end);
@@ -75,8 +78,9 @@ async function rowToCandidate(
     const suggestedBody =
       enriched?.suggestedLead ||
       `${title} — flere søker på Folkets Meninger (${row.count} søk ${periodLabel}).`;
+    const sakMilestone = enriched?.sakMilestone ?? 'interest';
     return {
-      fingerprint: `search:sak:${issueId}`,
+      fingerprint: `sak:${issueId}:${sakMilestone}`,
       autoSourceKind: 'search',
       relatedKind: 'sak',
       relatedId: issueId,
@@ -93,8 +97,10 @@ async function rowToCandidate(
             source: 'search_query_logs',
           },
         ],
+        sakMilestone,
       },
       issueId,
+      sakMilestone,
     };
   }
 
