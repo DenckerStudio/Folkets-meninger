@@ -6,8 +6,16 @@ import {
 } from '@/lib/min-side/settings';
 import { routes } from '@/lib/routes';
 
-const prevPaused = process.env.NEXT_PUBLIC_FM_STEMME_PLUS_PAUSED;
-process.env.NEXT_PUBLIC_FM_STEMME_PLUS_PAUSED = '1';
+const prevFmPaused = process.env.FM_STEMME_PLUS_PAUSED;
+const prevPublicPaused = process.env.NEXT_PUBLIC_FM_STEMME_PLUS_PAUSED;
+
+function setStemmePlusPaused(paused: boolean) {
+  const value = paused ? '1' : '0';
+  process.env.FM_STEMME_PLUS_PAUSED = value;
+  process.env.NEXT_PUBLIC_FM_STEMME_PLUS_PAUSED = value;
+}
+
+setStemmePlusPaused(true);
 
 assert.equal(resolveMinSideSettingsSection('stemme-plus'), 'personvern');
 assert.equal(resolveMinSideSettingsSection('nokler'), 'preferanser');
@@ -20,14 +28,19 @@ assert.match(
 );
 assert.match(legacyMinSidePathRedirect(`${base}/nokler`) ?? '', /del=personvern/);
 
-process.env.NEXT_PUBLIC_FM_STEMME_PLUS_PAUSED = '0';
+setStemmePlusPaused(false);
 assert.equal(resolveMinSideSettingsSection('stemme-plus'), 'stemme-plus');
 assert.match(minSideLegacyStemmePlusSettingsHref(), /del=stemme-plus/);
 
-if (prevPaused === undefined) {
+if (prevFmPaused === undefined) {
+  delete process.env.FM_STEMME_PLUS_PAUSED;
+} else {
+  process.env.FM_STEMME_PLUS_PAUSED = prevFmPaused;
+}
+if (prevPublicPaused === undefined) {
   delete process.env.NEXT_PUBLIC_FM_STEMME_PLUS_PAUSED;
 } else {
-  process.env.NEXT_PUBLIC_FM_STEMME_PLUS_PAUSED = prevPaused;
+  process.env.NEXT_PUBLIC_FM_STEMME_PLUS_PAUSED = prevPublicPaused;
 }
 
 console.log('lib/min-side/settings.test.ts: ok');

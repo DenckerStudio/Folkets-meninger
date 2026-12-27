@@ -152,8 +152,6 @@ const LEGACY_TAB_TO_PATH: Record<string, string> = {
   innstillinger: mainTabHref('hjertesaker'),
   preferanser: minSideSettingsHref('preferanser'),
   varsler: minSideSettingsHref('varsler'),
-  'stemme-plus': minSideLegacyStemmePlusSettingsHref(),
-  nokler: minSideLegacyStemmePlusSettingsHref(),
   'min-data': minSideSettingsHref('personvern'),
   personvern: minSideSettingsHref('personvern'),
   'stemmer-og-meninger': mainTabHref('mine-holdninger'),
@@ -161,6 +159,9 @@ const LEGACY_TAB_TO_PATH: Record<string, string> = {
 
 export function legacyTabRedirectPath(tab: string | null): string | null {
   if (!tab) return null;
+  if (tab === 'stemme-plus' || tab === 'nokler') {
+    return minSideLegacyStemmePlusSettingsHref();
+  }
   return LEGACY_TAB_TO_PATH[tab] ?? null;
 }
 
