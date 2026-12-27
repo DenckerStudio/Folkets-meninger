@@ -1,3 +1,4 @@
+import { isStemmePlusProductPausedPublic } from '@/lib/product/flags';
 import { routes } from '@/lib/routes';
 
 export const MIN_SIDE_SETTINGS_DEL_PARAM = 'del' as const;
@@ -27,6 +28,13 @@ export function minSideSettingsHref(
     return settingsBase;
   }
   return `${settingsBase}?${MIN_SIDE_SETTINGS_DEL_PARAM}=${encodeURIComponent(section)}`;
+}
+
+export function visibleMinSideSettingsSections() {
+  if (isStemmePlusProductPausedPublic()) {
+    return MIN_SIDE_SETTINGS_SECTIONS.filter((section) => section.id !== 'stemme-plus');
+  }
+  return MIN_SIDE_SETTINGS_SECTIONS;
 }
 
 export function resolveMinSideSettingsSection(

@@ -4,7 +4,8 @@ import { isSpellingContext } from '@/lib/chat/actions';
 import { resolveRettsskrivingResult } from '@/lib/chat/rettskriving';
 import { byokOutboundForUser } from '@/lib/byok/outbound';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { requireStemmePlus } from '@/lib/stemme-plus/entitlement';
+import { isUserByokEnabled } from '@/lib/product/flags';
+import { requirePremiumFeatureAccess } from '@/lib/stemme-plus/entitlement';
 import { getServerSupabase } from '@/lib/supabase-server';
 import { trustedClientIp } from '@/lib/trusted-client-ip';
 
@@ -21,7 +22,7 @@ function logDecryptFailure(error: unknown): void {
 }
 
 export async function POST(request: Request) {
-  const gate = await requireStemmePlus();
+  const gate = await requirePremiumFeatureAccess();
   if (!gate.ok) {
     return Response.json({ error: gate.error }, { status: gate.status });
   }
@@ -62,7 +63,9 @@ export async function POST(request: Request) {
   const session = await getServerSupabase();
   let credential = null;
   try {
-    credential = await loadDecryptedByok(gate.userId, session);
+    credential = isUserByokEnabled()
+      ? await loadDecryptedByok(gate.userId, session)
+      : null;
   } catch (error) {
     if (error instanceof ByokEncryptionNotConfiguredError) {
       credential = null;

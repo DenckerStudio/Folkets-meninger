@@ -2,11 +2,22 @@ import { NextResponse } from 'next/server';
 import { getUser } from '@/lib/supabase-server';
 import { parseOneTimeDonationAmountNok } from '@/lib/stemme-plus/amount-nok';
 import { isStripeCheckoutConfigured } from '@/lib/stripe/config';
+import {
+  isPublicDonationsEnabled,
+  PUBLIC_DONATIONS_DISABLED_MESSAGE,
+} from '@/lib/product/flags';
 import { createOneTimeDonationCheckoutSession } from '@/lib/stripe/subscription';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
+  if (!isPublicDonationsEnabled()) {
+    return NextResponse.json(
+      { configured: false, error: PUBLIC_DONATIONS_DISABLED_MESSAGE },
+      { status: 503 },
+    );
+  }
+
   if (!isStripeCheckoutConfigured()) {
     return NextResponse.json(
       {

@@ -67,6 +67,9 @@ export function ComposerStemmeAssists({
         const json = (await res.json()) as {
           tier?: string;
           has_byok?: boolean;
+          premium_features_unlocked?: boolean;
+          stemme_plus_paused?: boolean;
+          user_byok_enabled?: boolean;
         };
         if (!res.ok) {
           setFetchedGate(
@@ -77,8 +80,11 @@ export function ComposerStemmeAssists({
         setFetchedGate(
           resolveChatGate({
             authenticated: true,
-            hasStemmePlus: json.tier === 'stemme_plus',
+            hasStemmePlus:
+              json.tier === 'stemme_plus' || Boolean(json.premium_features_unlocked),
             hasByok: Boolean(json.has_byok),
+            stemmePlusPaused: Boolean(json.stemme_plus_paused),
+            userByokEnabled: Boolean(json.user_byok_enabled),
           }),
         );
       } catch {

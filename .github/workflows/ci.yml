@@ -205,6 +205,7 @@ jobs:
           npx playwright test e2e/pr-pakke-3-public.spec.ts
           npx playwright test e2e/glossary-tooltips.spec.ts
           npx playwright test e2e/email-otp-paste.spec.ts
+          npx playwright test e2e/stemme-plus-paused.spec.ts
       - name: fm-admin build og Playwright (publiseringsstudio-faner)
         env:
           FM_PUBLISHING_STUDIO_E2E_PAGE: '1'

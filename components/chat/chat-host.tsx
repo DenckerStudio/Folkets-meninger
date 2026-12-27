@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useEffect, useRef } from 'react';
+import { isAiChatEnabledPublic } from '@/lib/product/flags';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { ChatOrb } from '@/components/chat/chat-orb';
 import { ChatPanel } from '@/components/chat/chat-panel';
@@ -36,6 +37,10 @@ function ChatUrlBridge() {
 }
 
 export function ChatHost() {
+  if (!isAiChatEnabledPublic()) {
+    return null;
+  }
+
   return (
     <>
       <ChatOrb />

@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { listOllamaModels } from '@/lib/byok/ollama-list.server';
 import { byokStorageReady, getByokMeta } from '@/lib/byok/service';
 import { byokOutboundForUser } from '@/lib/byok/outbound';
-import { requireStemmePlus } from '@/lib/stemme-plus/entitlement';
+import { blockIfUserByokDisabled } from '@/lib/byok/user-guard';
+import { requirePremiumFeatureAccess } from '@/lib/stemme-plus/entitlement';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,7 +12,10 @@ export const dynamic = 'force-dynamic';
  * the LLM settings can offer a dropdown without exposing `base_url` to the browser.
  */
 export async function GET() {
-  const gate = await requireStemmePlus();
+  const disabled = blockIfUserByokDisabled();
+  if (disabled) return disabled;
+
+  const gate = await requirePremiumFeatureAccess();
   if (!gate.ok) {
     return NextResponse.json({ error: gate.error }, { status: gate.status });
   }

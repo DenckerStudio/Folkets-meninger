@@ -14,6 +14,7 @@ import {
 } from '@/lib/hearing-innspill/apply-draft';
 import { PdfDownloadButton } from '@/components/pdf/pdf-download-button';
 import { userHasPublicIdentity } from '@/lib/identity/public-identity';
+import { isUserLlmAssistEnabledPublic } from '@/lib/product/flags';
 
 export default function HearingCommentForm({
   stortingetHearingId,
@@ -144,7 +145,7 @@ export default function HearingCommentForm({
     );
   }
 
-  const canDraft = stemmePlus === 'active';
+  const canDraft = isUserLlmAssistEnabledPublic() && stemmePlus === 'active';
   const stemmePlusPending = stemmePlus === 'pending';
   const draftButtonDisabled = stemmePlusPending || !canDraft || draftLoading;
 
