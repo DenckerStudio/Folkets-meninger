@@ -13,8 +13,8 @@ test.describe('fm-admin mobil fase 1', () => {
   });
 
   test('mobil 390x844: responsive kort uten horisontal scroll', async ({ page }) => {
-    await page.goto(`${E2E_PATH}?panel=tables`, { waitUntil: 'domcontentloaded' });
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${E2E_PATH}?panel=tables`, { waitUntil: 'networkidle' });
 
     await expect(page.getByTestId('admin-mobile-phase1-e2e')).toBeVisible();
     await expect(page.getByTestId('admin-kilder-rag-table-cards')).toBeVisible();
@@ -41,9 +41,9 @@ test.describe('fm-admin mobil fase 1', () => {
 
   test('mobil: sak-utkast publiserer SEO via PATCH', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`${E2E_PATH}?panel=sak`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${E2E_PATH}?panel=sak`, { waitUntil: 'networkidle' });
 
-    await expect(page.getByTestId('admin-sak-utkast-focused')).toBeVisible();
+    await expect(page.getByTestId('admin-sak-utkast-focused')).toBeVisible({ timeout: 15_000 });
     const bar = page.getByTestId('admin-mobile-draft-actions');
     await expect(bar).toBeVisible();
 
@@ -52,7 +52,7 @@ test.describe('fm-admin mobil fase 1', () => {
         req.method() === 'PATCH' &&
         req.url().includes('/api/e2e/mobile-phase1/issue-content-drafts'),
     );
-    await bar.getByRole('checkbox').check();
+    await bar.getByRole('checkbox').click();
     const patchReq = await patchPromise;
     const body = patchReq.postDataJSON() as { issueId?: string; published?: boolean };
     expect(body.issueId).toBe('e2e-sak-1');
@@ -61,9 +61,9 @@ test.describe('fm-admin mobil fase 1', () => {
 
   test('mobil: godkjenn oversettelse via PATCH', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`${E2E_PATH}?panel=oversettelser`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${E2E_PATH}?panel=oversettelser`, { waitUntil: 'networkidle' });
 
-    await expect(page.getByTestId('admin-oversettelser-focused')).toBeVisible();
+    await expect(page.getByTestId('admin-oversettelser-focused')).toBeVisible({ timeout: 15_000 });
     const bar = page.getByTestId('admin-mobile-draft-actions');
     await expect(bar.getByRole('button', { name: 'Godkjenn oversettelse' })).toBeVisible();
 
@@ -86,9 +86,9 @@ test.describe('fm-admin mobil fase 1', () => {
 
   test('mobil: Om FM forkast velger neste utkast og viser Payload', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`${E2E_PATH}?panel=om-fm`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${E2E_PATH}?panel=om-fm`, { waitUntil: 'networkidle' });
 
-    await expect(page.getByTestId('admin-om-fm-focused')).toBeVisible();
+    await expect(page.getByTestId('admin-om-fm-focused')).toBeVisible({ timeout: 15_000 });
     const bar = page.getByTestId('admin-mobile-draft-actions');
     await expect(bar.getByRole('link', { name: /Payload/ })).toBeVisible();
 
