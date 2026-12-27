@@ -39,7 +39,7 @@ export function ResponsiveRankedTable({
     <div>
       <h3 className="mb-3 text-sm font-semibold text-foreground">{title}</h3>
 
-      <ul className="divide-y divide-border rounded-xl border border-border sm:hidden">
+      <ul className="divide-y divide-border rounded-xl border border-border md:hidden">
         {rows.map((row) => (
           <li key={row.id} className="flex min-h-11 items-center justify-between gap-3 px-3 py-2.5">
             <span
@@ -60,7 +60,7 @@ export function ResponsiveRankedTable({
         ))}
       </ul>
 
-      <div className="hidden overflow-x-auto rounded-xl border border-border sm:block">
+      <div className="hidden overflow-x-auto rounded-xl border border-border md:block">
         <table className="min-w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/40 text-left">

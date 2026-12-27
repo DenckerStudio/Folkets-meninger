@@ -35,19 +35,66 @@ test.describe('Admin navigasjon (etter rydding)', () => {
     await expect(page.getByRole('link', { name: 'Utkastkø' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Hva lurer folk på?' })).toBeVisible();
 
+    await expect(page.getByTestId('admin-mobile-bottom-nav')).toBeHidden();
+
     await page.screenshot({
       path: path.join(ARTIFACT_DIR, 'admin-nav-desktop-after.png'),
       fullPage: true,
     });
   });
 
-  test('mobilmeny via sidebar-trigger', async ({ page }) => {
+  test('mobil: bunnnavigasjon, kortvisning og uten horisontal scroll', async ({ page }) => {
     await page.goto(E2E_NAV_PATH, { waitUntil: 'domcontentloaded' });
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
 
-    await expect(page.getByRole('link', { name: 'Research' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Drift & verktøy' })).toHaveCount(0);
+    const bottomNav = page.getByTestId('admin-mobile-bottom-nav');
+    await expect(bottomNav).toBeVisible();
+    await expect(bottomNav.getByRole('link', { name: 'Oversikt' })).toBeVisible();
+    await expect(bottomNav.getByRole('link', { name: 'Utkastkø' })).toBeVisible();
+    await expect(bottomNav.getByRole('link', { name: 'Publiser' })).toBeVisible();
+    await expect(bottomNav.getByRole('link', { name: 'Statistikk' })).toBeVisible();
+    await expect(bottomNav.getByRole('button', { name: 'Mer' })).toBeVisible();
+
+    await expect(page.getByTestId('admin-responsive-table-e2e-cards')).toBeVisible();
+    await expect(page.getByTestId('admin-responsive-table-e2e-table')).toBeHidden();
+
+    await expect(page.getByTestId('admin-mobile-nav-badge-godkjenning')).toHaveText('3');
+
+    await bottomNav.getByRole('button', { name: 'Mer' }).click();
+    const moreSheet = page.getByRole('dialog', { name: 'Alle admin-sider' });
+    await expect(moreSheet).toBeVisible();
+    await expect(moreSheet.getByRole('link', { name: 'Hva lurer folk på?' })).toBeVisible();
+    await moreSheet.getByRole('button', { name: 'Lukk' }).click();
+    await expect(moreSheet).toBeHidden();
+
+    const noteField = page.getByTestId('e2e-note-field');
+    await noteField.scrollIntoViewIfNeeded();
+    const actionBarMetrics = await page.evaluate(() => {
+      const note = document.querySelector<HTMLElement>('[data-testid="e2e-note-field"]');
+      const bar = document.querySelector<HTMLElement>('[data-testid="admin-mobile-draft-actions"]');
+      const bottomNavEl = document.querySelector<HTMLElement>('[data-testid="admin-mobile-bottom-nav"]');
+      if (!note || !bar || !bottomNavEl) return null;
+      const noteRect = note.getBoundingClientRect();
+      const barRect = bar.getBoundingClientRect();
+      const navRect = bottomNavEl.getBoundingClientRect();
+      return {
+        noteBottom: noteRect.bottom,
+        barTop: barRect.top,
+        barBottom: barRect.bottom,
+        navTop: navRect.top,
+      };
+    });
+    expect(actionBarMetrics).not.toBeNull();
+    if (actionBarMetrics) {
+      expect(actionBarMetrics.noteBottom).toBeLessThanOrEqual(actionBarMetrics.barTop + 2);
+      expect(actionBarMetrics.barBottom).toBeLessThanOrEqual(actionBarMetrics.navTop + 2);
+    }
+
+    const scrollMetrics = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    }));
+    expect(scrollMetrics.scrollWidth).toBeLessThanOrEqual(scrollMetrics.clientWidth + 1);
 
     await page.screenshot({
       path: path.join(ARTIFACT_DIR, 'admin-nav-mobile-after.png'),
@@ -86,5 +133,11 @@ test.describe('Admin navigasjon (etter rydding)', () => {
     expect(shlinkBody.destination).toBe(
       `${adminHubRoutes.innhold.publiseringsstudio}?verktoy=kortlenker`,
     );
+
+    const reelsLegacy = await request.get(
+      `${E2E_LEGACY_API}?path=${encodeURIComponent('/dashboard/admin/reels')}`,
+    );
+    const reelsBody = (await reelsLegacy.json()) as { destination: string };
+    expect(reelsBody.destination).toBe(adminHubRoutes.godkjenning);
   });
 });

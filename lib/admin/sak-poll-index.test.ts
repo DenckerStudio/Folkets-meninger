@@ -13,6 +13,12 @@ const pageSrc = readFileSync(
   'utf8',
 );
 assert.match(pageSrc, /listAdminSakPollIndex/);
-assert.match(pageSrc, /routes\.adminSakPoll/);
+assert.match(pageSrc, /AdminSakPollIndexTable/);
+
+const tableSrc = readFileSync(
+  join(process.cwd(), 'components/admin/admin-sak-poll-index-table.tsx'),
+  'utf8',
+);
+assert.match(tableSrc, /routes\.adminSakPoll/);
 
 console.log('lib/admin/sak-poll-index.test.ts: ok');
