@@ -10,6 +10,7 @@ import { adminHubRoutes } from '@/lib/admin/hub-routes';
 import { loadAdminOpsToolsForPlacement } from '@/lib/admin/ops-tools/placements';
 import type { AdminOpsToolId } from '@/lib/admin/ops-tools/admin-ops-tools-config';
 import type { AdminAnalyticsEmbedToolId } from '@/lib/admin/analytics/admin-analytics-embed-tools';
+import { statistikkShouldOpenDriftSection } from '@/lib/admin/analytics/statistikk-tabs';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,7 +38,6 @@ export default async function AdminStatistikkPage({
   const initialStatTab = faneRaw?.trim() || null;
 
   const umamiAdminUrl = process.env.UMAMI_ADMIN_URL?.trim() || null;
-  const umamiShareUrl = process.env.UMAMI_SHARE_URL?.trim() || null;
 
   return (
     <div className="space-y-6">
@@ -45,16 +45,21 @@ export default async function AdminStatistikkPage({
       <PageHeader
         as="h1"
         title="Statistikk"
-        description="Plattformtall, trafikk, deling, feil og innebygde analyseverktøy."
+        description="Trafikk, engasjement, ytelse og eksport — med driftslenker i egen seksjon nederst."
       />
       <AdminStatistikkClient
         umamiAdminUrl={umamiAdminUrl}
-        umamiShareUrl={umamiShareUrl}
         analyticsEmbedTools={embedTools}
         initialAnalyticsEmbedTabId={initialEmbedTab}
         opsEmbedTools={opsTools}
         initialOpsEmbedTabId={initialOpsTab}
         initialTabId={initialStatTab}
+        initialLegacyFane={faneRaw ?? null}
+        initialVerktoy={typeof verktoyRaw === 'string' ? verktoyRaw : null}
+        openDriftOnLoad={statistikkShouldOpenDriftSection(
+          faneRaw ?? null,
+          typeof verktoyRaw === 'string' ? verktoyRaw : null,
+        )}
       />
     </div>
   );

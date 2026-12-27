@@ -11,6 +11,12 @@ const hookSrc = readFileSync(
   'utf8');
 
 assert.match(clientSrc, /useUmamiActiveVisitors/);
+assert.match(clientSrc, /AdminStatistikkPeriodToolbar/);
+const toolbarSrc = readFileSync(
+  join(process.cwd(), 'components/admin/analytics/admin-statistikk-period-toolbar.tsx'),
+  'utf8',
+);
+assert.match(toolbarSrc, /«Aktive nå» er sanntid/);
 assert.doesNotMatch(
   clientSrc,
   /umamiData\?\.activeVisitors/,
