@@ -21,6 +21,8 @@ import {
   fallbackInsightLabel,
   resolveInsightPageTitles,
 } from '@/lib/admin/editorial-insight/resolve-page-titles';
+import { loadEditorialInsightFormbricksThemes } from '@/lib/admin/editorial-insight/formbricks-theme-summaries';
+import { enrichInsightThemesWithNewsValue } from '@/lib/admin/editorial-insight/news-value-score';
 import { groupInsightThemesHybrid } from '@/lib/admin/editorial-insight/theme-grouping';
 import type { EditorialInsightPeriodDays } from '@/lib/admin/editorial-insight/period';
 import {
@@ -254,6 +256,24 @@ export async function loadEditorialInsightPayload(args: {
     readerSignals,
   });
 
+  const themesWithNews = await enrichInsightThemesWithNewsValue(themeResult.themes);
+  const themes = themesWithNews.map((theme) => ({
+    ...theme,
+    newsValueScore: theme.newsValueScore,
+    newsValueRationale: theme.rationale,
+    newsValueAiUsed: theme.aiUsed,
+  }));
+
+  const formbricksThemesLoad = await loadEditorialInsightFormbricksThemes();
+  const formbricksThemes = formbricksThemesLoad.rows.map((row) => {
+    const score = Math.min(100, Math.round(18 + row.answerCount * 8));
+    return {
+      ...row,
+      newsValueScore: score,
+      newsValueRationale: `${row.answerCount} anonyme svar i perioden.`,
+    };
+  });
+
   return {
     periodDays,
     generatedAt: new Date().toISOString(),
@@ -266,7 +286,9 @@ export async function loadEditorialInsightPayload(args: {
     searchKeywords,
     feedback,
     readerSignals: readerSignals.slice(0, 32),
-    themes: themeResult.themes,
+    themes,
     themeGrouping: themeResult.aiUsed ? 'ai' : 'deterministic',
+    formbricksThemes,
+    formbricksThemesConfigured: formbricksThemesLoad.configured,
   };
 }

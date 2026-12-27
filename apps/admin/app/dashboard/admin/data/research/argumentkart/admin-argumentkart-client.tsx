@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useState, useTransition } from 'react';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, CheckCircle2, Loader2, Scale } from 'lucide-react';
 import { AdminBackLink } from '@/admin-components/admin-app-shell';
+import { EditorialInsightQuickDraftButtons } from '@/components/admin/editorial-insight/editorial-insight-quick-draft-buttons';
 import { PublicSiteLink } from '@/components/admin/public-site-link';
 import { PageHeader } from '@/components/page-header';
 import { Select } from '@/components/ui/select';
@@ -84,6 +85,7 @@ type Props = {
 export default function AdminArgumentkartClient({ initialView }: Props) {
   const router = useRouter();
   const view = initialView;
+  const [compareIds, setCompareIds] = useState<string[]>([]);
 
   function pushFilters(theme: string, weekStart: string) {
     const qs = new URLSearchParams({ tema: theme, uke: weekStart });
@@ -91,6 +93,20 @@ export default function AdminArgumentkartClient({ initialView }: Props) {
   }
 
   const map = view.map;
+  const newThisWeek = map
+    ? [...map.argumentsFor, ...map.argumentsAgainst].filter((row) => row.delta > 0)
+    : [];
+
+  const activeSuggested =
+    map?.suggestedIssues.slice(0, 4) ?? [];
+
+  function toggleCompare(issueId: string) {
+    setCompareIds((prev) => {
+      if (prev.includes(issueId)) return prev.filter((id) => id !== issueId);
+      if (prev.length >= 4) return prev;
+      return [...prev, issueId];
+    });
+  }
 
   return (
     <div className="space-y-6">
@@ -235,6 +251,81 @@ export default function AdminArgumentkartClient({ initialView }: Props) {
                         </div>
                       ))}
                     </dl>
+                  </section>
+
+                  {newThisWeek.length > 0 ? (
+                    <section className="space-y-3">
+                      <h3 className="text-lg font-semibold text-foreground">Nytt denne uken</h3>
+                      <ul className="space-y-2">
+                        {newThisWeek.slice(0, 8).map((row) => (
+                          <li
+                            key={`${row.argument.slice(0, 40)}-${row.delta}`}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2"
+                          >
+                            <span className="text-sm text-foreground">{row.argument}</span>
+                            <DeltaBadge delta={row.delta} />
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  ) : null}
+
+                  {activeSuggested.length >= 2 ? (
+                    <section className="space-y-3">
+                      <h3 className="text-lg font-semibold text-foreground">
+                        Sammenlign aktive saker (2–4)
+                      </h3>
+                      <p className="text-sm text-muted-foreground">
+                        Velg opptil fire av de mest aktive forslagene for å sammenligne før du lager utkast.
+                      </p>
+                      <ul className="space-y-2">
+                        {activeSuggested.map((item) => (
+                          <li key={item.issueId} className="flex flex-wrap items-center gap-2">
+                            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+                              <input
+                                type="checkbox"
+                                checked={compareIds.includes(item.issueId)}
+                                onChange={() => toggleCompare(item.issueId)}
+                                className="h-4 w-4 rounded border-border"
+                              />
+                              Sak {item.issueId} — {item.reason}
+                            </label>
+                          </li>
+                        ))}
+                      </ul>
+                      {compareIds.length >= 2 ? (
+                        <div className="rounded-xl border border-dashed border-border bg-muted/20 p-4 text-sm text-foreground">
+                          Sammenligner {compareIds.length} saker: {compareIds.join(', ')}.
+                          <div className="mt-3">
+                            <EditorialInsightQuickDraftButtons
+                              periodDays={30}
+                              source={{
+                                kind: 'theme',
+                                themeId: `argumentkart-${map.theme}`,
+                                title: `Argumentkart: ${map.theme}`,
+                                summary: `Sammenligning av saker ${compareIds.join(', ')}.`,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      ) : null}
+                    </section>
+                  ) : null}
+
+                  <section className="space-y-3 rounded-xl border border-border bg-card p-4">
+                    <h3 className="text-lg font-semibold text-foreground">Utkast fra kartet</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Blogg- og avstemningsutkast lagres kun som utkast i utkastkøen.
+                    </p>
+                    <EditorialInsightQuickDraftButtons
+                      periodDays={30}
+                      source={{
+                        kind: 'theme',
+                        themeId: `argumentkart-${map.id}`,
+                        title: map.theme,
+                        summary: `Argumentkart uke ${map.weekStart}.`,
+                      }}
+                    />
                   </section>
 
                   <div className="grid gap-6 lg:grid-cols-2">

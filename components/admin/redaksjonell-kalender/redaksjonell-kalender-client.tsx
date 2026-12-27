@@ -14,6 +14,11 @@ import {
   EditorialChannelBadge,
   EditorialStatusBadge,
 } from '@/components/admin/redaksjonell-kalender/editorial-calendar-badges';
+import {
+  EditorialCalendarSidePanel,
+  defaultMobileCalendarView,
+} from '@/components/admin/redaksjonell-kalender/editorial-calendar-side-panel';
+import { formatDayHeading } from '@/lib/admin/redaksjonell-kalender/client-format';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { FilterTokenBar } from '@/components/ui/filter-token-bar';
 import {
@@ -44,17 +49,13 @@ type ViewMode = 'maned' | 'uke' | 'liste';
 
 type EditorialCalendarClientProps = {
   initial: EditorialCalendarApiResponse;
+  calendarApi?: string;
+  rescheduleApi?: string;
 };
 
 function monthTitle(year: number, monthIndex: number): string {
   const date = new Date(Date.UTC(year, monthIndex, 1, 12));
   return formatDate(date, { month: 'long', year: 'numeric' });
-}
-
-function formatDayHeading(key: string): string {
-  const [year, month, day] = key.split('-').map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day, 12));
-  return formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
 function ChannelStatusStrip({
@@ -117,14 +118,18 @@ function CalendarItemRow({ item }: { item: EditorialCalendarItem }) {
   );
 }
 
-export function RedaksjonellKalenderClient({ initial }: EditorialCalendarClientProps) {
+export function RedaksjonellKalenderClient({
+  initial,
+  calendarApi = '/api/admin/redaksjonell-kalender',
+  rescheduleApi = '/api/admin/redaksjonell-kalender/reschedule',
+}: EditorialCalendarClientProps) {
   const today = osloParts(new Date());
   const todayKey = dayKey(new Date());
   const [data, setData] = useState(initial);
   const [channelFilter, setChannelFilter] = useState<string>('alle');
   const [statusFilter, setStatusFilter] = useState<string>('alle');
   const [search, setSearch] = useState('');
-  const [viewMode, setViewMode] = useState<ViewMode>('maned');
+  const [viewMode, setViewMode] = useState<ViewMode>(() => defaultMobileCalendarView());
   const [year, setYear] = useState(today.year);
   const [month, setMonth] = useState(today.month);
   const [weekOffset, setWeekOffset] = useState(0);
@@ -181,6 +186,11 @@ export function RedaksjonellKalenderClient({ initial }: EditorialCalendarClientP
     return map.get(selectedKey) ?? [];
   }, [monthItems, selectedKey]);
 
+  const planningPool = useMemo(
+    () => filtered.filter((item) => item.status === 'utkast' || item.status === 'planlagt'),
+    [filtered],
+  );
+
   const reload = useCallback(() => {
     startTransition(async () => {
       setError('');
@@ -192,7 +202,7 @@ export function RedaksjonellKalenderClient({ initial }: EditorialCalendarClientP
         from: from.toISOString(),
         to: to.toISOString(),
       });
-      const res = await fetch(`/api/admin/redaksjonell-kalender?${params.toString()}`);
+      const res = await fetch(`${calendarApi}?${params.toString()}`);
       const json = (await res.json()) as EditorialCalendarApiResponse & { error?: string };
       if (!res.ok) {
         setError(typeof json.error === 'string' ? json.error : 'Kunne ikke laste kalenderen.');
@@ -200,6 +210,15 @@ export function RedaksjonellKalenderClient({ initial }: EditorialCalendarClientP
       }
       setData(json);
     });
+  }, [calendarApi]);
+
+  const handleRescheduled = useCallback((itemId: string, calendarAt: string) => {
+    setData((prev) => ({
+      ...prev,
+      items: prev.items.map((item) =>
+        item.id === itemId ? { ...item, calendarAt, status: 'planlagt' } : item,
+      ),
+    }));
   }, []);
 
   function shiftMonth(delta: number) {
@@ -402,17 +421,20 @@ export function RedaksjonellKalenderClient({ initial }: EditorialCalendarClientP
               })}
             </div>
           </div>
-          <div className="min-w-0 space-y-3">
-            <h3 className="text-sm font-semibold text-foreground">{formatDayHeading(selectedKey)}</h3>
-            {selectedDayItems.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Ingen planlagte elementer denne dagen.</p>
-            ) : (
-              <ul className="space-y-3">
+          <div className="space-y-3">
+            <EditorialCalendarSidePanel
+              selectedKey={selectedKey}
+              items={planningPool.length > 0 ? planningPool : selectedDayItems}
+              rescheduleApi={rescheduleApi}
+              onRescheduled={handleRescheduled}
+            />
+            {selectedDayItems.length > 0 ? (
+              <ul className="space-y-2">
                 {selectedDayItems.map((item) => (
                   <CalendarItemRow key={item.id} item={item} />
                 ))}
               </ul>
-            )}
+            ) : null}
           </div>
         </div>
       ) : null}

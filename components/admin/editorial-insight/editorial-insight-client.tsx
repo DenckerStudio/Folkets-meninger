@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { FilePenLine, Loader2, Search } from 'lucide-react';
+import { Loader2, Search } from 'lucide-react';
 import { PublicSiteLink } from '@/components/admin/public-site-link';
-import { EditorialInsightDraftDialog } from '@/components/admin/editorial-insight/editorial-insight-draft-dialog';
+import { EditorialInsightQuickDraftButtons } from '@/components/admin/editorial-insight/editorial-insight-quick-draft-buttons';
 import { EditorialInsightPeriodPicker } from '@/components/admin/editorial-insight/editorial-insight-period-picker';
 import { EditorialInsightSourceBadge } from '@/components/admin/editorial-insight/editorial-insight-source-badge';
 import {
@@ -16,45 +16,28 @@ import type {
   EditorialInsightSearchRow,
   EditorialInsightTopPageRow,
 } from '@/lib/admin/editorial-insight/types';
-import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
-import { cn } from '@/lib/utils';
 
 type LoadState =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'ready'; data: EditorialInsightPayload };
 
-type DraftTarget =
-  | { kind: 'page'; item: EditorialInsightTopPageRow }
-  | { kind: 'search'; item: EditorialInsightSearchRow }
-  | { kind: 'feedback'; item: EditorialInsightFeedbackRow };
+export type EditorialInsightClientProps = {
+  apiInsightPath?: string;
+  apiQuickDraftPath?: string;
+};
 
-function DraftButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground hover:bg-muted',
-        VURDER_FOCUS_RING,
-      )}
-    >
-      <FilePenLine className="h-4 w-4 text-brand" aria-hidden />
-      Lag utkast
-    </button>
-  );
-}
-
-export function EditorialInsightClient() {
+export function EditorialInsightClient({
+  apiInsightPath = '/api/admin/editorial-insight',
+  apiQuickDraftPath = '/api/admin/editorial-insight/quick-draft',
+}: EditorialInsightClientProps = {}) {
   const [periodDays, setPeriodDays] = useState<EditorialInsightPeriodDays>(30);
   const [loadState, setLoadState] = useState<LoadState>({ status: 'loading' });
-  const [draftOpen, setDraftOpen] = useState(false);
-  const [draftTarget, setDraftTarget] = useState<DraftTarget | null>(null);
 
   const load = useCallback(async (period: EditorialInsightPeriodDays) => {
     setLoadState({ status: 'loading' });
     try {
-      const res = await fetch(`/api/admin/editorial-insight?period=${period}`);
+      const res = await fetch(`${apiInsightPath}?period=${period}`);
       const json = (await res.json()) as EditorialInsightPayload & { error?: string };
       if (!res.ok) {
         setLoadState({
@@ -73,18 +56,13 @@ export function EditorialInsightClient() {
     } catch {
       setLoadState({ status: 'error', message: 'Kunne ikke laste innsikt.' });
     }
-  }, []);
+  }, [apiInsightPath]);
 
   useEffect(() => {
     // Data fetch when period changes — intentional load state updates.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- server-backed admin insight reload
     void load(periodDays);
   }, [load, periodDays]);
-
-  const openDraft = (target: DraftTarget) => {
-    setDraftTarget(target);
-    setDraftOpen(true);
-  };
 
   const data = loadState.status === 'ready' ? loadState.data : null;
 
@@ -129,12 +107,69 @@ export function EditorialInsightClient() {
                     className="rounded-xl border border-border bg-card p-4 shadow-sm"
                   >
                     <p className="font-semibold text-foreground">{theme.title}</p>
+                    {typeof theme.newsValueScore === 'number' ? (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Nyhetsverdi {theme.newsValueScore}/100
+                        {theme.newsValueRationale ? ` · ${theme.newsValueRationale}` : ''}
+                      </p>
+                    ) : null}
                     <p className="mt-2 text-sm text-muted-foreground">{theme.suggestedAction}</p>
                     {theme.relatedKeywords.length > 0 ? (
                       <p className="mt-2 text-xs text-muted-foreground">
                         Nøkkelord: {theme.relatedKeywords.join(', ')}
                       </p>
                     ) : null}
+                    <div className="mt-3">
+                      <EditorialInsightQuickDraftButtons
+                        periodDays={periodDays}
+                        apiBase={apiQuickDraftPath}
+                        source={{
+                          kind: 'theme',
+                          themeId: theme.id,
+                          title: theme.title,
+                          summary: theme.suggestedAction,
+                        }}
+                        compact
+                      />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </InsightSection>
+          ) : null}
+
+          {data.formbricksThemes.length > 0 ? (
+            <InsightSection
+              title="Formbricks — vanligste temaer"
+              description="Anonyme fritekstsvar gruppert med lokal AI på klever (med deterministisk fallback)."
+              badge={data.sources.formbricks}
+            >
+              <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+                {data.formbricksThemes.map((theme) => (
+                  <li key={theme.id} className="flex flex-col gap-3 p-4">
+                    <div>
+                      <p className="font-medium text-foreground">{theme.title}</p>
+                      <p className="mt-1 text-sm text-muted-foreground">{theme.summary}</p>
+                      {typeof theme.newsValueScore === 'number' ? (
+                        <p className="mt-1 text-xs text-foreground">
+                          Nyhetsverdi {theme.newsValueScore}/100 · {theme.newsValueRationale}
+                        </p>
+                      ) : null}
+                    </div>
+                    <EditorialInsightQuickDraftButtons
+                      periodDays={periodDays}
+                      apiBase={apiQuickDraftPath}
+                      source={{
+                        kind: 'formbricks_theme',
+                        surveyId: `aggregert-innsikt-${theme.id}`,
+                        surveyName: 'Besøksundersøkelser',
+                        theme: {
+                          title: theme.title,
+                          summary: theme.summary,
+                          exampleQuotes: [],
+                        },
+                      }}
+                    />
                   </li>
                 ))}
               </ul>
@@ -170,7 +205,12 @@ export function EditorialInsightClient() {
                       ) : null}
                     </div>
                     {row.draftEligible ? (
-                      <DraftButton onClick={() => openDraft({ kind: 'page', item: row })} />
+                      <EditorialInsightQuickDraftButtons
+                        periodDays={periodDays}
+                        apiBase={apiQuickDraftPath}
+                        source={{ kind: 'page', referenceId: row.id }}
+                        page={row}
+                      />
                     ) : (
                       <p className="text-xs text-muted-foreground sm:max-w-[10rem] sm:text-right">
                         Ingen utkast anbefales — dekning OK eller lav trafikk.
@@ -209,7 +249,13 @@ export function EditorialInsightClient() {
                       </div>
                     </div>
                     {row.draftEligible ? (
-                      <DraftButton onClick={() => openDraft({ kind: 'search', item: row })} />
+                      <EditorialInsightQuickDraftButtons
+                        periodDays={periodDays}
+                        apiBase={apiQuickDraftPath}
+                        source={{ kind: 'search', referenceId: row.id }}
+                        search={row}
+                        compact
+                      />
                     ) : null}
                   </li>
                 ))}
@@ -259,7 +305,13 @@ export function EditorialInsightClient() {
                         {row.actionLabel ? ` · ${row.actionLabel}` : ''}
                       </p>
                     </div>
-                    <DraftButton onClick={() => openDraft({ kind: 'feedback', item: row })} />
+                    <EditorialInsightQuickDraftButtons
+                      periodDays={periodDays}
+                      apiBase={apiQuickDraftPath}
+                      source={{ kind: 'feedback', referenceId: row.id }}
+                      feedback={row}
+                      compact
+                    />
                   </li>
                 ))}
               </ul>
@@ -268,12 +320,6 @@ export function EditorialInsightClient() {
         </>
       ) : null}
 
-      <EditorialInsightDraftDialog
-        open={draftOpen}
-        onClose={() => setDraftOpen(false)}
-        target={draftTarget}
-        periodDays={periodDays}
-      />
     </div>
   );
 }

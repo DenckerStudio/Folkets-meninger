@@ -1,5 +1,6 @@
 import { isAdminCommandSearchE2eMode } from '@/lib/admin/command-search/e2e-mode';
 import { isFormbricksE2eMode } from '@/lib/admin/formbricks/e2e-mode';
+import { isEditorialInsight2cE2eMode } from '@/lib/admin/editorial-insight/e2e-mode';
 import { isGodkjenningQueueE2eMode } from '@/lib/admin/godkjenning/e2e-mode';
 import {
   isBrukereDetailE2eMode,
@@ -58,6 +59,10 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
     if (pathname === '/e2e/admin-command-menu') return true;
     if (pathname === '/e2e/command-search-destinations') return true;
     if (pathname.startsWith('/api/e2e/command-search/')) return true;
+  }
+  if (isEditorialInsight2cE2eMode()) {
+    if (pathname === '/e2e/modernization-2c') return true;
+    if (pathname.startsWith('/api/e2e/modernization-2c')) return true;
   }
   return false;
 }
