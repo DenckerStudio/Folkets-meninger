@@ -5,7 +5,10 @@ import {
   SOME_CHANNEL_CHAR_LIMITS,
   type PublishingSomeChannel,
 } from '@/lib/admin/publishing-studio/channels';
-import { truncatePostBodyToLimit } from '@/lib/admin/publishing-studio/some-motor/text-complete';
+import {
+  isPublishingReadySomeBody,
+  truncatePostBodyToLimit,
+} from '@/lib/admin/publishing-studio/some-motor/text-complete';
 import { generateWithAnswerLlm, isAnswerLlmConfigured } from '@/lib/blog/answer-llm';
 
 export type ComposeSomeMotorPostResult = {
@@ -53,6 +56,7 @@ export async function composeSomeMotorPost(args: {
       'Kun fakta fra blokken under. Ikke gjett motiv. Ikke sitér brukere. Ikke nevn Reddit.',
       'Bruk bare eksakte datoer fra faktablokken — ingen «i dag», «nylig» eller «snart».',
       'Fullstendige setninger. Ikke skriv generiske «les mer her» uten politisk innhold.',
+      'Nevn høyst to navngitte representanter; bruk parti når flere står bak forslaget.',
       '',
       'Faktablokk:',
       args.llmFactsBlock,
@@ -71,6 +75,14 @@ export async function composeSomeMotorPost(args: {
   }
 
   body = truncateToLimit(args.channel, body, args.linkUrl);
+  if (copySource === 'ai' && !isPublishingReadySomeBody(body)) {
+    copySource = 'deterministic';
+    body = truncateToLimit(
+      args.channel,
+      deterministicBody(args.deterministicTemplate),
+      args.linkUrl,
+    );
+  }
   const composedPreview = composeSomePostText({
     body,
     linkUrl: args.linkUrl,

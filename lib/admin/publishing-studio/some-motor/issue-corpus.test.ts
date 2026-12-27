@@ -18,6 +18,47 @@ async function run() {
   assert.match(built.corpus, /Arbeids- og sosialkomiteen/);
   assert.ok(built.suggestedLead.length > 20);
 
+  const fossilTitle =
+    'Innstilling fra energi- og miljøkomiteen om Representantforslag fra stortingsrepresentantene Frøya Skjold Sjursæther, Ingrid Liland, Siren Julianne Jensen og Oda Indgaard om å forby reklame for fossil energi';
+  const fossil = await buildSomeMotorIssueCorpus({
+    id: '999001',
+    title: fossilTitle,
+    summary: null,
+    detail_json: {
+      innstillingstekst: fossilTitle,
+      korttittel:
+        'Representantforslag om å forby reklame for fossil energi',
+      komite: { navn: 'Energi- og miljøkomiteen' },
+      sak_opphav: {
+        forslagstiller_liste: [
+          {
+            fornavn: 'Frøya',
+            etternavn: 'Sjursæther',
+            parti: { navn: 'MDG' },
+          },
+          {
+            fornavn: 'Ingrid',
+            etternavn: 'Liland',
+            parti: { navn: 'MDG' },
+          },
+          {
+            fornavn: 'Siren Julianne',
+            etternavn: 'Jensen',
+            parti: { navn: 'MDG' },
+          },
+          {
+            fornavn: 'Oda',
+            etternavn: 'Indgaard',
+            parti: { navn: 'MDG' },
+          },
+        ],
+      },
+    },
+  });
+  assert.match(fossil.suggestedLead, /forby reklame for fossil energi/i);
+  assert.doesNotMatch(fossil.suggestedLead, /Innstilling fra energi- og miljøkomiteen om Representantforslag/i);
+  assert.match(fossil.suggestedLead, /Representanter fra MDG|MDG/);
+
   console.log('lib/admin/publishing-studio/some-motor/issue-corpus.test.ts: ok');
 }
 

@@ -17,6 +17,7 @@ import type {
   SomeMotorSkipEntry,
 } from '@/lib/admin/publishing-studio/some-motor/types';
 import { checkSakDraftDedupForChannel } from '@/lib/admin/publishing-studio/some-motor/sak-draft-dedupe';
+import { isPublishingReadySomeBody } from '@/lib/admin/publishing-studio/some-motor/text-complete';
 import { createAutoSomeDraftIfAbsent } from '@/lib/admin/publishing-studio/service';
 
 export type RunSomeMotorOptions = {
@@ -125,12 +126,19 @@ export async function runSomeMotorGeneration(
 
       let { composed, length, guard } = await composeAndGuard(false);
 
-      if (!guard.ok && composed.copySource === 'ai') {
+      if (
+        composed.copySource === 'ai' &&
+        (!guard.ok || !isPublishingReadySomeBody(composed.bodyText))
+      ) {
         ({ composed, length, guard } = await composeAndGuard(true));
       }
 
-      if (!composed.bodyText.trim()) {
-        skipped.push({ fingerprint, reason: 'empty_copy', detail: 'Tom tekst etter generering.' });
+      if (!composed.bodyText.trim() || !isPublishingReadySomeBody(composed.bodyText)) {
+        skipped.push({
+          fingerprint,
+          reason: 'empty_copy',
+          detail: 'Ingen fullstendig setning innen tegnbegrensning.',
+        });
         continue;
       }
 
