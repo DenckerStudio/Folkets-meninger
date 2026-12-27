@@ -1,3 +1,5 @@
+import { isFormbricksE2eMode } from '@/lib/admin/formbricks/e2e-mode';
+
 /**
  * fm-admin middleware: paths som slipper gjennom uten innlogget admin-økt.
  * Ruten må fortsatt validere cron/agent-nøkkel eller admin-session.
@@ -22,6 +24,10 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
   if (process.env.FM_ADMIN_NAV_E2E === '1') {
     if (pathname === '/e2e/admin-hub-nav') return true;
     if (pathname === '/e2e/admin-legacy-redirect') return true;
+  }
+  if (isFormbricksE2eMode()) {
+    if (pathname === '/e2e/formbricks') return true;
+    if (pathname.startsWith('/api/e2e/formbricks')) return true;
   }
   return false;
 }

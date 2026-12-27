@@ -22,4 +22,11 @@ assert.equal(isFmAdminMiddlewarePublicPath('/e2e/admin-legacy-redirect'), true);
 if (prevNav === undefined) delete process.env.FM_ADMIN_NAV_E2E;
 else process.env.FM_ADMIN_NAV_E2E = prevNav;
 
+const prevFb = process.env.FM_FORMBRICKS_E2E;
+process.env['FM_FORMBRICKS_E2E'] = '1';
+assert.equal(isFmAdminMiddlewarePublicPath('/e2e/formbricks'), true);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/e2e/formbricks/surveys'), true);
+if (prevFb === undefined) delete process.env.FM_FORMBRICKS_E2E;
+else process.env.FM_FORMBRICKS_E2E = prevFb;
+
 console.log('lib/admin/middleware-public-paths.test.ts: ok');
