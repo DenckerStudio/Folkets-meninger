@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Newspaper, Search } from 'lucide-react';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { FilterTokenBar } from '@/components/ui/filter-token-bar';
@@ -88,8 +88,12 @@ export function EditorialQueueSection({
   const [weekOffset, setWeekOffset] = useState(0);
   const [selectedBatch, setSelectedBatch] = useState<Set<string>>(() => new Set());
   const [pending, startTransition] = useTransition();
+  const loadGenerationRef = useRef(0);
 
   const load = useCallback(() => {
+    const generation = loadGenerationRef.current + 1;
+    loadGenerationRef.current = generation;
+
     startTransition(async () => {
       setError('');
       const params = new URLSearchParams();
@@ -97,6 +101,9 @@ export function EditorialQueueSection({
       if (search.trim()) params.set('q', search.trim());
       const res = await fetch(`${queueApiPath}?${params.toString()}`);
       const json = (await res.json()) as { items?: EditorialQueueItem[]; error?: string };
+      if (generation !== loadGenerationRef.current) {
+        return;
+      }
       if (!res.ok) {
         setItems([]);
         setError(typeof json.error === 'string' ? json.error : 'Kunne ikke laste køen.');
@@ -108,7 +115,7 @@ export function EditorialQueueSection({
 
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, refreshToken]);
 
   const runBatchApprove = () => {
     const keys = [...selectedBatch];
