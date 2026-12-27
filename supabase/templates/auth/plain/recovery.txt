@@ -1,0 +1,15 @@
+Hei!
+
+Vi fikk en forespørsel om å tilbakestille passordet ditt på Folkets Meninger.
+Bruk koden under, eller lenken hvis du foretrekker det:
+
+{{ .Token }}
+
+Lenke for nytt passord:
+{{ .ConfirmationURL }}
+
+Del ikke koden med andre. Den utløper etter kort tid.
+Hvis du ikke ba om tilbakestilling, kan du ignorere e-posten.
+
+Hilsen
+Folkets Meninger

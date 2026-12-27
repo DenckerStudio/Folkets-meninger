@@ -1,0 +1,11 @@
+Hei!
+
+For å fortsette må du bekrefte at det er deg. Skriv inn koden under:
+
+{{ .Token }}
+
+Del ikke koden med andre. Den utløper etter kort tid.
+Hvis du ikke startet denne handlingen, kan du ignorere e-posten.
+
+Hilsen
+Folkets Meninger
