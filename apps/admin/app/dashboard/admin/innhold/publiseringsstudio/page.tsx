@@ -103,8 +103,8 @@ export default async function AdminPubliseringsstudioPage({
       </Suspense>
       <AdminPlacementOpsToolsSection
         placement="publisering"
-        title="Kortlenker (Shlink)"
-        description="Administrer kortlenker for nyhetsbrev, sosiale medier og kampanjer."
+        title="Publiseringsverktøy"
+        description="Innebygde admin-flater for Shlink, Listmonk og Postiz — samme som tidligere under Drift & verktøy."
         initialTabId={initialOpsTab}
       />
     </div>

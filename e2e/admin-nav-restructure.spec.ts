@@ -1,78 +1,25 @@
-import { test, expect, type Page } from '@playwright/test';
-import { createClient } from '@supabase/supabase-js';
+import { test, expect } from '@playwright/test';
 import path from 'node:path';
 import { adminHubSections } from '../lib/admin/nav';
+import { adminHubRoutes } from '../lib/admin/hub-routes';
 
 const ARTIFACT_DIR = '/opt/cursor/artifacts';
-const ADMIN_OVERVIEW = '/dashboard/admin';
+const E2E_NAV_PATH = '/e2e/admin-hub-nav';
+const E2E_LEGACY_API = '/e2e/admin-legacy-redirect';
 
 const EXPECTED_SECTIONS = adminHubSections.map((section) => section.label);
 
-async function tryAdminCookieLogin(page: Page): Promise<boolean> {
-  const email = process.env.E2E_ADMIN_EMAIL?.trim() ?? process.env.E2E_MIN_SIDE_EMAIL?.trim();
-  const password =
-    process.env.E2E_ADMIN_PASSWORD?.trim() ?? process.env.E2E_MIN_SIDE_PASSWORD?.trim();
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey =
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-
-  if (!email || !password || !url || !anonKey) {
-    return false;
-  }
-
-  const anon = createClient(url, anonKey, { auth: { autoRefreshToken: false, persistSession: false } });
-  const { data, error } = await anon.auth.signInWithPassword({ email, password });
-  if (error || !data.session) {
-    return false;
-  }
-  const session = data.session;
-
-  const projectRef = new URL(url).hostname.split('.')[0];
-  const baseURL = new URL(process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000');
-  const cookieDomain = baseURL.hostname;
-
-  await page.context().addCookies([
-    {
-      name: `sb-${projectRef}-auth-token`,
-      value: JSON.stringify({
-        access_token: session.access_token,
-        refresh_token: session.refresh_token,
-        expires_at: session.expires_at,
-        token_type: 'bearer',
-        user: session.user,
-      }),
-      domain: cookieDomain,
-      path: '/',
-      httpOnly: true,
-      secure: baseURL.protocol === 'https:',
-      sameSite: 'Lax',
-    },
-  ]);
-
-  return true;
-}
-
-async function openAdminHub(page: Page): Promise<boolean> {
-  const loggedIn = await tryAdminCookieLogin(page);
-  if (!loggedIn) {
-    test.skip(true, 'Mangler Supabase-pålogging (E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD).');
-    return false;
-  }
-
-  const res = await page.goto(ADMIN_OVERVIEW, { waitUntil: 'domcontentloaded' });
-  if (page.url().includes('/auth/login') || page.url().includes('/dashboard/saker')) {
-    test.skip(true, 'Innlogget bruker har ikke admin-tilgang i dette miljøet.');
-    return false;
-  }
-  expect(res?.status()).toBeLessThan(500);
-  await expect(page.getByRole('button', { name: 'Admin' })).toBeVisible();
-  return true;
-}
-
 test.describe('Admin navigasjon (etter rydding)', () => {
+  test.beforeEach(() => {
+    test.skip(
+      process.env.FM_ADMIN_NAV_E2E !== '1',
+      'Krever FM_ADMIN_NAV_E2E=1 (CI fm-admin-steget).',
+    );
+  });
+
   test('sidemeny matcher hub-seksjoner på desktop', async ({ page }) => {
-    const ready = await openAdminHub(page);
-    if (!ready) return;
+    await page.goto(E2E_NAV_PATH, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('admin-hub-nav-e2e')).toBeVisible();
 
     await page.setViewportSize({ width: 1280, height: 900 });
 
@@ -95,9 +42,7 @@ test.describe('Admin navigasjon (etter rydding)', () => {
   });
 
   test('mobilmeny via sidebar-trigger', async ({ page }) => {
-    const ready = await openAdminHub(page);
-    if (!ready) return;
-
+    await page.goto(E2E_NAV_PATH, { waitUntil: 'domcontentloaded' });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
 
@@ -110,15 +55,36 @@ test.describe('Admin navigasjon (etter rydding)', () => {
     });
   });
 
-  test('gamle /verktoy- og /hindsight-URLer videresender', async ({ page }) => {
-    const ready = await openAdminHub(page);
-    if (!ready) return;
+  test('gamle lenker videresender til riktig mål (uten og med query)', async ({ request }) => {
+    const verktoyBare = await request.get(
+      `${E2E_LEGACY_API}?path=${encodeURIComponent('/dashboard/admin/verktoy')}`,
+    );
+    expect(verktoyBare.ok()).toBeTruthy();
+    const verktoyBareBody = (await verktoyBare.json()) as { destination: string };
+    expect(verktoyBareBody.destination).toBe(`${adminHubRoutes.statistikk}?fane=verktoy`);
 
-    await page.goto('/dashboard/admin/verktoy?tab=undersokelser', { waitUntil: 'domcontentloaded' });
-    await expect(page).toHaveURL(/\/dashboard\/admin\/innsikt\?/);
-    await expect(page.getByRole('heading', { name: 'Hva lurer folk på?' })).toBeVisible();
+    const hindsightBare = await request.get(
+      `${E2E_LEGACY_API}?path=${encodeURIComponent('/dashboard/admin/hindsight')}`,
+    );
+    const hindsightBody = (await hindsightBare.json()) as { destination: string };
+    expect(hindsightBody.destination).toBe(
+      `${adminHubRoutes.data.research}?verktoy=ai-minne`,
+    );
 
-    await page.goto('/dashboard/admin/hindsight', { waitUntil: 'domcontentloaded' });
-    await expect(page).toHaveURL(/\/dashboard\/admin\/data\/research\?verktoy=ai-minne/);
+    const verktoyTab = await request.get(
+      `${E2E_LEGACY_API}?path=${encodeURIComponent('/dashboard/admin/verktoy')}&search=${encodeURIComponent('tab=undersokelser')}`,
+    );
+    const verktoyTabBody = (await verktoyTab.json()) as { destination: string };
+    expect(verktoyTabBody.destination).toBe(
+      `${adminHubRoutes.innsikt}?verktoy=undersokelser`,
+    );
+
+    const shlinkTab = await request.get(
+      `${E2E_LEGACY_API}?path=${encodeURIComponent('/dashboard/admin/verktoy')}&search=${encodeURIComponent('tab=kortlenker')}`,
+    );
+    const shlinkBody = (await shlinkTab.json()) as { destination: string };
+    expect(shlinkBody.destination).toBe(
+      `${adminHubRoutes.innhold.publiseringsstudio}?verktoy=kortlenker`,
+    );
   });
 });

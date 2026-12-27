@@ -11,8 +11,8 @@ const PLACEMENT_BY_ID: Record<AdminOpsToolId, AdminOpsToolPlacement | 'skip'> = 
   oppetid: 'statistikk',
   serverovervaking: 'statistikk',
   'docker-logger': 'statistikk',
-  nyhetsbrev: 'skip',
-  'sosiale-medier': 'skip',
+  nyhetsbrev: 'publisering',
+  'sosiale-medier': 'publisering',
   kortlenker: 'publisering',
   undersokelser: 'innsikt',
   'ai-minne': 'research',
@@ -44,8 +44,9 @@ export function mapVerktoyQueryToDestination(search: string): string {
     case 'ai-minne':
       return `${adminHubRoutes.data.research}?verktoy=ai-minne`;
     case 'nyhetsbrev':
+      return `${adminHubRoutes.innhold.publiseringsstudio}?verktoy=nyhetsbrev`;
     case 'sosiale-medier':
-      return adminHubRoutes.innhold.publiseringsstudio;
+      return `${adminHubRoutes.innhold.publiseringsstudio}?verktoy=sosiale-medier`;
     case 'oppetid':
     case 'serverovervaking':
     case 'docker-logger':

@@ -16,5 +16,10 @@ assert.equal(
 );
 assert.match(mapVerktoyQueryToDestination('?tab=oppetid'), /fane=verktoy/);
 assert.match(mapVerktoyQueryToDestination('?tab=oppetid'), /verktoy=oppetid/);
+assert.equal(mapVerktoyQueryToDestination(''), `${adminHubRoutes.statistikk}?fane=verktoy`);
+assert.equal(
+  mapVerktoyQueryToDestination('?tab=nyhetsbrev'),
+  `${adminHubRoutes.innhold.publiseringsstudio}?verktoy=nyhetsbrev`,
+);
 
 console.log('lib/admin/ops-tools/placements.test.ts: ok');

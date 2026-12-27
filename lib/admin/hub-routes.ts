@@ -226,8 +226,13 @@ export function resolveAdminLegacyRedirect(
 
   if (!match) return null;
 
-  if (match.remapSearch && search) {
-    return match.remapSearch(search);
+  if (match.remapSearch) {
+    const normalizedSearch = search
+      ? search.startsWith('?')
+        ? search
+        : `?${search}`
+      : '';
+    return match.remapSearch(normalizedSearch);
   }
 
   let dest = match.destinationPath;

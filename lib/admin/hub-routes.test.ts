@@ -27,6 +27,14 @@ assert.equal(
   `${adminHubRoutes.innhold.publiseringsstudio}?verktoy=kortlenker`,
 );
 assert.equal(
+  resolveAdminLegacyRedirect('/dashboard/admin/verktoy', ''),
+  `${adminHubRoutes.statistikk}?fane=verktoy`,
+);
+assert.equal(
+  resolveAdminLegacyRedirect('/dashboard/admin/hindsight', ''),
+  `${adminHubRoutes.data.research}?verktoy=ai-minne`,
+);
+assert.equal(
   resolveAdminLegacyRedirect('/dashboard/admin/innhold/ord-vs-handling', ''),
   adminHubRoutes.innhold.ordVsHandling,
 );
