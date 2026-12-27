@@ -131,4 +131,32 @@ test.describe('Admin utkastkø (samlet kø)', () => {
       fullPage: true,
     });
   });
+
+  test('mobil: godkjenn oversettelse i samlet pane sender PATCH', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(
+      `${E2E_PAGE}?type=vurdering&item=${encodeURIComponent('oversettelse:e2e-issue-2:nn')}`,
+      { waitUntil: 'domcontentloaded' },
+    );
+
+    await expect(page.getByTestId('godkjenning-review-pane')).toBeVisible();
+    const bar = page.getByTestId('admin-mobile-draft-actions');
+    await expect(bar.getByRole('button', { name: 'Godkjenn oversettelse' })).toBeVisible();
+
+    const patchPromise = page.waitForRequest(
+      (req) =>
+        req.method() === 'PATCH' &&
+        req.url().includes('/api/e2e/godkjenning-queue/issue-translations'),
+    );
+    await bar.getByRole('button', { name: 'Godkjenn oversettelse' }).click();
+    const patchReq = await patchPromise;
+    const body = patchReq.postDataJSON() as {
+      issueId?: string;
+      lang?: string;
+      published?: boolean;
+    };
+    expect(body.issueId).toBe('e2e-issue-2');
+    expect(body.lang).toBe('nn');
+    expect(body.published).toBe(true);
+  });
 });

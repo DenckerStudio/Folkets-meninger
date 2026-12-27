@@ -39,6 +39,9 @@ test.describe('Admin oversikt — Dagens gjøremål', () => {
       'href',
       '/dashboard/admin/innhold/redaksjonspult/gjennomgang?item=blogginnlegg:e2e-1',
     );
+    await nextLink.click();
+    await expect(page).toHaveURL(/auth\/login\?next=.*redaksjonspult%2Fgjennomgang/);
+    await page.goto(E2E_PATH, { waitUntil: 'domcontentloaded' });
 
     await expect(page.getByTestId('admin-oversikt-personvern-warning')).toBeVisible();
     await expect(page.getByText('210')).toBeVisible();
@@ -56,6 +59,15 @@ test.describe('Admin oversikt — Dagens gjøremål', () => {
 
     await expect(page.getByTestId('admin-dagens-gjoremal')).toBeVisible();
     await expect(page.getByTestId('admin-oversikt-apne-neste-debattutkast')).toBeVisible();
+
+    const nextDebatt = page.getByTestId('admin-oversikt-apne-neste-debattutkast');
+    await expect(nextDebatt).toHaveAttribute(
+      'href',
+      '/dashboard/admin/innhold/redaksjonspult/gjennomgang?item=debattutkast:e2e-2',
+    );
+    await nextDebatt.click();
+    await expect(page).toHaveURL(/auth\/login\?next=.*redaksjonspult%2Fgjennomgang/);
+    await page.goto(E2E_PATH, { waitUntil: 'domcontentloaded' });
 
     const metrics = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,

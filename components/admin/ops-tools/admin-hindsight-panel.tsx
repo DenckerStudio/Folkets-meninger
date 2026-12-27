@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ExternalLink } from 'lucide-react';
 import type { AdminOpsToolConfig } from '@/lib/admin/ops-tools/admin-ops-tools-config';
+import { AdminResponsiveDataTable } from '@/components/admin/responsive-data-table';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { cn } from '@/lib/utils';
 
@@ -281,24 +282,25 @@ export function AdminHindsightPanel({ tool, apiBase = '/api/admin/hindsight' }: 
       ) : null}
 
       {banks.length > 0 ? (
-        <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-border bg-muted/40">
-              <tr>
-                <th className="px-4 py-3 font-medium text-foreground">Bank-ID</th>
-                <th className="px-4 py-3 font-medium text-foreground">Navn</th>
-              </tr>
-            </thead>
-            <tbody>
-              {banks.map((row) => (
-                <tr key={row.id} className="border-b border-border last:border-0">
-                  <td className="px-4 py-3 font-mono text-xs text-foreground">{row.id}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{row.name ?? '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <AdminResponsiveDataTable
+          data-testid="admin-hindsight-banks-table"
+          rows={banks}
+          getRowKey={(row) => row.id}
+          columns={[
+            {
+              id: 'id',
+              header: 'Bank-ID',
+              mobileLabel: 'Bank-ID',
+              cell: (row) => <span className="font-mono text-xs">{row.id}</span>,
+            },
+            {
+              id: 'name',
+              header: 'Navn',
+              mobileLabel: 'Navn',
+              cell: (row) => row.name ?? '—',
+            },
+          ]}
+        />
       ) : null}
 
       <form
