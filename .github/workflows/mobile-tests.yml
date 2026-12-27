@@ -1,0 +1,131 @@
+name: Mobile (iOS Simulator + Android Emulator)
+
+# Manual prod PWA smoke in real mobile browsers. Reuses e2e/mobile when apps/mobile (Capacitor) lands.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/mobile-tests.yml'
+      - 'e2e/mobile/**'
+      - 'playwright.mobile.config.ts'
+      - 'package.json'
+      - 'package-lock.json'
+
+permissions:
+  contents: read
+
+env:
+  FM_MOBILE_BASE_URL: https://www.folkets-meninger.no
+
+jobs:
+  ios-safari:
+    name: iOS Simulator (Safari)
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      - name: Boot iOS Simulator
+        env:
+          IOS_DEVICE_NAME: iPhone 16
+        run: |
+          mkdir -p e2e/mobile/artifacts/ios
+          xcrun simctl boot "$IOS_DEVICE_NAME" 2>/dev/null || true
+          xcrun simctl bootstatus "$IOS_DEVICE_NAME" -b
+          UDID=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; data=json.load(sys.stdin);
+          for devs in data.get('devices',{}).values():
+            for d in devs:
+              if d.get('state')=='Booted':
+                print(d['udid']); raise SystemExit
+          raise SystemExit('no booted simulator')")
+          echo "IOS_DEVICE_UDID=$UDID" >> "$GITHUB_ENV"
+          VERSION=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; data=json.load(sys.stdin);
+          for runtime, devs in data.get('devices',{}).items():
+            for d in devs:
+              if d.get('state')=='Booted':
+                print(runtime.split('iOS-')[-1].replace('-','.')); raise SystemExit
+          raise SystemExit('no runtime')")
+          echo "IOS_PLATFORM_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Booted $IOS_DEVICE_NAME ($UDID) iOS $VERSION"
+
+      - name: Install Appium (xcuitest)
+        run: |
+          npm install -g appium@2
+          appium driver install xcuitest
+
+      - name: Start Appium
+        run: |
+          appium --address 127.0.0.1 --port 4723 --log e2e/mobile/artifacts/ios/appium.log &
+          for i in $(seq 1 30); do
+            if curl -sf "http://127.0.0.1:4723/status" >/dev/null; then
+              echo "Appium ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Appium failed to start"
+          exit 1
+
+      - name: Run Safari smoke (read-only)
+        env:
+          IOS_DEVICE_NAME: iPhone 16
+        run: npm run test:mobile:ios
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-ios-safari
+          path: |
+            e2e/mobile/artifacts/ios
+          if-no-files-found: warn
+          retention-days: 14
+
+  android-chrome:
+    name: Android Emulator (Chrome)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      - name: Install Playwright Android driver
+        run: npx playwright install android
+
+      - name: Run Chrome smoke on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            adb wait-for-device shell 'while [[ -z $(getprop sys.boot_completed) ]]; do sleep 1; done'
+            adb shell input keyevent 82
+            adb shell 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
+            npm run test:mobile:android
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-android-chrome
+          path: |
+            e2e/mobile/artifacts/android
+            e2e/mobile/report/android
+            e2e/mobile/test-results/android
+          if-no-files-found: warn
+          retention-days: 14
