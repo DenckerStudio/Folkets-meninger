@@ -54,6 +54,10 @@ for (const id of AUTH_SUPABASE_OTP_TEMPLATE_IDS) {
     configToml.includes(`subject = "${subject}"`),
     `config.toml subject for ${id} must match lib/email/auth-supabase/subjects.ts`,
   );
+  assert.ok(
+    configToml.includes(`content_path = "./supabase/templates/auth/${id}.html"`),
+    `config.toml content_path for ${id} must resolve from repo root (supabase db start)`,
+  );
 }
 
 const plainTxtDir = path.join(templatesDir, 'plain');

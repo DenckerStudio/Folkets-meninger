@@ -71,11 +71,12 @@ Norske maler for innlogging med e-postkode, bekreftelse, passordtilbakestilling,
 e-postendring og reautentisering ligger i [`templates/auth/`](templates/auth/).
 `config.toml` peker `content_path` til HTML-filene for lokal CLI.
 
-**Produksjon (`supabase-folkets` på Coolify):** maler i git deployes ikke med
-fm-web. Coolify Expert må oppdatere `GOTRUE_MAILER_SUBJECTS_*` og
-`GOTRUE_MAILER_TEMPLATES_*` på auth-tjenesten og restarte den — se
+**Produksjon (`supabase-folkets` / GoTrue v2.186.0):** fm-web serverer HTML på
+`/gotrue-mailer-templates/*.html` etter deploy til `main`. Auth må få
+`GOTRUE_MAILER_TEMPLATES_*` satt til **http(s)-URL-er** til disse (ikke inline HTML).
+Coolify Expert setter emne + URL og restarter auth — se
 [`templates/auth/README.md`](templates/auth/README.md) og
-`node scripts/print-gotrue-mailer-env.mjs`.
+`node scripts/print-gotrue-mailer-env.mjs 'http://<fm-web-internal>:3000'`.
 
 ## Migration index
 
