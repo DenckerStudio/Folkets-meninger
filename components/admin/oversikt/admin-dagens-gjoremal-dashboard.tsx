@@ -1,0 +1,304 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
+import { AlertTriangle, ArrowRight, RefreshCw, Sparkles } from 'lucide-react';
+import { AdminCompactHealthStrip } from '@/components/admin/oversikt/admin-compact-health-strip';
+import { EmptyState } from '@/components/dashboard/empty-state';
+import type { AdminOversiktPayload } from '@/lib/admin/oversikt/types';
+import { adminHubRoutes, godkjenningHref } from '@/lib/admin/hub-routes';
+import { formatIntNb, formatSystemHealthUpdatedAt } from '@/lib/admin/system-health/format';
+import type { SystemHealthRybbit } from '@/lib/admin/system-health/types';
+import { cn } from '@/lib/utils';
+
+type LoadState =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'ready'; data: AdminOversiktPayload };
+
+function rybbitLine(label: string, rybbit: SystemHealthRybbit): React.ReactNode {
+  if (rybbit.status === 'not_configured') {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {label}: <span className="text-foreground">Ikke konfigurert</span>
+      </p>
+    );
+  }
+  if (rybbit.status === 'unavailable') {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {label}: <span className="text-destructive">Utilgjengelig</span>
+      </p>
+    );
+  }
+  if (rybbit.status !== 'ready') {
+    return null;
+  }
+  return (
+    <p className="text-sm text-muted-foreground">
+      {label}:{' '}
+      <span className="font-medium tabular-nums text-foreground">
+        {formatIntNb(rybbit.pageviews)}
+      </span>{' '}
+      sidevisninger · {formatIntNb(rybbit.sessions)} besøk · {formatIntNb(rybbit.users)} brukere
+    </p>
+  );
+}
+
+type AdminDagensGjoremalDashboardProps = {
+  /** For e2e: overstyr API-bane (standard /api/admin/oversikt). */
+  fetchPath?: string;
+};
+
+export function AdminDagensGjoremalDashboard({
+  fetchPath = '/api/admin/oversikt',
+}: AdminDagensGjoremalDashboardProps) {
+  const [loadState, setLoadState] = useState<LoadState>({ status: 'loading' });
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const res = await fetch(fetchPath, { cache: 'no-store' });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        setLoadState({
+          status: 'error',
+          message: typeof body.error === 'string' ? body.error : 'Kunne ikke laste oversikten.',
+        });
+        return;
+      }
+      const data = (await res.json()) as AdminOversiktPayload;
+      setLoadState({ status: 'ready', data });
+    } catch {
+      setLoadState({ status: 'error', message: 'Kunne ikke laste oversikten.' });
+    } finally {
+      setRefreshing(false);
+    }
+  }, [fetchPath]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const data = loadState.status === 'ready' ? loadState.data : null;
+
+  return (
+    <div className="space-y-8" data-testid="admin-dagens-gjoremal">
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={() => void load()}
+          disabled={refreshing}
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium hover:bg-muted/60 disabled:opacity-60"
+        >
+          <RefreshCw className={cn('h-4 w-4', refreshing && 'animate-spin')} aria-hidden />
+          Oppdater
+        </button>
+      </div>
+
+      {loadState.status === 'loading' ? (
+        <p className="text-sm text-muted-foreground" role="status">
+          Laster dagens gjøremål …
+        </p>
+      ) : null}
+
+      {loadState.status === 'error' ? (
+        <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4" role="alert">
+          <p className="text-sm text-destructive">{loadState.message}</p>
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-border bg-background px-3 text-sm font-medium"
+          >
+            Prøv igjen
+          </button>
+        </div>
+      ) : null}
+
+      {data ? (
+        <>
+          {data.personvern.status === 'ready' && data.personvern.alerts.length > 0 ? (
+            <section
+              className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-4 shadow-sm"
+              aria-labelledby="admin-oversikt-personvern"
+              data-testid="admin-oversikt-personvern-warning"
+            >
+              <h2
+                id="admin-oversikt-personvern"
+                className="flex items-center gap-2 text-base font-semibold text-foreground"
+              >
+                <AlertTriangle className="h-5 w-5 text-amber-700 dark:text-amber-400" aria-hidden />
+                Personvernhenvendelse med nær svarfrist
+              </h2>
+              <ul className="mt-3 space-y-2">
+                {data.personvern.alerts.map((alert) => (
+                  <li key={alert.id} className="text-sm text-foreground">
+                    {alert.overdue ? (
+                      <span className="font-medium text-destructive">Fristen er utløpt.</span>
+                    ) : (
+                      <span>
+                        Svarfrist{' '}
+                        {alert.deadlineLabel ? (
+                          <span className="font-medium">{alert.deadlineLabel}</span>
+                        ) : null}{' '}
+                        (om {alert.daysUntilDeadline} d.)
+                      </span>
+                    )}{' '}
+                    <Link href={alert.href} className="font-medium text-brand hover:opacity-90">
+                      Åpne henvendelsen
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          <section aria-labelledby="admin-oversikt-helse">
+            <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+              <h2 id="admin-oversikt-helse" className="text-sm font-semibold text-foreground">
+                Drift
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Oppdatert {formatSystemHealthUpdatedAt(data.health.updatedAt)}
+              </p>
+            </div>
+            <AdminCompactHealthStrip
+              n8n={data.health.n8n}
+              glitchtip={data.health.glitchtip}
+              uptimeKuma={data.health.uptimeKuma}
+              localAi={data.health.localAi}
+            />
+          </section>
+
+          <section aria-labelledby="admin-oversikt-utkast">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 id="admin-oversikt-utkast" className="text-lg font-semibold text-foreground">
+                  Ventende utkast
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Per type — tall fra redaksjonspulten. Ingen utkast betyr at køen er tom.
+                </p>
+              </div>
+              <Link
+                href={godkjenningHref()}
+                className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-border bg-muted/30 px-3 text-sm font-medium hover:bg-muted/50"
+              >
+                Åpne utkastkøen
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </Link>
+            </div>
+
+            {data.drafts.status === 'unavailable' ? (
+              <p className="text-sm text-destructive" role="alert">
+                Kunne ikke laste utkasttelling. Resten av oversikten er tilgjengelig.
+              </p>
+            ) : null}
+
+            {data.drafts.status === 'ready' && data.drafts.totalPending === 0 ? (
+              <EmptyState
+                title="Ingen ventende utkast"
+                description="Når nye utkast kommer inn, vises de her med antall og snarvei til neste i køen."
+              />
+            ) : null}
+
+            {data.drafts.status === 'ready' && data.drafts.totalPending > 0 ? (
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {data.drafts.items.map((row) => (
+                  <article
+                    key={row.contentType}
+                    data-testid={`admin-oversikt-draft-${row.contentType}`}
+                    className="flex flex-col rounded-xl border border-border bg-card p-4 shadow-sm"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-foreground">{row.label}</h3>
+                      <p
+                        className="text-2xl font-semibold tabular-nums text-foreground"
+                        aria-label={`${row.pendingCount} ventende`}
+                      >
+                        {formatIntNb(row.pendingCount)}
+                      </p>
+                    </div>
+                    {row.pendingCount === 0 ? (
+                      <p className="mt-2 text-sm text-muted-foreground">Ingen i køen</p>
+                    ) : (
+                      <div className="mt-3 flex flex-1 flex-col justify-end gap-2">
+                        {row.nextTitle ? (
+                          <p className="line-clamp-2 text-xs text-muted-foreground">{row.nextTitle}</p>
+                        ) : null}
+                        {row.nextHref ? (
+                          <Link
+                            href={row.nextHref}
+                            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand px-3 text-sm font-medium text-brand-foreground hover:opacity-90"
+                            data-testid={`admin-oversikt-apne-neste-${row.contentType}`}
+                          >
+                            Åpne neste
+                          </Link>
+                        ) : null}
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+            ) : null}
+          </section>
+
+          <section
+            aria-labelledby="admin-oversikt-aktivitet"
+            className="rounded-xl border border-border bg-card p-5 shadow-sm"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2
+                  id="admin-oversikt-aktivitet"
+                  className="flex items-center gap-2 text-lg font-semibold text-foreground"
+                >
+                  <Sparkles className="h-5 w-5 text-brand" aria-hidden />
+                  Aktivitet
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Rybbit-analyse og nye stemmer. Hver kilde lastes for seg; feil én blokkering stopper
+                  ikke de andre.
+                </p>
+              </div>
+              <Link
+                href={adminHubRoutes.statistikk}
+                className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:opacity-90"
+              >
+                Mer statistikk
+              </Link>
+            </div>
+
+            <div className="mt-4 space-y-2" data-testid="admin-oversikt-activity">
+              {rybbitLine('Siste 24 timer (Rybbit)', data.rybbit.last24Hours)}
+              {rybbitLine('Siste 7 dager (Rybbit)', data.rybbit.last7Days)}
+              {data.votes.status === 'unavailable' ? (
+                <p className="text-sm text-muted-foreground">
+                  Nye stemmer: <span className="text-destructive">Utilgjengelig</span>
+                </p>
+              ) : (
+                <>
+                  <p className="text-sm text-muted-foreground">
+                    Nye stemmer siste 24 t:{' '}
+                    <span className="font-medium tabular-nums text-foreground">
+                      {data.votes.last24Hours === null
+                        ? '—'
+                        : formatIntNb(data.votes.last24Hours)}
+                    </span>
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    Nye stemmer siste 7 d:{' '}
+                    <span className="font-medium tabular-nums text-foreground">
+                      {data.votes.last7Days === null ? '—' : formatIntNb(data.votes.last7Days)}
+                    </span>
+                  </p>
+                </>
+              )}
+            </div>
+          </section>
+        </>
+      ) : null}
+    </div>
+  );
+}
