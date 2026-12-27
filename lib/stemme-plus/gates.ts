@@ -1,5 +1,11 @@
 import type { NotificationFrequency } from '@/lib/notifications/channels';
+import { isStemmePlusProductPaused } from '@/lib/product/flags';
 import { isStemmePlusActive, type UserSubscriptionRow } from '@/lib/stemme-plus/tier';
+
+/** Notification UI/options (not AI/BYOK) when Stemme+ is paused for all logged-in users. */
+export function hasFullNotificationEntitlements(row: UserSubscriptionRow | null | undefined): boolean {
+  return isStemmePlusActive(row) || isStemmePlusProductPaused();
+}
 
 /** Free users get a short weekly-style teaser in digest emails. */
 export const FREE_DIGEST_MAX_ITEMS = 5;
@@ -20,23 +26,23 @@ export function canManageByok(row: UserSubscriptionRow | null | undefined): bool
 }
 
 export function canUseRealtimeAlerts(row: UserSubscriptionRow | null | undefined): boolean {
-  return isStemmePlusActive(row);
+  return hasFullNotificationEntitlements(row);
 }
 
 export function canUseDailyDigest(row: UserSubscriptionRow | null | undefined): boolean {
-  return isStemmePlusActive(row);
+  return hasFullNotificationEntitlements(row);
 }
 
 export function digestItemLimit(row: UserSubscriptionRow | null | undefined): number {
-  return isStemmePlusActive(row) ? PLUS_DIGEST_MAX_ITEMS : FREE_DIGEST_MAX_ITEMS;
+  return hasFullNotificationEntitlements(row) ? PLUS_DIGEST_MAX_ITEMS : FREE_DIGEST_MAX_ITEMS;
 }
 
 export function digestIncludesBody(row: UserSubscriptionRow | null | undefined): boolean {
-  return isStemmePlusActive(row);
+  return hasFullNotificationEntitlements(row);
 }
 
 export function digestIncludesChannelGroups(row: UserSubscriptionRow | null | undefined): boolean {
-  return isStemmePlusActive(row);
+  return hasFullNotificationEntitlements(row);
 }
 
 export function clampNotificationFrequencyForTier(

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ProfileCard } from '@/components/profile/profile-card';
 import { CHANNEL_UI_COPY, NOTIFICATION_CHANNELS } from '@/lib/notifications/channels';
 import { minSideSectionHref } from '@/lib/min-side/sections';
+import { isStemmePlusProductPausedPublic } from '@/lib/product/flags';
 
 type ProfileNotificationsProps = {
   emailEnabled: boolean;
@@ -24,6 +25,7 @@ export function ProfileNotifications({
   onSave,
   isStemmePlus = false,
 }: ProfileNotificationsProps) {
+  const stemmePlusPaused = isStemmePlusProductPausedPublic();
   return (
     <ProfileCard
       title="Varsler"
@@ -80,17 +82,20 @@ export function ProfileNotifications({
                 className="min-h-11 rounded-lg border border-border bg-background px-3 py-2 text-sm disabled:opacity-60"
               >
                 <option value="realtime" disabled={!isStemmePlus}>
-                  Sanntid (én e-post per varsel){!isStemmePlus ? ' — Stemme+' : ''}
+                  Sanntid (én e-post per varsel)
+                  {!isStemmePlus && !stemmePlusPaused ? ' — Stemme+' : ''}
                 </option>
                 <option value="daily">Daglig oppsummering</option>
-                <option value="weekly">Ukentlig oppsummering{isStemmePlus ? '' : ' (smakebit)'}</option>
+                <option value="weekly">
+                  Ukentlig oppsummering{isStemmePlus || stemmePlusPaused ? '' : ' (smakebit)'}
+                </option>
               </select>
             </div>
           );
         })}
       </div>
 
-      {!isStemmePlus ? (
+      {!isStemmePlus && !stemmePlusPaused ? (
         <p className="mt-4 text-sm text-muted-foreground">
           <Link href={minSideSectionHref('stemme-plus')} className="text-brand hover:underline">
             Stemme+

@@ -51,6 +51,7 @@ export function useMinSideProfileData(): MinSideProfileData {
   const [badges, setBadges] = useState<EarnedBadge[]>([]);
   const [fylkeCode, setFylkeCode] = useState<string | null>(null);
   const [isStemmePlus, setIsStemmePlus] = useState(false);
+  const [fullNotificationEntitlements, setFullNotificationEntitlements] = useState(false);
 
   useEffect(() => {
     if (!user) {
@@ -108,6 +109,9 @@ export function useMinSideProfileData(): MinSideProfileData {
     fetch('/api/notifications/preferences', { cache: 'no-store' })
       .then((res) => res.json())
       .then((json) => {
+        if (typeof json.full_notification_entitlements === 'boolean') {
+          setFullNotificationEntitlements(json.full_notification_entitlements);
+        }
         if (json.preferences) {
           if (typeof json.preferences.email_enabled === 'boolean') {
             setNotifEmailEnabled(json.preferences.email_enabled);
@@ -153,6 +157,7 @@ export function useMinSideProfileData(): MinSideProfileData {
     badges,
     fylkeCode,
     isStemmePlus,
+    fullNotificationEntitlements,
     setInterestCategories,
     setInterestLabels,
     onCategoriesSave: async () => {

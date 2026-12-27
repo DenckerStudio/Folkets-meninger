@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getUser } from '@/lib/supabase-server';
 import { parseOneTimeDonationAmountNok } from '@/lib/stemme-plus/amount-nok';
-import { isStripeCheckoutConfigured } from '@/lib/stripe/config';
+import { isStripeDonationCheckoutConfigured } from '@/lib/stripe/config';
 import {
   isPublicDonationsEnabled,
   PUBLIC_DONATIONS_DISABLED_MESSAGE,
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!isStripeCheckoutConfigured()) {
+  if (!isStripeDonationCheckoutConfigured()) {
     return NextResponse.json(
       {
         configured: false,
