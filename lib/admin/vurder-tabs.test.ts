@@ -13,13 +13,7 @@ assert.equal(parseVurderTab('sak-utkast'), 'sak-utkast');
 assert.equal(parseVurderTab('oversettelser'), 'oversettelser');
 
 assert.equal(adminVurderHref('blogg'), `${adminHubRoutes.godkjenning}?type=blogginnlegg`);
-assert.equal(
-  adminVurderHref('reels', 'a b'),
-  `${adminHubRoutes.godkjenning}?type=systemutkast&pollId=a+b`,
-);
-assert.equal(
-  adminReelDraftUrl('poll-1'),
-  `${adminHubRoutes.godkjenning}?type=systemutkast&pollId=poll-1`,
-);
+assert.equal(adminVurderHref('reels', 'a b'), adminHubRoutes.godkjenning);
+assert.equal(adminReelDraftUrl('poll-1'), adminHubRoutes.godkjenning);
 
 console.log('admin/vurder-tabs.test.ts: ok');

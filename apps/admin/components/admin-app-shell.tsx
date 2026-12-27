@@ -9,10 +9,12 @@ import {
 } from '@/components/admin/admin-command-menu';
 import { AppSidebar } from '@/admin-components/app-sidebar';
 import { AdminSiteHeader } from '@/admin-components/admin-site-header';
+import { AdminMobileBottomNav } from '@/admin-components/admin-mobile-bottom-nav';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
 import type { AdminCmsSidebarLink } from '@/lib/cms/admin-entry';
+import { adminMobileChromeCssVars } from '@/lib/admin/mobile-chrome';
 import { cn } from '@/lib/utils';
 
 type AdminAppShellProps = {
@@ -41,6 +43,7 @@ export function AdminAppShell({
           {
             '--sidebar-width': 'calc(var(--spacing) * 72)',
             '--header-height': 'calc(var(--spacing) * 12)',
+            ...adminMobileChromeCssVars,
           } as React.CSSProperties
         }
       >
@@ -63,6 +66,7 @@ export function AdminAppShell({
               <div
                 className={cn(
                   'mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6',
+                  'max-md:pb-[calc(var(--admin-mobile-bottom-nav-height)+env(safe-area-inset-bottom))] md:pb-6',
                   'text-[0.9375rem] leading-relaxed text-foreground sm:text-base',
                 )}
               >
@@ -71,6 +75,7 @@ export function AdminAppShell({
             </div>
           </div>
         </SidebarInset>
+        <AdminMobileBottomNav navBadgeCounts={navBadgeCounts} cmsLink={cmsLink} />
       </SidebarProvider>
     </TooltipProvider>
   );

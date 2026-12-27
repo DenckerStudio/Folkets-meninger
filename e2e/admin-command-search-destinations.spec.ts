@@ -37,4 +37,18 @@ test.describe('Admin kommandomeny — ekte destinasjonspaneler (E2E)', () => {
     await expect(page.getByTestId('admin-user-focused-row')).toBeVisible();
     await expect(page.getByText('E2E Bruker')).toBeVisible();
   });
+
+  test('Brukere (mobil): UUID i q viser fokusert brukerkort', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(
+      `${BASE}?dest=brukere&q=e2e00000-0000-4000-8000-000000000001`,
+      { waitUntil: 'domcontentloaded' },
+    );
+    await expect(page.getByTestId('command-dest-brukere')).toBeVisible();
+    await expect(page.getByTestId('admin-users-mobile-cards')).toBeVisible();
+    const focused = page.getByTestId('admin-user-focused-row');
+    await expect(focused).toBeVisible();
+    await expect(focused).toContainText('E2E Bruker');
+    await expect(page.getByRole('table')).toBeHidden();
+  });
 });

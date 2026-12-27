@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AlertCircle, ChevronDown, Loader2, ThumbsDown, ThumbsUp } from 'lucide-react';
 import {
   CONTENT_FEEDBACK_ASPECT_KEYS,
@@ -21,6 +21,7 @@ import {
   osloLocalDateTimeToUtcDate,
   utcIsoToOsloLocalInput,
 } from '@/lib/format/oslo-datetime';
+import { AdminMobileDraftActions } from '@/components/admin/admin-mobile-draft-actions';
 import { cn } from '@/lib/utils';
 
 type AspectMark = '+' | '-';
@@ -367,6 +368,66 @@ export function ContentFeedbackPanel({
     verdictError ||
     (showRejectAlert ? REJECTION_HINT : '');
 
+  const assignSkipRef = useCallback(
+    (compactMobile: boolean) => (el: HTMLButtonElement | null) => {
+      if (!el) {
+        return;
+      }
+      const mobile =
+        typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
+      if (mobile === compactMobile) {
+        skipRef.current = el;
+      }
+    },
+    [],
+  );
+
+  const renderDraftActionButtons = (compactMobile = false) => (
+    <>
+      {showRegenerationHint ? (
+        <button
+          type="button"
+          onClick={onSkip}
+          className={cn(
+            'inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-border bg-card text-sm font-medium text-foreground hover:bg-muted/50 sm:w-auto',
+            compactMobile ? 'px-3 py-2' : 'px-4 py-2.5',
+            VURDER_FOCUS_RING,
+          )}
+        >
+          Lukk
+        </button>
+      ) : null}
+      <button
+        ref={assignSkipRef(compactMobile)}
+        type="button"
+        onClick={onSkip}
+        disabled={skipDisabled}
+        className={cn(
+          'inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-border text-sm font-medium text-foreground hover:bg-muted/50 disabled:opacity-50 sm:w-auto',
+          compactMobile ? 'px-3 py-2' : 'px-4 py-2.5',
+          VURDER_FOCUS_RING,
+        )}
+      >
+        Hopp over
+      </button>
+      <button
+        type="button"
+        onClick={() => void save()}
+        disabled={saveLocked || loadingExisting}
+        className={cn(
+          'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand text-sm font-medium text-brand-foreground hover:opacity-90 disabled:opacity-50 sm:w-auto',
+          compactMobile ? 'px-3 py-2' : 'px-4 py-2.5',
+          VURDER_FOCUS_RING,
+        )}
+      >
+        {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
+        {contentType === 'blog_post' && effectiveVerdict === 'approve' && blogPublishMode === 'schedule'
+          ? 'Godkjenn og planlegg'
+          : 'Lagre tilbakemelding'}
+      </button>
+    </>
+  );
+
   return (
     <section
       className={cn(
@@ -424,7 +485,7 @@ export function ContentFeedbackPanel({
       ) : null}
 
       {!lockedVerdict && !loadingExisting ? (
-        <div className="mt-4 space-y-1">
+        <div className="mt-4 hidden space-y-1 md:block">
           <p id={verdictGroupId} className="text-sm font-medium text-foreground">
             Dom{' '}
             <span className="text-xs font-normal text-muted-foreground">(påkrevd)</span>
@@ -676,46 +737,46 @@ export function ContentFeedbackPanel({
         </div>
       ) : null}
 
-      <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        {showRegenerationHint ? (
-          <button
-            type="button"
-            onClick={onSkip}
-            className={cn(
-              'inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted/50 sm:w-auto',
-              VURDER_FOCUS_RING,
-            )}
-          >
-            Lukk
-          </button>
-        ) : null}
-        <button
-          ref={skipRef}
-          type="button"
-          onClick={onSkip}
-          disabled={skipDisabled}
-          className={cn(
-            'inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-border px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted/50 disabled:opacity-50 sm:w-auto',
-            VURDER_FOCUS_RING,
-          )}
-        >
-          Hopp over
-        </button>
-        <button
-          type="button"
-          onClick={() => void save()}
-          disabled={saveLocked || loadingExisting}
-          className={cn(
-            'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:opacity-90 disabled:opacity-50 sm:w-auto',
-            VURDER_FOCUS_RING,
-          )}
-        >
-          {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-          {contentType === 'blog_post' && effectiveVerdict === 'approve' && blogPublishMode === 'schedule'
-            ? 'Godkjenn og planlegg'
-            : 'Lagre tilbakemelding'}
-        </button>
+      <div className="mt-4 hidden flex-col-reverse gap-2 sm:flex-row sm:justify-end md:flex">
+        {renderDraftActionButtons(false)}
       </div>
+
+      {!loadingExisting ? (
+        <AdminMobileDraftActions>
+          {!lockedVerdict ? (
+            <div className="md:hidden">
+              <div className="grid grid-cols-2 gap-2" role="group" aria-label="Velg dom før lagring">
+                {(
+                  [
+                    { value: 'approve' as const, label: 'Godkjenn' },
+                    { value: 'reject' as const, label: 'Avvis' },
+                  ] as const
+                ).map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={verdict === option.value}
+                    onClick={() => {
+                      setVerdict(option.value);
+                      setVerdictError('');
+                    }}
+                    className={cn(
+                      'inline-flex min-h-11 items-center justify-center rounded-lg border px-3 py-2.5 text-sm font-medium',
+                      VURDER_FOCUS_RING,
+                      verdict === option.value
+                        ? 'border-brand bg-brand/15 text-brand'
+                        : 'border-border bg-card text-muted-foreground',
+                    )}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          <div className="flex flex-col-reverse gap-2 md:hidden">{renderDraftActionButtons(true)}</div>
+        </AdminMobileDraftActions>
+      ) : null}
     </section>
   );
 }
