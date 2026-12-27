@@ -1,0 +1,22 @@
+'use client';
+
+import AdminStatistikkClient from '../app/dashboard/admin/statistikk/admin-statistikk-client';
+import { PageHeader } from '@/components/page-header';
+
+/** Statistikk-skjerm for Playwright (kun når FM_STATISTIKK_E2E=1). */
+export function AdminStatistikkE2eHarness({
+  initialLegacyFane = null,
+}: {
+  initialLegacyFane?: string | null;
+}) {
+  return (
+    <div className="space-y-6" data-testid="admin-statistikk-e2e">
+      <PageHeader
+        as="h1"
+        title="Statistikk"
+        description="E2E-harness for admin-statistikk."
+      />
+      <AdminStatistikkClient initialLegacyFane={initialLegacyFane} />
+    </div>
+  );
+}
