@@ -208,17 +208,20 @@ jobs:
       - name: fm-admin build og Playwright (publiseringsstudio-faner)
         env:
           FM_PUBLISHING_STUDIO_E2E_PAGE: '1'
+          FM_PUBLISHING_STUDIO_E2E_SOME: '1'
         run: |
           set -a
           source .env.test
           set +a
           export FM_PUBLISHING_STUDIO_E2E_PAGE=1
+          export FM_PUBLISHING_STUDIO_E2E_SOME=1
           cd apps/admin && npm run build
           export PORT=3002
           npm run start &
           npx --yes wait-on@8.0.1 -t 120000 http://127.0.0.1:3002/api/health
           cd ../..
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_PUBLISHING_STUDIO_E2E_PAGE=1 npx playwright test e2e/admin-publiseringsstudio-tabs.spec.ts
+          PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_PUBLISHING_STUDIO_E2E_SOME=1 npx playwright test e2e/admin-publiseringsstudio-some.spec.ts
 
   migration-sql-lint:
     runs-on: ubuntu-latest

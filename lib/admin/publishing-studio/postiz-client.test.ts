@@ -1,10 +1,23 @@
 import assert from 'node:assert/strict';
-import { buildPostizCreatePostRequestBody } from '@/lib/admin/publishing-studio/postiz-client';
+import {
+  buildPostizCreatePostRequestBody,
+  buildPostizIntegrationSettings,
+  extractPostizCreatePostId,
+} from '@/lib/admin/publishing-studio/postiz-client';
 
 const publishAt = '2026-12-27T07:00:00.000Z';
 const integrationX = 'integration-x-id';
 const integrationBluesky = 'integration-bluesky-id';
 const content = 'Testinnlegg med lenke';
+
+assert.deepStrictEqual(buildPostizIntegrationSettings('x'), {
+  __type: 'x',
+  who_can_reply_post: 'everyone',
+  community: '',
+  made_with_ai: false,
+  paid_partnership: false,
+});
+assert.deepStrictEqual(buildPostizIntegrationSettings('bluesky'), { __type: 'bluesky' });
 
 const draftBody = buildPostizCreatePostRequestBody({
   channel: 'x',
@@ -16,10 +29,12 @@ const draftBody = buildPostizCreatePostRequestBody({
 
 assert.equal(draftBody.type, 'draft');
 assert.equal(draftBody.date, publishAt);
+assert.equal(draftBody.shortLink, false);
+assert.deepStrictEqual(draftBody.tags, []);
 const draftPosts = draftBody.posts as Array<Record<string, unknown>>;
 assert.equal(draftPosts.length, 1);
 assert.equal((draftPosts[0].integration as { id: string }).id, integrationX);
-assert.deepStrictEqual(draftPosts[0].settings, { __type: 'x' });
+assert.deepStrictEqual(draftPosts[0].settings, buildPostizIntegrationSettings('x'));
 
 const scheduleBody = buildPostizCreatePostRequestBody({
   channel: 'bluesky',
@@ -34,5 +49,13 @@ assert.deepStrictEqual(
   (scheduleBody.posts as Array<Record<string, unknown>>)[0].settings,
   { __type: 'bluesky' },
 );
+
+assert.equal(
+  extractPostizCreatePostId([{ postId: 'post-123', integration: 'int-1' }]),
+  'post-123',
+);
+assert.equal(extractPostizCreatePostId({ id: 'legacy-id' }), 'legacy-id');
+assert.equal(extractPostizCreatePostId({ post_id: 'snake-id' }), 'snake-id');
+assert.equal(extractPostizCreatePostId([]), null);
 
 console.log('lib/admin/publishing-studio/postiz-client.test.ts ok');
