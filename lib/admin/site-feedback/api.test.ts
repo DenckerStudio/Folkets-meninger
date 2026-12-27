@@ -38,6 +38,7 @@ function makeDeps(overrides: Partial<AdminSiteFeedbackApiDeps> = {}): {
   const deps: AdminSiteFeedbackApiDeps = {
     requireAdmin: async () => ({ ok: true, userId: 'admin-1' }),
     list: async () => ({ items: [sampleRow], page: 1, pageSize: 20, total: 1 }),
+    getById: async (id) => (id === sampleRow.id ? sampleRow : null),
     updateStatus: async (id, status, adminUserId) => {
       calls.updates.push({ id, status, adminId: adminUserId });
       return {
@@ -119,9 +120,26 @@ function testMaskEmail() {
   assert.equal(maskSiteFeedbackEmail('invalid'), '•••');
 }
 
+async function testGetById() {
+  const { deps } = makeDeps();
+  const found = await handleAdminSiteFeedbackGet(
+    new Request(`http://localhost/api/admin/innspill?id=${sampleRow.id}`),
+    deps,
+  );
+  assert.equal(found.status, 200);
+  assert.equal((found.body.item as SiteFeedbackAdminRow).id, sampleRow.id);
+
+  const missing = await handleAdminSiteFeedbackGet(
+    new Request('http://localhost/api/admin/innspill?id=00000000-0000-4000-8000-000000000000'),
+    deps,
+  );
+  assert.equal(missing.status, 404);
+}
+
 async function testRun() {
   await testGate403();
   await testPatchValidation();
+  await testGetById();
   testMaskEmail();
   console.log('lib/admin/site-feedback/api.test.ts: ok');
 }

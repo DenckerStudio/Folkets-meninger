@@ -63,5 +63,17 @@ assert.equal(
   resolveAdminLegacyRedirect('/dashboard/admin/innhold/redaksjonspult', ''),
   adminHubRoutes.godkjenning,
 );
+assert.equal(
+  resolveAdminLegacyRedirect('/dashboard/admin/innhold/innspill', ''),
+  `${adminHubRoutes.innhold.henvendelser}?fane=innspill`,
+);
+assert.equal(
+  resolveAdminLegacyRedirect('/dashboard/admin/innhold/kontaktmeldinger', ''),
+  `${adminHubRoutes.innhold.henvendelser}?fane=kontakt`,
+);
+assert.equal(
+  resolveAdminLegacyRedirect('/dashboard/admin/innhold/kontaktmeldinger', '?status=ulest'),
+  `${adminHubRoutes.innhold.henvendelser}?status=ulest&fane=kontakt`,
+);
 
 console.log('lib/admin/hub-routes.test.ts: ok');
