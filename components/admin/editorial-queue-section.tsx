@@ -96,7 +96,7 @@ export function EditorialQueueSection({
       }
       setItems(json.items ?? []);
     });
-  }, [search, typeFilter]);
+  }, [search, typeFilter, refreshToken]);
 
   useEffect(() => {
     load();

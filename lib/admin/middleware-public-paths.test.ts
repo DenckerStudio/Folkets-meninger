@@ -37,4 +37,18 @@ assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/godkjenning/batch'), true
 if (prevGq === undefined) delete process.env.FM_GODKJENNING_QUEUE_E2E;
 else process.env.FM_GODKJENNING_QUEUE_E2E = prevGq;
 
+const prevHenv = process.env.FM_ADMIN_HENVENDELSER_E2E;
+process.env.FM_ADMIN_HENVENDELSER_E2E = '1';
+assert.equal(isFmAdminMiddlewarePublicPath('/e2e/henvendelser'), true);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/e2e/henvendelser/innspill'), true);
+if (prevHenv === undefined) delete process.env.FM_ADMIN_HENVENDELSER_E2E;
+else process.env.FM_ADMIN_HENVENDELSER_E2E = prevHenv;
+
+const prevBrukere = process.env.FM_ADMIN_BRUKERE_E2E;
+process.env.FM_ADMIN_BRUKERE_E2E = '1';
+assert.equal(isFmAdminMiddlewarePublicPath('/e2e/brukere'), true);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/e2e/brukere/users'), true);
+if (prevBrukere === undefined) delete process.env.FM_ADMIN_BRUKERE_E2E;
+else process.env.FM_ADMIN_BRUKERE_E2E = prevBrukere;
+
 console.log('lib/admin/middleware-public-paths.test.ts: ok');

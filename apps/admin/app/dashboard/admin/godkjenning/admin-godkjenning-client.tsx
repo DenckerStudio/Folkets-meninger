@@ -94,7 +94,7 @@ export default function AdminGodkjenningClient() {
         data-testid="godkjenning-split-view"
       >
         <EditorialQueueSection
-          key={`${typeFilter}-${queueTick}`}
+          key={typeFilter}
           typeFilter={typeFilter}
           hideTypeFilter
           selectedItemKey={itemKey || null}

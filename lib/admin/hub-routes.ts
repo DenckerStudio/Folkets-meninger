@@ -17,6 +17,7 @@ export const adminHubRoutes = {
     vekkerklokkeRapporter: `${routes.admin}/innhold/vekkerklokke-rapport`,
     redaksjonspult: `${routes.admin}/innhold/redaksjonspult`,
     blogg: `${routes.admin}/innhold/blogg`,
+    henvendelser: `${routes.admin}/innhold/henvendelser`,
     innspill: `${routes.admin}/innhold/innspill`,
     kontaktmeldinger: `${routes.admin}/innhold/kontaktmeldinger`,
     begreper: routes.adminGlossary,
@@ -174,7 +175,34 @@ export const ADMIN_LEGACY_PATH_REDIRECTS: readonly AdminLegacyRedirect[] = [
     sourcePath: '/dashboard/admin/blogg',
     destinationPath: `${adminHubRoutes.innhold.publiseringsstudio}?fane=blogg`,
   },
-  { sourcePath: '/dashboard/admin/innspill', destinationPath: adminHubRoutes.innhold.innspill },
+  {
+    sourcePath: '/dashboard/admin/innspill',
+    destinationPath: adminHubRoutes.innhold.henvendelser,
+    preserveQuery: true,
+    remapSearch: () => `${adminHubRoutes.innhold.henvendelser}?fane=innspill`,
+  },
+  {
+    sourcePath: '/dashboard/admin/innhold/innspill',
+    destinationPath: adminHubRoutes.innhold.henvendelser,
+    preserveQuery: true,
+    remapSearch: (search) => {
+      const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+      params.set('fane', 'innspill');
+      const qs = params.toString();
+      return qs ? `${adminHubRoutes.innhold.henvendelser}?${qs}` : `${adminHubRoutes.innhold.henvendelser}?fane=innspill`;
+    },
+  },
+  {
+    sourcePath: '/dashboard/admin/innhold/kontaktmeldinger',
+    destinationPath: adminHubRoutes.innhold.henvendelser,
+    preserveQuery: true,
+    remapSearch: (search) => {
+      const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+      params.set('fane', 'kontakt');
+      const qs = params.toString();
+      return qs ? `${adminHubRoutes.innhold.henvendelser}?${qs}` : `${adminHubRoutes.innhold.henvendelser}?fane=kontakt`;
+    },
+  },
   {
     sourcePath: '/dashboard/admin/stemme-plus',
     destinationPath: adminHubRoutes.brukere.stemmePlus,

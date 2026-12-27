@@ -284,7 +284,14 @@ export function SupportGoalsAdmin() {
               onChange={(e) => setPreviewRaised(e.target.value)}
               className="mb-3 min-h-11"
             />
-            {previewPool ? <SupportPoolHeart pool={previewPool} /> : null}
+            {previewPool ? (
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
+                  Simulert beløp — kun forhåndsvisning i skjemaet, ikke faktiske innbetalinger.
+                </p>
+                <SupportPoolHeart pool={previewPool} />
+              </div>
+            ) : null}
           </div>
         </div>
       ) : null}
