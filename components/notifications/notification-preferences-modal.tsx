@@ -132,6 +132,7 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
   const [fullEntitlements, setFullEntitlements] = React.useState(false);
   const [emailOptIn, setEmailOptIn] = React.useState(false);
   const [emailOptInTouched, setEmailOptInTouched] = React.useState(false);
+  const [frequencyTouched, setFrequencyTouched] = React.useState(false);
   const [optInColumnAvailable, setOptInColumnAvailable] = React.useState(true);
   const [v2Available, setV2Available] = React.useState(true);
   const stemmePlusPaused = isStemmePlusProductPausedPublic();
@@ -171,6 +172,7 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
         setFullEntitlements(Boolean(json.full_notification_entitlements));
         setEmailOptIn(Boolean(json.notification_email_opt_in));
         setEmailOptInTouched(false);
+        setFrequencyTouched(false);
         setOptInColumnAvailable(json.notification_email_opt_in_available !== false);
         setV2Available(json.v2_available !== false);
       } catch {
@@ -226,11 +228,21 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
       };
       if (isPlus) {
         body.channel_email = prefs.channel_email;
-        body.frequency = prefs.frequency;
-      } else if (stemmePlusPaused && emailOptInTouched) {
-        body.notification_email_opt_in = emailOptIn;
-        if (emailOptIn) {
-          body.channel_email = true;
+        if (frequencyTouched) {
+          body.frequency = prefs.frequency;
+          body.email_frequency_by_channel = {
+            categories: prefs.frequency,
+            labels: prefs.frequency,
+          };
+        }
+      } else if (stemmePlusPaused && (emailOptInTouched || frequencyTouched)) {
+        if (emailOptInTouched) {
+          body.notification_email_opt_in = emailOptIn;
+          if (emailOptIn) {
+            body.channel_email = true;
+          }
+        }
+        if (frequencyTouched && emailOptIn) {
           body.frequency = prefs.frequency;
         }
       }
@@ -415,7 +427,10 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
                   className="mt-0.5 h-4 w-4"
                   checked={prefs.frequency === f.id}
                   disabled={!v2Available || (!isPlus && !emailOptIn)}
-                  onChange={() => update('frequency', f.id)}
+                  onChange={() => {
+                    setFrequencyTouched(true);
+                    update('frequency', f.id);
+                  }}
                 />
                 <span>
                   <span className="block text-sm font-medium text-foreground">{f.label}</span>
