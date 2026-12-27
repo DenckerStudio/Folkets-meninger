@@ -28,7 +28,7 @@ assert.equal(
 );
 assert.equal(
   resolveAdminLegacyRedirect('/dashboard/admin/verktoy', ''),
-  `${adminHubRoutes.statistikk}?fane=verktoy`,
+  adminHubRoutes.driftOgHelse,
 );
 assert.equal(
   resolveAdminLegacyRedirect('/dashboard/admin/hindsight', ''),

@@ -19,6 +19,7 @@ assert.ok(flatIds.includes('publiseringsstudio'));
 assert.ok(flatIds.includes('appens-fremtid'));
 assert.ok(flatIds.includes('redaksjonell-kalender'));
 assert.ok(flatIds.includes('redaksjonsinnsikt'));
+assert.ok(flatIds.includes('drift-og-helse'));
 assert.ok(flatIds.includes('valgomat-partistandpunkt'));
 assert.ok(!flatIds.includes('oppgaver'));
 

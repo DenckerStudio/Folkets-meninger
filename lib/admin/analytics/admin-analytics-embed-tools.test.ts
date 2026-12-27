@@ -14,7 +14,7 @@ try {
   delete process.env.UNLIGHTHOUSE_ADMIN_URL;
 
   const tools = loadAdminAnalyticsEmbedTools();
-  assert.equal(tools.length, 3);
+  assert.equal(tools.length, 2);
   assert.equal(tools.find((t) => t.id === 'rybbit')?.url?.startsWith('https://'), true);
   assert.equal(tools.find((t) => t.id === 'seo-ytelse')?.url, null);
 } finally {

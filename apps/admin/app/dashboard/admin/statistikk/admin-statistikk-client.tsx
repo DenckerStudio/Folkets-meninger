@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { Download } from 'lucide-react';
 import type { AdminAnalyticsOverview } from '@/lib/admin/analytics/overview';
 import type { AdminHttpErrorsOverview } from '@/lib/admin/analytics/http-errors';
@@ -10,23 +10,14 @@ import type { AdminTrafficInsightsResult } from '@/lib/admin/analytics/traffic-i
 import type { AdminUnlighthouseSummaryResult } from '@/lib/admin/analytics/unlighthouse-summary.shared';
 import {
   ADMIN_STATISTIKK_TABS,
-  ADMIN_STATISTIKK_DRIFT_SECTION_ID,
   resolveAdminStatistikkTabId,
-  statistikkShouldOpenDriftSection,
   type AdminStatistikkTabId,
 } from '@/lib/admin/analytics/statistikk-tabs';
-import type {
-  AdminAnalyticsEmbedToolConfig,
-  AdminAnalyticsEmbedToolId,
-} from '@/lib/admin/analytics/admin-analytics-embed-tools';
-import type { AdminOpsToolConfig, AdminOpsToolId } from '@/lib/admin/ops-tools/admin-ops-tools-config';
 import { AdminStatistikkPeriodToolbar } from '@/components/admin/analytics/admin-statistikk-period-toolbar';
 import { AdminStatistikkTrafikkInnholdPanel } from '@/components/admin/analytics/admin-statistikk-trafikk-innhold-panel';
 import { AdminStatistikkEngasjementPanel } from '@/components/admin/analytics/admin-statistikk-engasjement-panel';
 import { AdminStatistikkYtelseSeoPanel } from '@/components/admin/analytics/admin-statistikk-ytelse-seo-panel';
-import { AdminStatistikkDriftSection } from '@/components/admin/analytics/admin-statistikk-drift-section';
 import { PublicSiteLink } from '@/components/admin/public-site-link';
-import { AdminBackLink } from '@/admin-components/admin-app-shell';
 import { useUmamiActiveVisitors } from '@/components/admin/analytics/use-umami-active-visitors';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { PUBLIC_STATS_DISCLAIMER } from '@/lib/government-stats/snapshot';
@@ -120,32 +111,16 @@ function normalizedUmamiAdminHref(value: string | null | undefined): string | nu
 
 export default function AdminStatistikkClient({
   umamiAdminUrl = null,
-  analyticsEmbedTools = [],
-  initialAnalyticsEmbedTabId = null,
-  opsEmbedTools = [],
-  initialOpsEmbedTabId = null,
   initialTabId = null,
-  initialLegacyFane = null,
-  initialVerktoy = null,
-  openDriftOnLoad = false,
 }: {
   umamiAdminUrl?: string | null;
-  analyticsEmbedTools?: AdminAnalyticsEmbedToolConfig[];
-  initialAnalyticsEmbedTabId?: AdminAnalyticsEmbedToolId | null;
-  opsEmbedTools?: AdminOpsToolConfig[];
-  initialOpsEmbedTabId?: AdminOpsToolId | null;
-  initialTabId?: string | null;
-  initialLegacyFane?: string | null;
-  initialVerktoy?: string | null;
-  openDriftOnLoad?: boolean;
+  initialTabId?: AdminStatistikkTabId | string | null;
 }) {
   const { count: activeVisitors, loading: activeVisitorsLoading } = useUmamiActiveVisitors();
   const umamiHref = normalizedUmamiAdminHref(umamiAdminUrl);
   const tablistId = useId();
-  const driftScrolled = useRef(false);
-
   const [tab, setTab] = useState<AdminStatistikkTabId>(() =>
-    resolveAdminStatistikkTabId(initialTabId ?? initialLegacyFane),
+    resolveAdminStatistikkTabId(initialTabId),
   );
   const [periodDays, setPeriodDays] = useState<AdminStatsPeriodDays>(30);
   const [loadState, setLoadState] = useState<LoadState>({ status: 'loading' });
@@ -287,16 +262,6 @@ export default function AdminStatistikkClient({
     return () => controller.abort();
   }, [periodDays]);
 
-  useEffect(() => {
-    const shouldOpen =
-      openDriftOnLoad ||
-      statistikkShouldOpenDriftSection(initialLegacyFane, initialVerktoy);
-    if (!shouldOpen || driftScrolled.current) return;
-    driftScrolled.current = true;
-    const el = document.getElementById(ADMIN_STATISTIKK_DRIFT_SECTION_ID);
-    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [initialLegacyFane, initialVerktoy, openDriftOnLoad]);
-
   const periodLoading =
     loadState.status === 'loading' ||
     platformState.status === 'loading' ||
@@ -325,8 +290,7 @@ export default function AdminStatistikkClient({
       <p className="text-sm text-muted-foreground">
         Fire faner med native tall fra Rybbit (primær), Umami (sammenligning), plattform og
         Unlighthouse. Periodefilteret styrer førsteparts telling, oversiktskort og delingslenker;
-        Shlink viser livstidstal. Driftslenker ligger i seksjonen nederst inntil «Drift og helse» er
-        på plass.
+        Shlink viser livstidstal. Drift og overvåkning finner du under «Drift og helse» i menyen.
       </p>
 
       <AdminStatistikkPeriodToolbar
@@ -401,18 +365,6 @@ export default function AdminStatistikkClient({
         ) : null}
       </section>
 
-      <AdminStatistikkDriftSection
-        analyticsEmbedTools={analyticsEmbedTools}
-        opsEmbedTools={opsEmbedTools}
-        initialAnalyticsEmbedTabId={initialAnalyticsEmbedTabId}
-        initialOpsEmbedTabId={initialOpsEmbedTabId}
-        defaultOpen={
-          openDriftOnLoad ||
-          statistikkShouldOpenDriftSection(initialLegacyFane, initialVerktoy)
-        }
-      />
-
-      <AdminBackLink />
     </div>
   );
 }

@@ -5,12 +5,12 @@ import {
 } from '@/lib/admin/ops-tools/admin-ops-tools-config';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
 
-export type AdminOpsToolPlacement = 'statistikk' | 'publisering' | 'innsikt' | 'research';
+export type AdminOpsToolPlacement = 'statistikk' | 'drift' | 'publisering' | 'innsikt' | 'research';
 
 const PLACEMENT_BY_ID: Record<AdminOpsToolId, AdminOpsToolPlacement | 'skip'> = {
-  oppetid: 'statistikk',
-  serverovervaking: 'statistikk',
-  'docker-logger': 'statistikk',
+  oppetid: 'drift',
+  serverovervaking: 'drift',
+  'docker-logger': 'drift',
   nyhetsbrev: 'publisering',
   'sosiale-medier': 'publisering',
   kortlenker: 'publisering',
@@ -50,17 +50,14 @@ export function mapVerktoyQueryToDestination(search: string): string {
     case 'oppetid':
     case 'serverovervaking':
     case 'docker-logger':
-    case '': {
-      const next = new URLSearchParams();
-      next.set('fane', 'verktoy');
-      if (tab) next.set('verktoy', tab);
-      return `${adminHubRoutes.statistikk}?${next.toString()}`;
-    }
+    case 'feilsporing':
+      return `${adminHubRoutes.driftOgHelse}${tab ? `?verktoy=${encodeURIComponent(tab)}` : ''}`;
+    case '':
+      return adminHubRoutes.driftOgHelse;
     default: {
-      const next = new URLSearchParams();
-      next.set('fane', 'verktoy');
-      next.set('verktoy', tab);
-      return `${adminHubRoutes.statistikk}?${next.toString()}`;
+      const params = new URLSearchParams();
+      params.set('verktoy', tab);
+      return `${adminHubRoutes.driftOgHelse}?${params.toString()}`;
     }
   }
 }

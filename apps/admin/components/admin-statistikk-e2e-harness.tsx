@@ -16,7 +16,7 @@ export function AdminStatistikkE2eHarness({
         title="Statistikk"
         description="E2E-harness for admin-statistikk."
       />
-      <AdminStatistikkClient initialLegacyFane={initialLegacyFane} />
+      <AdminStatistikkClient initialTabId={initialLegacyFane} />
     </div>
   );
 }
