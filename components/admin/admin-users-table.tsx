@@ -3,6 +3,10 @@
 import { formatDate as formatAppDate } from '@/lib/format/date';
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import {
+  isAdminUserIdQuery,
+  parseAdminUsersUrlQuery,
+} from '@/lib/admin/users/user-id-from-query';
+import {
   flexRender,
   getCoreRowModel,
   useReactTable,
@@ -136,8 +140,6 @@ function UsersTableSkeleton() {
   );
 }
 
-const USER_ID_QUERY = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
 export type AdminUsersTableProps = {
   usersApiBase?: string;
   userDetailApiBase?: string;
@@ -175,13 +177,13 @@ export function AdminUsersTable(props: AdminUsersTableProps = {}) {
   const [hardDeleteError, setHardDeleteError] = useState('');
   const [detailUserId, setDetailUserId] = useState<string | null>(() => {
     const id = props.initialOpenUserId?.trim();
-    if (id && USER_ID_QUERY.test(id)) return id;
+    if (id && isAdminUserIdQuery(id)) return id;
     return null;
   });
 
   useEffect(() => {
     const id = props.initialOpenUserId?.trim();
-    if (id && USER_ID_QUERY.test(id)) {
+    if (isAdminUserIdQuery(id)) {
       setDetailUserId(id);
     }
   }, [props.initialOpenUserId]);
@@ -199,8 +201,10 @@ export function AdminUsersTable(props: AdminUsersTableProps = {}) {
     startTransition(async () => {
       setLoadError(null);
       setMisconfigured(false);
+
       const params = new URLSearchParams();
-      if (debouncedQ) params.set('q', debouncedQ);
+      const textQuery = parseAdminUsersUrlQuery(debouncedQ).textQuery;
+      if (textQuery) params.set('q', textQuery);
       if (roleFilter !== 'all') params.set('role', roleFilter);
       if (tierFilter !== 'all') params.set('tier', tierFilter);
       if (statusFilter !== 'all') params.set('status', statusFilter);
