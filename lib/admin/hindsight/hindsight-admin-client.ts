@@ -1,6 +1,7 @@
 import 'server-only';
 
 import {
+  getHindsightMemoryByIdWithConfig,
   loadHindsightOverviewWithConfig,
   recallHindsightMemoriesWithConfig,
   retainHindsightMemoryWithConfig,
@@ -44,6 +45,14 @@ export async function recallHindsightMemories(
   options?: { fetchImpl?: HindsightFetchFn },
 ): Promise<HindsightRecallResult> {
   return recallHindsightMemoriesWithConfig(runtimeFromEnv(), query, bankId, options);
+}
+
+export async function getHindsightMemoryById(
+  memoryId: string,
+  bankId?: string,
+  options?: { fetchImpl?: HindsightFetchFn },
+) {
+  return getHindsightMemoryByIdWithConfig(runtimeFromEnv(), memoryId, bankId, options);
 }
 
 export async function retainHindsightMemory(
