@@ -23,8 +23,9 @@ test.describe('Admin kommandomeny — ekte destinasjonspaneler (E2E)', () => {
       { waitUntil: 'domcontentloaded' },
     );
     await expect(page.getByTestId('command-dest-hindsight')).toBeVisible();
-    await expect(page.getByTestId('hindsight-focused-memory')).toBeVisible();
-    await expect(page.getByText('E2E: avtale om manuell publisering')).toBeVisible();
+    const focusedMemory = page.getByTestId('hindsight-focused-memory');
+    await expect(focusedMemory).toBeVisible();
+    await expect(focusedMemory).toContainText('E2E: avtale om manuell publisering');
   });
 
   test('Brukere: UUID i q viser nøyaktig én brukerrad', async ({ page }) => {
