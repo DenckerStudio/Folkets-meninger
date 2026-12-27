@@ -52,13 +52,6 @@ assert.match(
   /Ingen oppfrisking ble startet/,
 );
 
-const reelReviewSrc = readFileSync(
-  join(process.cwd(), 'components/admin/reel-draft-review.tsx'),
-  'utf8',
-);
-assert.match(reelReviewSrc, /VURDER_REELS_QUEUE_INTRO/);
-assert.doesNotMatch(reelReviewSrc, /from '@\/lib\/n8n\/pipeline-catchup'/);
-
 const userMessageSrc = readFileSync(
   join(process.cwd(), 'lib/n8n/pipeline-catchup-user-message.ts'),
   'utf8',

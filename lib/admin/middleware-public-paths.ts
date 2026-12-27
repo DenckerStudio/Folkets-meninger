@@ -1,5 +1,7 @@
 import { isAdminCommandSearchE2eMode } from '@/lib/admin/command-search/e2e-mode';
+import { isAdminMobilePhase1E2eMode } from '@/lib/admin/mobile-phase1/e2e-mode';
 import { isFormbricksE2eMode } from '@/lib/admin/formbricks/e2e-mode';
+import { isGodkjenningQueueE2eMode } from '@/lib/admin/godkjenning/e2e-mode';
 import {
   isBrukereDetailE2eMode,
   isHenvendelserE2eMode,
@@ -41,6 +43,10 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
     if (pathname === '/e2e/admin-drift') return true;
     if (pathname.startsWith('/api/e2e/drift/')) return true;
   }
+  if (isGodkjenningQueueE2eMode()) {
+    if (pathname === '/e2e/godkjenning-queue') return true;
+    if (pathname.startsWith('/api/e2e/godkjenning-queue')) return true;
+  }
   if (isFormbricksE2eMode()) {
     if (pathname === '/e2e/formbricks') return true;
     if (pathname === '/e2e/formbricks/godkjenning') return true;
@@ -58,6 +64,10 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
     if (pathname === '/e2e/admin-command-menu') return true;
     if (pathname === '/e2e/command-search-destinations') return true;
     if (pathname.startsWith('/api/e2e/command-search/')) return true;
+  }
+  if (isAdminMobilePhase1E2eMode()) {
+    if (pathname === '/e2e/admin-mobile-phase1') return true;
+    if (pathname.startsWith('/api/e2e/mobile-phase1/')) return true;
   }
   return false;
 }

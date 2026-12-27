@@ -1,27 +1,14 @@
 import type { GodkjenningInboxType } from '@/lib/admin/hub-routes';
 import type { EditorialQueueContentType } from '@/lib/admin/redaksjonspult/types';
 
-const PANEL_ONLY_TYPES: ReadonlySet<GodkjenningInboxType> = new Set([
-  'sammendrag',
-  'oversettelser',
-  'innspill-forslag',
-]);
-
-const QUEUE_TYPES: ReadonlySet<GodkjenningInboxType> = new Set([
-  'alle',
-  'blogginnlegg',
-  'om-folkets-meninger',
-  'debattutkast',
-  'sak-utkast',
-  'avstemningsutkast',
-]);
-
-export function godkjenningTypeUsesEditorialQueue(type: GodkjenningInboxType): boolean {
-  return QUEUE_TYPES.has(type);
+/** Alle utkasttyper vises i én samlet kø (ingen separat innboks-panel). */
+export function godkjenningTypeUsesEditorialQueue(_type: GodkjenningInboxType): boolean {
+  return true;
 }
 
-export function godkjenningTypeUsesReviewPanel(type: GodkjenningInboxType): boolean {
-  return PANEL_ONLY_TYPES.has(type);
+/** @deprecated Separat gjennomgangspanel er slått sammen med split-view i køen. */
+export function godkjenningTypeUsesReviewPanel(_type: GodkjenningInboxType): boolean {
+  return false;
 }
 
 export function mapGodkjenningTypeToEditorialQueue(
@@ -30,6 +17,12 @@ export function mapGodkjenningTypeToEditorialQueue(
   switch (type) {
     case 'alle':
       return null;
+    case 'blogg-redaksjon':
+      return ['blogginnlegg', 'om-folkets-meninger', 'debattutkast'];
+    case 'saker-avstemninger':
+      return ['sak-utkast', 'avstemningsutkast'];
+    case 'vurdering':
+      return ['sammendrag', 'oversettelse'];
     case 'blogginnlegg':
       return ['blogginnlegg'];
     case 'om-folkets-meninger':
@@ -40,9 +33,24 @@ export function mapGodkjenningTypeToEditorialQueue(
       return ['sak-utkast'];
     case 'avstemningsutkast':
       return ['avstemningsutkast'];
+    case 'sammendrag':
+      return ['sammendrag'];
+    case 'oversettelser':
+      return ['oversettelse'];
+    case 'vekkerklokke-rapport':
+      return ['vekkerklokke-rapport'];
+    case 'innspill-forslag':
+      return ['innspill-forslag'];
     default:
       return null;
   }
+}
+
+/** Komma-separert `type` til `/api/admin/redaksjonspult/queue`, eller `alle`. */
+export function godkjenningQueueTypeFilterParam(type: GodkjenningInboxType): string {
+  const mapped = mapGodkjenningTypeToEditorialQueue(type);
+  if (!mapped || mapped.length === 0) return 'alle';
+  return mapped.join(',');
 }
 
 export const GODKJENNING_QUEUE_FILTER_OPTIONS: Array<{
@@ -50,12 +58,9 @@ export const GODKJENNING_QUEUE_FILTER_OPTIONS: Array<{
   label: string;
 }> = [
   { value: 'alle', label: 'Alle' },
-  { value: 'blogginnlegg', label: 'Blogg' },
-  { value: 'om-folkets-meninger', label: 'Om Folkets Meninger' },
-  { value: 'debattutkast', label: 'Debattutkast' },
-  { value: 'sak-utkast', label: 'Sak-utkast' },
-  { value: 'avstemningsutkast', label: 'Avstemninger' },
-  { value: 'sammendrag', label: 'Sammendrag' },
-  { value: 'oversettelser', label: 'Oversettelser' },
+  { value: 'blogg-redaksjon', label: 'Blogg og debatt' },
+  { value: 'saker-avstemninger', label: 'Saker og avstemninger' },
+  { value: 'vurdering', label: 'Sammendrag og oversettelser' },
+  { value: 'vekkerklokke-rapport', label: 'Vekkerklokke-rapporter' },
   { value: 'innspill-forslag', label: 'Innspill-forslag' },
 ];

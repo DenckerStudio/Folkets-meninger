@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { Layers } from 'lucide-react';
 import { AdminBackLink } from '@/admin-components/admin-app-shell';
+import { AdminResponsiveDataTable } from '@/components/admin/responsive-data-table';
 import { PageHeader } from '@/components/page-header';
 import type { AdminEmbeddingCoverage } from '@/lib/admin/embeddings/coverage';
 import { formatMediumDateTime } from '@/lib/format/date';
@@ -124,32 +125,29 @@ export default function AdminEmbeddingsClient({ initialData }: Props) {
           {initialData.v2 && initialData.v2.models.length > 0 ? (
             <section className="space-y-3">
               <h3 className="text-lg font-semibold text-foreground">Modelltagger (v2)</h3>
-              <div className="overflow-x-auto rounded-xl border border-border">
-                <table className="min-w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border bg-muted/40 text-left">
-                      <th scope="col" className="px-4 py-2.5 font-medium text-muted-foreground">
-                        Modelltag
-                      </th>
-                      <th scope="col" className="px-4 py-2.5 text-right font-medium text-muted-foreground">
-                        Tekstbiter
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {initialData.v2.models.map((row) => (
-                      <tr key={row.modelTag} className="border-b border-border last:border-0">
-                        <td className="px-4 py-2.5 font-mono text-xs text-foreground sm:text-sm">
-                          {row.modelTag}
-                        </td>
-                        <td className="px-4 py-2.5 text-right tabular-nums text-foreground">
-                          {formatInt(row.chunkCount)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <AdminResponsiveDataTable
+                data-testid="admin-embeddings-models-table"
+                rows={initialData.v2.models}
+                getRowKey={(row) => row.modelTag}
+                columns={[
+                  {
+                    id: 'modelTag',
+                    header: 'Modelltag',
+                    mobileLabel: 'Modelltag',
+                    cell: (row) => (
+                      <span className="font-mono text-xs sm:text-sm">{row.modelTag}</span>
+                    ),
+                  },
+                  {
+                    id: 'chunkCount',
+                    header: 'Tekstbiter',
+                    mobileLabel: 'Tekstbiter',
+                    headerClassName: 'text-right',
+                    className: 'text-right tabular-nums',
+                    cell: (row) => formatInt(row.chunkCount),
+                  },
+                ]}
+              />
             </section>
           ) : null}
 

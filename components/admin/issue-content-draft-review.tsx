@@ -5,26 +5,28 @@ import { PublicSiteLink } from '@/components/admin/public-site-link';
 import { useCallback, useEffect, useState, useTransition } from 'react';
 import { AlertTriangle, FileText } from 'lucide-react';
 import { formatWhen } from '@/components/appens-fremtid/format';
+import { AdminMobileDraftActions } from '@/components/admin/admin-mobile-draft-actions';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import type { IssueContentDraftAdminRow } from '@/lib/issue-content-drafts/admin-service';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
-function boolLabel(value: boolean | null): string {
-  if (value === true) return 'Ja';
-  if (value === false) return 'Nei';
-  return '—';
-}
+type IssueContentDraftReviewProps = {
+  apiBase?: string;
+};
 
-export function IssueContentDraftReview() {
+export function IssueContentDraftReview({
+  apiBase = '/api/admin/issue-content-drafts',
+}: IssueContentDraftReviewProps) {
   const [items, setItems] = useState<IssueContentDraftAdminRow[]>([]);
   const [error, setError] = useState('');
+  const [focusedIssueId, setFocusedIssueId] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   const load = useCallback(() => {
     startTransition(async () => {
       setError('');
-      const res = await fetch('/api/admin/issue-content-drafts');
+      const res = await fetch(apiBase);
       const data = (await res.json().catch(() => ({}))) as {
         items?: IssueContentDraftAdminRow[];
         error?: string;
@@ -33,9 +35,14 @@ export function IssueContentDraftReview() {
         setError(typeof data.error === 'string' ? data.error : 'Kunne ikke laste sak-utkast.');
         return;
       }
-      setItems(Array.isArray(data.items) ? data.items : []);
+      const nextItems = Array.isArray(data.items) ? data.items : [];
+      setItems(nextItems);
+      setFocusedIssueId((current) => {
+        if (current && nextItems.some((row) => row.issueId === current)) return current;
+        return nextItems[0]?.issueId ?? null;
+      });
     });
-  }, []);
+  }, [apiBase]);
 
   useEffect(() => {
     load();
@@ -44,7 +51,7 @@ export function IssueContentDraftReview() {
   const togglePublished = (issueId: string, published: boolean) => {
     startTransition(async () => {
       setError('');
-      const res = await fetch('/api/admin/issue-content-drafts', {
+      const res = await fetch(apiBase, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ issueId, published }),
@@ -58,8 +65,32 @@ export function IssueContentDraftReview() {
     });
   };
 
+  const focusedItem = focusedIssueId
+    ? items.find((row) => row.issueId === focusedIssueId) ?? null
+    : null;
+
+  const publishCheckbox = (item: IssueContentDraftAdminRow) => (
+  <>
+    <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm text-foreground">
+      <input
+        type="checkbox"
+        className="h-5 w-5 shrink-0 rounded border-border"
+        checked={item.published}
+        disabled={pending || !item.seoDescription}
+        onChange={(event) => togglePublished(item.issueId, event.target.checked)}
+      />
+      <span>Publiser SEO-beskrivelse på sakssiden</span>
+    </label>
+    {!item.seoDescription ? (
+      <p className="mt-1 text-sm text-muted-foreground">
+        Legg inn SEO-utkast via jobben før publisering er mulig.
+      </p>
+    ) : null}
+  </>
+  );
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-testid="admin-sak-utkast-review">
       <div>
         <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
           <AlertTriangle className="h-5 w-5 text-brand" aria-hidden />
@@ -81,110 +112,128 @@ export function IssueContentDraftReview() {
         />
       ) : (
         <ul className="space-y-3">
-          {items.map((item) => (
-            <li key={item.issueId} className="rounded-xl border border-border bg-card p-4 shadow-sm">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p className="text-sm font-medium text-foreground">
-                  <PublicSiteLink
-                    href={routes.sak(item.issueId)}
-                    className="min-h-11 underline-offset-4 hover:underline"
-                  >
-                    {item.issueTitle ?? item.issueId}
-                  </PublicSiteLink>
-                </p>
-                {item.updatedAt ? (
-                  <span className="text-sm text-muted-foreground">{formatWhen(item.updatedAt)}</span>
-                ) : null}
-              </div>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Sak-id:{' '}
-                <Link
-                  href={routes.adminSakPoll(item.issueId)}
-                  className="text-foreground underline-offset-4 hover:underline"
-                >
-                  {item.issueId}
-                </Link>
-              </p>
-
-              {item.qualityFlag ? (
-                <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-sm text-foreground">
-                  <p className="font-medium text-amber-950 dark:text-amber-100">Kvalitet</p>
-                  {item.qualityReason ? (
-                    <p className="mt-1 text-pretty">{item.qualityReason}</p>
-                  ) : null}
-                </div>
-              ) : null}
-
-              {item.neutralityFlag ? (
-                <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-sm text-foreground">
-                  <p className="font-medium text-amber-950 dark:text-amber-100">Nøytralitet</p>
-                  {item.neutralityReason ? (
-                    <p className="mt-1 text-pretty">{item.neutralityReason}</p>
-                  ) : null}
-                </div>
-              ) : null}
-
-              <div className="mt-4 space-y-2 rounded-lg border border-dashed border-border bg-muted/30 p-3 text-sm text-foreground">
-                <p className="flex items-center gap-2 font-medium text-foreground">
-                  <FileText className="h-4 w-4 text-muted-foreground" aria-hidden />
-                  Utkast
-                </p>
-                {item.tags?.length ? (
-                  <p>
-                    <span className="text-muted-foreground">Tagger: </span>
-                    {item.tags.join(', ')}
-                  </p>
-                ) : null}
-                {item.similarIssueIds?.length ? (
-                  <p>
-                    <span className="text-muted-foreground">Lignende saker: </span>
-                    {item.similarIssueIds.map((similarId, index) => (
-                      <span key={similarId}>
-                        {index > 0 ? ', ' : null}
-                        <PublicSiteLink
-                          href={routes.sak(similarId)}
-                          className="underline-offset-4 hover:underline"
-                        >
-                          {similarId}
-                        </PublicSiteLink>
-                      </span>
-                    ))}
-                  </p>
-                ) : null}
-                {item.seoDescription ? (
-                  <p className="text-pretty">
-                    <span className="text-muted-foreground">SEO-beskrivelse: </span>
-                    {item.seoDescription}
-                  </p>
-                ) : (
-                  <p className="text-muted-foreground">Ingen SEO-beskrivelse ennå.</p>
+          {items.map((item) => {
+            const isFocused = item.issueId === focusedIssueId;
+            return (
+              <li
+                key={item.issueId}
+                data-testid={isFocused ? 'admin-sak-utkast-focused' : undefined}
+                className={cn(
+                  'rounded-xl border border-border bg-card p-4 shadow-sm max-md:cursor-pointer',
+                  isFocused && 'ring-2 ring-brand/30',
                 )}
-              </div>
+                onClick={() => setFocusedIssueId(item.issueId)}
+              >
+                <div className="md:pointer-events-none">
+                  <DraftListItemHeader item={item} />
+                </div>
 
-              <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm text-foreground">
-                <input
-                  type="checkbox"
-                  className="h-5 w-5 shrink-0 rounded border-border"
-                  checked={item.published}
-                  disabled={pending || !item.seoDescription}
-                  onChange={(event) => togglePublished(item.issueId, event.target.checked)}
-                />
-                <span>Publiser SEO-beskrivelse på sakssiden</span>
-              </label>
-              {!item.seoDescription ? (
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Legg inn SEO-utkast via jobben før publisering er mulig.
-                </p>
-              ) : null}
-              {item.publishedAt ? (
-                <p className={cn('mt-1 text-sm text-muted-foreground')}>
-                  Publisert {formatWhen(item.publishedAt)}
-                </p>
-              ) : null}
-            </li>
-          ))}
+                {item.qualityFlag ? (
+                  <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-sm text-foreground">
+                    <p className="font-medium text-amber-950 dark:text-amber-100">Kvalitet</p>
+                    {item.qualityReason ? (
+                      <p className="mt-1 text-pretty">{item.qualityReason}</p>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {item.neutralityFlag ? (
+                  <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-sm text-foreground">
+                    <p className="font-medium text-amber-950 dark:text-amber-100">Nøytralitet</p>
+                    {item.neutralityReason ? (
+                      <p className="mt-1 text-pretty">{item.neutralityReason}</p>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <div className="mt-4 space-y-2 rounded-lg border border-dashed border-border bg-muted/30 p-3 text-sm text-foreground">
+                  <p className="flex items-center gap-2 font-medium text-foreground">
+                    <FileText className="h-4 w-4 text-muted-foreground" aria-hidden />
+                    Utkast
+                  </p>
+                  {item.tags?.length ? (
+                    <p>
+                      <span className="text-muted-foreground">Tagger: </span>
+                      {item.tags.join(', ')}
+                    </p>
+                  ) : null}
+                  {item.similarIssueIds?.length ? (
+                    <p>
+                      <span className="text-muted-foreground">Lignende saker: </span>
+                      {item.similarIssueIds.map((similarId, index) => (
+                        <span key={similarId}>
+                          {index > 0 ? ', ' : null}
+                          <PublicSiteLink
+                            href={routes.sak(similarId)}
+                            className="underline-offset-4 hover:underline"
+                            onClick={(event) => event.stopPropagation()}
+                          >
+                            {similarId}
+                          </PublicSiteLink>
+                        </span>
+                      ))}
+                    </p>
+                  ) : null}
+                  {item.seoDescription ? (
+                    <p className="text-pretty">
+                      <span className="text-muted-foreground">SEO-beskrivelse: </span>
+                      {item.seoDescription}
+                    </p>
+                  ) : (
+                    <p className="text-muted-foreground">Ingen SEO-beskrivelse ennå.</p>
+                  )}
+                </div>
+
+                <div className="hidden md:block" onClick={(event) => event.stopPropagation()}>
+                  {publishCheckbox(item)}
+                </div>
+                {item.publishedAt ? (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Publisert {formatWhen(item.publishedAt)}
+                  </p>
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       )}
+
+      {focusedItem ? (
+        <AdminMobileDraftActions>
+          <div onClick={(event) => event.stopPropagation()}>{publishCheckbox(focusedItem)}</div>
+        </AdminMobileDraftActions>
+      ) : null}
     </div>
+  );
+}
+
+function DraftListItemHeader({ item }: { item: IssueContentDraftAdminRow }) {
+  return (
+    <>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-sm font-medium text-foreground">
+          <PublicSiteLink
+            href={routes.sak(item.issueId)}
+            className="min-h-11 underline-offset-4 hover:underline"
+            onClick={(event) => event.stopPropagation()}
+          >
+            {item.issueTitle ?? item.issueId}
+          </PublicSiteLink>
+        </p>
+        {item.updatedAt ? (
+          <span className="text-sm text-muted-foreground">{formatWhen(item.updatedAt)}</span>
+        ) : null}
+      </div>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Sak-id:{' '}
+        <Link
+          href={routes.adminSakPoll(item.issueId)}
+          className="text-foreground underline-offset-4 hover:underline"
+          onClick={(event) => event.stopPropagation()}
+        >
+          {item.issueId}
+        </Link>
+      </p>
+    </>
   );
 }

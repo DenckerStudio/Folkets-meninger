@@ -36,6 +36,16 @@ assert.equal(isFmAdminMiddlewarePublicPath('/api/e2e/formbricks/surveys'), true)
 if (prevFb === undefined) delete process.env.FM_FORMBRICKS_E2E;
 else process.env.FM_FORMBRICKS_E2E = prevFb;
 
+const prevGq = process.env.FM_GODKJENNING_QUEUE_E2E;
+process.env.FM_GODKJENNING_QUEUE_E2E = '1';
+assert.equal(isFmAdminMiddlewarePublicPath('/e2e/godkjenning-queue'), true);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/e2e/godkjenning-queue/queue'), true);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/redaksjonspult/queue'), false);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/godkjenning/batch'), false);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/ai-summaries'), false);
+if (prevGq === undefined) delete process.env.FM_GODKJENNING_QUEUE_E2E;
+else process.env.FM_GODKJENNING_QUEUE_E2E = prevGq;
+
 const prevHenv = process.env.FM_ADMIN_HENVENDELSER_E2E;
 process.env.FM_ADMIN_HENVENDELSER_E2E = '1';
 assert.equal(isFmAdminMiddlewarePublicPath('/e2e/henvendelser'), true);
@@ -61,5 +71,12 @@ assert.equal(
 );
 if (prevCmd === undefined) delete process.env.FM_ADMIN_COMMAND_SEARCH_E2E;
 else process.env.FM_ADMIN_COMMAND_SEARCH_E2E = prevCmd;
+
+const prevMobile = process.env.FM_ADMIN_MOBILE_PHASE1_E2E;
+process.env.FM_ADMIN_MOBILE_PHASE1_E2E = '1';
+assert.equal(isFmAdminMiddlewarePublicPath('/e2e/admin-mobile-phase1'), true);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/e2e/mobile-phase1/hindsight'), true);
+if (prevMobile === undefined) delete process.env.FM_ADMIN_MOBILE_PHASE1_E2E;
+else process.env.FM_ADMIN_MOBILE_PHASE1_E2E = prevMobile;
 
 console.log('lib/admin/middleware-public-paths.test.ts: ok');

@@ -2,6 +2,7 @@
 
 import { BookOpen } from 'lucide-react';
 import { AdminBackLink } from '@/admin-components/admin-app-shell';
+import { AdminResponsiveDataTable } from '@/components/admin/responsive-data-table';
 import { PageHeader } from '@/components/page-header';
 import type { AdminKildeOverview } from '@/lib/admin/kilder/overview';
 import {
@@ -89,69 +90,71 @@ export default function AdminKilderClient({ initialData }: Props) {
                 Ingen tekstbiter i korpus ennå.
               </p>
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-border">
-                <table className="min-w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border bg-muted/40 text-left">
-                      <th scope="col" className="px-4 py-2.5 font-medium text-muted-foreground">
-                        Dokumenttype
-                      </th>
-                      <th scope="col" className="px-4 py-2.5 font-medium text-muted-foreground">
-                        Korpus
-                      </th>
-                      <th scope="col" className="px-4 py-2.5 text-right font-medium text-muted-foreground">
-                        Dokumenter
-                      </th>
-                      <th scope="col" className="px-4 py-2.5 text-right font-medium text-muted-foreground">
-                        Tekstbiter
-                      </th>
-                      <th scope="col" className="px-4 py-2.5 text-right font-medium text-muted-foreground">
-                        7 d
-                      </th>
-                      <th scope="col" className="px-4 py-2.5 text-right font-medium text-muted-foreground">
-                        30 d
-                      </th>
-                      <th scope="col" className="px-4 py-2.5 text-right font-medium text-muted-foreground">
-                        90 d
-                      </th>
-                      <th scope="col" className="px-4 py-2.5 font-medium text-muted-foreground">
-                        Siste tekstbit
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {initialData.ragBySourceType.map((row) => (
-                      <tr
-                        key={`${row.corpus}-${row.sourceType}`}
-                        className="border-b border-border last:border-0"
-                      >
-                        <td className="px-4 py-2.5 text-foreground">
-                          {adminRagDocumentTypeLabel(row.sourceType)}
-                        </td>
-                        <td className="px-4 py-2.5 text-muted-foreground">
-                          {adminRagCorpusLabel(row.corpus)}
-                        </td>
-                        <td className="px-4 py-2.5 text-right tabular-nums text-foreground">
-                          {formatInt(row.documentCount)}
-                        </td>
-                        <td className="px-4 py-2.5 text-right tabular-nums text-foreground">
-                          {formatInt(row.chunkCount)}
-                        </td>
-                        <td className="px-4 py-2.5 text-right tabular-nums text-foreground">
-                          {formatInt(row.chunks7d)}
-                        </td>
-                        <td className="px-4 py-2.5 text-right tabular-nums text-foreground">
-                          {formatInt(row.chunks30d)}
-                        </td>
-                        <td className="px-4 py-2.5 text-right tabular-nums text-foreground">
-                          {formatInt(row.chunks90d)}
-                        </td>
-                        <td className="px-4 py-2.5 text-foreground">{formatNbDate(row.lastChunkAt)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <AdminResponsiveDataTable
+                data-testid="admin-kilder-rag-table"
+                rows={initialData.ragBySourceType}
+                getRowKey={(row) => `${row.corpus}-${row.sourceType}`}
+                columns={[
+                  {
+                    id: 'sourceType',
+                    header: 'Dokumenttype',
+                    mobileLabel: 'Dokumenttype',
+                    cell: (row) => adminRagDocumentTypeLabel(row.sourceType),
+                  },
+                  {
+                    id: 'corpus',
+                    header: 'Korpus',
+                    mobileLabel: 'Korpus',
+                    cell: (row) => adminRagCorpusLabel(row.corpus),
+                  },
+                  {
+                    id: 'documents',
+                    header: 'Dokumenter',
+                    mobileLabel: 'Dokumenter',
+                    headerClassName: 'text-right',
+                    className: 'text-right tabular-nums',
+                    cell: (row) => formatInt(row.documentCount),
+                  },
+                  {
+                    id: 'chunks',
+                    header: 'Tekstbiter',
+                    mobileLabel: 'Tekstbiter',
+                    headerClassName: 'text-right',
+                    className: 'text-right tabular-nums',
+                    cell: (row) => formatInt(row.chunkCount),
+                  },
+                  {
+                    id: 'chunks7d',
+                    header: '7 d',
+                    mobileLabel: '7 d',
+                    headerClassName: 'text-right',
+                    className: 'text-right tabular-nums',
+                    cell: (row) => formatInt(row.chunks7d),
+                  },
+                  {
+                    id: 'chunks30d',
+                    header: '30 d',
+                    mobileLabel: '30 d',
+                    headerClassName: 'text-right',
+                    className: 'text-right tabular-nums',
+                    cell: (row) => formatInt(row.chunks30d),
+                  },
+                  {
+                    id: 'chunks90d',
+                    header: '90 d',
+                    mobileLabel: '90 d',
+                    headerClassName: 'text-right',
+                    className: 'text-right tabular-nums',
+                    cell: (row) => formatInt(row.chunks90d),
+                  },
+                  {
+                    id: 'lastChunk',
+                    header: 'Siste tekstbit',
+                    mobileLabel: 'Siste tekstbit',
+                    cell: (row) => formatNbDate(row.lastChunkAt),
+                  },
+                ]}
+              />
             )}
           </section>
 
@@ -165,54 +168,57 @@ export default function AdminKilderClient({ initialData }: Props) {
                 Ingen oppfangede kilder ennå.
               </p>
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-border">
-                <table className="min-w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border bg-muted/40 text-left">
-                      <th scope="col" className="px-4 py-2.5 font-medium text-muted-foreground">
-                        Kildetype
-                      </th>
-                      <th scope="col" className="px-4 py-2.5 text-right font-medium text-muted-foreground">
-                        Kilder
-                      </th>
-                      <th scope="col" className="px-4 py-2.5 text-right font-medium text-muted-foreground">
-                        7 d
-                      </th>
-                      <th scope="col" className="px-4 py-2.5 text-right font-medium text-muted-foreground">
-                        30 d
-                      </th>
-                      <th scope="col" className="px-4 py-2.5 text-right font-medium text-muted-foreground">
-                        90 d
-                      </th>
-                      <th scope="col" className="px-4 py-2.5 font-medium text-muted-foreground">
-                        Siste innhenting
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {initialData.captureBySourceType.map((row) => (
-                      <tr key={row.sourceType} className="border-b border-border last:border-0">
-                        <td className="px-4 py-2.5 text-foreground">
-                          {adminCaptureSourceTypeLabel(row.sourceType)}
-                        </td>
-                        <td className="px-4 py-2.5 text-right tabular-nums text-foreground">
-                          {formatInt(row.sourceCount)}
-                        </td>
-                        <td className="px-4 py-2.5 text-right tabular-nums text-foreground">
-                          {formatInt(row.sources7d)}
-                        </td>
-                        <td className="px-4 py-2.5 text-right tabular-nums text-foreground">
-                          {formatInt(row.sources30d)}
-                        </td>
-                        <td className="px-4 py-2.5 text-right tabular-nums text-foreground">
-                          {formatInt(row.sources90d)}
-                        </td>
-                        <td className="px-4 py-2.5 text-foreground">{formatNbDate(row.lastFetchedAt)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <AdminResponsiveDataTable
+                data-testid="admin-kilder-capture-table"
+                rows={initialData.captureBySourceType}
+                getRowKey={(row) => row.sourceType}
+                columns={[
+                  {
+                    id: 'sourceType',
+                    header: 'Kildetype',
+                    mobileLabel: 'Kildetype',
+                    cell: (row) => adminCaptureSourceTypeLabel(row.sourceType),
+                  },
+                  {
+                    id: 'sourceCount',
+                    header: 'Kilder',
+                    mobileLabel: 'Kilder',
+                    headerClassName: 'text-right',
+                    className: 'text-right tabular-nums',
+                    cell: (row) => formatInt(row.sourceCount),
+                  },
+                  {
+                    id: 'sources7d',
+                    header: '7 d',
+                    mobileLabel: '7 d',
+                    headerClassName: 'text-right',
+                    className: 'text-right tabular-nums',
+                    cell: (row) => formatInt(row.sources7d),
+                  },
+                  {
+                    id: 'sources30d',
+                    header: '30 d',
+                    mobileLabel: '30 d',
+                    headerClassName: 'text-right',
+                    className: 'text-right tabular-nums',
+                    cell: (row) => formatInt(row.sources30d),
+                  },
+                  {
+                    id: 'sources90d',
+                    header: '90 d',
+                    mobileLabel: '90 d',
+                    headerClassName: 'text-right',
+                    className: 'text-right tabular-nums',
+                    cell: (row) => formatInt(row.sources90d),
+                  },
+                  {
+                    id: 'lastFetched',
+                    header: 'Siste innhenting',
+                    mobileLabel: 'Siste innhenting',
+                    cell: (row) => formatNbDate(row.lastFetchedAt),
+                  },
+                ]}
+              />
             )}
           </section>
         </>

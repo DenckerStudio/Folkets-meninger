@@ -64,6 +64,24 @@ assert.equal(
   adminHubRoutes.godkjenning,
 );
 assert.equal(
+  resolveAdminLegacyRedirect(
+    '/dashboard/admin/innhold/redaksjonspult/gjennomgang',
+    '?item=blogginnlegg%3Aabc',
+  ),
+  `${adminHubRoutes.godkjenning}?item=blogginnlegg%3Aabc`,
+);
+assert.equal(
+  resolveAdminLegacyRedirect('/dashboard/admin/innhold/vekkerklokke-rapport', ''),
+  `${adminHubRoutes.godkjenning}?type=vekkerklokke-rapport`,
+);
+assert.equal(
+  resolveAdminLegacyRedirect(
+    '/dashboard/admin/innhold/vekkerklokke-rapport/rapport-uuid',
+    '',
+  ),
+  `${adminHubRoutes.godkjenning}?type=vekkerklokke-rapport&item=vekkerklokke-rapport%3Arapport-uuid`,
+);
+assert.equal(
   resolveAdminLegacyRedirect('/dashboard/admin/innhold/innspill', ''),
   `${adminHubRoutes.innhold.henvendelser}?fane=innspill`,
 );

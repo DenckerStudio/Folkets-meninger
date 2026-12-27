@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { listAiSummariesForReview } from '@/lib/admin/ai-summary-review';
 import { requireAdmin } from '@/lib/admin/gate';
-
 export const dynamic = 'force-dynamic';
 
 export async function GET() {

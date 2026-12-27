@@ -22,6 +22,7 @@ import {
   utcIsoToOsloLocalInput,
 } from '@/lib/format/oslo-datetime';
 import { AdminMobileDraftActions } from '@/components/admin/admin-mobile-draft-actions';
+import { abandonPendingSavedClose } from '@/lib/admin/content-feedback/pending-saved-close';
 import { cn } from '@/lib/utils';
 
 type AspectMark = '+' | '-';
@@ -55,6 +56,10 @@ export type ContentFeedbackPanelProps = {
   description?: string;
   onSkip: () => void;
   onSaved?: () => void;
+  /** Kalles når lagring feiler, slik at utkastkøen kan synkroniseres. */
+  onQueueRefresh?: () => void;
+  /** Standard: `/api/admin/content-feedback` */
+  contentFeedbackApiPath?: string;
   className?: string;
   /** Når minst ett blogginnlegg er publisert/planlagt i dag (Oslo), vis planleggingsvalg. */
   blogPostsTodayOslo?: number;
@@ -70,6 +75,8 @@ export function ContentFeedbackPanel({
   description = 'Merker hva som fungerte eller ikke, slik at vi kan forbedre innholdet.',
   onSkip,
   onSaved,
+  onQueueRefresh,
+  contentFeedbackApiPath = '/api/admin/content-feedback',
   className,
   blogPostsTodayOslo = 0,
 }: ContentFeedbackPanelProps) {
@@ -97,7 +104,33 @@ export function ContentFeedbackPanel({
     boolean | null
   >(null);
   const closeTimerRef = useRef<number | null>(null);
+  const pendingSavedRef = useRef<{ draftKey: string; fire: () => void } | null>(null);
   const skipRef = useRef<HTMLButtonElement>(null);
+  const onQueueRefreshRef = useRef(onQueueRefresh);
+  const previousDraftKeyRef = useRef<string | null>(null);
+
+  const draftKey = `${contentType}:${contentId}`;
+
+  onQueueRefreshRef.current = onQueueRefresh;
+
+  const clearCloseTimer = () => {
+    if (closeTimerRef.current !== null) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  const abandonDelayedClose = useCallback(() => {
+    clearCloseTimer();
+    const pending = pendingSavedRef.current;
+    const { shouldRefreshQueue } = abandonPendingSavedClose(
+      pending ? { draftKey: pending.draftKey } : null,
+    );
+    pendingSavedRef.current = null;
+    if (shouldRefreshQueue) {
+      onQueueRefreshRef.current?.();
+    }
+  }, []);
   const aspectsPanelRef = useRef<HTMLDivElement>(null);
   const [blogPublishMode, setBlogPublishMode] = useState<'now' | 'schedule'>('now');
   const [blogScheduleLocal, setBlogScheduleLocal] = useState(() =>
@@ -110,24 +143,22 @@ export function ContentFeedbackPanel({
 
   useEffect(() => {
     return () => {
-      if (closeTimerRef.current !== null) {
-        clearTimeout(closeTimerRef.current);
-        closeTimerRef.current = null;
-      }
+      abandonDelayedClose();
     };
-  }, []);
+  }, [abandonDelayedClose]);
 
   useEffect(() => {
-    if (closeTimerRef.current !== null) {
-      clearTimeout(closeTimerRef.current);
-      closeTimerRef.current = null;
+    const previousDraftKey = previousDraftKeyRef.current;
+    previousDraftKeyRef.current = draftKey;
+    if (previousDraftKey !== null && previousDraftKey !== draftKey) {
+      abandonDelayedClose();
     }
     setSaveSucceeded(false);
     setShowRegenerationHint(false);
     setSuccess('');
     setError('');
     setRejectSubmitAttempted(false);
-  }, [contentType, contentId]);
+  }, [abandonDelayedClose, draftKey]);
 
   useEffect(() => {
     if (contentType !== 'blog_post') return;
@@ -147,7 +178,7 @@ export function ContentFeedbackPanel({
       content_type: contentType,
       content_id: contentId,
     });
-    void fetch(`/api/admin/content-feedback?${params.toString()}`)
+    void fetch(`${contentFeedbackApiPath}?${params.toString()}`)
       .then(async (res) => {
         const json = (await res.json().catch(() => ({}))) as {
           error?: string;
@@ -198,7 +229,7 @@ export function ContentFeedbackPanel({
     return () => {
       cancelled = true;
     };
-  }, [contentType, contentId, lockedVerdict]);
+  }, [contentFeedbackApiPath, contentType, contentId, lockedVerdict]);
 
   useEffect(() => {
     if (contentType !== 'ai_summary') {
@@ -206,7 +237,7 @@ export function ContentFeedbackPanel({
       return;
     }
     let cancelled = false;
-    void fetch('/api/admin/content-feedback/capabilities')
+    void fetch(`${contentFeedbackApiPath}/capabilities`)
       .then(async (res) => {
         const json = (await res.json().catch(() => ({}))) as {
           regeneration_on_reject?: boolean;
@@ -226,7 +257,7 @@ export function ContentFeedbackPanel({
     return () => {
       cancelled = true;
     };
-  }, [contentType]);
+  }, [contentFeedbackApiPath, contentType]);
 
   useEffect(() => {
     if (isReject) {
@@ -308,7 +339,7 @@ export function ContentFeedbackPanel({
 
     setSaving(true);
     try {
-      const res = await fetch('/api/admin/content-feedback', {
+      const res = await fetch(contentFeedbackApiPath, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -329,6 +360,7 @@ export function ContentFeedbackPanel({
       if (!res.ok) {
         const message = typeof json.error === 'string' && json.error.trim() ? json.error.trim() : SAVE_ERROR_MESSAGE;
         setError(message.endsWith('.') ? message : `${message}.`);
+        onQueueRefresh?.();
         return;
       }
       setShowAdminReviewedBadge(true);
@@ -343,15 +375,28 @@ export function ContentFeedbackPanel({
       if (regenerationHintActive) {
         setRegenerationOnRejectAvailable(false);
       }
+      if (!regenerationHintActive) {
+        onQueueRefresh?.();
+      }
       if (onSaved && !regenerationHintActive) {
-        closeTimerRef.current = window.setTimeout(() => {
-          closeTimerRef.current = null;
+        const fire = () => {
           skipRef.current?.focus();
           onSaved();
+        };
+        pendingSavedRef.current = { draftKey, fire };
+        closeTimerRef.current = window.setTimeout(() => {
+          closeTimerRef.current = null;
+          if (pendingSavedRef.current?.draftKey !== draftKey) {
+            return;
+          }
+          pendingSavedRef.current = null;
+          setSaveSucceeded(false);
+          fire();
         }, SAVE_CLOSE_DELAY_MS);
       }
     } catch {
       setError(SAVE_ERROR_MESSAGE);
+      onQueueRefresh?.();
     } finally {
       setSaving(false);
     }
