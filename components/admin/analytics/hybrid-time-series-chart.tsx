@@ -68,7 +68,7 @@ export function HybridTimeSeriesChart({
   const usersSeriesAvailable = platformSeries.some((point) => point.users !== null);
   const stemmeSeriesAvailable = typeof stemmePlusActive === 'number';
 
-  const [active, setActive] = useState<HybridSeriesKey[]>(['umamiVisits', 'votes']);
+  const [active, setActive] = useState<HybridSeriesKey[]>(['votes', 'umamiVisits']);
 
   const granularity = resolveSeriesGranularity(periodDays);
   const granularityLabel = granularity === 'day' ? 'per dag' : 'per uke';
@@ -106,16 +106,16 @@ export function HybridTimeSeriesChart({
     [platformSeries, umamiVisitSeries, umamiPageviewSeries, stemmePlusActive],
   );
 
-  const allZero = chartData.every(
-    (point) =>
-      point.umamiVisits === 0 &&
-      point.umamiPageviews === 0 &&
-      (point.users ?? 0) === 0 &&
-      point.votes === 0 &&
-      point.stances === 0 &&
-      point.issues === 0 &&
-      (!stemmeSeriesAvailable || point.stemmePlus === 0),
-  );
+  const allZero = chartData.every((point) => {
+    const platformActivity =
+      point.votes > 0 ||
+      point.stances > 0 ||
+      point.issues > 0 ||
+      (point.users ?? 0) > 0;
+    const umamiActivity = point.umamiVisits > 0 || point.umamiPageviews > 0;
+    const stemmeActivity = stemmeSeriesAvailable && point.stemmePlus > 0;
+    return !platformActivity && !umamiActivity && !stemmeActivity;
+  });
 
   if (allZero) {
     return (
@@ -126,9 +126,9 @@ export function HybridTimeSeriesChart({
   }
 
   return (
-    <div className="min-w-0 space-y-3">
+    <div className="min-w-0 max-w-full space-y-3 overflow-hidden">
       <div
-        className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden"
+        className="-mx-1 flex max-w-full gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden"
         role="group"
         aria-label="Velg serier i diagrammet"
       >
@@ -162,7 +162,7 @@ export function HybridTimeSeriesChart({
         })}
       </div>
       <div className="h-64 w-full min-w-0 max-w-full overflow-hidden rounded-xl border border-border bg-card p-2 sm:h-72 sm:p-4">
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
           <LineChart
             data={chartData}
             margin={{ top: 8, right: isMobile ? 4 : 8, left: 0, bottom: isMobile ? 4 : 0 }}

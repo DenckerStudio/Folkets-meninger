@@ -1,4 +1,4 @@
-import type { EditorialInsightPeriodDays } from '@/lib/admin/editorial-insight/period';
+import type { AdminStatsPeriodDays } from '@/lib/admin/analytics/period-trend';
 import { fetchWithEditorialInsightTimeout } from '@/lib/admin/editorial-insight/server-fetch';
 
 export const RYBBIT_ADMIN_FETCH_TIMEOUT_MS = 4_500;
@@ -75,7 +75,7 @@ export function isRybbitInsightConfigured(): boolean {
   return readRybbitAdminClientConfigFromEnv() !== null;
 }
 
-function rybbitPeriodQuery(periodDays: EditorialInsightPeriodDays): Record<string, string> {
+function rybbitPeriodQuery(periodDays: AdminStatsPeriodDays): Record<string, string> {
   return {
     past_minutes_start: String(periodDays * 24 * 60),
     past_minutes_end: '0',
@@ -142,7 +142,7 @@ function asCount(value: unknown): number {
 
 export async function fetchRybbitTopPages(
   config: RybbitAdminClientConfig,
-  periodDays: EditorialInsightPeriodDays,
+  periodDays: AdminStatsPeriodDays,
   fetchImpl: RybbitFetchFn = fetch,
 ): Promise<RybbitTopPageRow[] | null> {
   const json = await rybbitGetJson<RybbitPagesResponse>(
@@ -173,7 +173,7 @@ export async function fetchRybbitTopPages(
 
 export async function fetchRybbitMetric(
   config: RybbitAdminClientConfig,
-  periodDays: EditorialInsightPeriodDays,
+  periodDays: AdminStatsPeriodDays,
   parameter: string,
   fetchImpl: RybbitFetchFn = fetch,
   limit = 25,
