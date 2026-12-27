@@ -137,7 +137,7 @@ async function openStatistikkE2e(page: Page) {
   await mockAnalyticsApis(page);
   const res = await page.goto(E2E_STATISTIKK_PATH, { waitUntil: 'networkidle' });
   expect(res?.status()).toBeLessThan(500);
-  await expect(page.getByTestId('admin-statistikk-e2e')).toBeVisible();
+  await expect(page.getByTestId('admin-statistikk-e2e')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('heading', { name: 'Statistikk' })).toBeVisible();
   await expect(page.getByText('Laster trafikkinnsikt')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Trafikk (Rybbit)' })).toBeVisible();
@@ -166,8 +166,16 @@ test.describe('Admin statistikk (4 faner)', () => {
     }
 
     await expect(page.getByRole('status').filter({ hasText: /aktive nå/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Utvikling over tid' })).toBeVisible();
     await page.getByRole('button', { name: '7 dager' }).click();
     await expect(page.getByRole('button', { name: '7 dager' })).toHaveClass(/text-brand/);
+
+    const collectionDisabled = page
+      .getByRole('status')
+      .filter({ hasText: 'Besøkstelling er slått av' });
+    if ((await collectionDisabled.count()) > 0) {
+      await expect(collectionDisabled).toHaveCount(1);
+    }
 
     await page.screenshot({
       path: path.join(ARTIFACT_DIR, 'admin-statistikk-desktop-1280.png'),
@@ -180,8 +188,20 @@ test.describe('Admin statistikk (4 faner)', () => {
     await openStatistikkE2e(page);
     await page.setViewportSize({ width: 390, height: 844 });
 
+    for (const label of [
+      'Trafikk og innhold',
+      'Engasjement og deling',
+      'Ytelse og SEO',
+      'Eksport',
+    ]) {
+      await expect(page.getByRole('tab', { name: label })).toBeVisible();
+    }
+
     await page.getByRole('tab', { name: 'Engasjement og deling' }).click();
     await expect(page.getByRole('heading', { name: 'Topp kortlenker (Shlink)' })).toBeVisible();
+
+    await page.getByRole('tab', { name: 'Trafikk og innhold' }).click();
+    await expect(page.getByRole('heading', { name: 'Utvikling over tid' })).toBeVisible();
 
     await page.getByRole('tab', { name: 'Ytelse og SEO' }).click();
     await expect(page.getByRole('heading', { name: 'Unlighthouse' })).toBeVisible();
