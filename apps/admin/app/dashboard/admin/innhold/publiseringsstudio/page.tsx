@@ -6,6 +6,10 @@ import { requireAdminPage } from '@/lib/admin/gate';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
 import { loadPublishingStudioCapabilities } from '@/lib/admin/publishing-studio/integration-status';
 import { parsePublishingStudioTab } from '@/lib/admin/publishing-studio/navigation';
+import {
+  AdminPlacementOpsToolsSection,
+  readOpsToolTabParam,
+} from '@/components/admin/ops-tools/admin-placement-ops-tools-section';
 import { countPostizPublishedOrScheduledTodayOslo } from '@/lib/admin/editorial-scheduling/postiz-day-count';
 import {
   listNewsletterDraftsForAdmin,
@@ -82,6 +86,7 @@ export default async function AdminPubliseringsstudioPage({
 }) {
   await requireAdminPage(adminHubRoutes.innhold.publiseringsstudio);
   const resolved = await searchParams;
+  const initialOpsTab = readOpsToolTabParam('publisering', resolved);
 
   return (
     <div className="space-y-6" lang="nb-NO">
@@ -96,6 +101,12 @@ export default async function AdminPubliseringsstudioPage({
       >
         <PublishingStudioBody searchParams={resolved} />
       </Suspense>
+      <AdminPlacementOpsToolsSection
+        placement="publisering"
+        title="Kortlenker (Shlink)"
+        description="Administrer kortlenker for nyhetsbrev, sosiale medier og kampanjer."
+        initialTabId={initialOpsTab}
+      />
     </div>
   );
 }

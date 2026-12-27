@@ -1,3 +1,4 @@
+import { mapVerktoyQueryToDestination } from '@/lib/admin/ops-tools/placements';
 import { routes } from '@/lib/routes';
 
 /** Payload category for «Om Folkets Meninger» (seeded in cms). */
@@ -29,6 +30,7 @@ export const adminHubRoutes = {
     liste: `${routes.admin}/brukere`,
     stemmePlus: `${routes.admin}/brukere/stemme-plus`,
   },
+  /** @deprecated Drift & verktøy er fjernet — bruk videresendinger. */
   drift: {
     verktoy: routes.adminVerktoy,
     hindsight: routes.adminHindsight,
@@ -156,7 +158,7 @@ export const ADMIN_LEGACY_PATH_REDIRECTS: readonly AdminLegacyRedirect[] = [
   { sourcePath: '/dashboard/admin/sak', destinationPath: adminHubRoutes.innhold.sak },
   {
     sourcePath: '/dashboard/admin/blogg',
-    destinationPath: adminHubRoutes.innhold.omFolketsMeninger,
+    destinationPath: `${adminHubRoutes.innhold.publiseringsstudio}?fane=blogg`,
   },
   { sourcePath: '/dashboard/admin/innspill', destinationPath: adminHubRoutes.innhold.innspill },
   {
@@ -182,7 +184,7 @@ export const ADMIN_LEGACY_PATH_REDIRECTS: readonly AdminLegacyRedirect[] = [
   },
   {
     sourcePath: '/dashboard/admin/innhold/blogg',
-    destinationPath: adminHubRoutes.innhold.omFolketsMeninger,
+    destinationPath: `${adminHubRoutes.innhold.publiseringsstudio}?fane=blogg`,
   },
   {
     sourcePath: '/dashboard/admin/innhold/redaksjonspult',
@@ -193,6 +195,18 @@ export const ADMIN_LEGACY_PATH_REDIRECTS: readonly AdminLegacyRedirect[] = [
   {
     sourcePath: '/dashboard/admin/oppgaver',
     destinationPath: adminHubRoutes.oversikt,
+  },
+  {
+    sourcePath: '/dashboard/admin/verktoy',
+    destinationPath: adminHubRoutes.statistikk,
+    preserveQuery: true,
+    remapSearch: mapVerktoyQueryToDestination,
+  },
+  {
+    sourcePath: '/dashboard/admin/hindsight',
+    destinationPath: adminHubRoutes.data.research,
+    preserveQuery: true,
+    remapSearch: () => `${adminHubRoutes.data.research}?verktoy=ai-minne`,
   },
 ] as const;
 

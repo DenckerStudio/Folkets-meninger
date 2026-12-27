@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { ExternalLink } from 'lucide-react';
 import { adminHubSections, adminNavIsActive } from '@/lib/admin/nav';
 import type { AdminCmsSidebarLink } from '@/lib/cms/admin-entry';
@@ -23,6 +23,8 @@ type AdminHubNavProps = {
 
 export function AdminHubNav({ navBadgeCounts = {}, cmsLink = null }: AdminHubNavProps) {
   const pathname = usePathname() ?? '';
+  const searchParams = useSearchParams();
+  const search = searchParams.toString();
 
   return (
     <SidebarContent className="gap-0">
@@ -36,7 +38,11 @@ export function AdminHubNav({ navBadgeCounts = {}, cmsLink = null }: AdminHubNav
               {section.items.map((item) => {
                 if (!item.href || item.status !== 'active') return null;
                 const Icon = item.icon;
-                const active = adminNavIsActive(pathname, item.href);
+                const active = adminNavIsActive(
+                  pathname,
+                  item.href,
+                  search ? `?${search}` : '',
+                );
                 const badge =
                   item.badgeCountKey && navBadgeCounts[item.badgeCountKey]
                     ? navBadgeCounts[item.badgeCountKey]

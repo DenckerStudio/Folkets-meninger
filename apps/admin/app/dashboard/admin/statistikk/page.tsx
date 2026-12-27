@@ -7,6 +7,9 @@ import {
   resolveAdminAnalyticsEmbedTabId,
 } from '@/lib/admin/analytics/admin-analytics-embed-tools';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
+import { loadAdminOpsToolsForPlacement } from '@/lib/admin/ops-tools/placements';
+import type { AdminOpsToolId } from '@/lib/admin/ops-tools/admin-ops-tools-config';
+import type { AdminAnalyticsEmbedToolId } from '@/lib/admin/analytics/admin-analytics-embed-tools';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,8 +21,20 @@ export default async function AdminStatistikkPage({
   await requireAdminPage(adminHubRoutes.statistikk);
   const resolved = await searchParams;
   const embedTools = loadAdminAnalyticsEmbedTools();
-  const tabRaw = Array.isArray(resolved.verktoy) ? resolved.verktoy[0] : resolved.verktoy;
-  const initialEmbedTab = resolveAdminAnalyticsEmbedTabId(tabRaw, embedTools);
+  const verktoyRaw = Array.isArray(resolved.verktoy) ? resolved.verktoy[0] : resolved.verktoy;
+  const analyticsIds = new Set(embedTools.map((tool) => tool.id));
+  const initialEmbedTab =
+    typeof verktoyRaw === 'string' && analyticsIds.has(verktoyRaw as AdminAnalyticsEmbedToolId)
+      ? resolveAdminAnalyticsEmbedTabId(verktoyRaw, embedTools)
+      : resolveAdminAnalyticsEmbedTabId(null, embedTools);
+  const opsTools = loadAdminOpsToolsForPlacement('statistikk');
+  const opsIds = new Set(opsTools.map((tool) => tool.id));
+  const initialOpsTab =
+    typeof verktoyRaw === 'string' && opsIds.has(verktoyRaw as AdminOpsToolId)
+      ? (verktoyRaw as AdminOpsToolId)
+      : null;
+  const faneRaw = Array.isArray(resolved.fane) ? resolved.fane[0] : resolved.fane;
+  const initialStatTab = faneRaw?.trim() || null;
 
   const umamiAdminUrl = process.env.UMAMI_ADMIN_URL?.trim() || null;
   const umamiShareUrl = process.env.UMAMI_SHARE_URL?.trim() || null;
@@ -37,6 +52,9 @@ export default async function AdminStatistikkPage({
         umamiShareUrl={umamiShareUrl}
         analyticsEmbedTools={embedTools}
         initialAnalyticsEmbedTabId={initialEmbedTab}
+        opsEmbedTools={opsTools}
+        initialOpsEmbedTabId={initialOpsTab}
+        initialTabId={initialStatTab}
       />
     </div>
   );

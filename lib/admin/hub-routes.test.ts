@@ -20,7 +20,11 @@ assert.equal(
 );
 assert.equal(
   resolveAdminLegacyRedirect('/dashboard/admin/innhold/blogg', ''),
-  adminHubRoutes.innhold.omFolketsMeninger,
+  `${adminHubRoutes.innhold.publiseringsstudio}?fane=blogg`,
+);
+assert.equal(
+  resolveAdminLegacyRedirect('/dashboard/admin/verktoy', '?tab=kortlenker'),
+  `${adminHubRoutes.innhold.publiseringsstudio}?verktoy=kortlenker`,
 );
 assert.equal(
   resolveAdminLegacyRedirect('/dashboard/admin/innhold/ord-vs-handling', ''),
