@@ -197,7 +197,7 @@ export function MinSideInnstillingerPage({
           {activeSection === 'varsler' ? (
             <MinSideVarslerSection isStemmePlus={false} />
           ) : null}
-          {activeSection === 'stemme-plus' ? (
+          {activeSection === 'stemme-plus' && !isStemmePlusProductPausedPublic() ? (
             <ProfileStemmePlus
               checkoutConfigured={checkoutConfigured}
               isAdmin={isAdmin}

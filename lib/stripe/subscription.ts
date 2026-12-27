@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import Stripe from 'stripe';
 import { getServiceSupabase } from '@/lib/supabase';
+import { minSideStripeSelfServiceReturnHref } from '@/lib/min-side/settings';
 import {
   getStemmePlusAppBaseUrl,
   getStripeRuntimeConfig,
@@ -169,6 +170,8 @@ export async function createStemmePlusCheckoutSession(args: {
   }
 
   const baseUrl = getStemmePlusAppBaseUrl();
+  const returnPath = minSideStripeSelfServiceReturnHref();
+  const returnJoiner = returnPath.includes('?') ? '&' : '?';
   const stripe = new Stripe(config.subscriptionSecretKey);
   const amountNok = args.amountNok;
   const session = await stripe.checkout.sessions.create({
@@ -189,8 +192,8 @@ export async function createStemmePlusCheckoutSession(args: {
         },
       },
     ],
-    success_url: `${baseUrl}/dashboard/min-side/stemme-plus?checkout=success`,
-    cancel_url: `${baseUrl}/dashboard/min-side/stemme-plus?checkout=cancel`,
+    success_url: `${baseUrl}${returnPath}${returnJoiner}checkout=success`,
+    cancel_url: `${baseUrl}${returnPath}${returnJoiner}checkout=cancel`,
     client_reference_id: args.userId,
     customer_email: args.email || undefined,
     metadata: {
@@ -285,7 +288,7 @@ export async function createBillingPortalSession(args: {
   const stripe = new Stripe(config.subscriptionSecretKey);
   const session = await stripe.billingPortal.sessions.create({
     customer: args.customerId,
-    return_url: `${baseUrl}/dashboard/min-side/stemme-plus`,
+    return_url: `${baseUrl}${minSideStripeSelfServiceReturnHref()}`,
   });
   return { url: session.url };
 }

@@ -87,7 +87,7 @@ export function ProfileNotifications({
                 </option>
                 <option value="daily">Daglig oppsummering</option>
                 <option value="weekly">
-                  Ukentlig oppsummering{isStemmePlus || stemmePlusPaused ? '' : ' (smakebit)'}
+                  Ukentlig oppsummering{isStemmePlus ? '' : stemmePlusPaused ? '' : ' (smakebit)'}
                 </option>
               </select>
             </div>
