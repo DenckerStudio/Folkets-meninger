@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Newspaper, Search } from 'lucide-react';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { FilterTokenBar } from '@/components/ui/filter-token-bar';
@@ -16,6 +16,8 @@ import {
   EDITORIAL_QUEUE_CONTENT_TYPES,
   type EditorialQueueItem,
 } from '@/lib/admin/redaksjonspult/types';
+import { countPendingEditorialQueueItems } from '@/lib/admin/godkjenning/pending-count-queue';
+import { queueLoadShouldClearError } from '@/lib/admin/redaksjonspult/editorial-queue-error-latch';
 import { formatMediumDateTime } from '@/lib/format/date';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { cn } from '@/lib/utils';
@@ -54,39 +56,156 @@ type EditorialQueueSectionProps = {
   typeFilter: string;
   /** Skjul typevelger når overordnet fane styrer typen. */
   hideTypeFilter?: boolean;
+  selectedItemKey?: string | null;
+  onSelectItem?: (key: string | null) => void;
+  refreshToken?: number;
+  batchEnabled?: boolean;
+  onBatchComplete?: () => void;
+  queueApiPath?: string;
+  batchApiPath?: string;
+  className?: string;
+  highlightPollId?: string | null;
 };
+
+const BATCH_TYPES = new Set<EditorialQueueItem['contentType']>(['sammendrag', 'oversettelse']);
 
 export function EditorialQueueSection({
   typeFilter,
   hideTypeFilter = false,
+  selectedItemKey = null,
+  onSelectItem,
+  refreshToken = 0,
+  batchEnabled = false,
+  onBatchComplete,
+  queueApiPath = '/api/admin/redaksjonspult/queue',
+  batchApiPath = '/api/admin/godkjenning/batch',
+  className,
+  highlightPollId = null,
 }: EditorialQueueSectionProps) {
   const [items, setItems] = useState<EditorialQueueItem[]>([]);
   const [error, setError] = useState('');
+  const [batchMessage, setBatchMessage] = useState('');
   const [search, setSearch] = useState('');
-  const [showCalendar, setShowCalendar] = useState(true);
+  const [showCalendar, setShowCalendar] = useState(false);
   const [weekOffset, setWeekOffset] = useState(0);
+  const [selectedBatch, setSelectedBatch] = useState<Set<string>>(() => new Set());
   const [pending, startTransition] = useTransition();
+  const loadGenerationRef = useRef(0);
+  const batchErrorActiveRef = useRef(false);
 
-  const load = useCallback(() => {
+  const load = useCallback((options?: { preserveError?: boolean }) => {
+    const generation = loadGenerationRef.current + 1;
+    loadGenerationRef.current = generation;
+
     startTransition(async () => {
-      setError('');
+      if (
+        queueLoadShouldClearError(options, {
+          batchErrorActive: batchErrorActiveRef.current,
+        })
+      ) {
+        setError('');
+      }
       const params = new URLSearchParams();
       if (typeFilter !== 'alle') params.set('type', typeFilter);
       if (search.trim()) params.set('q', search.trim());
-      const res = await fetch(`/api/admin/redaksjonspult/queue?${params.toString()}`);
-      const json = (await res.json()) as { items?: EditorialQueueItem[]; error?: string };
-      if (!res.ok) {
+      try {
+        const res = await fetch(`${queueApiPath}?${params.toString()}`);
+        let json: { items?: EditorialQueueItem[]; error?: string };
+        try {
+          json = (await res.json()) as { items?: EditorialQueueItem[]; error?: string };
+        } catch {
+          if (generation !== loadGenerationRef.current) return;
+          setItems([]);
+          setError('Kunne ikke lese svar fra serveren.');
+          return;
+        }
+        if (generation !== loadGenerationRef.current) {
+          return;
+        }
+        if (!res.ok) {
+          setItems([]);
+          setError(typeof json.error === 'string' ? json.error : 'Kunne ikke laste køen.');
+          return;
+        }
+        setItems(json.items ?? []);
+      } catch {
+        if (generation !== loadGenerationRef.current) return;
         setItems([]);
-        setError(typeof json.error === 'string' ? json.error : 'Kunne ikke laste køen.');
-        return;
+        setError('Nettverksfeil ved lasting av køen.');
       }
-      setItems(json.items ?? []);
     });
-  }, [search, typeFilter]);
+  }, [queueApiPath, search, typeFilter]);
 
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, refreshToken]);
+
+  useEffect(() => {
+    batchErrorActiveRef.current = false;
+  }, [search, typeFilter]);
+
+  const runBatchApprove = () => {
+    const keys = [...selectedBatch];
+    if (keys.length === 0) return;
+    startTransition(async () => {
+      batchErrorActiveRef.current = false;
+      setBatchMessage('');
+      setError('');
+      let json: {
+        okCount?: number;
+        skippedCount?: number;
+        failed?: Array<{ key: string; error: string }>;
+        error?: string;
+      };
+      try {
+        const res = await fetch(batchApiPath, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'approve_vurdering', keys }),
+        });
+        try {
+          json = (await res.json()) as typeof json;
+        } catch {
+          batchErrorActiveRef.current = true;
+          setError('Kunne ikke lese svar fra serveren.');
+          load({ preserveError: true });
+          return;
+        }
+        if (!res.ok) {
+          batchErrorActiveRef.current = true;
+          setError(typeof json.error === 'string' ? json.error : 'Batch-godkjenning feilet.');
+          load({ preserveError: true });
+          return;
+        }
+      } catch {
+        batchErrorActiveRef.current = true;
+        setError('Nettverksfeil ved batch-godkjenning.');
+        load({ preserveError: true });
+        return;
+      }
+      const failed = json.failed ?? [];
+      const approved = json.okCount ?? 0;
+      const skipped = json.skippedCount ?? 0;
+      setBatchMessage(
+        failed.length === 0
+          ? `Godkjente ${approved} utkast${skipped > 0 ? ` (${skipped} hoppet over)` : ''}.`
+          : `Delvis fullført: ${approved} godkjent, ${skipped} hoppet over, ${failed.length} feilet.`,
+      );
+      batchErrorActiveRef.current = false;
+      setSelectedBatch(new Set());
+      load();
+      onBatchComplete?.();
+    });
+  };
+
+  const toggleBatchKey = (key: string) => {
+    setSelectedBatch((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
 
   const weekStart = useMemo(() => {
     const anchor = addOsloCalendarDays(startOfIsoWeekOslo(new Date()), weekOffset * 7);
@@ -98,8 +217,10 @@ export function EditorialQueueSection({
     [items, weekStart],
   );
 
+  const pendingQueueCount = useMemo(() => countPendingEditorialQueueItems(items), [items]);
+
   return (
-    <div className="min-w-0 space-y-6">
+    <div className={cn('min-w-0 space-y-6', className)}>
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         {hideTypeFilter ? null : (
           <FilterTokenBar
@@ -151,6 +272,34 @@ export function EditorialQueueSection({
           {error}
         </p>
       ) : null}
+      {batchMessage ? (
+        <p className="text-sm text-muted-foreground" role="status">
+          {batchMessage}
+        </p>
+      ) : null}
+
+      {batchEnabled ? (
+        <div
+          className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/20 p-3"
+          data-testid="godkjenning-batch-bar"
+        >
+          <p className="text-sm text-foreground">
+            Batch: velg sammendrag og oversettelser, deretter godkjenn uten å overskrive manuelle
+            vurderinger.
+          </p>
+          <button
+            type="button"
+            disabled={pending || selectedBatch.size === 0}
+            onClick={runBatchApprove}
+            className={cn(
+              'inline-flex min-h-11 items-center justify-center rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:opacity-90 disabled:opacity-50',
+              VURDER_FOCUS_RING,
+            )}
+          >
+            Godkjenn valgte ({selectedBatch.size})
+          </button>
+        </div>
+      ) : null}
 
       {showCalendar ? (
         <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
@@ -196,7 +345,7 @@ export function EditorialQueueSection({
               </button>
             </div>
           </div>
-          <CalendarWeekGrid buckets={calendarBuckets} />
+          <CalendarWeekGrid buckets={calendarBuckets} onSelectItem={onSelectItem} />
         </section>
       ) : null}
 
@@ -214,12 +363,40 @@ export function EditorialQueueSection({
         />
       ) : null}
 
-      <ul className="space-y-3" aria-busy={pending}>
+      <p className="sr-only" data-testid="godkjenning-queue-pending-count" aria-live="polite">
+        {pendingQueueCount}
+      </p>
+
+      <ul className="space-y-3" aria-busy={pending} data-testid="godkjenning-queue-list">
         {items.map((item) => (
           <li key={item.key}>
-            <article className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+            <article
+              className={cn(
+                'rounded-2xl border bg-card p-4 shadow-sm transition-colors',
+                selectedItemKey === item.key
+                  ? 'border-brand ring-1 ring-brand/30'
+                  : 'border-border',
+                highlightPollId &&
+                  item.contentType === 'avstemningsutkast' &&
+                  item.contentId === highlightPollId
+                  ? 'ring-2 ring-brand/50'
+                  : null,
+              )}
+            >
               <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div className="min-w-0 flex-1 space-y-2">
+                  {batchEnabled && BATCH_TYPES.has(item.contentType) ? (
+                    <label className="flex min-h-11 items-center gap-2 text-sm text-foreground">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 rounded border-border"
+                        checked={selectedBatch.has(item.key)}
+                        onChange={() => toggleBatchKey(item.key)}
+                        data-testid={`godkjenning-batch-${item.key.replaceAll(':', '--')}`}
+                      />
+                      Velg til batch
+                    </label>
+                  ) : null}
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground">
                       {EDITORIAL_CONTENT_TYPE_LABELS[item.contentType]}
@@ -250,16 +427,31 @@ export function EditorialQueueSection({
                     {item.hint ? ` · ${item.hint}` : ''}
                   </p>
                 </div>
-                <Link
-                  href={item.reviewHref}
-                  className={cn(
-                    'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:opacity-90 lg:w-auto',
-                    VURDER_FOCUS_RING,
-                  )}
-                >
-                  <Newspaper className="h-4 w-4 shrink-0" aria-hidden />
-                  Gjennomgang
-                </Link>
+                {onSelectItem ? (
+                  <button
+                    type="button"
+                    onClick={() => onSelectItem(item.key)}
+                    className={cn(
+                      'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:opacity-90 lg:w-auto',
+                      VURDER_FOCUS_RING,
+                    )}
+                    data-testid={`godkjenning-open-${item.key.replaceAll(':', '--')}`}
+                  >
+                    <Newspaper className="h-4 w-4 shrink-0" aria-hidden />
+                    Åpne
+                  </button>
+                ) : (
+                  <Link
+                    href={item.reviewHref}
+                    className={cn(
+                      'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:opacity-90 lg:w-auto',
+                      VURDER_FOCUS_RING,
+                    )}
+                  >
+                    <Newspaper className="h-4 w-4 shrink-0" aria-hidden />
+                    Gjennomgang
+                  </Link>
+                )}
               </div>
             </article>
           </li>
@@ -271,6 +463,7 @@ export function EditorialQueueSection({
 
 function CalendarWeekGrid(props: {
   buckets: ReturnType<typeof bucketEditorialQueueByOsloWeek>;
+  onSelectItem?: (key: string | null) => void;
 }) {
   return (
     <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-7">
@@ -286,13 +479,24 @@ function CalendarWeekGrid(props: {
             <ul className="mt-2 space-y-1">
               {bucket.items.slice(0, 4).map((item) => (
                 <li key={item.key}>
-                  <Link
-                    href={item.reviewHref}
-                    className="block truncate text-xs text-brand hover:underline"
-                    title={item.title}
-                  >
-                    {item.title}
-                  </Link>
+                  {props.onSelectItem ? (
+                    <button
+                      type="button"
+                      onClick={() => props.onSelectItem?.(item.key)}
+                      className="block w-full truncate text-left text-xs text-brand hover:underline"
+                      title={item.title}
+                    >
+                      {item.title}
+                    </button>
+                  ) : (
+                    <Link
+                      href={item.reviewHref}
+                      className="block truncate text-xs text-brand hover:underline"
+                      title={item.title}
+                    >
+                      {item.title}
+                    </Link>
+                  )}
                 </li>
               ))}
               {bucket.items.length > 4 ? (

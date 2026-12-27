@@ -3,6 +3,10 @@
 import { formatDate as formatAppDate } from '@/lib/format/date';
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import {
+  isAdminUserIdQuery,
+  parseAdminUsersUrlQuery,
+} from '@/lib/admin/users/user-id-from-query';
+import {
   flexRender,
   getCoreRowModel,
   useReactTable,
@@ -23,6 +27,7 @@ import {
   UserX,
 } from 'lucide-react';
 import { AdminToast, useAdminToast } from '@/components/admin/app-future/admin-toast';
+import { AdminUserDetailSheet } from '@/components/admin/admin-user-detail-sheet';
 import { formatAdminBulkResultSummary } from '@/lib/admin/users/bulk-result-summary';
 import {
   ADMIN_REACTIVATE_LOGIN_LABEL,
@@ -135,7 +140,16 @@ function UsersTableSkeleton() {
   );
 }
 
-export function AdminUsersTable() {
+export type AdminUsersTableProps = {
+  usersApiBase?: string;
+  userDetailApiBase?: string;
+  /** Åpne skuff for bruker-ID fra URL (?q=uuid), f.eks. fra globalt søk. */
+  initialOpenUserId?: string | null;
+};
+
+export function AdminUsersTable(props: AdminUsersTableProps = {}) {
+  const usersApiBase = props.usersApiBase ?? '/api/admin/users';
+  const userDetailApiBase = props.userDetailApiBase ?? '/api/admin/users';
   const { message, variant, toast } = useAdminToast();
   const [pending, startTransition] = useTransition();
   const hasLoadedOnceRef = useRef(false);
@@ -161,6 +175,18 @@ export function AdminUsersTable() {
   const [hardDeleteTarget, setHardDeleteTarget] = useState<AdminUserRow | null>(null);
   const [hardDeleteEmail, setHardDeleteEmail] = useState('');
   const [hardDeleteError, setHardDeleteError] = useState('');
+  const [detailUserId, setDetailUserId] = useState<string | null>(() => {
+    const id = props.initialOpenUserId?.trim();
+    if (id && isAdminUserIdQuery(id)) return id;
+    return null;
+  });
+
+  useEffect(() => {
+    const id = props.initialOpenUserId?.trim();
+    if (isAdminUserIdQuery(id)) {
+      setDetailUserId(id);
+    }
+  }, [props.initialOpenUserId]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedQ(searchInput.trim()), 300);
@@ -175,8 +201,10 @@ export function AdminUsersTable() {
     startTransition(async () => {
       setLoadError(null);
       setMisconfigured(false);
+
       const params = new URLSearchParams();
-      if (debouncedQ) params.set('q', debouncedQ);
+      const textQuery = parseAdminUsersUrlQuery(debouncedQ).textQuery;
+      if (textQuery) params.set('q', textQuery);
       if (roleFilter !== 'all') params.set('role', roleFilter);
       if (tierFilter !== 'all') params.set('tier', tierFilter);
       if (statusFilter !== 'all') params.set('status', statusFilter);
@@ -186,7 +214,7 @@ export function AdminUsersTable() {
       params.set('pageSize', String(pagination.pageSize));
 
       try {
-        const res = await fetch(`/api/admin/users?${params.toString()}`);
+        const res = await fetch(`${usersApiBase}?${params.toString()}`);
         const data = (await res.json().catch(() => ({}))) as ListResponse & { error?: string };
         if (!res.ok) {
           if (res.status === 503) {
@@ -222,6 +250,7 @@ export function AdminUsersTable() {
     sortParam,
     statusFilter,
     tierFilter,
+    usersApiBase,
   ]);
 
   useEffect(() => {
@@ -408,7 +437,12 @@ export function AdminUsersTable() {
         cell: ({ row }) => {
           const user = row.original;
           return (
-            <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              className="flex min-w-0 min-h-11 w-full items-center gap-3 rounded-md text-left hover:bg-muted/40"
+              data-testid={`admin-user-open-${user.userId}`}
+              onClick={() => setDetailUserId(user.userId)}
+            >
               <Avatar className="size-8 shrink-0 border border-border">
                 <AvatarFallback className="text-xs">{initialsFor(user)}</AvatarFallback>
               </Avatar>
@@ -418,7 +452,7 @@ export function AdminUsersTable() {
                 </p>
                 <p className="truncate text-xs text-muted-foreground">{user.email ?? '—'}</p>
               </div>
-            </div>
+            </button>
           );
         },
       },
@@ -757,7 +791,12 @@ export function AdminUsersTable() {
                 return (
                   <li key={row.id} className="space-y-3 bg-card p-4">
                     <div className="flex min-w-0 items-start justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-3">
+                      <button
+                        type="button"
+                        className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left hover:bg-muted/40"
+                        data-testid={`admin-user-open-${user.userId}`}
+                        onClick={() => setDetailUserId(user.userId)}
+                      >
                         <Avatar className="size-9 shrink-0 border border-border">
                           <AvatarFallback className="text-xs">{initialsFor(user)}</AvatarFallback>
                         </Avatar>
@@ -767,7 +806,7 @@ export function AdminUsersTable() {
                           </p>
                           <p className="truncate text-xs text-muted-foreground">{user.email ?? '—'}</p>
                         </div>
-                      </div>
+                      </button>
                       {(() => {
                         const actionsCell = row.getVisibleCells().find((c) => c.column.id === 'actions');
                         return actionsCell
@@ -796,7 +835,7 @@ export function AdminUsersTable() {
                 );
               })}
             </ul>
-            <Table className="hidden md:table">
+            <Table className="hidden md:table" data-testid="admin-users-desktop-table">
             <TableHeader>
               {table.getHeaderGroups().map((headerGroup) => (
                 <TableRow key={headerGroup.id}>
@@ -855,7 +894,7 @@ export function AdminUsersTable() {
       <Dialog
         open={Boolean(deactivateTargets?.length)}
         onClose={() => setDeactivateTargets(null)}
-        size="md"
+        size="lg"
         title={
           deactivateTargets
             ? formatDeactivateConfirmTitle(deactivateTargets.length)
@@ -880,7 +919,10 @@ export function AdminUsersTable() {
           </>
         }
       >
-        <div className="space-y-3 text-sm text-muted-foreground">
+        <div className="space-y-3 text-sm text-muted-foreground" role="alertdialog" aria-live="polite">
+          <p className="text-foreground">
+            Brukeren anonymiseres og kan ikke logge inn igjen før du åpner kontoen manuelt.
+          </p>
           {deactivateNameList ? (
             <p>
               <span className="font-medium text-foreground">Valgte brukere: </span>
@@ -888,10 +930,16 @@ export function AdminUsersTable() {
             </p>
           ) : null}
           {deactivateStripeWarning ? (
-            <p className="text-destructive">{deactivateStripeWarning}</p>
+            <p className="font-medium text-destructive">{deactivateStripeWarning}</p>
           ) : null}
         </div>
       </Dialog>
+
+      <AdminUserDetailSheet
+        userId={detailUserId}
+        onClose={() => setDetailUserId(null)}
+        detailApiBase={userDetailApiBase}
+      />
 
       <Dialog
         open={Boolean(hardDeleteTarget)}

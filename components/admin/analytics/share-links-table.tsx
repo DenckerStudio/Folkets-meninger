@@ -1,11 +1,13 @@
 'use client';
 
 import type { AdminAnalyticsOverview } from '@/lib/admin/analytics/overview';
+import type { AdminStatsPeriodDays } from '@/lib/admin/analytics/period-trend';
 import { shareTargetKindLabel } from '@/lib/admin/analytics/share-target-labels';
 import { AdminResponsiveDataTable } from '@/components/admin/responsive-data-table';
 
 type ShareLinksTableProps = {
   links: AdminAnalyticsOverview['links'];
+  periodDays?: AdminStatsPeriodDays;
 };
 
 function formatTarget(link: AdminAnalyticsOverview['links'][number]): string {
@@ -17,7 +19,7 @@ function formatClicks(clicks: number): string {
   return clicks.toLocaleString('nb-NO');
 }
 
-export function ShareLinksTable({ links }: ShareLinksTableProps) {
+export function ShareLinksTable({ links, periodDays }: ShareLinksTableProps) {
   if (links.length === 0) {
     return (
       <p className="text-sm text-muted-foreground" role="status">
@@ -26,8 +28,16 @@ export function ShareLinksTable({ links }: ShareLinksTableProps) {
     );
   }
 
+  const periodCaption =
+    periodDays !== undefined
+      ? `Klikk telles i valgt periode (${periodDays} dager).`
+      : undefined;
+
   return (
     <div className="min-w-0">
+      {periodCaption ? (
+        <p className="mb-2 text-xs text-muted-foreground">{periodCaption}</p>
+      ) : null}
       <AdminResponsiveDataTable
         data-testid="admin-share-links"
         rows={links}

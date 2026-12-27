@@ -1,8 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { ExternalLink } from 'lucide-react';
 import type { AdminOpsToolConfig } from '@/lib/admin/ops-tools/admin-ops-tools-config';
+import { AdminResponsiveDataTable } from '@/components/admin/responsive-data-table';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { cn } from '@/lib/utils';
 
@@ -25,6 +27,8 @@ type RecallRow = {
 
 type AdminHindsightPanelProps = {
   tool?: Pick<AdminOpsToolConfig, 'label' | 'toolName' | 'description'>;
+  /** Standard `/api/admin/hindsight` — overstyres i E2E. */
+  apiBase?: string;
 };
 
 const DEFAULT_HEADING = {
@@ -34,8 +38,10 @@ const DEFAULT_HEADING = {
     'Søk i og legg til felles AI-minne for drift, produkt og redaksjon — kun for administratorer.',
 };
 
-export function AdminHindsightPanel({ tool }: AdminHindsightPanelProps) {
+export function AdminHindsightPanel({ tool, apiBase = '/api/admin/hindsight' }: AdminHindsightPanelProps) {
   const heading = tool ?? DEFAULT_HEADING;
+  const searchParams = useSearchParams();
+  const memoryFocusId = searchParams.get('minne')?.trim() ?? '';
 
   const [loading, setLoading] = useState(true);
   const [overview, setOverview] = useState<OverviewPayload | null>(null);
@@ -55,7 +61,7 @@ export function AdminHindsightPanel({ tool }: AdminHindsightPanelProps) {
   const loadOverview = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/admin/hindsight');
+      const res = await fetch(apiBase);
       const data = (await res.json()) as OverviewPayload;
       setOverview(data);
     } catch {
@@ -63,11 +69,46 @@ export function AdminHindsightPanel({ tool }: AdminHindsightPanelProps) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [apiBase]);
 
   useEffect(() => {
     void loadOverview();
-  }, [loadOverview]);
+  }, [apiBase, loadOverview]);
+
+  useEffect(() => {
+    if (!memoryFocusId) return;
+
+    let cancelled = false;
+    setRecallError('');
+    setRecallBusy(true);
+    setRecallRan(false);
+    setRecallResults([]);
+    void (async () => {
+      try {
+        const res = await fetch(
+          `${apiBase.replace(/\/+$/, '')}/memories/${encodeURIComponent(memoryFocusId)}`,
+        );
+        const data = (await res.json()) as { error?: string; memory?: RecallRow };
+        if (cancelled) return;
+        if (!res.ok || !data.memory) {
+          setRecallError(data.error ?? 'Kunne ikke laste valgt minne');
+          return;
+        }
+        const preview =
+          data.memory.text.split('\n')[0]?.trim().slice(0, 160) || 'Valgt minne fra søk';
+        setRecallQuery(preview);
+        setRecallResults([data.memory]);
+        setRecallRan(true);
+      } catch {
+        if (!cancelled) setRecallError('En feil oppstod ved lasting av minnet');
+      } finally {
+        if (!cancelled) setRecallBusy(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [apiBase, memoryFocusId]);
 
   const adminUrl =
     overview && 'adminUrl' in overview && overview.adminUrl
@@ -81,7 +122,7 @@ export function AdminHindsightPanel({ tool }: AdminHindsightPanelProps) {
     setRecallResults([]);
     setRecallRan(false);
     try {
-      const res = await fetch('/api/admin/hindsight/recall', {
+      const res = await fetch(`${apiBase.replace(/\/+$/, '')}/recall`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: recallQuery }),
@@ -106,7 +147,7 @@ export function AdminHindsightPanel({ tool }: AdminHindsightPanelProps) {
     setRetainSuccess('');
     setRetainBusy(true);
     try {
-      const res = await fetch('/api/admin/hindsight/retain', {
+      const res = await fetch(`${apiBase.replace(/\/+$/, '')}/retain`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -241,24 +282,25 @@ export function AdminHindsightPanel({ tool }: AdminHindsightPanelProps) {
       ) : null}
 
       {banks.length > 0 ? (
-        <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-border bg-muted/40">
-              <tr>
-                <th className="px-4 py-3 font-medium text-foreground">Bank-ID</th>
-                <th className="px-4 py-3 font-medium text-foreground">Navn</th>
-              </tr>
-            </thead>
-            <tbody>
-              {banks.map((row) => (
-                <tr key={row.id} className="border-b border-border last:border-0">
-                  <td className="px-4 py-3 font-mono text-xs text-foreground">{row.id}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{row.name ?? '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <AdminResponsiveDataTable
+          data-testid="admin-hindsight-banks-table"
+          rows={banks}
+          getRowKey={(row) => row.id}
+          columns={[
+            {
+              id: 'id',
+              header: 'Bank-ID',
+              mobileLabel: 'Bank-ID',
+              cell: (row) => <span className="font-mono text-xs">{row.id}</span>,
+            },
+            {
+              id: 'name',
+              header: 'Navn',
+              mobileLabel: 'Navn',
+              cell: (row) => row.name ?? '—',
+            },
+          ]}
+        />
       ) : null}
 
       <form
@@ -302,7 +344,11 @@ export function AdminHindsightPanel({ tool }: AdminHindsightPanelProps) {
             {recallResults.map((row) => (
               <li
                 key={row.id}
-                className="rounded-lg border border-border bg-muted/20 p-4 text-sm"
+                data-testid={row.id === memoryFocusId ? 'hindsight-focused-memory' : undefined}
+                className={cn(
+                  'rounded-lg border border-border bg-muted/20 p-4 text-sm',
+                  row.id === memoryFocusId && 'ring-2 ring-brand/40',
+                )}
               >
                 <p className="whitespace-pre-wrap text-foreground">{row.text}</p>
                 <p className="mt-2 text-xs text-muted-foreground">

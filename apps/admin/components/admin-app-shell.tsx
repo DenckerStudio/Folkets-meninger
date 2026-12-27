@@ -2,7 +2,11 @@
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { AdminCommandMenu } from '@/components/admin/admin-command-menu';
+import {
+  AdminCommandMenu,
+  type AdminCommandQuickActionFetcher,
+  type AdminCommandSearchFetcher,
+} from '@/components/admin/admin-command-menu';
 import { AppSidebar } from '@/admin-components/app-sidebar';
 import { AdminSiteHeader } from '@/admin-components/admin-site-header';
 import { AdminMobileBottomNav } from '@/admin-components/admin-mobile-bottom-nav';
@@ -18,6 +22,8 @@ type AdminAppShellProps = {
   navBadgeCounts?: Record<string, number>;
   cmsLink?: AdminCmsSidebarLink | null;
   trailing?: ReactNode;
+  commandSearchFetcher?: AdminCommandSearchFetcher;
+  commandQuickActionFetcher?: AdminCommandQuickActionFetcher;
 };
 
 /** Skall: shadcn sidebar-07 + dashboard-01 (SidebarProvider, SiteHeader, innholdsområde). */
@@ -26,6 +32,8 @@ export function AdminAppShell({
   navBadgeCounts = {},
   cmsLink = null,
   trailing,
+  commandSearchFetcher,
+  commandQuickActionFetcher,
 }: AdminAppShellProps) {
   return (
     <TooltipProvider delay={0}>
@@ -45,7 +53,10 @@ export function AdminAppShell({
             trailing={
               trailing ?? (
                 <>
-                  <AdminCommandMenu />
+                  <AdminCommandMenu
+                    searchFetcher={commandSearchFetcher}
+                    quickActionFetcher={commandQuickActionFetcher}
+                  />
                 </>
               )
             }

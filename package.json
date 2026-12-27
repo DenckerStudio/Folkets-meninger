@@ -16,6 +16,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:e2e": "playwright test",
+    "test:e2e:pwa-offline": "playwright test -c playwright.pwa-offline.config.ts",
     "test:mobile:android": "playwright test -c playwright.mobile.config.ts",
     "test:mobile:ios": "tsx e2e/mobile/ios-safari.mts",
     "env:test": "node scripts/use-test-env.mjs",

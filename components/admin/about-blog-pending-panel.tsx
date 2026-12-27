@@ -1,12 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import { PublicSiteLink } from '@/components/admin/public-site-link';
 import { ExternalLink, Loader2 } from 'lucide-react';
+import { AdminMobileGodkjennAvvisBar } from '@/components/admin/admin-mobile-godkjenn-avvis-bar';
 import { buttonVariants } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { formatBlogDate } from '@/lib/blog/format';
+import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { cn } from '@/lib/utils';
 
 type PendingDraft = {
@@ -40,8 +41,20 @@ function parseDraft(raw: unknown): PendingDraft | null {
   };
 }
 
-export function AboutBlogPendingPanel({ publicCategoryHref }: { publicCategoryHref: string }) {
+type AboutBlogPendingPanelProps = {
+  publicCategoryHref: string;
+  apiBase?: string;
+  /** Kun E2E: hopp over window.confirm ved publiser/forkast. */
+  skipConfirm?: boolean;
+};
+
+export function AboutBlogPendingPanel({
+  publicCategoryHref,
+  apiBase = '/api/admin/blog/about-pending',
+  skipConfirm = false,
+}: AboutBlogPendingPanelProps) {
   const [drafts, setDrafts] = useState<PendingDraft[]>([]);
+  const [focusedDraftId, setFocusedDraftId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [cmsConfigured, setCmsConfigured] = useState(true);
   const [lookupFailed, setLookupFailed] = useState(false);
@@ -54,7 +67,7 @@ export function AboutBlogPendingPanel({ publicCategoryHref }: { publicCategoryHr
     setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/admin/blog/about-pending', { cache: 'no-store' });
+      const res = await fetch(apiBase, { cache: 'no-store' });
       const body = (await res.json().catch(() => ({}))) as {
         drafts?: unknown;
         cms_configured?: boolean;
@@ -69,11 +82,14 @@ export function AboutBlogPendingPanel({ publicCategoryHref }: { publicCategoryHr
       }
       setCmsConfigured(body.cms_configured !== false);
       setLookupFailed(body.cms_lookup_failed === true);
-      setDrafts(
-        (Array.isArray(body.drafts) ? body.drafts : [])
-          .map(parseDraft)
-          .filter((row): row is PendingDraft => row !== null),
-      );
+      const parsed = (Array.isArray(body.drafts) ? body.drafts : [])
+        .map(parseDraft)
+        .filter((row): row is PendingDraft => row !== null);
+      setDrafts(parsed);
+      setFocusedDraftId((current) => {
+        if (current && parsed.some((row) => row.id === current)) return current;
+        return parsed[0]?.id ?? null;
+      });
     } catch {
       setLookupFailed(true);
       setDrafts([]);
@@ -81,7 +97,7 @@ export function AboutBlogPendingPanel({ publicCategoryHref }: { publicCategoryHr
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [apiBase]);
 
   useEffect(() => {
     void refresh();
@@ -104,13 +120,13 @@ export function AboutBlogPendingPanel({ publicCategoryHref }: { publicCategoryHr
       action === 'publish'
         ? `Publisere «${draft.title}» på bloggen?`
         : `Forkaste utkastet «${draft.title}»? Det blir markert som avvist i CMS.`;
-    if (!window.confirm(confirmMessage)) return;
+    if (!skipConfirm && !window.confirm(confirmMessage)) return;
 
     setPendingId(draft.id);
     setError('');
     setStatus('');
     try {
-      const res = await fetch('/api/admin/blog/about-pending', {
+      const res = await fetch(apiBase, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -127,7 +143,15 @@ export function AboutBlogPendingPanel({ publicCategoryHref }: { publicCategoryHr
         return;
       }
       setStatus(action === 'publish' ? 'Innlegget er publisert.' : 'Utkastet er forkastet.');
-      setDrafts((current) => current.filter((row) => row.id !== draft.id));
+      setDrafts((current) => {
+        const index = current.findIndex((row) => row.id === draft.id);
+        const remaining = current.filter((row) => row.id !== draft.id);
+        setFocusedDraftId((prev) => {
+          if (prev !== draft.id) return prev;
+          return remaining[index]?.id ?? remaining[index - 1]?.id ?? remaining[0]?.id ?? null;
+        });
+        return remaining;
+      });
     } catch {
       setError('Handlingen feilet.');
     } finally {
@@ -137,10 +161,16 @@ export function AboutBlogPendingPanel({ publicCategoryHref }: { publicCategoryHr
 
   if (!cmsConfigured) return null;
 
+  const focusedDraft = focusedDraftId
+    ? drafts.find((row) => row.id === focusedDraftId) ?? null
+    : null;
+  const focusedBusy = focusedDraft ? pendingId === focusedDraft.id : false;
+
   return (
     <section
       className="space-y-3 rounded-xl border border-border bg-card p-4"
       aria-labelledby="about-blog-pending-heading"
+      data-testid="admin-om-fm-review"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
@@ -202,12 +232,24 @@ export function AboutBlogPendingPanel({ publicCategoryHref }: { publicCategoryHr
         <ul className="divide-y divide-border">
           {drafts.map((draft) => {
             const busy = pendingId === draft.id;
+            const isFocused = draft.id === focusedDraftId;
             return (
               <li
                 key={draft.id}
-                className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between"
+                data-testid={isFocused ? 'admin-om-fm-focused' : undefined}
+                className={cn(
+                  'flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between',
+                  isFocused && 'rounded-lg ring-2 ring-brand/25',
+                )}
               >
-                <div className="min-w-0 flex-1 space-y-1">
+                <button
+                  type="button"
+                  className={cn(
+                    'min-w-0 flex-1 space-y-1 text-left md:pointer-events-none md:cursor-default',
+                    VURDER_FOCUS_RING,
+                  )}
+                  onClick={() => setFocusedDraftId(draft.id)}
+                >
                   <p className="text-sm font-semibold text-foreground [overflow-wrap:anywhere]">
                     {draft.title}
                   </p>
@@ -217,8 +259,8 @@ export function AboutBlogPendingPanel({ publicCategoryHref }: { publicCategoryHr
                   <p className="text-xs text-muted-foreground">
                     {draft.updated_at ? `Oppdatert ${formatBlogDate(draft.updated_at)}` : draft.slug}
                   </p>
-                </div>
-                <div className="flex flex-col gap-3 sm:items-end">
+                </button>
+                <div className="hidden flex-col gap-3 sm:items-end md:flex">
                   <label
                     className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-foreground"
                     htmlFor={`share-bluesky-${draft.id}`}
@@ -272,6 +314,48 @@ export function AboutBlogPendingPanel({ publicCategoryHref }: { publicCategoryHr
             );
           })}
         </ul>
+      ) : null}
+
+      {focusedDraft ? (
+        <AdminMobileGodkjennAvvisBar
+          disabled={focusedBusy || pendingId !== null}
+          godkjennLabel="Publiser"
+          avvisLabel="Forkast"
+          onGodkjenn={() => void runAction(focusedDraft, 'publish')}
+          onAvvis={() => void runAction(focusedDraft, 'discard')}
+          extraActions={
+            <>
+              <label
+                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm text-foreground"
+                htmlFor={`share-bluesky-mobile-${focusedDraft.id}`}
+              >
+                <Checkbox
+                  id={`share-bluesky-mobile-${focusedDraft.id}`}
+                  checked={shareOnBluesky[focusedDraft.id] ?? !focusedDraft.is_milestone}
+                  disabled={focusedBusy || pendingId !== null}
+                  onCheckedChange={(checked) =>
+                    setShareOnBluesky((current) => ({ ...current, [focusedDraft.id]: checked }))
+                  }
+                />
+                <span>Del på Bluesky</span>
+              </label>
+              {focusedDraft.admin_url ? (
+                <a
+                  href={focusedDraft.admin_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={cn(
+                    buttonVariants({ variant: 'outline' }),
+                    'min-h-11 w-full justify-center gap-1.5',
+                  )}
+                >
+                  Payload
+                  <ExternalLink className="size-3.5 shrink-0" aria-hidden />
+                </a>
+              ) : null}
+            </>
+          }
+        />
       ) : null}
     </section>
   );

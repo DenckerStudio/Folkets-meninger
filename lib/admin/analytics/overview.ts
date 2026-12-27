@@ -1,5 +1,6 @@
 import { getServiceSupabase } from '@/lib/supabase';
 import { postgrestErrorCode } from '@/lib/admin/postgrest-error';
+import type { AdminStatsPeriodDays } from '@/lib/admin/analytics/period-trend';
 
 export type AdminAnalyticsOverview = {
   ready: boolean;
@@ -155,13 +156,20 @@ export const analyticsOverviewNotReady: AdminAnalyticsOverview = {
 
 export async function loadAdminAnalyticsOverview(
   adminUserId: string,
+  periodDays: AdminStatsPeriodDays = 30,
 ): Promise<AdminAnalyticsOverview> {
   const service = getServiceSupabase();
 
   const [userRes, linksRes, trafficRes] = await Promise.all([
     service.rpc('admin_get_user_metrics', { p_admin_user_id: adminUserId }),
-    service.rpc('admin_get_share_link_stats', { p_admin_user_id: adminUserId }),
-    service.rpc('admin_get_analytics_overview', { p_admin_user_id: adminUserId }),
+    service.rpc('admin_get_share_link_stats', {
+      p_admin_user_id: adminUserId,
+      p_days: periodDays,
+    }),
+    service.rpc('admin_get_analytics_overview', {
+      p_admin_user_id: adminUserId,
+      p_days: periodDays,
+    }),
   ]);
 
   for (const res of [userRes, linksRes, trafficRes]) {

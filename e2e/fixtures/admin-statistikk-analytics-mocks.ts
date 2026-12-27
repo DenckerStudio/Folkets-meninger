@@ -187,8 +187,16 @@ export const mockAdminUmami = {
       bounceRatePercent: emptyTrend,
       avgVisitSeconds: emptyTrend,
     },
-    pageviewSeries: [{ key: '2026-01-01', label: '1. jan.', value: 100 }],
-    visitSeries: [{ key: '2026-01-01', label: '1. jan.', value: 80 }],
+    pageviewSeries: mockAdminPlatform.series.map((point, index) => ({
+      key: point.key,
+      label: point.label,
+      value: 80 + (index % 7),
+    })),
+    visitSeries: mockAdminPlatform.series.map((point, index) => ({
+      key: point.key,
+      label: point.label,
+      value: 55 + (index % 5),
+    })),
     topPages: [
       { path: longPath, views: 2200 },
       { path: '/', views: 1800 },

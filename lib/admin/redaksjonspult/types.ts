@@ -5,6 +5,10 @@ export const EDITORIAL_QUEUE_CONTENT_TYPES = [
   'debattutkast',
   'sak-utkast',
   'avstemningsutkast',
+  'sammendrag',
+  'oversettelse',
+  'vekkerklokke-rapport',
+  'innspill-forslag',
 ] as const;
 
 export type EditorialQueueContentType = (typeof EDITORIAL_QUEUE_CONTENT_TYPES)[number];
@@ -45,6 +49,10 @@ export const EDITORIAL_CONTENT_TYPE_LABELS: Record<EditorialQueueContentType, st
   debattutkast: 'Debattutkast',
   'sak-utkast': 'Sak-utkast',
   avstemningsutkast: 'Avstemningsutkast',
+  sammendrag: 'Sammendrag',
+  oversettelse: 'Oversettelse',
+  'vekkerklokke-rapport': 'Vekkerklokke-rapport',
+  'innspill-forslag': 'Innspill-forslag',
 };
 
 export function editorialQueueItemKey(
@@ -66,4 +74,17 @@ export function parseEditorialQueueItemKey(
   if (!contentId) return null;
   if (!EDITORIAL_QUEUE_CONTENT_TYPES.includes(contentType)) return null;
   return { contentType, contentId };
+}
+
+export function parseOversettelseQueueContentId(
+  contentId: string,
+): { issueId: string; lang: 'nn' | 'en' } | null {
+  const trimmed = contentId.trim();
+  const colon = trimmed.lastIndexOf(':');
+  if (colon <= 0) return null;
+  const issueId = trimmed.slice(0, colon).trim();
+  const lang = trimmed.slice(colon + 1).trim();
+  if (!issueId) return null;
+  if (lang !== 'nn' && lang !== 'en') return null;
+  return { issueId, lang };
 }

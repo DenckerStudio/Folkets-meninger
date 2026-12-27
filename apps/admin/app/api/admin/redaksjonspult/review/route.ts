@@ -4,7 +4,6 @@ import { requireAdmin } from '@/lib/admin/gate';
 import { isBlogDraftEditConfigured } from '@/lib/admin/blog-draft-edit';
 import { patchBlogDraftReviewState } from '@/lib/admin/redaksjonspult/blog-review-state';
 import { loadEditorialReviewDetail } from '@/lib/admin/redaksjonspult/review-detail';
-
 export const dynamic = 'force-dynamic';
 
 const querySchema = z.object({
@@ -20,15 +19,15 @@ const patchSchema = z
   .strict();
 
 export async function GET(request: Request) {
-  const auth = await requireAdmin();
-  if (!auth.ok) {
-    return NextResponse.json({ error: auth.error }, { status: auth.status });
-  }
-
   const url = new URL(request.url);
   const parsed = querySchema.safeParse({ item: url.searchParams.get('item') });
   if (!parsed.success) {
     return NextResponse.json({ error: 'Mangler eller ugyldig utkast.' }, { status: 400 });
+  }
+
+  const auth = await requireAdmin();
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {

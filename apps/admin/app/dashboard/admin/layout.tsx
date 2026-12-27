@@ -26,8 +26,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <AdminAppShell
       navBadgeCounts={{
         godkjenning_pending: godkjenningPending,
-        site_feedback_ny: siteFeedbackNy,
-        contact_messages_ny: contactMessagesNy,
+        henvendelser_ny: siteFeedbackNy + contactMessagesNy,
       }}
       cmsLink={cmsLink}
       trailing={<AdminCommandMenu />}

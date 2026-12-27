@@ -1,4 +1,9 @@
-import { aboutBlogCategoryMatches, adminHubRoutes } from '@/lib/admin/hub-routes';
+import { listAiSummariesForReview } from '@/lib/admin/ai-summary-review';
+import { aboutBlogCategoryMatches, adminHubRoutes, godkjenningHref } from '@/lib/admin/hub-routes';
+import { siteFeedbackHasSuggestion } from '@/lib/admin/site-feedback/suggestion-display';
+import { listSiteFeedbackForAdmin } from '@/lib/admin/site-feedback/service';
+import { listWakeupReportDraftsForAdmin } from '@/lib/admin/wakeup-reports/service';
+import { listIssueTranslationsForAdmin } from '@/lib/issue-translations/admin-service';
 import {
   listBlogDraftsForReview,
   listExpiredBlogDraftsForReview,
@@ -22,14 +27,11 @@ import { isFormbricksE2eMode } from '@/lib/admin/formbricks/e2e-mode';
 import { e2eListPollDrafts } from '@/lib/admin/formbricks/e2e-poll-suggestion-store';
 import { listPendingFormbricksPollSuggestions } from '@/lib/admin/formbricks/list-pending-formbricks-poll-suggestions';
 import { mapPollRow } from '@/lib/polls/service';
-import { routes } from '@/lib/routes';
 import { getServiceSupabase } from '@/lib/supabase';
 import { logPostgrestError } from '@/lib/admin/postgrest-error';
 
-const REVIEW_BASE = `${routes.admin}/innhold/redaksjonspult/gjennomgang`;
-
 function reviewHref(key: string): string {
-  return `${REVIEW_BASE}?item=${encodeURIComponent(key)}`;
+  return godkjenningHref('alle', { item: key });
 }
 
 function blogStatus(row: BlogDraftReviewItem, expired: boolean): EditorialQueueStatus {
@@ -241,6 +243,114 @@ export async function fetchEditorialQueueItems(
         hint: 'Formbricks (godkjent utkast)',
       });
     }
+  }
+
+  const [summaries, translations, wakeupList, innspillPage] = await Promise.all([
+    listAiSummariesForReview(120).catch(() => []),
+    listIssueTranslationsForAdmin().catch(() => []),
+    listWakeupReportDraftsForAdmin().catch(() => ({ rows: [], tableMissing: true })),
+    listSiteFeedbackForAdmin({ page: 1, pageSize: 80, status: 'ny' }).catch(() => ({
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize: 80,
+    })),
+  ]);
+
+  for (const summary of summaries) {
+    if (summary.reviewLookupOk && summary.reviewMark != null) {
+      continue;
+    }
+    const updatedAt = summary.updatedAt ?? new Date().toISOString();
+    const status: EditorialQueueStatus = 'ny';
+    const key = editorialQueueItemKey('sammendrag', summary.issueId);
+    items.push({
+      key,
+      contentType: 'sammendrag',
+      contentId: summary.issueId,
+      title: summary.title,
+      ingress: summary.narrative.trim().slice(0, 240) || null,
+      status,
+      statusLabel: 'Til vurdering',
+      updatedAt,
+      calendarAt: updatedAt,
+      sourceCount: summary.sources.length,
+      factReceiptReadiness: summary.sources.length > 0 ? 'delvis' : 'mangler',
+      priority: editorialQueuePriorityScore({ status, updatedAt }),
+      reviewHref: reviewHref(key),
+      hint: summary.issueId,
+    });
+  }
+
+  for (const row of translations) {
+    if (row.published) continue;
+    const updatedAt = row.updatedAt ?? new Date().toISOString();
+    const status: EditorialQueueStatus = 'ny';
+    const contentId = `${row.issueId}:${row.lang}`;
+    const key = editorialQueueItemKey('oversettelse', contentId);
+    items.push({
+      key,
+      contentType: 'oversettelse',
+      contentId,
+      title: row.title?.trim() || row.issueTitle?.trim() || row.issueId,
+      ingress: row.summary?.trim().slice(0, 240) || null,
+      status,
+      statusLabel: row.lang === 'nn' ? 'Nynorsk' : 'Engelsk',
+      updatedAt,
+      calendarAt: updatedAt,
+      sourceCount: 0,
+      factReceiptReadiness: 'mangler',
+      priority: editorialQueuePriorityScore({ status, updatedAt }),
+      reviewHref: reviewHref(key),
+      hint: row.machineTranslated ? 'Maskinoversatt' : null,
+    });
+  }
+
+  if (!wakeupList.tableMissing) {
+    for (const row of wakeupList.rows) {
+      const updatedAt = row.updatedAt;
+      const status: EditorialQueueStatus = 'utkast';
+      const key = editorialQueueItemKey('vekkerklokke-rapport', row.id);
+      items.push({
+        key,
+        contentType: 'vekkerklokke-rapport',
+        contentId: row.id,
+        title: row.tema,
+        ingress: row.standpunkt?.trim().slice(0, 240) || null,
+        status,
+        statusLabel: 'Rapportutkast',
+        updatedAt,
+        calendarAt: updatedAt,
+        sourceCount: 0,
+        factReceiptReadiness: 'mangler',
+        priority: editorialQueuePriorityScore({ status, updatedAt }),
+        reviewHref: reviewHref(key),
+        hint: row.etikett ?? 'Vekkerklokke',
+      });
+    }
+  }
+
+  for (const row of innspillPage.items) {
+    if (!siteFeedbackHasSuggestion(row)) continue;
+    const updatedAt = row.created_at ?? new Date().toISOString();
+    const status: EditorialQueueStatus = 'ny';
+    const key = editorialQueueItemKey('innspill-forslag', row.id);
+    items.push({
+      key,
+      contentType: 'innspill-forslag',
+      contentId: row.id,
+      title: row.message.trim().slice(0, 120) || 'Innspill-forslag',
+      ingress: row.message.trim().length > 120 ? row.message.trim().slice(120, 360) : null,
+      status,
+      statusLabel: 'Forslag',
+      updatedAt,
+      calendarAt: updatedAt,
+      sourceCount: 0,
+      factReceiptReadiness: 'mangler',
+      priority: editorialQueuePriorityScore({ status, updatedAt }),
+      reviewHref: reviewHref(key),
+      hint: row.suggested_category ?? null,
+    });
   }
 
   for (const poll of pollDrafts) {

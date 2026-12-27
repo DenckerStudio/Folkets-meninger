@@ -2,7 +2,7 @@ import { adminHubRoutes, godkjenningHref } from '@/lib/admin/hub-routes';
 import type { AdminRecommendationItem, AdminRecommendationLink } from '@/lib/admin/analytics/recommendations.types';
 import { routes } from '@/lib/routes';
 
-export type AdminStatistikkTabAction = 'trafikk' | 'feil';
+export type AdminStatistikkTabAction = 'trafikk-innhold' | 'ytelse-seo';
 
 export type RecommendationMappedAction =
   | {
@@ -269,7 +269,7 @@ function mapTrendActions(
     actions.push({
       type: 'stat_tab',
       label: 'Se i Trafikk-fanen',
-      tab: 'trafikk',
+      tab: 'trafikk-innhold',
       variant: 'primary',
     });
   }
@@ -285,7 +285,7 @@ function mapErrorLikeActions(publicPath: string | null): RecommendationMappedAct
     {
       type: 'stat_tab',
       label: 'Se feil',
-      tab: 'feil',
+      tab: 'ytelse-seo',
       variant: 'primary',
     },
   ];
@@ -397,7 +397,7 @@ export function mapRecommendationActionsFallback(
     {
       type: 'stat_tab',
       label: 'Se i Trafikk-fanen',
-      tab: 'trafikk',
+      tab: 'trafikk-innhold',
       variant: 'primary',
     },
   ];

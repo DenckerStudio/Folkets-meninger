@@ -9,10 +9,20 @@ type TrafficTableProps = {
   topPaths: PathRow[];
   channels: ChannelRow[];
   collectionEnabled: boolean;
+  /** Når satt vises ikke egen «slått av»-boks (panelet eier varselet). */
+  suppressDisabledNotice?: boolean;
 };
 
-export function TrafficTable({ topPaths, channels, collectionEnabled }: TrafficTableProps) {
+export function TrafficTable({
+  topPaths,
+  channels,
+  collectionEnabled,
+  suppressDisabledNotice = false,
+}: TrafficTableProps) {
   if (!collectionEnabled) {
+    if (suppressDisabledNotice) {
+      return null;
+    }
     return <AnalyticsCollectionDisabled />;
   }
 

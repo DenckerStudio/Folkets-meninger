@@ -125,6 +125,37 @@ export function parseHindsightBankRows(json: unknown): HindsightBankRow[] {
     .filter((row): row is HindsightBankRow => row !== null);
 }
 
+export function validateHindsightMemoryId(memoryId: string): string | null {
+  const trimmed = memoryId.trim();
+  if (!trimmed) return 'Minne-ID må fylles ut';
+  if (trimmed.length > 256) return 'Minne-ID er for lang';
+  return null;
+}
+
+export function parseHindsightMemoryRow(json: unknown): HindsightRecallResultRow | null {
+  if (!json || typeof json !== 'object') return null;
+  const record = json as Record<string, unknown>;
+  const nested =
+    record.memory && typeof record.memory === 'object'
+      ? (record.memory as Record<string, unknown>)
+      : record;
+  const id = typeof nested.id === 'string' ? nested.id : '';
+  const text =
+    typeof nested.text === 'string'
+      ? nested.text
+      : typeof nested.content === 'string'
+        ? nested.content
+        : '';
+  if (!id || !text) return null;
+  const documentId =
+    typeof nested.document_id === 'string'
+      ? nested.document_id
+      : typeof nested.documentId === 'string'
+        ? nested.documentId
+        : null;
+  return { id, text, documentId };
+}
+
 export function parseHindsightRecallRows(json: unknown): HindsightRecallResultRow[] {
   if (!json || typeof json !== 'object') return [];
   const results = (json as { results?: unknown }).results;
@@ -306,6 +337,69 @@ export async function loadHindsightOverviewWithConfig(
 export type HindsightRecallResult =
   | { ok: true; results: HindsightRecallResultRow[] }
   | { ok: false; error: string; status: number };
+
+export type HindsightMemoryLookupResult =
+  | { ok: true; memory: HindsightRecallResultRow }
+  | { ok: false; error: string; status: number };
+
+export async function getHindsightMemoryByIdWithConfig(
+  config: HindsightRuntimeConfig | null,
+  memoryId: string,
+  bankId?: string,
+  options?: { fetchImpl?: HindsightFetchFn },
+): Promise<HindsightMemoryLookupResult> {
+  if (!config) {
+    return { ok: false, error: 'Hindsight er ikke konfigurert', status: 503 };
+  }
+
+  const validationError = validateHindsightMemoryId(memoryId);
+  if (validationError) {
+    return { ok: false, error: validationError, status: 400 };
+  }
+
+  const trimmedId = memoryId.trim();
+  const targetBank = resolveHindsightBankId(bankId ?? config.bankId);
+
+  try {
+    const res = await hindsightRequest(
+      config,
+      `/v1/default/banks/${encodeURIComponent(targetBank)}/memories/${encodeURIComponent(trimmedId)}`,
+      { method: 'GET' },
+      HINDSIGHT_OVERVIEW_TIMEOUT_MS,
+      options?.fetchImpl,
+    );
+
+    if (res.ok) {
+      let json: unknown;
+      try {
+        json = await res.json();
+      } catch {
+        return { ok: false, error: 'Ugyldig svar fra Hindsight', status: 502 };
+      }
+      const memory = parseHindsightMemoryRow(json);
+      if (memory) return { ok: true, memory };
+    }
+  } catch (error) {
+    if (error instanceof Error && error.message === 'hindsight_timeout') {
+      return { ok: false, error: 'Hindsight svarte ikke i tide', status: 504 };
+    }
+    return { ok: false, error: 'Kunne ikke nå Hindsight', status: 502 };
+  }
+
+  const recall = await recallHindsightMemoriesWithConfig(
+    config,
+    trimmedId,
+    bankId,
+    options,
+  );
+  if (!recall.ok) {
+    return { ok: false, error: recall.error, status: recall.status };
+  }
+  const exact = recall.results.find((row) => row.id === trimmedId);
+  if (exact) return { ok: true, memory: exact };
+  if (recall.results.length === 1) return { ok: true, memory: recall.results[0]! };
+  return { ok: false, error: 'Minnet ble ikke funnet', status: 404 };
+}
 
 export async function recallHindsightMemoriesWithConfig(
   config: HindsightRuntimeConfig | null,

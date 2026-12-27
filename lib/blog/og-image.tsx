@@ -2,7 +2,7 @@ import { ImageResponse } from 'next/og';
 import { formatBlogDate } from '@/lib/blog/format';
 import { blogCoverVariant, blogCoverVariantStyle } from '@/lib/blog/cover-variant';
 import { blogHeroImageOgCandidateUrls, blogOgImageSource } from '@/lib/blog/og-image-source';
-import { SITE_NAME } from '@/lib/seo/metadata';
+import { loadOgHorizontalLogoDataUrl, OgHorizontalBrandLogo } from '@/lib/seo/og-brand-logo';
 import { loadOgFonts, OG_FONT_FAMILY } from '@/lib/seo/og-fonts';
 
 export { blogOgImageSource } from '@/lib/blog/og-image-source';
@@ -106,6 +106,8 @@ export async function renderBlogPostOgImage(
   const safeExcerpt = typeof excerpt === 'string' ? excerpt.replace(/\s+/g, ' ').trim() : '';
   const publishedLabel = formatBlogDate(publishedAt);
   const fonts = await loadOgFonts();
+  const logoVariant = variant === 2 ? 'light' : 'dark';
+  const brandLogoSrc = await loadOgHorizontalLogoDataUrl(logoVariant);
 
   const excerptColor =
     variant === 2 ? 'rgba(0, 32, 91, 0.72)' : variant === 1 ? '#f3d0d8' : '#c9d6f0';
@@ -142,25 +144,7 @@ export async function renderBlogPostOgImage(
           >
             {truncate(category, 80)}
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-            <div
-              style={{
-                width: 56,
-                height: 56,
-                borderRadius: 14,
-                backgroundColor: variant === 1 ? '#00205b' : '#ba0c2f',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: OG_BODY_MIN_PX,
-                fontWeight: 700,
-                color: '#ffffff',
-              }}
-            >
-              FM
-            </div>
-            <div style={{ fontSize: OG_BODY_MIN_PX, fontWeight: 700 }}>{SITE_NAME}</div>
-          </div>
+          <OgHorizontalBrandLogo dataUrl={brandLogoSrc} height={40} />
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           {publishedLabel ? (
