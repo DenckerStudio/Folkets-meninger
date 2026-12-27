@@ -3,6 +3,10 @@ import { isFmAdminMiddlewarePublicPath } from '@/lib/admin/middleware-public-pat
 
 assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/publishing-studio/some-motor/generate'), true);
 assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/publishing-studio/some-motor/generate/extra'), false);
+
+process.env.FM_PUBLISHING_STUDIO_E2E_SOME = '1';
+assert.equal(isFmAdminMiddlewarePublicPath('/e2e/publiseringsstudio-some'), true);
+delete process.env.FM_PUBLISHING_STUDIO_E2E_SOME;
 assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/ord-vs-handling/ingest'), true);
 
 const prev = process.env.FM_PUBLISHING_STUDIO_E2E_PAGE;

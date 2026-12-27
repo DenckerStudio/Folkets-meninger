@@ -29,6 +29,22 @@ export type BuildPostizCreatePostRequestBodyInput = CreatePostizDraftInput & {
   type: 'draft' | 'schedule';
 };
 
+/** Postiz krever kanalspesifikke settings — se docs.postiz.com/public-api/providers/* */
+export function buildPostizIntegrationSettings(
+  channel: PublishingSomeChannel,
+): Record<string, unknown> {
+  if (channel === 'x') {
+    return {
+      __type: 'x',
+      who_can_reply_post: 'everyone',
+      community: '',
+      made_with_ai: false,
+      paid_partnership: false,
+    };
+  }
+  return { __type: POSTIZ_TYPE_BY_CHANNEL[channel] };
+}
+
 /** Ren payload-bygger — brukes av API og enhetstester. */
 export function buildPostizCreatePostRequestBody(
   input: BuildPostizCreatePostRequestBodyInput,
@@ -36,13 +52,14 @@ export function buildPostizCreatePostRequestBody(
   return {
     type: input.type,
     date: input.publishAtUtc,
-    shortLink: true,
-    tags: [{ value: '', label: '' }],
+    // Lenken er allerede kortet via Shlink i Publiseringsstudio før Postiz-kall.
+    shortLink: false,
+    tags: [] as unknown[],
     posts: [
       {
         integration: { id: input.integrationId },
         value: [{ content: input.content, image: [] as string[] }],
-        settings: { __type: POSTIZ_TYPE_BY_CHANNEL[input.channel] },
+        settings: buildPostizIntegrationSettings(input.channel),
       },
     ],
   };
@@ -54,6 +71,42 @@ export type CreatePostizDraftResult =
 
 export function isPostizPublishConfigured(): boolean {
   return Boolean(resolvePostizApiBase() && resolvePostizAuthHeader());
+}
+
+export function extractPostizCreatePostId(payload: unknown): string | null {
+  if (Array.isArray(payload)) {
+    for (const entry of payload) {
+      const id = postizIdFromEntry(entry);
+      if (id) return id;
+    }
+    return null;
+  }
+  return postizIdFromEntry(payload);
+}
+
+function postizIdFromEntry(entry: unknown): string | null {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
+  const record = entry as Record<string, unknown>;
+  for (const key of ['postId', 'post_id', 'id']) {
+    const value = record[key];
+    if (typeof value === 'string' && value.trim()) {
+      return value.trim();
+    }
+  }
+  return null;
+}
+
+export function describePostizResponseShape(payload: unknown): string {
+  if (payload === null) return 'null';
+  if (Array.isArray(payload)) return `array(len=${payload.length})`;
+  if (typeof payload === 'object') {
+    return `object(keys=${Object.keys(payload as Record<string, unknown>).join(',')})`;
+  }
+  return typeof payload;
+}
+
+function sanitizePostizErrorSnippet(text: string): string {
+  return text.replace(/\b(api[_-]?key|authorization|bearer)\b/gi, '[redacted]').slice(0, 200);
 }
 
 export async function createPostizDraftFromStudio(
@@ -98,21 +151,54 @@ export async function createPostizDraftFromStudio(
       body: JSON.stringify(body),
       cache: 'no-store',
     });
+    const rawText = await res.text().catch(() => '');
+    let parsed: unknown = null;
+    if (rawText.trim()) {
+      try {
+        parsed = JSON.parse(rawText) as unknown;
+      } catch {
+        parsed = null;
+      }
+    }
+
     if (!res.ok) {
-      const detail = await res.text().catch(() => '');
+      const detail =
+        typeof parsed === 'object' && parsed && 'message' in parsed
+          ? String((parsed as { message?: unknown }).message ?? '')
+          : rawText;
+      const snippet = sanitizePostizErrorSnippet(detail);
+      console.error('[admin/publishing-studio] postiz create rejected', {
+        channel: input.channel,
+        httpStatus: res.status,
+        responseShape: describePostizResponseShape(parsed),
+      });
       return {
         ok: false,
         status: 502,
-        error: `Postiz avviste forespørselen (HTTP ${res.status})${detail ? `: ${detail.slice(0, 160)}` : ''}.`,
+        error: `Postiz avviste forespørselen (HTTP ${res.status})${snippet ? `: ${snippet}` : ''}.`,
       };
     }
-    const json = (await res.json()) as Array<{ postId?: string }>;
-    const postId = json?.[0]?.postId?.trim();
+
+    const postId = extractPostizCreatePostId(parsed);
     if (!postId) {
-      return { ok: false, status: 502, error: 'Postiz returnerte ikke et gyldig utkast-id.' };
+      console.error('[admin/publishing-studio] postiz create missing post id', {
+        channel: input.channel,
+        httpStatus: res.status,
+        responseShape: describePostizResponseShape(parsed),
+      });
+      return {
+        ok: false,
+        status: 502,
+        error:
+          'Postiz svarte uten utkast-id. Sjekk at kanalinnstillingene er gyldige (X krever who_can_reply_post).',
+      };
     }
     return { ok: true, postId, postizType };
-  } catch {
+  } catch (error) {
+    console.error('[admin/publishing-studio] postiz create network error', {
+      channel: input.channel,
+      message: error instanceof Error ? error.message : 'unknown',
+    });
     return { ok: false, status: 502, error: 'Kunne ikke nå Postiz akkurat nå.' };
   }
 }

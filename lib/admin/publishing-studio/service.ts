@@ -48,6 +48,22 @@ function isTableMissing(error: { code?: string; message?: string }): boolean {
   return error.code === '42P01' || Boolean(error.message?.includes('does not exist'));
 }
 
+export function publishingSomeDraftStorageErrorMessage(error: {
+  code?: string;
+  message?: string;
+}): string {
+  if (error.code === '23505') {
+    return 'Det finnes allerede et SoMe-utkast for denne kanalen og samme generasjonsnøkkel. Bytt kanal eller opprett et nytt utkast.';
+  }
+  if (error.code === '23514') {
+    return 'Utkastet oppfyller ikke databasens regler (sjekk kanal, kobling og status).';
+  }
+  if (error.code === '23503') {
+    return 'Kunne ikke lagre — ugyldig brukerreferanse i utkastet.';
+  }
+  return 'Kunne ikke lagre SoMe-utkastet i databasen.';
+}
+
 function parseSomeRow(raw: Record<string, unknown>): SomeDraftRow | null {
   const channel = String(raw.channel ?? '');
   if (!isPublishingSomeChannel(channel)) return null;
@@ -186,7 +202,7 @@ export async function getSomeDraftForAdmin(id: string): Promise<{
 export async function createSomeDraftForAdmin(
   input: Record<string, unknown>,
   actorUserId: string,
-): Promise<{ draft: SomeDraftRow | null; tableMissing: boolean }> {
+): Promise<{ draft: SomeDraftRow | null; tableMissing: boolean; error?: string }> {
   const workflowStatus = resolveWorkflowStatus({
     workflowStatus: parsePublishingWorkflowStatus(String(input.workflow_status ?? 'draft')),
     scheduledAt: typeof input.scheduled_at === 'string' ? input.scheduled_at : null,
@@ -213,10 +229,20 @@ export async function createSomeDraftForAdmin(
 
   if (error) {
     logPostgrestError('[admin/publishing-studio] create some', error);
-    return { draft: null, tableMissing: isTableMissing(error) };
+    if (isTableMissing(error)) {
+      return { draft: null, tableMissing: true };
+    }
+    return { draft: null, tableMissing: false, error: publishingSomeDraftStorageErrorMessage(error) };
   }
 
   const draft = parseSomeRow(data as Record<string, unknown>);
+  if (!draft) {
+    return {
+      draft: null,
+      tableMissing: false,
+      error: 'Kunne ikke lese det lagrede utkastet fra databasen.',
+    };
+  }
   return { draft, tableMissing: false };
 }
 
@@ -224,7 +250,7 @@ export async function updateSomeDraftForAdmin(
   id: string,
   patch: Record<string, unknown>,
   actorUserId: string,
-): Promise<{ draft: SomeDraftRow | null; tableMissing: boolean }> {
+): Promise<{ draft: SomeDraftRow | null; tableMissing: boolean; error?: string }> {
   const existing = await getSomeDraftForAdmin(id);
   if (existing.tableMissing) return { draft: null, tableMissing: true };
   if (!existing.draft) return { draft: null, tableMissing: false };
@@ -271,10 +297,22 @@ export async function updateSomeDraftForAdmin(
 
   if (error) {
     logPostgrestError('[admin/publishing-studio] update some', error);
-    return { draft: null, tableMissing: isTableMissing(error) };
+    if (isTableMissing(error)) {
+      return { draft: null, tableMissing: true };
+    }
+    return { draft: null, tableMissing: false, error: publishingSomeDraftStorageErrorMessage(error) };
   }
-  if (!data) return { draft: null, tableMissing: false };
+  if (!data) {
+    return { draft: null, tableMissing: false, error: 'SoMe-utkastet ble ikke funnet.' };
+  }
   const draft = parseSomeRow(data as Record<string, unknown>);
+  if (!draft) {
+    return {
+      draft: null,
+      tableMissing: false,
+      error: 'Kunne ikke lese det oppdaterte utkastet fra databasen.',
+    };
+  }
   return { draft, tableMissing: false };
 }
 
