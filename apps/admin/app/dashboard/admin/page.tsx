@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { AdminPersonvernOversiktBanner } from '@/components/admin/admin-personvern-oversikt-banner';
 import { PageHeader } from '@/components/page-header';
 import { requireAdminPage } from '@/lib/admin/gate';
 import { adminHubRoutes, godkjenningHref } from '@/lib/admin/hub-routes';
@@ -15,6 +16,7 @@ export default async function AdminHubPage() {
         title="Oversikt"
         description="Utkastkø, statistikk og snarveier — uten driftswidgets."
       />
+      <AdminPersonvernOversiktBanner />
       <section
         className="rounded-xl border border-border bg-card p-5 shadow-sm"
         aria-labelledby="admin-oversikt-godkjenning"

@@ -4,6 +4,7 @@ import {
   adminSiteFeedbackPatchSchema,
 } from '@/lib/admin/site-feedback/schemas';
 import {
+  getSiteFeedbackForAdminById,
   listSiteFeedbackForAdmin,
   updateSiteFeedbackStatus,
 } from '@/lib/admin/site-feedback/service';
@@ -11,6 +12,7 @@ import {
 export type AdminSiteFeedbackApiDeps = {
   requireAdmin: typeof requireAdmin;
   list: typeof listSiteFeedbackForAdmin;
+  getById: typeof getSiteFeedbackForAdminById;
   updateStatus: typeof updateSiteFeedbackStatus;
   serviceRoleConfigured: () => boolean;
 };
@@ -18,6 +20,7 @@ export type AdminSiteFeedbackApiDeps = {
 export const adminSiteFeedbackApiDeps: AdminSiteFeedbackApiDeps = {
   requireAdmin,
   list: listSiteFeedbackForAdmin,
+  getById: getSiteFeedbackForAdminById,
   updateStatus: updateSiteFeedbackStatus,
   serviceRoleConfigured: () => Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()),
 };
@@ -39,7 +42,9 @@ export async function handleAdminSiteFeedbackGet(
 
   const url = new URL(request.url);
   const parsed = adminSiteFeedbackListQuerySchema.safeParse({
+    id: url.searchParams.get('id') ?? undefined,
     status: url.searchParams.get('status') ?? undefined,
+    workflow: url.searchParams.get('workflow') ?? undefined,
     category: url.searchParams.get('category') ?? undefined,
     page: url.searchParams.get('page') ?? undefined,
     pageSize: url.searchParams.get('pageSize') ?? undefined,
@@ -47,6 +52,18 @@ export async function handleAdminSiteFeedbackGet(
 
   if (!parsed.success) {
     return { status: 400, body: { error: 'Ugyldig forespørsel' } };
+  }
+
+  if (parsed.data.id) {
+    try {
+      const item = await deps.getById(parsed.data.id);
+      if (!item) {
+        return { status: 404, body: { error: 'Innspillet ble ikke funnet' } };
+      }
+      return { status: 200, body: { item } };
+    } catch {
+      return { status: 500, body: { error: 'Kunne ikke hente innspillet.' } };
+    }
   }
 
   const page = parsed.data.page ?? 1;

@@ -104,6 +104,17 @@ export function e2eGetPollSuggestion(id: string): StoreSuggestion | null {
   return suggestions.get(id) ?? null;
 }
 
+export function e2eFindPendingPollSuggestionBySurveyId(surveyId: string): string | null {
+  const trimmed = surveyId.trim();
+  if (!trimmed) return null;
+  for (const row of suggestions.values()) {
+    if (row.survey_id === trimmed && row.status === 'pending') {
+      return row.id;
+    }
+  }
+  return null;
+}
+
 export async function e2eDismissPollSuggestion(id: string): Promise<boolean> {
   return withSuggestionLock(id, () => {
     const row = suggestions.get(id);
