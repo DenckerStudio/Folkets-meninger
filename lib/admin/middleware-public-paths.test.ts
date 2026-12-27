@@ -30,6 +30,20 @@ assert.equal(isFmAdminMiddlewarePublicPath('/api/e2e/formbricks/surveys'), true)
 if (prevFb === undefined) delete process.env.FM_FORMBRICKS_E2E;
 else process.env.FM_FORMBRICKS_E2E = prevFb;
 
+const prevHenv = process.env.FM_ADMIN_HENVENDELSER_E2E;
+process.env.FM_ADMIN_HENVENDELSER_E2E = '1';
+assert.equal(isFmAdminMiddlewarePublicPath('/e2e/henvendelser'), true);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/e2e/henvendelser/innspill'), true);
+if (prevHenv === undefined) delete process.env.FM_ADMIN_HENVENDELSER_E2E;
+else process.env.FM_ADMIN_HENVENDELSER_E2E = prevHenv;
+
+const prevBrukere = process.env.FM_ADMIN_BRUKERE_E2E;
+process.env.FM_ADMIN_BRUKERE_E2E = '1';
+assert.equal(isFmAdminMiddlewarePublicPath('/e2e/brukere'), true);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/e2e/brukere/users'), true);
+if (prevBrukere === undefined) delete process.env.FM_ADMIN_BRUKERE_E2E;
+else process.env.FM_ADMIN_BRUKERE_E2E = prevBrukere;
+
 const prevCmd = process.env.FM_ADMIN_COMMAND_SEARCH_E2E;
 process.env['FM_ADMIN_COMMAND_SEARCH_E2E'] = '1';
 assert.equal(isFmAdminMiddlewarePublicPath('/e2e/admin-command-menu'), true);

@@ -6,8 +6,7 @@ import { AdminUsersTable } from '@/components/admin/admin-users-table';
 import { AdminHindsightPanel } from '@/components/admin/ops-tools/admin-hindsight-panel';
 import { AdminShlinkPanel } from '@/components/admin/ops-tools/admin-shlink-panel';
 import type { AdminOpsToolConfig } from '@/lib/admin/ops-tools/admin-ops-tools-config';
-import { ADMIN_COMMAND_E2E_IDS } from '@/lib/admin/command-search/e2e-fixtures';
-import { parseAdminUsersUrlQuery } from '@/lib/admin/users/user-id-from-query';
+import { parseBrukereOpenUserId } from '@/lib/admin/users/parse-brukere-open-query';
 
 const E2E_SHLINK_API = '/api/e2e/command-search/shlink';
 const E2E_HINDSIGHT_API = '/api/e2e/command-search/hindsight';
@@ -36,7 +35,7 @@ const HINDSIGHT_TOOL: AdminOpsToolConfig = {
 function DestinationsBody() {
   const params = useSearchParams();
   const dest = params.get('dest')?.trim() ?? 'shlink';
-  const { userId } = parseAdminUsersUrlQuery(params.get('q'));
+  const userId = parseBrukereOpenUserId(params.get('q') ?? undefined);
 
   if (dest === 'brukere') {
     return (
@@ -44,7 +43,7 @@ function DestinationsBody() {
         <AdminUsersTable
           usersApiBase={E2E_USERS_API}
           userDetailApiBase={E2E_USERS_API}
-          initialOpenUserId={userId ?? ADMIN_COMMAND_E2E_IDS.user}
+          initialOpenUserId={userId}
         />
       </section>
     );

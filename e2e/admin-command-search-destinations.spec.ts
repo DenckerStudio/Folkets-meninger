@@ -28,27 +28,26 @@ test.describe('Admin kommandomeny — ekte destinasjonspaneler (E2E)', () => {
     await expect(focusedMemory).toContainText('E2E: avtale om manuell publisering');
   });
 
-  test('Brukere: UUID i q viser nøyaktig én brukerrad', async ({ page }) => {
-    await page.goto(
-      `${BASE}?dest=brukere&q=e2e00000-0000-4000-8000-000000000001`,
-      { waitUntil: 'domcontentloaded' },
-    );
+  test('Brukere (desktop): UUID i ?q= åpner skuff, ikke søkefelt', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const userId = 'e2e00000-0000-4000-8000-000000000001';
+    await page.goto(`${BASE}?dest=brukere&q=${userId}`, { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('command-dest-brukere')).toBeVisible();
-    await expect(page.getByTestId('admin-user-focused-row')).toBeVisible();
-    await expect(page.getByText('E2E Bruker')).toBeVisible();
+    await expect(page.getByLabel('Søk brukere')).toHaveValue('');
+    await expect(page.getByTestId('admin-user-detail-sheet')).toBeVisible();
+    await expect(page.getByTestId('admin-user-detail-sheet')).toContainText('E2E Bruker');
+    await expect(page.getByTestId('admin-users-desktop-table')).toBeVisible();
   });
 
-  test('Brukere (mobil): UUID i q viser fokusert brukerkort', async ({ page }) => {
+  test('Brukere (mobil): UUID i ?q= åpner skuff, ikke søkefelt', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(
-      `${BASE}?dest=brukere&q=e2e00000-0000-4000-8000-000000000001`,
-      { waitUntil: 'domcontentloaded' },
-    );
+    const userId = 'e2e00000-0000-4000-8000-000000000001';
+    await page.goto(`${BASE}?dest=brukere&q=${userId}`, { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('command-dest-brukere')).toBeVisible();
+    await expect(page.getByLabel('Søk brukere')).toHaveValue('');
     await expect(page.getByTestId('admin-users-mobile-cards')).toBeVisible();
-    const focused = page.getByTestId('admin-user-focused-row');
-    await expect(focused).toBeVisible();
-    await expect(focused).toContainText('E2E Bruker');
+    await expect(page.getByTestId('admin-user-detail-sheet')).toBeVisible();
+    await expect(page.getByTestId('admin-user-detail-sheet')).toContainText('E2E Bruker');
     await expect(page.getByRole('table')).toBeHidden();
   });
 });

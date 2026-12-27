@@ -1,6 +1,7 @@
 import 'server-only';
 
 import {
+  e2eFindPendingPollSuggestionBySurveyId,
   e2eGetPollSuggestion,
   e2eInsertPollSuggestion,
 } from '@/lib/admin/formbricks/e2e-poll-suggestion-store';
@@ -17,6 +18,34 @@ import { getServiceSupabase } from '@/lib/supabase';
 
 function plainThemeField(value: string): string {
   return htmlToPlainText(value).trim() || value.trim();
+}
+
+export async function findPendingFormbricksPollSuggestionBySurveyId(
+  surveyId: string,
+): Promise<string | null> {
+  const trimmed = surveyId.trim();
+  if (!trimmed) return null;
+
+  if (isFormbricksE2eMode()) {
+    return e2eFindPendingPollSuggestionBySurveyId(trimmed);
+  }
+
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+    return null;
+  }
+
+  const client = getServiceSupabase();
+  const { data, error } = await client
+    .from('formbricks_poll_draft_suggestions')
+    .select('id')
+    .eq('survey_id', trimmed)
+    .eq('status', 'pending')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error || !data?.id) return null;
+  return String(data.id);
 }
 
 export async function insertFormbricksPollSuggestion(

@@ -1,8 +1,6 @@
 'use client';
 
 import { useEffect, useState, useTransition } from 'react';
-import { useSearchParams } from 'next/navigation';
-import { parseAdminUsersUrlQuery } from '@/lib/admin/users/user-id-from-query';
 import { Users } from 'lucide-react';
 import { AdminEmailGrant } from '@/components/admin/admin-email-grant';
 import { AdminUsersTable } from '@/components/admin/admin-users-table';
@@ -123,9 +121,11 @@ function AdminBrukereAdminsPanel() {
   );
 }
 
-export default function AdminBrukereClient() {
-  const searchParams = useSearchParams();
-  const { userId: openUserIdFromQuery } = parseAdminUsersUrlQuery(searchParams.get('q'));
+export default function AdminBrukereClient({
+  openUserIdFromQuery,
+}: {
+  openUserIdFromQuery?: string;
+}) {
   const [tab, setTab] = useState<TabId>('all');
 
   return (
@@ -150,7 +150,7 @@ export default function AdminBrukereClient() {
 
       <div role="tabpanel" aria-labelledby={`brukere-${tab}`}>
         {tab === 'all' ? (
-          <AdminUsersTable initialOpenUserId={openUserIdFromQuery} />
+          <AdminUsersTable initialOpenUserId={openUserIdFromQuery ?? null} />
         ) : (
           <AdminBrukereAdminsPanel />
         )}
