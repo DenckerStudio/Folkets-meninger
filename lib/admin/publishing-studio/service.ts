@@ -18,11 +18,14 @@ export type SomeDraftRow = {
   bodyText: string;
   linkUrl: string | null;
   hashtags: string[];
-  relatedKind: 'blog' | 'sak' | null;
+  relatedKind: 'blog' | 'sak' | 'ord_vs_handling' | 'debatten' | 'search' | null;
   relatedId: string | null;
   relatedTitle: string | null;
   scheduledAt: string | null;
   postizDraftRef: string | null;
+  generationFingerprint: string | null;
+  autoSourceKind: string | null;
+  internalFactReceipt: Record<string, unknown>;
   updatedAt: string;
   createdAt: string;
 };
@@ -54,7 +57,19 @@ function parseSomeRow(raw: Record<string, unknown>): SomeDraftRow | null {
 
   const relatedKindRaw = raw.related_kind;
   const relatedKind =
-    relatedKindRaw === 'blog' || relatedKindRaw === 'sak' ? relatedKindRaw : null;
+    relatedKindRaw === 'blog' ||
+    relatedKindRaw === 'sak' ||
+    relatedKindRaw === 'ord_vs_handling' ||
+    relatedKindRaw === 'debatten' ||
+    relatedKindRaw === 'search'
+      ? relatedKindRaw
+      : null;
+
+  const factRaw = raw.internal_fact_receipt;
+  const internalFactReceipt =
+    factRaw && typeof factRaw === 'object' && !Array.isArray(factRaw)
+      ? (factRaw as Record<string, unknown>)
+      : {};
 
   return {
     id: String(raw.id),
@@ -68,6 +83,10 @@ function parseSomeRow(raw: Record<string, unknown>): SomeDraftRow | null {
     relatedTitle: typeof raw.related_title === 'string' ? raw.related_title : null,
     scheduledAt: typeof raw.scheduled_at === 'string' ? raw.scheduled_at : null,
     postizDraftRef: typeof raw.postiz_draft_ref === 'string' ? raw.postiz_draft_ref : null,
+    generationFingerprint:
+      typeof raw.generation_fingerprint === 'string' ? raw.generation_fingerprint : null,
+    autoSourceKind: typeof raw.auto_source_kind === 'string' ? raw.auto_source_kind : null,
+    internalFactReceipt,
     updatedAt: String(raw.updated_at ?? ''),
     createdAt: String(raw.created_at ?? ''),
   };
@@ -114,21 +133,23 @@ function parseNewsletterRow(raw: Record<string, unknown>): NewsletterDraftRow {
 }
 
 const SOME_SELECT =
-  'id, channel, workflow_status, body_text, link_url, hashtags, related_kind, related_id, related_title, scheduled_at, postiz_draft_ref, created_at, updated_at';
+  'id, channel, workflow_status, body_text, link_url, hashtags, related_kind, related_id, related_title, scheduled_at, postiz_draft_ref, generation_fingerprint, auto_source_kind, internal_fact_receipt, created_at, updated_at';
 
 const NEWSLETTER_SELECT =
   'id, workflow_status, subject, preheader, intro_text, items, scheduled_at, listmonk_campaign_ref, created_at, updated_at';
 
-export async function listSomeDraftsForAdmin(): Promise<{
+export async function listSomeDraftsForAdmin(options?: {
+  includeRejected?: boolean;
+}): Promise<{
   drafts: SomeDraftRow[];
   tableMissing: boolean;
 }> {
   const service = getServiceSupabase();
-  const { data, error } = await service
-    .from('publishing_some_drafts')
-    .select(SOME_SELECT)
-    .order('updated_at', { ascending: false })
-    .limit(100);
+  let query = service.from('publishing_some_drafts').select(SOME_SELECT);
+  if (!options?.includeRejected) {
+    query = query.neq('workflow_status', 'avvist');
+  }
+  const { data, error } = await query.order('updated_at', { ascending: false }).limit(100);
 
   if (error) {
     logPostgrestError('[admin/publishing-studio] list some', error);
@@ -254,6 +275,80 @@ export async function updateSomeDraftForAdmin(
   if (!data) return { draft: null, tableMissing: false };
   const draft = parseSomeRow(data as Record<string, unknown>);
   return { draft, tableMissing: false };
+}
+
+export async function hasActiveSomeDraftFingerprint(
+  channel: string,
+  fingerprint: string,
+): Promise<{ exists: boolean; tableMissing: boolean }> {
+  const service = getServiceSupabase();
+  const { data, error } = await service
+    .from('publishing_some_drafts')
+    .select('id')
+    .eq('channel', channel)
+    .eq('generation_fingerprint', fingerprint)
+    .neq('workflow_status', 'avvist')
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    logPostgrestError('[admin/publishing-studio] dedup some', error);
+    return { exists: false, tableMissing: isTableMissing(error) };
+  }
+  return { exists: Boolean(data), tableMissing: false };
+}
+
+export async function createAutoSomeDraftIfAbsent(
+  input: Record<string, unknown>,
+  actorUserId: string | null,
+): Promise<{
+  status: 'created' | 'duplicate' | 'error';
+  draft: SomeDraftRow | null;
+  tableMissing: boolean;
+  error?: string;
+}> {
+  const service = getServiceSupabase();
+  const insertPayload = {
+    channel: input.channel,
+    body_text: input.body_text ?? '',
+    link_url: input.link_url ?? null,
+    hashtags: input.hashtags ?? [],
+    related_kind: input.related_kind ?? null,
+    related_id: input.related_id ?? null,
+    related_title: input.related_title ?? null,
+    workflow_status: 'draft',
+    scheduled_at: null,
+    generation_fingerprint: input.generation_fingerprint ?? null,
+    auto_source_kind: input.auto_source_kind ?? null,
+    internal_fact_receipt: input.internal_fact_receipt ?? {},
+    created_by: actorUserId,
+    updated_by: actorUserId,
+  };
+
+  const { data, error } = await service
+    .from('publishing_some_drafts')
+    .insert(insertPayload)
+    .select(SOME_SELECT)
+    .single();
+
+  if (error) {
+    if (error.code === '23505') {
+      return { status: 'duplicate', draft: null, tableMissing: false };
+    }
+    logPostgrestError('[admin/publishing-studio] auto create some', error);
+    return {
+      status: 'error',
+      draft: null,
+      tableMissing: isTableMissing(error),
+      error: error.message,
+    };
+  }
+
+  const draft = parseSomeRow(data as Record<string, unknown>);
+  if (!draft) {
+    return { status: 'error', draft: null, tableMissing: false, error: 'Parse feilet' };
+  }
+  return { status: 'created', draft, tableMissing: false };
 }
 
 export async function listNewsletterDraftsForAdmin(): Promise<{

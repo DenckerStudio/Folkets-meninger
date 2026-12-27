@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { isFmAdminMiddlewarePublicPath } from '@/lib/admin/middleware-public-paths';
+
+assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/publishing-studio/some-motor/generate'), true);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/publishing-studio/some-motor/generate/extra'), false);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/ord-vs-handling/ingest'), true);
+
+const prev = process.env.FM_PUBLISHING_STUDIO_E2E_PAGE;
+process.env.FM_PUBLISHING_STUDIO_E2E_PAGE = '1';
+assert.equal(isFmAdminMiddlewarePublicPath('/e2e/publiseringsstudio-tabs'), true);
+if (prev === undefined) delete process.env.FM_PUBLISHING_STUDIO_E2E_PAGE;
+else process.env.FM_PUBLISHING_STUDIO_E2E_PAGE = prev;
+
+console.log('lib/admin/middleware-public-paths.test.ts: ok');

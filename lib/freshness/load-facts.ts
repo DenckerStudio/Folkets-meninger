@@ -240,6 +240,65 @@ export type LoadedTopicFreshnessFacts = FreshnessDecisionFacts & {
   id: string;
 };
 
+export async function loadFreshnessFactsForStortingetIssue(
+  issueId: string,
+  options?: {
+    passes_research_threshold?: boolean;
+    config?: Partial<FreshnessConfig>;
+    now?: Date;
+  },
+): Promise<FreshnessDecisionFacts & { kind: 'issue'; id: string }> {
+  const config = resolveFreshnessConfig(options?.config);
+  const now = options?.now ?? new Date();
+  const normalizedId = issueId.trim();
+  if (!normalizedId) {
+    return {
+      kind: 'issue',
+      id: issueId,
+      last_activity_at: new Date(0).toISOString(),
+      related_new_item_at: null,
+      latest_opinion_at: null,
+      passes_research_threshold: options?.passes_research_threshold,
+    };
+  }
+
+  const [issue, opinionAt, hearingAt] = await Promise.all([
+    loadIssueRow(normalizedId),
+    loadLatestOpinionAt(normalizedId),
+    loadHearingActivityOnIssue(normalizedId),
+  ]);
+
+  const detail =
+    issue?.detail_json && typeof issue.detail_json === 'object'
+      ? (issue.detail_json as StortingetSakDetail)
+      : null;
+  const voteringMs = voteringMsFromDetail(detail);
+  const voteringIso = voteringMs != null ? new Date(voteringMs).toISOString() : null;
+
+  const last_activity_at =
+    maxActivityIso([issue?.last_updated_at, hearingAt, voteringIso, opinionAt]) ??
+    issue?.last_updated_at ??
+    null;
+
+  const related_new_item_at = await loadRelatedNewItemAt({
+    issueId: normalizedId,
+    topicId: normalizedId,
+    clusterId: null,
+    recentDays: config.recentDays,
+    externalSignalKinds: config.externalSignalKinds,
+    now,
+  });
+
+  return {
+    kind: 'issue',
+    id: normalizedId,
+    last_activity_at: last_activity_at ?? new Date(0).toISOString(),
+    related_new_item_at,
+    latest_opinion_at: opinionAt,
+    passes_research_threshold: options?.passes_research_threshold,
+  };
+}
+
 export async function loadFreshnessFactsForResearchTopic(
   topic: ResearchTopicRow,
   issueId: string,

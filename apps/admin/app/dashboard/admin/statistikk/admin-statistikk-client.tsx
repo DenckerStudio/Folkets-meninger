@@ -36,6 +36,7 @@ import {
 import type { AdminRecommendationsLoadResult } from '@/lib/admin/analytics/recommendations.types';
 import { ResponsiveRankedTable } from '@/components/admin/analytics/responsive-ranked-table';
 import { AdminBackLink } from '@/admin-components/admin-app-shell';
+import { AdminTrafficErrorsStrip } from '@/components/admin/system-health/admin-traffic-errors-strip';
 import { isAnalyticsEnabled } from '@/lib/analytics/flags';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { PUBLIC_STATS_DISCLAIMER } from '@/lib/government-stats/snapshot';
@@ -192,6 +193,10 @@ function OversiktPanel({
 
   return (
     <div className="min-w-0 space-y-6 overflow-x-hidden">
+      <div className="space-y-2">
+        <h2 className="text-sm font-semibold text-foreground">Eksterne tall (Rybbit og GlitchTip)</h2>
+        <AdminTrafficErrorsStrip />
+      </div>
       <div className="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-muted/20 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           <UmamiActiveBadge count={activeVisitors} loading={activeVisitorsLoading} />
