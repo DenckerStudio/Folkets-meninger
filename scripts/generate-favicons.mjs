@@ -100,6 +100,32 @@ async function resize(master, size) {
   return sharp(master).resize(size, size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
 }
 
+/** Android maskable safe zone: keep artwork within ~80% of the canvas. */
+async function maskableIcon(master, size, { r, g, b }) {
+  const inner = Math.round(size * 0.8);
+  const logo = await sharp(master)
+    .resize(inner, inner, {
+      fit: 'contain',
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    })
+    .png()
+    .toBuffer();
+  const meta = await sharp(logo).metadata();
+  const top = Math.floor((size - meta.height) / 2);
+  const left = Math.floor((size - meta.width) / 2);
+  return sharp({
+    create: {
+      width: size,
+      height: size,
+      channels: 4,
+      background: { r, g, b, alpha: 1 },
+    },
+  })
+    .composite([{ input: logo, top, left }])
+    .png()
+    .toBuffer();
+}
+
 async function appleIcon(master, size = 180) {
   const logo = await sharp(master)
     .resize(Math.round(size * 0.88), Math.round(size * 0.88), {
@@ -149,6 +175,10 @@ async function main() {
 
   await fs.writeFile(path.join(publicDir, 'icon-192.png'), pngBySize[192]);
   await fs.writeFile(path.join(publicDir, 'icon-512.png'), pngBySize[512]);
+
+  const maskNavy = { r: 0, g: 32, b: 91 };
+  await fs.writeFile(path.join(publicDir, 'icon-192-maskable.png'), await maskableIcon(master, 192, maskNavy));
+  await fs.writeFile(path.join(publicDir, 'icon-512-maskable.png'), await maskableIcon(master, 512, maskNavy));
 
   const preview = await sharp({
     create: {
