@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { AdminHubNavE2eHarness } from '@/components/admin/admin-hub-nav-e2e-harness';
+import { AdminHubNavE2eHarness } from '@/admin-components/admin-hub-nav-e2e-harness';
 
 export const dynamic = 'force-dynamic';
 
