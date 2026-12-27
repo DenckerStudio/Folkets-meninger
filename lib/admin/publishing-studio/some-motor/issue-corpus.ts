@@ -4,7 +4,10 @@ import { getLastPastVoteEventDate } from '@/lib/sak-voting-window';
 import type { SakVotering } from '@/lib/alignment/types';
 import { pickPrimaryVotering, voteringDecidedCount } from '@/lib/stortinget-voteringer';
 import { fetchSakVoteringer } from '@/lib/stortinget-voteringer';
-import { firstCompleteSentencesUpTo } from '@/lib/admin/publishing-studio/some-motor/text-complete';
+import {
+  firstCompleteSentencesUpTo,
+  isPublishingReadySomeBody,
+} from '@/lib/admin/publishing-studio/some-motor/text-complete';
 import {
   resolveSakMilestoneFromIssueData,
 } from '@/lib/admin/publishing-studio/some-motor/sak-milestone';
@@ -45,6 +48,137 @@ function proposerLine(detail: StortingetSakDetail | null): string | null {
     })
     .filter(Boolean);
   return names.length > 0 ? names.join(', ') : null;
+}
+
+function normalizeComparable(text: string): string {
+  return text.replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+function isFormalInnstillingOnly(text: string, title: string): boolean {
+  const a = normalizeComparable(text);
+  const t = normalizeComparable(title);
+  if (!a) return true;
+  if (a === t) return true;
+  return /^innstilling fra .+ om representantforslag/i.test(text);
+}
+
+function topicAfterOm(text: string): string | null {
+  const normalized = text.replace(/\s+/g, ' ').trim().replace(/[.!?]+$/, '');
+  const match = /\bom\s+(.+)$/i.exec(normalized);
+  const topic = match?.[1]?.trim();
+  return topic || null;
+}
+
+function shortProposerAttribution(detail: StortingetSakDetail | null): string | null {
+  const list = detail?.sak_opphav?.forslagstiller_liste;
+  if (!Array.isArray(list) || list.length === 0) return null;
+
+  const partyNames = new Set<string>();
+  const fullNames: string[] = [];
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue;
+    const row = item as { fornavn?: string; etternavn?: string; parti?: { navn?: string } };
+    const name = [row.fornavn, row.etternavn].filter(Boolean).join(' ').trim();
+    const party = clean(row.parti?.navn);
+    if (party) partyNames.add(party);
+    if (name) fullNames.push(name);
+  }
+  if (fullNames.length === 0) return null;
+
+  if (partyNames.size === 1) {
+    const party = [...partyNames][0];
+    if (fullNames.length === 1) {
+      return `${fullNames[0]} (${party})`;
+    }
+    return `Representanter fra ${party}`;
+  }
+
+  if (fullNames.length <= 2) {
+    return `Stortingsrepresentantene ${fullNames.join(' og ')}`;
+  }
+
+  if (partyNames.size > 0 && partyNames.size <= 3) {
+    return `Representanter fra ${[...partyNames].join(', ')}`;
+  }
+
+  return 'Stortingsrepresentanter';
+}
+
+function pickSuggestedSomeLead(candidates: string[], maxChars = 280): string {
+  for (const raw of candidates) {
+    const text = raw.replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+    const lead = firstCompleteSentencesUpTo(text, maxChars);
+    if (lead && isPublishingReadySomeBody(lead)) return lead;
+  }
+  return '';
+}
+
+function buildSuggestedLeadCandidates(args: {
+  title: string;
+  summary: string | null;
+  detail: StortingetSakDetail | null;
+  innstilling: string | null;
+  vedtak: string | null;
+  komite: string | null;
+  votedAt: Date | null;
+  votingClosesAt: string | null;
+  primaryVoteringLine: string | null;
+}): string[] {
+  const { title, summary, detail, innstilling, vedtak, komite } = args;
+  const korttittel = clean(detail?.korttittel);
+  const topic =
+    topicAfterOm(korttittel || '') ||
+    topicAfterOm(title) ||
+    topicAfterOm(innstilling || '') ||
+    (summary && summary !== title ? summary : null);
+  const attribution = shortProposerAttribution(detail);
+  const out: string[] = [];
+
+  if (vedtak && !isFormalInnstillingOnly(vedtak, title)) {
+    out.push(vedtak);
+  }
+
+  if (summary && normalizeComparable(summary) !== normalizeComparable(title)) {
+    out.push(summary);
+  }
+
+  if (topic) {
+    if (attribution && komite) {
+      out.push(
+        `${attribution} har fremmet forslag om ${topic}. Forslaget behandles i ${komite}.`,
+      );
+    } else if (attribution) {
+      out.push(`${attribution} har fremmet forslag om ${topic}.`);
+    } else if (komite) {
+      out.push(`${komite} behandler forslaget om ${topic}.`);
+    }
+  }
+
+  if (args.primaryVoteringLine) {
+    out.push(args.primaryVoteringLine);
+  }
+
+  if (args.votingClosesAt) {
+    const day = new Date(args.votingClosesAt);
+    if (!Number.isNaN(day.getTime())) {
+      out.push(`Planlagt votering i Stortinget ${formatDateNb(day)}.`);
+    }
+  }
+
+  if (args.votedAt) {
+    out.push(`Saken ble sist votert over ${formatDateNb(args.votedAt)}.`);
+  }
+
+  if (innstilling && !isFormalInnstillingOnly(innstilling, title)) {
+    out.push(innstilling);
+  }
+
+  if (topic && komite) {
+    out.push(`Komitéinnstillingen gjelder ${topic}. ${komite} behandler saken.`);
+  }
+
+  return out;
 }
 
 function formatVoteringLine(v: SakVotering): string {
@@ -138,8 +272,10 @@ export async function buildSomeMotorIssueCorpus(
     voteringer = [];
   }
   const primary = pickPrimaryVotering(voteringer);
-  if (primary && voteringDecidedCount(primary) > 0) {
-    parts.push(`Stemmeresultat: ${formatVoteringLine(primary)}`);
+  const primaryVoteringLine =
+    primary && voteringDecidedCount(primary) > 0 ? formatVoteringLine(primary) : null;
+  if (primaryVoteringLine) {
+    parts.push(`Stemmeresultat: ${primaryVoteringLine}`);
   }
 
   let corpus = parts.join('\n');
@@ -147,10 +283,27 @@ export async function buildSomeMotorIssueCorpus(
     corpus = `${corpus.slice(0, MAX_SOME_CORPUS_CHARS)}\n[... avkortet ...]`;
   }
 
-  const suggestedLead = firstCompleteSentencesUpTo(
-    innstilling || summary || `${title} — les dokumentene og stem på Folkets Meninger.`,
-    280,
-  );
+  const leadCandidates = buildSuggestedLeadCandidates({
+    title,
+    summary: summary && summary !== title ? summary : null,
+    detail,
+    innstilling,
+    vedtak,
+    komite,
+    votedAt: votedAt ? new Date(votedAt) : null,
+    votingClosesAt: row.voting_closes_at ?? null,
+    primaryVoteringLine,
+  });
+  const suggestedLead =
+    pickSuggestedSomeLead(leadCandidates, 280) ||
+    pickSuggestedSomeLead(
+      [
+        komite && topicAfterOm(title)
+          ? `${komite}: ${topicAfterOm(title)}.`
+          : `${title.replace(/[.!?]+$/, '')} — se dokumenter og stem på Folkets Meninger.`,
+      ],
+      280,
+    );
 
   return { corpus, suggestedLead };
 }

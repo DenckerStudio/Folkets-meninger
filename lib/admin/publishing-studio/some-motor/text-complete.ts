@@ -1,4 +1,8 @@
-const SENTENCE_SPLIT_RE = /(?<=[.!?])\s+/;
+const NB_MONTHS =
+  'januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember';
+
+/** Ikke del etter «7.» i «7. januar 2027» — kun etter reell setningsslutt. */
+const SENTENCE_SPLIT_RE = new RegExp(`(?<=[.!?])(?<![0-9]\\.)\\s+`, 'g');
 
 export function splitSentences(text: string): string[] {
   const trimmed = text.replace(/\s+/g, ' ').trim();
@@ -6,35 +10,53 @@ export function splitSentences(text: string): string[] {
   return trimmed.split(SENTENCE_SPLIT_RE).filter(Boolean);
 }
 
-/** Beholder hele setninger innenfor maxChars (ingen «…» midt i setning). */
+function looksLikeTrailingFragment(text: string): boolean {
+  const t = text.trim();
+  if (!t) return true;
+  if (/\b\d{1,2}\.\s*$/.test(t)) return true;
+  if (/\b(?:og|eller|med|om|i|til|på|fra|for|den|det|en|et)\s*$/i.test(t)) return true;
+  if (new RegExp(`\\b\\d{1,2}\\.\\s*(?:${NB_MONTHS})?\\s*$`, 'i').test(t)) return true;
+  return false;
+}
+
+/** Fullstendig setning egnet for publisering — aldri avkortet dato eller brønn. */
+export function isPublishingReadySomeBody(body: string): boolean {
+  const t = body.replace(/\s+/g, ' ').trim();
+  if (t.length < 8) return false;
+  if (!/[.!?]$/.test(t)) return false;
+  if (looksLikeTrailingFragment(t)) return false;
+  const sentences = splitSentences(t);
+  if (sentences.length === 0) return false;
+  const last = sentences[sentences.length - 1] ?? t;
+  if (looksLikeTrailingFragment(last)) return false;
+  if (!/[.!?]$/.test(last.trim())) return false;
+  return true;
+}
+
+/** Beholder hele setninger innenfor maxChars (ingen «…» eller kunstig punktum). */
 export function firstCompleteSentencesUpTo(text: string, maxChars: number): string {
   const trimmed = text.replace(/\s+/g, ' ').trim();
   if (!trimmed) return '';
-  if (trimmed.length <= maxChars) return trimmed;
+  if (trimmed.length <= maxChars && isPublishingReadySomeBody(trimmed)) return trimmed;
+  if (trimmed.length <= maxChars && /[.!?]$/.test(trimmed)) return trimmed;
 
   const sentences = splitSentences(trimmed);
-  if (sentences.length === 0) {
-    return truncateAtWordBoundary(trimmed, maxChars);
-  }
-
   let out = '';
   for (const sentence of sentences) {
     const piece = out ? `${out} ${sentence}` : sentence;
     if (piece.length > maxChars) break;
+    if (!/[.!?]$/.test(sentence.trim())) continue;
     out = piece;
   }
-  if (out) return out;
+  if (out && isPublishingReadySomeBody(out)) return out;
 
-  return truncateAtWordBoundary(sentences[0] ?? trimmed, maxChars);
-}
+  for (const sentence of sentences) {
+    if (sentence.length <= maxChars && isPublishingReadySomeBody(sentence)) {
+      return sentence;
+    }
+  }
 
-function truncateAtWordBoundary(text: string, maxChars: number): string {
-  if (text.length <= maxChars) return text;
-  const slice = text.slice(0, maxChars);
-  const lastSpace = slice.lastIndexOf(' ');
-  const base = lastSpace > 20 ? slice.slice(0, lastSpace).trim() : slice.trim();
-  if (/[.!?]$/.test(base)) return base;
-  return `${base}.`;
+  return '';
 }
 
 export function truncatePostBodyToLimit(
@@ -44,25 +66,31 @@ export function truncatePostBodyToLimit(
 ): string {
   let candidate = body.replace(/\s+/g, ' ').trim();
   if (!candidate) return candidate;
-  if (composedLength(candidate) <= maxChars) return candidate;
+  if (composedLength(candidate) <= maxChars && isPublishingReadySomeBody(candidate)) {
+    return candidate;
+  }
 
   const sentences = splitSentences(candidate);
   if (sentences.length > 0) {
     let out = '';
     for (const sentence of sentences) {
+      if (!/[.!?]$/.test(sentence.trim())) continue;
       const piece = out ? `${out} ${sentence}` : sentence;
       if (composedLength(piece) > maxChars) break;
       out = piece;
     }
-    if (out && composedLength(out) <= maxChars) return out;
-    if (sentences[0] && composedLength(sentences[0]) <= maxChars) {
-      return sentences[0];
+    if (out && composedLength(out) <= maxChars && isPublishingReadySomeBody(out)) {
+      return out;
+    }
+    for (const sentence of sentences) {
+      if (
+        composedLength(sentence) <= maxChars &&
+        isPublishingReadySomeBody(sentence)
+      ) {
+        return sentence;
+      }
     }
   }
 
-  let shortened = candidate;
-  while (shortened.length > 40 && composedLength(shortened) > maxChars) {
-    shortened = truncateAtWordBoundary(shortened, shortened.length - 16);
-  }
-  return shortened;
+  return '';
 }
