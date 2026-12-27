@@ -14,6 +14,9 @@ export const AVSTEMNINGER_PAGE_EMPTY_TITLE = 'Ingen avstemninger er publisert en
 
 export const AVSTEMNINGER_OPEN_SECTION_HEADING = 'Åpne nå';
 
+export const AVSTEMNINGER_OPEN_SECTION_SELECTOR =
+  'section[aria-labelledby="avstemninger-apne-na-heading"]';
+
 export const AVSTEMNINGER_OPEN_EMPTY_DESCRIPTION = 'Nye avstemninger vises her når de åpner.';
 
 export const SAK_DETAIL_LINK_SUBSTRING = '/dashboard/sak/';

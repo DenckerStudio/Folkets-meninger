@@ -12,6 +12,7 @@ import {
   AVSTEMNINGER_OPEN_EMPTY_DESCRIPTION,
   AVSTEMNINGER_OPEN_EMPTY_TITLE,
   AVSTEMNINGER_OPEN_SECTION_HEADING,
+  AVSTEMNINGER_OPEN_SECTION_SELECTOR,
   AVSTEMNINGER_PAGE_EMPTY_TITLE,
   POLL_LIST_ITEM_SELECTOR,
   SAK_DETAIL_LINK_SUBSTRING,
@@ -102,13 +103,16 @@ async function assertAvstemningerLoaded(driver: Browser): Promise<void> {
     throw new Error('avstemninger: missing “Åpne nå” section after load');
   }
 
-  const pollCard = await driver.$(POLL_LIST_ITEM_SELECTOR);
+  const openSection = await driver.$(AVSTEMNINGER_OPEN_SECTION_SELECTOR);
+  await openSection.waitForDisplayed({ timeout: 60_000 });
+
+  const pollCard = await openSection.$(POLL_LIST_ITEM_SELECTOR);
   if (await pollCard.isExisting()) {
     await pollCard.waitForDisplayed({ timeout: 90_000 });
     return;
   }
 
-  const sectionEmpty = await driver.$(`*=${AVSTEMNINGER_OPEN_EMPTY_TITLE}`);
+  const sectionEmpty = await openSection.$(`*=${AVSTEMNINGER_OPEN_EMPTY_TITLE}`);
   await sectionEmpty.waitForDisplayed({ timeout: 60_000 });
   const desc = await driver.$(`*=${AVSTEMNINGER_OPEN_EMPTY_DESCRIPTION}`);
   await desc.waitForDisplayed({ timeout: 30_000 });
