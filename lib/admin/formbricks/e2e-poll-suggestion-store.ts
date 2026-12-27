@@ -1,7 +1,10 @@
+import type { FormbricksPollDraftFields } from '@/lib/admin/formbricks/poll-draft-fields';
+import { pollRowTextFromFormbricksFields } from '@/lib/admin/formbricks/poll-draft-fields';
 import type { FormbricksPollSuggestionRow } from '@/lib/admin/formbricks/poll-suggestions';
 
 export type E2eFormbricksPollDraft = {
   id: string;
+  headline: string;
   title: string;
   neutralSummary: string;
   status: 'draft';
@@ -20,12 +23,39 @@ let suggestionSeq = 1;
 let pollSeq = 1;
 const suggestions = new Map<string, StoreSuggestion>();
 const pollDrafts = new Map<string, E2eFormbricksPollDraft>();
+const suggestionLocks = new Map<string, Promise<void>>();
+
+/** Test hook: throw after poll row is written but before suggestion is marked approved. */
+let failApproveAfterPollInsertForTests = false;
+
+export function e2eSetFailApproveAfterPollInsertForTests(value: boolean): void {
+  failApproveAfterPollInsertForTests = value;
+}
+
+async function withSuggestionLock<T>(id: string, fn: () => T | Promise<T>): Promise<T> {
+  const previous = suggestionLocks.get(id) ?? Promise.resolve();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  suggestionLocks.set(
+    id,
+    previous.then(() => gate),
+  );
+  await previous;
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
+}
 
 export function resetFormbricksE2ePollStore(): void {
   suggestionSeq = 1;
   pollSeq = 1;
   suggestions.clear();
   pollDrafts.clear();
+  suggestionLocks.clear();
 }
 
 export function e2eInsertPollSuggestion(input: {
@@ -74,7 +104,17 @@ export function e2eGetPollSuggestion(id: string): StoreSuggestion | null {
   return suggestions.get(id) ?? null;
 }
 
-export function e2eDismissPollSuggestion(id: string): boolean {
+export async function e2eDismissPollSuggestion(id: string): Promise<boolean> {
+  return withSuggestionLock(id, () => {
+    const row = suggestions.get(id);
+    if (!row || row.status !== 'pending') return false;
+    row.status = 'dismissed';
+    suggestions.set(id, row);
+    return true;
+  });
+}
+
+export function e2eDismissPollSuggestionSync(id: string): boolean {
   const row = suggestions.get(id);
   if (!row || row.status !== 'pending') return false;
   row.status = 'dismissed';
@@ -82,15 +122,73 @@ export function e2eDismissPollSuggestion(id: string): boolean {
   return true;
 }
 
-export function e2eApprovePollSuggestion(id: string): string | null {
+export async function e2eApprovePollSuggestion(id: string): Promise<string | null> {
+  return withSuggestionLock(id, () => {
+    const row = suggestions.get(id);
+    if (!row) return null;
+    if (row.status === 'approved' && row.approved_poll_id) {
+      return row.approved_poll_id;
+    }
+    if (row.status !== 'pending') return null;
+
+    const fields: FormbricksPollDraftFields = {
+      headline: row.suggested_title,
+      question: row.suggested_question,
+      summary: row.theme_summary,
+    };
+    const mapped = pollRowTextFromFormbricksFields(fields);
+    const pollId = `e2e-fb-poll-${pollSeq++}`;
+    const now = new Date().toISOString();
+    const previousStatus = row.status;
+    const previousApprovedPollId = row.approved_poll_id;
+    pollDrafts.set(pollId, {
+      id: pollId,
+      headline: mapped.formbricks_headline,
+      title: mapped.title,
+      neutralSummary: mapped.neutral_summary,
+      status: 'draft',
+      track: 'citizen',
+      createdAt: now,
+      updatedAt: now,
+      suggestionId: id,
+    });
+    try {
+      if (failApproveAfterPollInsertForTests) {
+        throw new Error('e2e_approve_simulated_failure');
+      }
+      row.status = 'approved';
+      row.approved_poll_id = pollId;
+      suggestions.set(id, row);
+      return pollId;
+    } catch (error) {
+      pollDrafts.delete(pollId);
+      row.status = previousStatus;
+      row.approved_poll_id = previousApprovedPollId;
+      suggestions.set(id, row);
+      throw error;
+    }
+  });
+}
+
+/** Sync variant for existing callers; uses same lock chain. */
+export function e2eApprovePollSuggestionSync(id: string): string | null {
   const row = suggestions.get(id);
-  if (!row || row.status !== 'pending') return null;
+  if (!row) return null;
+  if (row.status === 'approved' && row.approved_poll_id) return row.approved_poll_id;
+  if (row.status !== 'pending') return null;
+
+  const mapped = pollRowTextFromFormbricksFields({
+    headline: row.suggested_title,
+    question: row.suggested_question,
+    summary: row.theme_summary,
+  });
   const pollId = `e2e-fb-poll-${pollSeq++}`;
   const now = new Date().toISOString();
   pollDrafts.set(pollId, {
     id: pollId,
-    title: row.suggested_title,
-    neutralSummary: `${row.theme_summary}\n\nSpørsmål: ${row.suggested_question}`,
+    headline: mapped.formbricks_headline,
+    title: mapped.title,
+    neutralSummary: mapped.neutral_summary,
     status: 'draft',
     track: 'citizen',
     createdAt: now,
@@ -103,10 +201,36 @@ export function e2eApprovePollSuggestion(id: string): string | null {
   return pollId;
 }
 
+export function e2eUpdatePollSuggestion(id: string, fields: FormbricksPollDraftFields): boolean {
+  const row = suggestions.get(id);
+  if (!row || row.status !== 'pending') return false;
+  row.suggested_title = fields.headline;
+  row.suggested_question = fields.question;
+  row.theme_summary = fields.summary;
+  suggestions.set(id, row);
+  return true;
+}
+
+export function e2eUpdatePollDraft(pollId: string, fields: FormbricksPollDraftFields): boolean {
+  const draft = pollDrafts.get(pollId);
+  if (!draft) return false;
+  const mapped = pollRowTextFromFormbricksFields(fields);
+  draft.headline = mapped.formbricks_headline;
+  draft.title = mapped.title;
+  draft.neutralSummary = mapped.neutral_summary;
+  draft.updatedAt = new Date().toISOString();
+  pollDrafts.set(pollId, draft);
+  return true;
+}
+
 export function e2eGetPollDraft(id: string): E2eFormbricksPollDraft | null {
   return pollDrafts.get(id) ?? null;
 }
 
 export function e2eListPollDrafts(): E2eFormbricksPollDraft[] {
   return [...pollDrafts.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+export function e2eCountPollDrafts(): number {
+  return pollDrafts.size;
 }
