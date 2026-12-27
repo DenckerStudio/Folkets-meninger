@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import type { AdminTrafficInsightsResult } from '@/lib/admin/analytics/traffic-insights.shared';
 import { ANALYTICS_COLLECTION_DISABLED_TITLE } from '@/lib/analytics/collection-notice';
 
 (globalThis as typeof globalThis & { React: typeof React }).React = React;
@@ -50,10 +51,13 @@ const platformReady = {
   ],
 };
 
-const insightsReady = {
-  periodDays: 30 as const,
-  rybbit: { status: 'not_configured' as const },
-  umami: { status: 'not_configured' as const },
+const insightsReady: AdminTrafficInsightsResult = {
+  periodDays: 30,
+  rybbit: { status: 'not_configured' },
+  umami: {
+    status: 'not_configured',
+    missingEnvKeys: ['NEXT_PUBLIC_UMAMI_WEBSITE_ID'],
+  },
   mergedTopPages: [],
 };
 

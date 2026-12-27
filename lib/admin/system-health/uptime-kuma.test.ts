@@ -72,9 +72,6 @@ async function run() {
     });
   const htmlResult = await loadSystemHealthUptimeKuma(htmlFetch);
   assert.equal(htmlResult.status, 'unavailable');
-  if (htmlResult.status === 'ready') {
-    assert.equal(htmlResult.adminUrl, 'https://uptime.public.test/');
-  }
 }
 
 run()
