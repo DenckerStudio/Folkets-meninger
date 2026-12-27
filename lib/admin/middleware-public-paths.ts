@@ -30,6 +30,9 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
     if (pathname === '/e2e/admin-hub-nav') return true;
     if (pathname === '/e2e/admin-legacy-redirect') return true;
   }
+  if (process.env.FM_ADMIN_OVERSIKT_E2E === '1' && pathname === '/e2e/admin-oversikt') {
+    return true;
+  }
   if (isGodkjenningQueueE2eMode()) {
     if (pathname === '/e2e/godkjenning-queue') return true;
     if (pathname.startsWith('/api/e2e/godkjenning-queue')) return true;
