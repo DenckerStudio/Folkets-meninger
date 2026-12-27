@@ -11,6 +11,11 @@ on:
       - 'package.json'
       - 'package-lock.json'
 
+# One mobile run per branch; drop superseded runs so macOS slots are not held by stale iOS queues.
+concurrency:
+  group: mobile-tests-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -20,6 +25,9 @@ env:
 jobs:
   ios-safari:
     name: iOS Simulator (Safari)
+    needs: android-chrome
+    # macOS runners are scarce; start after Android finishes to avoid long parallel queues.
+    if: ${{ always() }}
     runs-on: macos-latest
     timeout-minutes: 40
     steps:
