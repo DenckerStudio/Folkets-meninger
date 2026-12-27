@@ -4,7 +4,7 @@ import { test as base, expect } from '@playwright/test';
 import { _android as android, type AndroidDevice, type Page } from 'playwright';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { MOBILE_READONLY_ROUTES } from './fm-production-routes';
+import { FM_MOBILE_BASE_URL, MOBILE_READONLY_ROUTES } from './fm-production-routes';
 import { assertRouteLoadedOnPage, screenshotRoute } from './production-page-checks';
 
 const ARTIFACT_DIR = path.join('e2e', 'mobile', 'artifacts', 'android');
@@ -24,7 +24,7 @@ const test = base.extend<AndroidFixtures>({
     await device.close();
   },
   page: async ({ androidDevice }, use) => {
-    const context = await androidDevice.launchBrowser();
+    const context = await androidDevice.launchBrowser({ baseURL: FM_MOBILE_BASE_URL });
     const page = await context.newPage();
     await use(page);
     await context.close();

@@ -8,7 +8,8 @@ export function routeUrl(route: MobileReadonlyRoute): string {
 }
 
 export async function assertRouteLoadedOnPage(page: Page, route: MobileReadonlyRoute): Promise<void> {
-  const response = await page.goto(route.path, {
+  const url = routeUrl(route);
+  const response = await page.goto(url, {
     waitUntil: 'domcontentloaded',
     timeout: 120_000,
   });

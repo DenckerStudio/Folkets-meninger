@@ -69,7 +69,7 @@ jobs:
           appium driver install xcuitest
 
       - name: Pre-build WebDriverAgent (first Simulator session)
-        run: appium driver run xcuitest build-wda --mweb
+        run: appium driver run xcuitest build-wda
 
       - name: Start Appium
         run: |
