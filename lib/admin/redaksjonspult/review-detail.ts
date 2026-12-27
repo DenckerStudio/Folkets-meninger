@@ -46,8 +46,11 @@ export type EditorialIssueReviewDetail = {
 export type EditorialPollReviewDetail = {
   kind: 'poll';
   pollId: string;
+  /** Avstemningsspørsmål (lagres i `polls.title`). */
   title: string;
   neutralSummary: string;
+  headline: string | null;
+  editableFormbricksDraft: boolean;
   issueId: string | null;
   sourceUrls: string[];
 };
@@ -183,6 +186,8 @@ export async function loadEditorialReviewDetail(
           pollId: e2ePoll.id,
           title: e2ePoll.title,
           neutralSummary: e2ePoll.neutralSummary,
+          headline: e2ePoll.headline,
+          editableFormbricksDraft: true,
           issueId: null,
           sourceUrls: [],
         };
@@ -192,11 +197,18 @@ export async function loadEditorialReviewDetail(
     const poll = await getPollById(contentId);
     if (!poll || poll.status !== 'draft') return null;
     if (poll.track !== 'stortinget' && poll.track !== 'citizen') return null;
+    const meta = poll.generationMetadata;
+    const headline =
+      typeof meta?.formbricks_headline === 'string' ? meta.formbricks_headline.trim() : null;
+    const editableFormbricksDraft =
+      poll.track === 'citizen' && poll.status === 'draft' && meta?.origin === 'formbricks';
     return {
       kind: 'poll',
       pollId: poll.id,
       title: poll.title,
       neutralSummary: poll.neutralSummary ?? '',
+      headline,
+      editableFormbricksDraft,
       issueId: poll.stortingetIssueId ?? null,
       sourceUrls: (poll.sourceUrls ?? [])
         .map((entry) => entry.url?.trim())

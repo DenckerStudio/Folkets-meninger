@@ -12,5 +12,10 @@ assert.match(migration, /REVOKE ALL/i);
 assert.match(migration, /GRANT ALL ON TABLE public\.formbricks_poll_draft_suggestions TO service_role/i);
 assert.match(migration, /approved_poll_id uuid REFERENCES public\.polls/i);
 assert.match(migration, /is_admin\(\)/i);
+assert.match(migration, /formbricks_approve_poll_suggestion/);
+assert.match(migration, /FOR UPDATE/);
+assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.formbricks_approve_poll_suggestion/);
+assert.match(migration, /REVOKE ALL ON FUNCTION public\.formbricks_approve_poll_suggestion/);
+assert.match(migration, /formbricks_update_poll_suggestion/);
 
 console.log('lib/supabase/formbricks-poll-suggestions-migration.test.ts: ok');

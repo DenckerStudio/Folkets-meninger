@@ -64,6 +64,9 @@ test.describe('Formbricks admin-panel', () => {
     const queueItem = page.locator('section ul li button').first();
     await expect(queueItem).toBeVisible({ timeout: 10_000 });
     await queueItem.click();
+    await page.getByLabel('Avstemningsspørsmål').fill('Skal vi vise redigert spørsmål på seddelen?');
+    await page.getByRole('button', { name: 'Lagre endringer' }).click();
+    await expect(page.getByText('fortsatt upublisert')).toBeVisible({ timeout: 10_000 });
     await page.getByRole('button', { name: 'Godkjenn som utkast' }).click();
     await expect(page.getByText('Godkjent som utkast.')).toBeVisible({ timeout: 10_000 });
     await expect(

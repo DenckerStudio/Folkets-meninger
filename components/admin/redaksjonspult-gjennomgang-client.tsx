@@ -14,6 +14,7 @@ import { adminHubRoutes } from '@/lib/admin/hub-routes';
 import { parseEditorialQueueItemKey } from '@/lib/admin/redaksjonspult/types';
 import type { BlogDraftEditSaved } from '@/lib/admin/blog-draft-edit';
 import { routes } from '@/lib/routes';
+import { FormbricksPollDraftEditor } from '@/components/admin/formbricks-poll-draft-editor';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { cn } from '@/lib/utils';
 
@@ -404,10 +405,34 @@ function FormbricksPollSuggestionReview(props: {
         <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
           Formbricks-forslag
         </p>
-        <h1 className="text-xl font-bold text-foreground">{detail.suggestedTitle}</h1>
         <p className="text-sm text-muted-foreground">Undersøkelse: {detail.surveyName}</p>
-        <DraftMetaRow label="Avstemningstekst" value={detail.suggestedQuestion} />
-        <DraftMetaRow label="Temasammendrag" value={detail.themeSummary} />
+        <FormbricksPollDraftEditor
+          initial={{
+            headline: detail.suggestedTitle,
+            question: detail.suggestedQuestion,
+            summary: detail.themeSummary,
+          }}
+          onSave={async (values) => {
+            const res = await fetch('/api/admin/formbricks/poll-suggestions', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                id: detail.suggestionId,
+                action: 'update',
+                fields: values,
+              }),
+            });
+            const json = (await res.json()) as { error?: string };
+            if (!res.ok) {
+              return {
+                ok: false,
+                error: typeof json.error === 'string' ? json.error : 'Kunne ikke lagre.',
+              };
+            }
+            props.onRefresh();
+            return { ok: true };
+          }}
+        />
         {detail.responseSampleCount > 0 ? (
           <p className="text-xs text-muted-foreground">
             Basert på {detail.responseSampleCount} svar i perioden (aggregert, ikke sitater).
@@ -479,10 +504,42 @@ function PollReview(props: {
   return (
     <div className="grid min-w-0 gap-6 lg:grid-cols-2 lg:items-start">
       <section className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-4">
-        <h1 className="text-xl font-bold text-foreground">{detail.title}</h1>
-        {detail.neutralSummary ? (
-          <p className="text-sm text-muted-foreground">{detail.neutralSummary}</p>
-        ) : null}
+        {detail.editableFormbricksDraft ? (
+          <FormbricksPollDraftEditor
+            initial={{
+              headline: detail.headline ?? '',
+              question: detail.title,
+              summary: detail.neutralSummary,
+            }}
+            onSave={async (values) => {
+              const res = await fetch('/api/admin/polls', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  id: detail.pollId,
+                  action: 'update_draft',
+                  fields: values,
+                }),
+              });
+              const json = (await res.json()) as { error?: string };
+              if (!res.ok) {
+                return {
+                  ok: false,
+                  error: typeof json.error === 'string' ? json.error : 'Kunne ikke lagre.',
+                };
+              }
+              props.onRefresh();
+              return { ok: true };
+            }}
+          />
+        ) : (
+          <>
+            <h1 className="text-xl font-bold text-foreground">{detail.title}</h1>
+            {detail.neutralSummary ? (
+              <p className="text-sm text-muted-foreground">{detail.neutralSummary}</p>
+            ) : null}
+          </>
+        )}
         {detail.issueId ? (
           <Link
             href={routes.adminSakPoll(detail.issueId)}

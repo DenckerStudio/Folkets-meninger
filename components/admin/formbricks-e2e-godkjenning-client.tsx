@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, useTransition } from 'react';
 import type { EditorialReviewDetail } from '@/lib/admin/redaksjonspult/review-detail';
 import type { EditorialQueueItem } from '@/lib/admin/redaksjonspult/types';
 import { cn } from '@/lib/utils';
+import { FormbricksPollDraftEditor } from '@/components/admin/formbricks-poll-draft-editor';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 
 const API_BASE = '/api/e2e/formbricks';
@@ -118,9 +119,37 @@ export function FormbricksE2eGodkjenningClient() {
 
       {suggestion ? (
         <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
-          <h2 className="text-lg font-bold">{suggestion.suggestedTitle}</h2>
-          <p className="text-sm text-muted-foreground">{suggestion.suggestedQuestion}</p>
-          <p className="text-sm">{suggestion.themeSummary}</p>
+          <p className="text-sm text-muted-foreground">Undersøkelse: {suggestion.surveyName}</p>
+          <FormbricksPollDraftEditor
+            initial={{
+              headline: suggestion.suggestedTitle,
+              question: suggestion.suggestedQuestion,
+              summary: suggestion.themeSummary,
+            }}
+            disabled={pending}
+            onSave={async (values) => {
+              const res = await fetch(`${API_BASE}/poll-suggestions`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  id: suggestion.suggestionId,
+                  action: 'update',
+                  fields: values,
+                }),
+              });
+              const json = (await res.json()) as { error?: string };
+              if (!res.ok) {
+                return {
+                  ok: false,
+                  error: typeof json.error === 'string' ? json.error : 'Kunne ikke lagre.',
+                };
+              }
+              if (selectedKey) {
+                loadDetail(selectedKey);
+              }
+              return { ok: true };
+            }}
+          />
           <div className="flex flex-wrap gap-2">
             <button
               type="button"

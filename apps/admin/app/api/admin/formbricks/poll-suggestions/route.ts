@@ -4,21 +4,39 @@ import { requireAdmin } from '@/lib/admin/gate';
 import {
   approveFormbricksPollSuggestion,
   dismissFormbricksPollSuggestion,
+  updateFormbricksPollSuggestion,
 } from '@/lib/admin/formbricks/approve-poll-suggestion';
-import {
-  e2eApprovePollSuggestion,
-  e2eDismissPollSuggestion,
-} from '@/lib/admin/formbricks/e2e-poll-suggestion-store';
-import { isFormbricksE2eMode } from '@/lib/admin/formbricks/e2e-mode';
+import { normalizeFormbricksPollDraftFields } from '@/lib/admin/formbricks/poll-draft-fields';
 
 export const dynamic = 'force-dynamic';
 
-const patchSchema = z
-  .object({
-    id: z.string().trim().min(1).max(120),
-    action: z.enum(['approve', 'dismiss']),
-  })
-  .strict();
+const fieldsSchema = z.object({
+  headline: z.string(),
+  question: z.string(),
+  summary: z.string(),
+});
+
+const patchSchema = z.discriminatedUnion('action', [
+  z
+    .object({
+      id: z.string().trim().min(1).max(120),
+      action: z.literal('approve'),
+    })
+    .strict(),
+  z
+    .object({
+      id: z.string().trim().min(1).max(120),
+      action: z.literal('dismiss'),
+    })
+    .strict(),
+  z
+    .object({
+      id: z.string().trim().min(1).max(120),
+      action: z.literal('update'),
+      fields: fieldsSchema,
+    })
+    .strict(),
+]);
 
 export async function PATCH(request: Request) {
   const auth = await requireAdmin();
@@ -40,19 +58,16 @@ export async function PATCH(request: Request) {
 
   const { id, action } = parsed.data;
 
-  if (isFormbricksE2eMode()) {
-    if (action === 'dismiss') {
-      const ok = e2eDismissPollSuggestion(id);
-      if (!ok) {
-        return NextResponse.json({ error: 'Fant ikke ventende forslag' }, { status: 404 });
-      }
-      return NextResponse.json({ ok: true, action });
+  if (action === 'update') {
+    const normalized = normalizeFormbricksPollDraftFields(parsed.data.fields);
+    if (!normalized.ok) {
+      return NextResponse.json({ error: normalized.error }, { status: 400 });
     }
-    const pollId = e2eApprovePollSuggestion(id);
-    if (!pollId) {
-      return NextResponse.json({ error: 'Fant ikke ventende forslag' }, { status: 404 });
+    const result = await updateFormbricksPollSuggestion(id, normalized.value);
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
     }
-    return NextResponse.json({ ok: true, action, pollId });
+    return NextResponse.json({ ok: true, action });
   }
 
   if (action === 'dismiss') {
