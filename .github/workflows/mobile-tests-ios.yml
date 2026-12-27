@@ -1,0 +1,101 @@
+name: Mobile iOS (Simulator Safari)
+
+# Separate workflow so macOS runner queue is not tied to the Linux emulator job.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/mobile-tests-ios.yml'
+      - '.github/workflows/mobile-tests.yml'
+      - 'e2e/mobile/**'
+      - 'package.json'
+      - 'package-lock.json'
+
+concurrency:
+  group: mobile-ios-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FM_MOBILE_BASE_URL: https://www.folkets-meninger.no
+
+jobs:
+  ios-safari:
+    name: iOS Simulator (Safari)
+    runs-on: macos-14
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      - name: Boot iOS Simulator
+        run: |
+          mkdir -p e2e/mobile/artifacts/ios
+          IOS_DEVICE_NAME=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          data=json.load(sys.stdin)
+          for runtime, devs in sorted(data.get('devices',{}).items(), reverse=True):
+            if 'iOS' not in runtime: continue
+            for d in devs:
+              if d.get('isAvailable') and d.get('name','').startswith('iPhone'):
+                print(d['name'].strip()); raise SystemExit
+          raise SystemExit('no iPhone simulator found')")
+          echo "IOS_DEVICE_NAME=$IOS_DEVICE_NAME" >> "$GITHUB_ENV"
+          xcrun simctl boot "$IOS_DEVICE_NAME" 2>/dev/null || true
+          xcrun simctl bootstatus "$IOS_DEVICE_NAME" -b
+          UDID=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; data=json.load(sys.stdin);
+          for devs in data.get('devices',{}).values():
+            for d in devs:
+              if d.get('state')=='Booted':
+                print(d['udid']); raise SystemExit
+          raise SystemExit('no booted simulator')")
+          echo "IOS_DEVICE_UDID=$UDID" >> "$GITHUB_ENV"
+          VERSION=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; data=json.load(sys.stdin);
+          for runtime, devs in data.get('devices',{}).items():
+            for d in devs:
+              if d.get('state')=='Booted':
+                print(runtime.split('iOS-')[-1].replace('-','.')); raise SystemExit
+          raise SystemExit('no runtime')")
+          echo "IOS_PLATFORM_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Booted $IOS_DEVICE_NAME ($UDID) iOS $VERSION"
+
+      - name: Install Appium (xcuitest)
+        run: |
+          npm install -g appium@2
+          appium driver install xcuitest
+
+      - name: Pre-build WebDriverAgent (first Simulator session)
+        run: appium driver run xcuitest build-wda
+
+      - name: Start Appium
+        run: |
+          appium --address 127.0.0.1 --port 4723 --log e2e/mobile/artifacts/ios/appium.log &
+          for i in $(seq 1 30); do
+            if curl -sf "http://127.0.0.1:4723/status" >/dev/null; then
+              echo "Appium ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Appium failed to start"
+          exit 1
+
+      - name: Run Safari smoke (read-only)
+        run: npm run test:mobile:ios
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-ios-safari
+          path: |
+            e2e/mobile/artifacts/ios
+          if-no-files-found: warn
+          retention-days: 14
