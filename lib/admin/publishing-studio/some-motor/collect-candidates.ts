@@ -70,11 +70,11 @@ export async function collectSomeMotorCandidates(
 
       let sourceCorpus = bundle.sourceCorpus;
       let suggestedBody = bundle.suggestedBody;
-      const issueId = post.related_sak_ids?.[0]?.trim() ?? null;
+      const relatedSakId = post.related_sak_ids?.[0]?.trim() ?? null;
 
-      if (issueId) {
-        const corpusById = await buildCorpusMapForIssueIds([issueId]);
-        const enriched = corpusById.get(issueId);
+      if (relatedSakId) {
+        const corpusById = await buildCorpusMapForIssueIds([relatedSakId]);
+        const enriched = corpusById.get(relatedSakId);
         if (enriched) {
           sourceCorpus = `${bundle.sourceCorpus}\n\n${enriched.corpus}`;
           if (isVagueSomeBody(suggestedBody, post.title) && enriched.suggestedLead) {
@@ -105,8 +105,9 @@ export async function collectSomeMotorCandidates(
         factReceipt: {
           sources: [{ label: 'Publisert blogg', url }],
           verifiedDates: publishedAt ? [{ label: 'Publisert', value: publishedAt, source: 'blog' }] : [],
+          ...(relatedSakId ? { relatedStortingetIssueId: relatedSakId } : {}),
         },
-        issueId,
+        issueId: null,
       });
     }
   } catch {

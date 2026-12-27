@@ -114,7 +114,17 @@ export function formatLongDate(input: Date | string | number): string {
 }
 
 const ISO_CALENDAR_DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const UTC_END_OF_CALENDAR_DAY_RE = /T23:59:59(?:\.\d+)?Z?$/i;
+/** Slutt av kalenderdag i UTC (Z eller +00:00 fra Postgres/PostgREST), med valgfrie brøkdeler. */
+const UTC_END_OF_CALENDAR_DAY_RE =
+  /T23:59:59(?:\.\d+)?(?:Z|[+-]00:00)$/i;
+
+function isUtcEndOfCalendarDayInstant(date: Date): boolean {
+  return (
+    date.getUTCHours() === 23 &&
+    date.getUTCMinutes() === 59 &&
+    date.getUTCSeconds() === 59
+  );
+}
 
 /**
  * Kalenderdag fra lagret frist (YYYY-MM-DD eller UTC 23:59:59 på den datoen).
@@ -124,8 +134,9 @@ export function calendarDayKeyFromStoredValue(input: string): string | null {
   const trimmed = input.trim();
   const dayOnly = ISO_CALENDAR_DAY_RE.exec(trimmed);
   if (dayOnly) return `${dayOnly[1]}-${dayOnly[2]}-${dayOnly[3]}`;
-  if (Number.isNaN(new Date(trimmed).getTime())) return null;
-  if (UTC_END_OF_CALENDAR_DAY_RE.test(trimmed)) {
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return null;
+  if (UTC_END_OF_CALENDAR_DAY_RE.test(trimmed) || isUtcEndOfCalendarDayInstant(parsed)) {
     return trimmed.slice(0, 10);
   }
   return null;

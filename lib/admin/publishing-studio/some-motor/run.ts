@@ -16,6 +16,7 @@ import type {
   SomeMotorRunResult,
   SomeMotorSkipEntry,
 } from '@/lib/admin/publishing-studio/some-motor/types';
+import { resolveBlogSafeChannelFingerprint } from '@/lib/admin/publishing-studio/some-motor/generation-fingerprint';
 import { checkSakDraftDedupForChannel } from '@/lib/admin/publishing-studio/some-motor/sak-draft-dedupe';
 import { isPublishingReadySomeBody } from '@/lib/admin/publishing-studio/some-motor/text-complete';
 import { createAutoSomeDraftIfAbsent } from '@/lib/admin/publishing-studio/service';
@@ -70,21 +71,19 @@ export async function runSomeMotorGeneration(
     }
 
     for (const channel of AUTO_SOME_CHANNELS) {
-      const sakMilestone =
-        candidate.sakMilestone ??
-        (candidate.issueId ? 'interest' : null);
+      const channelPlan = resolveBlogSafeChannelFingerprint(candidate, channel);
+      const sakMilestone = channelPlan.sakMilestone;
 
-      const dedup =
-        candidate.issueId && sakMilestone
-          ? await checkSakDraftDedupForChannel({
-              candidate,
-              channel,
-              sakMilestone,
-            })
-          : {
-              allow: true as const,
-              generationFingerprint: `${candidate.fingerprint}:${channel}`,
-            };
+      const dedup = channelPlan.usesSakDedup
+        ? await checkSakDraftDedupForChannel({
+            candidate,
+            channel,
+            sakMilestone: sakMilestone!,
+          })
+        : {
+            allow: true as const,
+            generationFingerprint: channelPlan.generationFingerprint,
+          };
 
       const fingerprint = dedup.generationFingerprint;
 
