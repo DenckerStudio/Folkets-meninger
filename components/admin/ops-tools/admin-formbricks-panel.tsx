@@ -9,6 +9,7 @@ import type {
   FormbricksSurveyRow,
 } from '@/components/admin/ops-tools/admin-formbricks-types';
 import type { AdminOpsToolConfig } from '@/lib/admin/ops-tools/admin-ops-tools-config';
+import { AdminResponsiveDataTable } from '@/components/admin/responsive-data-table';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { cn } from '@/lib/utils';
 
@@ -239,39 +240,47 @@ export function AdminFormbricksPanel({
           Ingen undersøkelser funnet for dette miljøet.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-border bg-muted/40">
-              <tr>
-                <th className="px-4 py-3 font-medium text-foreground">Navn</th>
-                <th className="px-4 py-3 font-medium text-foreground">Status</th>
-                <th className="px-4 py-3 font-medium text-foreground text-right">Svar</th>
-              </tr>
-            </thead>
-            <tbody>
-              {surveys.map((survey) => (
-                <tr key={survey.id} className="border-b border-border last:border-0">
-                  <td className="px-4 py-3">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedSurvey(survey)}
-                      className={cn(
-                        'min-h-11 text-left font-medium text-brand underline-offset-2 hover:underline',
-                        VURDER_FOCUS_RING,
-                      )}
-                    >
-                      {survey.name}
-                    </button>
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground">{survey.statusLabel}</td>
-                  <td className="px-4 py-3 text-right tabular-nums text-foreground">
-                    {survey.responseCount === null ? '—' : survey.responseCount}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <AdminResponsiveDataTable
+          data-testid="admin-formbricks-surveys"
+          rows={surveys}
+          getRowKey={(survey) => survey.id}
+          columns={[
+            {
+              id: 'name',
+              header: 'Navn',
+              mobileLabel: 'Navn',
+              cell: (survey) => (
+                <button
+                  type="button"
+                  onClick={() => setSelectedSurvey(survey)}
+                  className={cn(
+                    'min-h-11 text-left font-medium text-brand underline-offset-2 hover:underline',
+                    VURDER_FOCUS_RING,
+                  )}
+                >
+                  {survey.name}
+                </button>
+              ),
+            },
+            {
+              id: 'status',
+              header: 'Status',
+              mobileLabel: 'Status',
+              cell: (survey) => (
+                <span className="text-muted-foreground">{survey.statusLabel}</span>
+              ),
+            },
+            {
+              id: 'responses',
+              header: 'Svar',
+              mobileLabel: 'Svar',
+              headerClassName: 'text-right',
+              className: 'text-right tabular-nums',
+              cell: (survey) =>
+                survey.responseCount === null ? '—' : survey.responseCount.toLocaleString('nb-NO'),
+            },
+          ]}
+        />
       )}
 
       <button
