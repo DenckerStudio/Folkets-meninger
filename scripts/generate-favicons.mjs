@@ -100,9 +100,33 @@ async function resize(master, size) {
   return sharp(master).resize(size, size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
 }
 
-/** Android maskable safe zone: keep artwork within ~80% of the canvas. */
-async function maskableIcon(master, size, { r, g, b }) {
-  const inner = Math.round(size * 0.8);
+function isMaskableLogoPixel(r, g, b, a, background) {
+  if (a < 10) return false;
+  return (
+    Math.abs(r - background.r) + Math.abs(g - background.g) + Math.abs(b - background.b) >
+      24 || a < 250
+  );
+}
+
+async function maskableLogoMaxRadius(buf, size, background) {
+  const { data, info } = await sharp(buf).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const cx = info.width / 2;
+  const cy = info.height / 2;
+  let maxR = 0;
+  for (let y = 0; y < info.height; y++) {
+    for (let x = 0; x < info.width; x++) {
+      const i = (y * info.width + x) * 4;
+      if (!isMaskableLogoPixel(data[i], data[i + 1], data[i + 2], data[i + 3], background)) {
+        continue;
+      }
+      const r = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+      if (r > maxR) maxR = r;
+    }
+  }
+  return maxR;
+}
+
+async function renderMaskableComposite(master, size, inner, background) {
   const logo = await sharp(master)
     .resize(inner, inner, {
       fit: 'contain',
@@ -118,12 +142,37 @@ async function maskableIcon(master, size, { r, g, b }) {
       width: size,
       height: size,
       channels: 4,
-      background: { r, g, b, alpha: 1 },
+      background: { ...background, alpha: 1 },
     },
   })
     .composite([{ input: logo, top, left }])
     .png()
     .toBuffer();
+}
+
+/** Android maskable safe zone: centered circle with radius 40% of width. */
+async function largestMaskableInner(master, size, background) {
+  const safeR = size * 0.4;
+  let lo = Math.floor(size * 0.4 * Math.SQRT2);
+  let hi = Math.floor(size * 0.8);
+  let best = lo;
+  while (lo <= hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    const buf = await renderMaskableComposite(master, size, mid, background);
+    const maxR = await maskableLogoMaxRadius(buf, size, background);
+    if (maxR <= safeR + 0.01) {
+      best = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return best;
+}
+
+async function maskableIcon(master, size, background) {
+  const inner = await largestMaskableInner(master, size, background);
+  return renderMaskableComposite(master, size, inner, background);
 }
 
 async function appleIcon(master, size = 180) {
