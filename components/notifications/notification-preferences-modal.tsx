@@ -16,6 +16,7 @@ import {
   type NotificationPreferencesV2,
 } from '@/lib/notifications/filters';
 import { isStemmePlusProductPausedPublic } from '@/lib/product/flags';
+import { EMAIL_FREQUENCY_UI_OPTIONS } from '@/lib/notifications/frequency-ui';
 
 const TYPE_OPTIONS: Array<{ id: NotificationPreferenceType; label: string; description: string }> = [
   { id: 'new_case', label: 'Nye saker', description: 'Nye Stortingssaker i temaer og emner du følger.' },
@@ -24,11 +25,7 @@ const TYPE_OPTIONS: Array<{ id: NotificationPreferenceType; label: string; descr
   { id: 'hearing_deadline', label: 'Høringsfrister', description: 'Påminnelser om høringsfrister.' },
 ];
 
-const FREQUENCY_OPTIONS: Array<{ id: NotificationPreferencesV2['frequency']; label: string; description: string }> = [
-  { id: 'realtime', label: 'Med en gang', description: 'Én e-post per varsel.' },
-  { id: 'daily', label: 'Daglig sammendrag', description: 'Én e-post per dag.' },
-  { id: 'weekly', label: 'Ukentlig sammendrag', description: 'Én e-post per uke.' },
-];
+const FREQUENCY_OPTIONS = EMAIL_FREQUENCY_UI_OPTIONS;
 
 type Props = {
   open: boolean;

@@ -5,6 +5,8 @@ import type { EarnedBadge } from '@/lib/knowledge/types';
 import type { UserPointsProgress } from '@/lib/user-points-levels';
 import type { StanceHistoryItem } from '@/lib/stances/types';
 import { useAuth } from '@/hooks/use-auth';
+import type { NotificationFrequency } from '@/lib/notifications/channels';
+import { isStemmePlusProductPausedPublic } from '@/lib/product/flags';
 
 export type MinSideProfileData = {
   loading: boolean;
@@ -15,7 +17,7 @@ export type MinSideProfileData = {
   categoriesSaving: boolean;
   labelsSaving: boolean;
   notifEmailEnabled: boolean;
-  notifFreq: Record<string, string>;
+  notifFrequency: NotificationFrequency;
   notifSaving: boolean;
   notifError: string | null;
   points: number;
@@ -29,7 +31,7 @@ export type MinSideProfileData = {
   onCategoriesSave: () => Promise<void>;
   onLabelsSave: () => Promise<void>;
   onNotifEmailChange: (value: boolean) => void;
-  onNotifFreqChange: (channel: string, value: string) => void;
+  onNotifFrequencyChange: (value: NotificationFrequency) => void;
   onNotifSave: () => Promise<void>;
   onFylkeSaved: (code: string | null) => void;
 };
@@ -43,10 +45,7 @@ export function useMinSideProfileData(): MinSideProfileData {
   const [categoriesSaving, setCategoriesSaving] = useState(false);
   const [labelsSaving, setLabelsSaving] = useState(false);
   const [notifEmailEnabled, setNotifEmailEnabled] = useState(true);
-  const [notifFreq, setNotifFreq] = useState<Record<string, string>>({
-    categories: 'daily',
-    labels: 'daily',
-  });
+  const [notifFrequency, setNotifFrequency] = useState<NotificationFrequency>('daily');
   const [notifSaving, setNotifSaving] = useState(false);
   const [notifError, setNotifError] = useState<string | null>(null);
   const [points, setPoints] = useState(0);
@@ -124,13 +123,11 @@ export function useMinSideProfileData(): MinSideProfileData {
             setNotifEmailEnabled(json.preferences.email_enabled);
           }
           if (
-            json.preferences.email_frequency_by_channel &&
-            typeof json.preferences.email_frequency_by_channel === 'object'
+            json.preferences.frequency === 'realtime' ||
+            json.preferences.frequency === 'daily' ||
+            json.preferences.frequency === 'weekly'
           ) {
-            setNotifFreq((prev) => ({
-              ...prev,
-              ...json.preferences.email_frequency_by_channel,
-            }));
+            setNotifFrequency(json.preferences.frequency);
           }
         }
       })
@@ -157,7 +154,7 @@ export function useMinSideProfileData(): MinSideProfileData {
     categoriesSaving,
     labelsSaving,
     notifEmailEnabled,
-    notifFreq,
+    notifFrequency,
     notifSaving,
     notifError,
     points,
@@ -196,22 +193,39 @@ export function useMinSideProfileData(): MinSideProfileData {
       emailConsentTouchedRef.current = true;
       setNotifEmailEnabled(value);
     },
-    onNotifFreqChange: (channel, value) => {
+    onNotifFrequencyChange: (value) => {
       freqTouchedRef.current = true;
-      setNotifFreq((prev) => ({ ...prev, [channel]: value }));
+      setNotifFrequency(value);
     },
     onNotifSave: async () => {
       setNotifSaving(true);
       setNotifError(null);
       try {
         const body: Record<string, unknown> = {};
-        if (freqTouchedRef.current) {
-          body.email_frequency_by_channel = notifFreq;
+        const stemmePlusPaused = isStemmePlusProductPausedPublic();
+
+        if (emailConsentTouchedRef.current) {
+          if (isStemmePlus) {
+            body.email_enabled = notifEmailEnabled;
+          } else if (stemmePlusPaused) {
+            body.notification_email_opt_in = notifEmailEnabled;
+            if (notifEmailEnabled) {
+              body.channel_email = true;
+            }
+          }
         }
-        if (emailConsentTouchedRef.current && fullNotificationEntitlements && !isStemmePlus) {
-          body.notification_email_opt_in = notifEmailEnabled;
-        } else if (isStemmePlus) {
-          body.email_enabled = notifEmailEnabled;
+
+        const maySaveFrequency =
+          freqTouchedRef.current &&
+          (isStemmePlus || (stemmePlusPaused && notifEmailEnabled) || (!stemmePlusPaused && notifEmailEnabled));
+        if (maySaveFrequency) {
+          body.frequency = notifFrequency;
+          if (isStemmePlus) {
+            body.email_frequency_by_channel = {
+              categories: notifFrequency,
+              labels: notifFrequency,
+            };
+          }
         }
         const res = await fetch('/api/notifications/preferences', {
           method: 'POST',

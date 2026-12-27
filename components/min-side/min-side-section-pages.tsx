@@ -234,8 +234,8 @@ function MinSideVarslerSection({ isStemmePlus }: { isStemmePlus: boolean }) {
     <ProfileNotifications
       emailEnabled={data.notifEmailEnabled}
       onEmailEnabledChange={data.onNotifEmailChange}
-      frequencies={data.notifFreq}
-      onFrequencyChange={data.onNotifFreqChange}
+      frequency={data.notifFrequency}
+      onFrequencyChange={data.onNotifFrequencyChange}
       saving={data.notifSaving}
       saveError={data.notifError}
       onSave={data.onNotifSave}
