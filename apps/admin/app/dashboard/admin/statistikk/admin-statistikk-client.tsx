@@ -206,66 +206,83 @@ export default function AdminStatistikkClient({
 
   useEffect(() => {
     const controller = new AbortController();
+    const { signal } = controller;
+
     setPlatformState({ status: 'loading' });
     setInsightsState({ status: 'loading' });
     setEdgeState({ status: 'loading' });
 
-    const isAborted = () => controller.signal.aborted;
+    const isAbortError = (err: unknown) =>
+      err instanceof DOMException && err.name === 'AbortError';
 
-    void (async () => {
+    const loadPlatformForPeriod = async () => {
       try {
-        const signal = controller.signal;
-        const [platformRes, insightsRes, edgeRes] = await Promise.all([
-          fetch(`/api/admin/analytics/platform?days=${periodDays}`, {
-            credentials: 'same-origin',
-            signal,
-          }),
-          fetch(`/api/admin/analytics/traffic-insights?days=${periodDays}`, {
-            credentials: 'same-origin',
-            signal,
-          }),
-          fetch(`/api/admin/analytics/http-errors?days=${periodDays}`, {
-            credentials: 'same-origin',
-            signal,
-          }),
-        ]);
-
-        if (isAborted()) return;
-
-        if (platformRes.ok) {
-          const data = (await platformRes.json()) as AdminPlatformMetrics;
-          if (!isAborted()) {
-            setPlatformState({ status: 'ready', data });
-          }
-        } else if (!isAborted()) {
+        const res = await fetch(`/api/admin/analytics/platform?days=${periodDays}`, {
+          credentials: 'same-origin',
+          signal,
+        });
+        if (signal.aborted) return;
+        if (!res.ok) {
           setPlatformState({ status: 'error' });
+          return;
         }
-
-        if (insightsRes.ok) {
-          const data = (await insightsRes.json()) as AdminTrafficInsightsResult;
-          if (!isAborted()) {
-            setInsightsState({ status: 'ready', data });
-          }
-        } else if (!isAborted()) {
-          setInsightsState({ status: 'error' });
-        }
-
-        if (edgeRes.ok) {
-          const data = (await edgeRes.json()) as AdminHttpErrorsOverview;
-          if (!isAborted()) {
-            setEdgeState({ status: 'ready', data });
-          }
-        } else if (!isAborted()) {
-          setEdgeState({ status: 'error' });
+        const data = (await res.json()) as AdminPlatformMetrics;
+        if (!signal.aborted) {
+          setPlatformState({ status: 'ready', data });
         }
       } catch (err) {
-        if (isAborted()) return;
-        if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (signal.aborted || isAbortError(err)) return;
         setPlatformState({ status: 'error' });
+      }
+    };
+
+    const loadInsightsForPeriod = async () => {
+      try {
+        const res = await fetch(`/api/admin/analytics/traffic-insights?days=${periodDays}`, {
+          credentials: 'same-origin',
+          signal,
+        });
+        if (signal.aborted) return;
+        if (!res.ok) {
+          setInsightsState({ status: 'error' });
+          return;
+        }
+        const data = (await res.json()) as AdminTrafficInsightsResult;
+        if (!signal.aborted) {
+          setInsightsState({ status: 'ready', data });
+        }
+      } catch (err) {
+        if (signal.aborted || isAbortError(err)) return;
         setInsightsState({ status: 'error' });
+      }
+    };
+
+    const loadEdgeForPeriod = async () => {
+      try {
+        const res = await fetch(`/api/admin/analytics/http-errors?days=${periodDays}`, {
+          credentials: 'same-origin',
+          signal,
+        });
+        if (signal.aborted) return;
+        if (!res.ok) {
+          setEdgeState({ status: 'error' });
+          return;
+        }
+        const data = (await res.json()) as AdminHttpErrorsOverview;
+        if (!signal.aborted) {
+          setEdgeState({ status: 'ready', data });
+        }
+      } catch (err) {
+        if (signal.aborted || isAbortError(err)) return;
         setEdgeState({ status: 'error' });
       }
-    })();
+    };
+
+    void Promise.all([
+      loadPlatformForPeriod(),
+      loadInsightsForPeriod(),
+      loadEdgeForPeriod(),
+    ]);
 
     return () => controller.abort();
   }, [periodDays]);
