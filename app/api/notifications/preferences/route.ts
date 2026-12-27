@@ -1,28 +1,40 @@
 import { NextResponse } from 'next/server';
 import { getServerSupabase } from '@/lib/supabase-server';
 import { normalizeEmailFrequencyByChannel } from '@/lib/notifications/preferences';
+import { shouldMarkNotificationEmailOptIn } from '@/lib/notifications/email-eligibility';
 import {
+  NOTIFICATION_EMAIL_OPT_IN_COLUMN,
   NOTIFICATION_PREFERENCE_COLUMNS,
+  NOTIFICATION_PREFERENCE_COLUMNS_WITH_OPT_IN,
   normalizeNotificationPreferences,
   isMissingColumnError,
 } from '@/lib/notifications/filters';
 import { hasFullNotificationEntitlements, normalizeFrequenciesForTier } from '@/lib/stemme-plus/gates';
 import { getOwnSubscription } from '@/lib/stemme-plus/service';
 import { isStemmePlusActive } from '@/lib/stemme-plus/tier';
+import { isStemmePlusProductPaused } from '@/lib/product/flags';
 
 export const dynamic = 'force-dynamic';
 
 const LEGACY_COLUMNS = 'email_enabled,email_frequency_by_channel';
-const ALL_COLUMNS = `${LEGACY_COLUMNS},${NOTIFICATION_PREFERENCE_COLUMNS}`;
+const ALL_COLUMNS = `${LEGACY_COLUMNS},${NOTIFICATION_PREFERENCE_COLUMNS_WITH_OPT_IN}`;
+const ALL_COLUMNS_WITHOUT_OPT_IN = `${LEGACY_COLUMNS},${NOTIFICATION_PREFERENCE_COLUMNS}`;
 
 type SupabaseServer = Awaited<ReturnType<typeof getServerSupabase>>;
 
 async function loadRow(supabase: SupabaseServer, userId: string) {
-  const full = await supabase
+  let full = await supabase
     .from('notification_preferences')
     .select(ALL_COLUMNS)
     .eq('user_id', userId)
     .maybeSingle();
+  if (full.error && isMissingColumnError(full.error)) {
+    full = await supabase
+      .from('notification_preferences')
+      .select(ALL_COLUMNS_WITHOUT_OPT_IN)
+      .eq('user_id', userId)
+      .maybeSingle();
+  }
   if (!full.error || !isMissingColumnError(full.error)) {
     return { data: full.data as Record<string, unknown> | null, error: full.error, hasV2: true };
   }
@@ -113,6 +125,7 @@ export async function POST(request: Request) {
 
     const subscription = await getOwnSubscription(user.id);
     const fullEntitlements = hasFullNotificationEntitlements(subscription);
+    const isPlus = isStemmePlusActive(subscription);
 
     const legacyUpdate: Record<string, unknown> = { user_id: user.id };
     if (typeof payload.email_enabled === 'boolean') legacyUpdate.email_enabled = payload.email_enabled;
@@ -145,7 +158,20 @@ export async function POST(request: Request) {
       Object.assign(update, merged);
     }
 
-    const { error } = await supabase.from('notification_preferences').upsert(update, { onConflict: 'user_id' });
+    if (
+      !isPlus &&
+      isStemmePlusProductPaused() &&
+      (payload.email_enabled === false || shouldMarkNotificationEmailOptIn(payload))
+    ) {
+      update[NOTIFICATION_EMAIL_OPT_IN_COLUMN] = payload.email_enabled !== false;
+    }
+
+    let { error } = await supabase.from('notification_preferences').upsert(update, { onConflict: 'user_id' });
+    if (error && isMissingColumnError(error) && NOTIFICATION_EMAIL_OPT_IN_COLUMN in update) {
+      const { [NOTIFICATION_EMAIL_OPT_IN_COLUMN]: _removed, ...withoutOptIn } = update;
+      void _removed;
+      ({ error } = await supabase.from('notification_preferences').upsert(withoutOptIn, { onConflict: 'user_id' }));
+    }
     if (error) {
       console.error('Preferences update error', error);
       return NextResponse.json({ error: 'Kunne ikke lagre innstillinger' }, { status: 500 });

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import {
+  readNotificationEmailOptIn,
   snapshotEmailPrefs,
   userEligibleForDigestEmail,
   userEligibleForNotificationEmail,
+  V2_DEFAULT_EMAIL_ROW,
 } from './email-eligibility';
 
 const free = { subscription_tier: 'free' };
@@ -32,22 +34,54 @@ const legacyRealtime = snapshotEmailPrefs({
   emailFrequencyByChannel: { categories: 'realtime', labels: 'daily' },
 });
 
-assert.equal(userEligibleForNotificationEmail(free, legacyRealtime), true);
+assert.equal(userEligibleForNotificationEmail(free, legacyRealtime), false);
+
+const legacyRealtimeOptIn = snapshotEmailPrefs({
+  emailEnabled: true,
+  hasV2: false,
+  row: { notification_email_opt_in: true },
+  emailFrequencyByChannel: { categories: 'realtime', labels: 'daily' },
+});
+assert.equal(userEligibleForNotificationEmail(free, legacyRealtimeOptIn), true);
+assert.equal(readNotificationEmailOptIn({ notification_email_opt_in: false }), false);
+
+const v2DefaultRow = snapshotEmailPrefs({
+  emailEnabled: true,
+  hasV2: true,
+  row: { ...V2_DEFAULT_EMAIL_ROW, notification_email_opt_in: false },
+  emailFrequencyByChannel: {},
+});
+
+assert.equal(userEligibleForDigestEmail(free, v2DefaultRow), false);
+assert.equal(userEligibleForNotificationEmail(free, v2DefaultRow), false);
 
 const v2OptIn = snapshotEmailPrefs({
   emailEnabled: true,
   hasV2: true,
   row: {
-    channel_email: true,
+    ...V2_DEFAULT_EMAIL_ROW,
+    notification_email_opt_in: true,
     frequency: 'daily',
-    channel_in_app: true,
-    channel_push: true,
   },
   emailFrequencyByChannel: {},
 });
 
 assert.equal(userEligibleForDigestEmail(free, v2OptIn), true);
+assert.equal(userEligibleForNotificationEmail(free, v2OptIn), true);
 assert.equal(userEligibleForNotificationEmail(plus, v2OptIn), true);
+
+const v2WeeklyOptIn = snapshotEmailPrefs({
+  emailEnabled: true,
+  hasV2: true,
+  row: {
+    channel_email: true,
+    frequency: 'weekly',
+    notification_email_opt_in: true,
+  },
+  emailFrequencyByChannel: {},
+});
+
+assert.equal(userEligibleForDigestEmail(free, v2WeeklyOptIn), true);
 
 process.env.FM_STEMME_PLUS_PAUSED = '0';
 assert.equal(userEligibleForNotificationEmail(free, legacyRealtime), false);

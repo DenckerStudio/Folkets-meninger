@@ -1,10 +1,13 @@
+import { redirect } from 'next/navigation';
 import { MinSideInnstillingerPage } from '@/components/min-side/min-side-section-pages';
 import { isAdmin } from '@/lib/admin/gate';
-import { isStripeCheckoutConfigured } from '@/lib/stripe/config';
 import {
   MIN_SIDE_SETTINGS_DEL_PARAM,
+  minSideSettingsHref,
   resolveMinSideSettingsSection,
 } from '@/lib/min-side/settings';
+import { isStemmePlusProductPaused } from '@/lib/product/flags';
+import { isStripeCheckoutConfigured } from '@/lib/stripe/config';
 import { getServerSupabase } from '@/lib/supabase-server';
 
 export default async function MinSideInnstillingerRoute({
@@ -16,6 +19,13 @@ export default async function MinSideInnstillingerRoute({
   const del = typeof params[MIN_SIDE_SETTINGS_DEL_PARAM] === 'string'
     ? params[MIN_SIDE_SETTINGS_DEL_PARAM]
     : null;
+  if (isStemmePlusProductPaused() && del === 'stemme-plus') {
+    let target = minSideSettingsHref('personvern');
+    if (typeof params.checkout === 'string' && params.checkout.length > 0) {
+      target = `${target}&checkout=${encodeURIComponent(params.checkout)}`;
+    }
+    redirect(target);
+  }
   const initialSection = resolveMinSideSettingsSection(del);
 
   const checkoutConfigured = isStripeCheckoutConfigured();

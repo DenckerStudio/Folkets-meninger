@@ -27,7 +27,11 @@ import { prepareDigestForUser } from '@/lib/notifications/enrichment';
 import { getUserSubscription } from '@/lib/stemme-plus/service';
 import { isStemmePlusActive } from '@/lib/stemme-plus/tier';
 import { NOTIFICATION_CHANNELS } from '@/lib/notifications/channels';
-import { NOTIFICATION_PREFERENCE_COLUMNS, isMissingColumnError } from '@/lib/notifications/filters';
+import {
+  NOTIFICATION_PREFERENCE_COLUMNS,
+  NOTIFICATION_PREFERENCE_COLUMNS_WITH_OPT_IN,
+  isMissingColumnError,
+} from '@/lib/notifications/filters';
 
 export const dynamic = 'force-dynamic';
 
@@ -60,7 +64,12 @@ export async function GET(request: Request) {
     let hasV2 = true;
     let { data: prefs, error: prefsError } = await service
       .from('notification_preferences')
-      .select(`${legacyColumns},${NOTIFICATION_PREFERENCE_COLUMNS}`);
+      .select(`${legacyColumns},${NOTIFICATION_PREFERENCE_COLUMNS_WITH_OPT_IN}`);
+    if (prefsError && isMissingColumnError(prefsError)) {
+      ({ data: prefs, error: prefsError } = await service
+        .from('notification_preferences')
+        .select(`${legacyColumns},${NOTIFICATION_PREFERENCE_COLUMNS}`));
+    }
     if (prefsError && isMissingColumnError(prefsError)) {
       // v2 migration not applied yet.
       hasV2 = false;

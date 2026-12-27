@@ -1,5 +1,6 @@
 import {
   normalizeNotificationPreferences,
+  NOTIFICATION_EMAIL_OPT_IN_COLUMN,
   type NotificationPreferencesV2,
 } from '@/lib/notifications/filters';
 import { normalizeEmailFrequencyByChannel } from '@/lib/notifications/preferences';
@@ -14,10 +15,30 @@ export type NotificationEmailPrefsSnapshot = {
   legacyFreqByChannel: Record<NotificationChannel, NotificationFrequency>;
 };
 
+/** v2 migration defaults — not treated as explicit e-mail opt-in. */
+export const V2_DEFAULT_EMAIL_ROW: Record<string, unknown> = {
+  channel_email: true,
+  frequency: 'weekly',
+};
+
 function legacyHasRealtimeOptIn(
   frequencies: Record<NotificationChannel, NotificationFrequency>,
 ): boolean {
   return Object.values(frequencies).some((frequency) => frequency === 'realtime');
+}
+
+export function readNotificationEmailOptIn(row: Record<string, unknown> | null | undefined): boolean {
+  if (!row) return false;
+  return row[NOTIFICATION_EMAIL_OPT_IN_COLUMN] === true;
+}
+
+function nonSubscriberRequiresExplicitOptIn(
+  subscription: UserSubscriptionRow | null | undefined,
+  prefs: NotificationEmailPrefsSnapshot,
+): boolean {
+  if (isStemmePlusActive(subscription)) return false;
+  if (!isStemmePlusProductPaused()) return true;
+  return !readNotificationEmailOptIn(prefs.row);
 }
 
 /**
@@ -31,6 +52,7 @@ export function userEligibleForNotificationEmail(
   if (!prefs.emailEnabled) return false;
   if (isStemmePlusActive(subscription)) return true;
   if (!isStemmePlusProductPaused()) return false;
+  if (nonSubscriberRequiresExplicitOptIn(subscription, prefs)) return false;
 
   if (prefs.hasV2 && prefs.row) {
     const v2 = normalizeNotificationPreferences(prefs.row, true);
@@ -48,6 +70,7 @@ export function userEligibleForDigestEmail(
   if (!prefs.emailEnabled) return false;
   if (isStemmePlusActive(subscription)) return true;
   if (!isStemmePlusProductPaused()) return false;
+  if (nonSubscriberRequiresExplicitOptIn(subscription, prefs)) return false;
 
   if (!prefs.hasV2 || !prefs.row) return false;
 
@@ -73,4 +96,27 @@ export function digestV2PrefsForUser(
   row: Record<string, unknown>,
 ): NotificationPreferencesV2 {
   return normalizeNotificationPreferences(row, true);
+}
+
+/** True when a saved preferences POST should mark explicit e-mail opt-in. */
+export function shouldMarkNotificationEmailOptIn(payload: Record<string, unknown>): boolean {
+  if (payload.email_enabled === false) return false;
+  if (payload.email_enabled === true) return true;
+  if (payload.channel_email === true) return true;
+  if (
+    payload.frequency === 'realtime' ||
+    payload.frequency === 'daily' ||
+    payload.frequency === 'weekly'
+  ) {
+    return true;
+  }
+  if (payload.email_frequency_by_channel && typeof payload.email_frequency_by_channel === 'object') {
+    const freqs = normalizeEmailFrequencyByChannel(
+      payload.email_frequency_by_channel as Record<string, unknown>,
+    );
+    return Object.values(freqs).some(
+      (frequency) => frequency === 'realtime' || frequency === 'daily' || frequency === 'weekly',
+    );
+  }
+  return false;
 }

@@ -86,7 +86,7 @@ async function getPreferences(userId: string) {
     (row?.email_frequency_by_channel || {}) as Record<string, unknown>,
   );
 
-  return { ok: true as const, emailEnabled, freq, hasV2, row: hasV2 ? row : null };
+  return { ok: true as const, emailEnabled, freq, hasV2, row };
 }
 
 export async function createNotification(
