@@ -9,18 +9,31 @@ import {
 } from '@/lib/admin/publishing-studio/some-motor/config';
 import { runSomeMotorEditorialGuard } from '@/lib/admin/publishing-studio/some-motor/editorial-guard';
 import { evaluateSomeMotorIssueFreshness } from '@/lib/admin/publishing-studio/some-motor/freshness';
-import type { SomeMotorRunResult, SomeMotorSkipEntry } from '@/lib/admin/publishing-studio/some-motor/types';
+import type {
+  SomeMotorAutoSourceKind,
+  SomeMotorRunResult,
+  SomeMotorSkipEntry,
+} from '@/lib/admin/publishing-studio/some-motor/types';
 import {
   createAutoSomeDraftIfAbsent,
   hasActiveSomeDraftFingerprint,
 } from '@/lib/admin/publishing-studio/service';
 
+export type RunSomeMotorOptions = {
+  sourceKinds?: SomeMotorAutoSourceKind[];
+};
+
 export async function runSomeMotorGeneration(
   now = new Date(),
   actorUserId: string | null = null,
+  options: RunSomeMotorOptions = {},
 ): Promise<SomeMotorRunResult> {
   const config = readSomeMotorFreshnessConfig();
-  const candidates = await collectSomeMotorCandidates(now, config);
+  let candidates = await collectSomeMotorCandidates(now, config);
+  if (options.sourceKinds?.length) {
+    const allowed = new Set(options.sourceKinds);
+    candidates = candidates.filter((c) => allowed.has(c.autoSourceKind));
+  }
   const created: SomeMotorRunResult['created'] = [];
   const skipped: SomeMotorSkipEntry[] = [];
 
