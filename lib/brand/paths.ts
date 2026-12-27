@@ -1,6 +1,12 @@
 /** Stable public paths for Stemme & dialog brand assets (version bump on visual identity changes). */
 export const BRAND_ASSET_VERSION = '20261227';
 
+/** Cache-busting query for static brand files in HTML/img src. */
+export function brandPublicUrl(path: string): string {
+  const base = path.startsWith('/') ? path : `/${path}`;
+  return `${base}?v=${BRAND_ASSET_VERSION}`;
+}
+
 export const brandSvg = {
   horizontalLight: '/brand/svg/horizontal-light.svg',
   horizontalDark: '/brand/svg/horizontal-dark.svg',

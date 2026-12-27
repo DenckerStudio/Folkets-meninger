@@ -8,6 +8,7 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 WORKDIR /app/apps/admin
+RUN cp -r /app/public/brand ./public/brand
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
@@ -19,6 +20,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
 RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
 
 COPY --from=builder /app/apps/admin/public ./public
+# Root `public/brand` is the single source (also synced into apps/admin/public before build).
+COPY --from=builder /app/public/brand ./public/brand
 COPY --from=builder --chown=nextjs:nodejs /app/apps/admin/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/apps/admin/.next/static ./apps/admin/.next/static
 

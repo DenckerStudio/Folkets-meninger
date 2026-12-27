@@ -4,7 +4,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { cn } from '@/lib/utils';
-import { brandSvg } from '@/lib/brand/paths';
+import { brandPublicUrl, brandSvg } from '@/lib/brand/paths';
 
 export type SiteLogoLayout = 'horizontal' | 'symbol';
 
@@ -27,6 +27,30 @@ const defaultImgClass = (layout: SiteLogoLayout) =>
     ? 'h-9 w-9 max-w-full shrink-0 object-contain'
     : 'h-9 w-auto max-w-full shrink-0 object-contain object-left';
 
+function LogoImg({
+  src,
+  tone,
+  layout,
+  className,
+}: {
+  src: string;
+  tone: 'light' | 'dark';
+  layout: SiteLogoLayout;
+  className: string;
+}) {
+  return (
+    <img
+      src={brandPublicUrl(src)}
+      alt=""
+      aria-hidden
+      data-site-logo=""
+      data-site-logo-tone={tone}
+      data-site-logo-layout={layout}
+      className={className}
+    />
+  );
+}
+
 export function SiteLogo({
   className,
   appearance = 'auto',
@@ -36,16 +60,20 @@ export function SiteLogo({
 
   if (appearance === 'light' || appearance === 'dark') {
     const src = pathsFor(layout, appearance);
-    return <img src={src} alt="" aria-hidden className={imgClass} />;
+    return <LogoImg src={src} tone={appearance} layout={layout} className={imgClass} />;
   }
 
   const lightSrc = pathsFor(layout, 'light');
   const darkSrc = pathsFor(layout, 'dark');
 
   return (
-    <span className="inline-flex max-w-full shrink-0">
-      <img src={lightSrc} alt="" aria-hidden className={cn(imgClass, 'dark:hidden')} />
-      <img src={darkSrc} alt="" aria-hidden className={cn(imgClass, 'hidden dark:inline-block')} />
-    </span>
+    <>
+      <span data-site-logo-visible="" className="dark:hidden">
+        <LogoImg src={lightSrc} tone="light" layout={layout} className={imgClass} />
+      </span>
+      <span data-site-logo-visible="" className="hidden dark:inline-flex">
+        <LogoImg src={darkSrc} tone="dark" layout={layout} className={imgClass} />
+      </span>
+    </>
   );
 }

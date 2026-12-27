@@ -79,8 +79,12 @@ export function Header() {
                 : 'Folkets Meninger – til Saker'
             }
           >
-            <SiteLogo layout="symbol" className="h-9 w-9 md:hidden" />
-            <SiteLogo className="hidden max-h-9 max-w-[11rem] md:block lg:max-h-10 lg:max-w-[11.5rem]" />
+            <span className="md:hidden">
+              <SiteLogo layout="symbol" className="h-9 w-9" />
+            </span>
+            <span className="hidden md:inline-flex">
+              <SiteLogo className="max-h-9 max-w-[11rem] lg:max-h-10 lg:max-w-[11.5rem]" />
+            </span>
           </Link>
           <SiteHeaderPrimaryNav
             links={primaryLinks}
