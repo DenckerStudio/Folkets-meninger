@@ -35,6 +35,7 @@ assert.equal(
 
 const shell = readFileSync(join(adminRoot, 'components/admin-app-shell.tsx'), 'utf8');
 assert.match(shell, /AdminMobileBottomNav/);
-assert.match(shell, /pb-\[calc\(4\.25rem/);
+assert.match(shell, /max-md:pb-\[calc\(var\(--admin-mobile-bottom-nav-height\)/);
+assert.match(shell, /env\(safe-area-inset-bottom\)/);
 
 console.log('apps/admin/lib/mobile-bottom-nav.test.ts: ok');
