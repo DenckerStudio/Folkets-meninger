@@ -22,6 +22,7 @@ export type MinSideProfileData = {
   badges: EarnedBadge[];
   fylkeCode: string | null;
   isStemmePlus: boolean;
+  fullNotificationEntitlements: boolean;
   setInterestCategories: (next: string[]) => void;
   setInterestLabels: (next: string[]) => void;
   onCategoriesSave: () => Promise<void>;
