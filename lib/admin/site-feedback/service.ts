@@ -1,5 +1,6 @@
 import { logPostgrestError } from '@/lib/admin/postgrest-error';
 import type { AdminSiteFeedbackListQuery } from '@/lib/admin/site-feedback/schemas';
+import { siteFeedbackStatusForWorkflow } from '@/lib/admin/henvendelser/workflow-status';
 import type { SiteFeedbackAdminRow, SiteFeedbackListResult } from '@/lib/admin/site-feedback/types';
 import type { SiteFeedbackStatus } from '@/lib/admin/site-feedback/constants';
 import { getServiceSupabase } from '@/lib/supabase';
@@ -51,14 +52,18 @@ export async function countSiteFeedbackNy(): Promise<number> {
 
 export async function listSiteFeedbackForAdmin(
   query: Required<Pick<AdminSiteFeedbackListQuery, 'page' | 'pageSize'>> &
-    Pick<AdminSiteFeedbackListQuery, 'status' | 'category'>,
+    Pick<AdminSiteFeedbackListQuery, 'status' | 'category' | 'workflow'>,
 ): Promise<SiteFeedbackListResult> {
   const service = getServiceSupabase();
   const page = query.page;
   const pageSize = query.pageSize;
   let builder = service.from('site_feedback').select('*', { count: 'exact' });
 
-  if (query.status && query.status !== 'all') {
+  const workflowStatus =
+    query.workflow && query.workflow !== 'all' ? siteFeedbackStatusForWorkflow(query.workflow) : null;
+  if (workflowStatus && workflowStatus !== 'all') {
+    builder = builder.eq('status', workflowStatus);
+  } else if (query.status && query.status !== 'all') {
     builder = builder.eq('status', query.status);
   }
   if (query.category && query.category !== 'all') {
@@ -89,6 +94,17 @@ export async function listSiteFeedbackForAdmin(
     pageSize,
     total: count ?? items.length,
   };
+}
+
+export async function getSiteFeedbackForAdminById(id: string): Promise<SiteFeedbackAdminRow | null> {
+  const service = getServiceSupabase();
+  const { data, error } = await service.from('site_feedback').select('*').eq('id', id).maybeSingle();
+  if (error) {
+    logPostgrestError('[admin/innspill] get failed', error);
+    throw error;
+  }
+  if (!data) return null;
+  return normalizeRow(data as Record<string, unknown>);
 }
 
 export async function updateSiteFeedbackStatus(

@@ -40,6 +40,7 @@ export async function handleAdminContactMessageGet(
   const url = new URL(request.url);
   const parsed = adminContactMessageListQuerySchema.safeParse({
     status: url.searchParams.get('status') ?? undefined,
+    workflow: url.searchParams.get('workflow') ?? undefined,
     page: url.searchParams.get('page') ?? undefined,
     pageSize: url.searchParams.get('pageSize') ?? undefined,
   });

@@ -63,8 +63,8 @@ export function AdminInnspillForslagPanel() {
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
         Automatiske forslag til kategorisering og duplikatsjekk. Full liste finnes under{' '}
-        <Link href={adminHubRoutes.innhold.innspill} className="font-medium text-brand hover:underline">
-          Innspill
+        <Link href={adminHubRoutes.innhold.henvendelser} className="font-medium text-brand hover:underline">
+          Henvendelser
         </Link>
         .
       </p>

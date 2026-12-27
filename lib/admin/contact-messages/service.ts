@@ -1,6 +1,7 @@
 import { logPostgrestError } from '@/lib/admin/postgrest-error';
 import type { ContactMessageStatus } from '@/lib/admin/contact-messages/constants';
 import type { AdminContactMessageListQuery } from '@/lib/admin/contact-messages/schemas';
+import { contactMessageStatusesForWorkflow } from '@/lib/admin/henvendelser/workflow-status';
 import type { ContactMessageAdminRow, ContactMessageListResult } from '@/lib/admin/contact-messages/types';
 import { getServiceSupabase } from '@/lib/supabase';
 
@@ -44,14 +45,20 @@ export async function countContactMessagesNy(): Promise<number> {
 
 export async function listContactMessagesForAdmin(
   query: Required<Pick<AdminContactMessageListQuery, 'page' | 'pageSize'>> &
-    Pick<AdminContactMessageListQuery, 'status'>,
+    Pick<AdminContactMessageListQuery, 'status' | 'workflow'>,
 ): Promise<ContactMessageListResult> {
   const service = getServiceSupabase();
   const page = query.page;
   const pageSize = query.pageSize;
   let builder = service.from('contact_messages').select('*', { count: 'exact' });
 
-  if (query.status && query.status !== 'all') {
+  const workflowStatuses =
+    query.workflow && query.workflow !== 'all'
+      ? contactMessageStatusesForWorkflow(query.workflow)
+      : null;
+  if (workflowStatuses && workflowStatuses !== 'all') {
+    builder = builder.in('status', workflowStatuses);
+  } else if (query.status && query.status !== 'all') {
     builder = builder.eq('status', query.status);
   }
 
