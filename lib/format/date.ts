@@ -113,6 +113,65 @@ export function formatLongDate(input: Date | string | number): string {
   return formatDate(input, LONG_DATE_OPTIONS);
 }
 
+const ISO_CALENDAR_DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+/** Slutt av kalenderdag i UTC (Z eller +00:00 fra Postgres/PostgREST), med valgfrie brøkdeler. */
+const UTC_END_OF_CALENDAR_DAY_RE =
+  /T23:59:59(?:\.\d+)?(?:Z|[+-]00:00)$/i;
+
+function isUtcEndOfCalendarDayInstant(date: Date): boolean {
+  return (
+    date.getUTCHours() === 23 &&
+    date.getUTCMinutes() === 59 &&
+    date.getUTCSeconds() === 59
+  );
+}
+
+/**
+ * Kalenderdag fra lagret frist (YYYY-MM-DD eller UTC 23:59:59 på den datoen).
+ * Returnerer null for ekte tidspunkter som skal formateres med tidssone.
+ */
+export function calendarDayKeyFromStoredValue(input: string): string | null {
+  const trimmed = input.trim();
+  const dayOnly = ISO_CALENDAR_DAY_RE.exec(trimmed);
+  if (dayOnly) return `${dayOnly[1]}-${dayOnly[2]}-${dayOnly[3]}`;
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return null;
+  if (UTC_END_OF_CALENDAR_DAY_RE.test(trimmed) || isUtcEndOfCalendarDayInstant(parsed)) {
+    return trimmed.slice(0, 10);
+  }
+  return null;
+}
+
+/** Lang norsk dato for en kalenderdag (YYYY-MM-DD), uavhengig av sommer/vintertid. */
+export function formatCalendarDayKeyNb(dayKey: string): string {
+  const match = ISO_CALENDAR_DAY_RE.exec(dayKey.trim());
+  if (!match) return '';
+  const year = Number.parseInt(match[1], 10);
+  const month = Number.parseInt(match[2], 10) - 1;
+  const day = Number.parseInt(match[3], 10);
+  const noonUtc = new Date(Date.UTC(year, month, day, 12, 0, 0));
+  return formatLongDate(noonUtc);
+}
+
+/**
+ * Viser kalenderfrister uten å skyve til neste dag i Oslo; øyeblikk beholdes som før.
+ */
+export function formatNorwegianDateForDisplay(input: Date | string): string {
+  if (typeof input === 'string') {
+    const calendar = calendarDayKeyFromStoredValue(input);
+    if (calendar) return formatCalendarDayKeyNb(calendar);
+    return formatLongDate(input);
+  }
+  if (Number.isNaN(input.getTime())) return '';
+  return formatLongDate(input);
+}
+
+/** Klokkeslett + dato i Oslo for faktiske tidspunkter (votering, oppdatert, sendt). */
+export function formatNorwegianDateTimeForDisplay(input: Date | string): string {
+  const formatted = formatDateTime(input, POLL_DEADLINE_DATETIME_OPTIONS);
+  return formatted || '';
+}
+
 /** Medium dato + kort klokkeslett (admin, appens fremtid). */
 export function formatMediumDateTime(input: Date | string | number): string {
   return formatDateTime(input, { dateStyle: 'medium', timeStyle: 'short' });

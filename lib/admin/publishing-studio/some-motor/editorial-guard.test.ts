@@ -3,13 +3,17 @@ import { runSomeMotorEditorialGuard } from '@/lib/admin/publishing-studio/some-m
 
 const corpus = 'Sak 12345\n2026-12-20\n45 %';
 
-assert.equal(
-  runSomeMotorEditorialGuard({
-    postText: 'Stortingssaken 12345 — les mer',
-    sourceCorpus: corpus,
-  }).ok,
-  true,
-);
+const internalCase = runSomeMotorEditorialGuard({
+  postText: 'Stortingssaken 12345 — les mer',
+  sourceCorpus: corpus,
+});
+assert.equal(internalCase.ok, false);
+
+const awkwardPhrase = runSomeMotorEditorialGuard({
+  postText: 'Stortingets stortingssak om fossil reklame behandles snart.',
+  sourceCorpus: 'Fossil reklame i komiteen.',
+});
+assert.equal(awkwardPhrase.ok, false);
 
 const badDate = runSomeMotorEditorialGuard({
   postText: 'Noe skjedde 1999-01-01',

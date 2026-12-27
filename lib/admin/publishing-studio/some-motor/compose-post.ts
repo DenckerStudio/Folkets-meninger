@@ -54,6 +54,7 @@ export async function composeSomeMotorPost(args: {
       `Maks ${SOME_CHANNEL_CHAR_LIMITS[args.channel]} tegn inkludert lenke og emneknagg (ikke skriv lenken eller emneknagg selv).`,
       'Forklar sakens substans: hva som er foreslått eller vedtatt, hvem som står bak, konkrete konsekvenser, stemmeresultat og frister når det finnes i faktablokken.',
       'Kun fakta fra blokken under. Ikke gjett motiv. Ikke sitér brukere. Ikke nevn Reddit.',
+      'Ikke skriv interne saksnummer (f.eks. Stortingssak 200431) eller metatekst om «stortingssak» uten innhold.',
       'Bruk bare eksakte datoer fra faktablokken — ingen «i dag», «nylig» eller «snart».',
       'Fullstendige setninger. Ikke skriv generiske «les mer her» uten politisk innhold.',
       'Nevn høyst to navngitte representanter; bruk parti når flere står bak forslaget.',

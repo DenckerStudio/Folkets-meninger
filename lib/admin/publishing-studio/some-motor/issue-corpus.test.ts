@@ -20,11 +20,7 @@ async function run() {
 
   const fossilTitle =
     'Innstilling fra energi- og miljøkomiteen om Representantforslag fra stortingsrepresentantene Frøya Skjold Sjursæther, Ingrid Liland, Siren Julianne Jensen og Oda Indgaard om å forby reklame for fossil energi';
-  const fossil = await buildSomeMotorIssueCorpus({
-    id: '999001',
-    title: fossilTitle,
-    summary: null,
-    detail_json: {
+  const fossilDetail = {
       innstillingstekst: fossilTitle,
       korttittel:
         'Representantforslag om å forby reklame for fossil energi',
@@ -53,11 +49,26 @@ async function run() {
           },
         ],
       },
-    },
+  };
+  const fossil = await buildSomeMotorIssueCorpus({
+    id: '999001',
+    title: fossilTitle,
+    summary: null,
+    detail_json: fossilDetail,
   });
   assert.match(fossil.suggestedLead, /forby reklame for fossil energi/i);
   assert.doesNotMatch(fossil.suggestedLead, /Innstilling fra energi- og miljøkomiteen om Representantforslag/i);
   assert.match(fossil.suggestedLead, /Representanter fra MDG|MDG/);
+
+  const plannedVote = await buildSomeMotorIssueCorpus({
+    id: '200431',
+    title: fossilTitle,
+    summary: null,
+    detail_json: fossilDetail,
+    voting_closes_at: '2027-01-07T23:59:59Z',
+  });
+  assert.match(plannedVote.corpus, /Planlagt votering i Stortinget: 7\. januar 2027/);
+  assert.doesNotMatch(plannedVote.corpus, /8\. januar 2027/);
 
   console.log('lib/admin/publishing-studio/some-motor/issue-corpus.test.ts: ok');
 }

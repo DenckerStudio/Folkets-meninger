@@ -1,6 +1,6 @@
 import type { StortingetSakDetail } from '@/lib/stortinget';
 import { getLastPastVoteEventDate } from '@/lib/sak-voting-window';
-import { formatDateNb } from '@/lib/stortinget-horinger';
+import { formatCalendarDayKeyNb } from '@/lib/format/date';
 
 export type SakMilestoneKind = 'vote' | 'soon' | 'hearing' | 'summary' | 'interest';
 
@@ -172,7 +172,7 @@ export function formatMilestoneLabel(milestone: string): string {
   const parsed = parseSakMilestone(milestone);
   if (!parsed) return milestone;
   if (parsed.kind === 'interest') return 'Interesse / trafikk';
-  const date = parsed.date ? formatDateNb(new Date(parsed.date)) : '';
+  const date = parsed.date ? formatCalendarDayKeyNb(parsed.date) : '';
   switch (parsed.kind) {
     case 'vote':
       return `Votering ${date}`.trim();

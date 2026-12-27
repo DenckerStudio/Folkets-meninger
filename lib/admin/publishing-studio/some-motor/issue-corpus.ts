@@ -1,5 +1,5 @@
 import type { StortingetSakDetail } from '@/lib/stortinget';
-import { formatDateNb } from '@/lib/stortinget-horinger';
+import { formatNorwegianDateForDisplay } from '@/lib/format/date';
 import { getLastPastVoteEventDate } from '@/lib/sak-voting-window';
 import type { SakVotering } from '@/lib/alignment/types';
 import { pickPrimaryVotering, voteringDecidedCount } from '@/lib/stortinget-voteringer';
@@ -160,14 +160,11 @@ function buildSuggestedLeadCandidates(args: {
   }
 
   if (args.votingClosesAt) {
-    const day = new Date(args.votingClosesAt);
-    if (!Number.isNaN(day.getTime())) {
-      out.push(`Planlagt votering i Stortinget ${formatDateNb(day)}.`);
-    }
+    out.push(`Planlagt votering i Stortinget ${formatNorwegianDateForDisplay(args.votingClosesAt)}.`);
   }
 
   if (args.votedAt) {
-    out.push(`Saken ble sist votert over ${formatDateNb(args.votedAt)}.`);
+    out.push(`Saken ble sist votert over ${formatNorwegianDateForDisplay(args.votedAt)}.`);
   }
 
   if (innstilling && !isFormalInnstillingOnly(innstilling, title)) {
@@ -256,7 +253,13 @@ export async function buildSomeMotorIssueCorpus(
 
   const votedAt = getLastPastVoteEventDate(detail, new Date());
   if (votedAt) {
-    parts.push(`Siste votering i saksgangen: ${formatDateNb(votedAt)}`);
+    parts.push(`Siste votering i saksgangen: ${formatNorwegianDateForDisplay(votedAt)}`);
+  }
+
+  if (row.voting_closes_at) {
+    parts.push(
+      `Planlagt votering i Stortinget: ${formatNorwegianDateForDisplay(row.voting_closes_at)}`,
+    );
   }
 
   if (extras?.trafficPageviews != null && extras.trafficPeriodLabel) {
