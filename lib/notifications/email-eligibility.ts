@@ -38,6 +38,7 @@ function deliveryStateFromSnapshot(
     row,
     subscription,
     fullEntitlements,
+    hasV2: prefs.hasV2,
   });
 }
 
