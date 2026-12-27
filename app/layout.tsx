@@ -15,6 +15,7 @@ import { RybbitScript } from '@/lib/analytics/rybbit-script';
 import { UmamiScript } from '@/lib/analytics/umami-script';
 import { FormbricksProvider } from '@/components/formbricks/formbricks-provider';
 import { blogRssPath } from '@/lib/blog/urls';
+import { PWA_THEME_COLOR } from '@/lib/pwa/manifest-config';
 import { rssFeedDiscoveryTitle, sakerRssPath } from '@/lib/rss/feeds';
 
 const geist = Geist({
@@ -28,6 +29,15 @@ const geist = Geist({
 export const metadata: Metadata = {
   metadataBase: getMetadataBase(),
   applicationName: SITE_NAME,
+  appleWebApp: {
+    capable: true,
+    title: SITE_NAME,
+    statusBarStyle: 'default',
+  },
+  other: {
+    'mobile-web-app-capable': 'yes',
+    'apple-mobile-web-app-capable': 'yes',
+  },
   ...defaultSiteMetadata(),
 };
 
@@ -35,6 +45,11 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: PWA_THEME_COLOR },
+    { media: '(prefers-color-scheme: dark)', color: PWA_THEME_COLOR },
+  ],
+  colorScheme: 'light dark',
 };
 
 export default function RootLayout({children}: {children: React.ReactNode}) {
