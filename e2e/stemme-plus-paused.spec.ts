@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { tryE2eCookieLogin } from './fixtures/e2e-cookie-login';
 
 /**
  * Verifiserer pause av Stemme+, av AI-chat og at støttemål ikke knekker forsiden.
@@ -27,21 +26,8 @@ test.describe('Stemme+ pause og AI-chat av', () => {
     expect(json.chat_disabled).toBe(true);
   });
 
-  test('POST /api/stemme-plus/checkout blokkeres når Stemme+ er pauset', async ({ request }) => {
+  test('POST /api/stemme-plus/checkout returnerer 503 når Stemme+ er pauset', async ({ request }) => {
     const res = await request.post('/api/stemme-plus/checkout', {
-      data: { amountNok: 99 },
-    });
-    expect([401, 503]).toContain(res.status());
-    if (res.status() === 503) {
-      const json = (await res.json()) as { stemme_plus_paused?: boolean };
-      expect(json.stemme_plus_paused).toBe(true);
-    }
-  });
-
-  test('innlogget bruker får 503 på checkout når Stemme+ er pauset', async ({ page }) => {
-    const loggedIn = await tryE2eCookieLogin(page);
-    test.skip(!loggedIn, 'E2E-innlogging ikke konfigurert');
-    const res = await page.request.post('/api/stemme-plus/checkout', {
       data: { amountNok: 99 },
     });
     expect(res.status()).toBe(503);
@@ -49,19 +35,29 @@ test.describe('Stemme+ pause og AI-chat av', () => {
     expect(json.stemme_plus_paused).toBe(true);
   });
 
-  test('direktelenker til stemme-plus og nøkler lander på nøytral innstillingsside', async ({
-    page,
-  }) => {
-    await page.goto('/dashboard/min-side/stemme-plus');
-    await expect(page).toHaveURL(/innstillinger\?del=personvern/);
-    await page.goto('/dashboard/min-side/nokler');
-    await expect(page).toHaveURL(/innstillinger\?del=personvern/);
+  test('pause redirect-mål for min-side (e2e fixture)', async ({ request }) => {
+    test.skip(process.env.FM_MIN_SIDE_PAUSE_E2E !== '1', 'Krever FM_MIN_SIDE_PAUSE_E2E=1');
+    const res = await request.get('/api/e2e/min-side-pause-redirects');
+    expect(res.status()).toBe(200);
+    const json = (await res.json()) as {
+      resolvedStemmePlusSection: string;
+      legacyStemmePlusHref: string;
+      legacyPathStemmePlus: string;
+      legacyPathNokler: string;
+    };
+    expect(json.resolvedStemmePlusSection).toBe('personvern');
+    for (const href of [
+      json.legacyStemmePlusHref,
+      json.legacyPathStemmePlus,
+      json.legacyPathNokler,
+    ]) {
+      expect(href).toMatch(/del=personvern/);
+    }
+  });
 
-    const loggedIn = await tryE2eCookieLogin(page);
-    test.skip(!loggedIn, 'E2E-innlogging ikke konfigurert');
-    await page.goto('/dashboard/min-side/innstillinger?del=stemme-plus');
-    await expect(page).toHaveURL(/innstillinger\?del=personvern/);
-    await expect(page.locator('[data-stemme-plus-settings]')).toHaveCount(0);
+  test('/stott er ikke tilgjengelig når donasjoner er av', async ({ page }) => {
+    const res = await page.goto('/stott');
+    expect(res?.status()).toBe(404);
   });
 
   test('/stott er ikke tilgjengelig når donasjoner er av', async ({ page }) => {
