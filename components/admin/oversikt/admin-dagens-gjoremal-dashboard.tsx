@@ -97,14 +97,11 @@ export function AdminDagensGjoremalDashboard({
   const data = loadState.status === 'ready' ? loadState.data : null;
   const staleWarning = loadState.status === 'ready' ? loadState.staleWarning : undefined;
 
-  const personvernOverdue =
-    data?.personvern.status === 'ready'
-      ? data.personvern.alerts.filter((alert) => alert.overdue)
-      : [];
-  const personvernApproaching =
-    data?.personvern.status === 'ready'
-      ? data.personvern.alerts.filter((alert) => !alert.overdue)
-      : [];
+  const personvernAlerts =
+    data?.personvern.status === 'ready' ? data.personvern.alerts : [];
+  const personvernOverdue = personvernAlerts.filter((alert) => alert.overdue);
+  const personvernApproaching = personvernAlerts.filter((alert) => !alert.overdue);
+  const personvernHasFristAlerts = personvernOverdue.length > 0 || personvernApproaching.length > 0;
 
   return (
     <div className="space-y-8" data-testid="admin-dagens-gjoremal">
@@ -164,64 +161,62 @@ export function AdminDagensGjoremalDashboard({
               role="alert"
               data-testid="admin-oversikt-personvern-unavailable"
             >
-              Kunne ikke laste personvernvarsler. Sjekk innspill-innboksen manuelt.
+              Kunne ikke laste personvernvarsler. Sjekk Henvendelser manuelt.
             </div>
           ) : null}
 
-          {personvernOverdue.length > 0 ? (
+          {personvernHasFristAlerts ? (
             <section
-              className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 shadow-sm"
-              aria-labelledby="admin-oversikt-personvern-overdue"
-              data-testid="admin-oversikt-personvern-overdue"
-            >
-              <h2
-                id="admin-oversikt-personvern-overdue"
-                className="flex items-center gap-2 text-base font-semibold text-destructive"
-              >
-                <AlertTriangle className="h-5 w-5 shrink-0" aria-hidden />
-                Utløpt svarfrist (personvern)
-              </h2>
-              <ul className="mt-3 space-y-2">
-                {personvernOverdue.map((alert) => (
-                  <li key={alert.id} className="text-sm text-foreground">
-                    Henvendelsen har passert svarfrist
-                    {alert.deadlineLabel ? ` (${alert.deadlineLabel})` : ''}.{' '}
-                    <Link href={alert.href} className="font-medium text-brand hover:opacity-90">
-                      Åpne henvendelsen
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
-          {personvernApproaching.length > 0 ? (
-            <section
-              className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-4 shadow-sm"
+              className={cn(
+                'rounded-xl border p-4 shadow-sm',
+                personvernOverdue.length > 0
+                  ? 'border-destructive/40 bg-destructive/10'
+                  : 'border-amber-500/50 bg-amber-500/10',
+              )}
               aria-labelledby="admin-oversikt-personvern"
               data-testid="admin-oversikt-personvern-warning"
             >
               <h2
                 id="admin-oversikt-personvern"
-                className="flex items-center gap-2 text-base font-semibold text-foreground"
+                className={cn(
+                  'flex items-center gap-2 text-base font-semibold',
+                  personvernOverdue.length > 0 ? 'text-destructive' : 'text-foreground',
+                )}
               >
-                <AlertTriangle className="h-5 w-5 text-amber-700 dark:text-amber-400" aria-hidden />
-                Personvernhenvendelse med nær svarfrist
+                <AlertTriangle
+                  className={cn(
+                    'h-5 w-5 shrink-0',
+                    personvernOverdue.length > 0
+                      ? 'text-destructive'
+                      : 'text-amber-700 dark:text-amber-400',
+                  )}
+                  aria-hidden
+                />
+                Personvernfrister
               </h2>
               <ul className="mt-3 space-y-2">
+                {personvernOverdue.map((alert) => (
+                  <li key={`overdue-${alert.id}`} className="text-sm text-foreground">
+                    Henvendelsen har passert svarfrist
+                    {alert.deadlineLabel ? ` (${alert.deadlineLabel})` : ''}.
+                  </li>
+                ))}
                 {personvernApproaching.map((alert) => (
-                  <li key={alert.id} className="text-sm text-foreground">
+                  <li key={`nearing-${alert.id}`} className="text-sm text-foreground">
                     Svarfrist{' '}
                     {alert.deadlineLabel ? (
                       <span className="font-medium">{alert.deadlineLabel}</span>
                     ) : null}{' '}
-                    (om {alert.daysUntilDeadline} d.){' '}
-                    <Link href={alert.href} className="font-medium text-brand hover:opacity-90">
-                      Åpne henvendelsen
-                    </Link>
+                    (om {alert.daysUntilDeadline} d.)
                   </li>
                 ))}
               </ul>
+              <Link
+                href={`${adminHubRoutes.innhold.henvendelser}?fane=innspill`}
+                className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline"
+              >
+                Gå til Henvendelser
+              </Link>
             </section>
           ) : null}
 

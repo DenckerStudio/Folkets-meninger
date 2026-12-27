@@ -157,57 +157,6 @@ export default function AdminStatistikkClient({
   });
   const [downloading, setDownloading] = useState(false);
 
-  const loadPlatform = useCallback(async (days: AdminStatsPeriodDays) => {
-    setPlatformState({ status: 'loading' });
-    try {
-      const res = await fetch(`/api/admin/analytics/platform?days=${days}`, {
-        credentials: 'same-origin',
-      });
-      if (!res.ok) {
-        setPlatformState({ status: 'error' });
-        return;
-      }
-      const data = (await res.json()) as AdminPlatformMetrics;
-      setPlatformState({ status: 'ready', data });
-    } catch {
-      setPlatformState({ status: 'error' });
-    }
-  }, []);
-
-  const loadInsights = useCallback(async (days: AdminStatsPeriodDays) => {
-    setInsightsState({ status: 'loading' });
-    try {
-      const res = await fetch(`/api/admin/analytics/traffic-insights?days=${days}`, {
-        credentials: 'same-origin',
-      });
-      if (!res.ok) {
-        setInsightsState({ status: 'error' });
-        return;
-      }
-      const data = (await res.json()) as AdminTrafficInsightsResult;
-      setInsightsState({ status: 'ready', data });
-    } catch {
-      setInsightsState({ status: 'error' });
-    }
-  }, []);
-
-  const loadEdge = useCallback(async (days: AdminStatsPeriodDays) => {
-    setEdgeState({ status: 'loading' });
-    try {
-      const res = await fetch(`/api/admin/analytics/http-errors?days=${days}`, {
-        credentials: 'same-origin',
-      });
-      if (!res.ok) {
-        setEdgeState({ status: 'error' });
-        return;
-      }
-      const data = (await res.json()) as AdminHttpErrorsOverview;
-      setEdgeState({ status: 'ready', data });
-    } catch {
-      setEdgeState({ status: 'error' });
-    }
-  }, []);
-
   const loadUnlighthouse = useCallback(async () => {
     setUnlighthouseState({ status: 'loading' });
     try {
@@ -256,10 +205,70 @@ export default function AdminStatistikkClient({
   }, [loadUnlighthouse]);
 
   useEffect(() => {
-    void loadPlatform(periodDays);
-    void loadInsights(periodDays);
-    void loadEdge(periodDays);
-  }, [loadEdge, loadInsights, loadPlatform, periodDays]);
+    const controller = new AbortController();
+    setPlatformState({ status: 'loading' });
+    setInsightsState({ status: 'loading' });
+    setEdgeState({ status: 'loading' });
+
+    const isAborted = () => controller.signal.aborted;
+
+    void (async () => {
+      try {
+        const signal = controller.signal;
+        const [platformRes, insightsRes, edgeRes] = await Promise.all([
+          fetch(`/api/admin/analytics/platform?days=${periodDays}`, {
+            credentials: 'same-origin',
+            signal,
+          }),
+          fetch(`/api/admin/analytics/traffic-insights?days=${periodDays}`, {
+            credentials: 'same-origin',
+            signal,
+          }),
+          fetch(`/api/admin/analytics/http-errors?days=${periodDays}`, {
+            credentials: 'same-origin',
+            signal,
+          }),
+        ]);
+
+        if (isAborted()) return;
+
+        if (platformRes.ok) {
+          const data = (await platformRes.json()) as AdminPlatformMetrics;
+          if (!isAborted()) {
+            setPlatformState({ status: 'ready', data });
+          }
+        } else if (!isAborted()) {
+          setPlatformState({ status: 'error' });
+        }
+
+        if (insightsRes.ok) {
+          const data = (await insightsRes.json()) as AdminTrafficInsightsResult;
+          if (!isAborted()) {
+            setInsightsState({ status: 'ready', data });
+          }
+        } else if (!isAborted()) {
+          setInsightsState({ status: 'error' });
+        }
+
+        if (edgeRes.ok) {
+          const data = (await edgeRes.json()) as AdminHttpErrorsOverview;
+          if (!isAborted()) {
+            setEdgeState({ status: 'ready', data });
+          }
+        } else if (!isAborted()) {
+          setEdgeState({ status: 'error' });
+        }
+      } catch (err) {
+        if (isAborted()) return;
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setPlatformState({ status: 'error' });
+        setInsightsState({ status: 'error' });
+        setEdgeState({ status: 'error' });
+      }
+    })();
+
+    return () => controller.abort();
+  }, [periodDays]);
 
   useEffect(() => {
     const shouldOpen =

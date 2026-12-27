@@ -31,8 +31,8 @@ export function AdminStatistikkPeriodToolbar({
         />
       </div>
       <p className="text-xs text-muted-foreground sm:max-w-md sm:text-right">
-        «Aktive nå» er sanntid fra Umami. Alle andre tall følger valgt periode (
-        {periodDays} dager).
+        «Aktive nå» er sanntid fra Umami. De fleste tall følger valgt periode (
+        {periodDays} dager). Shlink (delingsfanen) og «Innlogget» (siste 30 dager) er unntak.
       </p>
     </div>
   );

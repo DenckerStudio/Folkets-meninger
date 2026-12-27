@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const TEST_ROOTS = ['lib', 'app', 'evals'];
+const TEST_ROOTS = ['lib', 'app', 'evals', 'components'];
 const SKIP_DIR_NAMES = new Set(['node_modules', '.next', 'dist', '.git']);
 
 /** @param {string} dir @param {string[]} acc */

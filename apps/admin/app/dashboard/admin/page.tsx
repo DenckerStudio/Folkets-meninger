@@ -1,4 +1,3 @@
-import { AdminPersonvernOversiktBanner } from '@/components/admin/admin-personvern-oversikt-banner';
 import { PageHeader } from '@/components/page-header';
 import { requireAdminPage } from '@/lib/admin/gate';
 import { routes } from '@/lib/routes';
@@ -16,7 +15,6 @@ export default async function AdminHubPage() {
         title="Dagens gjøremål"
         description="Utkastkø, drift, aktivitet og personvernvarsler — oppdatert fra ekte data uten å forlate oversikten."
       />
-      <AdminPersonvernOversiktBanner />
       <AdminOversiktClient />
     </div>
   );

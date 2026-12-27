@@ -1,5 +1,5 @@
 -- Period-aware førsteparts trafikk og delingslenke-klikk for fm-admin statistikk (3A).
--- Manual apply (Coolify Expert). Eksisterende ett-parameter-kall forsvinner i PostgREST;
+-- Manual apply (Chief of Staff). Eksisterende ett-parameter-kall forsvinner i PostgREST;
 
 DROP FUNCTION IF EXISTS public.admin_get_analytics_overview(uuid);
 
