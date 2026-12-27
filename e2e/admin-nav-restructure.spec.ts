@@ -58,6 +58,38 @@ test.describe('Admin navigasjon (etter rydding)', () => {
     await expect(page.getByTestId('admin-responsive-table-e2e-cards')).toBeVisible();
     await expect(page.getByTestId('admin-responsive-table-e2e-table')).toBeHidden();
 
+    await expect(page.getByTestId('admin-mobile-nav-badge-godkjenning')).toHaveText('3');
+
+    await bottomNav.getByRole('button', { name: 'Mer' }).click();
+    const moreSheet = page.getByRole('dialog', { name: 'Alle admin-sider' });
+    await expect(moreSheet).toBeVisible();
+    await expect(moreSheet.getByRole('link', { name: 'Hva lurer folk på?' })).toBeVisible();
+    await moreSheet.getByRole('button', { name: 'Lukk' }).click();
+    await expect(moreSheet).toBeHidden();
+
+    const noteField = page.getByTestId('e2e-note-field');
+    await noteField.scrollIntoViewIfNeeded();
+    const actionBarMetrics = await page.evaluate(() => {
+      const note = document.querySelector<HTMLElement>('[data-testid="e2e-note-field"]');
+      const bar = document.querySelector<HTMLElement>('[data-testid="admin-mobile-draft-actions"]');
+      const bottomNavEl = document.querySelector<HTMLElement>('[data-testid="admin-mobile-bottom-nav"]');
+      if (!note || !bar || !bottomNavEl) return null;
+      const noteRect = note.getBoundingClientRect();
+      const barRect = bar.getBoundingClientRect();
+      const navRect = bottomNavEl.getBoundingClientRect();
+      return {
+        noteBottom: noteRect.bottom,
+        barTop: barRect.top,
+        barBottom: barRect.bottom,
+        navTop: navRect.top,
+      };
+    });
+    expect(actionBarMetrics).not.toBeNull();
+    if (actionBarMetrics) {
+      expect(actionBarMetrics.noteBottom).toBeLessThanOrEqual(actionBarMetrics.barTop + 2);
+      expect(actionBarMetrics.barBottom).toBeLessThanOrEqual(actionBarMetrics.navTop + 2);
+    }
+
     const scrollMetrics = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,

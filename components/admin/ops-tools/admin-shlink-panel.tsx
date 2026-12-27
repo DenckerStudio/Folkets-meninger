@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ExternalLink } from 'lucide-react';
 import type { AdminOpsToolConfig } from '@/lib/admin/ops-tools/admin-ops-tools-config';
+import { AdminResponsiveDataTable } from '@/components/admin/responsive-data-table';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
@@ -260,49 +261,68 @@ export function AdminShlinkPanel({ tool }: AdminShlinkPanelProps) {
           Ingen kortlenker ennå.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-border bg-muted/40">
-              <tr>
-                <th className="px-4 py-3 font-medium text-foreground">Kort-URL</th>
-                <th className="px-4 py-3 font-medium text-foreground">Mål</th>
-                <th className="px-4 py-3 font-medium text-foreground text-right">Klikk</th>
-                <th className="px-4 py-3 font-medium text-foreground">Tagger</th>
-                <th className="px-4 py-3 font-medium text-foreground">Opprettet</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shortUrls.map((row) => (
-                <tr key={row.shortCode} className="border-b border-border align-top last:border-0">
-                  <td className="px-4 py-3">
-                    <ShortUrlCopyCell
-                      row={row}
-                      copied={copiedCode === row.shortCode}
-                      onCopy={() => void copyShortUrl(row)}
-                    />
-                  </td>
-                  <td className="max-w-xs px-4 py-3 break-all text-muted-foreground">
-                    <a
-                      href={row.longUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-brand hover:underline"
-                    >
-                      {row.longUrl}
-                    </a>
-                  </td>
-                  <td className="px-4 py-3 text-right tabular-nums">{row.visitCount}</td>
-                  <td className="px-4 py-3 text-muted-foreground">
-                    {row.tags.length > 0 ? row.tags.join(', ') : '—'}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                    {formatCreatedAt(row.dateCreated)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <AdminResponsiveDataTable
+          data-testid="admin-shlink-short-urls"
+          rows={shortUrls}
+          getRowKey={(row) => row.shortCode}
+          columns={[
+            {
+              id: 'shortUrl',
+              header: 'Kort-URL',
+              mobileLabel: 'Kort-URL',
+              cell: (row) => (
+                <ShortUrlCopyCell
+                  row={row}
+                  copied={copiedCode === row.shortCode}
+                  onCopy={() => void copyShortUrl(row)}
+                />
+              ),
+            },
+            {
+              id: 'longUrl',
+              header: 'Mål',
+              mobileLabel: 'Mål',
+              cell: (row) => (
+                <a
+                  href={row.longUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="break-all text-brand hover:underline"
+                >
+                  {row.longUrl}
+                </a>
+              ),
+            },
+            {
+              id: 'visits',
+              header: 'Klikk',
+              mobileLabel: 'Klikk',
+              headerClassName: 'text-right',
+              className: 'text-right tabular-nums',
+              cell: (row) => row.visitCount.toLocaleString('nb-NO'),
+            },
+            {
+              id: 'tags',
+              header: 'Tagger',
+              mobileLabel: 'Tagger',
+              cell: (row) => (
+                <span className="text-muted-foreground">
+                  {row.tags.length > 0 ? row.tags.join(', ') : '—'}
+                </span>
+              ),
+            },
+            {
+              id: 'created',
+              header: 'Opprettet',
+              mobileLabel: 'Opprettet',
+              cell: (row) => (
+                <span className="text-muted-foreground whitespace-nowrap">
+                  {formatCreatedAt(row.dateCreated)}
+                </span>
+              ),
+            },
+          ]}
+        />
       )}
     </div>
   );

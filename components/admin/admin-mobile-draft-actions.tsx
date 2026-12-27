@@ -1,40 +1,55 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { adminMobileBottomInset } from '@/lib/admin/mobile-chrome';
 import { cn } from '@/lib/utils';
 
 type AdminMobileDraftActionsProps = {
   children: ReactNode;
   className?: string;
-  /** Ekstra spacer under innhold når handlingsfeltet er sticky på mobil. */
+  /** Reserver plass i dokumentflyt så innhold over kan scroller forbi feltet. */
   reserveSpace?: boolean;
 };
 
 /**
- * Legger dom-/lagre-handlinger fast over bunnnavigasjonen på mobil (< md).
- * På desktop rendres barna inline som vanlig.
+ * Faste dom-/lagre-handlinger over bunnnavigasjonen på mobil (< md).
+ * På desktop rendres ikke komponenten (bruk inline-handlinger i panel).
  */
 export function AdminMobileDraftActions({
   children,
   className,
   reserveSpace = true,
 }: AdminMobileDraftActionsProps) {
+  const barRef = useRef<HTMLDivElement>(null);
+  const [barHeightPx, setBarHeightPx] = useState(0);
+
+  useLayoutEffect(() => {
+    const el = barRef.current;
+    if (!el) return;
+    const measure = () => setBarHeightPx(el.offsetHeight);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [children]);
+
   return (
     <>
       <div
+        ref={barRef}
+        style={{ bottom: adminMobileBottomInset() }}
         className={cn(
-          'md:static md:mt-4 md:border-0 md:bg-transparent md:p-0 md:shadow-none',
-          'fixed inset-x-0 z-40 border-t border-border bg-background/95 p-3 shadow-lg backdrop-blur',
-          'bottom-[calc(3.5rem+env(safe-area-inset-bottom))] max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))]',
+          'fixed inset-x-0 z-40 border-t border-border bg-background/95 px-2 py-2 shadow-lg backdrop-blur md:hidden',
           className,
         )}
         data-testid="admin-mobile-draft-actions"
       >
-        <div className="mx-auto w-full max-w-6xl space-y-2">{children}</div>
+        <div className="mx-auto w-full max-w-6xl space-y-1.5">{children}</div>
       </div>
-      {reserveSpace ? (
+      {reserveSpace && barHeightPx > 0 ? (
         <div
-          className="h-28 md:hidden"
+          className="md:hidden"
+          style={{ height: barHeightPx }}
           aria-hidden
           data-testid="admin-mobile-draft-actions-spacer"
         />

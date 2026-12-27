@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AlertCircle, ChevronDown, Loader2, ThumbsDown, ThumbsUp } from 'lucide-react';
 import {
   CONTENT_FEEDBACK_ASPECT_KEYS,
@@ -368,14 +368,29 @@ export function ContentFeedbackPanel({
     verdictError ||
     (showRejectAlert ? REJECTION_HINT : '');
 
-  const renderDraftActionButtons = (attachSkipRef = false) => (
+  const assignSkipRef = useCallback(
+    (compactMobile: boolean) => (el: HTMLButtonElement | null) => {
+      if (!el) {
+        return;
+      }
+      const mobile =
+        typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
+      if (mobile === compactMobile) {
+        skipRef.current = el;
+      }
+    },
+    [],
+  );
+
+  const renderDraftActionButtons = (compactMobile = false) => (
     <>
       {showRegenerationHint ? (
         <button
           type="button"
           onClick={onSkip}
           className={cn(
-            'inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted/50 sm:w-auto',
+            'inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-border bg-card text-sm font-medium text-foreground hover:bg-muted/50 sm:w-auto',
+            compactMobile ? 'px-3 py-2' : 'px-4 py-2.5',
             VURDER_FOCUS_RING,
           )}
         >
@@ -383,12 +398,13 @@ export function ContentFeedbackPanel({
         </button>
       ) : null}
       <button
-        ref={attachSkipRef ? skipRef : undefined}
+        ref={assignSkipRef(compactMobile)}
         type="button"
         onClick={onSkip}
         disabled={skipDisabled}
         className={cn(
-          'inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-border px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted/50 disabled:opacity-50 sm:w-auto',
+          'inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-border text-sm font-medium text-foreground hover:bg-muted/50 disabled:opacity-50 sm:w-auto',
+          compactMobile ? 'px-3 py-2' : 'px-4 py-2.5',
           VURDER_FOCUS_RING,
         )}
       >
@@ -399,7 +415,8 @@ export function ContentFeedbackPanel({
         onClick={() => void save()}
         disabled={saveLocked || loadingExisting}
         className={cn(
-          'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:opacity-90 disabled:opacity-50 sm:w-auto',
+          'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand text-sm font-medium text-brand-foreground hover:opacity-90 disabled:opacity-50 sm:w-auto',
+          compactMobile ? 'px-3 py-2' : 'px-4 py-2.5',
           VURDER_FOCUS_RING,
         )}
       >
@@ -721,7 +738,7 @@ export function ContentFeedbackPanel({
       ) : null}
 
       <div className="mt-4 hidden flex-col-reverse gap-2 sm:flex-row sm:justify-end md:flex">
-        {renderDraftActionButtons(true)}
+        {renderDraftActionButtons(false)}
       </div>
 
       {!loadingExisting ? (
@@ -757,7 +774,7 @@ export function ContentFeedbackPanel({
               </div>
             </div>
           ) : null}
-          <div className="flex flex-col-reverse gap-2 md:hidden">{renderDraftActionButtons(false)}</div>
+          <div className="flex flex-col-reverse gap-2 md:hidden">{renderDraftActionButtons(true)}</div>
         </AdminMobileDraftActions>
       ) : null}
     </section>

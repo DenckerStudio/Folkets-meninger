@@ -8,12 +8,7 @@ import {
   type RedditLearningStatsResponse,
 } from '@/lib/reddit-signals/cluster-types';
 import { REDDIT_LEARNING_DIMENSION_LABELS } from '@/lib/reddit-signals/cluster-labels';
-import { cn } from '@/lib/utils';
-
-const tableClass = 'w-full min-w-[640px] border-collapse text-sm';
-const thClass =
-  'border-b border-border px-3 py-2 text-left text-xs font-semibold text-muted-foreground';
-const tdClass = 'border-b border-border px-3 py-3 align-top text-foreground';
+import { AdminResponsiveDataTable } from '@/components/admin/responsive-data-table';
 
 function formatPercent(rate: number | null): string {
   if (rate === null || !Number.isFinite(rate)) return '—';
@@ -55,55 +50,55 @@ function DimensionTable({
           Ingen grupper med minst 5 signaler for {title.toLowerCase()}.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border">
-          <table className={tableClass}>
-            <caption className="sr-only">
-              Brukt-rate per {title.toLowerCase()}, bare grupper med minst fem signaler
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col" className={thClass}>
-                  {title}
-                </th>
-                <th scope="col" className={cn(thClass, 'tabular-nums')}>
-                  Antall (n)
-                </th>
-                <th scope="col" className={cn(thClass, 'tabular-nums')}>
-                  Brukt-rate
-                </th>
-                <th scope="col" className={cn(thClass, 'tabular-nums')}>
-                  Brukt
-                </th>
-                <th scope="col" className={cn(thClass, 'tabular-nums')}>
-                  Ignorert
-                </th>
-                <th scope="col" className={cn(thClass, 'tabular-nums')}>
-                  Snitt relevans
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={`${dimension}-${row.groupKey}`}>
-                  <th scope="row" className={cn(tdClass, 'font-medium')}>
-                    {row.groupKey}
-                  </th>
-                  <td className={cn(tdClass, 'tabular-nums')}>{row.total.toLocaleString('nb-NO')}</td>
-                  <td className={cn(tdClass, 'tabular-nums font-medium text-brand')}>
-                    {formatPercent(row.bruktRate)}
-                  </td>
-                  <td className={cn(tdClass, 'tabular-nums')}>{row.brukt.toLocaleString('nb-NO')}</td>
-                  <td className={cn(tdClass, 'tabular-nums')}>
-                    {(row.ignorert + row.autoIgnorert).toLocaleString('nb-NO')}
-                  </td>
-                  <td className={cn(tdClass, 'tabular-nums')}>
-                    {row.avgAiRelevance === null ? '—' : row.avgAiRelevance.toLocaleString('nb-NO')}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <AdminResponsiveDataTable
+          data-testid={`admin-reddit-learning-${dimension}`}
+          rows={rows}
+          getRowKey={(row) => `${dimension}-${row.groupKey}`}
+          columns={[
+            {
+              id: 'group',
+              header: title,
+              mobileLabel: title,
+              cell: (row) => <span className="font-medium">{row.groupKey}</span>,
+            },
+            {
+              id: 'total',
+              header: 'Antall (n)',
+              mobileLabel: 'Antall (n)',
+              className: 'tabular-nums',
+              cell: (row) => row.total.toLocaleString('nb-NO'),
+            },
+            {
+              id: 'rate',
+              header: 'Brukt-rate',
+              mobileLabel: 'Brukt-rate',
+              className: 'tabular-nums font-medium text-brand',
+              cell: (row) => formatPercent(row.bruktRate),
+            },
+            {
+              id: 'brukt',
+              header: 'Brukt',
+              mobileLabel: 'Brukt',
+              className: 'tabular-nums',
+              cell: (row) => row.brukt.toLocaleString('nb-NO'),
+            },
+            {
+              id: 'ignorert',
+              header: 'Ignorert',
+              mobileLabel: 'Ignorert',
+              className: 'tabular-nums',
+              cell: (row) => (row.ignorert + row.autoIgnorert).toLocaleString('nb-NO'),
+            },
+            {
+              id: 'relevance',
+              header: 'Snitt relevans',
+              mobileLabel: 'Snitt relevans',
+              className: 'tabular-nums',
+              cell: (row) =>
+                row.avgAiRelevance === null ? '—' : row.avgAiRelevance.toLocaleString('nb-NO'),
+            },
+          ]}
+        />
       )}
     </section>
   );
