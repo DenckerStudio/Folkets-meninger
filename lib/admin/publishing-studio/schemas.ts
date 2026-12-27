@@ -17,19 +17,29 @@ const optionalHttpUrl = z.preprocess(
   z.string().url().max(2000).nullable().optional(),
 );
 
-export const someDraftCreateSchema = z.object({
+/** Felter uten Zod-defaults — brukes av PATCH slik at delvise oppdateringer ikke fyller tomme standarder. */
+const someDraftCoreSchema = z.object({
   channel: z.enum(PUBLISHING_SOME_CHANNELS),
-  body_text: z.string().max(8000).optional().default(''),
+  body_text: z.string().max(8000),
   link_url: optionalHttpUrl,
-  hashtags: z.array(z.string().max(80)).max(12).optional().default([]),
+  hashtags: z.array(z.string().max(80)).max(12),
   related_kind: relatedKindSchema,
   related_id: z.string().max(200).nullable().optional(),
   related_title: z.string().max(300).nullable().optional(),
-  workflow_status: z.enum(PUBLISHING_WORKFLOW_STATUSES).optional().default('draft'),
+  workflow_status: z.enum(PUBLISHING_WORKFLOW_STATUSES),
   scheduled_at: z.string().datetime().nullable().optional(),
 });
 
-export const someDraftPatchSchema = someDraftCreateSchema
+export const someDraftCreateSchema = someDraftCoreSchema
+  .partial({ body_text: true, hashtags: true, workflow_status: true })
+  .extend({
+    channel: z.enum(PUBLISHING_SOME_CHANNELS),
+    body_text: z.string().max(8000).optional().default(''),
+    hashtags: z.array(z.string().max(80)).max(12).optional().default([]),
+    workflow_status: z.enum(PUBLISHING_WORKFLOW_STATUSES).optional().default('draft'),
+  });
+
+export const someDraftPatchSchema = someDraftCoreSchema
   .partial()
   .extend({
     postiz_draft_ref: z.string().max(200).nullable().optional(),
@@ -45,16 +55,26 @@ export const newsletterItemSchema = z.object({
   eventDate: z.string().max(80).nullable().optional(),
 });
 
-export const newsletterDraftCreateSchema = z.object({
-  subject: z.string().max(200).optional().default(''),
-  preheader: z.string().max(200).optional().default(''),
-  intro_text: z.string().max(8000).optional().default(''),
-  items: z.array(newsletterItemSchema).max(24).optional().default([]),
-  workflow_status: z.enum(PUBLISHING_WORKFLOW_STATUSES).optional().default('draft'),
+const newsletterDraftCoreSchema = z.object({
+  subject: z.string().max(200),
+  preheader: z.string().max(200),
+  intro_text: z.string().max(8000),
+  items: z.array(newsletterItemSchema).max(24),
+  workflow_status: z.enum(PUBLISHING_WORKFLOW_STATUSES),
   scheduled_at: z.string().datetime().nullable().optional(),
 });
 
-export const newsletterDraftPatchSchema = newsletterDraftCreateSchema
+export const newsletterDraftCreateSchema = newsletterDraftCoreSchema
+  .partial({ subject: true, preheader: true, intro_text: true, items: true, workflow_status: true })
+  .extend({
+    subject: z.string().max(200).optional().default(''),
+    preheader: z.string().max(200).optional().default(''),
+    intro_text: z.string().max(8000).optional().default(''),
+    items: z.array(newsletterItemSchema).max(24).optional().default([]),
+    workflow_status: z.enum(PUBLISHING_WORKFLOW_STATUSES).optional().default('draft'),
+  });
+
+export const newsletterDraftPatchSchema = newsletterDraftCoreSchema
   .partial()
   .extend({
     listmonk_campaign_ref: z.string().max(200).nullable().optional(),
@@ -63,4 +83,24 @@ export const newsletterDraftPatchSchema = newsletterDraftCreateSchema
 
 export function sanitizeSomeHashtagsInput(raw: string[] | undefined): string[] {
   return normalizeHashtags(raw ?? []);
+}
+
+/** Lesbar norsk feilmelding for API-validering av SoMe-utkast. */
+export function formatSomeDraftValidationError(error: z.ZodError): string {
+  const fieldErrors = error.flatten().fieldErrors as Partial<
+    Record<'link_url' | 'scheduled_at' | 'channel' | 'body_text', string[] | undefined>
+  >;
+  if (fieldErrors.link_url?.length) {
+    return 'Lenken må være en fullstendig http- eller https-adresse.';
+  }
+  if (fieldErrors.scheduled_at?.length) {
+    return 'Planlagt tid er ugyldig. Velg dato og klokkeslett på nytt (Europe/Oslo).';
+  }
+  if (fieldErrors.channel?.length) {
+    return 'Ugyldig SoMe-kanal.';
+  }
+  if (fieldErrors.body_text?.length) {
+    return 'Teksten er for lang (maks 8000 tegn).';
+  }
+  return 'Ugyldig utkast — sjekk feltene og prøv igjen.';
 }

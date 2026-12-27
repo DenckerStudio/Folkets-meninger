@@ -1,6 +1,7 @@
 import { requireAdmin } from '@/lib/admin/gate';
 import { loadPublishingStudioCapabilities } from '@/lib/admin/publishing-studio/integration-status';
 import {
+  formatSomeDraftValidationError,
   newsletterDraftCreateSchema,
   newsletterDraftPatchSchema,
   sanitizeSomeHashtagsInput,
@@ -121,7 +122,7 @@ export async function handleSomeDraftsPost(
 
   const parsed = someDraftCreateSchema.safeParse(parsedJson.data);
   if (!parsed.success) {
-    return { status: 400, body: { error: 'Ugyldig utkast' } };
+    return { status: 400, body: { error: formatSomeDraftValidationError(parsed.error) } };
   }
 
   const normalized = await normalizeBlogSomeDraftBody({
@@ -141,14 +142,17 @@ export async function handleSomeDraftsPost(
     hashtags: sanitizeSomeHashtagsInput(parsed.data.hashtags),
   };
 
-  const { draft, tableMissing } = await deps.createSome(payload, auth.userId);
-  if (tableMissing) {
+  const created = await deps.createSome(payload, auth.userId);
+  if (created.tableMissing) {
     return { status: 503, body: { error: 'Database-tabellen for SoMe-utkast mangler ennå.' } };
   }
-  if (!draft) {
-    return { status: 500, body: { error: 'Kunne ikke lagre SoMe-utkastet.' } };
+  if (!created.draft) {
+    return {
+      status: 500,
+      body: { error: created.error ?? 'Kunne ikke lagre SoMe-utkastet.' },
+    };
   }
-  return { status: 201, body: { draft } };
+  return { status: 201, body: { draft: created.draft } };
 }
 
 export async function handleSomeDraftGet(
@@ -192,7 +196,7 @@ export async function handleSomeDraftPatch(
 
   const parsed = someDraftPatchSchema.safeParse(parsedJson.data);
   if (!parsed.success) {
-    return { status: 400, body: { error: 'Ugyldig oppdatering' } };
+    return { status: 400, body: { error: formatSomeDraftValidationError(parsed.error) } };
   }
 
   const patch: Record<string, unknown> = { ...parsed.data };
@@ -200,14 +204,18 @@ export async function handleSomeDraftPatch(
     patch.hashtags = sanitizeSomeHashtagsInput(parsed.data.hashtags);
   }
 
-  const { draft, tableMissing } = await deps.updateSome(id, patch, auth.userId);
-  if (tableMissing) {
+  const updated = await deps.updateSome(id, patch, auth.userId);
+  if (updated.tableMissing) {
     return { status: 503, body: { error: 'Database-tabellen for SoMe-utkast mangler ennå.' } };
   }
-  if (!draft) {
-    return { status: 404, body: { error: 'SoMe-utkastet ble ikke funnet.' } };
+  if (!updated.draft) {
+    const status = updated.error?.includes('ikke funnet') ? 404 : 500;
+    return {
+      status,
+      body: { error: updated.error ?? 'Kunne ikke lagre SoMe-utkastet.' },
+    };
   }
-  return { status: 200, body: { draft } };
+  return { status: 200, body: { draft: updated.draft } };
 }
 
 export async function handleSomeDraftPostizPlanPost(
@@ -295,6 +303,14 @@ export async function handleSomeDraftPostizPlanPost(
     type: mode,
   });
   if (!postiz.ok) {
+    console.error('[admin/publishing-studio] postiz plan failed', {
+      draftId: id,
+      channel: draft.channel,
+      mode,
+      status: postiz.status,
+      error: postiz.error,
+      shlinkApplied: Boolean(linkUrlForPostiz && linkUrlForPostiz !== draft.linkUrl),
+    });
     return { status: postiz.status, body: { error: postiz.error } };
   }
 
@@ -315,17 +331,21 @@ export async function handleSomeDraftPostizPlanPost(
           ...linkPatch,
         };
 
-  const { draft: updated, tableMissing: patchMissing } = await deps.updateSome(
-    id,
-    patch,
-    auth.userId,
-  );
-  if (patchMissing) {
+  const patched = await deps.updateSome(id, patch, auth.userId);
+  if (patched.tableMissing) {
     return { status: 503, body: { error: 'Database-tabellen for SoMe-utkast mangler ennå.' } };
   }
-  if (!updated) {
-    return { status: 500, body: { error: 'Postiz-utkast ble opprettet, men lokal lagring feilet.' } };
+  if (!patched.draft) {
+    return {
+      status: 500,
+      body: {
+        error:
+          patched.error ??
+          'Postiz-utkast ble opprettet, men lokal lagring feilet.',
+      },
+    };
   }
+  const updated = patched.draft;
 
   const message =
     mode === 'schedule'

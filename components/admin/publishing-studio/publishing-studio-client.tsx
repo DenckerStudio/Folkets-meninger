@@ -98,6 +98,12 @@ export function PublishingStudioClient({
   );
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [messageTone, setMessageTone] = useState<'success' | 'error' | 'info'>('info');
+
+  const setStudioMessage = useCallback((text: string | null, tone: 'success' | 'error' | 'info') => {
+    setMessage(text);
+    setMessageTone(tone);
+  }, []);
   const [newsletterViewport, setNewsletterViewport] = useState<'desktop' | 'mobile'>('desktop');
 
   const selectedSome = useMemo(
@@ -177,7 +183,7 @@ export function PublishingStudioClient({
 
   const runSomeMotor = async () => {
     setBusy(true);
-    setMessage(null);
+    setStudioMessage(null, 'info');
     try {
       const res = await fetch('/api/admin/publishing-studio/some-motor/generate', {
         method: 'POST',
@@ -188,7 +194,7 @@ export function PublishingStudioClient({
         skippedCount?: number;
       };
       if (!res.ok) {
-        setMessage(json.error ?? 'Kunne ikke kjøre SoMe-motoren.');
+        setStudioMessage(json.error ?? 'Kunne ikke kjøre SoMe-motoren.', 'error');
         return;
       }
       const listRes = await fetch('/api/admin/publishing-studio/some-drafts', { cache: 'no-store' });
@@ -200,8 +206,9 @@ export function PublishingStudioClient({
           syncSomeForm(listJson.drafts[0]);
         }
       }
-      setMessage(
+      setStudioMessage(
         `SoMe-motor ferdig: ${json.createdCount ?? 0} nye utkast, ${json.skippedCount ?? 0} hoppet over (ingen auto-publisering).`,
+        'success',
       );
     } finally {
       setBusy(false);
@@ -211,7 +218,7 @@ export function PublishingStudioClient({
   const rejectSomeDraft = async () => {
     if (!selectedSome) return;
     setBusy(true);
-    setMessage(null);
+    setStudioMessage(null, 'info');
     try {
       const res = await fetch(
         `/api/admin/publishing-studio/some-drafts/${encodeURIComponent(selectedSome.id)}`,
@@ -223,12 +230,12 @@ export function PublishingStudioClient({
       );
       const json = (await res.json()) as { draft?: SomeDraftRow; error?: string };
       if (!res.ok) {
-        setMessage(json.error ?? 'Kunne ikke avvise utkastet.');
+        setStudioMessage(json.error ?? 'Kunne ikke avvise utkastet.', 'error');
         return;
       }
       setSomeDrafts((prev) => prev.filter((d) => d.id !== selectedSome.id));
       setSelectedSomeId(null);
-      setMessage('Utkastet er avvist og skjules fra listen.');
+      setStudioMessage('Utkastet er avvist og skjules fra listen.', 'success');
     } finally {
       setBusy(false);
     }
@@ -247,15 +254,19 @@ export function PublishingStudioClient({
 
   const createSomeDraft = async () => {
     setBusy(true);
-    setMessage(null);
+    setStudioMessage(null, 'info');
     try {
+      if (!linkCheck.ok) {
+        setStudioMessage(linkCheck.message, 'error');
+        return;
+      }
       const res = await fetch('/api/admin/publishing-studio/some-drafts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           channel: someForm.channel,
           body_text: someForm.bodyText,
-          link_url: someForm.linkUrl || null,
+          link_url: normalizeSomeLinkUrl(someForm.linkUrl),
           hashtags: someForm.hashtagsText.split(/\s+/).filter(Boolean),
           related_kind: someForm.relatedKind,
           related_id: someForm.relatedId || null,
@@ -263,24 +274,29 @@ export function PublishingStudioClient({
           scheduled_at: fromLocalInputValue(someForm.scheduledAtLocal),
         }),
       });
-      const json = (await res.json()) as { draft?: SomeDraftRow; error?: string };
-      if (!res.ok || !json.draft) {
-        setMessage(json.error ?? 'Kunne ikke opprette SoMe-utkast.');
+      const json = await readPublishingStudioJson<{ draft?: SomeDraftRow; error?: string }>(res);
+      if (!json.ok || !json.data?.draft) {
+        setStudioMessage(json.error ?? 'Kunne ikke opprette SoMe-utkast.', 'error');
         return;
       }
-      setSomeDrafts((prev) => [json.draft!, ...prev]);
-      setSelectedSomeId(json.draft.id);
-      syncSomeForm(json.draft);
-      setMessage('SoMe-utkast opprettet.');
+      setSomeDrafts((prev) => [json.data!.draft!, ...prev]);
+      setSelectedSomeId(json.data.draft.id);
+      syncSomeForm(json.data.draft);
+      setStudioMessage('SoMe-utkast opprettet.', 'success');
+    } catch {
+      setStudioMessage('Kunne ikke opprette SoMe-utkast — nettverksfeil. Prøv igjen.', 'error');
     } finally {
       setBusy(false);
     }
   };
 
   const sendSomeDraftToPostiz = async (mode: 'draft' | 'schedule') => {
-    if (!selectedSome) return;
+    if (!selectedSome) {
+      setStudioMessage('Velg et utkast før du sender til Postiz.', 'error');
+      return;
+    }
     setBusy(true);
-    setMessage(null);
+    setStudioMessage(null, 'info');
     try {
       const body: { mode: 'draft' | 'schedule'; publish_at?: string } = { mode };
       if (mode === 'schedule') {
@@ -289,7 +305,7 @@ export function PublishingStudioClient({
           : utcIsoToOsloLocalInput(defaultNextOsloMorningUtc().toISOString());
         const publishAt = osloLocalDateTimeToUtcDate(publishAtLocal);
         if (!publishAt || publishAt.getTime() <= Date.now()) {
-          setMessage('Velg et planlagt tidspunkt i fremtiden (Europe/Oslo).');
+          setStudioMessage('Velg et planlagt tidspunkt i fremtiden (Europe/Oslo).', 'error');
           return;
         }
         body.publish_at = publishAt.toISOString();
@@ -303,21 +319,36 @@ export function PublishingStudioClient({
           body: JSON.stringify(body),
         },
       );
-      const json = (await res.json()) as { draft?: SomeDraftRow; error?: string; message?: string };
-      if (!res.ok || !json.draft) {
-        setMessage(
+      const json = await readPublishingStudioJson<{
+        draft?: SomeDraftRow;
+        error?: string;
+        message?: string;
+      }>(res);
+      if (!json.ok || !json.data?.draft) {
+        setStudioMessage(
           json.error ??
             (mode === 'draft'
               ? 'Kunne ikke sende utkast til Postiz.'
               : 'Kunne ikke planlegge utkast i Postiz.'),
+          'error',
         );
         return;
       }
-      setSomeDrafts((prev) => prev.map((d) => (d.id === json.draft!.id ? json.draft! : d)));
-      syncSomeForm(json.draft);
-      setMessage(
-        json.message ??
+      setSomeDrafts((prev) =>
+        prev.map((d) => (d.id === json.data!.draft!.id ? json.data!.draft! : d)),
+      );
+      syncSomeForm(json.data.draft);
+      setStudioMessage(
+        json.data.message ??
           (mode === 'draft' ? 'Utkast sendt til Postiz.' : 'Planlagt i Postiz.'),
+        'success',
+      );
+    } catch {
+      setStudioMessage(
+        mode === 'draft'
+          ? 'Kunne ikke sende utkast til Postiz — nettverksfeil. Prøv igjen.'
+          : 'Kunne ikke planlegge i Postiz — nettverksfeil. Prøv igjen.',
+        'error',
       );
     } finally {
       setBusy(false);
@@ -325,9 +356,24 @@ export function PublishingStudioClient({
   };
 
   const saveSomeDraft = async () => {
-    if (!selectedSome) return;
+    if (!selectedSome) {
+      setStudioMessage('Velg et utkast før du lagrer.', 'error');
+      return;
+    }
+    if (!linkCheck.ok) {
+      setStudioMessage(linkCheck.message, 'error');
+      return;
+    }
+    const scheduledAt = fromLocalInputValue(someForm.scheduledAtLocal);
+    if (someForm.scheduledAtLocal.trim() && !scheduledAt) {
+      setStudioMessage(
+        'Planlagt tid er ugyldig. Velg dato og klokkeslett på nytt (Europe/Oslo).',
+        'error',
+      );
+      return;
+    }
     setBusy(true);
-    setMessage(null);
+    setStudioMessage(null, 'info');
     try {
       const res = await fetch(
         `/api/admin/publishing-studio/some-drafts/${encodeURIComponent(selectedSome.id)}`,
@@ -337,23 +383,27 @@ export function PublishingStudioClient({
           body: JSON.stringify({
             channel: someForm.channel,
             body_text: someForm.bodyText,
-            link_url: someForm.linkUrl || null,
+            link_url: normalizeSomeLinkUrl(someForm.linkUrl),
             hashtags: someForm.hashtagsText.split(/\s+/).filter(Boolean),
             related_kind: someForm.relatedKind,
             related_id: someForm.relatedId || null,
             related_title: someForm.relatedTitle || null,
-            scheduled_at: fromLocalInputValue(someForm.scheduledAtLocal),
+            scheduled_at: scheduledAt,
           }),
         },
       );
-      const json = (await res.json()) as { draft?: SomeDraftRow; error?: string };
-      if (!res.ok || !json.draft) {
-        setMessage(json.error ?? 'Kunne ikke lagre SoMe-utkast.');
+      const json = await readPublishingStudioJson<{ draft?: SomeDraftRow; error?: string }>(res);
+      if (!json.ok || !json.data?.draft) {
+        setStudioMessage(json.error ?? 'Kunne ikke lagre SoMe-utkast.', 'error');
         return;
       }
-      setSomeDrafts((prev) => prev.map((d) => (d.id === json.draft!.id ? json.draft! : d)));
-      syncSomeForm(json.draft);
-      setMessage('SoMe-utkast lagret.');
+      setSomeDrafts((prev) =>
+        prev.map((d) => (d.id === json.data!.draft!.id ? json.data!.draft! : d)),
+      );
+      syncSomeForm(json.data.draft);
+      setStudioMessage('SoMe-utkast lagret.', 'success');
+    } catch {
+      setStudioMessage('Kunne ikke lagre SoMe-utkast — nettverksfeil. Prøv igjen.', 'error');
     } finally {
       setBusy(false);
     }
@@ -361,7 +411,7 @@ export function PublishingStudioClient({
 
   const createNewsletterDraft = async () => {
     setBusy(true);
-    setMessage(null);
+    setStudioMessage(null, 'info');
     try {
       const res = await fetch('/api/admin/publishing-studio/newsletter-drafts', {
         method: 'POST',
@@ -374,28 +424,33 @@ export function PublishingStudioClient({
           scheduled_at: fromLocalInputValue(newsletterForm.scheduledAtLocal),
         }),
       });
-      const json = (await res.json()) as { draft?: NewsletterDraftRow; error?: string };
-      if (!res.ok || !json.draft) {
-        setMessage(json.error ?? 'Kunne ikke opprette nyhetsbrev-utkast.');
+      const json = await readPublishingStudioJson<{ draft?: NewsletterDraftRow; error?: string }>(res);
+      if (!json.ok || !json.data?.draft) {
+        setStudioMessage(json.error ?? 'Kunne ikke opprette nyhetsbrev-utkast.', 'error');
         return;
       }
-      setNewsletterDrafts((prev) => [json.draft!, ...prev]);
-      setSelectedNewsletterId(json.draft.id);
-      syncNewsletterForm(json.draft);
-      setMessage('Nyhetsbrev-utkast opprettet.');
+      setNewsletterDrafts((prev) => [json.data!.draft!, ...prev]);
+      setSelectedNewsletterId(json.data.draft.id);
+      syncNewsletterForm(json.data.draft);
+      setStudioMessage('Nyhetsbrev-utkast opprettet.', 'success');
+    } catch {
+      setStudioMessage('Kunne ikke opprette nyhetsbrev-utkast — nettverksfeil.', 'error');
     } finally {
       setBusy(false);
     }
   };
 
   const saveNewsletterDraft = async () => {
-    if (!selectedNewsletter) return;
+    if (!selectedNewsletter) {
+      setStudioMessage('Velg et nyhetsbrev-utkast før du lagrer.', 'error');
+      return;
+    }
     if (checklistHasBlockingFails(newsletterChecklist)) {
-      setMessage('Rett opp i sjekklisten før du lagrer utkastet.');
+      setStudioMessage('Rett opp i sjekklisten før du lagrer utkastet.', 'error');
       return;
     }
     setBusy(true);
-    setMessage(null);
+    setStudioMessage(null, 'info');
     try {
       const res = await fetch(
         `/api/admin/publishing-studio/newsletter-drafts/${encodeURIComponent(selectedNewsletter.id)}`,
@@ -411,14 +466,18 @@ export function PublishingStudioClient({
           }),
         },
       );
-      const json = (await res.json()) as { draft?: NewsletterDraftRow; error?: string };
-      if (!res.ok || !json.draft) {
-        setMessage(json.error ?? 'Kunne ikke lagre nyhetsbrev-utkast.');
+      const json = await readPublishingStudioJson<{ draft?: NewsletterDraftRow; error?: string }>(res);
+      if (!json.ok || !json.data?.draft) {
+        setStudioMessage(json.error ?? 'Kunne ikke lagre nyhetsbrev-utkast.', 'error');
         return;
       }
-      setNewsletterDrafts((prev) => prev.map((d) => (d.id === json.draft!.id ? json.draft! : d)));
-      syncNewsletterForm(json.draft);
-      setMessage('Nyhetsbrev-utkast lagret.');
+      setNewsletterDrafts((prev) =>
+        prev.map((d) => (d.id === json.data!.draft!.id ? json.data!.draft! : d)),
+      );
+      syncNewsletterForm(json.data.draft);
+      setStudioMessage('Nyhetsbrev-utkast lagret.', 'success');
+    } catch {
+      setStudioMessage('Kunne ikke lagre nyhetsbrev-utkast — nettverksfeil.', 'error');
     } finally {
       setBusy(false);
     }
@@ -459,9 +518,7 @@ export function PublishingStudioClient({
       </div>
 
       {message ? (
-        <p className="text-sm text-muted-foreground" role="status">
-          {message}
-        </p>
+        <StudioActionStatus message={message} tone={messageTone} className="hidden md:block" />
       ) : null}
 
       {tab === 'blogg' ? (
@@ -737,6 +794,13 @@ export function PublishingStudioClient({
                         </a>
                       ) : null}
                     </div>
+                    {message ? (
+                      <StudioActionStatus
+                        message={message}
+                        tone={messageTone}
+                        className="md:hidden"
+                      />
+                    ) : null}
                     <p className="text-xs text-muted-foreground">
                       Ingenting sendes til Postiz uten at du trykker en av Postiz-knappene over.
                       Standard er utkast — planlegging krever eget valg.
@@ -1009,6 +1073,13 @@ export function PublishingStudioClient({
                         </a>
                       ) : null}
                     </div>
+                    {message && tab === 'nyhetsbrev' ? (
+                      <StudioActionStatus
+                        message={message}
+                        tone={messageTone}
+                        className="md:hidden"
+                      />
+                    ) : null}
                     <p className="text-xs text-muted-foreground">
                       Studioet sender aldri test-e-poster eller kampanjer — bare utkast og sjekkliste.
                     </p>
@@ -1079,4 +1150,66 @@ function fromLocalInputValue(value: string): string | null {
   const date = osloLocalDateTimeToUtcDate(trimmed);
   if (!date) return null;
   return date.toISOString();
+}
+
+function normalizeSomeLinkUrl(value: string): string | null {
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function StudioActionStatus({
+  message,
+  tone,
+  className,
+}: {
+  message: string;
+  tone: 'success' | 'error' | 'info';
+  className?: string;
+}) {
+  return (
+    <p
+      className={cn(
+        'rounded-lg border px-3 py-2 text-sm',
+        tone === 'error'
+          ? 'border-destructive/40 bg-destructive/10 text-destructive'
+          : tone === 'success'
+            ? 'border-border bg-muted/40 text-foreground'
+            : 'border-border text-muted-foreground',
+        className,
+      )}
+      role="status"
+      aria-live="polite"
+      data-testid="publiseringsstudio-action-status"
+    >
+      {message}
+    </p>
+  );
+}
+
+async function readPublishingStudioJson<T>(
+  res: Response,
+): Promise<{ ok: boolean; data: T | null; error: string | null }> {
+  let body: unknown;
+  try {
+    body = await res.json();
+  } catch {
+    return {
+      ok: false,
+      data: null,
+      error: `Serveren svarte uventet (HTTP ${res.status}). Last siden på nytt og prøv igjen.`,
+    };
+  }
+  const record =
+    body && typeof body === 'object' && !Array.isArray(body)
+      ? (body as Record<string, unknown>)
+      : null;
+  const errorText = typeof record?.error === 'string' ? record.error : null;
+  if (!res.ok) {
+    return {
+      ok: false,
+      data: null,
+      error: errorText ?? `Forespørselen feilet (HTTP ${res.status}).`,
+    };
+  }
+  return { ok: true, data: body as T, error: null };
 }
