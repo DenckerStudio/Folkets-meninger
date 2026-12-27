@@ -4,6 +4,9 @@ import { isSmtpConfigured } from '@/lib/email/smtp-config';
 import { toAbsoluteNotificationUrl } from '@/lib/notifications/digest';
 import { normalizeEmailFrequencyByChannel } from '@/lib/notifications/preferences';
 import {
+  resolveNotificationEmailDeliveryState,
+} from '@/lib/notifications/email-delivery-state';
+import {
   snapshotEmailPrefs,
   userEligibleForNotificationEmail,
 } from '@/lib/notifications/email-eligibility';
@@ -146,14 +149,17 @@ export async function createNotification(
     return { ok: true, id: inserted.id, emailSent: false, emailSkippedReason: 'disabled' };
   }
 
-  const preference = prefs.hasV2 ? v2.frequency : (prefs.freq[input.channel] ?? 'daily');
-  const emailChannelOn = prefs.hasV2 ? v2.channel_email : true;
-  if (!prefs.emailEnabled || !emailChannelOn || preference !== 'realtime') {
+  const emailDelivery = resolveNotificationEmailDeliveryState({
+    row: prefs.row,
+    subscription,
+    fullEntitlements,
+  });
+  if (!emailDelivery.eligibleRealtimeEmail) {
     return {
       ok: true,
       id: inserted.id,
       emailSent: false,
-      emailSkippedReason: !prefs.emailEnabled || !emailChannelOn ? 'disabled' : 'not_realtime',
+      emailSkippedReason: 'not_realtime',
     };
   }
 

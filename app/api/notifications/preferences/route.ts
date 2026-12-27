@@ -8,10 +8,7 @@ import {
   normalizeNotificationPreferences,
   isMissingColumnError,
 } from '@/lib/notifications/filters';
-import {
-  applyNotificationEmailOptInFromPayload,
-  effectiveNotificationEmailDisplay,
-} from '@/lib/notifications/preferences-consent';
+import { buildPreferencesUpdateFromPost, resolveNotificationEmailDeliveryState } from '@/lib/notifications/email-delivery-state';
 import { hasFullNotificationEntitlements, normalizeFrequenciesForTier } from '@/lib/stemme-plus/gates';
 import { getOwnSubscription } from '@/lib/stemme-plus/service';
 import { isStemmePlusActive } from '@/lib/stemme-plus/tier';
@@ -47,7 +44,6 @@ async function loadRow(supabase: SupabaseServer, userId: string) {
       optInColumnAvailable,
     };
   }
-  // Migration 20261014160000_notification_preferences_v2 not applied yet.
   optInColumnAvailable = false;
   const legacy = await supabase
     .from('notification_preferences')
@@ -71,26 +67,25 @@ function buildResponse(
   const isPlus = isStemmePlusActive(subscription);
   const fullEntitlements = hasFullNotificationEntitlements(subscription);
   const v2 = normalizeNotificationPreferences(hasV2 ? row : null, fullEntitlements);
-  const rawEmailEnabled = (row?.email_enabled as boolean | null | undefined) ?? true;
-  const emailDisplay = effectiveNotificationEmailDisplay({
+  const emailState = resolveNotificationEmailDeliveryState({
     row,
     subscription,
-    rawEmailEnabled,
-    channelEmail: v2.channel_email,
+    fullEntitlements,
   });
 
   return {
     preferences: {
-      email_enabled: emailDisplay.email_enabled,
+      email_enabled: emailState.ui.email_enabled,
       email_frequency_by_channel: normalizeFrequenciesForTier(
-        normalizeEmailFrequencyByChannel((row?.email_frequency_by_channel ?? null) as Record<string, unknown> | null),
+        emailState.ui.email_frequency_by_channel,
         subscription,
       ),
-      notification_email_opt_in: emailDisplay.notification_email_opt_in,
+      notification_email_opt_in: emailState.ui.notification_email_opt_in,
       ...v2,
-      channel_email: emailDisplay.channel_email,
+      channel_email: emailState.ui.channel_email,
+      frequency: emailState.ui.frequency,
     },
-    notification_email_opt_in: emailDisplay.notification_email_opt_in,
+    notification_email_opt_in: emailState.ui.notification_email_opt_in,
     notification_email_opt_in_available: optInColumnAvailable,
     stemme_plus: isPlus,
     full_notification_entitlements: fullEntitlements,
@@ -159,22 +154,13 @@ export async function POST(request: Request) {
     const subscription = await getOwnSubscription(user.id);
     const fullEntitlements = hasFullNotificationEntitlements(subscription);
 
-    const legacyUpdate: Record<string, unknown> = { user_id: user.id };
-    if (typeof payload.email_enabled === 'boolean') legacyUpdate.email_enabled = payload.email_enabled;
-    if (payload.email_frequency_by_channel && typeof payload.email_frequency_by_channel === 'object') {
-      legacyUpdate.email_frequency_by_channel = normalizeFrequenciesForTier(
-        normalizeEmailFrequencyByChannel(payload.email_frequency_by_channel as Record<string, unknown>),
-        subscription,
-      );
-    }
-
-    const touchesV2 = NOTIFICATION_PREFERENCE_COLUMNS.split(',').some((key) => key in payload);
     const current = await loadRow(supabase, user.id);
     if (current.error) {
       console.error('Preferences fetch error', current.error);
       return NextResponse.json({ error: 'Kunne ikke hente innstillinger' }, { status: 500 });
     }
 
+    const touchesV2 = NOTIFICATION_PREFERENCE_COLUMNS.split(',').some((key) => key in payload);
     if (touchesV2 && !current.hasV2) {
       return NextResponse.json(
         { error: 'Nye varslingsinnstillinger er ikke tilgjengelige ennå (databasen mangler migrering).' },
@@ -182,18 +168,16 @@ export async function POST(request: Request) {
       );
     }
 
-    const update: Record<string, unknown> = { ...legacyUpdate };
-    if (touchesV2) {
-      const merged = normalizeNotificationPreferences({ ...(current.data ?? {}), ...payload }, fullEntitlements);
-      Object.assign(update, merged);
-    }
-
-    const { requestedOptIn } = applyNotificationEmailOptInFromPayload({
+    const { update, consent } = buildPreferencesUpdateFromPost({
       payload,
-      update,
+      current: current.data,
       subscription,
+      hasV2: current.hasV2,
+      fullEntitlements,
+      userId: user.id,
     });
-    if (requestedOptIn === true && !current.optInColumnAvailable) {
+
+    if (consent.requestedOptIn === true && !current.optInColumnAvailable) {
       return NextResponse.json(
         {
           error:
@@ -208,7 +192,7 @@ export async function POST(request: Request) {
       error &&
       isMissingColumnError(error) &&
       NOTIFICATION_EMAIL_OPT_IN_COLUMN in update &&
-      requestedOptIn === true
+      consent.requestedOptIn === true
     ) {
       return NextResponse.json(
         {

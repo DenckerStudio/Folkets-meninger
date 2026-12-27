@@ -12,6 +12,7 @@ type ProfileNotificationsProps = {
   frequencies: Record<string, string>;
   onFrequencyChange: (channel: string, value: string) => void;
   saving: boolean;
+  saveError?: string | null;
   onSave: () => Promise<void>;
   isStemmePlus?: boolean;
 };
@@ -22,6 +23,7 @@ export function ProfileNotifications({
   frequencies,
   onFrequencyChange,
   saving,
+  saveError,
   onSave,
   isStemmePlus = false,
 }: ProfileNotificationsProps) {
@@ -101,6 +103,12 @@ export function ProfileNotifications({
             Stemme+
           </Link>{' '}
           gir sanntidsvarsler, rikere ukentlig oppsummering og smartere hjertesak-varsler.
+        </p>
+      ) : null}
+
+      {saveError ? (
+        <p className="mt-4 text-sm text-destructive" role="alert">
+          {saveError}
         </p>
       ) : null}
 

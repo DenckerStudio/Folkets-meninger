@@ -216,9 +216,23 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
     setSaving(true);
     setMessage(null);
     try {
-      const body: Record<string, unknown> = { ...prefs };
-      if (!isPlus && stemmePlusPaused && emailOptInTouched) {
+      const body: Record<string, unknown> = {
+        skip_finished: prefs.skip_finished,
+        max_case_age_days: prefs.max_case_age_days,
+        enabled_types: prefs.enabled_types,
+        only_followed: prefs.only_followed,
+        channel_in_app: prefs.channel_in_app,
+        channel_push: prefs.channel_push,
+      };
+      if (isPlus) {
+        body.channel_email = prefs.channel_email;
+        body.frequency = prefs.frequency;
+      } else if (stemmePlusPaused && emailOptInTouched) {
         body.notification_email_opt_in = emailOptIn;
+        if (emailOptIn) {
+          body.channel_email = true;
+          body.frequency = prefs.frequency;
+        }
       }
       const res = await fetch('/api/notifications/preferences', {
         method: 'POST',
