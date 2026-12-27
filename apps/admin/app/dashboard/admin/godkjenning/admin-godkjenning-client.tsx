@@ -1,93 +1,72 @@
 'use client';
 
-import { useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useCallback, useState } from 'react';
 import { ClipboardCheck } from 'lucide-react';
-import { AiSummaryReview } from '@/components/admin/ai-summary-review';
-import { BlogDraftReview } from '@/components/admin/blog-draft-review';
-import { IssueContentDraftReview } from '@/components/admin/issue-content-draft-review';
-import { IssueTranslationReview } from '@/components/admin/issue-translation-review';
 import { EditorialQueueSection } from '@/components/admin/editorial-queue-section';
+import { GodkjenningReviewPane } from '@/components/admin/godkjenning-review-pane';
 import { FilterTokenBar } from '@/components/ui/filter-token-bar';
 import {
-  ABOUT_BLOG_INBOX_CATEGORY_SLUG,
-  godkjenningHref,
-  parseGodkjenningType,
-  type GodkjenningInboxType,
-} from '@/lib/admin/hub-routes';
-import { AdminInnspillForslagPanel } from '@/components/admin/admin-innspill-forslag-panel';
-import { AboutBlogPendingPanel } from '@/components/admin/about-blog-pending-panel';
-import {
   GODKJENNING_QUEUE_FILTER_OPTIONS,
-  godkjenningTypeUsesEditorialQueue,
-  godkjenningTypeUsesReviewPanel,
-  mapGodkjenningTypeToEditorialQueue,
+  godkjenningQueueTypeFilterParam,
 } from '@/lib/admin/godkjenning/inbox-mapping';
-import { routes } from '@/lib/routes';
+import { parseGodkjenningType, type GodkjenningInboxType } from '@/lib/admin/hub-routes';
 import { cn } from '@/lib/utils';
-
-const aboutBlogPublicCategoryHref = `${routes.blogg}/tema/${ABOUT_BLOG_INBOX_CATEGORY_SLUG}`;
-
-function GodkjenningReviewPanel({ type }: { type: GodkjenningInboxType }) {
-  switch (type) {
-    case 'blogginnlegg':
-      return <BlogDraftReview excludeCategorySlug={ABOUT_BLOG_INBOX_CATEGORY_SLUG} />;
-    case 'om-folkets-meninger':
-      return <AboutBlogPendingPanel publicCategoryHref={aboutBlogPublicCategoryHref} />;
-    case 'sammendrag':
-      return <AiSummaryReview />;
-    case 'sak-utkast':
-      return <IssueContentDraftReview />;
-    case 'oversettelser':
-      return <IssueTranslationReview />;
-    case 'innspill-forslag':
-      return <AdminInnspillForslagPanel />;
-    case 'debattutkast':
-    case 'avstemningsutkast':
-    case 'systemutkast':
-    case 'alle':
-      return null;
-    default: {
-      const unreachable: never = type;
-      return unreachable;
-    }
-  }
-}
-
-function editorialQueueTypeFilter(type: GodkjenningInboxType): string {
-  const mapped = mapGodkjenningTypeToEditorialQueue(type);
-  if (!mapped || mapped.length !== 1) return 'alle';
-  return mapped[0] ?? 'alle';
-}
 
 export default function AdminGodkjenningClient() {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const type = parseGodkjenningType(searchParams.get('type'));
-  const visning = searchParams.get('visning') === 'innboks' ? 'innboks' : 'koe';
+  const itemKey = searchParams.get('item')?.trim() ?? '';
+  const [queueTick, setQueueTick] = useState(0);
+
+  const typeFilter = godkjenningQueueTypeFilterParam(type);
+  const batchEnabled =
+    type === 'vurdering' || type === 'sammendrag' || type === 'oversettelser';
+
+  const replaceQuery = useCallback(
+    (mutate: (params: URLSearchParams) => void) => {
+      const params = new URLSearchParams(searchParams.toString());
+      mutate(params);
+      const qs = params.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    },
+    [pathname, router, searchParams],
+  );
 
   const setType = (next: GodkjenningInboxType) => {
-    const extra: Record<string, string> = {};
-    const pollId = searchParams.get('pollId')?.trim();
-    router.replace(godkjenningHref(next, extra), { scroll: false });
+    replaceQuery((params) => {
+      if (next === 'alle') params.delete('type');
+      else params.set('type', next);
+      params.delete('item');
+    });
   };
 
-  const showQueue =
-    godkjenningTypeUsesEditorialQueue(type) &&
-    (visning === 'koe' || !godkjenningTypeUsesReviewPanel(type));
-  const showPanel =
-    godkjenningTypeUsesReviewPanel(type) ||
-    ((type === 'blogginnlegg' || type === 'om-folkets-meninger') && visning === 'innboks');
+  const setItemKey = useCallback(
+    (next: string | null) => {
+      replaceQuery((params) => {
+        if (next) params.set('item', next);
+        else params.delete('item');
+      });
+    },
+    [replaceQuery],
+  );
+
+  const refreshQueue = () => {
+    setQueueTick((value) => value + 1);
+  };
 
   return (
-    <div className="min-w-0 space-y-6">
+    <div className="min-w-0 space-y-6" data-testid="admin-godkjenning-page">
       <div>
         <h1 className="flex items-center gap-2 text-xl font-bold text-foreground sm:text-2xl">
           <ClipboardCheck className="h-6 w-6 shrink-0 text-brand" aria-hidden />
           Utkastkø
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Samlet kø for redaksjonelle utkast og innboks for sammendrag, oversettelser og andre typer
-          som trenger manuell vurdering.
+          Én samlet liste med forhåndsvisning, intern faktakvittering og hurtigredigering. Ingenting
+          publiseres uten at du godkjenner manuelt i CMS, Postiz eller Listmonk.
         </p>
       </div>
       <FilterTokenBar
@@ -107,55 +86,36 @@ export default function AdminGodkjenningClient() {
         ]}
       />
 
-      {godkjenningTypeUsesEditorialQueue(type) && godkjenningTypeUsesReviewPanel(type) === false ? (
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() =>
-              router.replace(
-                godkjenningHref(type, { visning: 'koe' }),
-                { scroll: false },
-              )
-            }
-            className={cn(
-              'min-h-11 rounded-xl border px-4 py-2 text-sm font-medium',
-              visning === 'koe'
-                ? 'border-brand bg-brand/10 text-brand'
-                : 'border-border bg-card text-foreground hover:bg-muted/40',
-            )}
-          >
-            Kø og kalender
-          </button>
-          {(type === 'blogginnlegg' || type === 'om-folkets-meninger') && (
-            <button
-              type="button"
-              onClick={() =>
-                router.replace(
-                  godkjenningHref(type, { visning: 'innboks' }),
-                  { scroll: false },
-                )
-              }
-              className={cn(
-                'min-h-11 rounded-xl border px-4 py-2 text-sm font-medium',
-                visning === 'innboks'
-                  ? 'border-brand bg-brand/10 text-brand'
-                  : 'border-border bg-card text-foreground hover:bg-muted/40',
-              )}
-            >
-              Behandle i innboks
-            </button>
-          )}
-        </div>
-      ) : null}
-
-      {showQueue ? (
+      <div
+        className={cn(
+          'min-w-0',
+          itemKey ? 'space-y-6 lg:grid lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0' : '',
+        )}
+        data-testid="godkjenning-split-view"
+      >
         <EditorialQueueSection
-          typeFilter={editorialQueueTypeFilter(type)}
+          key={`${typeFilter}-${queueTick}`}
+          typeFilter={typeFilter}
           hideTypeFilter
+          selectedItemKey={itemKey || null}
+          onSelectItem={setItemKey}
+          refreshToken={queueTick}
+          batchEnabled={batchEnabled}
+          onBatchComplete={refreshQueue}
         />
-      ) : null}
-
-      {showPanel ? <GodkjenningReviewPanel type={type} /> : null}
+        {itemKey ? (
+          <div
+            className="min-w-0 max-lg:mt-4 lg:sticky lg:top-4"
+            data-testid="godkjenning-review-slot"
+          >
+            <GodkjenningReviewPane
+              itemKey={itemKey}
+              onClose={() => setItemKey(null)}
+              onQueueRefresh={refreshQueue}
+            />
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

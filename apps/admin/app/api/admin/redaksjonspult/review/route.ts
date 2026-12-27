@@ -4,6 +4,8 @@ import { requireAdmin } from '@/lib/admin/gate';
 import { isBlogDraftEditConfigured } from '@/lib/admin/blog-draft-edit';
 import { patchBlogDraftReviewState } from '@/lib/admin/redaksjonspult/blog-review-state';
 import { loadEditorialReviewDetail } from '@/lib/admin/redaksjonspult/review-detail';
+import { isGodkjenningQueueE2eMode } from '@/lib/admin/godkjenning/e2e-mode';
+import { e2eLoadGodkjenningReviewDetail } from '@/lib/admin/godkjenning/e2e-queue-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,15 +22,23 @@ const patchSchema = z
   .strict();
 
 export async function GET(request: Request) {
-  const auth = await requireAdmin();
-  if (!auth.ok) {
-    return NextResponse.json({ error: auth.error }, { status: auth.status });
-  }
-
   const url = new URL(request.url);
   const parsed = querySchema.safeParse({ item: url.searchParams.get('item') });
   if (!parsed.success) {
     return NextResponse.json({ error: 'Mangler eller ugyldig utkast.' }, { status: 400 });
+  }
+
+  if (isGodkjenningQueueE2eMode()) {
+    const detail = e2eLoadGodkjenningReviewDetail(parsed.data.item);
+    if (!detail) {
+      return NextResponse.json({ error: 'Fant ikke utkastet.' }, { status: 404 });
+    }
+    return NextResponse.json({ detail, editEnabled: true });
+  }
+
+  const auth = await requireAdmin();
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {

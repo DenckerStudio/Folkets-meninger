@@ -1,4 +1,5 @@
 import { isFormbricksE2eMode } from '@/lib/admin/formbricks/e2e-mode';
+import { isGodkjenningQueueE2eMode } from '@/lib/admin/godkjenning/e2e-mode';
 
 /**
  * fm-admin middleware: paths som slipper gjennom uten innlogget admin-økt.
@@ -24,6 +25,14 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
   if (process.env.FM_ADMIN_NAV_E2E === '1') {
     if (pathname === '/e2e/admin-hub-nav') return true;
     if (pathname === '/e2e/admin-legacy-redirect') return true;
+  }
+  if (isGodkjenningQueueE2eMode()) {
+    if (pathname === '/e2e/godkjenning-queue') return true;
+    if (pathname === '/api/admin/redaksjonspult/queue') return true;
+    if (pathname === '/api/admin/redaksjonspult/review') return true;
+    if (pathname === '/api/admin/godkjenning/batch') return true;
+    if (pathname === '/api/admin/ai-summaries') return true;
+    if (pathname === '/api/admin/issue-translations') return true;
   }
   if (isFormbricksE2eMode()) {
     if (pathname === '/e2e/formbricks') return true;

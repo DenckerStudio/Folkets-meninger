@@ -52,6 +52,9 @@ export const adminHubRoutes = {
 export type GodkjenningInboxType =
   | 'alle'
   | 'systemutkast'
+  | 'blogg-redaksjon'
+  | 'saker-avstemninger'
+  | 'vurdering'
   | 'blogginnlegg'
   | 'om-folkets-meninger'
   | 'debattutkast'
@@ -59,10 +62,14 @@ export type GodkjenningInboxType =
   | 'sammendrag'
   | 'sak-utkast'
   | 'oversettelser'
+  | 'vekkerklokke-rapport'
   | 'innspill-forslag';
 
 export const GODKJENNING_TYPE_LABELS: Record<Exclude<GodkjenningInboxType, 'alle'>, string> = {
   systemutkast: 'Systemutkast',
+  'blogg-redaksjon': 'Blogg og debatt',
+  'saker-avstemninger': 'Saker og avstemninger',
+  vurdering: 'Sammendrag og oversettelser',
   blogginnlegg: 'Blogginnlegg',
   'om-folkets-meninger': 'Om Folkets Meninger',
   debattutkast: 'Debattutkast',
@@ -70,6 +77,7 @@ export const GODKJENNING_TYPE_LABELS: Record<Exclude<GodkjenningInboxType, 'alle
   sammendrag: 'Sammendrag',
   'sak-utkast': 'Sak-utkast',
   oversettelser: 'Oversettelser',
+  'vekkerklokke-rapport': 'Vekkerklokke-rapporter',
   'innspill-forslag': 'Innspill-forslag',
 };
 
@@ -77,6 +85,9 @@ export function parseGodkjenningType(value: string | null | undefined): Godkjenn
   switch (value) {
     case 'systemutkast':
       return 'alle';
+    case 'blogg-redaksjon':
+    case 'saker-avstemninger':
+    case 'vurdering':
     case 'blogginnlegg':
     case 'om-folkets-meninger':
     case 'debattutkast':
@@ -84,6 +95,7 @@ export function parseGodkjenningType(value: string | null | undefined): Godkjenn
     case 'sammendrag':
     case 'sak-utkast':
     case 'oversettelser':
+    case 'vekkerklokke-rapport':
     case 'innspill-forslag':
     case 'alle':
       return value;
@@ -189,10 +201,36 @@ export const ADMIN_LEGACY_PATH_REDIRECTS: readonly AdminLegacyRedirect[] = [
     destinationPath: `${adminHubRoutes.innhold.publiseringsstudio}?fane=blogg`,
   },
   {
+    sourcePath: '/dashboard/admin/innhold/redaksjonspult/gjennomgang',
+    destinationPath: adminHubRoutes.godkjenning,
+    preserveQuery: true,
+    remapSearch: (search) => {
+      const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+      const item = params.get('item')?.trim();
+      if (item) return godkjenningHref('alle', { item });
+      return godkjenningHref('alle');
+    },
+  },
+  {
     sourcePath: '/dashboard/admin/innhold/redaksjonspult',
     destinationPath: adminHubRoutes.godkjenning,
     preserveQuery: true,
     remapSearch: () => godkjenningHref('alle'),
+  },
+  {
+    sourcePath: '/dashboard/admin/innhold/vekkerklokke-rapport',
+    destinationPath: adminHubRoutes.godkjenning,
+    preserveQuery: true,
+    remapSearch: (search) => {
+      const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+      const id = params.get('id')?.trim();
+      if (id) {
+        return godkjenningHref('vekkerklokke-rapport', {
+          item: `vekkerklokke-rapport:${id}`,
+        });
+      }
+      return godkjenningHref('vekkerklokke-rapport');
+    },
   },
   {
     sourcePath: '/dashboard/admin/oppgaver',
@@ -217,6 +255,18 @@ export function resolveAdminLegacyRedirect(
   search: string,
 ): string | null {
   const normalized = pathname.replace(/\/+$/, '') || '/';
+
+  const vekkerklokkePrefix = '/dashboard/admin/innhold/vekkerklokke-rapport/';
+  if (normalized.startsWith(vekkerklokkePrefix)) {
+    const id = decodeURIComponent(
+      normalized.slice(vekkerklokkePrefix.length).split('/')[0] ?? '',
+    ).trim();
+    if (id) {
+      return godkjenningHref('vekkerklokke-rapport', {
+        item: `vekkerklokke-rapport:${id}`,
+      });
+    }
+  }
 
   const exact = ADMIN_LEGACY_PATH_REDIRECTS.find((row) => row.sourcePath === normalized);
   const match =

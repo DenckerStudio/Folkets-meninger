@@ -30,4 +30,11 @@ assert.equal(isFmAdminMiddlewarePublicPath('/api/e2e/formbricks/surveys'), true)
 if (prevFb === undefined) delete process.env.FM_FORMBRICKS_E2E;
 else process.env.FM_FORMBRICKS_E2E = prevFb;
 
+const prevGq = process.env.FM_GODKJENNING_QUEUE_E2E;
+process.env.FM_GODKJENNING_QUEUE_E2E = '1';
+assert.equal(isFmAdminMiddlewarePublicPath('/e2e/godkjenning-queue'), true);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/godkjenning/batch'), true);
+if (prevGq === undefined) delete process.env.FM_GODKJENNING_QUEUE_E2E;
+else process.env.FM_GODKJENNING_QUEUE_E2E = prevGq;
+
 console.log('lib/admin/middleware-public-paths.test.ts: ok');

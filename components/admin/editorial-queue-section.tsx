@@ -54,17 +54,31 @@ type EditorialQueueSectionProps = {
   typeFilter: string;
   /** Skjul typevelger når overordnet fane styrer typen. */
   hideTypeFilter?: boolean;
+  selectedItemKey?: string | null;
+  onSelectItem?: (key: string | null) => void;
+  refreshToken?: number;
+  batchEnabled?: boolean;
+  onBatchComplete?: () => void;
 };
+
+const BATCH_TYPES = new Set<EditorialQueueItem['contentType']>(['sammendrag', 'oversettelse']);
 
 export function EditorialQueueSection({
   typeFilter,
   hideTypeFilter = false,
+  selectedItemKey = null,
+  onSelectItem,
+  refreshToken = 0,
+  batchEnabled = false,
+  onBatchComplete,
 }: EditorialQueueSectionProps) {
   const [items, setItems] = useState<EditorialQueueItem[]>([]);
   const [error, setError] = useState('');
+  const [batchMessage, setBatchMessage] = useState('');
   const [search, setSearch] = useState('');
-  const [showCalendar, setShowCalendar] = useState(true);
+  const [showCalendar, setShowCalendar] = useState(false);
   const [weekOffset, setWeekOffset] = useState(0);
+  const [selectedBatch, setSelectedBatch] = useState<Set<string>>(() => new Set());
   const [pending, startTransition] = useTransition();
 
   const load = useCallback(() => {
@@ -87,6 +101,48 @@ export function EditorialQueueSection({
   useEffect(() => {
     load();
   }, [load]);
+
+  const runBatchApprove = () => {
+    const keys = [...selectedBatch];
+    if (keys.length === 0) return;
+    startTransition(async () => {
+      setBatchMessage('');
+      setError('');
+      const res = await fetch('/api/admin/godkjenning/batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'approve_vurdering', keys }),
+      });
+      const json = (await res.json()) as {
+        okCount?: number;
+        skippedCount?: number;
+        failed?: Array<{ key: string; error: string }>;
+        error?: string;
+      };
+      if (!res.ok) {
+        setError(typeof json.error === 'string' ? json.error : 'Batch-godkjenning feilet.');
+        return;
+      }
+      const failed = json.failed ?? [];
+      setBatchMessage(
+        failed.length === 0
+          ? `Godkjente ${json.okCount ?? 0} utkast (${json.skippedCount ?? 0} hoppet over).`
+          : `Delvis fullført: ${json.okCount ?? 0} ok, ${failed.length} feilet.`,
+      );
+      setSelectedBatch(new Set());
+      load();
+      onBatchComplete?.();
+    });
+  };
+
+  const toggleBatchKey = (key: string) => {
+    setSelectedBatch((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
 
   const weekStart = useMemo(() => {
     const anchor = addOsloCalendarDays(startOfIsoWeekOslo(new Date()), weekOffset * 7);
@@ -151,6 +207,34 @@ export function EditorialQueueSection({
           {error}
         </p>
       ) : null}
+      {batchMessage ? (
+        <p className="text-sm text-muted-foreground" role="status">
+          {batchMessage}
+        </p>
+      ) : null}
+
+      {batchEnabled ? (
+        <div
+          className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/20 p-3"
+          data-testid="godkjenning-batch-bar"
+        >
+          <p className="text-sm text-foreground">
+            Batch: velg sammendrag og oversettelser, deretter godkjenn uten å overskrive manuelle
+            vurderinger.
+          </p>
+          <button
+            type="button"
+            disabled={pending || selectedBatch.size === 0}
+            onClick={runBatchApprove}
+            className={cn(
+              'inline-flex min-h-11 items-center justify-center rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:opacity-90 disabled:opacity-50',
+              VURDER_FOCUS_RING,
+            )}
+          >
+            Godkjenn valgte ({selectedBatch.size})
+          </button>
+        </div>
+      ) : null}
 
       {showCalendar ? (
         <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
@@ -196,7 +280,7 @@ export function EditorialQueueSection({
               </button>
             </div>
           </div>
-          <CalendarWeekGrid buckets={calendarBuckets} />
+          <CalendarWeekGrid buckets={calendarBuckets} onSelectItem={onSelectItem} />
         </section>
       ) : null}
 
@@ -214,12 +298,31 @@ export function EditorialQueueSection({
         />
       ) : null}
 
-      <ul className="space-y-3" aria-busy={pending}>
+      <ul className="space-y-3" aria-busy={pending} data-testid="godkjenning-queue-list">
         {items.map((item) => (
           <li key={item.key}>
-            <article className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+            <article
+              className={cn(
+                'rounded-2xl border bg-card p-4 shadow-sm transition-colors',
+                selectedItemKey === item.key
+                  ? 'border-brand ring-1 ring-brand/30'
+                  : 'border-border',
+              )}
+            >
               <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div className="min-w-0 flex-1 space-y-2">
+                  {batchEnabled && BATCH_TYPES.has(item.contentType) ? (
+                    <label className="flex min-h-11 items-center gap-2 text-sm text-foreground">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 rounded border-border"
+                        checked={selectedBatch.has(item.key)}
+                        onChange={() => toggleBatchKey(item.key)}
+                        data-testid={`godkjenning-batch-${item.key.replaceAll(':', '--')}`}
+                      />
+                      Velg til batch
+                    </label>
+                  ) : null}
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground">
                       {EDITORIAL_CONTENT_TYPE_LABELS[item.contentType]}
@@ -250,16 +353,31 @@ export function EditorialQueueSection({
                     {item.hint ? ` · ${item.hint}` : ''}
                   </p>
                 </div>
-                <Link
-                  href={item.reviewHref}
-                  className={cn(
-                    'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:opacity-90 lg:w-auto',
-                    VURDER_FOCUS_RING,
-                  )}
-                >
-                  <Newspaper className="h-4 w-4 shrink-0" aria-hidden />
-                  Gjennomgang
-                </Link>
+                {onSelectItem ? (
+                  <button
+                    type="button"
+                    onClick={() => onSelectItem(item.key)}
+                    className={cn(
+                      'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:opacity-90 lg:w-auto',
+                      VURDER_FOCUS_RING,
+                    )}
+                    data-testid={`godkjenning-open-${item.key.replaceAll(':', '--')}`}
+                  >
+                    <Newspaper className="h-4 w-4 shrink-0" aria-hidden />
+                    Åpne
+                  </button>
+                ) : (
+                  <Link
+                    href={item.reviewHref}
+                    className={cn(
+                      'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:opacity-90 lg:w-auto',
+                      VURDER_FOCUS_RING,
+                    )}
+                  >
+                    <Newspaper className="h-4 w-4 shrink-0" aria-hidden />
+                    Gjennomgang
+                  </Link>
+                )}
               </div>
             </article>
           </li>
@@ -271,6 +389,7 @@ export function EditorialQueueSection({
 
 function CalendarWeekGrid(props: {
   buckets: ReturnType<typeof bucketEditorialQueueByOsloWeek>;
+  onSelectItem?: (key: string | null) => void;
 }) {
   return (
     <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-7">
@@ -286,13 +405,24 @@ function CalendarWeekGrid(props: {
             <ul className="mt-2 space-y-1">
               {bucket.items.slice(0, 4).map((item) => (
                 <li key={item.key}>
-                  <Link
-                    href={item.reviewHref}
-                    className="block truncate text-xs text-brand hover:underline"
-                    title={item.title}
-                  >
-                    {item.title}
-                  </Link>
+                  {props.onSelectItem ? (
+                    <button
+                      type="button"
+                      onClick={() => props.onSelectItem?.(item.key)}
+                      className="block w-full truncate text-left text-xs text-brand hover:underline"
+                      title={item.title}
+                    >
+                      {item.title}
+                    </button>
+                  ) : (
+                    <Link
+                      href={item.reviewHref}
+                      className="block truncate text-xs text-brand hover:underline"
+                      title={item.title}
+                    >
+                      {item.title}
+                    </Link>
+                  )}
                 </li>
               ))}
               {bucket.items.length > 4 ? (

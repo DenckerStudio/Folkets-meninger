@@ -132,6 +132,13 @@ export default async function AdminWakeupReportDetailPage({ params }: PageProps)
       ) : null}
 
       <div className="flex flex-wrap gap-3">
+        <a
+          href={`/api/admin/wakeup-reports/${encodeURIComponent(row.id)}/pdf`}
+          className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm font-medium hover:bg-muted"
+          data-testid="wakeup-download-pdf"
+        >
+          Last ned PDF (Gotenberg)
+        </a>
         <Link
           href={row.topicHref}
           className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm font-medium hover:bg-muted"
