@@ -40,6 +40,7 @@ export async function handleAdminSiteFeedbackGet(
   const url = new URL(request.url);
   const parsed = adminSiteFeedbackListQuerySchema.safeParse({
     status: url.searchParams.get('status') ?? undefined,
+    workflow: url.searchParams.get('workflow') ?? undefined,
     category: url.searchParams.get('category') ?? undefined,
     page: url.searchParams.get('page') ?? undefined,
     pageSize: url.searchParams.get('pageSize') ?? undefined,

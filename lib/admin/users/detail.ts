@@ -1,0 +1,143 @@
+import 'server-only';
+
+import { e2eGetUserDetail } from '@/lib/admin/henvendelser/e2e-store';
+import { isBrukereDetailE2eMode } from '@/lib/admin/henvendelser/e2e-mode';
+import type { ContactMessageAdminRow } from '@/lib/admin/contact-messages/types';
+import type { SiteFeedbackAdminRow } from '@/lib/admin/site-feedback/types';
+import { getAdminUserById } from '@/lib/admin/users/service';
+import type { AdminUserRow } from '@/lib/admin/users/types';
+import { getServiceSupabase } from '@/lib/supabase';
+
+export type AdminUserInquiries = {
+  innspill: SiteFeedbackAdminRow[];
+  kontakt: ContactMessageAdminRow[];
+};
+
+export type AdminUserDetail = {
+  user: AdminUserRow;
+  inquiries: AdminUserInquiries;
+  activity: {
+    pollVotesApprox: number | null;
+    opinionsApprox: number | null;
+  };
+};
+
+async function fetchInquiriesByEmail(email: string): Promise<AdminUserInquiries> {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) {
+    return { innspill: [], kontakt: [] };
+  }
+
+  if (isBrukereDetailE2eMode()) {
+    const detail = e2eGetUserDetail('e2e-user-1');
+    return detail?.inquiries ?? { innspill: [], kontakt: [] };
+  }
+
+  const service = getServiceSupabase();
+
+  const [innspillRes, kontaktRes] = await Promise.all([
+    service
+      .from('site_feedback')
+      .select('*')
+      .ilike('email', normalized)
+      .order('created_at', { ascending: false })
+      .limit(20),
+    service
+      .from('contact_messages')
+      .select('*')
+      .ilike('email', normalized)
+      .order('created_at', { ascending: false })
+      .limit(20),
+  ]);
+
+  const innspill: SiteFeedbackAdminRow[] = [];
+  for (const raw of innspillRes.data ?? []) {
+    const row = raw as Record<string, unknown>;
+    if (typeof row.id !== 'string') continue;
+    innspill.push({
+      id: row.id,
+      created_at: String(row.created_at ?? ''),
+      name: typeof row.name === 'string' ? row.name : null,
+      email: String(row.email ?? ''),
+      category: row.category as SiteFeedbackAdminRow['category'],
+      message: String(row.message ?? ''),
+      page_path: typeof row.page_path === 'string' ? row.page_path : null,
+      status: row.status as SiteFeedbackAdminRow['status'],
+      handled_at: typeof row.handled_at === 'string' ? row.handled_at : null,
+      handled_by: typeof row.handled_by === 'string' ? row.handled_by : null,
+      suggested_category: typeof row.suggested_category === 'string' ? row.suggested_category : null,
+      suggested_duplicate_of:
+        typeof row.suggested_duplicate_of === 'string' ? row.suggested_duplicate_of : null,
+      suggested_spam: typeof row.suggested_spam === 'boolean' ? row.suggested_spam : null,
+      suggested_privacy_flag:
+        typeof row.suggested_privacy_flag === 'boolean' ? row.suggested_privacy_flag : null,
+      suggestion_model: typeof row.suggestion_model === 'string' ? row.suggestion_model : null,
+      suggested_at: typeof row.suggested_at === 'string' ? row.suggested_at : null,
+    });
+  }
+
+  const kontakt: ContactMessageAdminRow[] = [];
+  for (const raw of kontaktRes.data ?? []) {
+    const row = raw as Record<string, unknown>;
+    if (typeof row.id !== 'string') continue;
+    kontakt.push({
+      id: row.id,
+      created_at: String(row.created_at ?? ''),
+      updated_at: String(row.updated_at ?? row.created_at ?? ''),
+      name: String(row.name ?? ''),
+      email: String(row.email ?? ''),
+      category: row.category as ContactMessageAdminRow['category'],
+      subject: typeof row.subject === 'string' ? row.subject : null,
+      message: String(row.message ?? ''),
+      page_url: typeof row.page_url === 'string' ? row.page_url : null,
+      status: row.status as ContactMessageAdminRow['status'],
+      admin_notes: typeof row.admin_notes === 'string' ? row.admin_notes : null,
+    });
+  }
+
+  return { innspill, kontakt };
+}
+
+export async function getAdminUserDetail(
+  adminUserId: string,
+  targetUserId: string,
+): Promise<AdminUserDetail | null> {
+  if (isBrukereDetailE2eMode()) {
+    const e2e = e2eGetUserDetail(targetUserId);
+    if (!e2e) return null;
+    return {
+      user: e2e.user,
+      inquiries: e2e.inquiries,
+      activity: { pollVotesApprox: 3, opinionsApprox: 1 },
+    };
+  }
+
+  const user = await getAdminUserById(adminUserId, targetUserId);
+  if (!user) return null;
+
+  const inquiries = user.email ? await fetchInquiriesByEmail(user.email) : { innspill: [], kontakt: [] };
+
+  let pollVotesApprox: number | null = null;
+  let opinionsApprox: number | null = null;
+  if (process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+    const service = getServiceSupabase();
+    const [{ count: votes }, { count: opinions }] = await Promise.all([
+      service
+        .from('poll_vote_receipts')
+        .select('poll_id', { count: 'exact', head: true })
+        .eq('user_id', targetUserId),
+      service
+        .from('citizen_opinions')
+        .select('id', { count: 'exact', head: true })
+        .eq('author_user_id', targetUserId),
+    ]);
+    pollVotesApprox = votes ?? 0;
+    opinionsApprox = opinions ?? 0;
+  }
+
+  return {
+    user,
+    inquiries,
+    activity: { pollVotesApprox, opinionsApprox },
+  };
+}
