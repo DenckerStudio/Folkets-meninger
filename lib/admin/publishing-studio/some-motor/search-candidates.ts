@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { buildCorpusMapForIssueIds } from '@/lib/admin/publishing-studio/some-motor/issue-corpus';
 import type { SomeMotorCandidate } from '@/lib/admin/publishing-studio/some-motor/types';
 import { PUBLIC_APP_URL, routes } from '@/lib/routes';
 import {
@@ -11,19 +12,6 @@ import { getRepresentanter } from '@/lib/stortinget';
 
 function formatNbDateRange(startIsoDate: string, endIsoDate: string): string {
   return `${startIsoDate}–${endIsoDate}`;
-}
-
-async function fetchIssueTitles(ids: string[]): Promise<Map<string, string>> {
-  if (!ids.length || !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return new Map();
-  const service = getServiceSupabase();
-  const { data } = await service.from('stortinget_issues').select('id, title').in('id', ids);
-  const map = new Map<string, string>();
-  for (const row of data ?? []) {
-    const id = typeof row.id === 'string' ? row.id : '';
-    const title = typeof row.title === 'string' ? row.title.trim() : '';
-    if (id && title) map.set(id, title);
-  }
-  return map;
 }
 
 async function politicianNameByStortingetId(repId: string): Promise<string | null> {
@@ -58,11 +46,11 @@ export async function buildSomeMotorSearchCandidates(
   if (!rows.length) return [];
 
   const issueIds = rows.filter((r) => r.matchedKind === 'sak').map((r) => r.matchedEntityHint);
-  const issueTitles = await fetchIssueTitles(issueIds);
+  const issueCorpus = await buildCorpusMapForIssueIds(issueIds);
 
   const out: SomeMotorCandidate[] = [];
   for (const row of rows.slice(0, 3)) {
-    const built = await rowToCandidate(row, issueTitles, period);
+    const built = await rowToCandidate(row, issueCorpus, period);
     if (built) out.push(built);
   }
   return out;
@@ -70,21 +58,23 @@ export async function buildSomeMotorSearchCandidates(
 
 async function rowToCandidate(
   row: MatchedSearchEntityRow,
-  issueTitles: Map<string, string>,
+  issueCorpus: Map<string, { corpus: string; suggestedLead: string; title: string }>,
   period: { start: string; end: string },
 ): Promise<SomeMotorCandidate | null> {
   const periodLabel = formatNbDateRange(period.start, period.end);
 
   if (row.matchedKind === 'sak') {
     const issueId = row.matchedEntityHint;
-    const title = issueTitles.get(issueId);
+    const enriched = issueCorpus.get(issueId);
+    const title = enriched?.title;
     if (!title) return null;
     const url = `${PUBLIC_APP_URL}${routes.sak(issueId)}`;
-    const corpus = [
-      title,
-      issueId,
-      `Antall søk ${periodLabel}: ${row.count}`,
-    ].join('\n');
+    const corpus = enriched
+      ? `${enriched.corpus}\nAntall anonyme søk ${periodLabel}: ${row.count}`
+      : [title, issueId, `Antall søk ${periodLabel}: ${row.count}`].join('\n');
+    const suggestedBody =
+      enriched?.suggestedLead ||
+      `${title} — flere søker på Folkets Meninger (${row.count} søk ${periodLabel}).`;
     return {
       fingerprint: `search:sak:${issueId}`,
       autoSourceKind: 'search',
@@ -93,7 +83,7 @@ async function rowToCandidate(
       relatedTitle: title,
       canonicalUrl: url,
       sourceCorpus: corpus,
-      suggestedBody: `Flere søker etter ${title} på Folkets Meninger (${row.count} søk ${periodLabel}).`,
+      suggestedBody,
       factReceipt: {
         sources: [{ label: 'Anonyme søk (search_query_logs)', url }],
         verifiedNumbers: [

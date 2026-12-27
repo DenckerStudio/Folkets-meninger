@@ -7,6 +7,8 @@ export type SomeMotorOpsGenerateBody = {
   scope: SomeMotorOpsScope;
   /** Kun for tester og feilsøking — blokkerer ikke n8n. */
   sync: boolean;
+  /** Returnerer kandidater og tekst uten å lagre utkast (krever sync eller gir 200 med detaljer). */
+  dryRun: boolean;
   excludeBlogSlugs: ReadonlySet<string> | null;
 };
 
@@ -17,6 +19,7 @@ export type ParseSomeMotorOpsBodyResult =
 const OPS_SCOPES = new Set<SomeMotorOpsScope>(['all', 'blog', 'non_blog']);
 
 export const SOME_MOTOR_NON_BLOG_SOURCE_KINDS: SomeMotorAutoSourceKind[] = [
+  'stortinget_activity',
   'traffic',
   'search',
   'ord_vs_handling',
@@ -81,11 +84,13 @@ export function parseSomeMotorOpsGenerateBody(raw: unknown): ParseSomeMotorOpsBo
   }
 
   const sync = record.sync === true;
+  const dryRun = record.dryRun === true;
   return {
     ok: true,
     body: {
       scope: scopeParsed,
       sync,
+      dryRun,
       excludeBlogSlugs: excludeParsed.slugs,
     },
   };
@@ -113,6 +118,7 @@ export function scopeToSourceKinds(scope: SomeMotorOpsScope): SomeMotorAutoSourc
 export function runOptionsFromOpsBody(body: SomeMotorOpsGenerateBody): {
   sourceKinds?: SomeMotorAutoSourceKind[];
   excludeBlogSlugs?: ReadonlySet<string>;
+  dryRun?: boolean;
 } {
   const sourceKinds = scopeToSourceKinds(body.scope);
   const exclude = body.excludeBlogSlugs;
@@ -120,6 +126,7 @@ export function runOptionsFromOpsBody(body: SomeMotorOpsGenerateBody): {
   const out: {
     sourceKinds?: SomeMotorAutoSourceKind[];
     excludeBlogSlugs?: ReadonlySet<string>;
+    dryRun?: boolean;
   } = {};
 
   if (sourceKinds) {
@@ -127,6 +134,9 @@ export function runOptionsFromOpsBody(body: SomeMotorOpsGenerateBody): {
   }
   if (exclude && exclude.size > 0) {
     out.excludeBlogSlugs = exclude;
+  }
+  if (body.dryRun) {
+    out.dryRun = true;
   }
   return out;
 }

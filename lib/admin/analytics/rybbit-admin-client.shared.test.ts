@@ -20,6 +20,12 @@ try {
   assert.ok(config);
   assert.equal(config?.baseUrl, 'http://rybbit.lan:3085');
   assert.equal(config?.siteId, 'abc');
+  assert.deepEqual(getMissingRybbitInsightEnvKeys(), []);
+
+  delete process.env.RYBBIT_SITE_ID;
+  process.env.NEXT_PUBLIC_RYBBIT_SITE_ID = 'from-public';
+  assert.deepEqual(getMissingRybbitInsightEnvKeys(), []);
+  assert.equal(readRybbitAdminClientConfigFromEnv()?.siteId, 'from-public');
 } finally {
   process.env = envBackup;
 }

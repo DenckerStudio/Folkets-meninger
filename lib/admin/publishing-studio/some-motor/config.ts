@@ -8,6 +8,8 @@ export type SomeMotorFreshnessConfig = {
   researchSeriousnessMin: number;
   blogLookbackDays: number;
   debattenLookbackDays: number;
+  stortingetLookbackDays: number;
+  stortingetCandidateLimit: number;
 };
 
 function readPositiveInt(envKey: string, fallback: number): number {
@@ -23,6 +25,8 @@ export function readSomeMotorFreshnessConfig(): SomeMotorFreshnessConfig {
     recentActivityDays: readPositiveInt('PUBLISHING_SOME_RECENT_ACTIVITY_DAYS', 30),
     researchSeriousnessMin: readPositiveInt('PUBLISHING_SOME_RESEARCH_SERIOUSNESS_MIN', 55),
     blogLookbackDays: readPositiveInt('PUBLISHING_SOME_BLOG_LOOKBACK_DAYS', 14),
-    debattenLookbackDays: readPositiveInt('PUBLISHING_SOME_DEBATTEN_LOOKBACK_DAYS', 3),
+    debattenLookbackDays: readPositiveInt('PUBLISHING_SOME_DEBATTEN_LOOKBACK_DAYS', 14),
+    stortingetLookbackDays: readPositiveInt('PUBLISHING_SOME_STORTINGET_LOOKBACK_DAYS', 14),
+    stortingetCandidateLimit: readPositiveInt('PUBLISHING_SOME_STORTINGET_CANDIDATE_LIMIT', 8),
   };
 }

@@ -10,6 +10,8 @@ import {
   type SomeMotorOpsScope,
 } from '@/lib/admin/publishing-studio/some-motor/ops-request';
 import {
+  recordSomeMotorRunFailure,
+  recordSomeMotorRunSuccess,
   releaseSomeMotorRunLock,
   someMotorRunLockStatus,
   tryAcquireSomeMotorRunLock,
@@ -23,6 +25,7 @@ export type RunSomeMotorFn = (
   options?: {
     sourceKinds?: SomeMotorAutoSourceKind[];
     excludeBlogSlugs?: ReadonlySet<string>;
+    dryRun?: boolean;
   },
 ) => Promise<SomeMotorRunResult>;
 
@@ -44,22 +47,32 @@ function storageUnavailable(): SomeMotorOpsGenerateResult {
   };
 }
 
+function motorResultBody(body: SomeMotorOpsGenerateBody, result: SomeMotorRunResult): JsonBody {
+  return {
+    ok: true,
+    status: 'completed',
+    scope: body.scope,
+    dryRun: result.dryRun === true,
+    candidateCount: result.candidateCount ?? null,
+    createdCount: result.created.length,
+    skippedCount: result.skipped.length,
+    created: result.created,
+    skipped: result.skipped,
+    previews: result.previews ?? null,
+    channels: result.channels,
+    missingOptionalEnv: listMissingSomeMotorOptionalEnvKeyNames(),
+  };
+}
+
 async function executeMotor(
   body: SomeMotorOpsGenerateBody,
   deps: SomeMotorOpsGenerateDeps,
 ): Promise<JsonBody> {
   const result = await deps.runSomeMotor(new Date(), null, runOptionsFromOpsBody(body));
-  return {
-    ok: true,
-    status: 'completed',
-    scope: body.scope,
-    createdCount: result.created.length,
-    skippedCount: result.skipped.length,
-    created: result.created,
-    skipped: result.skipped,
-    channels: result.channels,
-    missingOptionalEnv: listMissingSomeMotorOptionalEnvKeyNames(),
-  };
+  if (!body.dryRun) {
+    recordSomeMotorRunSuccess(result);
+  }
+  return motorResultBody(body, result);
 }
 
 export async function handleSomeMotorOpsGeneratePost(
@@ -77,6 +90,13 @@ export async function handleSomeMotorOpsGeneratePost(
     return { status: 400, body: { error: parsed.error } };
   }
   const body = parsed.body;
+
+  if (body.dryRun && !body.sync) {
+    return {
+      status: 400,
+      body: { error: 'dryRun krever sync: true (ingen bakgrunnslagring uten full respons).' },
+    };
+  }
 
   if (body.sync) {
     if (!tryAcquireSomeMotorRunLock()) {
@@ -114,16 +134,20 @@ export async function handleSomeMotorOpsGeneratePost(
     deps
       .runSomeMotor(new Date(), null, runOptionsFromOpsBody(body))
       .then((result) => {
+        recordSomeMotorRunSuccess(result);
         console.info(
           '[some-motor/ops] completed',
           JSON.stringify({
             scope: body.scope,
             created: result.created.length,
             skipped: result.skipped.length,
+            candidates: result.candidateCount ?? null,
           }),
         );
       })
       .catch((err) => {
+        const message = err instanceof Error ? err.message : String(err);
+        recordSomeMotorRunFailure(message);
         console.error('[some-motor/ops] background run failed:', err);
       })
       .finally(() => {

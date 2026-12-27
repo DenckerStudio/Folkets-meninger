@@ -9,8 +9,10 @@ import {
 } from '@/lib/admin/publishing-studio/some-motor/config';
 import { runSomeMotorEditorialGuard } from '@/lib/admin/publishing-studio/some-motor/editorial-guard';
 import { evaluateSomeMotorIssueFreshness } from '@/lib/admin/publishing-studio/some-motor/freshness';
+import { loadSomeMotorPoliticianSurnameSet } from '@/lib/admin/publishing-studio/some-motor/politician-surnames-loader';
 import type {
   SomeMotorAutoSourceKind,
+  SomeMotorRunPreview,
   SomeMotorRunResult,
   SomeMotorSkipEntry,
 } from '@/lib/admin/publishing-studio/some-motor/types';
@@ -22,6 +24,8 @@ import {
 export type RunSomeMotorOptions = {
   sourceKinds?: SomeMotorAutoSourceKind[];
   excludeBlogSlugs?: ReadonlySet<string>;
+  /** Ingen lagring i publishing_some_drafts; returnerer forhåndsvisning per kanal. */
+  dryRun?: boolean;
 };
 
 export async function runSomeMotorGeneration(
@@ -43,6 +47,8 @@ export async function runSomeMotorGeneration(
   }
   const created: SomeMotorRunResult['created'] = [];
   const skipped: SomeMotorSkipEntry[] = [];
+  const previews: SomeMotorRunPreview[] = [];
+  const politicianSurnameSet = await loadSomeMotorPoliticianSurnameSet();
 
   for (const candidate of candidates) {
     if (candidate.issueId) {
@@ -97,6 +103,7 @@ export async function runSomeMotorGeneration(
         const guard = runSomeMotorEditorialGuard({
           postText: composed.composedPreview,
           sourceCorpus: candidate.sourceCorpus,
+          politicianSurnameSet,
         });
         return { composed, length, guard };
       }
@@ -126,6 +133,20 @@ export async function runSomeMotorGeneration(
           fingerprint,
           reason: 'editorial_guard',
           detail: guard.reasons.join(' '),
+        });
+        continue;
+      }
+
+      if (options.dryRun) {
+        previews.push({
+          fingerprint,
+          channel,
+          autoSourceKind: candidate.autoSourceKind,
+          relatedTitle: candidate.relatedTitle,
+          composedPreview: composed.composedPreview,
+          bodyText: composed.bodyText,
+          copySource: composed.copySource,
+          linkUrl: composed.linkUrl,
         });
         continue;
       }
@@ -179,5 +200,13 @@ export async function runSomeMotorGeneration(
     }
   }
 
-  return { ok: true, created, skipped, channels: [...AUTO_SOME_CHANNELS] };
+  return {
+    ok: true,
+    created,
+    skipped,
+    channels: [...AUTO_SOME_CHANNELS],
+    candidateCount: candidates.length,
+    previews: options.dryRun ? previews : undefined,
+    dryRun: options.dryRun === true,
+  };
 }

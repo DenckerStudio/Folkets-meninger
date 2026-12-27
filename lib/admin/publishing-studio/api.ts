@@ -14,6 +14,7 @@ import {
 import { createPostizDraftFromStudio } from '@/lib/admin/publishing-studio/postiz-client';
 import { defaultNextOsloMorningUtc } from '@/lib/format/oslo-datetime';
 import { authorizeSomeMotorGenerateRequest } from '@/lib/admin/publishing-studio/motor-auth';
+import { normalizeBlogSomeDraftBody } from '@/lib/admin/publishing-studio/some-motor/blog-ingest-guard';
 import { runSomeMotorGeneration } from '@/lib/admin/publishing-studio/some-motor/run';
 import {
   createNewsletterDraftForAdmin,
@@ -123,8 +124,20 @@ export async function handleSomeDraftsPost(
     return { status: 400, body: { error: 'Ugyldig utkast' } };
   }
 
+  const normalized = await normalizeBlogSomeDraftBody({
+    channel: parsed.data.channel,
+    body_text: parsed.data.body_text ?? '',
+    related_kind: parsed.data.related_kind ?? null,
+    related_id: parsed.data.related_id ?? null,
+    link_url: parsed.data.link_url ?? null,
+  });
+  if (!normalized.ok) {
+    return { status: 400, body: { error: normalized.error } };
+  }
+
   const payload = {
     ...parsed.data,
+    body_text: normalized.body_text,
     hashtags: sanitizeSomeHashtagsInput(parsed.data.hashtags),
   };
 

@@ -15,6 +15,8 @@ if (ok.ok) {
 }
 
 const nonBlog = parseSomeMotorOpsGenerateBody({ scope: 'non_blog' });
+const dry = parseSomeMotorOpsGenerateBody({ scope: 'non_blog', sync: true, dryRun: true });
+assert.equal(dry.ok && dry.body.dryRun, true);
 assert.equal(nonBlog.ok, true);
 if (nonBlog.ok) {
   assert.deepEqual(scopeToSourceKinds('non_blog'), SOME_MOTOR_NON_BLOG_SOURCE_KINDS);

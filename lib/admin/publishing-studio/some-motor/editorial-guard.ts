@@ -26,6 +26,7 @@ export function runSomeMotorEditorialGuard(input: {
   personNames?: string[];
   exactDates?: string[];
   documentIds?: string[];
+  politicianSurnameSet?: ReadonlySet<string>;
 }): EditorialGuardResult {
   const reasons: string[] = [];
   const corpus = input.sourceCorpus.trim();
@@ -62,7 +63,8 @@ export function runSomeMotorEditorialGuard(input: {
     }
   }
 
-  for (const surname of extractKnownPoliticianSurnamesFromPostText(text)) {
+  const surnameSet = input.politicianSurnameSet;
+  for (const surname of extractKnownPoliticianSurnamesFromPostText(text, surnameSet)) {
     if (!surnameSupportedByCorpus(surname, corpus)) {
       reasons.push(`Politikernavnet «${surname}» finnes ikke i kildeteksten.`);
     }

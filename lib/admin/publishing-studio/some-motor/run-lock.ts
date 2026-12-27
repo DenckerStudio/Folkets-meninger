@@ -1,6 +1,11 @@
+import type { SomeMotorRunResult } from '@/lib/admin/publishing-studio/some-motor/types';
+
 type SomeMotorRunLockState = {
   running: boolean;
   startedAt: string | null;
+  lastResult: SomeMotorRunResult | null;
+  lastCompletedAt: string | null;
+  lastError: string | null;
 };
 
 const DEFAULT_LOCK_MAX_MS = 2 * 60 * 60 * 1000;
@@ -11,7 +16,13 @@ const globalForLock = globalThis as typeof globalThis & {
 
 function lockState(): SomeMotorRunLockState {
   if (!globalForLock.__fmSomeMotorRunLock) {
-    globalForLock.__fmSomeMotorRunLock = { running: false, startedAt: null };
+    globalForLock.__fmSomeMotorRunLock = {
+      running: false,
+      startedAt: null,
+      lastResult: null,
+      lastCompletedAt: null,
+      lastError: null,
+    };
   }
   return globalForLock.__fmSomeMotorRunLock;
 }
@@ -32,10 +43,32 @@ function isLockStale(startedAt: string, maxMs: number): boolean {
 export function someMotorRunLockStatus(): {
   running: boolean;
   startedAt: string | null;
+  lastCompletedAt: string | null;
+  lastError: string | null;
+  lastResult: SomeMotorRunResult | null;
   staleReleased?: boolean;
 } {
   const state = lockState();
-  return { running: state.running, startedAt: state.startedAt };
+  return {
+    running: state.running,
+    startedAt: state.startedAt,
+    lastCompletedAt: state.lastCompletedAt,
+    lastError: state.lastError,
+    lastResult: state.lastResult,
+  };
+}
+
+export function recordSomeMotorRunSuccess(result: SomeMotorRunResult): void {
+  const state = lockState();
+  state.lastResult = result;
+  state.lastCompletedAt = new Date().toISOString();
+  state.lastError = null;
+}
+
+export function recordSomeMotorRunFailure(message: string): void {
+  const state = lockState();
+  state.lastError = message;
+  state.lastCompletedAt = new Date().toISOString();
 }
 
 /**
