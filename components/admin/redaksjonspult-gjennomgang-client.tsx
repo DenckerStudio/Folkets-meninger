@@ -15,6 +15,7 @@ import { parseEditorialQueueItemKey } from '@/lib/admin/redaksjonspult/types';
 import type { BlogDraftEditSaved } from '@/lib/admin/blog-draft-edit';
 import { routes } from '@/lib/routes';
 import { FormbricksPollDraftEditor } from '@/components/admin/formbricks-poll-draft-editor';
+import { AdminMobileGodkjennAvvisBar } from '@/components/admin/admin-mobile-godkjenn-avvis-bar';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { cn } from '@/lib/utils';
 
@@ -346,19 +347,26 @@ function IssuePublishControls(props: {
   };
 
   return (
-    <div className="space-y-2 border-t border-border pt-4">
+    <div className="space-y-2 border-t border-border pt-4" data-testid="admin-sak-gjennomgang-publish">
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       <button
         type="button"
         disabled={pending || props.published}
         onClick={() => toggle(true)}
         className={cn(
-          'inline-flex min-h-11 items-center justify-center rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:opacity-90 disabled:opacity-50',
+          'hidden min-h-11 items-center justify-center rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:opacity-90 disabled:opacity-50 md:inline-flex',
           VURDER_FOCUS_RING,
         )}
       >
         Godkjenn SEO/publisering
       </button>
+      <AdminMobileGodkjennAvvisBar
+        disabled={pending || props.published}
+        godkjennLabel="Godkjenn"
+        avvisLabel="Avvis"
+        onGodkjenn={() => toggle(true)}
+        onAvvis={() => toggle(false)}
+      />
     </div>
   );
 }
