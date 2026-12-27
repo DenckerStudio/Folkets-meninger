@@ -1,0 +1,88 @@
+import { test, expect } from '@playwright/test';
+
+const OFFLINE_HEADING = 'Du er uten nett';
+
+async function waitForServiceWorkerReady(page: import('@playwright/test').Page) {
+  await page.goto('/');
+  await page.waitForFunction(async () => {
+    if (!('serviceWorker' in navigator)) return false;
+    const reg = await navigator.serviceWorker.getRegistration('/');
+    return Boolean(reg?.active);
+  });
+}
+
+async function listCachedUrls(page: import('@playwright/test').Page): Promise<string[]> {
+  return page.evaluate(async () => {
+    const urls: string[] = [];
+    const names = await caches.keys();
+    for (const name of names) {
+      if (!name.startsWith('fm-offline-')) continue;
+      const cache = await caches.open(name);
+      const keys = await cache.keys();
+      for (const req of keys) {
+        urls.push(new URL(req.url).pathname);
+      }
+    }
+    return urls;
+  });
+}
+
+test.describe('PWA offline shell', () => {
+  test('service worker registers on production build', async ({ page }) => {
+    await waitForServiceWorkerReady(page);
+    const scope = await page.evaluate(async () => {
+      const reg = await navigator.serviceWorker.getRegistration('/');
+      return reg?.scope ?? null;
+    });
+    expect(scope).toContain('http://127.0.0.1:3000/');
+  });
+
+  test('online navigation loads and recovers after offline', async ({ page, context }) => {
+    await waitForServiceWorkerReady(page);
+    await page.goto('/om-oss');
+    await expect(page.getByRole('heading', { name: 'Om Folkets Meninger', level: 1 })).toBeVisible();
+
+    await context.setOffline(true);
+    await page.evaluate(() => {
+      window.location.assign('/faq');
+    });
+    await expect(page.getByRole('heading', { name: OFFLINE_HEADING, level: 1 })).toBeVisible({
+      timeout: 15_000,
+    });
+
+    await context.setOffline(false);
+    await page.getByRole('button', { name: 'Prøv igjen' }).click();
+    await expect(page.getByRole('heading', { name: 'Spørsmål vi ofte får', level: 1 })).toBeVisible({
+      timeout: 30_000,
+    });
+  });
+
+  test('cache holds only public static assets', async ({ page }) => {
+    test.setTimeout(60_000);
+    await waitForServiceWorkerReady(page);
+    await page.goto('/');
+    await page.waitForLoadState('domcontentloaded');
+
+    const cached = await listCachedUrls(page);
+    expect(cached.length).toBeGreaterThan(0);
+    expect(cached).toContain('/offline.html');
+
+    const blocked = [/^\/api\//, /^\/auth\//, /^\/dashboard\/min-side/, /^\/_next\/data\//];
+    const htmlLike = cached.filter(
+      (p) =>
+        !p.startsWith('/_next/static/') &&
+        !p.startsWith('/icon-') &&
+        p !== '/offline.html' &&
+        p !== '/favicon.ico' &&
+        p !== '/manifest.webmanifest' &&
+        !p.endsWith('.woff2'),
+    );
+    expect(htmlLike).toEqual([]);
+
+    for (const path of cached) {
+      for (const pattern of blocked) {
+        expect(path).not.toMatch(pattern);
+      }
+    }
+  });
+});

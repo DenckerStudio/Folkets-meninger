@@ -16,6 +16,7 @@ import { UmamiScript } from '@/lib/analytics/umami-script';
 import { FormbricksProvider } from '@/components/formbricks/formbricks-provider';
 import { blogRssPath } from '@/lib/blog/urls';
 import { PWA_THEME_COLOR } from '@/lib/pwa/manifest-config';
+import { SERVICE_WORKER_REGISTRATION_SCRIPT } from '@/lib/pwa/service-worker-registration-script';
 import { rssFeedDiscoveryTitle, sakerRssPath } from '@/lib/rss/feeds';
 
 const geist = Geist({
@@ -86,6 +87,9 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
         ) : null}
         <RybbitScript />
         <FormbricksProvider />
+        {process.env.NODE_ENV === 'production' ? (
+          <script dangerouslySetInnerHTML={{ __html: SERVICE_WORKER_REGISTRATION_SCRIPT }} />
+        ) : null}
       </body>
     </html>
   );

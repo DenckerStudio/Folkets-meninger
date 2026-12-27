@@ -1,0 +1,4 @@
+/**
+ * Inline registration for `public/sw.js`. Kept in a module so layout stays readable.
+ */
+export const SERVICE_WORKER_REGISTRATION_SCRIPT = `(function(){try{if(!('serviceWorker' in navigator))return;var hadController=!!navigator.serviceWorker.controller;var reloading=false;navigator.serviceWorker.addEventListener('controllerchange',function(){if(!hadController){hadController=true;return;}if(reloading)return;reloading=true;window.location.reload();});window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js',{scope:'/'}).then(function(reg){reg.update();}).catch(function(){});});}catch(e){}})();`;
