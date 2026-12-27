@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict';
 import {
+  GODKJENNING_QUEUE_FILTER_OPTIONS,
+  godkjenningQueueTypeFilterParam,
   godkjenningTypeUsesEditorialQueue,
   godkjenningTypeUsesReviewPanel,
   mapGodkjenningTypeToEditorialQueue,
 } from '@/lib/admin/godkjenning/inbox-mapping';
 
 assert.equal(godkjenningTypeUsesEditorialQueue('blogginnlegg'), true);
-assert.equal(godkjenningTypeUsesReviewPanel('sammendrag'), true);
-assert.deepEqual(mapGodkjenningTypeToEditorialQueue('debattutkast'), ['debattutkast']);
+assert.equal(godkjenningTypeUsesReviewPanel('sammendrag'), false);
+assert.deepEqual(mapGodkjenningTypeToEditorialQueue('vurdering'), ['sammendrag', 'oversettelse']);
+assert.equal(
+  godkjenningQueueTypeFilterParam('blogg-redaksjon'),
+  'blogginnlegg,om-folkets-meninger,debattutkast',
+);
+assert.equal(GODKJENNING_QUEUE_FILTER_OPTIONS.length, 6);
 
 console.log('lib/admin/godkjenning/inbox-mapping.test.ts: ok');

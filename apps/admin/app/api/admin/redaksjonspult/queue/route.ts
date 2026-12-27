@@ -11,7 +11,6 @@ import {
   type EditorialQueueContentType,
 } from '@/lib/admin/redaksjonspult/types';
 import { isCmsConfigured } from '@/lib/cms/payload-client';
-
 export const dynamic = 'force-dynamic';
 
 function parseTypesParam(value: string | null): EditorialQueueContentType[] | null {
