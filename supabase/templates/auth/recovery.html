@@ -1,0 +1,30 @@
+<html>
+  <body style="margin:0;padding:0;background:#f8fafc;">
+    <div
+      style="max-width:520px;margin:0 auto;padding:32px 20px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:15px;line-height:1.5;color:#0f172a;"
+    >
+      <p style="margin:0 0 16px;">Hei!</p>
+      <p style="margin:0 0 20px;">
+        Vi fikk en forespørsel om å tilbakestille passordet for kontoen knyttet til
+        <span style="font-weight:600;">{{ .Email }}</span> på Folkets Meninger. Bruk koden under eller lenken
+        lenger ned for å velge et nytt passord.
+      </p>
+      <p
+        data-fm-auth-otp
+        style="margin:20px 0;padding:20px 24px;text-align:center;font-family:ui-monospace,Consolas,monospace;font-size:32px;font-weight:700;line-height:1.2;color:#0f172a;background:#f1f5f9;border-radius:12px;"
+      >{{ .Token }}</p>
+      <p style="margin:0 0 16px;font-size:14px;color:#475569;">
+        Lenke for nytt passord:
+        <a href="{{ .ConfirmationURL }}" style="color:#1d4ed8;word-break:break-all;">{{ .ConfirmationURL }}</a>
+      </p>
+      <p style="margin:0 0 24px;font-size:13px;color:#64748b;">
+        Del ikke koden med andre. Den utløper etter kort tid. Hvis du ikke ba om tilbakestilling, kan du
+        ignorere e-posten.
+      </p>
+      <p style="margin:0;font-size:14px;color:#475569;">
+        Hilsen<br />
+        Folkets Meninger
+      </p>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,15 @@
+Hei!
+
+Du ba om å endre e-postadressen på Folkets Meninger til {{ .NewEmail }}.
+Bekreft med koden under:
+
+{{ .Token }}
+
+Eller bekreft via lenke:
+{{ .ConfirmationURL }}
+
+Del ikke koden med andre. Den utløper etter kort tid.
+Hvis du ikke ba om endringen, kan du ignorere e-posten.
+
+Hilsen
+Folkets Meninger

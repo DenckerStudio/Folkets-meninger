@@ -1,0 +1,16 @@
+Hei!
+
+Du ba om å logge inn på Folkets Meninger med e-post. Skriv inn koden under på innloggingssiden:
+
+{{ .Token }}
+
+Innlogging: {{ .SiteURL }}/auth/login
+
+Alternativt kan du logge inn med denne lenken:
+{{ .ConfirmationURL }}
+
+Del ikke koden med andre. Den utløper etter kort tid.
+Hvis du ikke ba om denne e-posten, kan du ignorere den.
+
+Hilsen
+Folkets Meninger

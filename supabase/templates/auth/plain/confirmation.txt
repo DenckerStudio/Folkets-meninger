@@ -1,0 +1,14 @@
+Hei!
+
+Bruk koden under for å bekrefte e-postadressen din og fullføre registreringen på Folkets Meninger:
+
+{{ .Token }}
+
+Du kan også bekrefte med denne lenken:
+{{ .ConfirmationURL }}
+
+Del ikke koden med andre. Den utløper etter kort tid.
+Hvis du ikke opprettet konto, kan du ignorere e-posten.
+
+Hilsen
+Folkets Meninger

@@ -65,6 +65,18 @@ npx supabase db reset
 
 Or paste `supabase/migrations/*.sql` into the Supabase SQL editor.
 
+## Auth e-post (GoTrue / 6-sifret OTP)
+
+Norske maler for innlogging med e-postkode, bekreftelse, passordtilbakestilling,
+e-postendring og reautentisering ligger i [`templates/auth/`](templates/auth/).
+`config.toml` peker `content_path` til HTML-filene for lokal CLI.
+
+**Produksjon (`supabase-folkets` på Coolify):** maler i git deployes ikke med
+fm-web. Coolify Expert må oppdatere `GOTRUE_MAILER_SUBJECTS_*` og
+`GOTRUE_MAILER_TEMPLATES_*` på auth-tjenesten og restarte den — se
+[`templates/auth/README.md`](templates/auth/README.md) og
+`node scripts/print-gotrue-mailer-env.mjs`.
+
 ## Migration index
 
 | Domain | Migrations | Main objects |
