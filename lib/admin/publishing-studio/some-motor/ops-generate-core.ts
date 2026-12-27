@@ -4,24 +4,27 @@ import {
   listMissingSomeMotorRequiredEnvKeys,
 } from '@/lib/admin/publishing-studio/some-motor/env-deps';
 import {
+  readSomeMotorOpsGenerateBody,
+  runOptionsFromOpsBody,
+  type SomeMotorOpsGenerateBody,
+  type SomeMotorOpsScope,
+} from '@/lib/admin/publishing-studio/some-motor/ops-request';
+import {
   releaseSomeMotorRunLock,
   someMotorRunLockStatus,
   tryAcquireSomeMotorRunLock,
 } from '@/lib/admin/publishing-studio/some-motor/run-lock';
 
-export type SomeMotorOpsScope = 'all' | 'blog';
+export type { SomeMotorOpsScope, SomeMotorOpsGenerateBody };
 
 export type RunSomeMotorFn = (
   now?: Date,
   actorUserId?: string | null,
-  options?: { sourceKinds?: SomeMotorAutoSourceKind[] },
+  options?: {
+    sourceKinds?: SomeMotorAutoSourceKind[];
+    excludeBlogSlugs?: ReadonlySet<string>;
+  },
 ) => Promise<SomeMotorRunResult>;
-
-export type SomeMotorOpsGenerateBody = {
-  scope?: SomeMotorOpsScope;
-  /** Kun for tester og feilsøking — blokkerer ikke n8n. */
-  sync?: boolean;
-};
 
 type JsonBody = Record<string, unknown>;
 
@@ -34,24 +37,6 @@ export type SomeMotorOpsGenerateDeps = {
   runSomeMotor: RunSomeMotorFn;
 };
 
-function scopeToSourceKinds(scope: SomeMotorOpsScope): SomeMotorAutoSourceKind[] | undefined {
-  if (scope === 'blog') return ['blog'];
-  return undefined;
-}
-
-async function parseOpsBody(request: Request): Promise<SomeMotorOpsGenerateBody> {
-  try {
-    const raw = await request.json();
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-    const record = raw as Record<string, unknown>;
-    const scope = record.scope === 'blog' ? 'blog' : 'all';
-    const sync = record.sync === true;
-    return { scope, sync };
-  } catch {
-    return {};
-  }
-}
-
 function storageUnavailable(): SomeMotorOpsGenerateResult {
   return {
     status: 503,
@@ -59,20 +44,15 @@ function storageUnavailable(): SomeMotorOpsGenerateResult {
   };
 }
 
-function runOptionsFromScope(scope: SomeMotorOpsScope) {
-  const kinds = scopeToSourceKinds(scope);
-  return kinds ? { sourceKinds: kinds } : {};
-}
-
 async function executeMotor(
-  scope: SomeMotorOpsScope,
+  body: SomeMotorOpsGenerateBody,
   deps: SomeMotorOpsGenerateDeps,
 ): Promise<JsonBody> {
-  const result = await deps.runSomeMotor(new Date(), null, runOptionsFromScope(scope));
+  const result = await deps.runSomeMotor(new Date(), null, runOptionsFromOpsBody(body));
   return {
     ok: true,
     status: 'completed',
-    scope,
+    scope: body.scope,
     createdCount: result.created.length,
     skippedCount: result.skipped.length,
     created: result.created,
@@ -92,23 +72,27 @@ export async function handleSomeMotorOpsGeneratePost(
     return storageUnavailable();
   }
 
-  const { scope = 'all', sync = false } = await parseOpsBody(request);
+  const parsed = await readSomeMotorOpsGenerateBody(request);
+  if (!parsed.ok) {
+    return { status: 400, body: { error: parsed.error } };
+  }
+  const body = parsed.body;
 
-  if (sync) {
+  if (body.sync) {
     if (!tryAcquireSomeMotorRunLock()) {
       return {
         status: 200,
         body: {
           ok: true,
           status: 'already_running',
-          scope,
+          scope: body.scope,
           lock: someMotorRunLockStatus(),
         },
       };
     }
     try {
-      const body = await executeMotor(scope, deps);
-      return { status: 200, body };
+      const completed = await executeMotor(body, deps);
+      return { status: 200, body: completed };
     } finally {
       releaseSomeMotorRunLock();
     }
@@ -120,7 +104,7 @@ export async function handleSomeMotorOpsGeneratePost(
       body: {
         ok: true,
         status: 'already_running',
-        scope,
+        scope: body.scope,
         lock: someMotorRunLockStatus(),
       },
     };
@@ -128,12 +112,12 @@ export async function handleSomeMotorOpsGeneratePost(
 
   const startWork = () =>
     deps
-      .runSomeMotor(new Date(), null, runOptionsFromScope(scope))
+      .runSomeMotor(new Date(), null, runOptionsFromOpsBody(body))
       .then((result) => {
         console.info(
           '[some-motor/ops] completed',
           JSON.stringify({
-            scope,
+            scope: body.scope,
             created: result.created.length,
             skipped: result.skipped.length,
           }),
@@ -160,7 +144,7 @@ export async function handleSomeMotorOpsGeneratePost(
       ok: true,
       accepted: true,
       status: 'started',
-      scope,
+      scope: body.scope,
       lock: someMotorRunLockStatus(),
       missingOptionalEnv: listMissingSomeMotorOptionalEnvKeyNames(),
     },

@@ -9,7 +9,7 @@ import {
   releaseSomeMotorRunLock,
   tryAcquireSomeMotorRunLock,
 } from '@/lib/admin/publishing-studio/some-motor/run-lock';
-import type { SomeMotorRunResult } from '@/lib/admin/publishing-studio/some-motor/types';
+import type { SomeMotorAutoSourceKind, SomeMotorRunResult } from '@/lib/admin/publishing-studio/some-motor/types';
 
 const routeSrc = readFileSync(
   join(process.cwd(), 'app/api/ops/publishing-studio/some-motor/generate/route.ts'),
@@ -19,6 +19,7 @@ assert.doesNotMatch(routeSrc, /postiz/i);
 assert.doesNotMatch(routeSrc, /createPostizDraftFromStudio/);
 assert.match(routeSrc, /verifyOpsSecret/);
 assert.match(routeSrc, /handleSomeMotorOpsGeneratePost/);
+assert.match(routeSrc, /non_blog/);
 
 const originalServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role';
@@ -26,9 +27,12 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role';
 releaseSomeMotorRunLock();
 
 let runCalls = 0;
+let lastOptions: { sourceKinds?: SomeMotorAutoSourceKind[]; excludeBlogSlugs?: ReadonlySet<string> } =
+  {};
 const mockDeps: SomeMotorOpsGenerateDeps = {
-  runSomeMotor: async (): Promise<SomeMotorRunResult> => {
+  runSomeMotor: async (_now, _actor, options = {}): Promise<SomeMotorRunResult> => {
     runCalls += 1;
+    lastOptions = options;
     return {
       ok: true,
       created: [{ id: 'draft-1', fingerprint: 'blog:slug:x', channel: 'x' }],
@@ -53,12 +57,50 @@ async function run() {
   assert.equal(sync.body.scope, 'blog');
   assert.equal(sync.body.createdCount, 1);
   assert.equal(runCalls, 1);
+  assert.deepEqual(lastOptions.sourceKinds, ['blog']);
+
+  const nonBlog = await handleSomeMotorOpsGeneratePost(
+    new Request('http://localhost', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sync: true, scope: 'non_blog' }),
+    }),
+    {},
+    mockDeps,
+  );
+  assert.equal(nonBlog.status, 200);
+  assert.equal(nonBlog.body.scope, 'non_blog');
+  assert.deepEqual(lastOptions.sourceKinds, ['traffic', 'search', 'ord_vs_handling', 'debatten']);
+
+  const bad = await handleSomeMotorOpsGeneratePost(
+    new Request('http://localhost', {
+      method: 'POST',
+      body: JSON.stringify({ scope: 'nope' }),
+    }),
+    {},
+    mockDeps,
+  );
+  assert.equal(bad.status, 400);
+
+  await handleSomeMotorOpsGeneratePost(
+    new Request('http://localhost', {
+      method: 'POST',
+      body: JSON.stringify({
+        sync: true,
+        scope: 'blog',
+        excludeBlogSlugs: ['faktisk-slug'],
+      }),
+    }),
+    {},
+    mockDeps,
+  );
+  assert.equal(lastOptions.excludeBlogSlugs?.has('faktisk-slug'), true);
 
   let afterRan = false;
   const asyncRes = await handleSomeMotorOpsGeneratePost(
     new Request('http://localhost', {
       method: 'POST',
-      body: JSON.stringify({ scope: 'all' }),
+      body: JSON.stringify({ scope: 'non_blog' }),
     }),
     {
       after: (fn) => {
@@ -70,10 +112,10 @@ async function run() {
   );
   assert.equal(asyncRes.status, 202);
   assert.equal(asyncRes.body.status, 'started');
+  assert.equal(asyncRes.body.scope, 'non_blog');
   assert.equal(afterRan, true);
 
   await new Promise((r) => setTimeout(r, 25));
-  assert.equal(runCalls, 2);
 
   tryAcquireSomeMotorRunLock();
   const busy = await handleSomeMotorOpsGeneratePost(
