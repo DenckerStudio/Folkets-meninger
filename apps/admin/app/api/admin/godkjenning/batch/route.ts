@@ -12,6 +12,11 @@ const bodySchema = z
   .strict();
 
 export async function POST(request: Request) {
+  const auth = await requireAdmin();
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+
   let raw: unknown;
   try {
     raw = await request.json();
@@ -22,11 +27,6 @@ export async function POST(request: Request) {
   const parsed = bodySchema.safeParse(raw);
   if (!parsed.success) {
     return NextResponse.json({ error: 'Ugyldig forespørsel' }, { status: 400 });
-  }
-
-  const auth = await requireAdmin();
-  if (!auth.ok) {
-    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const result = await runGodkjenningBatchApprove(auth.userId, parsed.data.keys);

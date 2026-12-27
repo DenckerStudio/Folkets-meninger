@@ -258,9 +258,11 @@ export async function fetchEditorialQueueItems(
   ]);
 
   for (const summary of summaries) {
+    if (summary.reviewLookupOk && summary.reviewMark != null) {
+      continue;
+    }
     const updatedAt = summary.updatedAt ?? new Date().toISOString();
-    const status: EditorialQueueStatus =
-      summary.reviewLookupOk && summary.reviewMark != null ? 'til_vurdering' : 'ny';
+    const status: EditorialQueueStatus = 'ny';
     const key = editorialQueueItemKey('sammendrag', summary.issueId);
     items.push({
       key,
@@ -269,22 +271,12 @@ export async function fetchEditorialQueueItems(
       title: summary.title,
       ingress: summary.narrative.trim().slice(0, 240) || null,
       status,
-      statusLabel:
-        summary.reviewMark === 'approve'
-          ? 'Godkjent'
-          : summary.reviewMark === 'reject'
-            ? 'Avvist'
-            : summary.reviewMark === 'neutral'
-              ? 'Vurdert'
-              : 'Til vurdering',
+      statusLabel: 'Til vurdering',
       updatedAt,
       calendarAt: updatedAt,
       sourceCount: summary.sources.length,
       factReceiptReadiness: summary.sources.length > 0 ? 'delvis' : 'mangler',
-      priority: editorialQueuePriorityScore({
-        status: summary.reviewMark == null ? 'ny' : 'til_vurdering',
-        updatedAt,
-      }),
+      priority: editorialQueuePriorityScore({ status, updatedAt }),
       reviewHref: reviewHref(key),
       hint: summary.issueId,
     });

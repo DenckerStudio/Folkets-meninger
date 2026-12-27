@@ -10,5 +10,6 @@ export default async function AdminRedaksjonspultGjennomgangPage({ searchParams 
   await legacyAdminPageRedirect(
     '/dashboard/admin/innhold/redaksjonspult/gjennomgang',
     await searchParams,
+    { permanent: false },
   );
 }

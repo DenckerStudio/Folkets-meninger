@@ -66,6 +66,7 @@ export default function AdminGodkjenningClient({
 
   const refreshQueue = () => {
     setQueueTick((value) => value + 1);
+    router.refresh();
   };
 
   return (

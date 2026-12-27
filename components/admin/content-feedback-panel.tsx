@@ -55,6 +55,8 @@ export type ContentFeedbackPanelProps = {
   description?: string;
   onSkip: () => void;
   onSaved?: () => void;
+  /** Standard: `/api/admin/content-feedback` */
+  contentFeedbackApiPath?: string;
   className?: string;
   /** Når minst ett blogginnlegg er publisert/planlagt i dag (Oslo), vis planleggingsvalg. */
   blogPostsTodayOslo?: number;
@@ -70,6 +72,7 @@ export function ContentFeedbackPanel({
   description = 'Merker hva som fungerte eller ikke, slik at vi kan forbedre innholdet.',
   onSkip,
   onSaved,
+  contentFeedbackApiPath = '/api/admin/content-feedback',
   className,
   blogPostsTodayOslo = 0,
 }: ContentFeedbackPanelProps) {
@@ -97,6 +100,9 @@ export function ContentFeedbackPanel({
     boolean | null
   >(null);
   const closeTimerRef = useRef<number | null>(null);
+  const saveSucceededRef = useRef(false);
+  const onSavedRef = useRef(onSaved);
+  onSavedRef.current = onSaved;
   const skipRef = useRef<HTMLButtonElement>(null);
   const aspectsPanelRef = useRef<HTMLDivElement>(null);
   const [blogPublishMode, setBlogPublishMode] = useState<'now' | 'schedule'>('now');
@@ -108,20 +114,25 @@ export function ContentFeedbackPanel({
   const isReject = effectiveVerdict === 'reject';
   const isApprove = effectiveVerdict === 'approve';
 
-  useEffect(() => {
-    return () => {
-      if (closeTimerRef.current !== null) {
-        clearTimeout(closeTimerRef.current);
-        closeTimerRef.current = null;
-      }
-    };
-  }, []);
-
-  useEffect(() => {
+  const flushPendingOnSaved = useCallback(() => {
     if (closeTimerRef.current !== null) {
       clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
     }
+    if (saveSucceededRef.current) {
+      saveSucceededRef.current = false;
+      onSavedRef.current?.();
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      flushPendingOnSaved();
+    };
+  }, [flushPendingOnSaved]);
+
+  useEffect(() => {
+    flushPendingOnSaved();
     setSaveSucceeded(false);
     setShowRegenerationHint(false);
     setSuccess('');
@@ -147,7 +158,7 @@ export function ContentFeedbackPanel({
       content_type: contentType,
       content_id: contentId,
     });
-    void fetch(`/api/admin/content-feedback?${params.toString()}`)
+    void fetch(`${contentFeedbackApiPath}?${params.toString()}`)
       .then(async (res) => {
         const json = (await res.json().catch(() => ({}))) as {
           error?: string;
@@ -198,7 +209,7 @@ export function ContentFeedbackPanel({
     return () => {
       cancelled = true;
     };
-  }, [contentType, contentId, lockedVerdict]);
+  }, [contentFeedbackApiPath, contentType, contentId, lockedVerdict]);
 
   useEffect(() => {
     if (contentType !== 'ai_summary') {
@@ -206,7 +217,7 @@ export function ContentFeedbackPanel({
       return;
     }
     let cancelled = false;
-    void fetch('/api/admin/content-feedback/capabilities')
+    void fetch(`${contentFeedbackApiPath}/capabilities`)
       .then(async (res) => {
         const json = (await res.json().catch(() => ({}))) as {
           regeneration_on_reject?: boolean;
@@ -226,7 +237,7 @@ export function ContentFeedbackPanel({
     return () => {
       cancelled = true;
     };
-  }, [contentType]);
+  }, [contentFeedbackApiPath, contentType]);
 
   useEffect(() => {
     if (isReject) {
@@ -308,7 +319,7 @@ export function ContentFeedbackPanel({
 
     setSaving(true);
     try {
-      const res = await fetch('/api/admin/content-feedback', {
+      const res = await fetch(contentFeedbackApiPath, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -339,6 +350,7 @@ export function ContentFeedbackPanel({
         : SUCCESS_MESSAGE;
       setSuccess(savedMessage);
       setSaveSucceeded(true);
+      saveSucceededRef.current = true;
       setShowRegenerationHint(regenerationHintActive);
       if (regenerationHintActive) {
         setRegenerationOnRejectAvailable(false);

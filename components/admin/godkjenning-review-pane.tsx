@@ -199,6 +199,15 @@ export function GodkjenningReviewPane({
     });
   }, [apiPaths.aiSummaries, apiPaths.issueTranslations, apiPaths.review, itemKey]);
 
+  const refreshQueueOnly = useCallback(() => {
+    onQueueRefresh?.();
+  }, [onQueueRefresh]);
+
+  const refreshDetailAndQueue = useCallback(() => {
+    load();
+    onQueueRefresh?.();
+  }, [load, onQueueRefresh]);
+
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch when item key changes
     load();
@@ -216,11 +225,11 @@ export function GodkjenningReviewPane({
       const json = (await res.json()) as { error?: string };
       if (!res.ok) {
         setError(typeof json.error === 'string' ? json.error : 'Kunne ikke oppdatere status.');
+        refreshQueueOnly();
         return;
       }
       setMessage(reviewState === 'til_vurdering' ? 'Markert klar til vurdering.' : 'Utkastet er avvist.');
-      load();
-      onQueueRefresh?.();
+      refreshDetailAndQueue();
     });
   };
 
@@ -291,17 +300,22 @@ export function GodkjenningReviewPane({
       ) : null}
 
       {summaryItem ? (
-        <SummaryQueueReview item={summaryItem} onSaved={() => { load(); afterSaved(); }} />
+        <SummaryQueueReview
+          item={summaryItem}
+          contentFeedbackApiPath={apiPaths.contentFeedback}
+          onSaved={() => {
+            load();
+            afterSaved();
+          }}
+        />
       ) : null}
 
       {translationItem ? (
         <TranslationQueueReview
           item={translationItem}
           issueTranslationsApi={apiPaths.issueTranslations}
-          onSaved={() => {
-            load();
-            onQueueRefresh?.();
-          }}
+          onSaved={refreshDetailAndQueue}
+          onQueueRefresh={refreshQueueOnly}
         />
       ) : null}
 
@@ -310,10 +324,8 @@ export function GodkjenningReviewPane({
       {innspillRow ? (
         <InnspillQueueReview
           row={innspillRow}
-          onSaved={() => {
-            load();
-            onQueueRefresh?.();
-          }}
+          onSaved={refreshDetailAndQueue}
+          onQueueRefresh={refreshQueueOnly}
         />
       ) : null}
 
@@ -394,6 +406,7 @@ export function GodkjenningReviewPane({
               contentType="blog_post"
               contentId={detail.draft.id}
               contentSubjectTitle={detail.draft.title}
+              contentFeedbackApiPath={apiPaths.contentFeedback}
               title="Godkjenn eller be om revidering"
               description="Godkjenning publiserer manuelt i bloggen. Avvisning lagrer tilbakemelding og markerer utkastet avvist."
               onSkip={() => afterSaved()}
@@ -417,7 +430,11 @@ export function GodkjenningReviewPane({
       ) : null}
 
       {detail?.kind === 'issue' ? (
-        <IssueReview detail={detail} onRefresh={load} />
+        <IssueReview
+          detail={detail}
+          onRefresh={refreshDetailAndQueue}
+          onQueueRefresh={refreshQueueOnly}
+        />
       ) : null}
 
       {detail?.kind === 'formbricksPollSuggestion' ? (
@@ -431,7 +448,11 @@ export function GodkjenningReviewPane({
       ) : null}
 
       {detail?.kind === 'poll' ? (
-        <PollReview detail={detail} onRefresh={load} />
+        <PollReview
+          detail={detail}
+          onRefresh={refreshDetailAndQueue}
+          onQueueRefresh={refreshQueueOnly}
+        />
       ) : null}
 
       {parsedKey ? (
@@ -489,6 +510,7 @@ function DebateReview(props: {
 function IssueReview(props: {
   detail: Extract<EditorialReviewDetail, { kind: 'issue' }>;
   onRefresh: () => void;
+  onQueueRefresh: () => void;
 }) {
   const { row } = props.detail;
   return (
@@ -512,7 +534,12 @@ function IssueReview(props: {
             <DraftMetaRow label="Tagger" value={row.tags.join(', ')} />
           ) : null}
         </dl>
-        <IssuePublishControls issueId={row.issueId} published={row.published} onDone={props.onRefresh} />
+        <IssuePublishControls
+          issueId={row.issueId}
+          published={row.published}
+          onDone={props.onRefresh}
+          onQueueRefresh={props.onQueueRefresh}
+        />
       </section>
       <aside className="min-w-0 rounded-2xl border border-border bg-card p-4">
         <RedaksjonspultFaktakvitteringPanel parsed={{ kind: 'empty' }} />
@@ -525,6 +552,7 @@ function IssuePublishControls(props: {
   issueId: string;
   published: boolean;
   onDone: () => void;
+  onQueueRefresh: () => void;
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState('');
@@ -532,17 +560,23 @@ function IssuePublishControls(props: {
   const toggle = (published: boolean) => {
     startTransition(async () => {
       setError('');
-      const res = await fetch('/api/admin/issue-content-drafts', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ issueId: props.issueId, published }),
-      });
-      const json = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        setError(typeof json.error === 'string' ? json.error : 'Kunne ikke oppdatere.');
-        return;
+      try {
+        const res = await fetch('/api/admin/issue-content-drafts', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ issueId: props.issueId, published }),
+        });
+        const json = (await res.json()) as { error?: string };
+        if (!res.ok) {
+          setError(typeof json.error === 'string' ? json.error : 'Kunne ikke oppdatere.');
+          props.onQueueRefresh();
+          return;
+        }
+        props.onDone();
+      } catch {
+        setError('Nettverksfeil.');
+        props.onQueueRefresh();
       }
-      props.onDone();
     });
   };
 
@@ -680,6 +714,7 @@ function FormbricksPollSuggestionReview(props: {
 function PollReview(props: {
   detail: Extract<EditorialReviewDetail, { kind: 'poll' }>;
   onRefresh: () => void;
+  onQueueRefresh: () => void;
 }) {
   const { detail } = props;
   const [pending, startTransition] = useTransition();
@@ -688,17 +723,23 @@ function PollReview(props: {
   const runPollAction = (action: 'publish' | 'archive') => {
     startTransition(async () => {
       setError('');
-      const res = await fetch('/api/admin/polls', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: detail.pollId, action }),
-      });
-      const json = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        setError(typeof json.error === 'string' ? json.error : 'Handlingen feilet.');
-        return;
+      try {
+        const res = await fetch('/api/admin/polls', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: detail.pollId, action }),
+        });
+        const json = (await res.json()) as { error?: string };
+        if (!res.ok) {
+          setError(typeof json.error === 'string' ? json.error : 'Handlingen feilet.');
+          props.onQueueRefresh();
+          return;
+        }
+        props.onRefresh();
+      } catch {
+        setError('Nettverksfeil.');
+        props.onQueueRefresh();
       }
-      props.onRefresh();
     });
   };
 
@@ -838,7 +879,11 @@ function MobilePrimaryActions({ children }: { children: ReactNode }) {
   );
 }
 
-function SummaryQueueReview(props: { item: AiSummaryReviewItem; onSaved: () => void }) {
+function SummaryQueueReview(props: {
+  item: AiSummaryReviewItem;
+  contentFeedbackApiPath: string;
+  onSaved: () => void;
+}) {
   const { item } = props;
   return (
     <div className="grid min-w-0 gap-4 lg:grid-cols-2 lg:items-start">
@@ -849,6 +894,7 @@ function SummaryQueueReview(props: { item: AiSummaryReviewItem; onSaved: () => v
           contentType="ai_summary"
           contentId={item.issueId}
           contentSubjectTitle={item.title}
+          contentFeedbackApiPath={props.contentFeedbackApiPath}
           title="Vurder sammendraget"
           description="Godkjenning lagres internt. Avvisning setter saken i kø for ny generering — ingenting publiseres automatisk."
           onSkip={props.onSaved}
@@ -875,6 +921,7 @@ function TranslationQueueReview(props: {
   item: IssueTranslationAdminRow;
   issueTranslationsApi: string;
   onSaved: () => void;
+  onQueueRefresh: () => void;
 }) {
   const { item } = props;
   const [pending, startTransition] = useTransition();
@@ -895,6 +942,7 @@ function TranslationQueueReview(props: {
       const json = (await res.json()) as { error?: string };
       if (!res.ok) {
         setError(typeof json.error === 'string' ? json.error : 'Kunne ikke godkjenne.');
+        props.onQueueRefresh();
         return;
       }
       props.onSaved();
@@ -976,7 +1024,11 @@ function WakeupQueueReview({ row }: { row: WakeupReportDraftRow }) {
   );
 }
 
-function InnspillQueueReview(props: { row: SiteFeedbackAdminRow; onSaved: () => void }) {
+function InnspillQueueReview(props: {
+  row: SiteFeedbackAdminRow;
+  onSaved: () => void;
+  onQueueRefresh: () => void;
+}) {
   const { row } = props;
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState('');
@@ -992,6 +1044,7 @@ function InnspillQueueReview(props: { row: SiteFeedbackAdminRow; onSaved: () => 
       const json = (await res.json()) as { error?: string };
       if (!res.ok) {
         setError(typeof json.error === 'string' ? json.error : 'Kunne ikke oppdatere.');
+        props.onQueueRefresh();
         return;
       }
       props.onSaved();

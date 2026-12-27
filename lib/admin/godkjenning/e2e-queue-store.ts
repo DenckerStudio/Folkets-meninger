@@ -59,14 +59,7 @@ const BASE_ITEMS: EditorialQueueItem[] = [
 ];
 
 export function e2eListGodkjenningQueueItems(): EditorialQueueItem[] {
-  return BASE_ITEMS.map((item) => {
-    if (item.key === 'sammendrag:e2e-issue-1' && summaryApproved) {
-      return {
-        ...item,
-        statusLabel: 'Godkjent',
-        status: 'til_vurdering',
-      };
-    }
+  return BASE_ITEMS.map((item): EditorialQueueItem => {
     if (item.key === 'blogginnlegg:e2e-blog-1') {
       if (blogReviewState === 'avvist') {
         return { ...item, status: 'avvist', statusLabel: 'Avvist' };
@@ -75,11 +68,31 @@ export function e2eListGodkjenningQueueItems(): EditorialQueueItem[] {
         return { ...item, status: 'til_vurdering', statusLabel: 'Til vurdering' };
       }
     }
-  if (item.key === 'oversettelse:e2e-issue-2:nn' && translationPublished.get('e2e-issue-2:nn')) {
-      return { ...item, status: 'til_vurdering', statusLabel: 'Godkjent' };
-    }
     return item;
+  }).filter((item) => {
+    if (item.key === 'sammendrag:e2e-issue-1' && summaryApproved) {
+      return false;
+    }
+    if (item.key === 'oversettelse:e2e-issue-2:nn' && translationPublished.get('e2e-issue-2:nn')) {
+      return false;
+    }
+    return true;
   });
+}
+
+export function e2eApplyContentFeedback(input: {
+  contentType: string;
+  contentId: string;
+  verdict: string;
+}): { ok: true } | { ok: false; error: string; status: number } {
+  if (input.contentType !== 'ai_summary' || input.contentId !== 'e2e-issue-1') {
+    return { ok: false, error: 'Ukjent innhold i E2E.', status: 400 };
+  }
+  if (input.verdict === 'approve' || input.verdict === 'reject' || input.verdict === 'neutral') {
+    summaryApproved = true;
+    return { ok: true };
+  }
+  return { ok: false, error: 'Ugyldig dom.', status: 400 };
 }
 
 export function e2ePatchGodkjenningReviewState(

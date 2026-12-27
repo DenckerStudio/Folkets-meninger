@@ -4,6 +4,7 @@ export type GodkjenningClientApiPaths = {
   batch: string;
   aiSummaries: string;
   issueTranslations: string;
+  contentFeedback: string;
 };
 
 export const defaultGodkjenningClientApiPaths: GodkjenningClientApiPaths = {
@@ -12,6 +13,7 @@ export const defaultGodkjenningClientApiPaths: GodkjenningClientApiPaths = {
   batch: '/api/admin/godkjenning/batch',
   aiSummaries: '/api/admin/ai-summaries',
   issueTranslations: '/api/admin/issue-translations',
+  contentFeedback: '/api/admin/content-feedback',
 };
 
 export const godkjenningQueueE2eClientApiPaths: GodkjenningClientApiPaths = {
@@ -20,4 +22,5 @@ export const godkjenningQueueE2eClientApiPaths: GodkjenningClientApiPaths = {
   batch: '/api/e2e/godkjenning-queue/batch',
   aiSummaries: '/api/e2e/godkjenning-queue/ai-summaries',
   issueTranslations: '/api/e2e/godkjenning-queue/issue-translations',
+  contentFeedback: '/api/e2e/godkjenning-queue/content-feedback',
 };

@@ -18,6 +18,8 @@ test.describe('Admin utkastkø (samlet kø)', () => {
 
   test('desktop: filtrer, split-view, godkjenn/avvis og batch-godkjenn sammendrag', async ({
     page,
+    request,
+    baseURL,
   }) => {
     await page.emulateMedia({ colorScheme: 'light' });
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -29,8 +31,25 @@ test.describe('Admin utkastkø (samlet kø)', () => {
 
     await expect(page.getByTestId('admin-godkjenning-page')).toBeVisible();
     await expect(page.getByTestId('godkjenning-queue-list')).toBeVisible();
+    await expect(page.getByTestId('godkjenning-queue-pending-count')).toHaveText('2');
 
     const summaryKey = 'sammendrag--e2e-issue-1';
+    await page.getByTestId(`godkjenning-open-${summaryKey}`).click();
+    await expect(page.getByTestId('godkjenning-review-pane')).toBeVisible();
+    await page.getByRole('button', { name: 'Godkjenn', exact: true }).click();
+    await page.getByRole('button', { name: 'Lagre tilbakemelding' }).click();
+    await expect(page.getByText('Takk, tilbakemeldingen er lagret.')).toBeVisible();
+    await expect(page.getByTestId(`godkjenning-open-${summaryKey}`)).toHaveCount(0);
+    await expect(page.getByTestId('godkjenning-queue-pending-count')).toHaveText('1');
+
+    const base = baseURL ?? process.env.PLAYWRIGHT_BASE_URL;
+    if (base) {
+      await request.post(`${base}/api/e2e/godkjenning-queue/reset`);
+    }
+    await page.goto(`${E2E_PAGE}?type=vurdering&pollId=e2e-poll-keep`, {
+      waitUntil: 'domcontentloaded',
+    });
+
     await page.getByTestId(`godkjenning-open-${summaryKey}`).click();
     await expect(page.getByTestId('godkjenning-review-pane')).toBeVisible();
     await page.getByTestId('godkjenning-back-to-list').click();

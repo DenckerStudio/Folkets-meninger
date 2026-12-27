@@ -10,5 +10,6 @@ export default async function AdminWakeupReportsPage({ searchParams }: PageProps
   await legacyAdminPageRedirect(
     '/dashboard/admin/innhold/vekkerklokke-rapport',
     await searchParams,
+    { permanent: false },
   );
 }

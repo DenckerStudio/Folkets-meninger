@@ -16,6 +16,7 @@ import {
   EDITORIAL_QUEUE_CONTENT_TYPES,
   type EditorialQueueItem,
 } from '@/lib/admin/redaksjonspult/types';
+import { countPendingEditorialQueueItems } from '@/lib/admin/godkjenning/pending-count-queue';
 import { formatMediumDateTime } from '@/lib/format/date';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { cn } from '@/lib/utils';
@@ -99,17 +100,31 @@ export function EditorialQueueSection({
       const params = new URLSearchParams();
       if (typeFilter !== 'alle') params.set('type', typeFilter);
       if (search.trim()) params.set('q', search.trim());
-      const res = await fetch(`${queueApiPath}?${params.toString()}`);
-      const json = (await res.json()) as { items?: EditorialQueueItem[]; error?: string };
-      if (generation !== loadGenerationRef.current) {
-        return;
-      }
-      if (!res.ok) {
+      try {
+        const res = await fetch(`${queueApiPath}?${params.toString()}`);
+        let json: { items?: EditorialQueueItem[]; error?: string };
+        try {
+          json = (await res.json()) as { items?: EditorialQueueItem[]; error?: string };
+        } catch {
+          if (generation !== loadGenerationRef.current) return;
+          setItems([]);
+          setError('Kunne ikke lese svar fra serveren.');
+          return;
+        }
+        if (generation !== loadGenerationRef.current) {
+          return;
+        }
+        if (!res.ok) {
+          setItems([]);
+          setError(typeof json.error === 'string' ? json.error : 'Kunne ikke laste køen.');
+          return;
+        }
+        setItems(json.items ?? []);
+      } catch {
+        if (generation !== loadGenerationRef.current) return;
         setItems([]);
-        setError(typeof json.error === 'string' ? json.error : 'Kunne ikke laste køen.');
-        return;
+        setError('Nettverksfeil ved lasting av køen.');
       }
-      setItems(json.items ?? []);
     });
   }, [queueApiPath, search, typeFilter]);
 
@@ -123,19 +138,36 @@ export function EditorialQueueSection({
     startTransition(async () => {
       setBatchMessage('');
       setError('');
-      const res = await fetch(batchApiPath, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'approve_vurdering', keys }),
-      });
-      const json = (await res.json()) as {
+      let json: {
         okCount?: number;
         skippedCount?: number;
         failed?: Array<{ key: string; error: string }>;
         error?: string;
       };
-      if (!res.ok) {
-        setError(typeof json.error === 'string' ? json.error : 'Batch-godkjenning feilet.');
+      try {
+        const res = await fetch(batchApiPath, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'approve_vurdering', keys }),
+        });
+        try {
+          json = (await res.json()) as typeof json;
+        } catch {
+          setError('Kunne ikke lese svar fra serveren.');
+          load();
+          onBatchComplete?.();
+          return;
+        }
+        if (!res.ok) {
+          setError(typeof json.error === 'string' ? json.error : 'Batch-godkjenning feilet.');
+          load();
+          onBatchComplete?.();
+          return;
+        }
+      } catch {
+        setError('Nettverksfeil ved batch-godkjenning.');
+        load();
+        onBatchComplete?.();
         return;
       }
       const failed = json.failed ?? [];
@@ -170,6 +202,8 @@ export function EditorialQueueSection({
     () => bucketEditorialQueueByOsloWeek(items, weekStart),
     [items, weekStart],
   );
+
+  const pendingQueueCount = useMemo(() => countPendingEditorialQueueItems(items), [items]);
 
   return (
     <div className={cn('min-w-0 space-y-6', className)}>
@@ -314,6 +348,10 @@ export function EditorialQueueSection({
           className="py-10"
         />
       ) : null}
+
+      <p className="sr-only" data-testid="godkjenning-queue-pending-count" aria-live="polite">
+        {pendingQueueCount}
+      </p>
 
       <ul className="space-y-3" aria-busy={pending} data-testid="godkjenning-queue-list">
         {items.map((item) => (
