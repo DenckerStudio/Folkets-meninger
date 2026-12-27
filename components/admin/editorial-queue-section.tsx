@@ -17,6 +17,7 @@ import {
   type EditorialQueueItem,
 } from '@/lib/admin/redaksjonspult/types';
 import { countPendingEditorialQueueItems } from '@/lib/admin/godkjenning/pending-count-queue';
+import { queueLoadShouldClearError } from '@/lib/admin/redaksjonspult/editorial-queue-error-latch';
 import { formatMediumDateTime } from '@/lib/format/date';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { cn } from '@/lib/utils';
@@ -90,13 +91,18 @@ export function EditorialQueueSection({
   const [selectedBatch, setSelectedBatch] = useState<Set<string>>(() => new Set());
   const [pending, startTransition] = useTransition();
   const loadGenerationRef = useRef(0);
+  const batchErrorActiveRef = useRef(false);
 
   const load = useCallback((options?: { preserveError?: boolean }) => {
     const generation = loadGenerationRef.current + 1;
     loadGenerationRef.current = generation;
 
     startTransition(async () => {
-      if (!options?.preserveError) {
+      if (
+        queueLoadShouldClearError(options, {
+          batchErrorActive: batchErrorActiveRef.current,
+        })
+      ) {
         setError('');
       }
       const params = new URLSearchParams();
@@ -134,10 +140,15 @@ export function EditorialQueueSection({
     load();
   }, [load, refreshToken]);
 
+  useEffect(() => {
+    batchErrorActiveRef.current = false;
+  }, [search, typeFilter]);
+
   const runBatchApprove = () => {
     const keys = [...selectedBatch];
     if (keys.length === 0) return;
     startTransition(async () => {
+      batchErrorActiveRef.current = false;
       setBatchMessage('');
       setError('');
       let json: {
@@ -155,21 +166,21 @@ export function EditorialQueueSection({
         try {
           json = (await res.json()) as typeof json;
         } catch {
+          batchErrorActiveRef.current = true;
           setError('Kunne ikke lese svar fra serveren.');
           load({ preserveError: true });
-          onBatchComplete?.();
           return;
         }
         if (!res.ok) {
+          batchErrorActiveRef.current = true;
           setError(typeof json.error === 'string' ? json.error : 'Batch-godkjenning feilet.');
           load({ preserveError: true });
-          onBatchComplete?.();
           return;
         }
       } catch {
+        batchErrorActiveRef.current = true;
         setError('Nettverksfeil ved batch-godkjenning.');
         load({ preserveError: true });
-        onBatchComplete?.();
         return;
       }
       const failed = json.failed ?? [];
@@ -180,6 +191,7 @@ export function EditorialQueueSection({
           ? `Godkjente ${approved} utkast${skipped > 0 ? ` (${skipped} hoppet over)` : ''}.`
           : `Delvis fullført: ${approved} godkjent, ${skipped} hoppet over, ${failed.length} feilet.`,
       );
+      batchErrorActiveRef.current = false;
       setSelectedBatch(new Set());
       load();
       onBatchComplete?.();

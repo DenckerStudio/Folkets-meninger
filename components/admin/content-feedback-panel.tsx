@@ -22,6 +22,7 @@ import {
   utcIsoToOsloLocalInput,
 } from '@/lib/format/oslo-datetime';
 import { AdminMobileDraftActions } from '@/components/admin/admin-mobile-draft-actions';
+import { abandonPendingSavedClose } from '@/lib/admin/content-feedback/pending-saved-close';
 import { cn } from '@/lib/utils';
 
 type AspectMark = '+' | '-';
@@ -105,8 +106,12 @@ export function ContentFeedbackPanel({
   const closeTimerRef = useRef<number | null>(null);
   const pendingSavedRef = useRef<{ draftKey: string; fire: () => void } | null>(null);
   const skipRef = useRef<HTMLButtonElement>(null);
+  const onQueueRefreshRef = useRef(onQueueRefresh);
+  const previousDraftKeyRef = useRef<string | null>(null);
 
   const draftKey = `${contentType}:${contentId}`;
+
+  onQueueRefreshRef.current = onQueueRefresh;
 
   const clearCloseTimer = () => {
     if (closeTimerRef.current !== null) {
@@ -115,12 +120,17 @@ export function ContentFeedbackPanel({
     }
   };
 
-  const commitPendingSaved = () => {
+  const abandonDelayedClose = useCallback(() => {
+    clearCloseTimer();
     const pending = pendingSavedRef.current;
-    if (!pending) return;
+    const { shouldRefreshQueue } = abandonPendingSavedClose(
+      pending ? { draftKey: pending.draftKey } : null,
+    );
     pendingSavedRef.current = null;
-    pending.fire();
-  };
+    if (shouldRefreshQueue) {
+      onQueueRefreshRef.current?.();
+    }
+  }, []);
   const aspectsPanelRef = useRef<HTMLDivElement>(null);
   const [blogPublishMode, setBlogPublishMode] = useState<'now' | 'schedule'>('now');
   const [blogScheduleLocal, setBlogScheduleLocal] = useState(() =>
@@ -133,24 +143,22 @@ export function ContentFeedbackPanel({
 
   useEffect(() => {
     return () => {
-      clearCloseTimer();
-      commitPendingSaved();
+      abandonDelayedClose();
     };
-  }, []);
+  }, [abandonDelayedClose]);
 
   useEffect(() => {
-    clearCloseTimer();
-    const pending = pendingSavedRef.current;
-    if (pending && pending.draftKey !== draftKey) {
-      pendingSavedRef.current = null;
-      pending.fire();
+    const previousDraftKey = previousDraftKeyRef.current;
+    previousDraftKeyRef.current = draftKey;
+    if (previousDraftKey !== null && previousDraftKey !== draftKey) {
+      abandonDelayedClose();
     }
     setSaveSucceeded(false);
     setShowRegenerationHint(false);
     setSuccess('');
     setError('');
     setRejectSubmitAttempted(false);
-  }, [draftKey]);
+  }, [abandonDelayedClose, draftKey]);
 
   useEffect(() => {
     if (contentType !== 'blog_post') return;
@@ -366,6 +374,9 @@ export function ContentFeedbackPanel({
       setShowRegenerationHint(regenerationHintActive);
       if (regenerationHintActive) {
         setRegenerationOnRejectAvailable(false);
+      }
+      if (!regenerationHintActive) {
+        onQueueRefresh?.();
       }
       if (onSaved && !regenerationHintActive) {
         const fire = () => {
