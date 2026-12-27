@@ -54,11 +54,10 @@ assert.equal(
   mapVurderQueryToGodkjenning('?fane=sammendrag'),
   `${adminHubRoutes.godkjenning}?type=sammendrag`,
 );
-assert.match(
+assert.equal(
   mapVurderQueryToGodkjenning('?fane=reels&pollId=p1'),
-  /type=systemutkast/,
+  `${adminHubRoutes.godkjenning}?pollId=p1`,
 );
-assert.match(mapVurderQueryToGodkjenning('?fane=reels&pollId=p1'), /pollId=p1/);
 
 assert.equal(
   resolveAdminLegacyRedirect('/dashboard/admin/innhold/redaksjonspult', ''),
@@ -71,6 +70,10 @@ assert.equal(
 assert.equal(
   resolveAdminLegacyRedirect('/dashboard/admin/innhold/kontaktmeldinger', ''),
   `${adminHubRoutes.innhold.henvendelser}?fane=kontakt`,
+);
+assert.equal(
+  resolveAdminLegacyRedirect('/dashboard/admin/innhold/kontaktmeldinger', '?status=ulest'),
+  `${adminHubRoutes.innhold.henvendelser}?status=ulest&fane=kontakt`,
 );
 
 console.log('lib/admin/hub-routes.test.ts: ok');

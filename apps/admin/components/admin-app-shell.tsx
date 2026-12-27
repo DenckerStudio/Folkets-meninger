@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AdminCommandMenu } from '@/components/admin/admin-command-menu';
 import { AppSidebar } from '@/admin-components/app-sidebar';
 import { AdminSiteHeader } from '@/admin-components/admin-site-header';
+import { AdminMobileBottomNav } from '@/admin-components/admin-mobile-bottom-nav';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
@@ -52,6 +53,7 @@ export function AdminAppShell({
               <div
                 className={cn(
                   'mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6',
+                  'pb-[calc(4.25rem+env(safe-area-inset-bottom))] md:pb-6',
                   'text-[0.9375rem] leading-relaxed text-foreground sm:text-base',
                 )}
               >
@@ -60,6 +62,7 @@ export function AdminAppShell({
             </div>
           </div>
         </SidebarInset>
+        <AdminMobileBottomNav navBadgeCounts={navBadgeCounts} cmsLink={cmsLink} />
       </SidebarProvider>
     </TooltipProvider>
   );

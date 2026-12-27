@@ -17,7 +17,7 @@ import {
   Users,
 } from 'lucide-react';
 import { CivicHeart } from '@/components/icons/civic';
-import { adminHubRoutes, godkjenningHref } from '@/lib/admin/hub-routes';
+import { adminHubRoutes } from '@/lib/admin/hub-routes';
 import { routes } from '@/lib/routes';
 
 export type AdminNavItem = {
@@ -340,12 +340,6 @@ export function adminCommandActions(): Array<{
       label: 'Redaksjonell kalender',
       href: adminHubRoutes.kalender,
       keywords: ['blogg', 'nyhetsbrev', 'postiz', 'listmonk', 'planlagt', 'publiseringsplan'],
-    },
-    {
-      id: 'cmd-godkjenning-system',
-      label: 'Godkjenn systemutkast',
-      href: godkjenningHref('systemutkast'),
-      keywords: ['reels', 'system'],
     },
     {
       id: 'cmd-innhold-publiseringsstudio',

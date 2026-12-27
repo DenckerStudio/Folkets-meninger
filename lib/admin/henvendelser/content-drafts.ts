@@ -1,13 +1,42 @@
 import 'server-only';
 
-import { insertFormbricksPollSuggestion } from '@/lib/admin/formbricks/poll-suggestions.server';
+import {
+  findPendingFormbricksPollSuggestionBySurveyId,
+  insertFormbricksPollSuggestion,
+} from '@/lib/admin/formbricks/poll-suggestions.server';
 import { createBlogDraft } from '@/lib/blog/service';
 import { godkjenningHref } from '@/lib/admin/hub-routes';
 import type { SiteFeedbackAdminRow } from '@/lib/admin/site-feedback/types';
 import { siteFeedbackCategoryLabel } from '@/lib/admin/site-feedback/constants';
+import { isPersonvernSiteFeedbackCategory } from '@/lib/admin/site-feedback/personvern-henvendelse';
 import { isHenvendelserE2eMode } from '@/lib/admin/henvendelser/e2e-mode';
 
 export type SiteFeedbackDraftKind = 'blog' | 'poll';
+
+const pollDraftGate = new Map<string, Promise<void>>();
+
+function siteFeedbackSurveyId(feedbackId: string): string {
+  return `site-feedback:${feedbackId}`;
+}
+
+async function withPollDraftLock<T>(surveyId: string, fn: () => Promise<T>): Promise<T> {
+  const previous = pollDraftGate.get(surveyId) ?? Promise.resolve();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const chained = previous.then(() => gate);
+  pollDraftGate.set(surveyId, chained);
+  await previous;
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (pollDraftGate.get(surveyId) === chained) {
+      pollDraftGate.delete(surveyId);
+    }
+  }
+}
 
 export type SiteFeedbackDraftResult =
   | { ok: true; kind: SiteFeedbackDraftKind; adminUrl: string; godkjenningUrl: string }
@@ -40,6 +69,15 @@ export async function createDraftFromSiteFeedback(args: {
   adminUserId: string;
 }): Promise<SiteFeedbackDraftResult> {
   const { row, kind, adminUserId } = args;
+
+  if (isPersonvernSiteFeedbackCategory(row.category)) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Utkast fra personvernhenvendelser er ikke tillatt.',
+    };
+  }
+
   const title = titleFromInnspill(row);
   const summary = row.message.trim().slice(0, 2000);
 
@@ -87,28 +125,42 @@ export async function createDraftFromSiteFeedback(args: {
     };
   }
 
-  const question = questionFromInnspill(row);
-  const pollResult = await insertFormbricksPollSuggestion({
-    surveyId: `site-feedback:${row.id}`,
-    surveyName: 'Innspill fra nettsiden',
-    suggestedQuestion: question,
-    responseSampleCount: 1,
-    theme: {
-      title,
-      summary,
-      exampleQuotes: [],
-    },
-    adminUserId,
+  const surveyId = siteFeedbackSurveyId(row.id);
+
+  return withPollDraftLock(surveyId, async () => {
+    const existingId = await findPendingFormbricksPollSuggestionBySurveyId(surveyId);
+    if (existingId) {
+      return {
+        ok: true,
+        kind: 'poll',
+        adminUrl: godkjenningHref('avstemningsutkast', { id: existingId }),
+        godkjenningUrl: godkjenningHref('avstemningsutkast'),
+      };
+    }
+
+    const question = questionFromInnspill(row);
+    const pollResult = await insertFormbricksPollSuggestion({
+      surveyId,
+      surveyName: 'Innspill fra nettsiden',
+      suggestedQuestion: question,
+      responseSampleCount: 1,
+      theme: {
+        title,
+        summary,
+        exampleQuotes: [],
+      },
+      adminUserId,
+    });
+
+    if (!pollResult.ok) {
+      return { ok: false, status: pollResult.status, error: pollResult.error };
+    }
+
+    return {
+      ok: true,
+      kind: 'poll',
+      adminUrl: godkjenningHref('avstemningsutkast', { id: pollResult.id }),
+      godkjenningUrl: godkjenningHref('avstemningsutkast'),
+    };
   });
-
-  if (!pollResult.ok) {
-    return { ok: false, status: pollResult.status, error: pollResult.error };
-  }
-
-  return {
-    ok: true,
-    kind: 'poll',
-    adminUrl: godkjenningHref('avstemningsutkast', { id: pollResult.id }),
-    godkjenningUrl: godkjenningHref('avstemningsutkast'),
-  };
 }

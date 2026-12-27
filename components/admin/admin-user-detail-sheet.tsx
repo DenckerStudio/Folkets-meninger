@@ -16,12 +16,37 @@ import {
 import type { AdminUserDetail } from '@/lib/admin/users/detail';
 import type { AdminUserRow } from '@/lib/admin/users/types';
 import { formatDate as formatAppDate } from '@/lib/format/date';
+import { formatSupportPoolAmountLine } from '@/lib/stemme-plus/support-pool-format';
 
 function displayName(user: AdminUserRow): string {
   if (user.displayName?.trim()) return user.displayName.trim();
   const parts = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
   if (parts) return parts;
   return user.email ?? 'Ukjent bruker';
+}
+
+function StemmePlusSupportPoolBlock({ detail }: { detail: AdminUserDetail }) {
+  const pool = detail.stemmePlusSupport.pool;
+  if (!pool) return null;
+  const breakdown = detail.stemmePlusSupport.breakdown;
+  return (
+    <div className="space-y-2 text-sm">
+      <p className="font-medium text-foreground">{pool.title}</p>
+      <p className="text-muted-foreground">
+        {formatSupportPoolAmountLine(pool.raised_nok, pool.target_amount_nok)} (
+        {pool.percent.toLocaleString('nb-NO', { maximumFractionDigits: 1 })} %)
+      </p>
+      {breakdown ? (
+        <p className="text-muted-foreground">
+          Fordeling i perioden:{' '}
+          <span className="text-foreground">{breakdown.monthlyNok.toLocaleString('nb-NO')} kr</span> fra
+          månedlige bidrag ·{' '}
+          <span className="text-foreground">{breakdown.oneTimeNok.toLocaleString('nb-NO')} kr</span> fra
+          engangsbidrag
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 function formatShortDate(value: string | null): string {
@@ -108,7 +133,7 @@ export function AdminUserDetailSheet({
                   <dt className="text-muted-foreground">Rolle</dt>
                   <dd>{user.isAdmin ? 'Administrator' : 'Medlem'}</dd>
                 </div>
-                <div>
+                <div className="sm:col-span-2">
                   <dt className="text-muted-foreground">Stemme+</dt>
                   <dd>
                     {user.subscriptionTier === 'stemme_plus' ? (
@@ -131,6 +156,21 @@ export function AdminUserDetailSheet({
                 </div>
               </dl>
             </section>
+
+            {user.subscriptionTier === 'stemme_plus' ? (
+              <section className="space-y-2" data-testid="admin-user-stemme-plus-support">
+                <h3 className="text-sm font-semibold text-foreground">Støttemål (felles)</h3>
+                {detail.stemmePlusSupport.dataMissing ? (
+                  <p className="text-sm text-muted-foreground">
+                    Støttedata er ikke tilgjengelig i dette miljøet.
+                  </p>
+                ) : detail.stemmePlusSupport.pool ? (
+                  <StemmePlusSupportPoolBlock detail={detail} />
+                ) : (
+                  <p className="text-sm text-muted-foreground">Ingen aktivt støttemål er satt opp.</p>
+                )}
+              </section>
+            ) : null}
 
             <section className="space-y-2">
               <h3 className="text-sm font-semibold text-foreground">Aktivitet (omtrent)</h3>

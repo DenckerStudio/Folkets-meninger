@@ -370,7 +370,7 @@ export function AdminHenvendelserClient({
                     workflowFromSiteFeedbackStatus(item.status),
                   );
                   return (
-                    <li key={item.id}>
+                    <li key={item.id} id={`innspill-${item.id}`}>
                       <button
                         type="button"
                         data-testid={`henvendelser-innspill-row-${item.id}`}
@@ -603,26 +603,30 @@ function InnspillDetail({
             Marker som løst
           </Button>
         ) : null}
-        <Button
-          type="button"
-          variant="secondary"
-          className="min-h-11"
-          disabled={pending}
-          data-testid="henvendelser-create-blog-draft"
-          onClick={() => onCreateDraft(item, 'blog')}
-        >
-          Opprett bloggutkast
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          className="min-h-11"
-          disabled={pending}
-          data-testid="henvendelser-create-poll-draft"
-          onClick={() => onCreateDraft(item, 'poll')}
-        >
-          Opprett avstemningsutkast
-        </Button>
+        {isPersonvern ? null : (
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              className="min-h-11"
+              disabled={pending}
+              data-testid="henvendelser-create-blog-draft"
+              onClick={() => onCreateDraft(item, 'blog')}
+            >
+              Opprett bloggutkast
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              className="min-h-11"
+              disabled={pending}
+              data-testid="henvendelser-create-poll-draft"
+              onClick={() => onCreateDraft(item, 'poll')}
+            >
+              Opprett avstemningsutkast
+            </Button>
+          </>
+        )}
       </div>
     </article>
   );
@@ -685,6 +689,19 @@ function KontaktDetailHeading({ item }: { item: ContactMessageAdminRow }) {
           <p>
             <span className="text-muted-foreground">Emne: </span>
             {item.subject}
+          </p>
+        ) : null}
+        {item.page_url ? (
+          <p>
+            <span className="text-muted-foreground">Side: </span>
+            <a
+              href={item.page_url}
+              className="break-all text-brand underline-offset-4 hover:underline"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {item.page_url}
+            </a>
           </p>
         ) : null}
       </div>

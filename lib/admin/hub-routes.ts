@@ -77,6 +77,7 @@ export const GODKJENNING_TYPE_LABELS: Record<Exclude<GodkjenningInboxType, 'alle
 export function parseGodkjenningType(value: string | null | undefined): GodkjenningInboxType {
   switch (value) {
     case 'systemutkast':
+      return 'alle';
     case 'blogginnlegg':
     case 'om-folkets-meninger':
     case 'debattutkast':
@@ -105,7 +106,7 @@ export function godkjenningHref(type?: GodkjenningInboxType, extra?: Record<stri
   return qs ? `${adminHubRoutes.godkjenning}?${qs}` : adminHubRoutes.godkjenning;
 }
 
-function vurderFaneToGodkjenningType(fane: string | null): Exclude<GodkjenningInboxType, 'alle'> {
+function vurderFaneToGodkjenningType(fane: string | null): GodkjenningInboxType {
   switch (fane) {
     case 'blogg':
       return 'blogginnlegg';
@@ -117,14 +118,15 @@ function vurderFaneToGodkjenningType(fane: string | null): Exclude<GodkjenningIn
       return 'oversettelser';
     case 'reels':
     default:
-      return 'systemutkast';
+      return 'alle';
   }
 }
 
 export function mapVurderQueryToGodkjenning(search: string): string {
   const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
   const mapped = new URLSearchParams();
-  mapped.set('type', vurderFaneToGodkjenningType(params.get('fane')));
+  const inboxType = vurderFaneToGodkjenningType(params.get('fane'));
+  if (inboxType !== 'alle') mapped.set('type', inboxType);
   const pollId = params.get('pollId')?.trim();
   if (pollId) mapped.set('pollId', pollId);
   const id = params.get('id')?.trim();
@@ -154,7 +156,7 @@ export const ADMIN_LEGACY_PATH_REDIRECTS: readonly AdminLegacyRedirect[] = [
     sourcePath: '/dashboard/admin/reels',
     destinationPath: adminHubRoutes.godkjenning,
     preserveQuery: true,
-    remapSearch: () => godkjenningHref('systemutkast'),
+    remapSearch: () => adminHubRoutes.godkjenning,
   },
   { sourcePath: '/dashboard/admin/sak', destinationPath: adminHubRoutes.innhold.sak },
   {
@@ -182,7 +184,12 @@ export const ADMIN_LEGACY_PATH_REDIRECTS: readonly AdminLegacyRedirect[] = [
     sourcePath: '/dashboard/admin/innhold/kontaktmeldinger',
     destinationPath: adminHubRoutes.innhold.henvendelser,
     preserveQuery: true,
-    remapSearch: () => `${adminHubRoutes.innhold.henvendelser}?fane=kontakt`,
+    remapSearch: (search) => {
+      const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+      params.set('fane', 'kontakt');
+      const qs = params.toString();
+      return qs ? `${adminHubRoutes.innhold.henvendelser}?${qs}` : `${adminHubRoutes.innhold.henvendelser}?fane=kontakt`;
+    },
   },
   {
     sourcePath: '/dashboard/admin/stemme-plus',

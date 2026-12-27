@@ -107,7 +107,9 @@ test.describe('Henvendelser og brukerdetalj', () => {
     });
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByTestId('admin-user-open-e2e-user-1').click();
+    await page.goto(E2E_BRUKERE);
+    await expect(page.getByTestId('admin-users-mobile-cards')).toBeVisible();
+    await page.getByTestId('admin-users-mobile-cards').getByTestId('admin-user-open-e2e-user-1').click();
     await expect(page.getByTestId('admin-user-detail-sheet')).toBeVisible();
 
     await page.screenshot({

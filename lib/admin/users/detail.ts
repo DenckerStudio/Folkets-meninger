@@ -4,8 +4,15 @@ import { e2eGetUserDetail } from '@/lib/admin/henvendelser/e2e-store';
 import { isBrukereDetailE2eMode } from '@/lib/admin/henvendelser/e2e-mode';
 import type { ContactMessageAdminRow } from '@/lib/admin/contact-messages/types';
 import type { SiteFeedbackAdminRow } from '@/lib/admin/site-feedback/types';
+import {
+  emailMatchesInquiry,
+  escapePgIlikePattern,
+  normalizeInquiryEmail,
+} from '@/lib/admin/users/email-inquiry-match';
 import { getAdminUserById } from '@/lib/admin/users/service';
+import { getStemmePlusSupportSnapshot } from '@/lib/admin/users/stemme-plus-support-snapshot';
 import type { AdminUserRow } from '@/lib/admin/users/types';
+import type { StemmePlusSupportSnapshot } from '@/lib/admin/users/stemme-plus-support-snapshot';
 import { getServiceSupabase } from '@/lib/supabase';
 
 export type AdminUserInquiries = {
@@ -20,10 +27,11 @@ export type AdminUserDetail = {
     pollVotesApprox: number | null;
     opinionsApprox: number | null;
   };
+  stemmePlusSupport: StemmePlusSupportSnapshot;
 };
 
 async function fetchInquiriesByEmail(email: string): Promise<AdminUserInquiries> {
-  const normalized = email.trim().toLowerCase();
+  const normalized = normalizeInquiryEmail(email);
   if (!normalized) {
     return { innspill: [], kontakt: [] };
   }
@@ -34,18 +42,19 @@ async function fetchInquiriesByEmail(email: string): Promise<AdminUserInquiries>
   }
 
   const service = getServiceSupabase();
+  const ilikeExact = escapePgIlikePattern(normalized);
 
   const [innspillRes, kontaktRes] = await Promise.all([
     service
       .from('site_feedback')
       .select('*')
-      .ilike('email', normalized)
+      .ilike('email', ilikeExact)
       .order('created_at', { ascending: false })
       .limit(20),
     service
       .from('contact_messages')
       .select('*')
-      .ilike('email', normalized)
+      .ilike('email', ilikeExact)
       .order('created_at', { ascending: false })
       .limit(20),
   ]);
@@ -54,6 +63,7 @@ async function fetchInquiriesByEmail(email: string): Promise<AdminUserInquiries>
   for (const raw of innspillRes.data ?? []) {
     const row = raw as Record<string, unknown>;
     if (typeof row.id !== 'string') continue;
+    if (typeof row.email !== 'string' || !emailMatchesInquiry(row.email, normalized)) continue;
     innspill.push({
       id: row.id,
       created_at: String(row.created_at ?? ''),
@@ -80,6 +90,7 @@ async function fetchInquiriesByEmail(email: string): Promise<AdminUserInquiries>
   for (const raw of kontaktRes.data ?? []) {
     const row = raw as Record<string, unknown>;
     if (typeof row.id !== 'string') continue;
+    if (typeof row.email !== 'string' || !emailMatchesInquiry(row.email, normalized)) continue;
     kontakt.push({
       id: row.id,
       created_at: String(row.created_at ?? ''),
@@ -109,6 +120,11 @@ export async function getAdminUserDetail(
       user: e2e.user,
       inquiries: e2e.inquiries,
       activity: { pollVotesApprox: 3, opinionsApprox: 1 },
+      stemmePlusSupport: {
+        pool: null,
+        breakdown: { monthlyNok: 120, oneTimeNok: 50 },
+        dataMissing: false,
+      },
     };
   }
 
@@ -116,6 +132,11 @@ export async function getAdminUserDetail(
   if (!user) return null;
 
   const inquiries = user.email ? await fetchInquiriesByEmail(user.email) : { innspill: [], kontakt: [] };
+
+  const stemmePlusSupport =
+    user.subscriptionTier === 'stemme_plus'
+      ? await getStemmePlusSupportSnapshot()
+      : { pool: null, breakdown: null, dataMissing: false };
 
   let pollVotesApprox: number | null = null;
   let opinionsApprox: number | null = null;
@@ -139,5 +160,6 @@ export async function getAdminUserDetail(
     user,
     inquiries,
     activity: { pollVotesApprox, opinionsApprox },
+    stemmePlusSupport,
   };
 }
