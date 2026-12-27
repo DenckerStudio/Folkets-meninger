@@ -17,6 +17,7 @@ export type MinSideProfileData = {
   notifEmailEnabled: boolean;
   notifFreq: Record<string, string>;
   notifSaving: boolean;
+  notifError: string | null;
   points: number;
   pointsProgress: UserPointsProgress | null;
   badges: EarnedBadge[];
@@ -47,6 +48,7 @@ export function useMinSideProfileData(): MinSideProfileData {
     labels: 'daily',
   });
   const [notifSaving, setNotifSaving] = useState(false);
+  const [notifError, setNotifError] = useState<string | null>(null);
   const [points, setPoints] = useState(0);
   const [pointsProgress, setPointsProgress] = useState<UserPointsProgress | null>(null);
   const [badges, setBadges] = useState<EarnedBadge[]>([]);
@@ -155,6 +157,7 @@ export function useMinSideProfileData(): MinSideProfileData {
     notifEmailEnabled,
     notifFreq,
     notifSaving,
+    notifError,
     points,
     pointsProgress,
     badges,
@@ -194,20 +197,29 @@ export function useMinSideProfileData(): MinSideProfileData {
     onNotifFreqChange: (channel, value) => setNotifFreq((prev) => ({ ...prev, [channel]: value })),
     onNotifSave: async () => {
       setNotifSaving(true);
+      setNotifError(null);
       try {
         const body: Record<string, unknown> = {
-          email_enabled: notifEmailEnabled,
           email_frequency_by_channel: notifFreq,
         };
         if (emailConsentTouchedRef.current && fullNotificationEntitlements && !isStemmePlus) {
           body.notification_email_opt_in = notifEmailEnabled;
+        } else if (isStemmePlus) {
+          body.email_enabled = notifEmailEnabled;
         }
-        await fetch('/api/notifications/preferences', {
+        const res = await fetch('/api/notifications/preferences', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(body),
         });
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        if (!res.ok) {
+          setNotifError(json.error ?? 'Kunne ikke lagre innstillinger');
+          return;
+        }
         emailConsentTouchedRef.current = false;
+      } catch {
+        setNotifError('Kunne ikke lagre innstillinger');
       } finally {
         setNotifSaving(false);
       }

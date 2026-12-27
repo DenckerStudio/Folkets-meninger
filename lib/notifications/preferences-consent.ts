@@ -1,7 +1,6 @@
 import { NOTIFICATION_EMAIL_OPT_IN_COLUMN } from '@/lib/notifications/filters';
 import { isStemmePlusProductPaused } from '@/lib/product/flags';
 import { isStemmePlusActive, type UserSubscriptionRow } from '@/lib/stemme-plus/tier';
-import { readNotificationEmailOptIn } from '@/lib/notifications/email-eligibility';
 
 export type EmailOptInApplyResult = {
   /** User sent an explicit opt-in/out flag in the POST body. */
@@ -31,32 +30,6 @@ export function applyNotificationEmailOptInFromPayload(args: {
   }
   args.update[NOTIFICATION_EMAIL_OPT_IN_COLUMN] = value;
   return { consentTouched: true, requestedOptIn: value };
-}
-
-/** Values the UI should show for e-post (paused free users: off until explicit opt-in). */
-export function effectiveNotificationEmailDisplay(args: {
-  row: Record<string, unknown> | null;
-  subscription: UserSubscriptionRow | null | undefined;
-  rawEmailEnabled: boolean;
-  channelEmail: boolean;
-}): {
-  notification_email_opt_in: boolean;
-  email_enabled: boolean;
-  channel_email: boolean;
-} {
-  const optIn = readNotificationEmailOptIn(args.row);
-  if (isStemmePlusActive(args.subscription) || !isStemmePlusProductPaused()) {
-    return {
-      notification_email_opt_in: optIn,
-      email_enabled: args.rawEmailEnabled,
-      channel_email: args.channelEmail,
-    };
-  }
-  return {
-    notification_email_opt_in: optIn,
-    email_enabled: optIn && args.rawEmailEnabled,
-    channel_email: optIn && args.channelEmail,
-  };
 }
 
 /** Default POST bodies from varsel UIs (no consent field). */

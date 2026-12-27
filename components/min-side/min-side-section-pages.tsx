@@ -226,6 +226,7 @@ function MinSideVarslerSection({ isStemmePlus }: { isStemmePlus: boolean }) {
       frequencies={data.notifFreq}
       onFrequencyChange={data.onNotifFreqChange}
       saving={data.notifSaving}
+      saveError={data.notifError}
       onSave={data.onNotifSave}
       isStemmePlus={data.fullNotificationEntitlements || data.isStemmePlus || isStemmePlus}
     />

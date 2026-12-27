@@ -35,6 +35,11 @@ test.describe('Stemme+ pause og AI-chat av', () => {
     expect(json.stemme_plus_paused).toBe(true);
   });
 
+  test('/stott er ikke tilgjengelig når donasjoner er av', async ({ page }) => {
+    const res = await page.goto('/stott');
+    expect(res?.status()).toBe(404);
+  });
+
   test('mobil: forsiden uten chat-orb på smal skjerm', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
