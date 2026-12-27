@@ -2,27 +2,41 @@ import { test, expect } from '@playwright/test';
 
 const OFFLINE_HEADING = 'Du er uten nett';
 
-async function waitForServiceWorkerReady(page: import('@playwright/test').Page) {
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(async () => {
-    if (!('serviceWorker' in navigator)) return false;
+type SwReadyState = 'unsupported' | 'pending' | 'ok';
+
+async function readServiceWorkerReadyState(
+  page: import('@playwright/test').Page,
+): Promise<SwReadyState> {
+  return page.evaluate(async (): Promise<SwReadyState> => {
+    if (!('serviceWorker' in navigator)) return 'unsupported';
+    await navigator.serviceWorker.ready;
     const reg = await navigator.serviceWorker.getRegistration('/');
-    return Boolean(reg?.active);
-  });
-  // `active` precedes `clients.claim()` attaching this document; offline navigations need control.
-  if (!(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)))) {
-    await page.reload({ waitUntil: 'domcontentloaded' });
-  }
-  await page.waitForFunction(async () => {
-    if (!navigator.serviceWorker.controller) return false;
+    if (!reg?.active || !navigator.serviceWorker.controller) return 'pending';
     const cacheNames = await caches.keys();
     for (const name of cacheNames) {
       if (!name.startsWith('fm-offline-')) continue;
       const cache = await caches.open(name);
-      if (await cache.match('/offline.html')) return true;
+      if (await cache.match('/offline.html')) return 'ok';
     }
-    return false;
+    return 'pending';
   });
+}
+
+async function waitForServiceWorkerReady(page: import('@playwright/test').Page) {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const initial = await readServiceWorkerReadyState(page);
+    if (initial === 'unsupported') {
+      throw new Error('Service worker er ikke støttet i denne nettleseren');
+    }
+    try {
+      await expect.poll(() => readServiceWorkerReadyState(page), { timeout: 20_000 }).toBe('ok');
+      return;
+    } catch (error) {
+      if (attempt === 1) throw error;
+      await page.reload({ waitUntil: 'domcontentloaded' });
+    }
+  }
 }
 
 /** Full document navigation while offline; avoid Playwright `goto` (waits on Chrome error documents). */
@@ -51,11 +65,11 @@ async function listCachedUrls(page: import('@playwright/test').Page): Promise<st
 test.describe('PWA offline shell', () => {
   test('service worker registers on production build', async ({ page }) => {
     await waitForServiceWorkerReady(page);
-    const scope = await page.evaluate(async () => {
+    const { scope, origin } = await page.evaluate(async () => {
       const reg = await navigator.serviceWorker.getRegistration('/');
-      return reg?.scope ?? null;
+      return { scope: reg?.scope ?? null, origin: window.location.origin };
     });
-    expect(scope).toContain('http://127.0.0.1:3000/');
+    expect(scope).toBe(`${origin}/`);
   });
 
   test('online navigation loads and recovers after offline', async ({ page, context }) => {
@@ -79,7 +93,6 @@ test.describe('PWA offline shell', () => {
   test('sensitive navigations show offline page when offline', async ({ page, context }) => {
     await waitForServiceWorkerReady(page);
     await page.goto('/om-oss', { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
     await context.setOffline(true);
     await navigateOffline(page, '/dashboard/min-side');
     await expect(page.getByRole('heading', { name: OFFLINE_HEADING, level: 1 })).toBeVisible({
