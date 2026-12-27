@@ -4,6 +4,7 @@ import { HENVENDELSE_WORKFLOW_FILTERS } from '@/lib/admin/henvendelser/workflow-
 
 export const adminSiteFeedbackListQuerySchema = z
   .object({
+    id: z.string().uuid().optional(),
     status: z.enum(['all', ...SITE_FEEDBACK_STATUSES]).optional(),
     workflow: z.enum(HENVENDELSE_WORKFLOW_FILTERS).optional(),
     category: z.enum(['all', ...SITE_FEEDBACK_CATEGORIES]).optional(),

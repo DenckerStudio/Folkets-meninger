@@ -6,7 +6,7 @@ import {
 } from '@/lib/admin/users/email-inquiry-match';
 
 assert.equal(normalizeInquiryEmail('  A@B.COM '), 'a@b.com');
-assert.equal(escapePgIlikePattern('a_b%c'), 'a\\_b\\%c');
+assert.equal(escapePgIlikePattern('a_b%c*d'), 'a\\_b\\%c\\*d');
 
 const target = normalizeInquiryEmail('user_x@example.com');
 assert.equal(emailMatchesInquiry('user_x@example.com', target), true);

@@ -106,6 +106,10 @@ export function e2eListInnspill(args: {
   };
 }
 
+export function e2eGetInnspillById(id: string): SiteFeedbackAdminRow | null {
+  return innspill.find((item) => item.id === id) ?? null;
+}
+
 export function e2ePatchInnspill(
   id: string,
   status: SiteFeedbackAdminRow['status'],

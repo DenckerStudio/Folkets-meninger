@@ -1,5 +1,6 @@
 import { requireAdminPage } from '@/lib/admin/gate';
 import { AdminHenvendelserClient } from '@/components/admin/henvendelser/admin-henvendelser-client';
+import { parseHenvendelserInitialWorkflow } from '@/lib/admin/henvendelser/parse-initial-workflow';
 import { parseHenvendelserPageTab } from '@/lib/admin/henvendelser/parse-tab';
 import { routes } from '@/lib/routes';
 
@@ -13,5 +14,6 @@ export default async function AdminHenvendelserPage({
   await requireAdminPage(routes.adminHenvendelser);
   const params = await searchParams;
   const initialTab = parseHenvendelserPageTab(params.fane);
-  return <AdminHenvendelserClient initialTab={initialTab} />;
+  const initialWorkflow = parseHenvendelserInitialWorkflow(params);
+  return <AdminHenvendelserClient initialTab={initialTab} initialWorkflow={initialWorkflow} />;
 }

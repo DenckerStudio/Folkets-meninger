@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { isHenvendelserE2eMode } from '@/lib/admin/henvendelser/e2e-mode';
 import {
+  e2eGetInnspillById,
   e2eListInnspill,
   e2ePatchInnspill,
 } from '@/lib/admin/henvendelser/e2e-store';
@@ -18,6 +19,14 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Ikke tilgjengelig' }, { status: 404 });
   }
   const url = new URL(request.url);
+  const id = url.searchParams.get('id');
+  if (id) {
+    const item = e2eGetInnspillById(id);
+    if (!item) {
+      return NextResponse.json({ error: 'Ikke funnet' }, { status: 404 });
+    }
+    return NextResponse.json({ item });
+  }
   const workflowRaw = url.searchParams.get('workflow') ?? 'all';
   const workflow = isHenvendelseWorkflowFilter(workflowRaw) ? workflowRaw : 'all';
   const page = Math.max(1, Number(url.searchParams.get('page') ?? '1') || 1);

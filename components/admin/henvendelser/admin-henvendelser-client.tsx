@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { Inbox, Lightbulb, Mail, ShieldAlert } from 'lucide-react';
 import { formatWhen } from '@/components/appens-fremtid/format';
 import { EmptyState } from '@/components/dashboard/empty-state';
@@ -26,6 +26,7 @@ import {
   type HenvendelseTab,
   type HenvendelseWorkflowFilter,
 } from '@/lib/admin/henvendelser/workflow-status';
+import { adminSafeDisplayUrl } from '@/lib/admin/safe-display-url';
 import {
   SITE_FEEDBACK_CATEGORIES,
   siteFeedbackCategoryLabel,
@@ -76,8 +77,14 @@ const TAB_DEFS: { id: HenvendelseTab; label: string; icon: typeof Inbox }[] = [
   { id: 'kontakt', label: 'Kontakt', icon: Mail },
 ];
 
+function parseInnspillHashId(hash: string): string | null {
+  const match = /^#?innspill-(.+)$/.exec(hash.trim());
+  return match?.[1] ?? null;
+}
+
 export type AdminHenvendelserClientProps = {
   initialTab?: HenvendelseTab;
+  initialWorkflow?: HenvendelseWorkflowFilter;
   apiInnspillBase?: string;
   apiKontaktBase?: string;
   apiInnspillDraftsBase?: string;
@@ -85,12 +92,13 @@ export type AdminHenvendelserClientProps = {
 
 export function AdminHenvendelserClient({
   initialTab = 'innspill',
+  initialWorkflow = 'all',
   apiInnspillBase = '/api/admin/innspill',
   apiKontaktBase = '/api/admin/kontaktmeldinger',
   apiInnspillDraftsBase = '/api/admin/innspill/drafts',
 }: AdminHenvendelserClientProps) {
   const [tab, setTab] = useState<HenvendelseTab>(initialTab);
-  const [workflow, setWorkflow] = useState<HenvendelseWorkflowFilter>('all');
+  const [workflow, setWorkflow] = useState<HenvendelseWorkflowFilter>(initialWorkflow);
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
   const [page, setPage] = useState(1);
   const [error, setError] = useState('');
@@ -100,6 +108,11 @@ export function AdminHenvendelserClient({
   const [innspillItems, setInnspillItems] = useState<SiteFeedbackAdminRow[]>([]);
   const [innspillTotal, setInnspillTotal] = useState(0);
   const [innspillSelected, setInnspillSelected] = useState<string | null>(null);
+  const [innspillPinned, setInnspillPinned] = useState<SiteFeedbackAdminRow | null>(null);
+  const innspillPinnedRef = useRef<SiteFeedbackAdminRow | null>(null);
+  useEffect(() => {
+    innspillPinnedRef.current = innspillPinned;
+  }, [innspillPinned]);
 
   const [kontaktItems, setKontaktItems] = useState<ContactMessageAdminRow[]>([]);
   const [kontaktTotal, setKontaktTotal] = useState(0);
@@ -109,8 +122,38 @@ export function AdminHenvendelserClient({
   const total = tab === 'innspill' ? innspillTotal : kontaktTotal;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
-  const selectedInnspill = innspillItems.find((item) => item.id === innspillSelected) ?? null;
+  const selectedInnspill =
+    innspillItems.find((item) => item.id === innspillSelected) ??
+    (innspillPinned?.id === innspillSelected ? innspillPinned : null);
   const selectedKontakt = kontaktItems.find((item) => item.id === kontaktSelected) ?? null;
+
+  const focusInnspillById = useCallback(
+    async (id: string) => {
+      setTab('innspill');
+      setWorkflow('all');
+      setCategoryFilter('all');
+      setPage(1);
+      setInnspillSelected(id);
+      setError('');
+      const res = await fetch(`${apiInnspillBase}?id=${encodeURIComponent(id)}`);
+      const data = (await res.json().catch(() => ({}))) as {
+        item?: SiteFeedbackAdminRow;
+        error?: string;
+      };
+      if (!res.ok || !data.item) {
+        setError(typeof data.error === 'string' ? data.error : 'Kunne ikke åpne innspillet.');
+        return;
+      }
+      setInnspillPinned(data.item);
+      if (typeof window !== 'undefined') {
+        const nextHash = `innspill-${id}`;
+        if (window.location.hash !== `#${nextHash}`) {
+          window.history.replaceState(null, '', `#${nextHash}`);
+        }
+      }
+    },
+    [apiInnspillBase],
+  );
 
   const loadInnspill = useCallback(() => {
     startTransition(async () => {
@@ -131,7 +174,10 @@ export function AdminHenvendelserClient({
       setInnspillItems(items);
       setInnspillTotal(typeof data.total === 'number' ? data.total : 0);
       setInnspillSelected((current) => {
-        if (current && items.some((item) => item.id === current)) return current;
+        const pinned = innspillPinnedRef.current;
+        if (current && (items.some((item) => item.id === current) || pinned?.id === current)) {
+          return current;
+        }
         return items[0]?.id ?? null;
       });
     });
@@ -174,6 +220,19 @@ export function AdminHenvendelserClient({
     if (tab === 'innspill') loadInnspill();
     else loadKontakt();
   }, [tab, loadInnspill, loadKontakt]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const openFromHash = () => {
+      const id = parseInnspillHashId(window.location.hash);
+      if (id) {
+        void focusInnspillById(id);
+      }
+    };
+    openFromHash();
+    window.addEventListener('hashchange', openFromHash);
+    return () => window.removeEventListener('hashchange', openFromHash);
+  }, [focusInnspillById]);
 
   const patchInnspill = (id: string, status: SiteFeedbackStatus) => {
     startTransition(async () => {
@@ -437,6 +496,7 @@ export function AdminHenvendelserClient({
               pending={pending}
               onPatch={patchInnspill}
               onCreateDraft={createDraft}
+              onOpenInnspillById={focusInnspillById}
             />
           ) : null}
           {tab === 'kontakt' && selectedKontakt ? (
@@ -486,11 +546,13 @@ function InnspillDetail({
   pending,
   onPatch,
   onCreateDraft,
+  onOpenInnspillById,
 }: {
   item: SiteFeedbackAdminRow;
   pending: boolean;
   onPatch: (id: string, status: SiteFeedbackStatus) => void;
   onCreateDraft: (row: SiteFeedbackAdminRow, kind: 'blog' | 'poll') => void;
+  onOpenInnspillById: (id: string) => void | Promise<void>;
 }) {
   const isPersonvern = item.category === 'personvern';
   const answered = item.status === 'besvart';
@@ -564,12 +626,13 @@ function InnspillDetail({
           {item.suggested_duplicate_of ? (
             <p>
               <span className="text-muted-foreground">Mulig duplikat: </span>
-              <Link
-                href={`${adminHubRoutes.innhold.henvendelser}?fane=innspill#innspill-${item.suggested_duplicate_of}`}
-                className="min-h-11 underline-offset-4 hover:underline"
+              <button
+                type="button"
+                className="min-h-11 text-brand underline-offset-4 hover:underline"
+                onClick={() => void onOpenInnspillById(item.suggested_duplicate_of!)}
               >
                 Vis innspill
-              </Link>
+              </button>
             </p>
           ) : null}
           {item.suggested_category ? (
@@ -669,6 +732,26 @@ function KontaktDetail({
   );
 }
 
+function KontaktPageUrl({ url }: { url: string }) {
+  const safe = adminSafeDisplayUrl(url);
+  return (
+    <p>
+      <span className="text-muted-foreground">Side: </span>
+      {safe ? (
+        <a
+          href={safe.href}
+          className="break-all text-brand underline-offset-4 hover:underline"
+          {...(safe.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+        >
+          {url}
+        </a>
+      ) : (
+        <span className="break-all text-foreground">{url}</span>
+      )}
+    </p>
+  );
+}
+
 function KontaktDetailHeading({ item }: { item: ContactMessageAdminRow }) {
   return (
     <>
@@ -691,19 +774,7 @@ function KontaktDetailHeading({ item }: { item: ContactMessageAdminRow }) {
             {item.subject}
           </p>
         ) : null}
-        {item.page_url ? (
-          <p>
-            <span className="text-muted-foreground">Side: </span>
-            <a
-              href={item.page_url}
-              className="break-all text-brand underline-offset-4 hover:underline"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {item.page_url}
-            </a>
-          </p>
-        ) : null}
+        {item.page_url ? <KontaktPageUrl url={item.page_url} /> : null}
       </div>
     </>
   );

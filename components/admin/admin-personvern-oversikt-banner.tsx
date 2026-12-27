@@ -2,7 +2,10 @@ import Link from 'next/link';
 import { ShieldAlert } from 'lucide-react';
 import { getPersonvernOversiktAlert } from '@/lib/admin/site-feedback/personvern-oversikt';
 
-/** Liten, selvstendig varsling for admin-Oversikt — enkel å kombinere med andre endringer. */
+/**
+ * Liten, selvstendig varsling for admin-Oversikt.
+ * Ved sammenslåing med #569 (`lib/admin/oversikt/personvern.ts`): behold bare én av dem.
+ */
 export async function AdminPersonvernOversiktBanner() {
   const alert = await getPersonvernOversiktAlert();
   if (!alert) return null;
