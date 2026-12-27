@@ -9,6 +9,8 @@ type UmamiKeyMetricsProps = {
   data: UmamiAdminDashboardData;
   periodDays: AdminStatsPeriodDays;
   stemmePlusActive?: number | null;
+  /** Standard: sekundær sammenligning (ikke primær trafikkkilde). */
+  variant?: 'default' | 'comparison';
 };
 
 function TrendLine({
@@ -79,15 +81,24 @@ function formatDuration(seconds: number): string {
   return `${minutes.toLocaleString('nb-NO')} min ${rest} s`;
 }
 
-export function UmamiKeyMetrics({ data, periodDays, stemmePlusActive = null }: UmamiKeyMetricsProps) {
+export function UmamiKeyMetrics({
+  data,
+  periodDays,
+  stemmePlusActive = null,
+  variant = 'comparison',
+}: UmamiKeyMetricsProps) {
   const { comparison } = data;
 
   return (
     <div className="min-w-0 space-y-3">
       <div>
-        <h2 className="text-sm font-semibold text-foreground">Trafikk (Umami)</h2>
+        <h2 className="text-sm font-semibold text-foreground">
+          {variant === 'comparison' ? 'Sammenligning (Umami)' : 'Trafikk (Umami)'}
+        </h2>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          Siste {periodDays} dager — anonyme aggregater fra Umami.
+          {variant === 'comparison'
+            ? `Sekundær kilde — siste ${periodDays} dager. Tall kan avvike fra Rybbit; bruk Rybbit som primær.`
+            : `Siste ${periodDays} dager — anonyme aggregater fra Umami.`}
         </p>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-3">
@@ -123,7 +134,7 @@ export function UmamiKeyMetrics({ data, periodDays, stemmePlusActive = null }: U
           trendLabel={formatTrendLabel(comparison.avgVisitSeconds)}
           delta={comparison.avgVisitSeconds.delta}
         />
-        {typeof stemmePlusActive === 'number' ? (
+        {variant !== 'comparison' && typeof stemmePlusActive === 'number' ? (
           <div className="min-w-0 rounded-xl border border-border bg-card p-3 shadow-sm sm:p-4">
             <p className="text-xs font-medium text-muted-foreground sm:text-sm">Stemme+ (aktive)</p>
             <p className="mt-2 text-xl font-semibold tabular-nums text-foreground sm:text-2xl">

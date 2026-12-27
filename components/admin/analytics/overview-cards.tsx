@@ -1,8 +1,10 @@
 import type { AdminAnalyticsOverview } from '@/lib/admin/analytics/overview';
+import type { AdminStatsPeriodDays } from '@/lib/admin/analytics/period-trend';
 
 type OverviewCardsProps = {
   user: NonNullable<AdminAnalyticsOverview['user']>;
   traffic: NonNullable<AdminAnalyticsOverview['traffic']>;
+  periodDays: AdminStatsPeriodDays;
 };
 
 type StatCardProps = {
@@ -29,14 +31,28 @@ function StatCard({ label, value, caption }: StatCardProps) {
 }
 
 /** Sekundære tall (besøk, innlogging, Stemme+) under plattform-nøkkeltall. */
-export function OverviewCards({ user, traffic }: OverviewCardsProps) {
+export function OverviewCards({ user, traffic, periodDays }: OverviewCardsProps) {
   return (
     <div className="space-y-3">
-      <h2 className="text-sm font-semibold text-foreground">Engasjement og trafikk (30 dager)</h2>
+      <h2 className="text-sm font-semibold text-foreground">
+        Engasjement og trafikk ({periodDays} dager)
+      </h2>
       <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
-        <StatCard label="Sidevisninger" value={traffic.pageViews} caption="Førsteparts telling." />
-        <StatCard label="Unike besøkende" value={traffic.uniqueVisitors} />
-        <StatCard label="Innlogget" value={user.signedInLast30Days} caption="Siste 30 dager." />
+        <StatCard
+          label="Sidevisninger"
+          value={traffic.pageViews}
+          caption="Førsteparts telling i valgt periode."
+        />
+        <StatCard
+          label="Unike besøkende"
+          value={traffic.uniqueVisitors}
+          caption="Førsteparts i valgt periode."
+        />
+        <StatCard
+          label="Innlogget"
+          value={user.signedInLast30Days}
+          caption="Alltid siste 30 dager (uavhengig av periodefilter)."
+        />
         <StatCard
           label="Inaktive"
           value={user.inactiveApprox}

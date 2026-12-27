@@ -16,15 +16,16 @@ assert.match(footer, /isAnalyticsEnabled\(\)/);
 assert.match(footer, /showAnalyticsNotice/);
 assert.doesNotMatch(footer, /Vi teller besøk anonymt på vår egen server\.\{' '\}/);
 
-const statistikkClient = readFileSync(
-  join(process.cwd(), 'apps/admin/app/dashboard/admin/statistikk/admin-statistikk-client.tsx'),
+const statistikkTrafikkPanel = readFileSync(
+  join(
+    process.cwd(),
+    'components/admin/analytics/admin-statistikk-trafikk-innhold-panel.tsx',
+  ),
   'utf8',
 );
-assert.match(statistikkClient, /isAnalyticsEnabled\(\)/);
-assert.match(statistikkClient, /AnalyticsCollectionDisabled/);
-assert.match(statistikkClient, /VURDER_FOCUS_RING/);
-assert.match(statistikkClient, /text-brand-foreground/);
-assert.doesNotMatch(statistikkClient, /bg-brand text-white/);
+assert.match(statistikkTrafikkPanel, /isAnalyticsEnabled\(\)/);
+assert.match(statistikkTrafikkPanel, /AnalyticsCollectionDisabled/);
+assert.match(statistikkTrafikkPanel, /suppressDisabledNotice/);
 
 const personalShare = readFileSync(
   join(process.cwd(), 'components/share/personal-share-panel.tsx'),

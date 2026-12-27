@@ -133,7 +133,7 @@ assert.ok(
 assert.ok(!trendDebate.some((a) => a.label === 'Administrer meninger'));
 
 const trendGeneric = mapRecommendationActions(baseItem({ kind: 'trend' }));
-assert.ok(trendGeneric.some((a) => a.type === 'stat_tab' && a.tab === 'trafikk'));
+assert.ok(trendGeneric.some((a) => a.type === 'stat_tab' && a.tab === 'trafikk-innhold'));
 
 const errorLike = mapRecommendationActions(
   baseItem({
@@ -143,7 +143,7 @@ const errorLike = mapRecommendationActions(
     links: [{ label: 'Feil', path: '/blogg' }],
   }),
 );
-assert.ok(errorLike.some((a) => a.type === 'stat_tab' && a.tab === 'feil'));
+assert.ok(errorLike.some((a) => a.type === 'stat_tab' && a.tab === 'ytelse-seo'));
 
 const notErrorItem = baseItem({
   kind: 'issue',
@@ -154,11 +154,11 @@ const notErrorItem = baseItem({
 assert.equal(looksLikeErrorRecommendation(notErrorItem), false);
 const notErrorProse = mapRecommendationActions(notErrorItem);
 assert.ok(notErrorProse.some((a) => a.label === 'Se terskelkandidater'));
-assert.ok(!notErrorProse.some((a) => a.type === 'stat_tab' && a.tab === 'feil'));
+assert.ok(!notErrorProse.some((a) => a.type === 'stat_tab' && a.tab === 'ytelse-seo'));
 
 const fallback = mapRecommendationActionsFallback([]);
 assert.equal(fallback[0]?.type, 'stat_tab');
-assert.equal(fallback[0]?.type === 'stat_tab' ? fallback[0].tab : null, 'trafikk');
+assert.equal(fallback[0]?.type === 'stat_tab' ? fallback[0].tab : null, 'trafikk-innhold');
 
 const fallbackWithLink = mapRecommendationActionsFallback([{ label: 'Side', path: '/blogg' }]);
 assert.ok(fallbackWithLink.some((a) => a.type === 'link' && a.href === '/blogg'));

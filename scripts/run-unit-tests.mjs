@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Kjør alle fm-web enhetstester under lib/, app/ og evals/ (*.test.ts).
+ * Kjør alle fm-web enhetstester under lib/, app/, evals/ og components/ (*.test.ts, *.test.tsx).
  * cms/ har eget test:unit i unit-tests-jobben i CI.
  */
 import { spawnSync } from 'node:child_process';
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const TEST_ROOTS = ['lib', 'app', 'evals'];
+const TEST_ROOTS = ['lib', 'app', 'evals', 'components'];
 const SKIP_DIR_NAMES = new Set(['node_modules', '.next', 'dist', '.git']);
 
 /** @param {string} dir @param {string[]} acc */
@@ -21,7 +21,10 @@ function collectTestFiles(dir, acc) {
     if (ent.isDirectory()) {
       if (SKIP_DIR_NAMES.has(ent.name)) continue;
       collectTestFiles(full, acc);
-    } else if (ent.isFile() && ent.name.endsWith('.test.ts')) {
+    } else if (
+      ent.isFile() &&
+      (ent.name.endsWith('.test.ts') || ent.name.endsWith('.test.tsx'))
+    ) {
       acc.push(path.relative(root, full).split(path.sep).join('/'));
     }
   }
@@ -34,7 +37,7 @@ for (const rel of TEST_ROOTS) {
 files.sort();
 
 if (files.length === 0) {
-  console.error('run-unit-tests.mjs: ingen *.test.ts-filer funnet');
+  console.error('run-unit-tests.mjs: ingen *.test.ts eller *.test.tsx-filer funnet');
   process.exit(1);
 }
 
