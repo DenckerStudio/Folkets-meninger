@@ -4,11 +4,14 @@ import type {
   FormbricksQuestionSummary,
   FormbricksQuestionType,
 } from '@/lib/admin/formbricks/types';
+import { htmlToPlainText } from '@/lib/html-document';
 
 function readLocalized(value: unknown): string {
   if (!value || typeof value !== 'object') return '';
   const def = (value as FormbricksLocalizedString).default;
-  return typeof def === 'string' ? def.trim() : '';
+  if (typeof def !== 'string') return '';
+  const plain = htmlToPlainText(def).trim();
+  return plain || def.trim();
 }
 
 function parseChoice(row: unknown): FormbricksChoice | null {

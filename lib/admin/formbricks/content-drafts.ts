@@ -35,13 +35,8 @@ export async function createFormbricksPublishingStudioBlogDraft(
     '',
     input.theme.summary,
     '',
-    input.theme.exampleQuotes.length > 0
-      ? `## Eksempler (anonymisert)\n\n${input.theme.exampleQuotes.map((q) => `- ${q}`).join('\n')}`
-      : '',
-    '',
     '_Utkast generert i fm-admin. Ikke publisert automatisk._',
   ]
-    .filter(Boolean)
     .join('\n');
 
   const result = await createBlogDraft({

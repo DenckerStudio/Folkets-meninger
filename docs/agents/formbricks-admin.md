@@ -15,7 +15,7 @@ Panel under **Hva lurer folk på?** (`adminHubRoutes.innsikt`) via `AdminPlaceme
 
 Offentlige nettsiden bruker fortsatt `NEXT_PUBLIC_FORMBRICKS_*` i `fm-web`.
 
-## Management API (self-hosted Formbricks v5)
+## Management API (self-hosted Formbricks 6.2.0)
 
 Støttet i integrasjonen (via `x-api-key`):
 
@@ -34,8 +34,8 @@ Migrasjon `20261227140000_formbricks_poll_suggestions.sql`: tabell `formbricks_p
 ## Utkast
 
 - **Blogg / publiseringsstudio:** `createBlogDraft` (CMS-utkast, ikke publisert).
-- **Avstemning:** rad i `formbricks_poll_draft_suggestions` — oppretter ikke poll i `polls`.
+- **Avstemning:** rad i `formbricks_poll_draft_suggestions` vises i **Utkastkø** (`godkjenning` → Avstemninger). Godkjenning oppretter upublisert `polls`-utkast (`track=citizen`, `status=draft`); publisering skjer kun manuelt i admin.
 
 ## E2E
 
-`e2e/admin-formbricks.spec.ts` med mock-data (`FM_FORMBRICKS_E2E=1`). Testruter er deaktivert uten flagget.
+`e2e/admin-formbricks.spec.ts` med mock-data (`FM_FORMBRICKS_E2E=1`), inkl. lagring og godkjenning/avvisning i utkastkø via `/e2e/formbricks/godkjenning`. Testruter er deaktivert uten flagget.

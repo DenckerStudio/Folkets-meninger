@@ -224,6 +224,10 @@ export function RedaksjonspultGjennomgangClient() {
         <IssueReview detail={detail} onRefresh={load} />
       ) : null}
 
+      {detail?.kind === 'formbricksPollSuggestion' ? (
+        <FormbricksPollSuggestionReview detail={detail} onRefresh={load} />
+      ) : null}
+
       {detail?.kind === 'poll' ? (
         <PollReview detail={detail} onRefresh={load} />
       ) : null}
@@ -354,6 +358,95 @@ function IssuePublishControls(props: {
       >
         Godkjenn SEO/publisering
       </button>
+    </div>
+  );
+}
+
+function FormbricksPollSuggestionReview(props: {
+  detail: Extract<EditorialReviewDetail, { kind: 'formbricksPollSuggestion' }>;
+  onRefresh: () => void;
+}) {
+  const { detail } = props;
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+
+  const runAction = (action: 'approve' | 'dismiss') => {
+    startTransition(async () => {
+      setError('');
+      setMessage('');
+      const res = await fetch('/api/admin/formbricks/poll-suggestions', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: detail.suggestionId, action }),
+      });
+      const json = (await res.json()) as { error?: string; pollId?: string };
+      if (!res.ok) {
+        setError(typeof json.error === 'string' ? json.error : 'Handlingen feilet.');
+        return;
+      }
+      if (action === 'approve') {
+        setMessage(
+          json.pollId
+            ? `Utkast opprettet (${json.pollId}). Publiseres ikke automatisk.`
+            : 'Utkast opprettet. Publiseres ikke automatisk.',
+        );
+      } else {
+        setMessage('Forslaget er avvist.');
+      }
+      props.onRefresh();
+    });
+  };
+
+  return (
+    <div className="grid min-w-0 gap-6 lg:grid-cols-2 lg:items-start">
+      <section className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-4">
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          Formbricks-forslag
+        </p>
+        <h1 className="text-xl font-bold text-foreground">{detail.suggestedTitle}</h1>
+        <p className="text-sm text-muted-foreground">Undersøkelse: {detail.surveyName}</p>
+        <DraftMetaRow label="Avstemningstekst" value={detail.suggestedQuestion} />
+        <DraftMetaRow label="Temasammendrag" value={detail.themeSummary} />
+        {detail.responseSampleCount > 0 ? (
+          <p className="text-xs text-muted-foreground">
+            Basert på {detail.responseSampleCount} svar i perioden (aggregert, ikke sitater).
+          </p>
+        ) : null}
+        <div className="flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:flex-wrap">
+          {error ? <p className="w-full text-sm text-destructive">{error}</p> : null}
+          {message ? <p className="w-full text-sm text-emerald-800 dark:text-emerald-200">{message}</p> : null}
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => runAction('approve')}
+            className={cn(
+              'inline-flex min-h-11 items-center justify-center rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:opacity-90 disabled:opacity-50',
+              VURDER_FOCUS_RING,
+            )}
+          >
+            Godkjenn som utkast
+          </button>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => runAction('dismiss')}
+            className={cn(
+              'inline-flex min-h-11 items-center justify-center rounded-xl border border-border px-4 py-2.5 text-sm font-medium hover:bg-muted/40 disabled:opacity-50',
+              VURDER_FOCUS_RING,
+            )}
+          >
+            Avvis forslag
+          </button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Godkjenning oppretter kun et upublisert avstemningsutkast. Bare admin kan publisere
+          avstemninger.
+        </p>
+      </section>
+      <aside className="min-w-0 rounded-2xl border border-border bg-card p-4">
+        <RedaksjonspultFaktakvitteringPanel parsed={{ kind: 'empty' }} />
+      </aside>
     </div>
   );
 }

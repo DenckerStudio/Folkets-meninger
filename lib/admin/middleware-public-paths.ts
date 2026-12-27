@@ -27,6 +27,7 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
   }
   if (isFormbricksE2eMode()) {
     if (pathname === '/e2e/formbricks') return true;
+    if (pathname === '/e2e/formbricks/godkjenning') return true;
     if (pathname.startsWith('/api/e2e/formbricks')) return true;
   }
   return false;

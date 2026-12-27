@@ -1,6 +1,9 @@
 import 'server-only';
 
+import { readResponseTotal } from '@/lib/admin/formbricks/response-meta';
 import { getFormbricksServerConfig } from '@/lib/admin/formbricks/server-config';
+
+export { readResponseTotal } from '@/lib/admin/formbricks/response-meta';
 
 export type FormbricksFetchFn = typeof fetch;
 
@@ -94,18 +97,4 @@ export function readListData(payload: unknown): unknown[] {
   if (!payload || typeof payload !== 'object') return [];
   const data = (payload as { data?: unknown }).data;
   return Array.isArray(data) ? data : [];
-}
-
-export function readResponseTotal(payload: unknown): number | null {
-  if (!payload || typeof payload !== 'object') return null;
-  const record = payload as Record<string, unknown>;
-  if (typeof record.total === 'number' && Number.isFinite(record.total)) {
-    return record.total;
-  }
-  const meta = record.meta;
-  if (meta && typeof meta === 'object') {
-    const total = (meta as Record<string, unknown>).total;
-    if (typeof total === 'number' && Number.isFinite(total)) return total;
-  }
-  return readListData(payload).length;
 }

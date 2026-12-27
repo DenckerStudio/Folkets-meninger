@@ -173,7 +173,7 @@ export function AdminFormbricksSurveyDetail({
     const question = pollQuestion.trim() || `Skal Folkets Meninger ta opp: ${theme.title}?`;
     setDraftBusy(`poll:${theme.title}`);
     try {
-      const res = await fetch('/api/admin/formbricks/drafts/poll-suggestion', {
+      const res = await fetch(`${apiBase}/drafts/poll-suggestion`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

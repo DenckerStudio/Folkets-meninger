@@ -18,6 +18,9 @@ import {
   type EditorialQueueStatus,
 } from '@/lib/admin/redaksjonspult/types';
 import { listIssueContentDraftsForAdminReview } from '@/lib/issue-content-drafts/admin-service';
+import { isFormbricksE2eMode } from '@/lib/admin/formbricks/e2e-mode';
+import { e2eListPollDrafts } from '@/lib/admin/formbricks/e2e-poll-suggestion-store';
+import { listPendingFormbricksPollSuggestions } from '@/lib/admin/formbricks/poll-suggestions';
 import { mapPollRow } from '@/lib/polls/service';
 import { routes } from '@/lib/routes';
 import { getServiceSupabase } from '@/lib/supabase';
@@ -82,7 +85,7 @@ function debateDraftTitle(title: string | null, kind: string): string {
   }
 }
 
-async function listStortingetPollDraftsForQueue(limit = 40) {
+async function listPollDraftsForQueue(limit = 40) {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return [];
   const service = getServiceSupabase();
   const { data, error } = await service
@@ -90,7 +93,7 @@ async function listStortingetPollDraftsForQueue(limit = 40) {
     .select(
       'id, track, status, title, neutral_summary, stortinget_issue_id, source_urls, updated_at, created_at',
     )
-    .eq('track', 'stortinget')
+    .in('track', ['stortinget', 'citizen'])
     .eq('status', 'draft')
     .order('updated_at', { ascending: false })
     .limit(limit);
@@ -114,7 +117,8 @@ export async function fetchEditorialQueueItems(
   const includeExpiredBlog = options.includeExpiredBlog ?? true;
   const includeAvvist = options.includeAvvistBlog ?? false;
 
-  const [blogPending, blogExpired, debate, issues, pollDrafts] = await Promise.all([
+  const [blogPending, blogExpired, debate, issues, pollDrafts, formbricksSuggestions] =
+    await Promise.all([
     listBlogDraftsForReview(60, { includeAvvist }).catch(() => [] as BlogDraftReviewItem[]),
     includeExpiredBlog
       ? listExpiredBlogDraftsForReview(30, { includeAvvist }).catch(() => [] as BlogDraftReviewItem[])
@@ -124,7 +128,8 @@ export async function fetchEditorialQueueItems(
       tableMissing: true,
     })),
     listIssueContentDraftsForAdminReview().catch(() => []),
-    listStortingetPollDraftsForQueue(),
+    listPollDraftsForQueue(),
+    listPendingFormbricksPollSuggestions(),
   ]);
 
   const items: EditorialQueueItem[] = [];
@@ -192,6 +197,52 @@ export async function fetchEditorialQueueItems(
     });
   }
 
+  for (const suggestion of formbricksSuggestions) {
+    const updatedAt = suggestion.created_at ?? new Date().toISOString();
+    const status: EditorialQueueStatus = 'til_vurdering';
+    const key = editorialQueueItemKey('avstemningsutkast', `formbricks:${suggestion.id}`);
+    items.push({
+      key,
+      contentType: 'avstemningsutkast',
+      contentId: `formbricks:${suggestion.id}`,
+      title: suggestion.suggested_title?.trim() || 'Formbricks-avstemning',
+      ingress: suggestion.theme_summary?.trim() || null,
+      status,
+      statusLabel: 'Formbricks-forslag',
+      updatedAt,
+      calendarAt: updatedAt,
+      sourceCount: 0,
+      factReceiptReadiness: 'mangler',
+      priority: editorialQueuePriorityScore({ status, updatedAt }),
+      reviewHref: reviewHref(key),
+      hint: suggestion.survey_name ? `Formbricks: ${suggestion.survey_name}` : 'Formbricks',
+    });
+  }
+
+  if (isFormbricksE2eMode()) {
+    for (const poll of e2eListPollDrafts()) {
+      const updatedAt = poll.updatedAt;
+      const status: EditorialQueueStatus = 'utkast';
+      const key = editorialQueueItemKey('avstemningsutkast', poll.id);
+      items.push({
+        key,
+        contentType: 'avstemningsutkast',
+        contentId: poll.id,
+        title: poll.title,
+        ingress: poll.neutralSummary,
+        status,
+        statusLabel: 'Utkast',
+        updatedAt,
+        calendarAt: updatedAt,
+        sourceCount: 0,
+        factReceiptReadiness: 'mangler',
+        priority: editorialQueuePriorityScore({ status, updatedAt }),
+        reviewHref: reviewHref(key),
+        hint: 'Formbricks (godkjent utkast)',
+      });
+    }
+  }
+
   for (const poll of pollDrafts) {
     const updatedAt = poll.updatedAt ?? poll.createdAt ?? new Date().toISOString();
     const status: EditorialQueueStatus = 'utkast';
@@ -213,7 +264,11 @@ export async function fetchEditorialQueueItems(
       factReceiptReadiness: sourceCount > 0 ? 'delvis' : 'mangler',
       priority: editorialQueuePriorityScore({ status, updatedAt }),
       reviewHref: reviewHref(key),
-      hint: poll.stortingetIssueId ? `Sak ${poll.stortingetIssueId}` : null,
+      hint: poll.stortingetIssueId
+        ? `Sak ${poll.stortingetIssueId}`
+        : poll.track === 'citizen'
+          ? 'Formbricks (godkjent utkast)'
+          : null,
     });
   }
 

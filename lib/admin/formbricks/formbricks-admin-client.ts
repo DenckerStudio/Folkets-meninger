@@ -4,10 +4,10 @@ import { mapWithConcurrency } from '@/lib/admin/analytics/async-pool';
 import {
   formbricksManagementRequest,
   readListData,
-  readResponseTotal,
   resolveFormbricksManagementConfig,
   type FormbricksFetchFn,
 } from '@/lib/admin/formbricks/management-http';
+import { countFormbricksManagementResponses } from '@/lib/admin/formbricks/response-count';
 import { getFormbricksMockSurveysResult } from '@/lib/admin/formbricks/mock/fixtures';
 import { formbricksSurveyStatusLabel } from '@/lib/admin/formbricks/survey-status';
 import { getFormbricksServerConfig } from '@/lib/admin/formbricks/server-config';
@@ -62,20 +62,32 @@ function matchesEnvironmentFilter(
   return env === environmentId || workspace === environmentId;
 }
 
+function readSurveyEmbeddedResponseCount(raw: RawSurvey): number | null {
+  const candidates = [
+    (raw as Record<string, unknown>).responseCount,
+    (raw as Record<string, unknown>).numResponses,
+    (raw as Record<string, unknown>).responsesCount,
+  ];
+  for (const value of candidates) {
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+  }
+  return null;
+}
+
 async function loadResponseCount(
   surveyId: string,
   apiKey: string,
   appUrl: string,
   fetchImpl?: FormbricksFetchFn,
+  embeddedCount?: number | null,
 ): Promise<number | null> {
-  const path = `/api/v1/management/responses?surveyId=${encodeURIComponent(surveyId)}&limit=1`;
-  const result = await formbricksManagementRequest(path, {
+  if (embeddedCount !== null && embeddedCount !== undefined) return embeddedCount;
+  return countFormbricksManagementResponses({
+    surveyId,
     apiKey,
     appUrl,
     fetchImpl,
   });
-  if (!result.ok) return null;
-  return readResponseTotal(result.data);
 }
 
 export async function loadFormbricksAdminSurveys(options?: {
@@ -135,6 +147,7 @@ export async function loadFormbricksAdminSurveys(options?: {
       config.apiKey!,
       config.appUrl,
       options?.fetchImpl,
+      readSurveyEmbeddedResponseCount(row),
     );
     return {
       id,

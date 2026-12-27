@@ -11,8 +11,10 @@ CREATE TABLE IF NOT EXISTS public.formbricks_poll_draft_suggestions (
   response_sample_count integer NOT NULL DEFAULT 0,
   status text NOT NULL DEFAULT 'pending'
     CHECK (status IN ('pending', 'dismissed', 'approved')),
+  approved_poll_id uuid REFERENCES public.polls (id) ON DELETE SET NULL,
   created_by uuid NOT NULL REFERENCES auth.users (id) ON DELETE RESTRICT,
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE INDEX IF NOT EXISTS formbricks_poll_draft_suggestions_status_created_idx

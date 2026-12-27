@@ -58,6 +58,6 @@ export async function POST(request: Request) {
     ok: true,
     id: result.id,
     message:
-      'Avstemningsutkastet er lagret for Mathias sin godkjenning. Ingen avstemning er opprettet ennå.',
+      'Avstemningsforslaget ligger i utkastkøen under Godkjenning → Avstemninger. Ingen avstemning er opprettet ennå.',
   });
 }

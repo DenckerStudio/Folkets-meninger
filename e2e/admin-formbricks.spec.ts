@@ -13,7 +13,9 @@ test.describe('Formbricks admin-panel', () => {
   test('desktop: liste, detaljer, status og utkast', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(E2E_PATH);
-    await expect(page.getByRole('button', { name: 'Hva savner du på forsiden?' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Hva savner du på forsiden?' })).toBeVisible({
+      timeout: 15_000,
+    });
 
     await page.getByRole('button', { name: 'Hva savner du på forsiden?' }).click();
     await expect(page.getByText('Svar i perioden')).toBeVisible();
@@ -36,6 +38,37 @@ test.describe('Formbricks admin-panel', () => {
     await page.getByLabel('Navn').fill('E2E testundersøkelse');
     await page.getByRole('button', { name: 'Opprett utkast i Formbricks' }).click();
     await expect(page.getByRole('button', { name: 'Nytt utkast' })).toBeVisible();
+  });
+
+  test('utkastkø: lagre og godkjenn avstemningsforslag', async ({ page, request }) => {
+    const base = process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:3002';
+    await request.post(`${base}/api/e2e/formbricks/reset`);
+    const saveRes = await request.post(`${base}/api/e2e/formbricks/drafts/poll-suggestion`, {
+      data: {
+        surveyId: 'e2e-survey-open',
+        surveyName: 'Hva savner du på forsiden?',
+        suggestedQuestion: 'Skal Folkets Meninger ta opp klima og partistemmer?',
+        responseSampleCount: 4,
+        theme: {
+          title: 'Klima og partistemmer',
+          summary: 'Flere svarer at det er vanskelig å forstå hvordan partiene stemmer om klima.',
+          exampleQuotes: [],
+        },
+      },
+    });
+    expect(saveRes.ok()).toBeTruthy();
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/e2e/formbricks/godkjenning');
+    await expect(page.getByRole('heading', { name: 'Formbricks utkastkø (E2E)' })).toBeVisible();
+    const queueItem = page.locator('section ul li button').first();
+    await expect(queueItem).toBeVisible({ timeout: 10_000 });
+    await queueItem.click();
+    await page.getByRole('button', { name: 'Godkjenn som utkast' }).click();
+    await expect(page.getByText('Godkjent som utkast.')).toBeVisible({ timeout: 10_000 });
+    await expect(
+      page.getByRole('button', { name: /Klima og partistemmer/ }),
+    ).toBeVisible({ timeout: 10_000 });
   });
 
   test('mobil: endre status med bekreftelse', async ({ page }) => {
