@@ -25,6 +25,7 @@ ALTER TABLE public.publishing_newsletter_drafts
 UPDATE public.publishing_some_drafts
 SET workflow_status = 'til_godkjenning'
 WHERE workflow_status = 'draft'
+  AND postiz_draft_ref IS NULL
   AND (
     NULLIF(TRIM(auto_source_kind), '') IS NOT NULL
     OR NULLIF(TRIM(generation_fingerprint), '') IS NOT NULL

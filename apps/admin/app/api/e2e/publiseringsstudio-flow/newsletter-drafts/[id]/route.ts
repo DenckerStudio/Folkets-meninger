@@ -1,5 +1,11 @@
 import { NextResponse } from 'next/server';
 import { assertPublishingStudioFlowE2eApi } from '@/lib/admin/publishing-studio/e2e-flow-guard';
+import type { E2eFlowNewsletterWorkflowStatus } from '@/lib/admin/publishing-studio/e2e-flow-newsletter-mock';
+import {
+  applyE2eFlowNewsletterPatch,
+  e2eFlowNewsletterDraftJson,
+  getE2eFlowNewsletterDraft,
+} from '@/lib/admin/publishing-studio/e2e-flow-newsletter-mock';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,22 +16,10 @@ export async function GET(
   const denied = assertPublishingStudioFlowE2eApi();
   if (denied) return denied;
   const { id } = await context.params;
+  const draft = getE2eFlowNewsletterDraft(id);
 
   return NextResponse.json({
-    draft: {
-      id,
-      workflowStatus: 'til_godkjenning',
-      subject: 'Ukens oppdatering — E2E',
-      preheader: 'Kort forhåndstekst',
-      introText: '',
-      bodyHtml: '<p>E2E nyhetsbrev HTML med tilstrekkelig lengde.</p>',
-      weeklySources: null,
-      items: [],
-      scheduledAt: null,
-      listmonkCampaignRef: null,
-      updatedAt: '2026-12-27T12:00:00.000Z',
-      createdAt: '2026-12-27T12:00:00.000Z',
-    },
+    draft: e2eFlowNewsletterDraftJson(draft, '2026-12-27T12:00:00.000Z'),
   });
 }
 
@@ -37,30 +31,19 @@ export async function PATCH(
   if (denied) return denied;
   const { id } = await context.params;
 
-  let workflowStatus: 'draft' | 'til_godkjenning' | 'godkjent' = 'til_godkjenning';
+  let workflowStatus: E2eFlowNewsletterWorkflowStatus | undefined;
   try {
     const json = (await request.json()) as { workflow_status?: string };
     if (json.workflow_status === 'godkjent') workflowStatus = 'godkjent';
     if (json.workflow_status === 'draft') workflowStatus = 'draft';
     if (json.workflow_status === 'til_godkjenning') workflowStatus = 'til_godkjenning';
   } catch {
-    // default til_godkjenning
+    // behold lagret status
   }
 
+  const draft = applyE2eFlowNewsletterPatch(id, workflowStatus);
+
   return NextResponse.json({
-    draft: {
-      id,
-      workflowStatus,
-      subject: 'Ukens oppdatering — E2E',
-      preheader: 'Kort forhåndstekst',
-      introText: '',
-      bodyHtml: '<p>E2E nyhetsbrev HTML med tilstrekkelig lengde.</p>',
-      weeklySources: null,
-      items: [],
-      scheduledAt: null,
-      listmonkCampaignRef: null,
-      updatedAt: '2026-12-27T12:01:00.000Z',
-      createdAt: '2026-12-27T12:00:00.000Z',
-    },
+    draft: e2eFlowNewsletterDraftJson(draft, '2026-12-27T12:01:00.000Z'),
   });
 }

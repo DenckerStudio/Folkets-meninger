@@ -34,6 +34,10 @@ export function publiseringsstudioHref(tab?: PublishingStudioTab): string {
   return `${base}?fane=${encodeURIComponent(tab)}`;
 }
 
+export function publiseringsstudioWeeklyDraftHref(draftId: string): string {
+  return `${publiseringsstudioHref('ukens-nyhetsbrev')}&ukentlig=${encodeURIComponent(draftId)}`;
+}
+
 export const PUBLISHING_STUDIO_TAB_LABELS: Record<PublishingStudioTab, string> = {
   blogg: 'Bloggutkast',
   some: 'SoMe',

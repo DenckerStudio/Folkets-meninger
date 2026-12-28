@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -14,6 +15,12 @@ import type { NewsletterDraftRow } from '@/lib/admin/publishing-studio/service';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
 import { PUBLIC_APP_URL, routes } from '@/lib/routes';
 import { WeeklyHtmlSandboxPreview } from '@/components/admin/publishing-studio/weekly-html-sandbox-preview';
+import { WorkflowStatusBadge } from '@/components/admin/publishing-studio/workflow-status-badge';
+import {
+  publiseringsstudioWeeklyDraftHref,
+  type PublishingStudioTab,
+} from '@/lib/admin/publishing-studio/navigation';
+import { weeklyNewsletterDraftFromNewsletterRow } from '@/lib/admin/publishing-studio/weekly-newsletter/from-newsletter-row';
 
 type WeeklyNewsletterApiPaths = {
   weeklyGenerate: string;
@@ -22,9 +29,19 @@ type WeeklyNewsletterApiPaths = {
   weeklyListmonk: string;
 };
 
+export type WeeklyNewsletterReopenableDraft = {
+  id: string;
+  subject: string;
+  workflowStatus: PublishingWorkflowStatus;
+  updatedAt: string;
+};
+
 type Props = {
   capabilities: PublishingStudioCapabilities;
   apiPaths?: WeeklyNewsletterApiPaths;
+  initialOpenDraftId?: string | null;
+  reopenableDrafts?: WeeklyNewsletterReopenableDraft[];
+  weeklyDraftUrlParam?: string;
 };
 
 const WEEKLY_ITEM_ID = 'weekly-html';
@@ -49,7 +66,16 @@ function buildNewsletterPayload(draft: WeeklyNewsletterDraft) {
   };
 }
 
-export function WeeklyNewsletterBuilder({ capabilities, apiPaths }: Props) {
+export function WeeklyNewsletterBuilder({
+  capabilities,
+  apiPaths,
+  initialOpenDraftId = null,
+  reopenableDrafts = [],
+  weeklyDraftUrlParam = 'ukentlig',
+}: Props) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const paths = useMemo<WeeklyNewsletterApiPaths>(
     () =>
       apiPaths ?? {
@@ -68,6 +94,21 @@ export function WeeklyNewsletterBuilder({ capabilities, apiPaths }: Props) {
   const [workflowStatus, setWorkflowStatus] = useState<PublishingWorkflowStatus | null>(null);
   const [viewport, setViewport] = useState<'desktop' | 'mobile'>('mobile');
 
+  const syncWeeklyDraftUrl = useCallback(
+    (draftId: string | null) => {
+      const params = new URLSearchParams(searchParams.toString());
+      params.set('fane', 'ukens-nyhetsbrev' satisfies PublishingStudioTab);
+      if (draftId) {
+        params.set(weeklyDraftUrlParam, draftId);
+      } else {
+        params.delete(weeklyDraftUrlParam);
+      }
+      const qs = params.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    },
+    [pathname, router, searchParams, weeklyDraftUrlParam],
+  );
+
   const reloadSavedDraft = useCallback(async () => {
     if (!savedDraftId) return;
     try {
@@ -75,7 +116,10 @@ export function WeeklyNewsletterBuilder({ capabilities, apiPaths }: Props) {
       const json = (await res.json()) as { draft?: NewsletterDraftRow; error?: string };
       if (!res.ok || !json.draft) return;
       setWorkflowStatus(json.draft.workflowStatus);
-      if (json.draft.bodyHtml) {
+      const weekly = weeklyNewsletterDraftFromNewsletterRow(json.draft);
+      if (weekly) {
+        setDraft(weekly);
+      } else if (json.draft.bodyHtml) {
         setDraft((prev) =>
           prev
             ? {
@@ -92,15 +136,69 @@ export function WeeklyNewsletterBuilder({ capabilities, apiPaths }: Props) {
     }
   }, [paths, savedDraftId]);
 
+  const openSavedDraft = useCallback(
+    async (draftId: string) => {
+      setBusy(true);
+      setMessage(null);
+      try {
+        const res = await fetch(paths.newsletterDraft(draftId), { cache: 'no-store' });
+        const json = (await res.json()) as { draft?: NewsletterDraftRow; error?: string };
+        if (!res.ok || !json.draft) {
+          setMessage(json.error ?? 'Kunne ikke åpne lagret utkast.');
+          return;
+        }
+        const weekly = weeklyNewsletterDraftFromNewsletterRow(json.draft);
+        if (!weekly) {
+          setMessage('Utkastet mangler ukentlig HTML — generer eller lagre på nytt.');
+          return;
+        }
+        setSavedDraftId(json.draft.id);
+        setWorkflowStatus(json.draft.workflowStatus);
+        setDraft(weekly);
+        syncWeeklyDraftUrl(json.draft.id);
+        setMessage('Åpnet lagret ukentlig utkast.');
+      } finally {
+        setBusy(false);
+      }
+    },
+    [paths, syncWeeklyDraftUrl],
+  );
+
   useEffect(() => {
     void reloadSavedDraft();
   }, [reloadSavedDraft]);
+
+  useEffect(() => {
+    const onFocus = () => {
+      void reloadSavedDraft();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void reloadSavedDraft();
+      }
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [reloadSavedDraft]);
+
+  useEffect(() => {
+    const fromUrl = searchParams.get(weeklyDraftUrlParam)?.trim();
+    const targetId = fromUrl || initialOpenDraftId?.trim() || null;
+    if (!targetId || targetId === savedDraftId) return;
+    void openSavedDraft(targetId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- kun når URL/initial id endres
+  }, [initialOpenDraftId, searchParams, weeklyDraftUrlParam]);
 
   const generate = useCallback(async () => {
     setBusy(true);
     setMessage(null);
     setSavedDraftId(null);
     setWorkflowStatus(null);
+    syncWeeklyDraftUrl(null);
     try {
       const res = await fetch(paths.weeklyGenerate, {
         method: 'POST',
@@ -116,7 +214,7 @@ export function WeeklyNewsletterBuilder({ capabilities, apiPaths }: Props) {
     } finally {
       setBusy(false);
     }
-  }, [paths.weeklyGenerate]);
+  }, [paths.weeklyGenerate, syncWeeklyDraftUrl]);
 
   const saveLocalDraft = useCallback(async () => {
     if (!draft) return;
@@ -142,11 +240,12 @@ export function WeeklyNewsletterBuilder({ capabilities, apiPaths }: Props) {
       }
       setSavedDraftId(json.draft.id);
       setWorkflowStatus(json.draft.workflowStatus);
+      syncWeeklyDraftUrl(json.draft.id);
       setMessage('Lagret som nyhetsbrev-utkast. Send til utkastkø når du er klar.');
     } finally {
       setBusy(false);
     }
-  }, [draft, paths, savedDraftId]);
+  }, [draft, paths, savedDraftId, syncWeeklyDraftUrl]);
 
   const submitForApproval = useCallback(async () => {
     if (!savedDraftId) {
@@ -265,17 +364,16 @@ export function WeeklyNewsletterBuilder({ capabilities, apiPaths }: Props) {
           type="button"
           variant="secondary"
           className="min-h-11"
-          disabled={
-            busy ||
-            !savedDraftId ||
-            !capabilities.newsletter.listmonkSyncAvailable ||
-            !workflowStatus ||
-            !publishingDraftApprovedForExternalSync(workflowStatus)
-          }
+          disabled={busy || !savedDraftId || !capabilities.newsletter.listmonkSyncAvailable}
           onClick={() => void sendListmonkDraft()}
         >
           Send utkast til Listmonk
         </Button>
+        {savedDraftId && workflowStatus ? (
+          <span className="inline-flex min-h-11 items-center">
+            <WorkflowStatusBadge status={workflowStatus} scheduledAt={null} />
+          </span>
+        ) : null}
         {savedDraftId && workflowStatus === 'til_godkjenning' ? (
           <Link
             href={`${adminHubRoutes.godkjenning}?type=publisering&item=${encodeURIComponent(`nyhetsbrev-utkast:${savedDraftId}`)}`}
@@ -285,6 +383,33 @@ export function WeeklyNewsletterBuilder({ capabilities, apiPaths }: Props) {
           </Link>
         ) : null}
       </div>
+
+      {reopenableDrafts.length > 0 ? (
+        <div className="space-y-2 rounded-xl border border-border bg-muted/20 p-4">
+          <p className="text-sm font-medium text-foreground">Lagrede ukentlige utkast</p>
+          <ul className="space-y-2">
+            {reopenableDrafts.map((row) => (
+              <li key={row.id} className="flex flex-wrap items-center gap-2 text-sm">
+                <button
+                  type="button"
+                  className="min-h-11 text-left font-medium text-brand underline disabled:opacity-50"
+                  disabled={busy || row.id === savedDraftId}
+                  onClick={() => void openSavedDraft(row.id)}
+                >
+                  {row.subject.trim() || 'Uten emne'}
+                </button>
+                <WorkflowStatusBadge status={row.workflowStatus} scheduledAt={null} />
+                <Link
+                  href={publiseringsstudioWeeklyDraftHref(row.id)}
+                  className="text-xs text-muted-foreground underline"
+                >
+                  Lenke
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       {message ? (
         <p className="text-sm text-muted-foreground" role="status" data-testid="weekly-nl-status">

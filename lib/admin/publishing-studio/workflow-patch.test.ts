@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import {
+  publishingNewsletterDraftQueuedForApproval,
   publishingSomeDraftQueuedForApproval,
   resolvePublishingWorkflowPatch,
   somePatchTouchesContent,
+  somePostizInternalSyncPatch,
 } from '@/lib/admin/publishing-studio/workflow-patch';
 import { someDraftPatchSchema, publishingDraftGodkjenningPatchSchema } from '@/lib/admin/publishing-studio/schemas';
 
@@ -40,6 +42,34 @@ const rescheduleApproved = resolvePublishingWorkflowPatch({
 assert.equal(rescheduleApproved.ok, true);
 if (rescheduleApproved.ok) assert.equal(rescheduleApproved.workflowStatus, 'godkjent');
 
+const reschedulePending = resolvePublishingWorkflowPatch({
+  existing: 'til_godkjenning',
+  patch: {
+    scheduled_at: '2027-06-01T08:00:00.000Z',
+    workflow_status: 'scheduled',
+  },
+  touchesContent: false,
+});
+assert.equal(reschedulePending.ok, true);
+if (reschedulePending.ok) assert.equal(reschedulePending.workflowStatus, 'til_godkjenning');
+
+const scheduledBypass = resolvePublishingWorkflowPatch({
+  existing: 'til_godkjenning',
+  patch: { workflow_status: 'scheduled' },
+  touchesContent: false,
+});
+assert.equal(scheduledBypass.ok, true);
+if (scheduledBypass.ok) assert.equal(scheduledBypass.workflowStatus, 'til_godkjenning');
+
+assert.equal(somePostizInternalSyncPatch({ postiz_draft_ref: 'p1', link_url: 'https://fm.no/s/x' }), true);
+const postizMetaOnly = resolvePublishingWorkflowPatch({
+  existing: 'godkjent',
+  patch: { postiz_draft_ref: 'p1', link_url: 'https://fm.no/s/x' },
+  touchesContent: true,
+});
+assert.equal(postizMetaOnly.ok, true);
+if (postizMetaOnly.ok) assert.equal(postizMetaOnly.workflowStatus, 'godkjent');
+
 assert.equal(
   publishingSomeDraftQueuedForApproval({
     workflowStatus: 'draft',
@@ -51,5 +81,14 @@ assert.equal(
 
 assert.equal(someDraftPatchSchema.safeParse({ workflow_status: 'godkjent' }).success, false);
 assert.equal(publishingDraftGodkjenningPatchSchema.safeParse({ workflow_status: 'godkjent' }).success, true);
+
+assert.equal(
+  publishingNewsletterDraftQueuedForApproval({
+    workflowStatus: 'draft',
+    bodyHtml: '<p>Ukentlig</p>',
+    weeklySources: null,
+  }),
+  true,
+);
 
 console.log('lib/admin/publishing-studio/workflow-patch.test.ts: ok');

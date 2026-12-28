@@ -51,6 +51,8 @@ async function PublishingStudioBody({
         : Promise.resolve({ drafts: [], tableMissing: false }),
     ]);
 
+  const weeklyDraftId = readParam(searchParams, 'ukentlig');
+
   const seedRelated =
     sakId && seedTitle
       ? { kind: 'sak' as const, id: sakId, title: seedTitle }
@@ -74,6 +76,7 @@ async function PublishingStudioBody({
       ordVsHandlingTableMissing={ordList.tableMissing}
       cmsConfigured={cmsConfigured}
       storageConfigured={storageConfigured}
+      initialWeeklyDraftId={weeklyDraftId}
     />
     <PublishingOpsToolsSection
       capabilities={capabilities}

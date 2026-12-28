@@ -199,15 +199,40 @@ const schedulePostiz = await handleSomeDraftPostizPlanPost(
 );
 assert.equal(schedulePostiz.status, 400);
 
-newsletterStore = newsletterRow({ id: 'n1', workflowStatus: 'godkjent' });
-const listmonkDenied = await handleWeeklyNewsletterListmonkPost(
+const listmonkBadBody = await handleWeeklyNewsletterListmonkPost(
   new Request('http://localhost', {
     method: 'POST',
     body: JSON.stringify({ name: 'x', subject: 'hack', body: '<p>h</p>' }),
   }),
   deps,
 );
-assert.equal(listmonkDenied.status, 400);
+assert.equal(listmonkBadBody.status, 400);
+
+const listmonkNewsletterId = '33333333-3333-4333-8333-333333333333';
+newsletterStore = newsletterRow({ id: listmonkNewsletterId, workflowStatus: 'til_godkjenning' });
+const listmonkUnapproved = await handleWeeklyNewsletterListmonkPost(
+  new Request('http://localhost', {
+    method: 'POST',
+    body: JSON.stringify({ newsletter_draft_id: listmonkNewsletterId }),
+  }),
+  deps,
+);
+assert.equal(listmonkUnapproved.status, 409);
+
+someStore = someRow({ id: 's1', workflowStatus: 'godkjent' });
+const postizMeta = await handleSomeDraftPatch(
+  's1',
+  new Request('http://localhost', {
+    method: 'PATCH',
+    body: JSON.stringify({
+      postiz_draft_ref: 'postiz-1',
+      link_url: 'https://folkets-meninger.no/s/abc',
+    }),
+  }),
+  deps,
+);
+assert.equal(postizMeta.status, 200);
+assert.equal(someStore.workflowStatus, 'godkjent');
 
 console.log('lib/admin/publishing-studio/publishing-api-integration.test.ts: ok');
 }

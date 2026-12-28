@@ -17,6 +17,9 @@ import {
 import { Button } from '@/components/ui/button';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { cn } from '@/lib/utils';
+import Link from 'next/link';
+import { publiseringsstudioWeeklyDraftHref } from '@/lib/admin/publishing-studio/navigation';
+import { newsletterDraftIsWeeklySaved } from '@/lib/admin/publishing-studio/weekly-newsletter/from-newsletter-row';
 
 type Props = {
   contentType: Extract<EditorialQueueContentType, 'some-utkast' | 'nyhetsbrev-utkast'>;
@@ -88,6 +91,7 @@ export function PublishingDraftGodkjenningReview({
       setMessage(workflow_status === 'godkjent' ? 'Godkjent — klart for Postiz/Listmonk.' : 'Avvist.');
       onQueueRefresh();
       onSaved();
+      load();
     });
   };
 
@@ -239,6 +243,15 @@ export function PublishingDraftGodkjenningReview({
           <p className="text-xs text-muted-foreground">
             Listmonk får kun utkast med status draft etter manuell overføring — ingen auto-send.
           </p>
+          {newsletterDraft.workflowStatus === 'godkjent' &&
+          newsletterDraftIsWeeklySaved(newsletterDraft) ? (
+            <Link
+              href={publiseringsstudioWeeklyDraftHref(newsletterDraft.id)}
+              className="inline-flex min-h-11 items-center text-sm font-medium text-brand underline"
+            >
+              Åpne i Ukens nyhetsbrev (send til Listmonk)
+            </Link>
+          ) : null}
         </section>
         {newsletterDraft.bodyHtml.trim() ? (
           <WeeklyHtmlSandboxPreview

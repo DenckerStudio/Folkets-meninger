@@ -39,8 +39,11 @@ import {
 import type { NewsletterDraftRow, SomeDraftRow } from '@/lib/admin/publishing-studio/service';
 import {
   PUBLISHING_STUDIO_TAB_LABELS,
+  publiseringsstudioWeeklyDraftHref,
   type PublishingStudioTab,
 } from '@/lib/admin/publishing-studio/navigation';
+import { newsletterDraftIsWeeklySaved } from '@/lib/admin/publishing-studio/weekly-newsletter/from-newsletter-row';
+import type { WeeklyNewsletterReopenableDraft } from '@/components/admin/publishing-studio/weekly-newsletter-builder';
 import type { OrdVsHandlingDraftRow } from '@/lib/admin/ord-vs-handling/types';
 import { ABOUT_BLOG_CATEGORY_SLUG } from '@/lib/blog/about-blog-constants';
 import { PUBLIC_APP_URL, routes } from '@/lib/routes';
@@ -70,6 +73,7 @@ type Props = {
   ordVsHandlingTableMissing: boolean;
   cmsConfigured: boolean;
   storageConfigured: boolean;
+  initialWeeklyDraftId?: string | null;
 };
 
 function newItemId(): string {
@@ -90,6 +94,7 @@ export function PublishingStudioClient({
   ordVsHandlingTableMissing,
   cmsConfigured,
   storageConfigured,
+  initialWeeklyDraftId = null,
 }: Props) {
   const tablistId = useId();
   const [tab, setTab] = usePublishingStudioTab(initialTab);
@@ -110,6 +115,18 @@ export function PublishingStudioClient({
     setMessageTone(tone);
   }, []);
   const [newsletterViewport, setNewsletterViewport] = useState<'desktop' | 'mobile'>('desktop');
+
+  const weeklyReopenableDrafts = useMemo((): WeeklyNewsletterReopenableDraft[] => {
+    return newsletterDrafts
+      .filter(newsletterDraftIsWeeklySaved)
+      .map((row) => ({
+        id: row.id,
+        subject: row.subject,
+        workflowStatus: row.workflowStatus,
+        updatedAt: row.updatedAt,
+      }))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }, [newsletterDrafts]);
 
   const selectedSome = useMemo(
     () => someDrafts.find((draft) => draft.id === selectedSomeId) ?? null,
@@ -601,7 +618,11 @@ export function PublishingStudioClient({
       ) : tab === 'om-folkets-meninger' ? (
         <AboutBlogAdminPanels publicCategoryHref={`${routes.blogg}/tema/${ABOUT_BLOG_CATEGORY_SLUG}`} />
       ) : tab === 'ukens-nyhetsbrev' ? (
-        <WeeklyNewsletterBuilder capabilities={capabilities} />
+        <WeeklyNewsletterBuilder
+          capabilities={capabilities}
+          initialOpenDraftId={initialWeeklyDraftId}
+          reopenableDrafts={weeklyReopenableDrafts}
+        />
       ) : tab === 'some' ? (
         <section className="grid gap-6 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]" aria-labelledby={`${tablistId}-some`}>
           <div className="space-y-3">
@@ -993,6 +1014,14 @@ export function PublishingStudioClient({
                   status={selectedNewsletter.workflowStatus}
                   scheduledAt={selectedNewsletter.scheduledAt}
                 />
+                {newsletterDraftIsWeeklySaved(selectedNewsletter) ? (
+                  <Link
+                    href={publiseringsstudioWeeklyDraftHref(selectedNewsletter.id)}
+                    className="inline-flex min-h-11 items-center text-sm font-medium text-brand underline"
+                  >
+                    Åpne i Ukens nyhetsbrev
+                  </Link>
+                ) : null}
                 <div className="grid gap-6 xl:grid-cols-2">
                   <div className="space-y-4">
                     <div className="space-y-2">

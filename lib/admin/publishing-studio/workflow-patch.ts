@@ -41,6 +41,17 @@ export function patchOnlySchedules(patch: Record<string, unknown>): boolean {
   return keys.length > 0 && keys.every((key) => key === 'scheduled_at');
 }
 
+/** Postiz-synk kan oppdatere kortlenke og referanse uten å nullstille godkjenning. */
+export function somePostizInternalSyncPatch(patch: Record<string, unknown>): boolean {
+  const keys = Object.keys(patch).filter((key) => patch[key] !== undefined);
+  if (keys.length === 0) return false;
+  return keys.every((key) => key === 'postiz_draft_ref' || key === 'link_url');
+}
+
+function preservesApprovalWhenScheduling(existing: PublishingWorkflowStatus): boolean {
+  return existing === 'godkjent' || existing === 'til_godkjenning';
+}
+
 export type WorkflowPatchResult =
   | { ok: true; workflowStatus: PublishingWorkflowStatus }
   | { ok: false; error: string };
@@ -93,6 +104,9 @@ export function resolvePublishingWorkflowPatch(input: {
   }
 
   if (requested === 'scheduled') {
+    if (preservesApprovalWhenScheduling(input.existing)) {
+      return { ok: true, workflowStatus: input.existing };
+    }
     return { ok: true, workflowStatus: 'scheduled' };
   }
 
@@ -100,20 +114,28 @@ export function resolvePublishingWorkflowPatch(input: {
     return { ok: true, workflowStatus: 'draft' };
   }
 
+  if (
+    somePostizInternalSyncPatch(input.patch) &&
+    input.existing === 'godkjent' &&
+    !input.patch.workflow_status
+  ) {
+    return { ok: true, workflowStatus: 'godkjent' };
+  }
+
   if (input.touchesContent && input.existing === 'godkjent') {
     return { ok: true, workflowStatus: 'draft' };
   }
 
-  if (patchOnlySchedules(input.patch) && input.existing === 'godkjent') {
-    return { ok: true, workflowStatus: 'godkjent' };
+  if (patchOnlySchedules(input.patch) && preservesApprovalWhenScheduling(input.existing)) {
+    return { ok: true, workflowStatus: input.existing };
   }
 
   if (input.patch.scheduled_at !== undefined) {
     const scheduledAt =
       typeof input.patch.scheduled_at === 'string' ? input.patch.scheduled_at.trim() : '';
     if (scheduledAt) {
-      if (input.existing === 'godkjent') {
-        return { ok: true, workflowStatus: 'godkjent' };
+      if (preservesApprovalWhenScheduling(input.existing)) {
+        return { ok: true, workflowStatus: input.existing };
       }
       return { ok: true, workflowStatus: 'scheduled' };
     }
@@ -137,6 +159,16 @@ export function publishingSomeDraftQueuedForApproval(draft: {
 
 export function publishingNewsletterDraftQueuedForApproval(draft: {
   workflowStatus: PublishingWorkflowStatus;
+  bodyHtml: string;
+  weeklySources: unknown;
 }): boolean {
-  return draft.workflowStatus === 'til_godkjenning';
+  if (draft.workflowStatus === 'til_godkjenning') return true;
+  if (draft.workflowStatus !== 'draft') return false;
+  const hasWeeklyBody = draft.bodyHtml.trim().length > 0;
+  const hasWeeklySources =
+    draft.weeklySources !== null &&
+    typeof draft.weeklySources === 'object' &&
+    !Array.isArray(draft.weeklySources) &&
+    Object.keys(draft.weeklySources as Record<string, unknown>).length > 0;
+  return hasWeeklyBody || hasWeeklySources;
 }
