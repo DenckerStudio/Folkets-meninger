@@ -27,6 +27,7 @@ export type BlogDraftReviewItem = {
   isMilestone: boolean;
   interestScore?: number;
   interestRationale?: string;
+  interestAiUsed?: boolean;
 };
 
 /** Query flags for admin review lists — always read Payload draft versions. */
@@ -66,6 +67,20 @@ function mapBlogDraftReviewItem(post: PayloadPost): BlogDraftReviewItem {
       return parsed.ok ? parsed.snapshot : null;
     })(),
     isMilestone: isMilestoneBlogSourceEvent(post.sourceEvent?.trim() || null),
+    interestScore:
+      typeof post.review?.interestScore === 'number' && Number.isFinite(post.review.interestScore)
+        ? Math.trunc(post.review.interestScore)
+        : undefined,
+    interestRationale:
+      typeof post.review?.interestRationale === 'string' && post.review.interestRationale.trim()
+        ? post.review.interestRationale.trim()
+        : undefined,
+    interestAiUsed:
+      post.review?.interestAiUsed === true
+        ? true
+        : post.review?.interestAiUsed === false
+          ? false
+          : undefined,
   };
 }
 

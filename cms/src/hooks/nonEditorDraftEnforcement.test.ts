@@ -6,7 +6,9 @@ import {
   enforceDraftDataBeforeValidate,
   enforceDraftQueryForNonEditors,
   isNonEditorContentWriter,
+  isReviewInterestOnlyRequest,
 } from './nonEditorDraftEnforcement';
+import { REVIEW_INTEREST_ONLY_CONTEXT } from '@/lib/reviewInterestFields';
 
 function req(role: string): PayloadRequest {
   return { user: { id: 1, role } } as unknown as PayloadRequest;
@@ -66,5 +68,24 @@ const changeOut = enforceDraftDataBeforeChange({
   context: {},
 }) as Record<string, unknown>;
 assert.equal(changeOut._status, 'draft');
+
+const interestReq = {
+  ...req('agent'),
+  context: { [REVIEW_INTEREST_ONLY_CONTEXT]: true },
+} as PayloadRequest;
+assert.equal(isReviewInterestOnlyRequest(interestReq), true);
+
+const interestChange = enforceDraftDataBeforeChange({
+  data: {
+    featured: true,
+    review: { interestScore: 80, state: 'til_vurdering' },
+  },
+  req: interestReq,
+  operation: 'update',
+  collection: {} as never,
+  context: { [REVIEW_INTEREST_ONLY_CONTEXT]: true },
+}) as Record<string, unknown>;
+assert.equal(interestChange.featured, true);
+assert.deepEqual((interestChange.review as { state?: string }).state, 'til_vurdering');
 
 console.log('cms/src/hooks/nonEditorDraftEnforcement.test.ts ok');

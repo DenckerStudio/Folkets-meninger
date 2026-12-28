@@ -250,6 +250,32 @@ export const Posts: CollectionConfig = {
               'Internt faktakvitteringsnotat fra n8n (primærkilder, sjekkede tall). Vises ikke på folkets-meninger.no.',
           },
         },
+        {
+          name: 'interestScore',
+          type: 'number',
+          min: 0,
+          max: 100,
+          admin: {
+            description: 'Interessscore fra redaksjonell innsikt (kun admin, ikke offentlig).',
+          },
+        },
+        {
+          name: 'interestRationale',
+          type: 'textarea',
+          maxLength: 4000,
+          admin: { description: 'Kort begrunnelse for interessscore (kun admin).' },
+        },
+        {
+          name: 'interestScoredAt',
+          type: 'date',
+          admin: { description: 'Sist interessscore ble beregnet/lagret.' },
+        },
+        {
+          name: 'interestAiUsed',
+          type: 'checkbox',
+          defaultValue: false,
+          admin: { description: 'Om siste interessscore brukte lokal LLM.' },
+        },
       ],
     },
     {

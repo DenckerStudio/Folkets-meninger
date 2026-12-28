@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import {
+  Activity,
   BarChart3,
   BookOpen,
   CalendarDays,
@@ -56,9 +57,17 @@ export const adminHubSections: AdminHubNavSection[] = [
       {
         id: 'statistikk',
         title: 'Statistikk',
-        description: 'Plattformtall, trafikk, deling, feil og innebygde analyseverktøy',
+        description: 'Plattformtall, trafikk, engasjement, ytelse og eksport',
         href: adminHubRoutes.statistikk,
         icon: BarChart3,
+        status: 'active',
+      },
+      {
+        id: 'drift-og-helse',
+        title: 'Drift og helse',
+        description: 'Oppetid, feil, n8n, server, GPU og lokal AI',
+        href: adminHubRoutes.driftOgHelse,
+        icon: Activity,
         status: 'active',
       },
       {

@@ -108,7 +108,7 @@ test.describe('Admin navigasjon (etter rydding)', () => {
     );
     expect(verktoyBare.ok()).toBeTruthy();
     const verktoyBareBody = (await verktoyBare.json()) as { destination: string };
-    expect(verktoyBareBody.destination).toBe(`${adminHubRoutes.statistikk}?fane=verktoy`);
+    expect(verktoyBareBody.destination).toBe(adminHubRoutes.driftOgHelse);
 
     const hindsightBare = await request.get(
       `${E2E_LEGACY_API}?path=${encodeURIComponent('/dashboard/admin/hindsight')}`,

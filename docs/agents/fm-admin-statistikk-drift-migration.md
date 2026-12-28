@@ -1,41 +1,31 @@
-# fm-admin: Statistikk → Drift og helse (oppfølging)
+# fm-admin: Statistikk → Drift og helse
 
 Del **3A** forenklet `/dashboard/admin/statistikk` til fire hovedfaner med native UI.
-**Drift- og analyse-lenker** (åpnes i ny fane, ingen iframes) ligger i den **sekundære seksjonen**
-nederst på statistikksiden (`#admin-statistikk-drift-verktoy`), ikke i hovedfanene.
+Del **3B** (2026-12) flyttet drift til **`/dashboard/admin/drift`** («Drift og helse») med native
+paneler og egne API-er under `/api/admin/drift/*`.
 
-## Verktøy som flyttes i en senere PR
+## Statistikk (etter 3B)
 
-Planlagt egen side **«Drift og helse»** skal eie:
+- Rybbit, Umami, Unlighthouse og plattformtall forblir på statistikk.
+- Gamle lenker `?fane=verktoy` og `?verktoy=` på statistikk **videresender** til drift-siden.
 
-| Verktøy | Ops-id / embed | Miljøvariabel |
+## Drift og helse eier nå
+
+| Verktøy | Native i admin | Miljøvariabel |
 |---------|----------------|---------------|
-| Uptime Kuma | `oppetid` | `UPTIME_KUMA_ADMIN_URL` |
-| Beszel | `serverovervaking` | `BESZEL_ADMIN_URL` |
-| Dozzle | `docker-logger` | `DOZZLE_ADMIN_URL` |
-| GlitchTip (full UI) | `feilsporing` | `GLITCHTIP_ADMIN_URL` |
-| Unlighthouse (full rapport) | `seo-ytelse` | `UNLIGHTHOUSE_ADMIN_URL` |
-| Rybbit (full analyse) | `rybbit` | `RYBBIT_ADMIN_URL` |
-| n8n drift | — | `AdminN8nDriftStrip` / systemhelse |
-| n8n status | — | eksisterende status-API |
+| Uptime Kuma | Oppetidsstripe + monitorer | `UPTIME_KUMA_*` |
+| GlitchTip | Feilliste, løs/ignorer | `GLITCHTIP_API_*`, `GLITCHTIP_ORGANIZATION_SLUG` |
+| n8n | Automatiseringer (eksplisitt FM allowliste; skjuler arkivert) | `N8N_API_KEY`, `N8N_API_URL` |
+| Beszel + gpu-exporter | Server + GPU-kort | `BESZEL_*`, `GPU_EXPORTER_INTERNAL_URL` |
+| Dozzle | «Åpne container-logger» på tjenestekort | `DOZZLE_ADMIN_URL` |
+| Lokal AI | Modellstatus, køer, rescoring innboks | `ANSWER_LLM_*`, `OLLAMA_*`, `EMBED_*` |
 
-Shlink, Listmonk, Postiz, Formbricks, Hindsight m.m. **forblir** på sine hub-sider
-(Publiseringsstudio, innsikt, Research).
+Shlink, Listmonk, Postiz, Formbricks, Hindsight m.m. **forblir** på hub-sider.
 
-## Slik flytter du dem senere
+## Nye server-only nøkler (3B)
 
-1. Opprett `apps/admin/app/dashboard/admin/drift-og-helse/` med samme
-   `loadAdminOpsToolsForPlacement(...)` / `loadAdminAnalyticsEmbedTools()`-mønster,
-   men med placement `drift` (ny) i `lib/admin/ops-tools/placements.ts`.
-2. Flytt drift-lenkelisten, `AdminN8nDriftStrip` og tilhørende query
-   (`?verktoy=`, `?fane=verktoy`) fra statistikk til den nye ruten.
-3. Oppdater `mapVerktoyQueryToDestination('')` og legacy `?fane=verktoy`-videresending
-   i `lib/admin/ops-tools/placements.ts` / `lib/admin/hub-routes.ts`.
-4. Fjern sekundærseksjonen fra `admin-statistikk-client.tsx` når siden er live og lenket i
-   `lib/admin/nav.ts`.
-
-## Gamle statistikk-URL-er
-
-`?fane=oversikt|trafikk|umami|deling|feil|verktoy` mappes i
-`lib/admin/analytics/statistikk-tabs.ts` (`resolveAdminStatistikkTabId`).
-`fane=verktoy` åpner drift-seksjonen og bevarer `?verktoy=` for valgt verktøy.
+- `BESZEL_API_URL`, `BESZEL_API_EMAIL`, `BESZEL_API_PASSWORD`
+- `GPU_EXPORTER_INTERNAL_URL`
+- `LLAMA_SERVER_INTERNAL_URL`
+- `N8N_DRIFT_VISIBLE_WORKFLOW_IDS` (valgfri komma-liste som **utvider** allowlisten i kode)
+- `N8N_DRIFT_RERUN_WORKFLOW_IDS` (valgfri overstyring — manuell kjøring er deaktivert inntil n8n API støtter det)

@@ -1,6 +1,6 @@
 import { validateAdminToolUrl } from '@/lib/admin/ops-tools/validate-admin-tool-url';
 
-export type AdminAnalyticsEmbedToolId = 'rybbit' | 'feilsporing' | 'seo-ytelse';
+export type AdminAnalyticsEmbedToolId = 'rybbit' | 'seo-ytelse';
 
 export type AdminAnalyticsEmbedToolDefinition = {
   id: AdminAnalyticsEmbedToolId;
@@ -22,13 +22,6 @@ export const ADMIN_ANALYTICS_EMBED_DEFINITIONS: readonly AdminAnalyticsEmbedTool
     toolName: 'Rybbit',
     description: 'Self-hostet analyse, funneler og maskert session replay.',
     envVar: 'RYBBIT_ADMIN_URL',
-  },
-  {
-    id: 'feilsporing',
-    label: 'Feilsporing',
-    toolName: 'GlitchTip',
-    description: 'Overvåk og triager feil og unntak fra produksjon.',
-    envVar: 'GLITCHTIP_ADMIN_URL',
   },
   {
     id: 'seo-ytelse',
