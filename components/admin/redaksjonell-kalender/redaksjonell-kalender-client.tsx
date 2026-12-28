@@ -409,7 +409,10 @@ export function RedaksjonellKalenderClient({
 
       {viewMode === 'maned' ? (
         <div className="grid gap-4 lg:grid-cols-[1fr_minmax(0,22rem)]">
-          <div className="min-w-0 rounded-xl border border-border bg-card p-3 sm:p-4">
+          <div
+            className="min-w-0 rounded-xl border border-border bg-card p-3 sm:p-4"
+            data-testid="redaksjonell-kalender-maned"
+          >
             <div className="mb-3 flex items-center justify-between gap-2">
               <button
                 type="button"
@@ -447,6 +450,7 @@ export function RedaksjonellKalenderClient({
                   <button
                     key={cell.key}
                     type="button"
+                    data-testid={`redaksjonell-kalender-dag-${cell.key}`}
                     onClick={() => setSelectedKey(cell.key)}
                     className={cn(
                       'flex min-h-11 flex-col items-center justify-center rounded-lg border text-sm transition-colors',

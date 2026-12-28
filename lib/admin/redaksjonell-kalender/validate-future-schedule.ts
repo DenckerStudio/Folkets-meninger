@@ -1,5 +1,5 @@
 const FUTURE_SCHEDULE_ERROR =
-  'Planlagt tidspunkt må ligge i fremtiden. Bruk «Publiser nå» for umiddelbar publisering.';
+  'Planlagt tidspunkt må ligge i fremtiden. Velg en senere dag i kalenderen — klokkeslettet fra utkastet beholdes.';
 
 export function validateFutureCalendarAt(
   iso: string,

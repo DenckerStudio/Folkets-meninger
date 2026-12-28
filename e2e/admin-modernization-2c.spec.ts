@@ -1,29 +1,25 @@
 import { test, expect, type Page } from '@playwright/test';
 import path from 'node:path';
 import { formatDate } from '../lib/format/date';
-import { osloParts } from '../lib/kalender-events';
 
 const ARTIFACT_DIR = '/opt/cursor/artifacts';
 const E2E_PAGE = '/e2e/modernization-2c';
 const ORIGINAL_FIXTURE_CALENDAR_AT = '2026-06-15T06:00:00.000Z';
+/** Fast dato som krever månedsskifte i UI (desember 2026 → februar 2027). */
+const FUTURE_RESCHEDULE_DAY_KEY = '2027-02-05';
 
-/** Velg en kalenderdag som ligger frem i tid (Oslo), uavhengig av klokkeslett i CI. */
-async function selectFutureCalendarDay(page: Page, daysAhead = 14): Promise<void> {
-  const target = new Date(Date.now() + daysAhead * 86_400_000);
-  const { year, month, day } = osloParts(target);
-  const monthLabel = formatDate(new Date(Date.UTC(year, month, 1, 12)), {
+async function selectCalendarDayByKey(page: Page, dayKey: string): Promise<void> {
+  const [year, month, day] = dayKey.split('-').map((part) => Number.parseInt(part, 10));
+  const monthLabel = formatDate(new Date(Date.UTC(year, month - 1, 1, 12)), {
     month: 'long',
     year: 'numeric',
   });
 
-  const calendarSection = page.locator('section', {
-    has: page.getByRole('heading', { name: 'Redaksjonell kalender (E2E)' }),
-  });
-  const monthHeading = calendarSection
-    .locator('.rounded-xl.border.border-border')
-    .first()
-    .getByRole('heading', { level: 2 });
-  const monthNav = calendarSection.getByRole('button', { name: 'Neste måned' });
+  const monthCard = page.getByTestId('redaksjonell-kalender-maned');
+  await expect(monthCard).toBeVisible();
+
+  const monthHeading = monthCard.getByRole('heading', { level: 2 });
+  const monthNav = monthCard.getByRole('button', { name: 'Neste måned' });
 
   for (let guard = 0; guard < 24; guard += 1) {
     const title = (await monthHeading.textContent())?.trim() ?? '';
@@ -31,13 +27,9 @@ async function selectFutureCalendarDay(page: Page, daysAhead = 14): Promise<void
     await monthNav.click();
   }
 
-  const monthGrid = calendarSection.locator('.grid.grid-cols-7.gap-1').last();
-  const dayButton = monthGrid
-    .locator('button:not([class*="text-muted-foreground"])')
-    .filter({ has: page.getByText(String(day), { exact: true }) })
-    .first();
-  await expect(dayButton).toBeVisible();
-  await dayButton.click();
+  await expect(monthHeading).toHaveText(new RegExp(String(year)));
+  await page.getByTestId(`redaksjonell-kalender-dag-${dayKey}`).click();
+  await expect(page.getByTestId(`redaksjonell-kalender-dag-${dayKey}`)).toHaveClass(/border-brand/);
 }
 
 test.describe('fm-admin modernisering 2C', () => {
@@ -70,7 +62,7 @@ test.describe('fm-admin modernisering 2C', () => {
     await blogButton.click();
     await expect(page.getByText('finnes allerede')).toBeVisible();
 
-    await selectFutureCalendarDay(page, 14);
+    await selectCalendarDayByKey(page, FUTURE_RESCHEDULE_DAY_KEY);
 
     const item = page.getByText('E2E SoMe-utkast (planlagt)');
     await item.click();
