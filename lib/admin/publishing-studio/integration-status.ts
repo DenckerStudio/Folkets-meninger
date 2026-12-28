@@ -32,7 +32,7 @@ export function loadPublishingStudioCapabilities(): PublishingStudioCapabilities
     some: {
       postizAdminUrl,
       postizSyncAvailable: Boolean(resolvePostizApiBase() && resolvePostizAuthHeader()),
-      channels: ['x', 'bluesky', 'facebook', 'linkedin'],
+      channels: ['x', 'bluesky'],
     },
     newsletter: {
       listmonkAdminUrl,

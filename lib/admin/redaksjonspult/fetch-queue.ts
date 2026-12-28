@@ -27,6 +27,8 @@ import { isFormbricksE2eMode } from '@/lib/admin/formbricks/e2e-mode';
 import { e2eListPollDrafts } from '@/lib/admin/formbricks/e2e-poll-suggestion-store';
 import { listPendingFormbricksPollSuggestions } from '@/lib/admin/formbricks/list-pending-formbricks-poll-suggestions';
 import { mapPollRow } from '@/lib/polls/service';
+import { getServiceSupabase } from '@/lib/supabase';
+import { logPostgrestError } from '@/lib/admin/postgrest-error';
 import { SOME_CHANNEL_LABELS } from '@/lib/admin/publishing-studio/channels';
 import {
   listNewsletterDraftsForAdmin,
@@ -36,8 +38,6 @@ import {
   publishingNewsletterDraftQueuedForApproval,
   publishingSomeDraftQueuedForApproval,
 } from '@/lib/admin/publishing-studio/workflow-patch';
-import { getServiceSupabase } from '@/lib/supabase';
-import { logPostgrestError } from '@/lib/admin/postgrest-error';
 
 function reviewHref(key: string): string {
   return godkjenningHref('alle', { item: key });
@@ -128,16 +128,7 @@ export async function fetchEditorialQueueItems(
   const includeExpiredBlog = options.includeExpiredBlog ?? true;
   const includeAvvist = options.includeAvvistBlog ?? false;
 
-  const [
-    blogPending,
-    blogExpired,
-    debate,
-    issues,
-    pollDrafts,
-    formbricksSuggestions,
-    someDrafts,
-    newsletterDrafts,
-  ] =
+  const [blogPending, blogExpired, debate, issues, pollDrafts, formbricksSuggestions] =
     await Promise.all([
     listBlogDraftsForReview(60, { includeAvvist }).catch(() => [] as BlogDraftReviewItem[]),
     includeExpiredBlog
@@ -150,8 +141,6 @@ export async function fetchEditorialQueueItems(
     listIssueContentDraftsForAdminReview().catch(() => []),
     listPollDraftsForQueue(),
     listPendingFormbricksPollSuggestions(),
-    listSomeDraftsForAdmin(),
-    listNewsletterDraftsForAdmin(),
   ]);
 
   const items: EditorialQueueItem[] = [];
@@ -265,7 +254,8 @@ export async function fetchEditorialQueueItems(
     }
   }
 
-  const [summaries, translations, wakeupList, innspillPage] = await Promise.all([
+  const [summaries, translations, wakeupList, innspillPage, someStudio, newsletterStudio] =
+    await Promise.all([
     listAiSummariesForReview(120).catch(() => []),
     listIssueTranslationsForAdmin().catch(() => []),
     listWakeupReportDraftsForAdmin().catch(() => ({ rows: [], tableMissing: true })),
@@ -275,6 +265,8 @@ export async function fetchEditorialQueueItems(
       page: 1,
       pageSize: 80,
     })),
+    listSomeDraftsForAdmin().catch(() => ({ drafts: [], tableMissing: true })),
+    listNewsletterDraftsForAdmin().catch(() => ({ drafts: [], tableMissing: true })),
   ]);
 
   for (const summary of summaries) {
@@ -373,43 +365,18 @@ export async function fetchEditorialQueueItems(
     });
   }
 
-  if (!someDrafts.tableMissing) {
-    for (const draft of someDrafts.drafts) {
+  if (!someStudio.tableMissing) {
+    for (const draft of someStudio.drafts) {
       if (!publishingSomeDraftQueuedForApproval(draft)) continue;
-      const updatedAt = draft.updatedAt ?? draft.createdAt ?? new Date().toISOString();
+      const updatedAt = draft.updatedAt;
       const status: EditorialQueueStatus = 'til_vurdering';
       const key = editorialQueueItemKey('some-utkast', draft.id);
       items.push({
         key,
         contentType: 'some-utkast',
         contentId: draft.id,
-        title: draft.relatedTitle?.trim() || draft.bodyText.slice(0, 80) || 'SoMe-utkast',
+        title: draft.relatedTitle?.trim() || draft.bodyText.trim().slice(0, 120) || 'SoMe-utkast',
         ingress: draft.bodyText.trim().slice(0, 240) || null,
-        status,
-        statusLabel: 'Til godkjenning',
-        updatedAt,
-        calendarAt: draft.scheduledAt ?? updatedAt,
-        sourceCount: draft.internalFactReceipt ? 1 : 0,
-        factReceiptReadiness: draft.internalFactReceipt ? 'delvis' : 'mangler',
-        priority: editorialQueuePriorityScore({ status, updatedAt }),
-        reviewHref: reviewHref(key),
-        hint: SOME_CHANNEL_LABELS[draft.channel] ?? draft.channel,
-      });
-    }
-  }
-
-  if (!newsletterDrafts.tableMissing) {
-    for (const draft of newsletterDrafts.drafts) {
-      if (!publishingNewsletterDraftQueuedForApproval(draft)) continue;
-      const updatedAt = draft.updatedAt ?? new Date().toISOString();
-      const status: EditorialQueueStatus = 'til_vurdering';
-      const key = editorialQueueItemKey('nyhetsbrev-utkast', draft.id);
-      items.push({
-        key,
-        contentType: 'nyhetsbrev-utkast',
-        contentId: draft.id,
-        title: draft.subject.trim() || 'Nyhetsbrev-utkast',
-        ingress: draft.introText.trim().slice(0, 240) || null,
         status,
         statusLabel: 'Til godkjenning',
         updatedAt,
@@ -418,7 +385,40 @@ export async function fetchEditorialQueueItems(
         factReceiptReadiness: 'mangler',
         priority: editorialQueuePriorityScore({ status, updatedAt }),
         reviewHref: reviewHref(key),
-        hint: 'Nyhetsbrev',
+        hint: SOME_CHANNEL_LABELS[draft.channel] ?? draft.channel,
+      });
+    }
+  }
+
+  if (!newsletterStudio.tableMissing) {
+    for (const draft of newsletterStudio.drafts) {
+      if (!publishingNewsletterDraftQueuedForApproval(draft)) continue;
+      const updatedAt = draft.updatedAt;
+      const status: EditorialQueueStatus = 'til_vurdering';
+      const key = editorialQueueItemKey('nyhetsbrev-utkast', draft.id);
+      const newsletterFactParsed = parseEditorialFactReceipt(
+        Object.keys(draft.internalFactReceipt).length > 0
+          ? JSON.stringify(draft.internalFactReceipt)
+          : null,
+      );
+      items.push({
+        key,
+        contentType: 'nyhetsbrev-utkast',
+        contentId: draft.id,
+        title: draft.subject.trim() || draft.draftName.trim() || 'Nyhetsbrev-utkast',
+        ingress: draft.preheader.trim() || draft.introText.trim().slice(0, 240) || null,
+        status,
+        statusLabel: 'Til godkjenning',
+        updatedAt,
+        calendarAt: draft.scheduledAt ?? updatedAt,
+        sourceCount: draft.items.length,
+        factReceiptReadiness: factReceiptReadinessFromParsed(
+          newsletterFactParsed,
+          draft.items.length,
+        ),
+        priority: editorialQueuePriorityScore({ status, updatedAt }),
+        reviewHref: reviewHref(key),
+        hint: `${draft.items.length} element(er)`,
       });
     }
   }

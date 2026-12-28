@@ -6,6 +6,7 @@ import type { EditorialQueueContentType } from '@/lib/admin/redaksjonspult/types
 import type { NewsletterDraftRow, SomeDraftRow } from '@/lib/admin/publishing-studio/service';
 import { SOME_CHANNEL_LABELS } from '@/lib/admin/publishing-studio/channels';
 import { NewsletterEmailPreview } from '@/components/admin/publishing-studio/newsletter-email-preview';
+import { WeeklyHtmlSandboxPreview } from '@/components/admin/publishing-studio/weekly-html-sandbox-preview';
 import { RedaksjonspultFaktakvitteringPanel } from '@/components/admin/redaksjonspult-faktakvittering-panel';
 import { SomeChannelPreviewCard } from '@/components/admin/publishing-studio/some-channel-preview';
 import { parseEditorialFactReceipt } from '@/lib/admin/redaksjonspult/fact-receipt-display';
@@ -16,6 +17,9 @@ import {
 import { Button } from '@/components/ui/button';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { cn } from '@/lib/utils';
+import Link from 'next/link';
+import { publiseringsstudioWeeklyDraftHref } from '@/lib/admin/publishing-studio/navigation';
+import { newsletterDraftIsWeeklySaved } from '@/lib/admin/publishing-studio/weekly-newsletter/from-newsletter-row';
 
 type Props = {
   contentType: Extract<EditorialQueueContentType, 'some-utkast' | 'nyhetsbrev-utkast'>;
@@ -87,6 +91,7 @@ export function PublishingDraftGodkjenningReview({
       setMessage(workflow_status === 'godkjent' ? 'Godkjent — klart for Postiz/Listmonk.' : 'Avvist.');
       onQueueRefresh();
       onSaved();
+      load();
     });
   };
 
@@ -191,6 +196,30 @@ export function PublishingDraftGodkjenningReview({
             <p className="text-sm text-muted-foreground">{newsletterDraft.preheader}</p>
           ) : null}
           <p className="whitespace-pre-wrap text-sm text-muted-foreground">{newsletterDraft.introText}</p>
+          {newsletterDraft.weeklySources ? (
+            <div className="rounded-lg border border-border bg-muted/20 p-3 text-xs text-muted-foreground">
+              <p className="font-medium text-foreground">Kilder (ukentlig mal)</p>
+              <p>Vindu: {newsletterDraft.weeklySources.windowLabel}</p>
+              <p>
+                Søk/hvorfor:{' '}
+                {newsletterDraft.weeklySources.searchInsight.whySource === 'ai'
+                  ? 'lokal AI med tall'
+                  : 'deterministisk'}
+              </p>
+            </div>
+          ) : null}
+          <div className="border-t border-border pt-4">
+            <h3 className="text-sm font-semibold text-foreground">Intern faktakvittering</h3>
+            <RedaksjonspultFaktakvitteringPanel
+              className="mt-2"
+              parsed={
+                newsletterDraft.internalFactReceipt &&
+                Object.keys(newsletterDraft.internalFactReceipt).length > 0
+                  ? parseEditorialFactReceipt(JSON.stringify(newsletterDraft.internalFactReceipt))
+                  : parseEditorialFactReceipt(null)
+              }
+            />
+          </div>
           <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
             {newsletterDraft.items.map((item) => (
               <li key={item.id}>
@@ -226,14 +255,31 @@ export function PublishingDraftGodkjenningReview({
           <p className="text-xs text-muted-foreground">
             Listmonk får kun utkast med status draft etter manuell overføring — ingen auto-send.
           </p>
+          {newsletterDraft.workflowStatus === 'godkjent' &&
+          newsletterDraftIsWeeklySaved(newsletterDraft) ? (
+            <Link
+              href={publiseringsstudioWeeklyDraftHref(newsletterDraft.id)}
+              className="inline-flex min-h-11 items-center text-sm font-medium text-brand underline"
+            >
+              Åpne i Ukens nyhetsbrev (send til Listmonk)
+            </Link>
+          ) : null}
         </section>
-        <NewsletterEmailPreview
-          subject={newsletterDraft.subject}
-          preheader={newsletterDraft.preheader}
-          introText={newsletterDraft.introText}
-          items={newsletterDraft.items}
-          viewport="mobile"
-        />
+        {newsletterDraft.bodyHtml.trim() ? (
+          <WeeklyHtmlSandboxPreview
+            html={newsletterDraft.bodyHtml}
+            title="Nyhetsbrev HTML"
+            className="h-[min(70vh,36rem)] w-full rounded-lg border border-border bg-white"
+          />
+        ) : (
+          <NewsletterEmailPreview
+            subject={newsletterDraft.subject}
+            preheader={newsletterDraft.preheader}
+            introText={newsletterDraft.introText}
+            items={newsletterDraft.items}
+            viewport="mobile"
+          />
+        )}
       </div>
     );
   }

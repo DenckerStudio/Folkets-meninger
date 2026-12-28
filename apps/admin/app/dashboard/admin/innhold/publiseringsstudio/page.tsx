@@ -6,10 +6,8 @@ import { requireAdminPage } from '@/lib/admin/gate';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
 import { loadPublishingStudioCapabilities } from '@/lib/admin/publishing-studio/integration-status';
 import { parsePublishingStudioTab } from '@/lib/admin/publishing-studio/navigation';
-import {
-  AdminPlacementOpsToolsSection,
-  readOpsToolTabParam,
-} from '@/components/admin/ops-tools/admin-placement-ops-tools-section';
+import { readOpsToolTabParam } from '@/components/admin/ops-tools/admin-placement-ops-tools-section';
+import { PublishingOpsToolsSection } from '@/components/admin/publishing-studio/publishing-ops-tools-section';
 import { countPostizPublishedOrScheduledTodayOslo } from '@/lib/admin/editorial-scheduling/postiz-day-count';
 import {
   listNewsletterDraftsForAdmin,
@@ -53,6 +51,8 @@ async function PublishingStudioBody({
         : Promise.resolve({ drafts: [], tableMissing: false }),
     ]);
 
+  const weeklyDraftId = readParam(searchParams, 'ukentlig');
+
   const seedRelated =
     sakId && seedTitle
       ? { kind: 'sak' as const, id: sakId, title: seedTitle }
@@ -61,6 +61,7 @@ async function PublishingStudioBody({
         : null;
 
   return (
+    <>
     <PublishingStudioClient
       initialTab={tab}
       capabilities={capabilities}
@@ -75,7 +76,14 @@ async function PublishingStudioBody({
       ordVsHandlingTableMissing={ordList.tableMissing}
       cmsConfigured={cmsConfigured}
       storageConfigured={storageConfigured}
+      initialWeeklyDraftId={weeklyDraftId}
     />
+    <PublishingOpsToolsSection
+      capabilities={capabilities}
+      initialTabId={readOpsToolTabParam('publisering', searchParams, 'verktoy')}
+      searchParams={searchParams}
+    />
+    </>
   );
 }
 
@@ -86,7 +94,6 @@ export default async function AdminPubliseringsstudioPage({
 }) {
   await requireAdminPage(adminHubRoutes.innhold.publiseringsstudio);
   const resolved = await searchParams;
-  const initialOpsTab = readOpsToolTabParam('publisering', resolved);
 
   return (
     <div className="space-y-6" lang="nb-NO">
@@ -94,19 +101,13 @@ export default async function AdminPubliseringsstudioPage({
       <PageHeader
         as="h2"
         title="Publiseringsstudio"
-        description="Samlet arbeidsflate for blogg, SoMe, nyhetsbrev, Ord vs. handling og Om Folkets Meninger — kun utkast."
+        description="Planlegg blogg, SoMe og nyhetsbrev som utkast. Godkjenning skjer i utkastkøen — ingenting sendes automatisk."
       />
       <Suspense
         fallback={<p className="text-sm text-muted-foreground">Laster publiseringsstudio …</p>}
       >
         <PublishingStudioBody searchParams={resolved} />
       </Suspense>
-      <AdminPlacementOpsToolsSection
-        placement="publisering"
-        title="Publiseringsverktøy"
-        description="Innebygde admin-flater for Shlink, Listmonk og Postiz — samme som tidligere under Drift & verktøy."
-        initialTabId={initialOpsTab}
-      />
     </div>
   );
 }

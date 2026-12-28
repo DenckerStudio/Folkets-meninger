@@ -4,19 +4,20 @@ import {
   formatSomeDraftValidationError,
   newsletterDraftCreateSchema,
   newsletterDraftPatchSchema,
+  publishingDraftGodkjenningPatchSchema,
   sanitizeSomeHashtagsInput,
   someDraftCreateSchema,
   someDraftPatchSchema,
+  weeklyListmonkSyncSchema,
 } from '@/lib/admin/publishing-studio/schemas';
 import {
   composeSomePostText,
   isPublishingSomeChannel,
 } from '@/lib/admin/publishing-studio/channels';
+import { publishingDraftApprovedForExternalSync } from '@/lib/admin/publishing-studio/draft-state';
 import { createPostizDraftFromStudio } from '@/lib/admin/publishing-studio/postiz-client';
-import { defaultNextOsloMorningUtc } from '@/lib/format/oslo-datetime';
 import { authorizeSomeMotorGenerateRequest } from '@/lib/admin/publishing-studio/motor-auth';
 import { normalizeBlogSomeDraftBody } from '@/lib/admin/publishing-studio/some-motor/blog-ingest-guard';
-import { runSomeMotorGeneration } from '@/lib/admin/publishing-studio/some-motor/run';
 import {
   createNewsletterDraftForAdmin,
   createSomeDraftForAdmin,
@@ -194,13 +195,24 @@ export async function handleSomeDraftPatch(
     return { status: 400, body: { error: 'Ugyldig JSON' } };
   }
 
-  const parsed = someDraftPatchSchema.safeParse(parsedJson.data);
+  const approval = publishingDraftGodkjenningPatchSchema.safeParse(parsedJson.data);
+  const parsed = approval.success
+    ? approval
+    : someDraftPatchSchema.safeParse(parsedJson.data);
   if (!parsed.success) {
-    return { status: 400, body: { error: formatSomeDraftValidationError(parsed.error) } };
+    const error = 'error' in parsed && parsed.error ? parsed.error : null;
+    return {
+      status: 400,
+      body: {
+        error: error && 'issues' in error ? formatSomeDraftValidationError(error as never) : 'Ugyldig oppdatering',
+      },
+    };
   }
 
-  const patch: Record<string, unknown> = { ...parsed.data };
-  if (parsed.data.hashtags) {
+  const patch: Record<string, unknown> = approval.success
+    ? { workflow_status: approval.data.workflow_status }
+    : { ...parsed.data };
+  if (!approval.success && 'hashtags' in parsed.data && parsed.data.hashtags) {
     patch.hashtags = sanitizeSomeHashtagsInput(parsed.data.hashtags);
   }
 
@@ -209,7 +221,11 @@ export async function handleSomeDraftPatch(
     return { status: 503, body: { error: 'Database-tabellen for SoMe-utkast mangler ennå.' } };
   }
   if (!updated.draft) {
-    const status = updated.error?.includes('ikke funnet') ? 404 : 500;
+    const status = updated.error?.includes('ikke funnet')
+      ? 404
+      : updated.error
+        ? 409
+        : 500;
     return {
       status,
       body: { error: updated.error ?? 'Kunne ikke lagre SoMe-utkastet.' },
@@ -250,6 +266,16 @@ export async function handleSomeDraftPostizPlanPost(
     return { status: 404, body: { error: 'SoMe-utkastet ble ikke funnet.' } };
   }
 
+  if (!publishingDraftApprovedForExternalSync(draft.workflowStatus)) {
+    return {
+      status: 409,
+      body: {
+        error:
+          'SoMe-utkastet må godkjennes i utkastkøen før det kan sendes til Postiz. Send utkastet til godkjenning og få det godkjent der først.',
+      },
+    };
+  }
+
   const parsedJson = await parseJson(request);
   if (!parsedJson.ok) {
     return { status: 400, body: { error: 'Ugyldig JSON' } };
@@ -258,22 +284,17 @@ export async function handleSomeDraftPostizPlanPost(
     parsedJson.data && typeof parsedJson.data === 'object' && !Array.isArray(parsedJson.data)
       ? (parsedJson.data as Record<string, unknown>)
       : null;
-  const mode = record?.mode === 'schedule' ? 'schedule' : 'draft';
-
-  let publishAt: string;
-  if (mode === 'schedule') {
-    const scheduled =
-      typeof record?.publish_at === 'string' ? record.publish_at.trim() : draft.scheduledAt;
-    publishAt = scheduled?.trim() || defaultNextOsloMorningUtc().toISOString();
-    if (!publishAt || Date.parse(publishAt) <= Date.now()) {
-      return {
-        status: 400,
-        body: { error: 'Velg et planlagt tidspunkt i fremtiden (Europe/Oslo).' },
-      };
-    }
-  } else {
-    publishAt = draft.scheduledAt?.trim() || new Date().toISOString();
+  if (record?.mode === 'schedule') {
+    return {
+      status: 400,
+      body: {
+        error:
+          'Postiz mottar kun utkast (draft) — planlegging skjer manuelt i Postiz etter overføring.',
+      },
+    };
   }
+
+  const publishAt = draft.scheduledAt?.trim() || new Date().toISOString();
 
   if (!isPublishingSomeChannel(draft.channel)) {
     return { status: 400, body: { error: 'Ukjent SoMe-kanal.' } };
@@ -300,13 +321,13 @@ export async function handleSomeDraftPostizPlanPost(
       hashtags: draft.hashtags,
     }),
     publishAtUtc: publishAt,
-    type: mode,
+    type: 'draft',
   });
   if (!postiz.ok) {
     console.error('[admin/publishing-studio] postiz plan failed', {
       draftId: id,
       channel: draft.channel,
-      mode,
+      mode: 'draft',
       status: postiz.status,
       error: postiz.error,
       shlinkApplied: Boolean(linkUrlForPostiz && linkUrlForPostiz !== draft.linkUrl),
@@ -317,21 +338,14 @@ export async function handleSomeDraftPostizPlanPost(
   const linkPatch =
     linkUrlForPostiz && linkUrlForPostiz !== draft.linkUrl ? { link_url: linkUrlForPostiz } : {};
 
-  const patch =
-    mode === 'schedule'
-      ? {
-          scheduled_at: publishAt,
-          workflow_status: 'scheduled' as const,
-          postiz_draft_ref: postiz.postId,
-          ...linkPatch,
-        }
-      : {
-          workflow_status: 'draft' as const,
-          postiz_draft_ref: postiz.postId,
-          ...linkPatch,
-        };
+  const patch = {
+    postiz_draft_ref: postiz.postId,
+    ...linkPatch,
+  };
 
-  const patched = await deps.updateSome(id, patch, auth.userId);
+  const patched = await deps.updateSome(id, patch, auth.userId, {
+    allowPostizInternalSync: true,
+  });
   if (patched.tableMissing) {
     return { status: 503, body: { error: 'Database-tabellen for SoMe-utkast mangler ennå.' } };
   }
@@ -347,10 +361,7 @@ export async function handleSomeDraftPostizPlanPost(
   }
   const updated = patched.draft;
 
-  const message =
-    mode === 'schedule'
-      ? 'Planlagt i Postiz med valgt tidspunkt. Bekreft i Postiz om du vil se innlegget i køen.'
-      : 'Utkast sendt til Postiz — ingenting er publisert eller planlagt automatisk.';
+  const message = 'Utkast sendt til Postiz — ingenting er publisert eller planlagt automatisk.';
 
   return {
     status: 200,
@@ -358,8 +369,113 @@ export async function handleSomeDraftPostizPlanPost(
       ok: true,
       postizPostId: postiz.postId,
       draft: updated,
-      mode,
+      mode: 'draft',
       message,
+    },
+  };
+}
+
+export async function handleWeeklyNewsletterListmonkPost(
+  request: Request,
+  deps: PublishingStudioApiDeps = publishingStudioApiDeps,
+): Promise<{ status: number; body: JsonBody }> {
+  const auth = await deps.requireAdmin();
+  if (!auth.ok) {
+    return { status: auth.status, body: { error: auth.error } };
+  }
+  if (!deps.serviceRoleConfigured()) {
+    return storageUnavailable();
+  }
+
+  const caps = deps.capabilities();
+  if (!caps.newsletter.listmonkSyncAvailable) {
+    return {
+      status: 503,
+      body: { error: 'Listmonk API er ikke konfigurert i miljøet.' },
+    };
+  }
+
+  const parsedJson = await parseJson(request);
+  if (!parsedJson.ok) {
+    return { status: 400, body: { error: 'Ugyldig JSON' } };
+  }
+
+  const parsed = weeklyListmonkSyncSchema.safeParse(parsedJson.data);
+  if (!parsed.success) {
+    return { status: 400, body: { error: 'Ugyldig nyhetsbrev-referanse' } };
+  }
+
+  const { draft, tableMissing } = await deps.getNewsletter(parsed.data.newsletter_draft_id);
+  if (tableMissing) {
+    return {
+      status: 503,
+      body: { error: 'Database-tabellen for nyhetsbrev-utkast mangler ennå.' },
+    };
+  }
+  if (!draft) {
+    return { status: 404, body: { error: 'Nyhetsbrev-utkastet ble ikke funnet.' } };
+  }
+
+  if (!publishingDraftApprovedForExternalSync(draft.workflowStatus)) {
+    return {
+      status: 409,
+      body: {
+        error:
+          'Nyhetsbrevet må godkjennes i utkastkøen før det kan sendes til Listmonk som utkast.',
+      },
+    };
+  }
+
+  const html = draft.bodyHtml.trim();
+  if (html.length < 40) {
+    return {
+      status: 400,
+      body: { error: 'Nyhetsbrevet mangler lagret HTML — lagre utkastet på nytt i studioet.' },
+    };
+  }
+
+  const subject = draft.subject.trim();
+  if (subject.length < 4) {
+    return { status: 400, body: { error: 'Emnelinjen er for kort.' } };
+  }
+
+  const { createListmonkDraftCampaign } = await import(
+    '@/lib/admin/publishing-studio/weekly-newsletter/listmonk-client'
+  );
+  const result = await createListmonkDraftCampaign({
+    name: subject.slice(0, 200),
+    subject,
+    body: html,
+  });
+  if (!result.ok) {
+    return { status: result.status, body: { error: result.error } };
+  }
+
+  const campaignRef = String(result.campaignId);
+  const patched = await deps.updateNewsletter(
+    draft.id,
+    { listmonk_campaign_ref: campaignRef },
+    auth.userId,
+  );
+  if (patched.tableMissing || !patched.draft) {
+    return {
+      status: 502,
+      body: {
+        error:
+          'Listmonk-utkast ble opprettet, men lokal referanse kunne ikke lagres. Sjekk Listmonk manuelt.',
+        campaignId: result.campaignId,
+      },
+    };
+  }
+
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      campaignId: result.campaignId,
+      status: 'draft',
+      message: 'Utkast opprettet i Listmonk med status draft — ingenting sendt.',
+      draft: patched.draft,
     },
   };
 }
@@ -458,26 +574,39 @@ export async function handleNewsletterDraftPatch(
     return { status: 400, body: { error: 'Ugyldig JSON' } };
   }
 
-  const parsed = newsletterDraftPatchSchema.safeParse(parsedJson.data);
+  const approval = publishingDraftGodkjenningPatchSchema.safeParse(parsedJson.data);
+  const parsed = approval.success
+    ? approval
+    : newsletterDraftPatchSchema.safeParse(parsedJson.data);
   if (!parsed.success) {
     return { status: 400, body: { error: 'Ugyldig oppdatering' } };
   }
 
-  const { draft, tableMissing } = await deps.updateNewsletter(id, parsed.data, auth.userId);
-  if (tableMissing) {
+  const patch: Record<string, unknown> = approval.success
+    ? { workflow_status: approval.data.workflow_status }
+    : { ...parsed.data };
+
+  const updated = await deps.updateNewsletter(id, patch, auth.userId);
+  if (updated.tableMissing) {
     return {
       status: 503,
       body: { error: 'Database-tabellen for nyhetsbrev-utkast mangler ennå.' },
     };
   }
-  if (!draft) {
-    return { status: 404, body: { error: 'Nyhetsbrev-utkastet ble ikke funnet.' } };
+  if (!updated.draft) {
+    const status = updated.error?.includes('ikke funnet') ? 404 : updated.error ? 409 : 404;
+    return {
+      status,
+      body: { error: updated.error ?? 'Nyhetsbrev-utkastet ble ikke funnet.' },
+    };
   }
-  return { status: 200, body: { draft } };
+  return { status: 200, body: { draft: updated.draft } };
 }
 
+type RunSomeMotorGenerationFn = typeof import('@/lib/admin/publishing-studio/some-motor/run').runSomeMotorGeneration;
+
 export type SomeMotorGenerateApiDeps = PublishingStudioApiDeps & {
-  runSomeMotor?: typeof runSomeMotorGeneration;
+  runSomeMotor?: RunSomeMotorGenerationFn;
 };
 
 export async function handleSomeMotorGeneratePost(
@@ -494,7 +623,10 @@ export async function handleSomeMotorGeneratePost(
     return storageUnavailable();
   }
 
-  const result = await (deps.runSomeMotor ?? runSomeMotorGeneration)(new Date(), actorUserId);
+  const runSomeMotor =
+    deps.runSomeMotor ??
+    (await import('@/lib/admin/publishing-studio/some-motor/run')).runSomeMotorGeneration;
+  const result = await runSomeMotor(new Date(), actorUserId);
   return {
     status: 200,
     body: {
@@ -506,4 +638,32 @@ export async function handleSomeMotorGeneratePost(
       channels: result.channels,
     },
   };
+}
+
+export async function handlePostizOverviewGet(
+  deps: PublishingStudioApiDeps = publishingStudioApiDeps,
+): Promise<{ status: number; body: JsonBody }> {
+  const auth = await deps.requireAdmin();
+  if (!auth.ok) {
+    return { status: auth.status, body: { error: auth.error } };
+  }
+  const { loadPostizStudioOverview } = await import(
+    '@/lib/admin/publishing-studio/postiz-studio-overview'
+  );
+  const overview = await loadPostizStudioOverview();
+  return { status: 200, body: { overview } };
+}
+
+export async function handleListmonkOverviewGet(
+  deps: PublishingStudioApiDeps = publishingStudioApiDeps,
+): Promise<{ status: number; body: JsonBody }> {
+  const auth = await deps.requireAdmin();
+  if (!auth.ok) {
+    return { status: auth.status, body: { error: auth.error } };
+  }
+  const { loadListmonkStudioOverview } = await import(
+    '@/lib/admin/publishing-studio/listmonk-studio-overview'
+  );
+  const overview = await loadListmonkStudioOverview();
+  return { status: 200, body: { overview } };
 }

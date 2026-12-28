@@ -34,20 +34,14 @@ export function publiseringsstudioHref(tab?: PublishingStudioTab): string {
   return `${base}?fane=${encodeURIComponent(tab)}`;
 }
 
-export function publiseringsstudioSomeDraftHref(draftId: string): string {
-  const base = adminHubRoutes.innhold.publiseringsstudio;
-  return `${base}?fane=some&utkast=${encodeURIComponent(draftId.trim())}`;
-}
-
-export function publiseringsstudioNewsletterDraftHref(draftId: string): string {
-  const base = adminHubRoutes.innhold.publiseringsstudio;
-  return `${base}?fane=nyhetsbrev&utkast=${encodeURIComponent(draftId.trim())}`;
+export function publiseringsstudioWeeklyDraftHref(draftId: string): string {
+  return `${publiseringsstudioHref('ukens-nyhetsbrev')}&ukentlig=${encodeURIComponent(draftId)}`;
 }
 
 export const PUBLISHING_STUDIO_TAB_LABELS: Record<PublishingStudioTab, string> = {
   blogg: 'Bloggutkast',
-  some: 'SoMe (Postiz)',
-  nyhetsbrev: 'Nyhetsbrev-utkast',
+  some: 'SoMe',
+  nyhetsbrev: 'Nyhetsbrev',
   'ukens-nyhetsbrev': 'Ukens nyhetsbrev',
   'ord-vs-handling': 'Ord vs. handling',
   'om-folkets-meninger': 'Om Folkets Meninger',

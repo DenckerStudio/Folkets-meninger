@@ -25,9 +25,7 @@ export function resolveWorkflowStatus(input: {
   if (input.workflowStatus === 'avvist') return 'avvist';
   if (input.workflowStatus === 'til_godkjenning') return 'til_godkjenning';
   if (input.workflowStatus === 'godkjent') return 'godkjent';
-  if (input.scheduledAt?.trim()) {
-    return 'scheduled';
-  }
+  if (input.scheduledAt?.trim()) return 'scheduled';
   return input.workflowStatus === 'scheduled' ? 'scheduled' : 'draft';
 }
 

@@ -1,49 +1,103 @@
 import assert from 'node:assert/strict';
 import {
-  patchOnlySchedules,
+  publishingNewsletterDraftQueuedForApproval,
   publishingSomeDraftQueuedForApproval,
   resolvePublishingWorkflowPatch,
+  somePatchTouchesContent,
+  somePostizInternalSyncPatch,
 } from '@/lib/admin/publishing-studio/workflow-patch';
+import { someDraftPatchSchema, publishingDraftGodkjenningPatchSchema } from '@/lib/admin/publishing-studio/schemas';
 
-assert.equal(patchOnlySchedules({ scheduled_at: '2030-01-01T10:00:00.000Z' }), true);
-assert.equal(patchOnlySchedules({ scheduled_at: '2030-01-01T10:00:00.000Z', body_text: 'x' }), false);
+assert.equal(somePatchTouchesContent({ body_text: 'Ny' }), true);
+assert.equal(somePatchTouchesContent({ scheduled_at: '2027-01-01T08:00:00.000Z' }), false);
 
-const scheduleOnlyTilGodkjenning = resolvePublishingWorkflowPatch({
+const approve = resolvePublishingWorkflowPatch({
   existing: 'til_godkjenning',
-  patch: { scheduled_at: '2030-06-15T06:00:00.000Z' },
+  patch: { workflow_status: 'godkjent' },
   touchesContent: false,
 });
-assert.equal(scheduleOnlyTilGodkjenning.ok, true);
-if (scheduleOnlyTilGodkjenning.ok) {
-  assert.equal(scheduleOnlyTilGodkjenning.workflowStatus, 'til_godkjenning');
-}
+assert.equal(approve.ok, true);
+if (approve.ok) assert.equal(approve.workflowStatus, 'godkjent');
 
-const scheduleOnlyGodkjent = resolvePublishingWorkflowPatch({
-  existing: 'godkjent',
-  patch: { scheduled_at: '2030-06-15T06:00:00.000Z' },
+const blockedGodkjent = resolvePublishingWorkflowPatch({
+  existing: 'draft',
+  patch: { workflow_status: 'godkjent' },
   touchesContent: false,
 });
-assert.equal(scheduleOnlyGodkjent.ok, true);
-if (scheduleOnlyGodkjent.ok) {
-  assert.equal(scheduleOnlyGodkjent.workflowStatus, 'godkjent');
-}
+assert.equal(blockedGodkjent.ok, false);
+
+const editApproved = resolvePublishingWorkflowPatch({
+  existing: 'godkjent',
+  patch: { body_text: 'Endret' },
+  touchesContent: true,
+});
+assert.equal(editApproved.ok, true);
+if (editApproved.ok) assert.equal(editApproved.workflowStatus, 'draft');
+
+const rescheduleApproved = resolvePublishingWorkflowPatch({
+  existing: 'godkjent',
+  patch: { scheduled_at: '2027-06-01T08:00:00.000Z' },
+  touchesContent: false,
+});
+assert.equal(rescheduleApproved.ok, true);
+if (rescheduleApproved.ok) assert.equal(rescheduleApproved.workflowStatus, 'godkjent');
+
+const reschedulePending = resolvePublishingWorkflowPatch({
+  existing: 'til_godkjenning',
+  patch: {
+    scheduled_at: '2027-06-01T08:00:00.000Z',
+    workflow_status: 'scheduled',
+  },
+  touchesContent: false,
+});
+assert.equal(reschedulePending.ok, true);
+if (reschedulePending.ok) assert.equal(reschedulePending.workflowStatus, 'til_godkjenning');
+
+const scheduledBypass = resolvePublishingWorkflowPatch({
+  existing: 'til_godkjenning',
+  patch: { workflow_status: 'scheduled' },
+  touchesContent: false,
+});
+assert.equal(scheduledBypass.ok, true);
+if (scheduledBypass.ok) assert.equal(scheduledBypass.workflowStatus, 'til_godkjenning');
+
+assert.equal(somePostizInternalSyncPatch({ postiz_draft_ref: 'p1', link_url: 'https://fm.no/s/x' }), true);
+const postizMetaClient = resolvePublishingWorkflowPatch({
+  existing: 'godkjent',
+  patch: { postiz_draft_ref: 'p1', link_url: 'https://fm.no/s/x' },
+  touchesContent: true,
+});
+assert.equal(postizMetaClient.ok, true);
+if (postizMetaClient.ok) assert.equal(postizMetaClient.workflowStatus, 'draft');
+
+const postizMetaServer = resolvePublishingWorkflowPatch({
+  existing: 'godkjent',
+  patch: { postiz_draft_ref: 'p1', link_url: 'https://fm.no/s/x' },
+  touchesContent: true,
+  allowPostizInternalSync: true,
+});
+assert.equal(postizMetaServer.ok, true);
+if (postizMetaServer.ok) assert.equal(postizMetaServer.workflowStatus, 'godkjent');
 
 assert.equal(
   publishingSomeDraftQueuedForApproval({
     workflowStatus: 'draft',
-    autoSourceKind: 'editorial_insight',
-    generationFingerprint: 'fp-1',
+    autoSourceKind: 'stortinget_activity',
+    generationFingerprint: 'sak:1:vote',
   }),
   true,
 );
 
+assert.equal(someDraftPatchSchema.safeParse({ workflow_status: 'godkjent' }).success, false);
+assert.equal(publishingDraftGodkjenningPatchSchema.safeParse({ workflow_status: 'godkjent' }).success, true);
+
 assert.equal(
-  publishingSomeDraftQueuedForApproval({
+  publishingNewsletterDraftQueuedForApproval({
     workflowStatus: 'draft',
-    autoSourceKind: null,
-    generationFingerprint: null,
+    bodyHtml: '<p>Ukentlig</p>',
+    weeklySources: null,
   }),
-  false,
+  true,
 );
 
 console.log('lib/admin/publishing-studio/workflow-patch.test.ts: ok');

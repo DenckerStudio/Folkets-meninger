@@ -51,6 +51,9 @@ function godkjenningTypeForBucket(contentType: EditorialQueueContentType): Godkj
       return 'vekkerklokke-rapport';
     case 'innspill-forslag':
       return 'innspill-forslag';
+    case 'some-utkast':
+    case 'nyhetsbrev-utkast':
+      return 'publisering';
     default: {
       const unreachable: never = contentType;
       return unreachable;
