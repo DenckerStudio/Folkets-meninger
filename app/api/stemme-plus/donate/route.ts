@@ -6,7 +6,9 @@ import {
   isPublicDonationsEnabled,
   PUBLIC_DONATIONS_DISABLED_MESSAGE,
 } from '@/lib/product/flags';
+import { checkRateLimit } from '@/lib/rate-limit';
 import { createOneTimeDonationCheckoutSession } from '@/lib/stripe/subscription';
+import { trustedClientIp } from '@/lib/trusted-client-ip';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,6 +30,15 @@ export async function POST(request: Request) {
     );
   }
 
+  const ip = trustedClientIp(request);
+  const ipRate = await checkRateLimit(`stemme-plus-donate:ip:${ip}`, 10, 60_000);
+  if (!ipRate.ok) {
+    return NextResponse.json(
+      { error: 'For mange forespørsler. Prøv igjen om litt.' },
+      { status: 429, headers: { 'Retry-After': String(ipRate.retryAfterSeconds) } },
+    );
+  }
+
   let body: unknown = {};
   try {
     body = await request.json();
@@ -41,6 +52,15 @@ export async function POST(request: Request) {
   }
 
   const user = await getUser();
+  if (user) {
+    const userRate = await checkRateLimit(`stemme-plus-donate:user:${user.id}`, 5, 60_000);
+    if (!userRate.ok) {
+      return NextResponse.json(
+        { error: 'Du har sendt for mange donasjonsforespørsler. Vent litt.' },
+        { status: 429, headers: { 'Retry-After': String(userRate.retryAfterSeconds) } },
+      );
+    }
+  }
 
   const result = await createOneTimeDonationCheckoutSession({
     amountNok: parsed.amountNok,

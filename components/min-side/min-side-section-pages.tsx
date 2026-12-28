@@ -28,7 +28,10 @@ import {
   type MinSideSettingsSectionId,
 } from '@/lib/min-side/settings';
 import { StripeSubscriptionSelfService } from '@/components/profile/stripe-subscription-self-service';
-import { isStemmePlusProductPausedPublic } from '@/lib/product/flags';
+import {
+  isPublicDonationsEnabledPublic,
+  isStemmePlusProductPausedPublic,
+} from '@/lib/product/flags';
 import { cn } from '@/lib/utils';
 
 function MinSideLoginGate({ children }: { children: React.ReactNode }) {
@@ -207,6 +210,14 @@ export function MinSideInnstillingerPage({
           {activeSection === 'personvern' ? (
             <>
               {isStemmePlusProductPausedPublic() ? <StripeSubscriptionSelfService /> : null}
+              {isPublicDonationsEnabledPublic() ? (
+                <p className="text-sm text-muted-foreground">
+                  <Link href={routes.stott} className="font-medium text-brand hover:underline">
+                    Støtt Folkets Meninger
+                  </Link>{' '}
+                  med valgfri engangsdonasjon.
+                </p>
+              ) : null}
               <ProfilePrivacy userId={userId} accountDeletionPlacement="none" />
               <AccountDeletionSlot />
             </>
