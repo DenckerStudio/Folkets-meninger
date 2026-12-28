@@ -14,7 +14,7 @@ export function e2eGetCalendarItemSchedule(itemId: string): string | null {
 
 export const E2E_CALENDAR_FIXTURE_ITEMS = [
   {
-    id: 'some:e2e-cal-1',
+    id: 'some:local:e2e-cal-1',
     channel: 'some' as const,
     status: 'planlagt' as const,
     title: 'E2E SoMe-utkast (planlagt)',

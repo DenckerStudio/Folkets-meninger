@@ -265,12 +265,24 @@ export async function loadEditorialInsightPayload(args: {
   }));
 
   const formbricksThemesLoad = await loadEditorialInsightFormbricksThemes();
-  const formbricksThemes = formbricksThemesLoad.rows.map((row) => {
-    const score = Math.min(100, Math.round(18 + row.answerCount * 8));
+  const formbricksThemeGroups = formbricksThemesLoad.rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    score: 40,
+    suggestedAction: 'Vurder blogg eller avstemning fra Formbricks-tema.',
+    relatedPaths: [] as string[],
+    relatedKeywords: [] as string[],
+    readerSignals: [] as string[],
+    groupedBy: row.groupedBy,
+  }));
+  const formbricksWithNews = await enrichInsightThemesWithNewsValue(formbricksThemeGroups);
+  const formbricksThemes = formbricksThemesLoad.rows.map((row, index) => {
+    const scored = formbricksWithNews[index];
     return {
       ...row,
-      newsValueScore: score,
-      newsValueRationale: `${row.answerCount} anonyme svar i perioden.`,
+      newsValueScore: scored?.newsValueScore,
+      newsValueRationale: scored?.rationale,
+      newsValueAiUsed: scored?.aiUsed,
     };
   });
 

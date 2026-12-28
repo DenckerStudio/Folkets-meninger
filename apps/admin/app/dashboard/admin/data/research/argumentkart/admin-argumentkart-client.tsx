@@ -23,6 +23,7 @@ import {
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import type { ArgumentMapSuggestedIssue } from '@/lib/admin/research/argument-maps/types';
 import { isExternalHref, routes } from '@/lib/routes';
+import { stableArgumentkartThemeId } from '@/lib/admin/editorial-insight/stable-theme-id';
 import { cn } from '@/lib/utils';
 
 const ARGUMENTKART_GUIDE = (
@@ -99,6 +100,12 @@ export default function AdminArgumentkartClient({ initialView }: Props) {
 
   const activeSuggested =
     map?.suggestedIssues.slice(0, 4) ?? [];
+
+  const argumentkartThemeId = map ? stableArgumentkartThemeId(map.id) : '';
+  const comparedIssues =
+    map && compareIds.length >= 2
+      ? map.suggestedIssues.filter((item) => compareIds.includes(item.issueId))
+      : [];
 
   function toggleCompare(issueId: string) {
     setCompareIds((prev) => {
@@ -294,14 +301,49 @@ export default function AdminArgumentkartClient({ initialView }: Props) {
                         ))}
                       </ul>
                       {compareIds.length >= 2 ? (
-                        <div className="rounded-xl border border-dashed border-border bg-muted/20 p-4 text-sm text-foreground">
-                          Sammenligner {compareIds.length} saker: {compareIds.join(', ')}.
+                        <div className="space-y-3 rounded-xl border border-dashed border-border bg-muted/20 p-4 text-sm text-foreground">
+                          <p className="font-medium text-foreground">
+                            Sammenligning ({compareIds.length} saker)
+                          </p>
+                          <ul className="space-y-2">
+                            {comparedIssues.map((item) => (
+                              <li
+                                key={item.issueId}
+                                className="rounded-lg border border-border bg-card px-3 py-2"
+                              >
+                                <p className="font-medium">Sak {item.issueId}</p>
+                                <p className="mt-1 text-xs text-muted-foreground">{item.reason}</p>
+                              </li>
+                            ))}
+                          </ul>
+                          <div className="grid gap-3 lg:grid-cols-2">
+                            <div>
+                              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                                Argumenter for (tema)
+                              </p>
+                              <ul className="space-y-1 text-xs">
+                                {map.argumentsFor.slice(0, 4).map((row) => (
+                                  <li key={row.argument}>{row.argument}</li>
+                                ))}
+                              </ul>
+                            </div>
+                            <div>
+                              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                                Argumenter mot (tema)
+                              </p>
+                              <ul className="space-y-1 text-xs">
+                                {map.argumentsAgainst.slice(0, 4).map((row) => (
+                                  <li key={row.argument}>{row.argument}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          </div>
                           <div className="mt-3">
                             <EditorialInsightQuickDraftButtons
                               periodDays={30}
                               source={{
                                 kind: 'theme',
-                                themeId: `argumentkart-${map.theme}`,
+                                themeId: argumentkartThemeId,
                                 title: `Argumentkart: ${map.theme}`,
                                 summary: `Sammenligning av saker ${compareIds.join(', ')}.`,
                               }}
@@ -321,7 +363,7 @@ export default function AdminArgumentkartClient({ initialView }: Props) {
                       periodDays={30}
                       source={{
                         kind: 'theme',
-                        themeId: `argumentkart-${map.id}`,
+                        themeId: argumentkartThemeId,
                         title: map.theme,
                         summary: `Argumentkart uke ${map.weekStart}.`,
                       }}

@@ -1,19 +1,21 @@
 import 'server-only';
 
-import { scheduleBlogDraftPayload } from '@/lib/admin/blog-draft-payload-verdict';
+import { rescheduleBlogDraftPublishedAtOnly } from '@/lib/admin/blog-draft-payload-verdict';
 import { isEditorialInsight2cE2eMode } from '@/lib/admin/editorial-insight/e2e-mode';
 import {
   e2eGetCalendarItemSchedule,
   e2eSetCalendarItemSchedule,
 } from '@/lib/admin/redaksjonell-kalender/e2e-calendar-store';
 import { parseEditorialCalendarItemId } from '@/lib/admin/redaksjonell-kalender/parse-item-id';
-import { updateNewsletterDraftForAdmin, updateSomeDraftForAdmin } from '@/lib/admin/publishing-studio/service';
-import { osloLocalDateTimeToUtcDate } from '@/lib/format/oslo-datetime';
+import { osloReschedulePreservingTime } from '@/lib/admin/redaksjonell-kalender/reschedule-oslo';
+import { getNewsletterDraftForAdmin, getSomeDraftForAdmin, updateNewsletterDraftForAdmin, updateSomeDraftForAdmin } from '@/lib/admin/publishing-studio/service';
 
 export type RescheduleCalendarItemInput = {
   itemId: string;
   /** ISO dato (YYYY-MM-DD) i Europe/Oslo */
   dayKey: string;
+  /** Gjeldende planlagt tid (for å bevare klokkeslett). */
+  previousCalendarAt?: string | null;
   adminUserId: string;
 };
 
@@ -23,11 +25,6 @@ export type RescheduleCalendarItemResult =
 
 function isValidDayKey(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
-}
-
-function osloMorningUtcIso(dayKey: string, hour = 8): string {
-  const utc = osloLocalDateTimeToUtcDate(`${dayKey.trim()}T${String(hour).padStart(2, '0')}:00`);
-  return (utc ?? new Date()).toISOString();
 }
 
 export async function rescheduleEditorialCalendarItem(
@@ -42,7 +39,15 @@ export async function rescheduleEditorialCalendarItem(
     return { ok: false, status: 400, error: 'Ukjent kalenderelement.' };
   }
 
-  const calendarAt = osloMorningUtcIso(input.dayKey, 8);
+  const converted = osloReschedulePreservingTime(
+    input.dayKey,
+    input.previousCalendarAt ?? null,
+    8,
+  );
+  if (!converted.ok) {
+    return { ok: false, status: 400, error: converted.error };
+  }
+  const calendarAt = converted.iso;
 
   if (isEditorialInsight2cE2eMode()) {
     e2eSetCalendarItemSchedule(input.itemId, calendarAt);
@@ -51,13 +56,28 @@ export async function rescheduleEditorialCalendarItem(
 
   switch (parsed.channel) {
     case 'blogg': {
-      const result = await scheduleBlogDraftPayload(parsed.postId, calendarAt);
+      const result = await rescheduleBlogDraftPublishedAtOnly(parsed.postId, calendarAt);
       if (!result.ok) {
         return { ok: false, status: result.status, error: result.error };
       }
       return { ok: true, calendarAt, idempotent: result.idempotent };
     }
     case 'some': {
+      if (parsed.source === 'postiz') {
+        return {
+          ok: false,
+          status: 409,
+          error:
+            'Dette SoMe-innlegget ligger i Postiz og kan ikke flyttes her. Åpne Postiz for å endre planlagt tid.',
+        };
+      }
+      const existing = await getSomeDraftForAdmin(parsed.draftId);
+      if (existing.tableMissing) {
+        return { ok: false, status: 503, error: 'SoMe-utkastlagring mangler.' };
+      }
+      if (!existing.draft) {
+        return { ok: false, status: 404, error: 'Fant ikke SoMe-utkastet.' };
+      }
       const updated = await updateSomeDraftForAdmin(
         parsed.draftId,
         { scheduled_at: calendarAt, workflow_status: 'scheduled' },
@@ -72,6 +92,21 @@ export async function rescheduleEditorialCalendarItem(
       return { ok: true, calendarAt, idempotent: false };
     }
     case 'nyhetsbrev': {
+      if (parsed.source === 'listmonk') {
+        return {
+          ok: false,
+          status: 409,
+          error:
+            'Dette nyhetsbrevet ligger i Listmonk og kan ikke flyttes her. Åpne Listmonk for å endre sendetid.',
+        };
+      }
+      const existing = await getNewsletterDraftForAdmin(parsed.draftId);
+      if (existing.tableMissing) {
+        return { ok: false, status: 503, error: 'Nyhetsbrev-utkastlagring mangler.' };
+      }
+      if (!existing.draft) {
+        return { ok: false, status: 404, error: 'Fant ikke nyhetsbrev-utkastet.' };
+      }
       const updated = await updateNewsletterDraftForAdmin(
         parsed.draftId,
         { scheduled_at: calendarAt, workflow_status: 'scheduled' },

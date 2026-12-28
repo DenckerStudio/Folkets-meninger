@@ -12,7 +12,7 @@ export const RESEARCH_KIND_LABELS: Record<ResearchBriefKind, string> = {
 
 export const RESEARCH_ACTION_LABELS: Record<ResearchApiAction, string> = {
   deepen: 'Utdyp research',
-  blog: 'Lag blogginnlegg',
+  blog: 'Lag bloggutkast',
 };
 
 export const RESEARCH_ACTION_CONFIRM: Record<ResearchApiAction, string> = {

@@ -12,7 +12,7 @@ assert.equal(godkjenningTypeUsesReviewPanel('sammendrag'), false);
 assert.deepEqual(mapGodkjenningTypeToEditorialQueue('vurdering'), ['sammendrag', 'oversettelse']);
 assert.equal(
   godkjenningQueueTypeFilterParam('blogg-redaksjon'),
-  'blogginnlegg,om-folkets-meninger,debattutkast',
+  'blogginnlegg,om-folkets-meninger,debattutkast,some-utkast',
 );
 assert.equal(GODKJENNING_QUEUE_FILTER_OPTIONS.length, 6);
 

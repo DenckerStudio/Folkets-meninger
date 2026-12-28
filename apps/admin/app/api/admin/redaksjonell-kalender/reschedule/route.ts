@@ -24,6 +24,8 @@ export async function PATCH(request: Request) {
   const record = body as Record<string, unknown>;
   const itemId = typeof record.itemId === 'string' ? record.itemId : '';
   const dayKey = typeof record.dayKey === 'string' ? record.dayKey : '';
+  const previousCalendarAt =
+    typeof record.previousCalendarAt === 'string' ? record.previousCalendarAt : null;
   if (!itemId || !dayKey) {
     return NextResponse.json({ error: 'Mangler element eller dato.' }, { status: 400 });
   }
@@ -31,6 +33,7 @@ export async function PATCH(request: Request) {
   const result = await rescheduleEditorialCalendarItem({
     itemId,
     dayKey,
+    previousCalendarAt,
     adminUserId: auth.userId,
   });
 

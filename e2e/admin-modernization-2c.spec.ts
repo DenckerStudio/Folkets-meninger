@@ -51,7 +51,7 @@ test.describe('fm-admin modernisering 2C', () => {
       const json = (await res.json()) as {
         items?: Array<{ id: string; calendarAt: string }>;
       };
-      const itemRow = json.items?.find((row) => row.id === 'some:e2e-cal-1');
+      const itemRow = json.items?.find((row) => row.id === 'some:local:e2e-cal-1');
       expect(itemRow?.calendarAt).not.toBe('2026-06-15T06:00:00.000Z');
     }
   });

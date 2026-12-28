@@ -3,7 +3,18 @@ import { parseEditorialCalendarItemId } from '@/lib/admin/redaksjonell-kalender/
 
 assert.deepEqual(parseEditorialCalendarItemId('some:abc-123'), {
   channel: 'some',
-  draftId: 'abc-123',
+  source: 'postiz',
+  postizId: 'abc-123',
+});
+assert.deepEqual(parseEditorialCalendarItemId('some:local:draft-uuid'), {
+  channel: 'some',
+  source: 'local_draft',
+  draftId: 'draft-uuid',
+});
+assert.deepEqual(parseEditorialCalendarItemId('nyhetsbrev:local:nl-1'), {
+  channel: 'nyhetsbrev',
+  source: 'local_draft',
+  draftId: 'nl-1',
 });
 assert.equal(parseEditorialCalendarItemId('invalid'), null);
 

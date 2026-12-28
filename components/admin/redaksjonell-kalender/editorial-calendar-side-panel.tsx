@@ -26,9 +26,15 @@ export function EditorialCalendarSidePanel({
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
+  const selectedItem = items.find((row) => row.id === selectedItemId) ?? null;
+
   const planOnDay = useCallback(async () => {
     if (!selectedItemId) {
       setError('Velg et utkast i listen før du planlegger.');
+      return;
+    }
+    if (selectedItem?.rescheduleDisabled) {
+      setError('Dette elementet ligger i et eksternt system og kan ikke flyttes her.');
       return;
     }
     setPending(true);
@@ -38,15 +44,22 @@ export function EditorialCalendarSidePanel({
       const res = await fetch(rescheduleApi, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ itemId: selectedItemId, dayKey: selectedKey }),
+        body: JSON.stringify({
+          itemId: selectedItemId,
+          dayKey: selectedKey,
+          previousCalendarAt: selectedItem?.calendarAt ?? null,
+        }),
       });
       const json = (await res.json()) as { calendarAt?: string; error?: string };
       if (!res.ok) {
         setError(typeof json.error === 'string' ? json.error : 'Kunne ikke endre dato.');
         return;
       }
-      const calendarAt =
-        typeof json.calendarAt === 'string' ? json.calendarAt : `${selectedKey}T06:00:00.000Z`;
+      if (typeof json.calendarAt !== 'string') {
+        setError('Server returnerte ikke ny planlagt tid.');
+        return;
+      }
+      const calendarAt = json.calendarAt;
       setMessage('Planlagt dato er oppdatert. Ingenting er publisert.');
       onRescheduled?.(selectedItemId, calendarAt);
     } catch {
@@ -54,7 +67,7 @@ export function EditorialCalendarSidePanel({
     } finally {
       setPending(false);
     }
-  }, [onRescheduled, rescheduleApi, selectedItemId, selectedKey]);
+  }, [onRescheduled, rescheduleApi, selectedItem, selectedItemId, selectedKey]);
 
   return (
     <aside className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4">
@@ -91,7 +104,7 @@ export function EditorialCalendarSidePanel({
       )}
       <button
         type="button"
-        disabled={pending}
+        disabled={pending || Boolean(selectedItem?.rescheduleDisabled)}
         onClick={() => void planOnDay()}
         className={cn(
           'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 text-sm font-medium text-brand-foreground hover:opacity-90',

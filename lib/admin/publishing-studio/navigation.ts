@@ -34,6 +34,11 @@ export function publiseringsstudioHref(tab?: PublishingStudioTab): string {
   return `${base}?fane=${encodeURIComponent(tab)}`;
 }
 
+export function publiseringsstudioSomeDraftHref(draftId: string): string {
+  const base = adminHubRoutes.innhold.publiseringsstudio;
+  return `${base}?fane=some&utkast=${encodeURIComponent(draftId.trim())}`;
+}
+
 export const PUBLISHING_STUDIO_TAB_LABELS: Record<PublishingStudioTab, string> = {
   blogg: 'Bloggutkast',
   some: 'SoMe (Postiz)',

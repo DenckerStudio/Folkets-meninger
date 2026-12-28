@@ -24,6 +24,8 @@ export type EditorialCalendarItem = {
   /** Åpne/gjennomgå (ekstern eller admin) */
   reviewHref: string;
   reviewHrefExternal: boolean;
+  /** Kalender kan ikke endre planlagt tid (eksternt system). */
+  rescheduleDisabled?: boolean;
   subtitle?: string | null;
 };
 

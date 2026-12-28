@@ -9,6 +9,7 @@ export const EDITORIAL_QUEUE_CONTENT_TYPES = [
   'oversettelse',
   'vekkerklokke-rapport',
   'innspill-forslag',
+  'some-utkast',
 ] as const;
 
 export type EditorialQueueContentType = (typeof EDITORIAL_QUEUE_CONTENT_TYPES)[number];
@@ -53,6 +54,7 @@ export const EDITORIAL_CONTENT_TYPE_LABELS: Record<EditorialQueueContentType, st
   oversettelse: 'Oversettelse',
   'vekkerklokke-rapport': 'Vekkerklokke-rapport',
   'innspill-forslag': 'Innspill-forslag',
+  'some-utkast': 'SoMe-utkast',
 };
 
 export function editorialQueueItemKey(

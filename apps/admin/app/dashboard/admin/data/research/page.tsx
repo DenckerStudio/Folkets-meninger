@@ -16,8 +16,7 @@ import { listRedditSignalsForAdmin } from '@/lib/reddit-signals/service';
 import RedditClustersClient from '@/components/admin/reddit-clusters-client';
 import { ResearchViewTabs } from '@/components/admin/research-view-tabs';
 import { expireStaleResearchBriefsThrottled } from '@/lib/admin/research/expire-stale-throttled';
-import { filterOppfangetRowsByFreshness } from '@/lib/admin/research/opfanget-freshness-filter';
-import { rankOppfangetRowsByRelevance } from '@/lib/admin/research/relevance-rank';
+import { enrichOppfangetListResponse } from '@/lib/admin/research/opfanget-pipeline';
 import { getLatestResearchBriefsByClusterIds } from '@/lib/admin/research/service';
 import { getResearchTopicSnapshotsBySources } from '@/lib/admin/research/topic-service';
 import { isOppfangetRedditRow } from '@/lib/admin/oppfanget/types';
@@ -110,21 +109,7 @@ export default async function AdminResearchPage({ searchParams }: PageProps) {
   const filters = parseOppfangetFilters(params);
   await expireStaleResearchBriefsThrottled();
   const initialList = await listOppfangetForAdmin(filters, preview);
-  const freshnessFiltered = filterOppfangetRowsByFreshness(initialList.rows);
-  const rankedRows = await rankOppfangetRowsByRelevance(freshnessFiltered);
-  const initialData = {
-    ...initialList,
-    rows: rankedRows.map((row) => {
-      const { relevanceScore: _r, freshnessScore: _f, rationale: _ra, aiUsed: _ai, ...rest } =
-        row as typeof row & {
-          relevanceScore?: number;
-          freshnessScore?: number;
-          rationale?: string;
-          aiUsed?: boolean;
-        };
-      return rest;
-    }),
-  };
+  const initialData = await enrichOppfangetListResponse(initialList);
   const researchWebhooksConfigured = isResearchWebhookConfigured();
   const missingResearchWebhookEnvKeys = getMissingResearchWebhookEnvKeys();
   const researchBriefsByCluster = await getLatestResearchBriefsByClusterIds(

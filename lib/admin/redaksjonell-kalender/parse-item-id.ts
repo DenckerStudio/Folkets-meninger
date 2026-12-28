@@ -2,8 +2,10 @@ import type { EditorialCalendarChannel } from '@/lib/admin/redaksjonell-kalender
 
 export type ParsedEditorialCalendarItemId =
   | { channel: 'blogg'; postId: string }
-  | { channel: 'some'; draftId: string }
-  | { channel: 'nyhetsbrev'; draftId: string };
+  | { channel: 'some'; source: 'local_draft'; draftId: string }
+  | { channel: 'some'; source: 'postiz'; postizId: string }
+  | { channel: 'nyhetsbrev'; source: 'local_draft'; draftId: string }
+  | { channel: 'nyhetsbrev'; source: 'listmonk'; campaignId: string };
 
 export function parseEditorialCalendarItemId(
   id: string,
@@ -19,9 +21,17 @@ export function parseEditorialCalendarItemId(
     case 'blogg':
       return { channel: 'blogg', postId: rest };
     case 'some':
-      return { channel: 'some', draftId: rest };
+      if (rest.startsWith('local:')) {
+        const draftId = rest.slice('local:'.length).trim();
+        return draftId ? { channel: 'some', source: 'local_draft', draftId } : null;
+      }
+      return { channel: 'some', source: 'postiz', postizId: rest };
     case 'nyhetsbrev':
-      return { channel: 'nyhetsbrev', draftId: rest };
+      if (rest.startsWith('local:')) {
+        const draftId = rest.slice('local:'.length).trim();
+        return draftId ? { channel: 'nyhetsbrev', source: 'local_draft', draftId } : null;
+      }
+      return { channel: 'nyhetsbrev', source: 'listmonk', campaignId: rest };
     default:
       return null;
   }

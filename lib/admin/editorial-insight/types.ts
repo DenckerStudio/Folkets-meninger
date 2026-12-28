@@ -48,8 +48,10 @@ export type EditorialInsightFormbricksThemeRow = {
   title: string;
   summary: string;
   groupedBy: 'deterministic' | 'ai';
-  answerCount: number;
+  /** Kun satt når vi har et eksakt antall (ikke gjettes). */
+  answerCount?: number;
   newsValueScore?: number;
+  newsValueAiUsed?: boolean;
   newsValueRationale?: string;
 };
 

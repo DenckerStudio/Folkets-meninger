@@ -169,6 +169,7 @@ export function mapListmonkCampaignToCalendarItem(
     calendarAt,
     reviewHref,
     reviewHrefExternal: true,
+    rescheduleDisabled: true,
     subtitle: row.name?.trim() || null,
   };
 }
@@ -220,6 +221,7 @@ export function mapPostizPostToCalendarItem(row: PostizPostRow): EditorialCalend
     calendarAt: pickCalendarAt(row.publishDate),
     reviewHref,
     reviewHrefExternal: true,
+    rescheduleDisabled: true,
     subtitle: row.integration?.name?.trim() || null,
   };
 }

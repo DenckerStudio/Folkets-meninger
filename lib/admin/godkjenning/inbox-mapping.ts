@@ -18,7 +18,7 @@ export function mapGodkjenningTypeToEditorialQueue(
     case 'alle':
       return null;
     case 'blogg-redaksjon':
-      return ['blogginnlegg', 'om-folkets-meninger', 'debattutkast'];
+      return ['blogginnlegg', 'om-folkets-meninger', 'debattutkast', 'some-utkast'];
     case 'saker-avstemninger':
       return ['sak-utkast', 'avstemningsutkast'];
     case 'vurdering':

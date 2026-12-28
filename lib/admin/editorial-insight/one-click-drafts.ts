@@ -21,6 +21,8 @@ import {
   createAutoSomeDraftIfAbsent,
   hasActiveSomeDraftFingerprint,
 } from '@/lib/admin/publishing-studio/service';
+import { publiseringsstudioSomeDraftHref } from '@/lib/admin/publishing-studio/navigation';
+import { editorialQueueItemKey } from '@/lib/admin/redaksjonspult/types';
 import { createBlogDraft } from '@/lib/blog/service';
 import { isCmsConfigured } from '@/lib/cms/payload-client';
 import { normalizeBlogSlug } from '@/lib/blog/slug';
@@ -76,6 +78,14 @@ function stableBlogSlug(prefix: string, referenceId: string): string {
 
 function fingerprintFor(channel: InsightQuickDraftChannel, sourceKey: string): string {
   return `innsikt:${sourceKey}:${channel}`;
+}
+
+function someDraftResultLinks(draftId: string): { godkjenningUrl: string; adminUrl: string } {
+  const key = editorialQueueItemKey('some-utkast', draftId);
+  return {
+    godkjenningUrl: godkjenningHref('alle', { item: key }),
+    adminUrl: publiseringsstudioSomeDraftHref(draftId),
+  };
 }
 
 function surveyIdForPoll(source: InsightQuickDraftSource): string {
@@ -354,7 +364,7 @@ export async function createInsightQuickDraft(args: {
         ok: true,
         channel: 'some',
         created: false,
-        godkjenningUrl: godkjenningHref('blogg-redaksjon'),
+        godkjenningUrl: godkjenningHref('alle'),
         message: 'SoMe-utkastet finnes allerede i utkastkøen.',
       };
     }
@@ -406,11 +416,15 @@ export async function createInsightQuickDraft(args: {
     );
 
     if (inserted.status === 'duplicate') {
+      const links = inserted.draft
+        ? someDraftResultLinks(inserted.draft.id)
+        : { godkjenningUrl: godkjenningHref('alle'), adminUrl: undefined };
       return {
         ok: true,
         channel: 'some',
         created: false,
-        godkjenningUrl: godkjenningHref('blogg-redaksjon'),
+        godkjenningUrl: links.godkjenningUrl,
+        adminUrl: links.adminUrl,
         message: 'SoMe-utkastet finnes allerede.',
       };
     }
@@ -421,11 +435,13 @@ export async function createInsightQuickDraft(args: {
         error: inserted.error ?? 'Kunne ikke lagre SoMe-utkast.',
       };
     }
+    const links = someDraftResultLinks(inserted.draft.id);
     return {
       ok: true,
       channel: 'some',
       created: true,
-      godkjenningUrl: godkjenningHref('blogg-redaksjon'),
+      godkjenningUrl: links.godkjenningUrl,
+      adminUrl: links.adminUrl,
       message: 'SoMe-utkast lagt i utkastkøen.',
     };
   }

@@ -1,3 +1,4 @@
+import { formatInsightPeriodRange } from '@/lib/admin/editorial-insight/period-range';
 import { normalizeBlogSlug } from '@/lib/blog/slug';
 import type {
   EditorialInsightDraftKind,
@@ -30,6 +31,7 @@ export function buildEditorialInsightDraftPrefill(args: {
   feedback?: EditorialInsightFeedbackRow;
   periodDays: number;
 }): EditorialInsightDraftPrefill {
+  const period = formatInsightPeriodRange(args.periodDays);
   switch (args.kind) {
     case 'page': {
       const page = args.page;
@@ -38,7 +40,7 @@ export function buildEditorialInsightDraftPrefill(args: {
       const body_md = [
         '## Bakgrunn',
         '',
-        `Mange har lest **${page.label}** (${page.path}) de siste ${args.periodDays} dagene.`,
+        `Mange har lest **${page.label}** (${page.path}) i perioden ${period.labelNb}.`,
         '',
         '## Nøkkelspørsmål',
         '',

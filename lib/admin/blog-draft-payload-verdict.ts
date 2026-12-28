@@ -53,6 +53,13 @@ function isScheduleIdempotent(post: PayloadPost, publishedAtIso: string): boolea
   return Math.abs(wanted - current) < 1000;
 }
 
+function isCalendarDateRescheduleIdempotent(post: PayloadPost, publishedAtIso: string): boolean {
+  const wanted = Date.parse(publishedAtIso);
+  const current = post.publishedAt ? Date.parse(post.publishedAt) : Number.NaN;
+  if (Number.isNaN(wanted) || Number.isNaN(current)) return false;
+  return Math.abs(wanted - current) < 1000;
+}
+
 function isRejectIdempotent(post: PayloadPost): boolean {
   return post._status !== 'published' && reviewState(post) === 'avvist';
 }
@@ -157,6 +164,62 @@ export async function applyBlogDraftPayloadVerdict(
   }
 
   return { ok: false, status: 400, error: 'Ugyldig dom for bloggutkast.' };
+}
+
+/** Kun flytt planlagt `publishedAt` — endrer ikke `review.state` (ingen godkjenning). */
+export async function rescheduleBlogDraftPublishedAtOnly(
+  postId: string,
+  publishedAtIso: string,
+  deps: BlogDraftPayloadVerdictDeps = {},
+): Promise<BlogDraftPayloadVerdictResult> {
+  if (!getCmsEditorKey() && !deps.editorKey) {
+    return { ok: false, status: 503, error: BLOG_DRAFT_EDIT_NOT_CONFIGURED_MESSAGE };
+  }
+
+  const publishedMs = Date.parse(publishedAtIso);
+  if (Number.isNaN(publishedMs)) {
+    return { ok: false, status: 400, error: 'Ugyldig planlagt tidspunkt.' };
+  }
+
+  const loaded = await loadDraftPost(postId, deps);
+  if (!loaded.ok) {
+    return loaded;
+  }
+
+  const { doc } = loaded;
+  const slug = doc.slug;
+
+  if (isCalendarDateRescheduleIdempotent(doc, publishedAtIso)) {
+    return { ok: true, slug, idempotent: true };
+  }
+
+  if (doc._status === 'published') {
+    return {
+      ok: false,
+      status: 409,
+      error: 'Innlegget er allerede publisert. Kan ikke endre planlagt dato.',
+    };
+  }
+
+  const reviewPatch =
+    doc.review && typeof doc.review === 'object'
+      ? doc.review
+      : { state: reviewState(doc) };
+
+  const patch = await patchPost(
+    postId,
+    {
+      _status: 'draft',
+      review: reviewPatch,
+      publishedAt: new Date(publishedMs).toISOString(),
+    },
+    deps,
+    { draft: true },
+  );
+  if (!patch.ok) {
+    return { ok: false, status: patch.status, error: cmsErrorMessage(patch) };
+  }
+  return { ok: true, slug: patch.doc.slug || slug, idempotent: false };
 }
 
 export async function scheduleBlogDraftPayload(

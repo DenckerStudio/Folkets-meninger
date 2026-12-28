@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useMemo, useState, useTransition } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore, useTransition } from 'react';
 import {
   CalendarDays,
   ChevronLeft,
@@ -14,10 +14,7 @@ import {
   EditorialChannelBadge,
   EditorialStatusBadge,
 } from '@/components/admin/redaksjonell-kalender/editorial-calendar-badges';
-import {
-  EditorialCalendarSidePanel,
-  defaultMobileCalendarView,
-} from '@/components/admin/redaksjonell-kalender/editorial-calendar-side-panel';
+import { EditorialCalendarSidePanel } from '@/components/admin/redaksjonell-kalender/editorial-calendar-side-panel';
 import { formatDayHeading } from '@/lib/admin/redaksjonell-kalender/client-format';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { FilterTokenBar } from '@/components/ui/filter-token-bar';
@@ -46,6 +43,16 @@ import { cn } from '@/lib/utils';
 const WEEKDAYS = ['Man', 'Tir', 'Ons', 'Tor', 'Fre', 'Lør', 'Søn'] as const;
 
 type ViewMode = 'maned' | 'uke' | 'liste';
+
+function subscribeNarrowViewport(onChange: () => void): () => void {
+  const mq = window.matchMedia('(max-width: 767px)');
+  mq.addEventListener('change', onChange);
+  return () => mq.removeEventListener('change', onChange);
+}
+
+function narrowViewportSnapshot(): boolean {
+  return window.matchMedia('(max-width: 767px)').matches;
+}
 
 type EditorialCalendarClientProps = {
   initial: EditorialCalendarApiResponse;
@@ -129,7 +136,16 @@ export function RedaksjonellKalenderClient({
   const [channelFilter, setChannelFilter] = useState<string>('alle');
   const [statusFilter, setStatusFilter] = useState<string>('alle');
   const [search, setSearch] = useState('');
-  const [viewMode, setViewMode] = useState<ViewMode>(() => defaultMobileCalendarView());
+  const narrowViewport = useSyncExternalStore(
+    subscribeNarrowViewport,
+    narrowViewportSnapshot,
+    () => true,
+  );
+  const [manualViewMode, setManualViewMode] = useState<ViewMode | null>(null);
+  const viewMode: ViewMode = manualViewMode ?? (narrowViewport ? 'liste' : 'maned');
+  const setViewMode = useCallback((mode: ViewMode) => {
+    setManualViewMode(mode);
+  }, []);
   const [year, setYear] = useState(today.year);
   const [month, setMonth] = useState(today.month);
   const [weekOffset, setWeekOffset] = useState(0);
@@ -440,8 +456,8 @@ export function RedaksjonellKalenderClient({
       ) : null}
 
       <p className="text-xs text-muted-foreground">
-        Kun lesemodus: ingenting publiseres eller sendes fra denne siden. Sist hentet:{' '}
-        {formatMediumDateTime(data.fetchedAt)}.
+        Omplanlegging endrer bare planlagt dato for utkast — ingenting publiseres eller sendes. Sist
+        hentet: {formatMediumDateTime(data.fetchedAt)}.
       </p>
     </div>
   );

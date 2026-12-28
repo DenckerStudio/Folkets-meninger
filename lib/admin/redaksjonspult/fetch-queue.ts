@@ -27,6 +27,8 @@ import { isFormbricksE2eMode } from '@/lib/admin/formbricks/e2e-mode';
 import { e2eListPollDrafts } from '@/lib/admin/formbricks/e2e-poll-suggestion-store';
 import { listPendingFormbricksPollSuggestions } from '@/lib/admin/formbricks/list-pending-formbricks-poll-suggestions';
 import { mapPollRow } from '@/lib/polls/service';
+import { listSomeDraftsForAdmin } from '@/lib/admin/publishing-studio/service';
+import { publiseringsstudioSomeDraftHref } from '@/lib/admin/publishing-studio/navigation';
 import { getServiceSupabase } from '@/lib/supabase';
 import { logPostgrestError } from '@/lib/admin/postgrest-error';
 
@@ -119,7 +121,7 @@ export async function fetchEditorialQueueItems(
   const includeExpiredBlog = options.includeExpiredBlog ?? true;
   const includeAvvist = options.includeAvvistBlog ?? false;
 
-  const [blogPending, blogExpired, debate, issues, pollDrafts, formbricksSuggestions] =
+  const [blogPending, blogExpired, debate, issues, pollDrafts, formbricksSuggestions, someDrafts] =
     await Promise.all([
     listBlogDraftsForReview(60, { includeAvvist }).catch(() => [] as BlogDraftReviewItem[]),
     includeExpiredBlog
@@ -132,6 +134,7 @@ export async function fetchEditorialQueueItems(
     listIssueContentDraftsForAdminReview().catch(() => []),
     listPollDraftsForQueue(),
     listPendingFormbricksPollSuggestions(),
+    listSomeDraftsForAdmin(),
   ]);
 
   const items: EditorialQueueItem[] = [];
@@ -351,6 +354,32 @@ export async function fetchEditorialQueueItems(
       reviewHref: reviewHref(key),
       hint: row.suggested_category ?? null,
     });
+  }
+
+  if (!someDrafts.tableMissing) {
+    for (const draft of someDrafts.drafts) {
+      if (draft.workflowStatus === 'avvist') continue;
+      const updatedAt = draft.updatedAt ?? draft.createdAt ?? new Date().toISOString();
+      const status: EditorialQueueStatus =
+        draft.workflowStatus === 'scheduled' ? 'til_vurdering' : 'utkast';
+      const key = editorialQueueItemKey('some-utkast', draft.id);
+      items.push({
+        key,
+        contentType: 'some-utkast',
+        contentId: draft.id,
+        title: draft.relatedTitle?.trim() || draft.bodyText.slice(0, 80) || 'SoMe-utkast',
+        ingress: draft.bodyText.trim().slice(0, 240) || null,
+        status,
+        statusLabel: draft.workflowStatus === 'scheduled' ? 'Planlagt' : 'Utkast',
+        updatedAt,
+        calendarAt: draft.scheduledAt ?? updatedAt,
+        sourceCount: draft.internalFactReceipt ? 1 : 0,
+        factReceiptReadiness: draft.internalFactReceipt ? 'delvis' : 'mangler',
+        priority: editorialQueuePriorityScore({ status, updatedAt }),
+        reviewHref: publiseringsstudioSomeDraftHref(draft.id),
+        hint: `${draft.channel} · utkastkø`,
+      });
+    }
   }
 
   for (const poll of pollDrafts) {

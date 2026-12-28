@@ -106,7 +106,7 @@ export async function rankOppfangetRowsByRelevance(
       byId.set(item.id, { relevanceScore: score, rationale: rationale ?? 'AI-prioritert.' });
     }
 
-    return scored.map(({ row, relevanceScore, freshnessScore, rationale, aiUsed }) => {
+    const withAi = scored.map(({ row, relevanceScore, freshnessScore, rationale, aiUsed }) => {
       const ai = byId.get(row.id);
       if (!ai) {
         return { ...row, relevanceScore, freshnessScore, rationale, aiUsed };
@@ -119,6 +119,12 @@ export async function rankOppfangetRowsByRelevance(
         aiUsed: true,
       };
     });
+    withAi.sort(
+      (a, b) =>
+        (b.relevanceScore ?? 0) - (a.relevanceScore ?? 0) ||
+        rowLastSeenMs(b) - rowLastSeenMs(a),
+    );
+    return withAi;
   } catch {
     return scored.map(({ row, relevanceScore, freshnessScore, rationale, aiUsed }) => ({
       ...row,

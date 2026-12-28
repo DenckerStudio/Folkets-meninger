@@ -1,9 +1,12 @@
 import 'server-only';
 
+import { stableFormbricksThemeId } from '@/lib/admin/editorial-insight/stable-theme-id';
 import { summarizeFormbricksFreeTextThemes } from '@/lib/admin/formbricks/free-text-themes';
 import { loadFormbricksAdminSurveys } from '@/lib/admin/formbricks/formbricks-admin-client';
 import { loadFormbricksInsightFeedback } from '@/lib/admin/formbricks/formbricks-insight-responses';
 import type { EditorialInsightFormbricksThemeRow } from '@/lib/admin/editorial-insight/types';
+
+const AGGREGATE_SURVEY_ID = 'formbricks-insight-aggregate';
 
 export async function loadEditorialInsightFormbricksThemes(): Promise<{
   rows: EditorialInsightFormbricksThemeRow[];
@@ -32,12 +35,11 @@ export async function loadEditorialInsightFormbricksThemes(): Promise<{
     return { rows: [], configured: true };
   }
 
-  const rows: EditorialInsightFormbricksThemeRow[] = summarized.themes.map((theme, index) => ({
-    id: `fb-theme-${index + 1}`,
+  const rows: EditorialInsightFormbricksThemeRow[] = summarized.themes.map((theme) => ({
+    id: stableFormbricksThemeId(AGGREGATE_SURVEY_ID, theme.title),
     title: theme.title,
     summary: theme.summary,
     groupedBy: summarized.groupedBy,
-    answerCount: theme.exampleQuotes.length > 0 ? theme.exampleQuotes.length + 1 : 2,
   }));
 
   return { rows: rows.slice(0, 6), configured: true };
