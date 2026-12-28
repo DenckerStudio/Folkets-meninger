@@ -109,6 +109,8 @@ export type FormbricksFreeTextTheme = {
   title: string;
   summary: string;
   exampleQuotes: string[];
+  /** Antall svar som grunnla temaet (deterministisk telling eller AI). */
+  answerCount?: number;
 };
 
 export type FormbricksFreeTextThemeResult =

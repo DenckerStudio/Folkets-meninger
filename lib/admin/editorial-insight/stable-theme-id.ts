@@ -10,10 +10,11 @@ function shortHash(parts: string[]): string {
   return (h >>> 0).toString(36).padStart(8, '0').slice(0, 10);
 }
 
-/** Stabil id for innsikt-tema (uavhengig av sorteringsrekkefølge). */
-export function stableInsightThemeId(title: string, seedParts: string[] = []): string {
-  const slug = normalizeBlogSlug(title) || 'tema';
-  const hash = shortHash([title.trim(), ...seedParts.map((p) => p.trim()).filter(Boolean)]);
+/** Stabil id for innsikt-tema (kun tittel — ikke avhengig av sortering eller relaterte signaler). */
+export function stableInsightThemeId(title: string): string {
+  const normalized = title.trim();
+  const slug = normalizeBlogSlug(normalized) || 'tema';
+  const hash = shortHash([normalized]);
   return `theme-${slug}-${hash}`;
 }
 

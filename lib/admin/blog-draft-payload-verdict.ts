@@ -1,4 +1,5 @@
 import { BLOG_DRAFT_EDIT_NOT_CONFIGURED_MESSAGE } from '@/lib/admin/blog-draft-edit-fields';
+import { validateFutureCalendarAt } from '@/lib/admin/redaksjonell-kalender/validate-future-schedule';
 import { resolveBlueskyTextOnAdminPublish } from '@/lib/blog/bluesky-draft';
 import { defaultShareOnBlueskyOnPublish } from '@/lib/blog/milestone-source-event';
 import { payloadGetPostById } from '@/lib/cms/payload-get-post';
@@ -179,6 +180,10 @@ export async function rescheduleBlogDraftPublishedAtOnly(
   const publishedMs = Date.parse(publishedAtIso);
   if (Number.isNaN(publishedMs)) {
     return { ok: false, status: 400, error: 'Ugyldig planlagt tidspunkt.' };
+  }
+  const future = validateFutureCalendarAt(publishedAtIso);
+  if (!future.ok) {
+    return { ok: false, status: 400, error: future.error };
   }
 
   const loaded = await loadDraftPost(postId, deps);

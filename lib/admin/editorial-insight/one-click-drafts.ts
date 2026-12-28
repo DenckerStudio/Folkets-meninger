@@ -83,7 +83,7 @@ function fingerprintFor(channel: InsightQuickDraftChannel, sourceKey: string): s
 function someDraftResultLinks(draftId: string): { godkjenningUrl: string; adminUrl: string } {
   const key = editorialQueueItemKey('some-utkast', draftId);
   return {
-    godkjenningUrl: godkjenningHref('alle', { item: key }),
+    godkjenningUrl: godkjenningHref('publisering', { item: key }),
     adminUrl: publiseringsstudioSomeDraftHref(draftId),
   };
 }

@@ -40,7 +40,8 @@ function godkjenningTypeForBucket(contentType: EditorialQueueContentType): Godkj
     case 'om-folkets-meninger':
     case 'debattutkast':
     case 'some-utkast':
-      return 'blogg-redaksjon';
+    case 'nyhetsbrev-utkast':
+      return 'publisering';
     case 'sak-utkast':
     case 'avstemningsutkast':
       return 'saker-avstemninger';

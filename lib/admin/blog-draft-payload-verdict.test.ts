@@ -205,5 +205,16 @@ assert.equal(reschedule.ok, true);
 assert.ok(reschedulePatch);
 assert.deepEqual((reschedulePatch as { review?: { state?: string } }).review, { state: 'ny' });
 
+const reschedulePast = await rescheduleBlogDraftPublishedAtOnly(
+  'post-1',
+  '2020-01-01T06:00:00.000Z',
+  rescheduleDeps,
+);
+assert.equal(reschedulePast.ok, false);
+if (!reschedulePast.ok) {
+  assert.equal(reschedulePast.status, 400);
+  assert.match(reschedulePast.error, /fremtiden/);
+}
+
 console.log('lib/admin/blog-draft-payload-verdict.test.ts ok');
 })();

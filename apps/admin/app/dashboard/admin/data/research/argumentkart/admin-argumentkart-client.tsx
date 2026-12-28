@@ -53,6 +53,14 @@ function formatInt(n: number): string {
   return n.toLocaleString('nb-NO');
 }
 
+function argumentRowMatchesIssue(row: ArgumentMapArgumentRow, issueId: string): boolean {
+  const needle = issueId.trim();
+  if (!needle) return false;
+  return row.sources.some(
+    (source) => source.url.includes(needle) || source.title.includes(needle),
+  );
+}
+
 function formatWeekLabel(isoDate: string): string {
   const [y, m, d] = isoDate.split('-');
   if (!y || !m || !d) return isoDate;
@@ -305,38 +313,57 @@ export default function AdminArgumentkartClient({ initialView }: Props) {
                           <p className="font-medium text-foreground">
                             Sammenligning ({compareIds.length} saker)
                           </p>
-                          <ul className="space-y-2">
-                            {comparedIssues.map((item) => (
-                              <li
-                                key={item.issueId}
-                                className="rounded-lg border border-border bg-card px-3 py-2"
-                              >
-                                <p className="font-medium">Sak {item.issueId}</p>
-                                <p className="mt-1 text-xs text-muted-foreground">{item.reason}</p>
-                              </li>
-                            ))}
-                          </ul>
-                          <div className="grid gap-3 lg:grid-cols-2">
-                            <div>
-                              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                                Argumenter for (tema)
-                              </p>
-                              <ul className="space-y-1 text-xs">
-                                {map.argumentsFor.slice(0, 4).map((row) => (
-                                  <li key={row.argument}>{row.argument}</li>
-                                ))}
-                              </ul>
-                            </div>
-                            <div>
-                              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                                Argumenter mot (tema)
-                              </p>
-                              <ul className="space-y-1 text-xs">
-                                {map.argumentsAgainst.slice(0, 4).map((row) => (
-                                  <li key={row.argument}>{row.argument}</li>
-                                ))}
-                              </ul>
-                            </div>
+                          <div className="space-y-4">
+                            {comparedIssues.map((item) => {
+                              const forRows = map.argumentsFor
+                                .filter((row) => argumentRowMatchesIssue(row, item.issueId))
+                                .slice(0, 4);
+                              const againstRows = map.argumentsAgainst
+                                .filter((row) => argumentRowMatchesIssue(row, item.issueId))
+                                .slice(0, 4);
+                              const themeForFallback = map.argumentsFor.slice(0, 3);
+                              const themeAgainstFallback = map.argumentsAgainst.slice(0, 3);
+                              return (
+                                <div
+                                  key={item.issueId}
+                                  className="rounded-lg border border-border bg-card px-3 py-3"
+                                >
+                                  <p className="font-medium">Sak {item.issueId}</p>
+                                  <p className="mt-1 text-xs text-muted-foreground">{item.reason}</p>
+                                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                                    <div>
+                                      <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                                        For
+                                      </p>
+                                      <ul className="space-y-1 text-xs">
+                                        {(forRows.length > 0 ? forRows : themeForFallback).map(
+                                          (row) => (
+                                            <li key={`${item.issueId}-for-${row.argument}`}>
+                                              {row.argument}
+                                            </li>
+                                          ),
+                                        )}
+                                      </ul>
+                                    </div>
+                                    <div>
+                                      <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                                        Mot
+                                      </p>
+                                      <ul className="space-y-1 text-xs">
+                                        {(againstRows.length > 0
+                                          ? againstRows
+                                          : themeAgainstFallback
+                                        ).map((row) => (
+                                          <li key={`${item.issueId}-mot-${row.argument}`}>
+                                            {row.argument}
+                                          </li>
+                                        ))}
+                                      </ul>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
                           </div>
                           <div className="mt-3">
                             <EditorialInsightQuickDraftButtons

@@ -268,7 +268,7 @@ export async function loadEditorialInsightPayload(args: {
   const formbricksThemeGroups = formbricksThemesLoad.rows.map((row) => ({
     id: row.id,
     title: row.title,
-    score: 40,
+    score: row.answerCount ?? 0,
     suggestedAction: 'Vurder blogg eller avstemning fra Formbricks-tema.',
     relatedPaths: [] as string[],
     relatedKeywords: [] as string[],

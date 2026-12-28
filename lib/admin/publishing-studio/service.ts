@@ -8,6 +8,12 @@ import {
   resolveWorkflowStatus,
   type PublishingWorkflowStatus,
 } from '@/lib/admin/publishing-studio/draft-state';
+import {
+  newsletterPatchTouchesContent,
+  resolvePublishingWorkflowPatch,
+  somePatchTouchesContent,
+} from '@/lib/admin/publishing-studio/workflow-patch';
+import { validateFutureCalendarAt } from '@/lib/admin/redaksjonell-kalender/validate-future-schedule';
 import type { NewsletterDraftItem } from '@/lib/admin/publishing-studio/newsletter-checklist';
 import { milestoneFromGenerationFingerprint } from '@/lib/admin/publishing-studio/some-motor/sak-milestone';
 import { getServiceSupabase } from '@/lib/supabase';
@@ -255,20 +261,28 @@ export async function updateSomeDraftForAdmin(
   if (existing.tableMissing) return { draft: null, tableMissing: true };
   if (!existing.draft) return { draft: null, tableMissing: false };
 
-  const nextStatus = resolveWorkflowStatus({
-    workflowStatus:
-      patch.workflow_status !== undefined
-        ? parsePublishingWorkflowStatus(String(patch.workflow_status))
-        : existing.draft.workflowStatus,
-    scheduledAt:
-      patch.scheduled_at !== undefined
-        ? (patch.scheduled_at as string | null)
-        : existing.draft.scheduledAt,
+  if (patch.scheduled_at !== undefined && typeof patch.scheduled_at === 'string') {
+    const trimmed = patch.scheduled_at.trim();
+    if (trimmed) {
+      const future = validateFutureCalendarAt(trimmed);
+      if (!future.ok) {
+        return { draft: null, tableMissing: false, error: future.error };
+      }
+    }
+  }
+
+  const workflowResolved = resolvePublishingWorkflowPatch({
+    existing: existing.draft.workflowStatus,
+    patch,
+    touchesContent: somePatchTouchesContent(patch),
   });
+  if (!workflowResolved.ok) {
+    return { draft: null, tableMissing: false, error: workflowResolved.error };
+  }
 
   const updatePayload: Record<string, unknown> = {
     updated_by: actorUserId,
-    workflow_status: nextStatus,
+    workflow_status: workflowResolved.workflowStatus,
   };
 
   for (const key of [
@@ -389,7 +403,7 @@ export async function createAutoSomeDraftIfAbsent(
   error?: string;
 }> {
   const service = getServiceSupabase();
-  const insertPayload = {
+  const basePayload = {
     channel: input.channel,
     body_text: input.body_text ?? '',
     link_url: input.link_url ?? null,
@@ -397,7 +411,6 @@ export async function createAutoSomeDraftIfAbsent(
     related_kind: input.related_kind ?? null,
     related_id: input.related_id ?? null,
     related_title: input.related_title ?? null,
-    workflow_status: 'draft',
     scheduled_at: null,
     generation_fingerprint: input.generation_fingerprint ?? null,
     auto_source_kind: input.auto_source_kind ?? null,
@@ -406,16 +419,32 @@ export async function createAutoSomeDraftIfAbsent(
     updated_by: actorUserId,
   };
 
-  const { data, error } = await service
-    .from('publishing_some_drafts')
-    .insert(insertPayload)
-    .select(SOME_SELECT)
-    .single();
+  const workflowAttempts: PublishingWorkflowStatus[] = ['til_godkjenning', 'draft'];
+  let lastError: { code?: string; message?: string } | null = null;
 
-  if (error) {
+  for (const workflowStatus of workflowAttempts) {
+    const { data, error } = await service
+      .from('publishing_some_drafts')
+      .insert({ ...basePayload, workflow_status: workflowStatus })
+      .select(SOME_SELECT)
+      .single();
+
+    if (!error) {
+      const draft = parseSomeRow(data as Record<string, unknown>);
+      if (!draft) {
+        return { status: 'error', draft: null, tableMissing: false, error: 'Parse feilet' };
+      }
+      return { status: 'created', draft, tableMissing: false };
+    }
+
     if (error.code === '23505') {
       return { status: 'duplicate', draft: null, tableMissing: false };
     }
+    if (error.code === '23514' && workflowStatus === 'til_godkjenning') {
+      lastError = error;
+      continue;
+    }
+
     logPostgrestError('[admin/publishing-studio] auto create some', error);
     return {
       status: 'error',
@@ -425,11 +454,12 @@ export async function createAutoSomeDraftIfAbsent(
     };
   }
 
-  const draft = parseSomeRow(data as Record<string, unknown>);
-  if (!draft) {
-    return { status: 'error', draft: null, tableMissing: false, error: 'Parse feilet' };
-  }
-  return { status: 'created', draft, tableMissing: false };
+  return {
+    status: 'error',
+    draft: null,
+    tableMissing: false,
+    error: lastError?.message ?? 'Kunne ikke lagre SoMe-utkastet.',
+  };
 }
 
 export async function listNewsletterDraftsForAdmin(): Promise<{
@@ -508,25 +538,33 @@ export async function updateNewsletterDraftForAdmin(
   id: string,
   patch: Record<string, unknown>,
   actorUserId: string,
-): Promise<{ draft: NewsletterDraftRow | null; tableMissing: boolean }> {
+): Promise<{ draft: NewsletterDraftRow | null; tableMissing: boolean; error?: string }> {
   const existing = await getNewsletterDraftForAdmin(id);
   if (existing.tableMissing) return { draft: null, tableMissing: true };
   if (!existing.draft) return { draft: null, tableMissing: false };
 
-  const nextStatus = resolveWorkflowStatus({
-    workflowStatus:
-      patch.workflow_status !== undefined
-        ? parsePublishingWorkflowStatus(String(patch.workflow_status))
-        : existing.draft.workflowStatus,
-    scheduledAt:
-      patch.scheduled_at !== undefined
-        ? (patch.scheduled_at as string | null)
-        : existing.draft.scheduledAt,
+  if (patch.scheduled_at !== undefined && typeof patch.scheduled_at === 'string') {
+    const trimmed = patch.scheduled_at.trim();
+    if (trimmed) {
+      const future = validateFutureCalendarAt(trimmed);
+      if (!future.ok) {
+        return { draft: null, tableMissing: false, error: future.error };
+      }
+    }
+  }
+
+  const workflowResolved = resolvePublishingWorkflowPatch({
+    existing: existing.draft.workflowStatus,
+    patch,
+    touchesContent: newsletterPatchTouchesContent(patch),
   });
+  if (!workflowResolved.ok) {
+    return { draft: null, tableMissing: false, error: workflowResolved.error };
+  }
 
   const updatePayload: Record<string, unknown> = {
     updated_by: actorUserId,
-    workflow_status: nextStatus,
+    workflow_status: workflowResolved.workflowStatus,
   };
 
   for (const key of [

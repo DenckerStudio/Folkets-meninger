@@ -64,7 +64,8 @@ export type GodkjenningInboxType =
   | 'sak-utkast'
   | 'oversettelser'
   | 'vekkerklokke-rapport'
-  | 'innspill-forslag';
+  | 'innspill-forslag'
+  | 'publisering';
 
 export const GODKJENNING_TYPE_LABELS: Record<Exclude<GodkjenningInboxType, 'alle'>, string> = {
   systemutkast: 'Systemutkast',
@@ -80,6 +81,7 @@ export const GODKJENNING_TYPE_LABELS: Record<Exclude<GodkjenningInboxType, 'alle
   oversettelser: 'Oversettelser',
   'vekkerklokke-rapport': 'Vekkerklokke-rapporter',
   'innspill-forslag': 'Innspill-forslag',
+  publisering: 'SoMe og nyhetsbrev',
 };
 
 export function parseGodkjenningType(value: string | null | undefined): GodkjenningInboxType {
@@ -98,6 +100,7 @@ export function parseGodkjenningType(value: string | null | undefined): Godkjenn
     case 'oversettelser':
     case 'vekkerklokke-rapport':
     case 'innspill-forslag':
+    case 'publisering':
     case 'alle':
       return value;
     default:

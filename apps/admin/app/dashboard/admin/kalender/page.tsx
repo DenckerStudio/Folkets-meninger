@@ -20,8 +20,8 @@ export default async function AdminRedaksjonellKalenderPage() {
           Redaksjonell kalender
         </h1>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          Oversikt over blogg, nyhetsbrev og sosiale medier. Kun lesemodus — åpne elementene for
-          manuell gjennomgang i CMS, Listmonk eller Postiz.
+          Oversikt over blogg, nyhetsbrev og sosiale medier. Du kan flytte planlagte lokale utkast til
+          ny dag uten å publisere; eksterne elementer åpnes i CMS, Listmonk eller Postiz.
         </p>
       </div>
       <RedaksjonellKalenderClient initial={initial} />

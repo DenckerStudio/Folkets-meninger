@@ -8,13 +8,21 @@ import {
 } from '@/lib/admin/redaksjonell-kalender/e2e-calendar-store';
 import { parseEditorialCalendarItemId } from '@/lib/admin/redaksjonell-kalender/parse-item-id';
 import { osloReschedulePreservingTime } from '@/lib/admin/redaksjonell-kalender/reschedule-oslo';
-import { getNewsletterDraftForAdmin, getSomeDraftForAdmin, updateNewsletterDraftForAdmin, updateSomeDraftForAdmin } from '@/lib/admin/publishing-studio/service';
+import { validateFutureCalendarAt } from '@/lib/admin/redaksjonell-kalender/validate-future-schedule';
+import { getCmsEditorKey, isCmsConfigured } from '@/lib/cms/payload-client';
+import { payloadGetPostById } from '@/lib/cms/payload-get-post';
+import {
+  getNewsletterDraftForAdmin,
+  getSomeDraftForAdmin,
+  updateNewsletterDraftForAdmin,
+  updateSomeDraftForAdmin,
+} from '@/lib/admin/publishing-studio/service';
 
 export type RescheduleCalendarItemInput = {
   itemId: string;
   /** ISO dato (YYYY-MM-DD) i Europe/Oslo */
   dayKey: string;
-  /** Gjeldende planlagt tid (for å bevare klokkeslett). */
+  /** @deprecated Brukes ikke for klokkeslett — lagret tid hentes fra databasen/CMS. */
   previousCalendarAt?: string | null;
   adminUserId: string;
 };
@@ -25,6 +33,69 @@ export type RescheduleCalendarItemResult =
 
 function isValidDayKey(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
+}
+
+async function loadStoredCalendarAtIso(
+  itemId: string,
+): Promise<{ ok: true; iso: string | null } | { ok: false; status: number; error: string }> {
+  const parsed = parseEditorialCalendarItemId(itemId);
+  if (!parsed) {
+    return { ok: false, status: 400, error: 'Ukjent kalenderelement.' };
+  }
+
+  switch (parsed.channel) {
+    case 'blogg': {
+      if (!isCmsConfigured() || !getCmsEditorKey()) {
+        return { ok: true, iso: null };
+      }
+      const postRes = await payloadGetPostById(parsed.postId, {
+        draft: true,
+        apiKey: getCmsEditorKey()!,
+      });
+      if (!postRes.ok) {
+        return {
+          ok: false,
+          status: postRes.status,
+          error: postRes.notFound ? 'Fant ikke bloggutkastet.' : 'Kunne ikke laste bloggutkastet.',
+        };
+      }
+      const publishedAt =
+        typeof postRes.doc.publishedAt === 'string' && postRes.doc.publishedAt.trim()
+          ? postRes.doc.publishedAt
+          : null;
+      return { ok: true, iso: publishedAt };
+    }
+    case 'some': {
+      if (parsed.source === 'postiz') {
+        return { ok: true, iso: null };
+      }
+      const existing = await getSomeDraftForAdmin(parsed.draftId);
+      if (existing.tableMissing) {
+        return { ok: false, status: 503, error: 'SoMe-utkastlagring mangler.' };
+      }
+      if (!existing.draft) {
+        return { ok: false, status: 404, error: 'Fant ikke SoMe-utkastet.' };
+      }
+      return { ok: true, iso: existing.draft.scheduledAt };
+    }
+    case 'nyhetsbrev': {
+      if (parsed.source === 'listmonk') {
+        return { ok: true, iso: null };
+      }
+      const existing = await getNewsletterDraftForAdmin(parsed.draftId);
+      if (existing.tableMissing) {
+        return { ok: false, status: 503, error: 'Nyhetsbrev-utkastlagring mangler.' };
+      }
+      if (!existing.draft) {
+        return { ok: false, status: 404, error: 'Fant ikke nyhetsbrev-utkastet.' };
+      }
+      return { ok: true, iso: existing.draft.scheduledAt };
+    }
+    default: {
+      const _exhaustive: never = parsed;
+      return _exhaustive;
+    }
+  }
 }
 
 export async function rescheduleEditorialCalendarItem(
@@ -39,15 +110,25 @@ export async function rescheduleEditorialCalendarItem(
     return { ok: false, status: 400, error: 'Ukjent kalenderelement.' };
   }
 
+  const stored = await loadStoredCalendarAtIso(input.itemId);
+  if (!stored.ok) {
+    return { ok: false, status: stored.status, error: stored.error };
+  }
+
   const converted = osloReschedulePreservingTime(
     input.dayKey,
-    input.previousCalendarAt ?? null,
+    stored.iso ?? input.previousCalendarAt ?? null,
     8,
   );
   if (!converted.ok) {
     return { ok: false, status: 400, error: converted.error };
   }
   const calendarAt = converted.iso;
+
+  const future = validateFutureCalendarAt(calendarAt);
+  if (!future.ok) {
+    return { ok: false, status: 400, error: future.error };
+  }
 
   if (isEditorialInsight2cE2eMode()) {
     e2eSetCalendarItemSchedule(input.itemId, calendarAt);
@@ -80,7 +161,7 @@ export async function rescheduleEditorialCalendarItem(
       }
       const updated = await updateSomeDraftForAdmin(
         parsed.draftId,
-        { scheduled_at: calendarAt, workflow_status: 'scheduled' },
+        { scheduled_at: calendarAt },
         input.adminUserId,
       );
       if (updated.tableMissing) {
@@ -109,7 +190,7 @@ export async function rescheduleEditorialCalendarItem(
       }
       const updated = await updateNewsletterDraftForAdmin(
         parsed.draftId,
-        { scheduled_at: calendarAt, workflow_status: 'scheduled' },
+        { scheduled_at: calendarAt },
         input.adminUserId,
       );
       if (updated.tableMissing) {

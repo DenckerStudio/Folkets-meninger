@@ -22,4 +22,12 @@ assert.equal(
   'avvist',
 );
 
+assert.equal(
+  resolveWorkflowStatus({
+    workflowStatus: 'til_godkjenning',
+    scheduledAt: '2026-12-25T10:00:00.000Z',
+  }),
+  'til_godkjenning',
+);
+
 console.log('lib/admin/publishing-studio/draft-state.test.ts: ok');

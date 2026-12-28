@@ -84,11 +84,7 @@ export function groupInsightThemesDeterministic(
     .sort((a, b) => b.score - a.score || a.title.localeCompare(b.title, 'nb'))
     .slice(0, limit)
     .map((row) => ({
-      id: stableInsightThemeId(row.title, [
-        ...row.relatedPaths,
-        ...row.relatedKeywords,
-        ...row.signals,
-      ]),
+      id: stableInsightThemeId(row.title),
       title: row.title,
       score: row.score,
       suggestedAction: row.suggestedAction,
@@ -223,7 +219,7 @@ ${input.readerSignals
         typeof row.title === 'string' && row.title.trim() ? row.title.trim() : `Tema ${index + 1}`;
       const resolved = resolveAiThemeFromBaseline(baseline, title, memberLabels);
       return {
-        id: stableInsightThemeId(title, memberLabels),
+        id: stableInsightThemeId(title),
         title,
         score: resolved.score,
         suggestedAction:

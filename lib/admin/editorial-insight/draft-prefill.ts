@@ -71,7 +71,7 @@ export function buildEditorialInsightDraftPrefill(args: {
       const body_md = [
         '## Bakgrunn',
         '',
-        `Søkeordet **${search.keyword}** dukker ofte opp i perioden (kilde: ${search.source}).`,
+        `Søkeordet **${search.keyword}** dukker ofte opp i perioden ${period.labelNb} (kilde: ${search.source}).`,
         '',
         '## Nøkkelspørsmål',
         '',

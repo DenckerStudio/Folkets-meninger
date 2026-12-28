@@ -40,6 +40,7 @@ export async function loadEditorialInsightFormbricksThemes(): Promise<{
     title: theme.title,
     summary: theme.summary,
     groupedBy: summarized.groupedBy,
+    answerCount: theme.answerCount,
   }));
 
   return { rows: rows.slice(0, 6), configured: true };

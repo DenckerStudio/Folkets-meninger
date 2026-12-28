@@ -39,6 +39,7 @@ export function summarizeFreeTextThemesDeterministic(answers: string[]): Formbri
       title: key.charAt(0).toUpperCase() + key.slice(1),
       summary: `${acc.count} svar handler om dette temaet.`,
       exampleQuotes: acc.examples,
+      answerCount: acc.count,
     }));
 }
 
