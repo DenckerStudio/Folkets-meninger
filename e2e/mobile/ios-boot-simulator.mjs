@@ -1,6 +1,6 @@
 /**
- * Pick an iPhone simulator whose iOS runtime matches the active Xcode iphonesimulator SDK
- * (Do not boot a newer iOS beta than the active Xcode iphonesimulator SDK — WDA must match.)
+ * Pick an iPhone simulator whose iOS runtime matches the active Xcode iphonesimulator SDK.
+ * Do not boot a newer iOS beta than the active iphonesimulator SDK — WebDriverAgent must match.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
