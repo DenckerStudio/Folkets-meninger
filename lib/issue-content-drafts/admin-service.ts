@@ -131,3 +131,32 @@ export async function setIssueContentDraftPublished(
   }
   return { ok: true };
 }
+
+/** Fjerner saken fra utkastkøen uten å slette SEO/tagger — nullstiller kvalitet/nøytralitet-flagg. */
+export async function dismissIssueContentDraftFromQueue(
+  issueId: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const service = getServiceSupabase();
+  const { data, error } = await service
+    .from('issue_content_drafts')
+    .update({
+      quality_flag: false,
+      neutrality_flag: false,
+      quality_reason: null,
+      neutrality_reason: null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('issue_id', issueId.trim())
+    .or('quality_flag.eq.true,neutrality_flag.eq.true')
+    .select('issue_id')
+    .maybeSingle();
+
+  if (error) {
+    logPostgrestError('[admin/issue-content-drafts] dismiss failed', error);
+    return { ok: false, error: error.message };
+  }
+  if (!data) {
+    return { ok: false, error: 'not_found' };
+  }
+  return { ok: true };
+}

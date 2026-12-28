@@ -20,6 +20,16 @@ function parseLang(value: unknown): IssueTranslationLang | null {
   return null;
 }
 
+/** Upubliserte rader uten tekst behandles som avvist fra køen (tekst nullstilles, ikke slettet). */
+export function issueTranslationHasQueueContent(row: {
+  published: boolean;
+  title: string | null;
+  summary: string | null;
+}): boolean {
+  if (row.published) return true;
+  return Boolean(row.title?.trim() || row.summary?.trim());
+}
+
 export async function listIssueTranslationsForAdmin(): Promise<IssueTranslationAdminRow[]> {
   const service = getServiceSupabase();
   const { data, error } = await service
@@ -61,7 +71,7 @@ export async function listIssueTranslationsForAdmin(): Promise<IssueTranslationA
     const issueId = typeof row.issue_id === 'string' ? row.issue_id : '';
     const lang = parseLang(row.lang);
     if (!issueId || !lang) continue;
-    rows.push({
+    const normalized = {
       issueId,
       issueTitle: titleById.get(issueId) ?? null,
       lang,
@@ -71,7 +81,57 @@ export async function listIssueTranslationsForAdmin(): Promise<IssueTranslationA
       published: row.published === true,
       model: typeof row.model === 'string' ? row.model : null,
       updatedAt: typeof row.updated_at === 'string' ? row.updated_at : null,
-    });
+    };
+    if (!issueTranslationHasQueueContent(normalized)) continue;
+    rows.push(normalized);
   }
   return rows;
+}
+
+export async function publishIssueTranslationForAdmin(
+  issueId: string,
+  lang: IssueTranslationLang,
+): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
+  const service = getServiceSupabase();
+  const { data, error } = await service
+    .from('issue_translations')
+    .update({ published: true })
+    .eq('issue_id', issueId)
+    .eq('lang', lang)
+    .eq('published', false)
+    .select('issue_id')
+    .maybeSingle();
+
+  if (error) {
+    logPostgrestError('[admin/issue-translations] publish failed', error);
+    return { ok: false, error: error.message };
+  }
+  if (!data) {
+    return { ok: true, skipped: true };
+  }
+  return { ok: true };
+}
+
+export async function dismissIssueTranslationFromQueue(
+  issueId: string,
+  lang: IssueTranslationLang,
+): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
+  const service = getServiceSupabase();
+  const { data, error } = await service
+    .from('issue_translations')
+    .update({ title: null, summary: null, updated_at: new Date().toISOString() })
+    .eq('issue_id', issueId)
+    .eq('lang', lang)
+    .eq('published', false)
+    .select('issue_id')
+    .maybeSingle();
+
+  if (error) {
+    logPostgrestError('[admin/issue-translations] dismiss failed', error);
+    return { ok: false, error: error.message };
+  }
+  if (!data) {
+    return { ok: true, skipped: true };
+  }
+  return { ok: true };
 }

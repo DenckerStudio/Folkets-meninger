@@ -2,18 +2,28 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireAdmin } from '@/lib/admin/gate';
 import {
+  dismissIssueContentDraftFromQueue,
   listIssueContentDraftsForAdminReview,
   setIssueContentDraftPublished,
 } from '@/lib/issue-content-drafts/admin-service';
 
 export const dynamic = 'force-dynamic';
 
-const patchSchema = z
+const publishSchema = z
   .object({
     issueId: z.string().trim().min(1).max(200),
     published: z.boolean(),
   })
   .strict();
+
+const dismissSchema = z
+  .object({
+    action: z.literal('dismiss_queue'),
+    issueId: z.string().trim().min(1).max(200),
+  })
+  .strict();
+
+const patchSchema = z.union([publishSchema, dismissSchema]);
 
 export async function GET() {
   const auth = await requireAdmin();
@@ -52,6 +62,19 @@ export async function PATCH(request: Request) {
 
   const parsed = patchSchema.safeParse(raw);
   if (!parsed.success) {
+    return NextResponse.json({ error: 'Ugyldig forespørsel' }, { status: 400 });
+  }
+
+  if ('action' in parsed.data && parsed.data.action === 'dismiss_queue') {
+    const result = await dismissIssueContentDraftFromQueue(parsed.data.issueId);
+    if (!result.ok) {
+      const status = result.error === 'not_found' ? 404 : 500;
+      return NextResponse.json({ error: 'Kunne ikke avvise sak-utkastet.' }, { status });
+    }
+    return NextResponse.json({ ok: true });
+  }
+
+  if (!('published' in parsed.data)) {
     return NextResponse.json({ error: 'Ugyldig forespørsel' }, { status: 400 });
   }
 

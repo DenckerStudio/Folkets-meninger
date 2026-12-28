@@ -208,6 +208,8 @@ test.describe('Admin statistikk (4 faner)', () => {
 
     await page.getByRole('tab', { name: 'Ytelse og SEO' }).click();
     await expect(page.getByRole('heading', { name: 'Unlighthouse' })).toBeVisible();
+    await expect(page.getByTestId('admin-unlighthouse-pages-cards')).toBeVisible();
+    await expect(page.getByTestId('admin-unlighthouse-pages-table')).toBeHidden();
 
     await page.getByRole('tab', { name: 'Trafikk og innhold' }).click();
     await expect(page.getByRole('heading', { name: 'Utvikling over tid' })).toBeVisible();
