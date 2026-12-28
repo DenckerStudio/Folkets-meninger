@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {
+  publishingDraftApprovedForExternalSync,
   resolveWorkflowStatus,
   workflowStatusBadge,
 } from '@/lib/admin/publishing-studio/draft-state';
@@ -17,6 +18,10 @@ assert.equal(
 assert.equal(workflowStatusBadge('draft').label, 'Utkast');
 assert.equal(workflowStatusBadge('scheduled').label, 'Planlagt utkast');
 assert.equal(workflowStatusBadge('avvist').label, 'Avvist');
+assert.equal(workflowStatusBadge('til_godkjenning').label, 'Til godkjenning');
+assert.equal(workflowStatusBadge('godkjent').label, 'Godkjent');
+assert.equal(publishingDraftApprovedForExternalSync('godkjent'), true);
+assert.equal(publishingDraftApprovedForExternalSync('draft'), false);
 assert.equal(
   resolveWorkflowStatus({ workflowStatus: 'avvist', scheduledAt: '2026-12-25T10:00:00.000Z' }),
   'avvist',

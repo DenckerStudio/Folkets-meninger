@@ -437,11 +437,9 @@ export async function listNewsletterDraftsForAdmin(): Promise<{
   tableMissing: boolean;
 }> {
   const service = getServiceSupabase();
-  const { data, error } = await service
-    .from('publishing_newsletter_drafts')
-    .select(NEWSLETTER_SELECT)
-    .order('updated_at', { ascending: false })
-    .limit(50);
+  let query = service.from('publishing_newsletter_drafts').select(NEWSLETTER_SELECT);
+  query = query.neq('workflow_status', 'avvist');
+  const { data, error } = await query.order('updated_at', { ascending: false }).limit(50);
 
   if (error) {
     logPostgrestError('[admin/publishing-studio] list newsletter', error);

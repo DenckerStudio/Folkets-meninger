@@ -23,7 +23,7 @@ test.describe('Publiseringsstudio SoMe lagring og Postiz', () => {
           draft: {
             id: DRAFT_ID,
             channel: 'x',
-            workflowStatus: 'draft',
+            workflowStatus: 'godkjent',
             bodyText: body.body_text ?? 'E2E-test: Stortingssak med full setning.',
             linkUrl: 'https://www.folkets-meninger.no/saker/e2e-demo',
             hashtags: ['#folketsmeninger'],

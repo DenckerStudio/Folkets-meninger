@@ -12,6 +12,7 @@ import {
   composeSomePostText,
   isPublishingSomeChannel,
 } from '@/lib/admin/publishing-studio/channels';
+import { publishingDraftApprovedForExternalSync } from '@/lib/admin/publishing-studio/draft-state';
 import { createPostizDraftFromStudio } from '@/lib/admin/publishing-studio/postiz-client';
 import { defaultNextOsloMorningUtc } from '@/lib/format/oslo-datetime';
 import { authorizeSomeMotorGenerateRequest } from '@/lib/admin/publishing-studio/motor-auth';
@@ -248,6 +249,16 @@ export async function handleSomeDraftPostizPlanPost(
   }
   if (!draft) {
     return { status: 404, body: { error: 'SoMe-utkastet ble ikke funnet.' } };
+  }
+
+  if (!publishingDraftApprovedForExternalSync(draft.workflowStatus)) {
+    return {
+      status: 409,
+      body: {
+        error:
+          'SoMe-utkastet må godkjennes i utkastkøen før det kan sendes til Postiz. Send utkastet til godkjenning og få det godkjent der først.',
+      },
+    };
   }
 
   const parsedJson = await parseJson(request);
@@ -506,4 +517,32 @@ export async function handleSomeMotorGeneratePost(
       channels: result.channels,
     },
   };
+}
+
+export async function handlePostizOverviewGet(
+  deps: PublishingStudioApiDeps = publishingStudioApiDeps,
+): Promise<{ status: number; body: JsonBody }> {
+  const auth = await deps.requireAdmin();
+  if (!auth.ok) {
+    return { status: auth.status, body: { error: auth.error } };
+  }
+  const { loadPostizStudioOverview } = await import(
+    '@/lib/admin/publishing-studio/postiz-studio-overview'
+  );
+  const overview = await loadPostizStudioOverview();
+  return { status: 200, body: { overview } };
+}
+
+export async function handleListmonkOverviewGet(
+  deps: PublishingStudioApiDeps = publishingStudioApiDeps,
+): Promise<{ status: number; body: JsonBody }> {
+  const auth = await deps.requireAdmin();
+  if (!auth.ok) {
+    return { status: auth.status, body: { error: auth.error } };
+  }
+  const { loadListmonkStudioOverview } = await import(
+    '@/lib/admin/publishing-studio/listmonk-studio-overview'
+  );
+  const overview = await loadListmonkStudioOverview();
+  return { status: 200, body: { overview } };
 }

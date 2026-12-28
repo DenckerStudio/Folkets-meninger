@@ -36,8 +36,8 @@ export function publiseringsstudioHref(tab?: PublishingStudioTab): string {
 
 export const PUBLISHING_STUDIO_TAB_LABELS: Record<PublishingStudioTab, string> = {
   blogg: 'Bloggutkast',
-  some: 'SoMe (Postiz)',
-  nyhetsbrev: 'Nyhetsbrev-utkast',
+  some: 'SoMe',
+  nyhetsbrev: 'Nyhetsbrev',
   'ukens-nyhetsbrev': 'Ukens nyhetsbrev',
   'ord-vs-handling': 'Ord vs. handling',
   'om-folkets-meninger': 'Om Folkets Meninger',

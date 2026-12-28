@@ -41,6 +41,8 @@ export function mapGodkjenningTypeToEditorialQueue(
       return ['vekkerklokke-rapport'];
     case 'innspill-forslag':
       return ['innspill-forslag'];
+    case 'publisering':
+      return ['some-utkast', 'nyhetsbrev-utkast'];
     default:
       return null;
   }
@@ -63,4 +65,5 @@ export const GODKJENNING_QUEUE_FILTER_OPTIONS: Array<{
   { value: 'vurdering', label: 'Sammendrag og oversettelser' },
   { value: 'vekkerklokke-rapport', label: 'Vekkerklokke-rapporter' },
   { value: 'innspill-forslag', label: 'Innspill-forslag' },
+  { value: 'publisering', label: 'SoMe og nyhetsbrev' },
 ];

@@ -2,6 +2,17 @@ export const PUBLISHING_SOME_CHANNELS = ['x', 'bluesky', 'facebook', 'linkedin']
 
 export type PublishingSomeChannel = (typeof PUBLISHING_SOME_CHANNELS)[number];
 
+/** Kanaler som vises i forenklet Publiseringsstudio (X + Bluesky). */
+export const PUBLISHING_STUDIO_UI_SOME_CHANNELS = ['x', 'bluesky'] as const;
+
+export type PublishingStudioUiSomeChannel = (typeof PUBLISHING_STUDIO_UI_SOME_CHANNELS)[number];
+
+export function isPublishingStudioUiSomeChannel(
+  value: string,
+): value is PublishingStudioUiSomeChannel {
+  return (PUBLISHING_STUDIO_UI_SOME_CHANNELS as readonly string[]).includes(value);
+}
+
 export const SOME_CHANNEL_LABELS: Record<PublishingSomeChannel, string> = {
   x: 'X',
   bluesky: 'Bluesky',

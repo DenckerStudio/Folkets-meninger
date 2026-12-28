@@ -6,6 +6,13 @@ assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/publishing-studio/some-mo
 
 process.env.FM_PUBLISHING_STUDIO_E2E_SOME = '1';
 assert.equal(isFmAdminMiddlewarePublicPath('/e2e/publiseringsstudio-some'), true);
+process.env.FM_PUBLISHING_STUDIO_E2E_FLOW = '1';
+assert.equal(isFmAdminMiddlewarePublicPath('/e2e/publiseringsstudio-flow'), true);
+assert.equal(
+  isFmAdminMiddlewarePublicPath('/api/e2e/publiseringsstudio-flow/weekly-newsletter/generate'),
+  true,
+);
+delete process.env.FM_PUBLISHING_STUDIO_E2E_FLOW;
 delete process.env.FM_PUBLISHING_STUDIO_E2E_SOME;
 assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/ord-vs-handling/ingest'), true);
 

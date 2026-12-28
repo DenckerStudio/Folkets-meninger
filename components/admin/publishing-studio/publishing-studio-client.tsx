@@ -12,12 +12,18 @@ import { PublishingIntegrationStatusBanner } from '@/components/admin/publishing
 import { NewsletterEmailPreview } from '@/components/admin/publishing-studio/newsletter-email-preview';
 import { SomeChannelPreviewCard } from '@/components/admin/publishing-studio/some-channel-preview';
 import { WorkflowStatusBadge } from '@/components/admin/publishing-studio/workflow-status-badge';
+import { ShortLinkCopyButton } from '@/components/admin/publishing-studio/short-link-copy-button';
+import { publishingDraftApprovedForExternalSync } from '@/lib/admin/publishing-studio/draft-state';
+import { adminHubRoutes } from '@/lib/admin/hub-routes';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import Link from 'next/link';
 import {
+  PUBLISHING_STUDIO_UI_SOME_CHANNELS,
   PUBLISHING_SOME_CHANNELS,
   SOME_CHANNEL_LABELS,
+  isPublishingStudioUiSomeChannel,
   checkSomeHashtags,
   checkSomeLinkUrl,
   composeSomePostText,
@@ -115,6 +121,10 @@ export function PublishingStudioClient({
     [newsletterDrafts, selectedNewsletterId],
   );
 
+  const newsletterExternallyApproved =
+    selectedNewsletter != null &&
+    publishingDraftApprovedForExternalSync(selectedNewsletter.workflowStatus);
+
   const [someForm, setSomeForm] = useState(() => ({
     channel: (selectedSome?.channel ?? 'x') as PublishingSomeChannel,
     bodyText: selectedSome?.bodyText ?? '',
@@ -168,6 +178,19 @@ export function PublishingStudioClient({
       }),
     [someForm.bodyText, someForm.hashtagsText, someForm.linkUrl],
   );
+
+  const someChannelOptions = useMemo((): PublishingSomeChannel[] => {
+    const options: PublishingSomeChannel[] = [...PUBLISHING_STUDIO_UI_SOME_CHANNELS];
+    if (someForm.channel && !isPublishingStudioUiSomeChannel(someForm.channel)) {
+      if ((PUBLISHING_SOME_CHANNELS as readonly string[]).includes(someForm.channel)) {
+        options.push(someForm.channel);
+      }
+    }
+    return options;
+  }, [someForm.channel]);
+
+  const someExternallyApproved =
+    selectedSome != null && publishingDraftApprovedForExternalSync(selectedSome.workflowStatus);
 
   const lengthInfo = someLengthStatus(someForm.channel, composedSome);
   const linkCheck = checkSomeLinkUrl(someForm.linkUrl);
@@ -350,6 +373,68 @@ export function PublishingStudioClient({
           : 'Kunne ikke planlegge i Postiz — nettverksfeil. Prøv igjen.',
         'error',
       );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitSomeForApproval = async () => {
+    if (!selectedSome) {
+      setStudioMessage('Velg et utkast før du sender til utkastkøen.', 'error');
+      return;
+    }
+    setBusy(true);
+    setStudioMessage(null, 'info');
+    try {
+      const res = await fetch(
+        `/api/admin/publishing-studio/some-drafts/${encodeURIComponent(selectedSome.id)}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ workflow_status: 'til_godkjenning' }),
+        },
+      );
+      const json = await readPublishingStudioJson<{ draft?: SomeDraftRow; error?: string }>(res);
+      if (!json.ok || !json.data?.draft) {
+        setStudioMessage(json.error ?? 'Kunne ikke sende til utkastkøen.', 'error');
+        return;
+      }
+      setSomeDrafts((prev) =>
+        prev.map((d) => (d.id === json.data!.draft!.id ? json.data!.draft! : d)),
+      );
+      syncSomeForm(json.data.draft);
+      setStudioMessage('Sendt til utkastkøen for godkjenning.', 'success');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitNewsletterForApproval = async () => {
+    if (!selectedNewsletter) {
+      setStudioMessage('Velg et nyhetsbrev-utkast først.', 'error');
+      return;
+    }
+    setBusy(true);
+    setStudioMessage(null, 'info');
+    try {
+      const res = await fetch(
+        `/api/admin/publishing-studio/newsletter-drafts/${encodeURIComponent(selectedNewsletter.id)}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ workflow_status: 'til_godkjenning' }),
+        },
+      );
+      const json = await readPublishingStudioJson<{ draft?: NewsletterDraftRow; error?: string }>(res);
+      if (!json.ok || !json.data?.draft) {
+        setStudioMessage(json.error ?? 'Kunne ikke sende til utkastkøen.', 'error');
+        return;
+      }
+      setNewsletterDrafts((prev) =>
+        prev.map((d) => (d.id === json.data!.draft!.id ? json.data!.draft! : d)),
+      );
+      syncNewsletterForm(json.data.draft);
+      setStudioMessage('Nyhetsbrev sendt til utkastkøen.', 'success');
     } finally {
       setBusy(false);
     }
@@ -632,7 +717,7 @@ export function PublishingStudioClient({
                           }))
                         }
                       >
-                        {PUBLISHING_SOME_CHANNELS.map((channel) => (
+                        {someChannelOptions.map((channel) => (
                           <option key={channel} value={channel}>
                             {SOME_CHANNEL_LABELS[channel]}
                           </option>
@@ -672,6 +757,14 @@ export function PublishingStudioClient({
                       >
                         {linkCheck.message}
                       </p>
+                      <ShortLinkCopyButton
+                        longUrl={someForm.linkUrl}
+                        tags={['some', 'publiseringsstudio']}
+                        disabled={busy || !linkCheck.ok}
+                        onShortUrl={(shortUrl) =>
+                          setSomeForm((prev) => ({ ...prev, linkUrl: shortUrl }))
+                        }
+                      />
                     </div>
                     <div className="space-y-2">
                       <label htmlFor="some-tags" className="text-sm font-medium text-foreground">
@@ -756,12 +849,34 @@ export function PublishingStudioClient({
                         {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
                         Lagre utkast
                       </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        className="min-h-11"
+                        disabled={
+                          busy ||
+                          someTableMissing ||
+                          selectedSome?.workflowStatus === 'til_godkjenning' ||
+                          selectedSome?.workflowStatus === 'godkjent'
+                        }
+                        onClick={() => void submitSomeForApproval()}
+                      >
+                        Send til utkastkø
+                      </Button>
+                      {selectedSome?.workflowStatus === 'til_godkjenning' ? (
+                        <Link
+                          href={`${adminHubRoutes.godkjenning}?type=publisering&item=${encodeURIComponent(`some-utkast:${selectedSome.id}`)}`}
+                          className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm font-medium text-brand hover:bg-muted"
+                        >
+                          Åpne i utkastkøen
+                        </Link>
+                      ) : null}
                       {capabilities.some.postizSyncAvailable ? (
                         <>
                           <Button
                             type="button"
                             className="min-h-11"
-                            disabled={busy || someTableMissing}
+                            disabled={busy || someTableMissing || !someExternallyApproved}
                             onClick={() => void sendSomeDraftToPostiz('draft')}
                           >
                             Send som utkast til Postiz
@@ -770,7 +885,7 @@ export function PublishingStudioClient({
                             type="button"
                             variant="secondary"
                             className="min-h-11"
-                            disabled={busy || someTableMissing}
+                            disabled={busy || someTableMissing || !someExternallyApproved}
                             onClick={() => void sendSomeDraftToPostiz('schedule')}
                           >
                             Planlegg i Postiz (08:00 neste dag)
@@ -801,10 +916,20 @@ export function PublishingStudioClient({
                         className="md:hidden"
                       />
                     ) : null}
-                    <p className="text-xs text-muted-foreground">
-                      Ingenting sendes til Postiz uten at du trykker en av Postiz-knappene over.
-                      Standard er utkast — planlegging krever eget valg.
-                    </p>
+                    {!someExternallyApproved ? (
+                      <p className="text-xs text-muted-foreground">
+                        Postiz-knappene aktiveres etter godkjenning i{' '}
+                        <Link href={adminHubRoutes.godkjenning} className="text-brand underline">
+                          utkastkøen
+                        </Link>
+                        .
+                      </p>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">
+                        Ingenting sendes til Postiz uten at du trykker en av Postiz-knappene over.
+                        Standard er utkast — planlegging krever eget valg.
+                      </p>
+                    )}
                     <Button
                       type="button"
                       variant="outline"
@@ -999,6 +1124,19 @@ export function PublishingStudioClient({
                               }))
                             }
                           />
+                          <ShortLinkCopyButton
+                            longUrl={item.url}
+                            tags={['nyhetsbrev', 'publiseringsstudio']}
+                            disabled={busy}
+                            onShortUrl={(shortUrl) =>
+                              setNewsletterForm((prev) => ({
+                                ...prev,
+                                items: prev.items.map((row) =>
+                                  row.id === item.id ? { ...row, url: shortUrl } : row,
+                                ),
+                              }))
+                            }
+                          />
                           <Textarea
                             aria-label={`Ingress ${index + 1}`}
                             rows={2}
@@ -1061,6 +1199,34 @@ export function PublishingStudioClient({
                         {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
                         Lagre utkast
                       </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        className="min-h-11"
+                        disabled={
+                          busy ||
+                          newsletterTableMissing ||
+                          selectedNewsletter?.workflowStatus === 'til_godkjenning' ||
+                          selectedNewsletter?.workflowStatus === 'godkjent'
+                        }
+                        onClick={() => void submitNewsletterForApproval()}
+                      >
+                        Send til utkastkø
+                      </Button>
+                      {selectedNewsletter?.workflowStatus === 'til_godkjenning' ? (
+                        <Link
+                          href={`${adminHubRoutes.godkjenning}?type=publisering&item=${encodeURIComponent(`nyhetsbrev-utkast:${selectedNewsletter.id}`)}`}
+                          className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm font-medium text-brand hover:bg-muted"
+                        >
+                          Åpne i utkastkøen
+                        </Link>
+                      ) : null}
+                      {!newsletterExternallyApproved ? (
+                        <p className="w-full text-xs text-muted-foreground">
+                          Listmonk-synk aktiveres etter godkjenning i utkastkøen (ukentlig mal under
+                          egen fane).
+                        </p>
+                      ) : null}
                       {capabilities.newsletter.listmonkAdminUrl ? (
                         <a
                           href={capabilities.newsletter.listmonkAdminUrl}
