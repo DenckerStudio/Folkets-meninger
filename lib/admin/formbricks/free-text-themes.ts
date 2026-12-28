@@ -62,6 +62,24 @@ export function summarizeFreeTextThemesDeterministic(answers: string[]): Formbri
 
 type AiThemeRow = FormbricksFreeTextTheme & { answerIds?: string[] };
 
+function totalThemeAnswerCount(themes: FormbricksFreeTextTheme[]): number {
+  return themes.reduce((sum, theme) => sum + (theme.answerCount ?? 0), 0);
+}
+
+export function markAiThemesSampleScope(
+  themes: FormbricksFreeTextTheme[],
+  scope: number,
+  eligible: number,
+): FormbricksFreeTextTheme[] {
+  if (scope >= eligible) return themes;
+  return themes.map((theme) => ({
+    ...theme,
+    answerCountScope: scope,
+    answerCountEligible: eligible,
+    summary: `${theme.summary} (Telling gjelder ${scope} av ${eligible} svar.)`,
+  }));
+}
+
 function parseAnswerId(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const id = value.trim();
@@ -152,10 +170,14 @@ export async function summarizeFormbricksFreeTextThemes(args: {
     const text = await generateWithAnswerLlm(prompt, { timeoutMs: 12_000 });
     const parsed = parseAiThemesJson(text);
     if (parsed) {
+      const scopedThemes = applyAnswerIdsToAiThemes(parsed, sample);
+      if (totalThemeAnswerCount(scopedThemes) === 0) {
+        return { ok: true, groupedBy: 'deterministic', themes: baseline };
+      }
       return {
         ok: true,
         groupedBy: 'ai',
-        themes: applyAnswerIdsToAiThemes(parsed, catalog),
+        themes: markAiThemesSampleScope(scopedThemes, sample.length, catalog.length),
       };
     }
   } catch {

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { getStortingetHoringPageUrl, getStortingetSakUrl } from '@/lib/stortinget-horinger';
 import {
   argumentSourceMatchesIssueId,
   exactSakIdsFromArgumentSource,
@@ -8,11 +9,28 @@ assert.ok(
   argumentSourceMatchesIssueId(
     {
       title: 'Stortinget',
-      url: 'https://www.stortinget.no/no/Saker-og-publikasjoner/Saker/Sak/?p=103102',
+      url: getStortingetSakUrl('103102'),
       sourceType: 'ekstern',
     },
     '103102',
   ),
+);
+
+const hearingUrl = getStortingetHoringPageUrl('998877');
+assert.equal(
+  argumentSourceMatchesIssueId(
+    { title: 'Høring', url: hearingUrl, sourceType: 'ekstern' },
+    '998877',
+  ),
+  false,
+);
+assert.deepEqual(
+  exactSakIdsFromArgumentSource({
+    title: 'Høring',
+    url: hearingUrl,
+    sourceType: 'ekstern',
+  }),
+  [],
 );
 
 assert.ok(
@@ -22,11 +40,20 @@ assert.ok(
   ),
 );
 
-assert.ok(
+assert.equal(
+  argumentSourceMatchesIssueId(
+    { title: '103102', url: 'https://example.com/doc', sourceType: 'ekstern' },
+    '103102',
+  ),
+  false,
+);
+
+assert.equal(
   argumentSourceMatchesIssueId(
     { title: 'Lenke', url: '/saker/ignore', sourceType: 'innlegg' },
     '999',
-  ) === false,
+  ),
+  false,
 );
 
 assert.deepEqual(

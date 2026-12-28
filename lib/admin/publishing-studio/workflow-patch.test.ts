@@ -129,4 +129,31 @@ if (schedulePendingNewsletter.ok) {
   assert.equal(schedulePendingNewsletter.workflowStatus, 'til_godkjenning');
 }
 
+const rejectRescheduleAvvist = resolvePublishingWorkflowPatch({
+  existing: 'avvist',
+  patch: { scheduled_at: '2027-06-01T08:00:00.000Z' },
+  touchesContent: false,
+});
+assert.equal(rejectRescheduleAvvist.ok, false);
+
+assert.equal(
+  publishingSomeDraftQueuedForApproval({
+    workflowStatus: 'scheduled',
+    autoSourceKind: 'editorial_insight',
+    generationFingerprint: 'fp',
+    postizDraftRef: 'postiz-9',
+  }),
+  false,
+);
+
+assert.equal(
+  publishingNewsletterDraftQueuedForApproval({
+    workflowStatus: 'scheduled',
+    bodyHtml: '<p>Uke</p>',
+    weeklySources: null,
+    listmonkCampaignRef: 'lm-1',
+  }),
+  false,
+);
+
 console.log('lib/admin/publishing-studio/workflow-patch.test.ts: ok');

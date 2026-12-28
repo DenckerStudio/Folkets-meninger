@@ -183,15 +183,25 @@ export function parseEditorialFactReceipt(
 
   const structuredRoot = tryParseStructuredJson(trimmed);
   if (structuredRoot) {
-    const inner =
-      structuredRoot.text && typeof structuredRoot.text === 'object'
-        ? (structuredRoot.text as Record<string, unknown>)
-        : structuredRoot;
+    const textField = structuredRoot.text;
+    let inner: Record<string, unknown> = structuredRoot;
+    if (typeof textField === 'string') {
+      const nested = tryParseStructuredJson(textField);
+      inner = nested ?? structuredRoot;
+    } else if (textField && typeof textField === 'object' && !Array.isArray(textField)) {
+      inner = textField as Record<string, unknown>;
+    }
+
+    const deterministic =
+      inner.deterministic && typeof inner.deterministic === 'object' && !Array.isArray(inner.deterministic)
+        ? (inner.deterministic as Record<string, unknown>)
+        : null;
 
     const summary =
       asString(inner.summary) ??
       asString(inner.sammendrag) ??
       asString(structuredRoot.summary) ??
+      (deterministic ? asString(deterministic.title) : null) ??
       null;
 
     const sourceCandidates =

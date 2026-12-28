@@ -72,4 +72,13 @@ const newsletterReceipt = editorialFactReceiptReadinessFromInternal(
 );
 assert.equal(newsletterReceipt, 'klar');
 
+assert.equal(
+  publishingSomeDraftQueuedForApproval({
+    ...someDraft,
+    workflowStatus: 'scheduled',
+    postizDraftRef: 'postiz-existing',
+  }),
+  false,
+);
+
 console.log('lib/admin/redaksjonspult/fetch-queue-publishing.test.ts: ok');

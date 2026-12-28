@@ -238,6 +238,14 @@ export async function createSomeDraftForAdmin(
   input: Record<string, unknown>,
   actorUserId: string,
 ): Promise<{ draft: SomeDraftRow | null; tableMissing: boolean; error?: string }> {
+  const scheduleCheck = validatePublishingScheduledAtPatch({
+    existingScheduledAt: null,
+    patchScheduledAt: input.scheduled_at,
+  });
+  if (!scheduleCheck.ok) {
+    return { draft: null, tableMissing: false, error: scheduleCheck.error };
+  }
+
   const workflowStatus = resolveWorkflowStatus({
     workflowStatus: parsePublishingWorkflowStatus(String(input.workflow_status ?? 'draft')),
     scheduledAt: typeof input.scheduled_at === 'string' ? input.scheduled_at : null,
@@ -516,7 +524,15 @@ export async function getNewsletterDraftForAdmin(id: string): Promise<{
 export async function createNewsletterDraftForAdmin(
   input: Record<string, unknown>,
   actorUserId: string,
-): Promise<{ draft: NewsletterDraftRow | null; tableMissing: boolean }> {
+): Promise<{ draft: NewsletterDraftRow | null; tableMissing: boolean; error?: string }> {
+  const scheduleCheck = validatePublishingScheduledAtPatch({
+    existingScheduledAt: null,
+    patchScheduledAt: input.scheduled_at,
+  });
+  if (!scheduleCheck.ok) {
+    return { draft: null, tableMissing: false, error: scheduleCheck.error };
+  }
+
   const workflowStatus = resolveWorkflowStatus({
     workflowStatus: parsePublishingWorkflowStatus(String(input.workflow_status ?? 'draft')),
     scheduledAt: typeof input.scheduled_at === 'string' ? input.scheduled_at : null,

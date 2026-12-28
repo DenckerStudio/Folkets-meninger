@@ -159,6 +159,13 @@ export async function rescheduleEditorialCalendarItem(
       if (!existing.draft) {
         return { ok: false, status: 404, error: 'Fant ikke SoMe-utkastet.' };
       }
+      if (existing.draft.workflowStatus === 'avvist') {
+        return {
+          ok: false,
+          status: 409,
+          error: 'Avviste SoMe-utkast kan ikke flyttes i kalenderen.',
+        };
+      }
       const updated = await updateSomeDraftForAdmin(
         parsed.draftId,
         { scheduled_at: calendarAt },
@@ -187,6 +194,13 @@ export async function rescheduleEditorialCalendarItem(
       }
       if (!existing.draft) {
         return { ok: false, status: 404, error: 'Fant ikke nyhetsbrev-utkastet.' };
+      }
+      if (existing.draft.workflowStatus === 'avvist') {
+        return {
+          ok: false,
+          status: 409,
+          error: 'Avviste nyhetsbrev-utkast kan ikke flyttes i kalenderen.',
+        };
       }
       const updated = await updateNewsletterDraftForAdmin(
         parsed.draftId,
