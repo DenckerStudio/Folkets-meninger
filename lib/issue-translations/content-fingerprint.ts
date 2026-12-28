@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-/** Matcher `public.issue_translation_content_fingerprint` i databasen. */
+/** Speiler `public.issue_translation_content_fingerprint` (chr(30)-separator). Kun for tester. */
 export function issueTranslationContentFingerprint(
   title: string | null | undefined,
   summary: string | null | undefined,

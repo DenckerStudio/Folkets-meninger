@@ -19,16 +19,14 @@ COMMENT ON COLUMN public.issue_translations.queue_rejected_fingerprint IS
 COMMENT ON COLUMN public.issue_content_drafts.review_dismissed_at IS
   'Admin avviste kvalitet/nøytralitet fra køen uten å slette flagg og årsaker.';
 
-DROP INDEX IF EXISTS public.issue_content_drafts_review_queue_idx;
-
-CREATE INDEX issue_content_drafts_review_queue_idx
-  ON public.issue_content_drafts (updated_at DESC)
-  WHERE (quality_flag IS TRUE OR neutrality_flag IS TRUE)
-    AND review_dismissed_at IS NULL;
-
 CREATE INDEX IF NOT EXISTS issue_translations_admin_queue_idx
   ON public.issue_translations (updated_at DESC)
   WHERE published = false AND queue_rejected_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS issue_content_drafts_review_queue_active_idx
+  ON public.issue_content_drafts (updated_at DESC)
+  WHERE (quality_flag IS TRUE OR neutrality_flag IS TRUE)
+    AND review_dismissed_at IS NULL;
 
 CREATE OR REPLACE FUNCTION public.issue_translation_content_fingerprint(
   p_title text,
@@ -42,7 +40,7 @@ AS $$
   SELECT encode(
     extensions.digest(
       coalesce(nullif(btrim(coalesce(p_title, '')), ''), '')
-        || convert_to(E'\x1e', 'UTF8')
+        || chr(30)
         || coalesce(nullif(btrim(coalesce(p_summary, '')), ''), ''),
       'sha256'
     ),
@@ -56,12 +54,8 @@ GRANT EXECUTE ON FUNCTION public.issue_translation_content_fingerprint(text, tex
   TO service_role;
 
 -- ---------------------------------------------------------------------------
--- n8n_set_issue_content_draft — nullstill review_dismissed_at ved nytt quality-flagg
+-- n8n_set_issue_content_draft — review_dismissed_at (oppdateres i 20261228133000)
 -- ---------------------------------------------------------------------------
-DROP FUNCTION IF EXISTS public.n8n_set_issue_content_draft(
-  text, text, boolean, text, boolean, text, text[], text[], text, text, boolean, boolean, boolean
-);
-
 CREATE OR REPLACE FUNCTION public.n8n_set_issue_content_draft(
   p_issue_id text,
   p_kind text,
@@ -150,9 +144,17 @@ BEGIN
       seo_model = CASE WHEN p_clear_seo THEN NULL ELSE d.seo_model END,
       seo_updated_at = CASE WHEN p_clear_seo THEN now() ELSE d.seo_updated_at END,
       review_dismissed_at = CASE
-        WHEN coalesce(p_quality_flag, false) IS TRUE OR coalesce(p_neutrality_flag, false) IS TRUE
-        THEN NULL
-        ELSE d.review_dismissed_at
+        WHEN d.review_dismissed_at IS NULL THEN NULL
+        WHEN COALESCE(p_quality_flag, d.quality_flag) IS NOT DISTINCT FROM d.quality_flag
+          AND (
+            CASE WHEN p_clear_reasons THEN NULL ELSE COALESCE(v_quality_reason, d.quality_reason) END
+          ) IS NOT DISTINCT FROM d.quality_reason
+          AND COALESCE(p_neutrality_flag, d.neutrality_flag) IS NOT DISTINCT FROM d.neutrality_flag
+          AND (
+            CASE WHEN p_clear_reasons THEN NULL ELSE COALESCE(v_neutrality_reason, d.neutrality_reason) END
+          ) IS NOT DISTINCT FROM d.neutrality_reason
+        THEN d.review_dismissed_at
+        ELSE NULL
       END,
       updated_at = now()
     WHERE d.issue_id = v_issue_id;
@@ -208,10 +210,8 @@ GRANT EXECUTE ON FUNCTION public.n8n_set_issue_content_draft(
 ) TO service_role;
 
 -- ---------------------------------------------------------------------------
--- n8n_set_issue_translation — nullstill avvisning ved ny tekst
+-- n8n_set_issue_translation — avvisning ved identisk tekst (fingeravtrykk via chr(30))
 -- ---------------------------------------------------------------------------
-DROP FUNCTION IF EXISTS public.n8n_set_issue_translation(text, text, text, text, text, boolean);
-
 CREATE OR REPLACE FUNCTION public.n8n_set_issue_translation(
   p_issue_id text,
   p_lang text,

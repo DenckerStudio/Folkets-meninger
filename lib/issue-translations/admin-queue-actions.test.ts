@@ -18,6 +18,7 @@ const migrationSrc = readFileSync(
 
 assert.match(serviceSrc, /queue_rejected_at/);
 assert.match(serviceSrc, /queue_rejected_fingerprint/);
+assert.match(serviceSrc, /issue_translation_content_fingerprint/);
 assert.doesNotMatch(serviceSrc, /title: null,\s*summary: null/);
 assert.match(serviceSrc, /\.is\('queue_rejected_at', null\)/);
 

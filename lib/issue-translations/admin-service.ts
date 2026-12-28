@@ -1,5 +1,4 @@
 import { logPostgrestError } from '@/lib/admin/postgrest-error';
-import { issueTranslationContentFingerprint } from '@/lib/issue-translations/content-fingerprint';
 import { getServiceSupabase } from '@/lib/supabase';
 
 export type IssueTranslationLang = 'nn' | 'en';
@@ -144,7 +143,18 @@ export async function dismissIssueTranslationFromQueue(
 
   const title = typeof existing.title === 'string' ? existing.title : null;
   const summary = typeof existing.summary === 'string' ? existing.summary : null;
-  const fingerprint = issueTranslationContentFingerprint(title, summary);
+  const { data: fingerprintRaw, error: fingerprintError } = await service.rpc(
+    'issue_translation_content_fingerprint',
+    { p_title: title, p_summary: summary },
+  );
+  if (fingerprintError) {
+    logPostgrestError('[admin/issue-translations] dismiss fingerprint failed', fingerprintError);
+    return { ok: false, error: fingerprintError.message };
+  }
+  const fingerprint = typeof fingerprintRaw === 'string' ? fingerprintRaw : null;
+  if (!fingerprint) {
+    return { ok: false, error: 'fingerprint_failed' };
+  }
   const rejectedAt = new Date().toISOString();
 
   const { data, error } = await service
