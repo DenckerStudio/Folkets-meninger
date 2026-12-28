@@ -17,6 +17,84 @@ const DOC_REF_STRIP =
 const NB_MONTHS =
   '(?:januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember)';
 
+const COMMON_TITLE_WORDS = new Set([
+  'endringer',
+  'behandling',
+  'behandles',
+  'innstilling',
+  'stortinget',
+  'regjeringen',
+  'forslag',
+  'forslaget',
+  'saken',
+  'vedtak',
+  'komiteen',
+  'komiteens',
+  'melding',
+  'proposisjon',
+  'statsbudsjettet',
+  'budsjett',
+  'norge',
+  'norsk',
+  'norske',
+  'eller',
+  'andre',
+  'om',
+  'fra',
+  'med',
+  'til',
+  'for',
+  'det',
+  'den',
+  'som',
+  'skal',
+  'også',
+  'blir',
+  'vare',
+  'være',
+]);
+
+export function extractDistinctiveTitleWords(title: string): string[] {
+  const words: string[] = [];
+  for (const word of title.split(/\s+/)) {
+    const cleaned = word.replace(/[^\p{L}\p{N}]/gu, '').trim();
+    if (cleaned.length < 4) continue;
+    const lower = cleaned.toLowerCase();
+    if (COMMON_TITLE_WORDS.has(lower)) continue;
+    words.push(lower);
+  }
+  return [...new Set(words)];
+}
+
+function bodyContainsTitleWord(bodyLower: string, word: string): boolean {
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped}(?:[^\\p{L}\\p{N}]|$)`, 'iu').test(bodyLower)) {
+    return true;
+  }
+  if (word.length >= 6) {
+    const stem = escaped.slice(0, 6);
+    return new RegExp(`(?:^|[^\\p{L}\\p{N}])${stem}[\\p{L}]{0,8}(?:[^\\p{L}\\p{N}]|$)`, 'iu').test(
+      bodyLower,
+    );
+  }
+  return false;
+}
+
+function bodyMatchesDistinctiveTitle(bodyMarkdown: string, titleWords: string[]): boolean {
+  if (titleWords.length === 0) return false;
+  const bodyLower = stripMarkdownForWordCount(bodyMarkdown).toLowerCase();
+  let hits = 0;
+  for (const word of titleWords) {
+    if (bodyContainsTitleWord(bodyLower, word)) hits += 1;
+  }
+  if (hits >= 2) return true;
+  if (titleWords.length >= 3) {
+    const phrase = titleWords.slice(0, 3).join(' ');
+    if (phrase.length >= 14 && bodyLower.includes(phrase)) return true;
+  }
+  return false;
+}
+
 function numbersMentionedInText(text: string): string[] {
   const plain = stripMarkdownForWordCount(text)
     .replace(/\b20\d{2}-\d{2}-\d{2}\b/g, ' ')
@@ -103,11 +181,8 @@ export function publicSubjectHintsFromSakDetail(
   const documentRefs = trustedDocumentIdentifiersFromSakDetail(detail);
   const titleTokens: string[] = [];
   const title = `${detail?.korttittel ?? ''} ${detail?.tittel ?? ''}`.trim();
-  for (const word of title.split(/\s+/)) {
-    const cleaned = word.replace(/[^\p{L}\p{N}]/gu, '').trim();
-    if (cleaned.length >= 5) titleTokens.push(cleaned.toLowerCase());
-  }
-  return { documentRefs, titleTokens: [...new Set(titleTokens)].slice(0, 5) };
+  titleTokens.push(...extractDistinctiveTitleWords(title).slice(0, 8));
+  return { documentRefs, titleTokens: [...new Set(titleTokens)] };
 }
 
 export function publicSubjectHintsFromHearing(hearing: StortingetHoring): PublicEventSubjectHints {
@@ -115,12 +190,9 @@ export function publicSubjectHintsFromHearing(hearing: StortingetHoring): Public
   const titleTokens: string[] = [];
   for (const sak of hearing.horing_sak_info_liste ?? []) {
     const title = sak.sak_tittel?.trim() ?? '';
-    for (const word of title.split(/\s+/)) {
-      const cleaned = word.replace(/[^\p{L}\p{N}]/gu, '').trim();
-      if (cleaned.length >= 5) titleTokens.push(cleaned.toLowerCase());
-    }
+    titleTokens.push(...extractDistinctiveTitleWords(title).slice(0, 8));
   }
-  return { documentRefs, titleTokens: [...new Set(titleTokens)].slice(0, 5) };
+  return { documentRefs, titleTokens: [...new Set(titleTokens)] };
 }
 
 export function validatePublicEventSubjectInBody(args: {
@@ -132,14 +204,13 @@ export function validatePublicEventSubjectInBody(args: {
     const matched = findTrustedDocumentRefsInText(bodyMarkdown, hints.documentRefs);
     if (matched.length > 0) return { ok: true };
   }
-  const bodyLower = stripMarkdownForWordCount(bodyMarkdown).toLowerCase();
-  for (const token of hints.titleTokens) {
-    if (bodyLower.includes(token)) return { ok: true };
+  if (bodyMatchesDistinctiveTitle(bodyMarkdown, hints.titleTokens)) {
+    return { ok: true };
   }
   return {
     ok: false,
     reason:
-      'Teksten må inneholde dokumentreferanse (Prop./Innst./Dokument 8) eller tydelig del av sakstittelen — ikke bare interne ID-er.',
+      'Teksten må inneholde dokumentreferanse (Prop./Innst./Dokument 8) eller minst to tydelige ord fra sakstittelen — ikke bare interne ID-er eller generelle ord.',
   };
 }
 

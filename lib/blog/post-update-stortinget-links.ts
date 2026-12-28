@@ -1,9 +1,7 @@
 import type { StortingetSakDetail } from '@/lib/stortinget';
 import {
-  documentReferencesCanonicallyEqual,
-  extractDocumentReferenceTokens,
+  documentReferenceMatchesPropNumberAndSession,
   normalizeDocumentRefSourceText,
-  parseCanonicalDocumentRef,
 } from '@/lib/blog/post-update-document-ref';
 
 export type StortingetHrefResolution = {
@@ -20,13 +18,35 @@ function decodeHref(raw: string): string {
   }
 }
 
-/** PRP-lenker: /id/PRP/{nr}/{sesjon}/ → Prop. {nr} L ({sesjon}) */
-function propLabelFromPrpPath(pathname: string): string | null {
-  const match = /\/id\/PRP\/(\d+)\/([^/?#]+)\/?/i.exec(pathname);
+export type PrpPathIdentity = {
+  propNumber: number;
+  sessionStart: number;
+  sessionEnd: number;
+};
+
+/** /id/PRP/{nr}/{sesjon}/{kode} — sesjon ofte 20262027 → 2026–2027. */
+export function parsePrpPath(pathname: string): PrpPathIdentity | null {
+  const match = /\/id\/PRP\/(\d+)\/([^/?#]+)(?:\/[^/?#]*)?\/?/i.exec(pathname);
   if (!match) return null;
-  const number = match[1];
-  const session = match[2].replace(/_/g, '-');
-  return `Prop. ${number} L (${session})`;
+  const propNumber = Number.parseInt(match[1], 10);
+  const sessionRaw = match[2].replace(/_/g, '-');
+  const compact = /^(\d{4})(\d{4})$/.exec(sessionRaw.replace(/\D/g, ''));
+  if (compact) {
+    return {
+      propNumber,
+      sessionStart: Number.parseInt(compact[1], 10),
+      sessionEnd: Number.parseInt(compact[2], 10),
+    };
+  }
+  const dashed = /^(\d{4})\s*-\s*(\d{4})$/.exec(sessionRaw);
+  if (dashed) {
+    return {
+      propNumber,
+      sessionStart: Number.parseInt(dashed[1], 10),
+      sessionEnd: Number.parseInt(dashed[2], 10),
+    };
+  }
+  return null;
 }
 
 function hrefMatchesSakId(href: string, sakId: string): boolean {
@@ -56,13 +76,22 @@ function prpHrefMapsToPost(href: string, sakDetails: (StortingetSakDetail | null
   try {
     pathname = new URL(href, 'https://www.stortinget.no').pathname;
   } catch {
+    /* keep raw */
   }
-  const propLabel = propLabelFromPrpPath(pathname);
-  if (!propLabel) return false;
+  const prp = parsePrpPath(pathname);
+  if (!prp) return false;
   for (const detail of sakDetails) {
-    if (!detail?.henvisning) continue;
-    for (const token of extractDocumentReferenceTokens(detail.henvisning)) {
-      if (documentReferencesCanonicallyEqual(token, propLabel)) return true;
+    const henvisning = detail?.henvisning?.trim();
+    if (!henvisning) continue;
+    if (
+      documentReferenceMatchesPropNumberAndSession(
+        henvisning,
+        prp.propNumber,
+        prp.sessionStart,
+        prp.sessionEnd,
+      )
+    ) {
+      return true;
     }
   }
   return false;
@@ -109,12 +138,12 @@ export function corpusLinksToStortingetCase(
   return false;
 }
 
-export function prpCanonicalFromHref(href: string): ReturnType<typeof parseCanonicalDocumentRef> {
+export function prpIdentityFromHref(href: string): PrpPathIdentity | null {
   let pathname = href;
   try {
     pathname = new URL(href, 'https://www.stortinget.no').pathname;
   } catch {
+    /* keep raw */
   }
-  const label = propLabelFromPrpPath(pathname);
-  return label ? parseCanonicalDocumentRef(label) : null;
+  return parsePrpPath(pathname);
 }

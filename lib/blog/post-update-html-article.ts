@@ -6,7 +6,8 @@ import { decodeHtmlEntities } from '@/lib/blog/post-update-document-ref';
 
 const SCRIPT_STYLE_RE = /<(?:script|style|noscript|iframe)[^>]*>[\s\S]*?<\/(?:script|style|noscript|iframe)>/gi;
 const TAG_RE = /<[^>]+>/g;
-const BOILERPLATE_TAG_RE = /<(?:aside|nav|footer|header)[^>]*>[\s\S]*?<\/(?:aside|nav|footer|header)>/gi;
+const NAV_FOOTER_RE = /<(?:nav|footer)[^>]*>[\s\S]*?<\/(?:nav|footer)>/gi;
+const HEADER_BLOCK_RE = /<header([^>]*)>([\s\S]*?)<\/header>/gi;
 const RELATED_BLOCK_RE =
   /<(?:section|div|ul|aside)[^>]*(?:class|id|data-region)=["'][^"']*(?:related|relatert|les-ogsaa|les-også|les ogsa|mer-om|mer om|recommend|sidebar|similar|widget|andrepublikasjoner|andre-saker|article-list|teaser-list)[^"']*["'][^>]*>[\s\S]*?<\/(?:section|div|ul|aside)>/giu;
 
@@ -24,9 +25,27 @@ function pickArticleRoot(html: string): string {
   );
 }
 
+const ARTICLE_HEADER_ATTR_RE =
+  /article-header|article__header|story-header|story__header|post-header|entry-header|headline|tittelområde/i;
+
+/** Behold sidetitler (h1/ingress) i article-header; fjern navigasjons-header uten h1. */
+export function preserveArticleHeaderBlock(_attrs: string, inner: string): boolean {
+  if (/<h1\b/i.test(inner)) return true;
+  return ARTICLE_HEADER_ATTR_RE.test(_attrs);
+}
+
+export function stripNonArticleBoilerplate(fragment: string): string {
+  let out = fragment.replace(NAV_FOOTER_RE, ' ');
+  out = out.replace(HEADER_BLOCK_RE, (match, attrs: string, inner: string) =>
+    preserveArticleHeaderBlock(attrs, inner) ? match : ' ',
+  );
+  out = out.replace(/<aside[^>]*>[\s\S]*?<\/aside>/gi, ' ');
+  return out;
+}
+
 export function extractArticleBodyHtml(html: string): string {
   let fragment = pickArticleRoot(html);
-  fragment = fragment.replace(BOILERPLATE_TAG_RE, ' ');
+  fragment = stripNonArticleBoilerplate(fragment);
   fragment = fragment.replace(RELATED_BLOCK_RE, ' ');
   return fragment;
 }

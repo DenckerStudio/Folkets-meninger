@@ -1,4 +1,8 @@
 import {
+  isIncompleteCanonicalDocumentRef,
+  parseCanonicalDocumentRef,
+} from '@/lib/blog/post-update-document-ref';
+import {
   documentRefMatchesTrusted,
   extractDocumentReferenceTokens,
   findTrustedDocumentRefsInText,
@@ -46,6 +50,24 @@ export function evaluateExternalArticleLinking(args: {
   const { parsed, trustedDocs, linkResolution } = args;
   const matchedInPrimary = findTrustedDocumentRefsInText(parsed.primaryBodyText, trustedDocs);
   const matchedInFullArticle = findTrustedDocumentRefsInText(parsed.fullVisibleText, trustedDocs);
+
+  const incompleteDok8InPrimary = extractDocumentReferenceTokens(parsed.primaryBodyText).some(
+    (token) => {
+      const parsedRef = parseCanonicalDocumentRef(token);
+      return parsedRef?.kind === 'dokument_8' && isIncompleteCanonicalDocumentRef(parsedRef);
+    },
+  );
+  if (
+    incompleteDok8InPrimary &&
+    trustedDocs.some((entry) => parseCanonicalDocumentRef(entry)?.kind === 'dokument_8')
+  ) {
+    return {
+      ok: false,
+      certainty: 'uncertain',
+      reason:
+        'Dokument 8-referanse uten stortingsperiode er for svak til sikker auto-publisering.',
+    };
+  }
 
   if (matchedInFullArticle.length > 0 && matchedInPrimary.length === 0) {
     return {

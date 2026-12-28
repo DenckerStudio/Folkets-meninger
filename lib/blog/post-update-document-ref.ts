@@ -61,22 +61,37 @@ export function parseCanonicalDocumentRef(raw: string): CanonicalDocumentRef | n
       sessionEnd: Number.parseInt(meld[3], 10),
     };
   }
-  const dok8 = /\bDokument\s*8\s*:\s*([^\s,;.]+)/iu.exec(text);
+  const dok8 = /\bDokument\s*8\s*:?\s*(\d+)\s*([A-ZÅÆØ])?\s*(?:\(\s*(\d{4})\s*-\s*(\d{4})\s*\))?/iu.exec(
+    text,
+  );
   if (dok8) {
     return {
       kind: 'dokument_8',
-      number: 0,
-      suffix: dok8[1].trim(),
-      sessionStart: 0,
-      sessionEnd: 0,
+      number: Number.parseInt(dok8[1], 10),
+      suffix: (dok8[2] ?? '').toUpperCase(),
+      sessionStart: dok8[3] ? Number.parseInt(dok8[3], 10) : 0,
+      sessionEnd: dok8[4] ? Number.parseInt(dok8[4], 10) : 0,
     };
   }
   return null;
 }
 
+export function canonicalDocumentRefSessionComplete(ref: CanonicalDocumentRef): boolean {
+  return ref.sessionStart > 0 && ref.sessionEnd > 0;
+}
+
+/** Dokument 8 uten sesjon er for svak til sikker auto-publisering. */
+export function isIncompleteCanonicalDocumentRef(ref: CanonicalDocumentRef): boolean {
+  if (ref.kind === 'dokument_8') return !canonicalDocumentRefSessionComplete(ref);
+  if (ref.kind === 'prop' || ref.kind === 'innst' || ref.kind === 'meld_st') {
+    return !canonicalDocumentRefSessionComplete(ref);
+  }
+  return false;
+}
+
 export function canonicalDocumentRefKey(ref: CanonicalDocumentRef): string {
   if (ref.kind === 'dokument_8') {
-    return `dokument_8:${ref.suffix.toLowerCase()}`;
+    return `dokument_8:${ref.number}:${ref.suffix}:${ref.sessionStart}-${ref.sessionEnd}`;
   }
   return `${ref.kind}:${ref.number}:${ref.suffix}:${ref.sessionStart}-${ref.sessionEnd}`;
 }
@@ -84,8 +99,29 @@ export function canonicalDocumentRefKey(ref: CanonicalDocumentRef): string {
 export function documentReferencesCanonicallyEqual(a: string, b: string): boolean {
   const ca = parseCanonicalDocumentRef(a);
   const cb = parseCanonicalDocumentRef(b);
-  if (ca && cb) return canonicalDocumentRefKey(ca) === canonicalDocumentRefKey(cb);
+  if (ca && cb) {
+    if (isIncompleteCanonicalDocumentRef(ca) || isIncompleteCanonicalDocumentRef(cb)) {
+      return false;
+    }
+    return canonicalDocumentRefKey(ca) === canonicalDocumentRefKey(cb);
+  }
   return normalizeDocumentRefSourceText(a).toLowerCase() === normalizeDocumentRefSourceText(b).toLowerCase();
+}
+
+/** Prop. nr + sesjon fra PRP-lenke (uten bokstav-suffiks). */
+export function documentReferenceMatchesPropNumberAndSession(
+  trustedHenvisning: string,
+  propNumber: number,
+  sessionStart: number,
+  sessionEnd: number,
+): boolean {
+  const parsed = parseCanonicalDocumentRef(trustedHenvisning);
+  if (!parsed || parsed.kind !== 'prop') return false;
+  return (
+    parsed.number === propNumber &&
+    parsed.sessionStart === sessionStart &&
+    parsed.sessionEnd === sessionEnd
+  );
 }
 
 /** Prop. 1 S m.m. knytter seg til mange saker og identifiserer ikke én sak alene. */
@@ -101,7 +137,7 @@ export function isInnstDocumentRef(raw: string): boolean {
 }
 
 const DOC_REF_SCAN =
-  /\b(?:Prop\.|Innst\.|Meld\.\s*St\.|Dokument\s*8)\s*[^,.;(\n]{0,80}?(?:\(\s*\d{4}\s*[-\u2010-\u2015\u2212‐‑‒–—―]\s*\d{4}\s*\)|:\s*[^\s,;.]+)/giu;
+  /\b(?:Prop\.|Innst\.|Meld\.\s*St\.)\s*[^,.;(\n]{0,80}?\(\s*\d{4}\s*[-\u2010-\u2015\u2212‐‑‒–—―]\s*\d{4}\s*\)|\bDokument\s*8\s*:?\s*\d+\s*[A-ZÅÆØ]?\s*(?:\(\s*\d{4}\s*[-\u2010-\u2015\u2212‐‑‒–—―]\s*\d{4}\s*\))?/giu;
 
 export function extractDocumentReferenceTokens(text: string): string[] {
   const normalized = normalizeDocumentRefSourceText(text);
@@ -118,7 +154,11 @@ export function findTrustedDocumentRefsInText(text: string, trusted: string[]): 
   const found: string[] = [];
   const corpusRefs = extractDocumentReferenceTokens(text);
   for (const trustedRef of trusted) {
+    const trustedParsed = parseCanonicalDocumentRef(trustedRef);
+    if (trustedParsed && isIncompleteCanonicalDocumentRef(trustedParsed)) continue;
     for (const corpusRef of corpusRefs) {
+      const corpusParsed = parseCanonicalDocumentRef(corpusRef);
+      if (corpusParsed && isIncompleteCanonicalDocumentRef(corpusParsed)) continue;
       if (documentReferencesCanonicallyEqual(trustedRef, corpusRef)) {
         found.push(trustedRef);
         break;

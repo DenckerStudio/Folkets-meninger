@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   buildVoteringAuthoritativeCorpus,
+  validatePublicEventSubjectInBody,
   validatePublishedTextAgainstAuthority,
 } from '@/lib/blog/post-update-authoritative';
 
@@ -41,5 +42,23 @@ const unrelated = validatePublishedTextAgainstAuthority({
   publicSubject: { documentRefs: ['Prop. 10 L (2026-2027)'], titleTokens: [] },
 });
 assert.equal(unrelated.ok, false);
+
+const genericWord = validatePublicEventSubjectInBody({
+  bodyMarkdown: 'Stortinget vedtok endringer i dag.',
+  hints: {
+    documentRefs: [],
+    titleTokens: ['endringer', 'skatteloven', 'komiteen'],
+  },
+});
+assert.equal(genericWord.ok, false);
+
+const twoWords = validatePublicEventSubjectInBody({
+  bodyMarkdown: 'Komiteen behandlet skatteloven og la fram mer konkrete forslag.',
+  hints: {
+    documentRefs: [],
+    titleTokens: ['skatteloven', 'komiteen', 'endringer'],
+  },
+});
+assert.equal(twoWords.ok, true);
 
 console.log('post-update-authoritative.test.ts: ok');

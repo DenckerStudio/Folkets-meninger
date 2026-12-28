@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  canonicalDocumentRefKey,
   documentReferencesCanonicallyEqual,
   extractDocumentReferenceTokens,
   findTrustedDocumentRefsInText,
+  parseCanonicalDocumentRef,
 } from '@/lib/blog/post-update-document-ref';
 
 assert.ok(
@@ -27,5 +29,14 @@ const matched = findTrustedDocumentRefsInText(
   trusted,
 );
 assert.equal(matched.length, 1);
+
+const dokA = parseCanonicalDocumentRef('Dokument 8:95 S (2025-2026)');
+const dokB = parseCanonicalDocumentRef('Dokument 8:95 S (2026-2027)');
+assert.ok(dokA && dokB);
+assert.notEqual(canonicalDocumentRefKey(dokA), canonicalDocumentRefKey(dokB));
+assert.equal(
+  findTrustedDocumentRefsInText('Se Dokument 8:95 S', ['Dokument 8:95 S (2026-2027)']).length,
+  0,
+);
 
 console.log('post-update-document-ref.test.ts: ok');

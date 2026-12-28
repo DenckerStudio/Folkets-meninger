@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   extractArticleDateIsoFromHtml,
+  extractPrimarySubjectText,
   extractVisibleTextFromHtml,
+  parseExternalArticleHtml,
 } from '@/lib/blog/post-update-html-article';
 
 const html = `<!doctype html><html><head>
@@ -14,5 +18,18 @@ const html = `<!doctype html><html><head>
 
 assert.ok(extractVisibleTextFromHtml(html).includes('Prop. 10 L'));
 assert.equal(extractArticleDateIsoFromHtml(html)?.slice(0, 10), '2026-12-20');
+
+const regjeringen = readFileSync(
+  join(process.cwd(), 'lib/blog/fixtures/regjeringen-prop-10-l-article-header.html'),
+  'utf8',
+);
+const parsed = parseExternalArticleHtml(regjeringen);
+assert.ok(parsed.primaryBodyText.includes('Prop. 10 L'));
+assert.ok(parsed.primaryBodyText.includes('skatteloven'));
+assert.ok(!parsed.primaryBodyText.includes('Regjeringen.no'));
+assert.ok(extractPrimarySubjectText(regjeringen)?.includes('Prop. 10 L'));
+
+const nrk = readFileSync(join(process.cwd(), 'lib/blog/fixtures/nrk-article-header-snippet.html'), 'utf8');
+assert.ok(parseExternalArticleHtml(nrk).primaryBodyText.includes('Prop. 10 L'));
 
 console.log('post-update-html-article.test.ts: ok');
