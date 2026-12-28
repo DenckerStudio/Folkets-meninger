@@ -18,11 +18,15 @@ const voteringRow = {
 };
 
 const alignedCorpus = `sak 103102 votering 88441 antall_for 45 antall_mot 32 Innstilling fra komiteen`;
-const alignedBody =
-  'Stortinget behandlet saken 2026-12-20. Innstillingen ble vedtatt med 45 mot 32 stemmer, jf. votering 88441 på sak 103102.';
+const alignedBodyPublic =
+  'Stortinget behandlet Prop. 133 L (2024–2025) 2026-12-20. Innstillingen ble vedtatt med 45 mot 32 stemmer.';
 
 const unrelatedBody =
   'Komitéen diskuterte en helt annen sak om jordbruk uten votering, uten tall fra denne behandlingen.';
+
+function externalHtml(mainText: string, publishedIso = '2026-12-20T10:00:00.000Z'): string {
+  return `<!doctype html><html><head><meta property="article:published_time" content="${publishedIso}"/></head><body><main>${mainText}</main></body></html>`;
+}
 
 void (async () => {
   const voteOk = await verifyPostUpdateEventReference({
@@ -35,7 +39,7 @@ void (async () => {
     post,
     sourceCorpus: alignedCorpus,
     sourceUrls: ['https://www.stortinget.no/'],
-    bodyMarkdown: alignedBody,
+    bodyMarkdown: alignedBodyPublic,
     deps: {
       fetchVoteringer: async () => ({
         ok: true,
@@ -81,7 +85,7 @@ void (async () => {
     post,
     sourceCorpus: alignedCorpus,
     sourceUrls: [],
-    bodyMarkdown: alignedBody,
+    bodyMarkdown: alignedBodyPublic,
     deps: {
       fetchVoteringer: async () => ({ ok: false, kind: 'upstream', error: 'timeout' }),
     },
@@ -98,11 +102,11 @@ void (async () => {
     post,
     sourceCorpus: 'Nyhet uten tydelig kobling.',
     sourceUrls: ['https://www.regjeringen.no/no/aktuelt/nyhet/id123/'],
-    bodyMarkdown: alignedBody,
+    bodyMarkdown: alignedBodyPublic,
     deps: {
       fetchExternal: async () => ({
         ok: true,
-        text: 'En generell nyhet uten dokumentreferanser.',
+        text: externalHtml('En generell nyhet uten dokumentreferanser.'),
         finalUrl: 'https://www.regjeringen.no/no/aktuelt/nyhet/id123/',
       }),
       fetchSak: async () => ({
@@ -118,18 +122,19 @@ void (async () => {
     reference: {
       provider: 'external',
       primary_source_url: 'https://www.regjeringen.no/no/aktuelt/nyhet/id123/',
-      subject_identifiers: ['Prop. 133 L (2024–2025)'],
+      subject_identifiers: [],
     },
     post,
-    sourceCorpus:
-      'Prop. 133 L (2024–2025) ble behandlet. Sak 103102 på stortinget.no/sak/103102. 2026-12-20',
+    sourceCorpus: 'Prop. 133 L (2024–2025) ble behandlet 2026-12-20.',
     sourceUrls: ['https://www.regjeringen.no/no/aktuelt/nyhet/id123/'],
     bodyMarkdown:
       'Regjeringen oppsummerte Prop. 133 L (2024–2025) 2026-12-20 etter behandling i Stortinget.',
     deps: {
       fetchExternal: async () => ({
         ok: true,
-        text: 'Artikkel om Prop. 133 L (2024–2025) og sak https://www.stortinget.no/sak/103102 2026-12-20',
+        text: externalHtml(
+          'Artikkel om Prop. 133 L (2024–2025) og sak https://www.stortinget.no/sak/103102',
+        ),
         finalUrl: 'https://www.regjeringen.no/no/aktuelt/nyhet/id123/',
       }),
       fetchSak: async () => ({
@@ -139,6 +144,32 @@ void (async () => {
     },
   });
   assert.equal(externalOk.ok, true);
+
+  const externalWrongProp = await verifyPostUpdateEventReference({
+    reference: {
+      provider: 'external',
+      primary_source_url: 'https://www.regjeringen.no/no/aktuelt/nyhet/id123/',
+      subject_identifiers: ['Prop. 999 L (2024–2025)'],
+    },
+    post,
+    sourceCorpus:
+      'Prop. 999 L (2024–2025) ble behandlet. Vi finner også Prop. 133 i dette innlegget.',
+    sourceUrls: ['https://www.regjeringen.no/no/aktuelt/nyhet/id123/'],
+    bodyMarkdown: 'Nyhet om Prop. 999 L (2024–2025) i dag.',
+    deps: {
+      fetchExternal: async () => ({
+        ok: true,
+        text: externalHtml('Artikkel om Prop. 999 L (2024–2025) uten kobling til innlegget.'),
+        finalUrl: 'https://www.regjeringen.no/no/aktuelt/nyhet/id123/',
+      }),
+      fetchSak: async () => ({
+        id: 103102,
+        henvisning: 'Prop. 133 L (2024–2025)',
+      }),
+    },
+  });
+  assert.equal(externalWrongProp.ok, false);
+  if (!externalWrongProp.ok) assert.equal(externalWrongProp.certainty, 'mismatch');
 
   const horingOk = await verifyPostUpdateEventReference({
     reference: {
@@ -151,7 +182,7 @@ void (async () => {
       'Høring 10005964 om Prop. 133 L startet 2026-11-01 med innspillsfrist 2026-12-15. Sak 103102.',
     sourceUrls: [],
     bodyMarkdown:
-      'Stortinget åpnet høring 10005964 om saken 103102. Innspillsfristen er 2026-12-15.',
+      'Stortinget åpnet høring om Prop. 133 L (2024–2025). Innspillsfristen er 2026-12-15.',
     deps: {
       fetchHoring: async () => ({
         ok: true,
@@ -172,7 +203,7 @@ void (async () => {
     post,
     sourceCorpus: 'Sak 103102 Prop. 133 L (2024–2025) fikk oppdatert vedtak 2026-12-18.',
     sourceUrls: [],
-    bodyMarkdown: 'Sak 103102 ble oppdatert 2026-12-18 med ny innstilling fra komitéen.',
+    bodyMarkdown: 'Prop. 133 L (2024–2025) ble oppdatert 2026-12-18 med ny innstilling fra komitéen.',
     deps: {
       fetchSak: async () => ({
         id: 103102,

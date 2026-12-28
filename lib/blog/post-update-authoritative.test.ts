@@ -22,7 +22,10 @@ const ok = validatePublishedTextAgainstAuthority({
   bodyMarkdown: body,
   userSourceCorpus: `sak 103102 votering 88441 45 32 ${corpus}`,
   authoritativeCorpus: corpus,
-  requiredAnchorTokens: ['103102', '88441'],
+  anchors: [
+    { token: '103102', requireInPublicText: false },
+    { token: '88441', requireInPublicText: false },
+  ],
 });
 assert.equal(ok.ok, true);
 
@@ -30,7 +33,10 @@ const unrelated = validatePublishedTextAgainstAuthority({
   bodyMarkdown: 'Regjeringen åpnet en helt annen debatt om skatt uten voteringstall.',
   userSourceCorpus: `sak 103102 votering 88441 ${corpus}`,
   authoritativeCorpus: corpus,
-  requiredAnchorTokens: ['103102', '88441'],
+  anchors: [
+    { token: '103102', requireInPublicText: false },
+    { token: '88441', requireInPublicText: false },
+  ],
 });
 assert.equal(unrelated.ok, false);
 

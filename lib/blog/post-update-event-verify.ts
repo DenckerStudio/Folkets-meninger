@@ -1,5 +1,5 @@
 import { canonicalSourceUrl } from '@/lib/sources/normalize';
-import { getSakDetail, type StortingetSakDetail } from '@/lib/stortinget';
+import { getSakDetailForVerification, type StortingetSakDetail } from '@/lib/stortinget';
 import {
   fetchStortingetHoringByIdForVerification,
   getHoringInnspillDeadline,
@@ -17,14 +17,20 @@ import {
   buildSakAuthoritativeCorpus,
   buildVoteringAuthoritativeCorpus,
   validatePublishedTextAgainstAuthority,
+  type AuthorityAnchor,
 } from '@/lib/blog/post-update-authoritative';
+import {
+  extractArticleDateIsoFromHtml,
+  extractVisibleTextFromHtml,
+} from '@/lib/blog/post-update-html-article';
 import type { PostUpdateLinkContext } from '@/lib/blog/post-update-link-context';
 import type { PostUpdateEventReference } from '@/lib/blog/post-update-event-reference';
 import {
   corpusContainsAnyExactIdentifier,
   corpusLinksToStortingetCase,
+  documentRefMatchesTrusted,
   extractDocumentReferenceTokens,
-  identifiersFromSakDetail,
+  trustedDocumentIdentifiersForPost,
 } from '@/lib/blog/post-update-public-identifiers';
 import { isoCalendarDateInOsloFromInstant } from '@/lib/blog/post-update-date';
 import { safeFetchHttpsText } from '@/lib/blog/post-update-safe-fetch';
@@ -89,7 +95,7 @@ function validateAgainstAuthority(args: {
   bodyMarkdown: string;
   userSourceCorpus: string;
   authoritativeCorpus: string;
-  requiredAnchorTokens: string[];
+  anchors: AuthorityAnchor[];
 }): PostUpdateEventVerifyResult | null {
   const aligned = validatePublishedTextAgainstAuthority(args);
   if (!aligned.ok) {
@@ -101,7 +107,8 @@ function validateAgainstAuthority(args: {
 export type PostUpdateVerifyDeps = {
   fetchVoteringer?: typeof fetchSakVoteringerForVerification;
   fetchHoring?: typeof fetchStortingetHoringByIdForVerification;
-  fetchSak?: typeof getSakDetail;
+  fetchSak?: typeof getSakDetailForVerification;
+  fetchHoringById?: typeof fetchStortingetHoringByIdForVerification;
   fetchExternal?: typeof safeFetchHttpsText;
 };
 
@@ -116,7 +123,8 @@ export async function verifyPostUpdateEventReference(args: {
   const { reference, post, bodyMarkdown, deps = {} } = args;
   const fetchVoteringer = deps.fetchVoteringer ?? fetchSakVoteringerForVerification;
   const fetchHoring = deps.fetchHoring ?? fetchStortingetHoringByIdForVerification;
-  const fetchSak = deps.fetchSak ?? getSakDetail;
+  const fetchSak = deps.fetchSak ?? getSakDetailForVerification;
+  const fetchHoringById = deps.fetchHoringById ?? fetchStortingetHoringByIdForVerification;
   const fetchExternal = deps.fetchExternal ?? safeFetchHttpsText;
   const corpus = args.sourceCorpus.trim();
   if (!corpus) {
@@ -161,7 +169,10 @@ export async function verifyPostUpdateEventReference(args: {
         bodyMarkdown,
         userSourceCorpus: corpus,
         authoritativeCorpus,
-        requiredAnchorTokens: [sakId, voteringId],
+        anchors: [
+          { token: sakId, requireInPublicText: false },
+          { token: voteringId, requireInPublicText: false },
+        ],
       });
       if (textCheck) return textCheck;
 
@@ -221,7 +232,7 @@ export async function verifyPostUpdateEventReference(args: {
         bodyMarkdown,
         userSourceCorpus: corpus,
         authoritativeCorpus,
-        requiredAnchorTokens: [horingId],
+        anchors: [{ token: horingId, requireInPublicText: false }],
       });
       if (textCheck) return textCheck;
 
@@ -267,7 +278,7 @@ export async function verifyPostUpdateEventReference(args: {
       bodyMarkdown,
       userSourceCorpus: corpus,
       authoritativeCorpus,
-      requiredAnchorTokens: [sakId],
+      anchors: [{ token: sakId, requireInPublicText: false }],
     });
     if (textCheck) return textCheck;
 
@@ -321,38 +332,34 @@ export async function verifyPostUpdateEventReference(args: {
       reason: `Kunne ikke hente primærkilden: ${fetched.error}`,
     };
   }
-  const authoritativeCorpus = fetched.text;
-  const combinedCheckCorpus = `${corpus}\n${authoritativeCorpus}`;
+  const articleHtml = fetched.text;
+  const articleText = extractVisibleTextFromHtml(articleHtml);
+  const authoritativeCorpus = articleText;
 
   const sakDetails = await Promise.all(
     post.relatedSakIds.map(async (id) => fetchSak(id).catch(() => null)),
   );
-  const expectedIdentifiers = new Set<string>();
-  for (const detail of sakDetails) {
-    for (const token of identifiersFromSakDetail(detail)) {
-      expectedIdentifiers.add(token);
-    }
-  }
-  for (const id of reference.subject_identifiers) {
-    expectedIdentifiers.add(id.trim());
-  }
-  for (const doc of extractDocumentReferenceTokens(authoritativeCorpus)) {
-    expectedIdentifiers.add(doc);
-  }
-
-  const matchedIds = corpusContainsAnyExactIdentifier(
-    combinedCheckCorpus,
-    [...expectedIdentifiers],
+  const hearingDetails = await Promise.all(
+    post.relatedHoringIds.map(async (id) => {
+      const result = await fetchHoringById(id);
+      return result.ok ? result.hearing : null;
+    }),
   );
-  const hasStortingetLink = corpusLinksToStortingetCase(combinedCheckCorpus, post.relatedSakIds, post.relatedHoringIds);
-
-  const conflicts = extractDocumentReferenceTokens(authoritativeCorpus).filter((docRef) => {
-    const normalized = docRef.replace(/\s+/g, ' ').trim();
-    for (const expected of expectedIdentifiers) {
-      if (expected.replace(/\s+/g, ' ').trim() === normalized) return false;
-    }
-    return true;
+  const trustedDocs = trustedDocumentIdentifiersForPost({
+    sakDetails,
+    hearings: hearingDetails,
   });
+
+  const matchedIds = corpusContainsAnyExactIdentifier(articleText, trustedDocs);
+  const hasStortingetLink = corpusLinksToStortingetCase(
+    articleText,
+    post.relatedSakIds,
+    post.relatedHoringIds,
+  );
+
+  const conflicts = extractDocumentReferenceTokens(articleText).filter(
+    (docRef) => !documentRefMatchesTrusted(docRef, trustedDocs),
+  );
 
   if (conflicts.length > 0) {
     return {
@@ -371,28 +378,25 @@ export async function verifyPostUpdateEventReference(args: {
     };
   }
 
-  const anchorTokens = matchedIds.length > 0 ? [matchedIds[0]!] : [];
-  if (hasStortingetLink && anchorTokens.length === 0 && post.relatedSakIds[0]) {
-    anchorTokens.push(post.relatedSakIds[0]!);
-  }
+  const publicAnchors: AuthorityAnchor[] = matchedIds.map((token) => ({
+    token,
+    requireInPublicText: true,
+  }));
 
   const textCheck = validateAgainstAuthority({
     bodyMarkdown,
     userSourceCorpus: corpus,
     authoritativeCorpus,
-    requiredAnchorTokens: anchorTokens,
+    anchors: publicAnchors,
   });
   if (textCheck) return textCheck;
 
-  const docDates = extractDocumentReferenceTokens(authoritativeCorpus);
-  const isoInArticle =
-    authoritativeCorpus.match(/\b(20\d{2})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\b/)?.[0] ?? null;
-  const eventOccurredAt = isoInArticle ? `${isoInArticle}T12:00:00.000Z` : null;
+  const eventOccurredAt = extractArticleDateIsoFromHtml(articleHtml);
   if (!eventOccurredAt) {
     return {
       ok: false,
       certainty: 'uncertain',
-      reason: 'Kunne ikke finne hendelsesdato i den eksterne primærkilden.',
+      reason: 'Kunne ikke finne pålitelig hendelsesdato i den eksterne primærkilden.',
     };
   }
 
@@ -404,10 +408,11 @@ export async function verifyPostUpdateEventReference(args: {
       matched: {
         primary_source_url: reference.primary_source_url,
         identifiers: matchedIds.join('; '),
+        stortinget_link: hasStortingetLink ? 'yes' : 'no',
       },
       notes: [
         `Hentet primærkilde (${fetched.finalUrl})`,
-        ...docDates.slice(0, 3).map((d) => `Dok.ref. i kilde: ${d}`),
+        ...matchedIds.slice(0, 3).map((d) => `Dok.ref. i kilde: ${d}`),
       ],
       eventOccurredAt,
       eventDateOslo: isoCalendarDateInOsloFromInstant(eventOccurredAt),

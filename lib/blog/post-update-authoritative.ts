@@ -6,8 +6,13 @@ import { corpusContainsExactToken } from '@/lib/blog/post-update-text-match';
 import { sakVoteringTimeMs } from '@/lib/stortinget-voteringer';
 import { stripMarkdownForWordCount } from '@/lib/blog/validate-editorial-blog-draft';
 
+const DOC_REF_STRIP =
+  /\b(?:Prop\.|Innst\.|Meld\.\s*St\.|Dokument\s*8)\s*[\dA-Za-zÅÆØåæø./\-–(): ]+/giu;
+
 function numbersMentionedInText(text: string): string[] {
-  const plain = stripMarkdownForWordCount(text).replace(/\b20\d{2}-\d{2}-\d{2}\b/g, ' ');
+  const plain = stripMarkdownForWordCount(text)
+    .replace(/\b20\d{2}-\d{2}-\d{2}\b/g, ' ')
+    .replace(DOC_REF_STRIP, ' ');
   return [...plain.matchAll(/\b\d+\b/g)]
     .map((m) => m[0])
     .filter((value) => !(value.length === 4 && value >= '1900' && value <= '2099'));
@@ -71,19 +76,27 @@ export function buildSakAuthoritativeCorpus(detail: StortingetSakDetail): string
     .join('\n');
 }
 
+export type AuthorityAnchor = {
+  token: string;
+  /** Internal Stortinget IDs stay out of public body text. */
+  requireInPublicText: boolean;
+};
+
 export function validatePublishedTextAgainstAuthority(args: {
   bodyMarkdown: string;
   userSourceCorpus: string;
   authoritativeCorpus: string;
-  requiredAnchorTokens: string[];
+  anchors: AuthorityAnchor[];
 }): { ok: true } | { ok: false; reason: string } {
-  const { bodyMarkdown, userSourceCorpus, authoritativeCorpus, requiredAnchorTokens } = args;
+  const { bodyMarkdown, userSourceCorpus, authoritativeCorpus, anchors } = args;
   const userCorpus = userSourceCorpus.trim();
   if (!userCorpus) {
     return { ok: false, reason: 'Mangler source_corpus.' };
   }
 
-  for (const token of requiredAnchorTokens) {
+  for (const anchor of anchors) {
+    const token = anchor.token.trim();
+    if (!token) continue;
     if (!corpusContainsExactToken(authoritativeCorpus, token)) {
       return {
         ok: false,
@@ -96,7 +109,7 @@ export function validatePublishedTextAgainstAuthority(args: {
         reason: `source_corpus mangler nøkkel fra Stortinget: ${token}`,
       };
     }
-    if (!corpusContainsExactToken(bodyMarkdown, token)) {
+    if (anchor.requireInPublicText && !corpusContainsExactToken(bodyMarkdown, token)) {
       return {
         ok: false,
         reason: `Teksten mangler nøkkel fra verifisert hendelse: ${token}`,
@@ -107,12 +120,15 @@ export function validatePublishedTextAgainstAuthority(args: {
   const forMatch = /antall_for:\s*(\d+)/i.exec(authoritativeCorpus);
   const motMatch = /antall_mot:\s*(\d+)/i.exec(authoritativeCorpus);
   if (forMatch && motMatch) {
-    const forVotes = forMatch[1];
-    const motVotes = motMatch[1];
-    if (
-      !corpusContainsExactToken(bodyMarkdown, forVotes) ||
-      !corpusContainsExactToken(bodyMarkdown, motVotes)
-    ) {
+    const forVotes = Number.parseInt(forMatch[1], 10);
+    const motVotes = Number.parseInt(motMatch[1], 10);
+    if (forVotes > 0 && !corpusContainsExactToken(bodyMarkdown, forMatch[1])) {
+      return {
+        ok: false,
+        reason: 'Stemmetal i teksten samsvarer ikke med verifisert votering.',
+      };
+    }
+    if (motVotes > 0 && !corpusContainsExactToken(bodyMarkdown, motMatch[1])) {
       return {
         ok: false,
         reason: 'Stemmetal i teksten samsvarer ikke med verifisert votering.',

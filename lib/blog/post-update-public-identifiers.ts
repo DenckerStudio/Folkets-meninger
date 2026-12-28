@@ -25,6 +25,58 @@ export function extractDocumentReferenceTokens(text: string): string[] {
   return [...hits];
 }
 
+/** Document references trusted for matching external articles (no numeric sak IDs). */
+export function trustedDocumentIdentifiersFromSakDetail(detail: StortingetSakDetail | null): string[] {
+  if (!detail) return [];
+  const tokens = new Set<string>();
+  if (detail.henvisning?.trim()) {
+    for (const part of extractDocumentReferenceTokens(detail.henvisning)) {
+      tokens.add(part);
+    }
+  }
+  return [...tokens];
+}
+
+export function trustedDocumentIdentifiersFromHearing(hearing: StortingetHoring | null): string[] {
+  if (!hearing) return [];
+  const tokens = new Set<string>();
+  for (const sak of hearing.horing_sak_info_liste ?? []) {
+    if (sak.sak_henvisning?.trim()) {
+      for (const part of extractDocumentReferenceTokens(sak.sak_henvisning)) {
+        tokens.add(part);
+      }
+    }
+  }
+  return [...tokens];
+}
+
+export function trustedDocumentIdentifiersForPost(args: {
+  sakDetails: (StortingetSakDetail | null)[];
+  hearings: (StortingetHoring | null)[];
+}): string[] {
+  const tokens = new Set<string>();
+  for (const detail of args.sakDetails) {
+    for (const id of trustedDocumentIdentifiersFromSakDetail(detail)) {
+      tokens.add(id);
+    }
+  }
+  for (const hearing of args.hearings) {
+    for (const id of trustedDocumentIdentifiersFromHearing(hearing)) {
+      tokens.add(id);
+    }
+  }
+  return [...tokens];
+}
+
+function normalizeDocRef(value: string): string {
+  return value.replace(/\s+/g, ' ').trim();
+}
+
+export function documentRefMatchesTrusted(docRef: string, trusted: string[]): boolean {
+  const normalized = normalizeDocRef(docRef);
+  return trusted.some((entry) => normalizeDocRef(entry) === normalized);
+}
+
 export function identifiersFromSakDetail(detail: StortingetSakDetail | null): string[] {
   if (!detail) return [];
   const tokens = new Set<string>();
