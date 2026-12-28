@@ -24,6 +24,7 @@ function draft(id: string): BlogDraftReviewItem {
     payloadAdminUrl: null,
     categorySlug: null,
     argumentMap: null,
+    isMilestone: false,
   };
 }
 

@@ -18,6 +18,7 @@ const sample: BlogDraftReviewItem = {
   payloadAdminUrl: null,
   categorySlug: null,
   argumentMap: null,
+  isMilestone: false,
 };
 
 const context = {

@@ -23,6 +23,7 @@ const base: BlogDraftReviewItem = {
   payloadAdminUrl: null,
   categorySlug: null,
   argumentMap: null,
+  isMilestone: false,
 };
 
 resetBackgroundInterestAttemptsForTests();
