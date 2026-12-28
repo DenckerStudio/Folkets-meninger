@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict';
 import Module from 'node:module';
+import type { Module as NodeModule } from 'node:module';
 
-const originalLoad = Module._load;
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-(Module as any)._load = function patchedLoad(
+type ModuleWithLoad = typeof Module & {
+  _load: (request: string, parent: NodeModule, isMain: boolean) => unknown;
+};
+
+const moduleWithLoad = Module as ModuleWithLoad;
+const originalLoad = moduleWithLoad._load;
+
+moduleWithLoad._load = function patchedLoad(
   request: string,
-  parent: unknown,
+  parent: NodeModule,
   isMain: boolean,
 ) {
   if (request === 'server-only') {
