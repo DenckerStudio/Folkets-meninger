@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { migrations } from '../migrations/index';
 
-const sql = readFileSync(
-  join(process.cwd(), 'src/migrations/20261228_120000_post_updates.ts'),
-  'utf8',
-);
+const migrationDir = fileURLToPath(new URL('../migrations/', import.meta.url));
+const sql = readFileSync(`${migrationDir}20261228_120000_post_updates.ts`, 'utf8');
 
 for (const needle of [
   'version_post_id',
@@ -21,5 +20,6 @@ for (const needle of [
 }
 
 assert.match(sql, /post_updates_post_id_posts_id_fk[\s\S]*ON DELETE cascade/);
+assert.equal(migrations.some((m) => m.name === '20261228_120000_post_updates'), true);
 
-console.log('post_updates_migration.test.ts: ok');
+console.log('cms/src/migration-tests/postUpdates.migration.test.ts ok');
