@@ -1,6 +1,42 @@
 import path from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { adminHubRoutes } from '../lib/admin/hub-routes';
+
+function waitE2eInnspillList(page: Page) {
+  return page.waitForResponse(
+    (res) =>
+      res.request().method() === 'GET' &&
+      res.url().includes('/api/e2e/henvendelser/innspill?') &&
+      res.ok(),
+  );
+}
+
+function waitE2eInnspillPatch(page: Page) {
+  return page.waitForResponse(
+    (res) =>
+      res.request().method() === 'PATCH' &&
+      res.url().includes('/api/e2e/henvendelser/innspill') &&
+      res.ok(),
+  );
+}
+
+function waitE2eKontaktList(page: Page) {
+  return page.waitForResponse(
+    (res) =>
+      res.request().method() === 'GET' &&
+      res.url().includes('/api/e2e/henvendelser/kontakt?') &&
+      res.ok(),
+  );
+}
+
+function waitE2eKontaktPatch(page: Page) {
+  return page.waitForResponse(
+    (res) =>
+      res.request().method() === 'PATCH' &&
+      res.url().includes('/api/e2e/henvendelser/kontakt') &&
+      res.ok(),
+  );
+}
 
 const ARTIFACT_DIR = '/opt/cursor/artifacts';
 const E2E_HENVENDELSER = '/e2e/henvendelser';
@@ -25,12 +61,20 @@ test.describe('Henvendelser og brukerdetalj', () => {
     await page.goto(E2E_HENVENDELSER, { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('admin-henvendelser')).toBeVisible();
 
+    const innspillListUlest = waitE2eInnspillList(page);
     await page.getByTestId('henvendelser-workflow-filter').selectOption('ulest');
+    await innspillListUlest;
     await expect(page.getByTestId('henvendelser-innspill-row-e2e-innspill-1')).toBeVisible();
 
     await page.getByTestId('henvendelser-innspill-row-e2e-innspill-1').click();
+    const innspillPatchUnderArbeid = waitE2eInnspillPatch(page);
     await page.getByRole('button', { name: 'Marker som under arbeid' }).click();
+    await innspillPatchUnderArbeid;
+    await waitE2eInnspillList(page);
+
+    const innspillListUnderArbeid = waitE2eInnspillList(page);
     await page.getByTestId('henvendelser-workflow-filter').selectOption('under_arbeid');
+    await innspillListUnderArbeid;
     const innspillRow = page.getByTestId('henvendelser-innspill-row-e2e-innspill-1');
     await expect(innspillRow).toBeVisible();
     await innspillRow.click();
@@ -47,11 +91,23 @@ test.describe('Henvendelser og brukerdetalj', () => {
     await blogDraftPost;
     await expect(page.getByText('Bloggutkast lagt i utkastkøen')).toBeVisible({ timeout: 15_000 });
 
+    const kontaktTabList = waitE2eKontaktList(page);
     await page.getByTestId('henvendelser-tab-kontakt').click();
+    await kontaktTabList;
+
+    const kontaktListUlest = waitE2eKontaktList(page);
     await page.getByTestId('henvendelser-workflow-filter').selectOption('ulest');
+    await kontaktListUlest;
     await page.getByTestId('henvendelser-kontakt-row-e2e-kontakt-1').click();
+
+    const kontaktResolvePatch = waitE2eKontaktPatch(page);
     await page.getByTestId('henvendelser-kontakt-resolve').click();
+    await kontaktResolvePatch;
+    await waitE2eKontaktList(page);
+
+    const kontaktListLost = waitE2eKontaktList(page);
     await page.getByTestId('henvendelser-workflow-filter').selectOption('lost');
+    await kontaktListLost;
     await expect(page.getByTestId('henvendelser-kontakt-row-e2e-kontakt-1')).toBeVisible();
 
     await page.screenshot({
