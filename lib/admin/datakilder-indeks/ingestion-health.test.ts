@@ -1,5 +1,18 @@
 import assert from 'node:assert/strict';
-import { loadDatakilderIndeksIngestionHealth } from '@/lib/admin/datakilder-indeks/ingestion-health';
+import Module from 'node:module';
+
+const originalLoad = Module._load;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+(Module as any)._load = function patchedLoad(
+  request: string,
+  parent: unknown,
+  isMain: boolean,
+) {
+  if (request === 'server-only') {
+    return {};
+  }
+  return originalLoad.call(this, request, parent, isMain);
+};
 
 const saved: Record<string, string | undefined> = {};
 const envKeys = [
@@ -75,6 +88,9 @@ async function mockFetch(input: RequestInfo | URL, init?: RequestInit): Promise<
 }
 
 async function run(): Promise<void> {
+  const { loadDatakilderIndeksIngestionHealth } = await import(
+    '@/lib/admin/datakilder-indeks/ingestion-health'
+  );
   const payload = await loadDatakilderIndeksIngestionHealth(mockFetch);
   const serialized = JSON.stringify(payload);
 
@@ -105,7 +121,7 @@ async function run(): Promise<void> {
     return mockFetch(input);
   });
   const cd = missingKeyPayload.services.find((row) => row.id === 'changedetection');
-  assert.match(cd?.message ?? '', /CHANGEDETECTION_API_KEY mangler/);
+  assert.match(cd?.message ?? '', /API-nøkkel mangler/);
   assert.equal(cd?.status, 'degraded');
 }
 

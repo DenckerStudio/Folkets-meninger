@@ -24,14 +24,12 @@ test.describe('Admin datakilder og indeks', () => {
         .getByTestId('admin-datakilder-ingestion-docling'),
     ).toContainText('Nede');
 
-    await page.getByRole('tab', { name: 'Meilisearch' }).click();
+    await page.getByRole('tab', { name: 'Tverrsøk' }).click();
     await expect(page.getByTestId('admin-datakilder-meilisearch-indexes')).toBeVisible();
-    await expect(page.getByTestId('admin-datakilder-meilisearch-indexes')).toContainText(
-      'fm_tverrsok',
-    );
+    await expect(page.getByTestId('admin-datakilder-meilisearch-indexes')).toContainText('Tverrsøk');
     await expect(page.getByTestId('admin-datakilder-meilisearch-indexes')).toContainText('12');
 
-    await page.getByRole('tab', { name: 'Embeddings' }).click();
+    await page.getByRole('tab', { name: 'Tekstvektorer' }).click();
     await expect(page.getByTestId('admin-embeddings-ollama-queue')).toContainText('120');
     await expect(page.getByTestId('admin-embeddings-ollama-queue')).toBeVisible();
     await expect(page.getByTestId('admin-embeddings-models-table-table')).toBeVisible();

@@ -4,8 +4,8 @@
 
 export const ADMIN_DATAKILDER_INDEKS_TABS = [
   { id: 'kilder', label: 'Kilder' },
-  { id: 'meilisearch', label: 'Meilisearch' },
-  { id: 'embeddings', label: 'Embeddings' },
+  { id: 'meilisearch', label: 'Tverrsøk' },
+  { id: 'embeddings', label: 'Tekstvektorer' },
 ] as const;
 
 export type AdminDatakilderIndeksTabId = (typeof ADMIN_DATAKILDER_INDEKS_TABS)[number]['id'];

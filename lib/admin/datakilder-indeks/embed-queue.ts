@@ -58,7 +58,7 @@ async function probeEmbedCpu(
 
   const queue = {
     id: 'ollama-embed-cpu' as const,
-    label: 'ollama-embed-cpu',
+    label: 'Embedding-tjeneste',
     configured: true,
     available,
     latencyMs,

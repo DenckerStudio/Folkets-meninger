@@ -13,7 +13,7 @@ import type {
 } from '@/lib/admin/datakilder-indeks/types';
 
 const INDEX_LABELS: Record<string, string> = {
-  fm_tverrsok: 'Tverrsøk (fm_tverrsok)',
+  fm_tverrsok: 'Tverrsøk',
   stortinget_issues: 'Stortingssaker',
   stortinget_hearings: 'Høringer',
   media_appearances: 'Medieopptredener',
@@ -21,7 +21,7 @@ const INDEX_LABELS: Record<string, string> = {
 };
 
 function labelForIndex(indexUid: string): string {
-  return INDEX_LABELS[indexUid] ?? indexUid;
+  return INDEX_LABELS[indexUid] ?? 'Søkeindeks';
 }
 
 function maxIso(dates: Array<string | null | undefined>): string | null {
@@ -44,7 +44,7 @@ export async function loadDatakilderIndeksMeilisearchOverview(): Promise<Datakil
     return {
       status: 'not_configured',
       message:
-        'MEILISEARCH_HOST og MEILISEARCH_API_KEY må være satt på fm-admin (samme verdier som fm-web i Coolify; ingen felles proxy i kodebasen).',
+        'Tverrsøk er ikke konfigurert i admin. Sett opp Meilisearch på fm-admin (samme oppsett som nettsiden).',
     };
   }
 
@@ -87,7 +87,7 @@ export async function loadDatakilderIndeksMeilisearchOverview(): Promise<Datakil
     return {
       status: 'error',
       message:
-        'Kunne ikke hente Meilisearch-statistikk. Sjekk MEILISEARCH_HOST og MEILISEARCH_API_KEY på fm-admin (samme nøkler som fm-web i Coolify).',
+        'Kunne ikke hente tverrsøksstatistikk. Kontroller at Meilisearch er tilgjengelig fra fm-admin.',
     };
   }
 

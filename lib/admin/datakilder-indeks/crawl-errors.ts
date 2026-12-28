@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { getServiceSupabase } from '@/lib/supabase';
 import type { CrawlErrorRow, CrawlErrorsLoadStatus } from '@/lib/admin/datakilder-indeks/types';
 

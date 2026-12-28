@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin/gate';
 import { parseOppfangetFilters } from '@/lib/admin/oppfanget/query';
 import { listOppfangetForAdmin } from '@/lib/admin/oppfanget/service';
+import { enrichOppfangetListResponse } from '@/lib/admin/research/opfanget-pipeline';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,10 +15,11 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   try {
     const params = Object.fromEntries(url.searchParams.entries());
-    const payload = await listOppfangetForAdmin(
+    const list = await listOppfangetForAdmin(
       parseOppfangetFilters(params),
       url.searchParams.get('preview'),
     );
+    const payload = await enrichOppfangetListResponse(list);
     return NextResponse.json(payload);
   } catch (error) {
     console.error('research list failed', error);

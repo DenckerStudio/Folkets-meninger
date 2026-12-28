@@ -350,7 +350,7 @@ function MeilisearchPanel({
 
   const runSync = async () => {
     const confirmed = window.confirm(
-      'Synkronisere indeksen fm_tverrsok på nytt? Dette legger inn/oppdaterer dokumenter via eksisterende sync-mekanisme. Ingen data slettes.',
+      'Oppdatere tverrsøksindeksen på nytt? Dette legger inn eller oppdaterer dokumenter via den trygge synk-mekanismen. Ingen data slettes.',
     );
     if (!confirmed) return;
     setSyncBusy(true);
@@ -363,15 +363,15 @@ function MeilisearchPanel({
       });
       const json = (await res.json()) as { ok?: boolean; error?: string; documents?: number };
       if (!res.ok || !json.ok) {
-        setSyncMessage(json.error ?? 'Synk feilet.');
+        setSyncMessage('Oppdatering feilet. Prøv igjen senere.');
         return;
       }
       setSyncMessage(
-        `Synk fullført. ${formatInt(json.documents ?? 0)} dokumenter sendt til indeks.`,
+        `Oppdatering fullført. ${formatInt(json.documents ?? 0)} dokumenter ble lagt inn i tverrsøk.`,
       );
       onReload();
     } catch {
-      setSyncMessage('Synk feilet.');
+      setSyncMessage('Oppdatering feilet. Prøv igjen senere.');
     } finally {
       setSyncBusy(false);
     }
@@ -380,7 +380,7 @@ function MeilisearchPanel({
   if (load.status === 'loading') {
     return (
       <section data-testid="admin-datakilder-meilisearch" className="text-sm text-muted-foreground">
-        Laster Meilisearch…
+        Laster tverrsøk…
       </section>
     );
   }
@@ -428,7 +428,7 @@ function MeilisearchPanel({
             onClick={() => void runSync()}
           >
             {syncBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-            Synk fm_tverrsok
+            Oppdater tverrsøksindeks
           </Button>
           <Button type="button" variant="ghost" className="min-h-11" onClick={onReload}>
             <RefreshCw className="mr-2 h-4 w-4" aria-hidden />
@@ -468,7 +468,7 @@ const meilisearchColumns: AdminResponsiveColumn<MeilisearchIndexOverviewRow>[] =
     header: 'Indeks',
     mobileLabel: 'Indeks',
     cell: (row: MeilisearchIndexOverviewRow) => (
-      <span className="font-mono text-xs sm:text-sm">{row.indexUid}</span>
+      <span className="text-sm font-medium text-foreground">{row.label}</span>
     ),
   },
   {
@@ -517,7 +517,7 @@ function MeilisearchSearchForm({
         onChange={(event) => setQuery(event.target.value)}
         placeholder="Skriv et testord"
         className="min-h-11"
-        aria-label="Test-søk i Meilisearch"
+        aria-label="Test-søk i tverrsøk"
       />
       <Button type="submit" className="min-h-11" disabled={searchBusy}>
         {searchBusy ? 'Søker…' : 'Kjør test-søk'}
@@ -613,7 +613,7 @@ export default function AdminDatakilderIndeksClient({
     try {
       const res = await fetch(`${apiBasePath}/meilisearch`, { cache: 'no-store' });
       if (!res.ok) {
-        setMeiliLoad({ status: 'error', message: 'Kunne ikke laste Meilisearch.' });
+        setMeiliLoad({ status: 'error', message: 'Kunne ikke laste tverrsøk.' });
         return;
       }
       setMeiliLoad({
@@ -621,7 +621,7 @@ export default function AdminDatakilderIndeksClient({
         data: (await res.json()) as DatakilderIndeksMeilisearchPayload,
       });
     } catch {
-      setMeiliLoad({ status: 'error', message: 'Kunne ikke laste Meilisearch.' });
+      setMeiliLoad({ status: 'error', message: 'Kunne ikke laste tverrsøk.' });
     }
   }, [apiBasePath]);
 
@@ -630,7 +630,7 @@ export default function AdminDatakilderIndeksClient({
     try {
       const res = await fetch(`${apiBasePath}/embed-queue`, { cache: 'no-store' });
       if (!res.ok) {
-        setEmbedQueueLoad({ status: 'error', message: 'Kunne ikke laste embed-kø.' });
+        setEmbedQueueLoad({ status: 'error', message: 'Kunne ikke laste tekstvektor-kø.' });
         return;
       }
       setEmbedQueueLoad({
@@ -638,7 +638,7 @@ export default function AdminDatakilderIndeksClient({
         data: (await res.json()) as DatakilderIndeksEmbedQueuePayload,
       });
     } catch {
-      setEmbedQueueLoad({ status: 'error', message: 'Kunne ikke laste embed-kø.' });
+      setEmbedQueueLoad({ status: 'error', message: 'Kunne ikke laste tekstvektor-kø.' });
     }
   }, [apiBasePath]);
 
@@ -671,7 +671,7 @@ export default function AdminDatakilderIndeksClient({
 
   const runEmbeddingCatchup = async () => {
     const confirmed = window.confirm(
-      'Starte trygg embedding-oppfrisking? Dette bruker samme mekanisme som pipeline-helse (kø, ikke sletting).',
+      'Starte trygg oppfrisking av tekstvektorer? Dette legger jobber i kø uten å slette eksisterende data.',
     );
     if (!confirmed) return;
     setCatchupBusy(true);
@@ -700,7 +700,7 @@ export default function AdminDatakilderIndeksClient({
         <PageHeader
           as="h2"
           title="Datakilder og indeks"
-          description="Kilder i databasen, Meilisearch-indekser, pgvector-dekning og status for innhenting."
+          description="Kilder i databasen, tverrsøk og tekstvektorer, samt status for innhentingstjenester."
         />
       </div>
 
@@ -729,7 +729,7 @@ export default function AdminDatakilderIndeksClient({
                 onClick={() => void runEmbeddingCatchup()}
               >
                 {catchupBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-                Synk embedding-kø
+                Oppfrisk tekstvektor-kø
               </Button>
             </div>
             {catchupMessage ? (

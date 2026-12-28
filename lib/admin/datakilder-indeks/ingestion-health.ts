@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { getSearxngBaseUrl } from '@/lib/chat/searxng';
 import { validatePublicAdminBrowserUrl } from '@/lib/admin/ops-tools/validate-admin-tool-url';
 import {
@@ -65,7 +67,7 @@ async function probeHttpOk(
     if (!response.ok) {
       return {
         status: response.status >= 500 ? 'down' : 'degraded',
-        message: `HTTP ${response.status}`,
+        message: `Tjenesten svarte med status ${response.status}`,
         latencyMs,
         httpStatus: response.status,
       };
@@ -152,6 +154,57 @@ async function loadChangedetectionWatches(
   }));
 }
 
+async function probeDocling(
+  baseUrl: string,
+  fetchImpl: FetchFn,
+): Promise<ProbeResult> {
+  const configuredKey = process.env.DOCLING_SERVE_API_KEY?.trim();
+  const healthUrl = joinUrl(baseUrl, '/health');
+
+  if (!configuredKey) {
+    const probe = await probeHttpOk(healthUrl, fetchImpl);
+    if (probe.httpStatus === 401 || probe.httpStatus === 403) {
+      return {
+        status: 'degraded',
+        message: 'API-nøkkel mangler (tjenesten svarer)',
+        latencyMs: probe.latencyMs,
+      };
+    }
+    if (probe.status === 'down') {
+      const fallback = await probeHttpOk(baseUrl, fetchImpl);
+      return {
+        status: fallback.status,
+        message: fallback.message,
+        latencyMs: fallback.latencyMs,
+      };
+    }
+    return {
+      status: probe.status,
+      message: probe.message,
+      latencyMs: probe.latencyMs,
+    };
+  }
+
+  const probe = await probeHttpOk(healthUrl, fetchImpl, {
+    headers: { 'X-Api-Key': configuredKey },
+  });
+  if (probe.status === 'down') {
+    const fallback = await probeHttpOk(baseUrl, fetchImpl, {
+      headers: { 'X-Api-Key': configuredKey },
+    });
+    return {
+      status: fallback.status,
+      message: fallback.message,
+      latencyMs: fallback.latencyMs,
+    };
+  }
+  return {
+    status: probe.status,
+    message: probe.message,
+    latencyMs: probe.latencyMs,
+  };
+}
+
 async function probeChangedetection(
   baseUrl: string,
   fetchImpl: FetchFn,
@@ -164,14 +217,14 @@ async function probeChangedetection(
     if (probe.httpStatus === 401 || probe.httpStatus === 403) {
       return {
         status: 'degraded',
-        message: 'CHANGEDETECTION_API_KEY mangler (tjenesten svarer)',
+        message: 'API-nøkkel mangler (tjenesten svarer)',
         latencyMs: probe.latencyMs,
       };
     }
     if (probe.status === 'healthy') {
       return {
         status: 'degraded',
-        message: 'CHANGEDETECTION_API_KEY mangler',
+        message: 'API-nøkkel mangler for endringsdeteksjon',
         latencyMs: probe.latencyMs,
       };
     }
@@ -204,7 +257,7 @@ async function probeService(
           id,
           label: 'SearXNG',
           status: 'not_configured',
-          message: 'SEARXNG_BASE_URL er ikke satt',
+          message: 'Søketjenesten er ikke konfigurert i admin.',
           latencyMs: null,
           adminUrl: publicAdminUrl('SEARXNG_ADMIN_URL'),
         };
@@ -228,9 +281,9 @@ async function probeService(
       if (!baseUrl) {
         return {
           id,
-          label: 'changedetection.io',
+          label: 'Endringsdeteksjon',
           status: 'not_configured',
-          message: 'CHANGEDETECTION_INTERNAL_URL er ikke satt',
+          message: 'Endringsdeteksjon er ikke konfigurert i admin.',
           latencyMs: null,
           adminUrl,
         };
@@ -238,7 +291,7 @@ async function probeService(
       const probe = await probeChangedetection(baseUrl, fetchImpl);
       return {
         id,
-        label: 'changedetection.io',
+        label: 'Endringsdeteksjon',
         status: probe.status,
         message: probe.message,
         latencyMs: probe.latencyMs,
@@ -253,7 +306,7 @@ async function probeService(
           id,
           label: 'Crawl4AI',
           status: 'not_configured',
-          message: 'CRAWL4AI_INTERNAL_URL er ikke satt',
+          message: 'Crawl-tjenesten er ikke konfigurert i admin.',
           latencyMs: null,
           adminUrl,
         };
@@ -281,20 +334,18 @@ async function probeService(
           id,
           label: 'Docling',
           status: 'not_configured',
-          message: 'DOCLING_INTERNAL_URL er ikke satt',
+          message: 'Dokling-tjenesten er ikke konfigurert i admin.',
           latencyMs: null,
           adminUrl,
         };
       }
-      const probe = await probeHttpOk(joinUrl(baseUrl, '/health'), fetchImpl);
-      const fallback =
-        probe.status === 'down' ? await probeHttpOk(baseUrl, fetchImpl) : probe;
+      const probe = await probeDocling(baseUrl, fetchImpl);
       return {
         id,
         label: 'Docling',
-        status: fallback.status,
-        message: fallback.message,
-        latencyMs: fallback.latencyMs,
+        status: probe.status,
+        message: probe.message,
+        latencyMs: probe.latencyMs,
         adminUrl,
       };
     }

@@ -65,7 +65,7 @@ export const adminDatakilderIndeksE2eMeilisearch: DatakilderIndeksMeilisearchPay
   indexes: [
     {
       indexUid: 'fm_tverrsok',
-      label: 'Tverrsøk (fm_tverrsok)',
+      label: 'Tverrsøk',
       numberOfDocuments: 12000,
       isIndexing: false,
       updatedAt: '2026-12-28T08:00:00.000Z',
@@ -92,7 +92,7 @@ export const adminDatakilderIndeksE2eIngestion: DatakilderIndeksIngestionPayload
   services: [
     {
       id: 'changedetection',
-      label: 'changedetection.io',
+      label: 'Endringsdeteksjon',
       status: 'healthy',
       message: null,
       latencyMs: 30,
@@ -152,7 +152,7 @@ export const adminDatakilderIndeksE2eEmbedQueue: DatakilderIndeksEmbedQueuePaylo
   pipelineHealthError: false,
   queue: {
     id: 'ollama-embed-cpu',
-    label: 'ollama-embed-cpu',
+    label: 'Embedding-tjeneste',
     configured: true,
     available: true,
     latencyMs: 24,

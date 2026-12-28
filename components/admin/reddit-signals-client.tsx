@@ -580,7 +580,7 @@ export default function RedditSignalsClient({
           Interessesignaler til internt arbeid. Tall er ikke offentlige kilder.
         </p>
         <ResearchViewTabs
-          active="signaler"
+          active="oppfanget"
           spikeBadgeActive={spikeBadgeActive}
           devPreview={devPreview}
         />

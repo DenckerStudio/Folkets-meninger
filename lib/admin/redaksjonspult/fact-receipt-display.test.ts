@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
 import {
+  buildEditorialInsightFactReceipt,
+  EDITORIAL_INSIGHT_FACT_RECEIPT_SCHEMA,
+} from '@/lib/admin/editorial-insight/internal-fact-receipt';
+import {
+  editorialFactReceiptReadinessFromInternal,
   extractUrlsFromPlainFactReceipt,
   factReceiptReadinessFromParsed,
   parseEditorialFactReceipt,
@@ -49,5 +54,23 @@ if (camelCase.kind === 'structured') {
   assert.equal(camelCase.verifiedNumbers[0]?.value, '1200');
   assert.equal(camelCase.verifiedDates[0]?.value, '2026-12-20');
 }
+
+const oneClickFact = buildEditorialInsightFactReceipt({
+  source: 'theme',
+  sourceId: 'stable-id',
+  periodDays: 7,
+  deterministic: { title: 'Tema fra innsikt' },
+  generatedAt: '2026-06-01T08:00:00.000Z',
+});
+const oneClickWrapper = {
+  schema: EDITORIAL_INSIGHT_FACT_RECEIPT_SCHEMA,
+  text: oneClickFact,
+};
+const oneClickParsed = parseEditorialFactReceipt(JSON.stringify(oneClickWrapper));
+assert.equal(oneClickParsed.kind, 'structured');
+assert.equal(
+  editorialFactReceiptReadinessFromInternal(oneClickWrapper, 0),
+  'delvis',
+);
 
 console.log('lib/admin/redaksjonspult/fact-receipt-display.test.ts ok');

@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { buildEditorialInsightFactReceipt } from '@/lib/admin/editorial-insight/internal-fact-receipt';
 import { createBlogDraft } from '@/lib/blog/service';
 import type { FormbricksFreeTextTheme } from '@/lib/admin/formbricks/types';
 
@@ -39,6 +40,15 @@ export async function createFormbricksPublishingStudioBlogDraft(
   ]
     .join('\n');
 
+  const generatedAt = new Date().toISOString();
+  const factReceipt = buildEditorialInsightFactReceipt({
+    source: 'formbricks_theme',
+    sourceId: `${input.surveyId}:${input.theme.title}`,
+    periodDays: 30,
+    deterministic: { surveyName: input.surveyName, themeTitle: input.theme.title },
+    generatedAt,
+  });
+
   const result = await createBlogDraft({
     slug,
     title: input.theme.title,
@@ -48,6 +58,7 @@ export async function createFormbricksPublishingStudioBlogDraft(
     source_event: `formbricks:${input.surveyId}`,
     review_note: 'Utkast fra Formbricks (Hva lurer folk på?). Krever manuell gjennomgang.',
     suggested_tags: ['formbricks', 'redaksjonsinnsikt'],
+    fact_receipt: factReceipt,
   });
 
   if (!result.ok) {

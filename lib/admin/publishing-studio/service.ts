@@ -12,9 +12,12 @@ import { parseWeeklySourcesFromStorage } from '@/lib/admin/publishing-studio/wee
 import type { WeeklyNewsletterSources } from '@/lib/admin/publishing-studio/weekly-newsletter/types';
 import {
   newsletterPatchTouchesContent,
+  publishingNewsletterDraftPendingStudioApproval,
+  publishingSomeDraftPendingStudioApproval,
   resolvePublishingWorkflowPatch,
   somePatchTouchesContent,
 } from '@/lib/admin/publishing-studio/workflow-patch';
+import { validatePublishingScheduledAtPatch } from '@/lib/admin/publishing-studio/validate-publishing-schedule';
 import type { NewsletterDraftItem } from '@/lib/admin/publishing-studio/newsletter-checklist';
 import { milestoneFromGenerationFingerprint } from '@/lib/admin/publishing-studio/some-motor/sak-milestone';
 import { getServiceSupabase } from '@/lib/supabase';
@@ -235,6 +238,14 @@ export async function createSomeDraftForAdmin(
   input: Record<string, unknown>,
   actorUserId: string,
 ): Promise<{ draft: SomeDraftRow | null; tableMissing: boolean; error?: string }> {
+  const scheduleCheck = validatePublishingScheduledAtPatch({
+    existingScheduledAt: null,
+    patchScheduledAt: input.scheduled_at,
+  });
+  if (!scheduleCheck.ok) {
+    return { draft: null, tableMissing: false, error: scheduleCheck.error };
+  }
+
   const workflowStatus = resolveWorkflowStatus({
     workflowStatus: parsePublishingWorkflowStatus(String(input.workflow_status ?? 'draft')),
     scheduledAt: typeof input.scheduled_at === 'string' ? input.scheduled_at : null,
@@ -288,11 +299,20 @@ export async function updateSomeDraftForAdmin(
   if (existing.tableMissing) return { draft: null, tableMissing: true };
   if (!existing.draft) return { draft: null, tableMissing: false };
 
+  const scheduleCheck = validatePublishingScheduledAtPatch({
+    existingScheduledAt: existing.draft.scheduledAt,
+    patchScheduledAt: patch.scheduled_at,
+  });
+  if (!scheduleCheck.ok) {
+    return { draft: null, tableMissing: false, error: scheduleCheck.error };
+  }
+
   const workflowResolved = resolvePublishingWorkflowPatch({
     existing: existing.draft.workflowStatus,
     patch,
     touchesContent: somePatchTouchesContent(patch),
     allowPostizInternalSync: options?.allowPostizInternalSync,
+    pendingStudioApproval: publishingSomeDraftPendingStudioApproval(existing.draft),
   });
   if (!workflowResolved.ok) {
     return { draft: null, tableMissing: false, error: workflowResolved.error };
@@ -504,7 +524,15 @@ export async function getNewsletterDraftForAdmin(id: string): Promise<{
 export async function createNewsletterDraftForAdmin(
   input: Record<string, unknown>,
   actorUserId: string,
-): Promise<{ draft: NewsletterDraftRow | null; tableMissing: boolean }> {
+): Promise<{ draft: NewsletterDraftRow | null; tableMissing: boolean; error?: string }> {
+  const scheduleCheck = validatePublishingScheduledAtPatch({
+    existingScheduledAt: null,
+    patchScheduledAt: input.scheduled_at,
+  });
+  if (!scheduleCheck.ok) {
+    return { draft: null, tableMissing: false, error: scheduleCheck.error };
+  }
+
   const workflowStatus = resolveWorkflowStatus({
     workflowStatus: parsePublishingWorkflowStatus(String(input.workflow_status ?? 'draft')),
     scheduledAt: typeof input.scheduled_at === 'string' ? input.scheduled_at : null,
@@ -546,10 +574,19 @@ export async function updateNewsletterDraftForAdmin(
   if (existing.tableMissing) return { draft: null, tableMissing: true };
   if (!existing.draft) return { draft: null, tableMissing: false };
 
+  const scheduleCheck = validatePublishingScheduledAtPatch({
+    existingScheduledAt: existing.draft.scheduledAt,
+    patchScheduledAt: patch.scheduled_at,
+  });
+  if (!scheduleCheck.ok) {
+    return { draft: null, tableMissing: false, error: scheduleCheck.error };
+  }
+
   const workflowResolved = resolvePublishingWorkflowPatch({
     existing: existing.draft.workflowStatus,
     patch,
     touchesContent: newsletterPatchTouchesContent(patch),
+    pendingStudioApproval: publishingNewsletterDraftPendingStudioApproval(existing.draft),
   });
   if (!workflowResolved.ok) {
     return { draft: null, tableMissing: false, error: workflowResolved.error };

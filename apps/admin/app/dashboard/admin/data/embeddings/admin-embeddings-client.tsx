@@ -127,7 +127,7 @@ export default function AdminEmbeddingsClient({
               className="rounded-xl border border-border bg-card p-4"
               data-testid="admin-embeddings-ollama-queue"
             >
-              <h4 className="font-semibold text-foreground">ollama-embed-cpu</h4>
+              <h4 className="font-semibold text-foreground">Embedding-tjeneste</h4>
               {pipelinePending !== null ? (
                 <p className="mt-1 text-sm text-muted-foreground">
                   Ventende tekstbiter i embedding-køen:{' '}

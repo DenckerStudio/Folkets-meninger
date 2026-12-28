@@ -1,4 +1,5 @@
 import { generateWithAnswerLlm, isAnswerLlmConfigured } from '@/lib/blog/answer-llm';
+import { stableInsightThemeId } from '@/lib/admin/editorial-insight/stable-theme-id';
 import type {
   EditorialInsightReaderSignal,
   EditorialInsightThemeGroup,
@@ -82,8 +83,8 @@ export function groupInsightThemesDeterministic(
   return [...buckets.values()]
     .sort((a, b) => b.score - a.score || a.title.localeCompare(b.title, 'nb'))
     .slice(0, limit)
-    .map((row, index) => ({
-      id: `theme:${index + 1}`,
+    .map((row) => ({
+      id: stableInsightThemeId(row.title),
       title: row.title,
       score: row.score,
       suggestedAction: row.suggestedAction,
@@ -218,7 +219,7 @@ ${input.readerSignals
         typeof row.title === 'string' && row.title.trim() ? row.title.trim() : `Tema ${index + 1}`;
       const resolved = resolveAiThemeFromBaseline(baseline, title, memberLabels);
       return {
-        id: `theme-ai:${index + 1}`,
+        id: stableInsightThemeId(title),
         title,
         score: resolved.score,
         suggestedAction:

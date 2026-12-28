@@ -12,6 +12,7 @@ import {
 import { formatBlogReviewState } from '@/lib/admin/blog-review-labels';
 import { listDebateSummaryPackagesForAdmin } from '@/lib/admin/research/debate-summary-drafts';
 import {
+  editorialFactReceiptReadinessFromInternal,
   factReceiptReadinessFromParsed,
   parseEditorialFactReceipt,
 } from '@/lib/admin/redaksjonspult/fact-receipt-display';
@@ -382,7 +383,10 @@ export async function fetchEditorialQueueItems(
         updatedAt,
         calendarAt: draft.scheduledAt ?? updatedAt,
         sourceCount: 0,
-        factReceiptReadiness: 'mangler',
+        factReceiptReadiness: editorialFactReceiptReadinessFromInternal(
+          draft.internalFactReceipt,
+          0,
+        ),
         priority: editorialQueuePriorityScore({ status, updatedAt }),
         reviewHref: reviewHref(key),
         hint: SOME_CHANNEL_LABELS[draft.channel] ?? draft.channel,

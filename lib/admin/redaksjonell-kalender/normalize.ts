@@ -10,6 +10,11 @@ import type {
   EditorialCalendarStatus,
   EditorialChannelMeta,
 } from '@/lib/admin/redaksjonell-kalender/types';
+import {
+  publiseringsstudioNewsletterDraftHref,
+  publiseringsstudioSomeDraftHref,
+} from '@/lib/admin/publishing-studio/navigation';
+import type { NewsletterDraftRow, SomeDraftRow } from '@/lib/admin/publishing-studio/service';
 import type { PayloadPost } from '@/lib/cms/types';
 
 const MS_PER_DAY = 86_400_000;
@@ -169,6 +174,7 @@ export function mapListmonkCampaignToCalendarItem(
     calendarAt,
     reviewHref,
     reviewHrefExternal: true,
+    rescheduleDisabled: true,
     subtitle: row.name?.trim() || null,
   };
 }
@@ -185,6 +191,98 @@ function trimPostizContent(content: string | null | undefined): string {
   const text = (content ?? '').replace(/\s+/g, ' ').trim();
   if (!text) return 'Uten tekst';
   return text.length > 120 ? `${text.slice(0, 117)}…` : text;
+}
+
+function isLocalDraftSchedulable(workflowStatus: SomeDraftRow['workflowStatus']): boolean {
+  return workflowStatus !== 'avvist';
+}
+
+export function mapLocalSomeDraftUnscheduledItem(draft: SomeDraftRow): EditorialCalendarItem | null {
+  if (draft.scheduledAt?.trim()) return null;
+  if (!isLocalDraftSchedulable(draft.workflowStatus)) return null;
+  const title = draft.relatedTitle?.trim() || draft.bodyText.trim().slice(0, 120) || 'SoMe-utkast';
+  const updatedMs = parseIsoMs(draft.updatedAt) ?? Date.now();
+  return {
+    id: `some:local:${draft.id}`,
+    channel: 'some',
+    status: 'utkast',
+    title,
+    calendarAt: new Date(updatedMs).toISOString(),
+    reviewHref: publiseringsstudioSomeDraftHref(draft.id),
+    reviewHrefExternal: false,
+    schedulePending: true,
+    subtitle: 'Uplanlagt lokalt SoMe-utkast',
+  };
+}
+
+export function mapLocalNewsletterDraftUnscheduledItem(
+  draft: NewsletterDraftRow,
+): EditorialCalendarItem | null {
+  if (draft.scheduledAt?.trim()) return null;
+  if (draft.workflowStatus === 'avvist') return null;
+  const title = draft.subject.trim() || 'Nyhetsbrev-utkast';
+  const updatedMs = parseIsoMs(draft.updatedAt) ?? Date.now();
+  return {
+    id: `nyhetsbrev:local:${draft.id}`,
+    channel: 'nyhetsbrev',
+    status: 'utkast',
+    title,
+    calendarAt: new Date(updatedMs).toISOString(),
+    reviewHref: publiseringsstudioNewsletterDraftHref(draft.id),
+    reviewHrefExternal: false,
+    schedulePending: true,
+    subtitle: 'Uplanlagt lokalt nyhetsbrev-utkast',
+  };
+}
+
+export function mapLocalSomeDraftToCalendarItem(
+  draft: SomeDraftRow,
+  now: Date,
+): EditorialCalendarItem | null {
+  const scheduledMs = parseIsoMs(draft.scheduledAt);
+  if (scheduledMs === null) return null;
+  const nowMs = now.getTime();
+  const status: EditorialCalendarStatus =
+    draft.workflowStatus === 'godkjent' || draft.workflowStatus === 'til_godkjenning'
+      ? 'planlagt'
+      : draft.workflowStatus === 'scheduled' || scheduledMs > nowMs
+        ? 'planlagt'
+        : 'utkast';
+
+  const title = draft.relatedTitle?.trim() || draft.bodyText.trim().slice(0, 120) || 'SoMe-utkast';
+  return {
+    id: `some:local:${draft.id}`,
+    channel: 'some',
+    status,
+    title,
+    calendarAt: new Date(scheduledMs).toISOString(),
+    reviewHref: publiseringsstudioSomeDraftHref(draft.id),
+    reviewHrefExternal: false,
+    subtitle: 'Lokalt SoMe-utkast',
+  };
+}
+
+export function mapLocalNewsletterDraftToCalendarItem(
+  draft: NewsletterDraftRow,
+  now: Date,
+): EditorialCalendarItem | null {
+  const scheduledMs = parseIsoMs(draft.scheduledAt);
+  if (scheduledMs === null) return null;
+  const nowMs = now.getTime();
+  const status: EditorialCalendarStatus =
+    draft.workflowStatus === 'scheduled' || scheduledMs > nowMs ? 'planlagt' : 'utkast';
+
+  const title = draft.subject.trim() || 'Nyhetsbrev-utkast';
+  return {
+    id: `nyhetsbrev:local:${draft.id}`,
+    channel: 'nyhetsbrev',
+    status,
+    title,
+    calendarAt: new Date(scheduledMs).toISOString(),
+    reviewHref: publiseringsstudioNewsletterDraftHref(draft.id),
+    reviewHrefExternal: false,
+    subtitle: 'Lokalt nyhetsbrev-utkast',
+  };
 }
 
 export function mapPostizPostToCalendarItem(row: PostizPostRow): EditorialCalendarItem | null {
@@ -220,6 +318,7 @@ export function mapPostizPostToCalendarItem(row: PostizPostRow): EditorialCalend
     calendarAt: pickCalendarAt(row.publishDate),
     reviewHref,
     reviewHrefExternal: true,
+    rescheduleDisabled: true,
     subtitle: row.integration?.name?.trim() || null,
   };
 }

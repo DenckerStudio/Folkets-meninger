@@ -82,16 +82,39 @@ export function pickPrimaryVotering(voteringer: SakVotering[]): SakVotering | nu
 }
 
 export async function fetchSakVoteringer(sakId: string): Promise<SakVotering[]> {
+  const result = await fetchSakVoteringerForVerification(sakId);
+  return result.ok ? result.data : [];
+}
+
+export type StortingetVoteringFetchResult =
+  | { ok: true; data: SakVotering[] }
+  | { ok: false; kind: 'upstream' | 'not_found'; error?: string };
+
+/** Fresh voteringer for blog post-update verification (no ISR cache). */
+export async function fetchSakVoteringerForVerification(
+  sakId: string,
+): Promise<StortingetVoteringFetchResult> {
   try {
     const res = await fetch(
       stortingetUrl('/eksport/voteringer', { sakid: sakId, format: 'json' satisfies StortingetFormat }),
-      { next: { revalidate: 3600 } },
+      { cache: 'no-store', signal: AbortSignal.timeout(25_000) },
     );
-    if (!res.ok) return [];
+    if (!res.ok) {
+      return {
+        ok: false,
+        kind: res.status === 404 ? 'not_found' : 'upstream',
+        error: `HTTP ${res.status}`,
+      };
+    }
     const json = (await res.json()) as VoteringerResponse;
-    return asList(json.sak_votering_liste).filter((v) => typeof v.votering_id === 'number');
+    const data = asList(json.sak_votering_liste).filter((v) => typeof v.votering_id === 'number');
+    return { ok: true, data };
   } catch (error) {
     console.error('[voteringer] Kunne ikke hente Stortingets voteringer:', error);
-    return [];
+    return {
+      ok: false,
+      kind: 'upstream',
+      error: error instanceof Error ? error.message : String(error),
+    };
   }
 }
