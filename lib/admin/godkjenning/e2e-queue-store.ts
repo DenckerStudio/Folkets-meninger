@@ -4,9 +4,11 @@ import type { EditorialReviewDetail } from '@/lib/admin/redaksjonspult/review-de
 import type { IssueTranslationAdminRow } from '@/lib/issue-translations/admin-service';
 import type { IssueContentDraftAdminRow } from '@/lib/issue-content-drafts/admin-service';
 import { e2eAboutPendingDrafts, e2eIssueContentDrafts } from '@/lib/admin/mobile-phase1/e2e-fixtures';
+import { e2eResetBlogChannelDrafts } from '@/lib/admin/godkjenning/e2e-blog-channel-drafts';
 
 let summaryApproved = false;
 let blogReviewState: 'utkast' | 'til_vurdering' | 'avvist' = 'utkast';
+let blogContentFeedbackApproved = false;
 const translationPublished = new Map<string, boolean>();
 const translationDismissed = new Set<string>();
 let issueDraftDismissed = false;
@@ -80,9 +82,9 @@ const BASE_ITEMS: EditorialQueueItem[] = [
     hint: null,
   },
   {
-    key: 'blogginnlegg:e2e-blog-1',
+    key: 'blogginnlegg:900002',
     contentType: 'blogginnlegg',
-    contentId: 'e2e-blog-1',
+    contentId: '900002',
     title: 'E2E bloggutkast',
     ingress: 'Ingress for redigeringstest.',
     status: 'utkast',
@@ -92,14 +94,14 @@ const BASE_ITEMS: EditorialQueueItem[] = [
     sourceCount: 2,
     factReceiptReadiness: 'klar',
     priority: 70,
-    reviewHref: '/dashboard/admin/godkjenning?item=blogginnlegg%3Ae2e-blog-1',
+    reviewHref: '/dashboard/admin/godkjenning?item=blogginnlegg%3A900002',
     hint: null,
   },
 ];
 
 export function e2eListGodkjenningQueueItems(): EditorialQueueItem[] {
   return BASE_ITEMS.map((item): EditorialQueueItem => {
-    if (item.key === 'blogginnlegg:e2e-blog-1') {
+    if (item.key === 'blogginnlegg:900002') {
       if (blogReviewState === 'avvist') {
         return { ...item, status: 'avvist', statusLabel: 'Avvist' };
       }
@@ -135,13 +137,25 @@ export function e2eApplyContentFeedback(input: {
   contentType: string;
   contentId: string;
   verdict: string;
-}): { ok: true } | { ok: false; error: string; status: number } {
+}): { ok: true; regeneration?: boolean } | { ok: false; error: string; status: number } {
+  if (input.contentType === 'blog_post' && input.contentId === '900002') {
+    if (input.verdict === 'approve') {
+      blogContentFeedbackApproved = true;
+      return { ok: true, regeneration: false };
+    }
+    if (input.verdict === 'reject') {
+      blogReviewState = 'avvist';
+      return { ok: true, regeneration: false };
+    }
+    return { ok: false, error: 'Ugyldig dom.', status: 400 };
+  }
+
   if (input.contentType !== 'ai_summary' || input.contentId !== '900001') {
     return { ok: false, error: 'Ukjent innhold i E2E.', status: 400 };
   }
   if (input.verdict === 'approve' || input.verdict === 'reject' || input.verdict === 'neutral') {
     summaryApproved = true;
-    return { ok: true };
+    return { ok: true, regeneration: true };
   }
   return { ok: false, error: 'Ugyldig dom.', status: 400 };
 }
@@ -150,7 +164,7 @@ export function e2ePatchGodkjenningReviewState(
   itemKey: string,
   reviewState: 'til_vurdering' | 'ny' | 'avvist',
 ): { ok: true } | { ok: false; error: string; status: number } {
-  if (itemKey !== 'blogginnlegg:e2e-blog-1') {
+  if (itemKey !== 'blogginnlegg:900002') {
     return { ok: false, error: 'Handlingen gjelder bare bloggutkast i E2E.', status: 400 };
   }
   if (reviewState === 'avvist') blogReviewState = 'avvist';
@@ -195,14 +209,14 @@ export function e2eLoadGodkjenningReviewDetail(itemKey: string): EditorialReview
     };
   }
 
-  if (itemKey === 'blogginnlegg:e2e-blog-1') {
+  if (itemKey === 'blogginnlegg:900002') {
     const reviewState =
       blogReviewState === 'avvist' ? 'avvist' : blogReviewState === 'til_vurdering' ? 'til_vurdering' : 'ny';
     return {
       kind: 'blog',
       contentType: 'blogginnlegg',
       draft: {
-        id: 'e2e-blog-1',
+        id: '900002',
         slug: 'e2e-bloggutkast',
         title: 'E2E bloggutkast',
         excerpt: 'Ingress for redigeringstest.',
@@ -328,6 +342,8 @@ export function e2ePatchAboutPending(input: {
 export function resetGodkjenningE2eStore(): void {
   summaryApproved = false;
   blogReviewState = 'utkast';
+  blogContentFeedbackApproved = false;
+  e2eResetBlogChannelDrafts();
   translationPublished.clear();
   translationDismissed.clear();
   issueDraftDismissed = false;

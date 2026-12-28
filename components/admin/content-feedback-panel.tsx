@@ -63,6 +63,11 @@ export type ContentFeedbackPanelProps = {
   className?: string;
   /** Når minst ett blogginnlegg er publisert/planlagt i dag (Oslo), vis planleggingsvalg. */
   blogPostsTodayOslo?: number;
+  /**
+   * Ved godkjenning: ikke auto-lukk panelet (f.eks. valgfrie kanalutkast etter blogg).
+   * onSaved kalles fortsatt, men uten utsatt fokus/lukk-timer.
+   */
+  deferCloseOnApprove?: boolean;
 };
 
 export function ContentFeedbackPanel({
@@ -79,6 +84,7 @@ export function ContentFeedbackPanel({
   contentFeedbackApiPath = '/api/admin/content-feedback',
   className,
   blogPostsTodayOslo = 0,
+  deferCloseOnApprove = false,
 }: ContentFeedbackPanelProps) {
   const titleId = useId();
   const noteId = useId();
@@ -379,20 +385,26 @@ export function ContentFeedbackPanel({
         onQueueRefresh?.();
       }
       if (onSaved && !regenerationHintActive) {
-        const fire = () => {
-          skipRef.current?.focus();
+        const deferClose =
+          deferCloseOnApprove && contentType === 'blog_post' && effectiveVerdict === 'approve';
+        if (deferClose) {
           onSaved();
-        };
-        pendingSavedRef.current = { draftKey, fire };
-        closeTimerRef.current = window.setTimeout(() => {
-          closeTimerRef.current = null;
-          if (pendingSavedRef.current?.draftKey !== draftKey) {
-            return;
-          }
-          pendingSavedRef.current = null;
-          setSaveSucceeded(false);
-          fire();
-        }, SAVE_CLOSE_DELAY_MS);
+        } else {
+          const fire = () => {
+            skipRef.current?.focus();
+            onSaved();
+          };
+          pendingSavedRef.current = { draftKey, fire };
+          closeTimerRef.current = window.setTimeout(() => {
+            closeTimerRef.current = null;
+            if (pendingSavedRef.current?.draftKey !== draftKey) {
+              return;
+            }
+            pendingSavedRef.current = null;
+            setSaveSucceeded(false);
+            fire();
+          }, SAVE_CLOSE_DELAY_MS);
+        }
       }
     } catch {
       setError(SAVE_ERROR_MESSAGE);

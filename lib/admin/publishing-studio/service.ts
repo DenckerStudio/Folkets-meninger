@@ -539,21 +539,33 @@ export async function createNewsletterDraftForAdmin(
   });
 
   const service = getServiceSupabase();
+  const insertRow: Record<string, unknown> = {
+    draft_name: typeof input.draft_name === 'string' ? input.draft_name : '',
+    subject: input.subject ?? '',
+    preheader: input.preheader ?? '',
+    intro_text: input.intro_text ?? '',
+    body_html: input.body_html ?? '',
+    weekly_sources: input.weekly_sources ?? {},
+    items: input.items ?? [],
+    workflow_status: workflowStatus,
+    scheduled_at: input.scheduled_at ?? null,
+    created_by: actorUserId,
+    updated_by: actorUserId,
+  };
+  if (typeof input.generation_fingerprint === 'string' && input.generation_fingerprint.trim()) {
+    insertRow.generation_fingerprint = input.generation_fingerprint.trim();
+  }
+  if (
+    input.internal_fact_receipt &&
+    typeof input.internal_fact_receipt === 'object' &&
+    !Array.isArray(input.internal_fact_receipt)
+  ) {
+    insertRow.internal_fact_receipt = input.internal_fact_receipt;
+  }
+
   const { data, error } = await service
     .from('publishing_newsletter_drafts')
-    .insert({
-      draft_name: typeof input.draft_name === 'string' ? input.draft_name : '',
-      subject: input.subject ?? '',
-      preheader: input.preheader ?? '',
-      intro_text: input.intro_text ?? '',
-      body_html: input.body_html ?? '',
-      weekly_sources: input.weekly_sources ?? {},
-      items: input.items ?? [],
-      workflow_status: workflowStatus,
-      scheduled_at: input.scheduled_at ?? null,
-      created_by: actorUserId,
-      updated_by: actorUserId,
-    })
+    .insert(insertRow)
     .select(NEWSLETTER_SELECT)
     .single();
 

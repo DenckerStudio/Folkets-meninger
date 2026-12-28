@@ -56,14 +56,33 @@ test.describe('Admin utkastkø (samlet kø)', () => {
     await expect(page.getByTestId('godkjenning-review-pane')).toBeHidden();
 
     await page.goto(`${E2E_PAGE}?type=blogg-redaksjon`, { waitUntil: 'domcontentloaded' });
-    await page.getByTestId('godkjenning-open-blogginnlegg--e2e-blog-1').click();
+    await page.getByTestId('godkjenning-open-blogginnlegg--900002').click();
     await expect(page.getByRole('heading', { name: 'E2E bloggutkast' })).toBeVisible();
     await page.getByRole('button', { name: 'Sett klar til vurdering' }).click();
     await expect(page.getByText('Markert klar til vurdering.')).toBeVisible();
     await page.getByTestId('godkjenning-back-to-list').click();
     await expect(page.getByTestId('godkjenning-queue-list').getByText('Til vurdering')).toBeVisible();
 
-    await page.getByTestId('godkjenning-open-blogginnlegg--e2e-blog-1').click();
+    await page.getByTestId('godkjenning-open-blogginnlegg--900002').click();
+    await page.getByRole('button', { name: 'Godkjenn', exact: true }).click();
+    await page.getByRole('button', { name: 'Lagre tilbakemelding' }).click();
+    await expect(page.getByTestId('blog-approval-channel-drafts')).toBeVisible();
+    const someBtn = page.getByTestId('blog-approval-channel-some');
+    await someBtn.click();
+    await expect(someBtn).toHaveText(/SoMe-utkast klare/);
+    await expect(someBtn).toBeDisabled();
+    const shlinkBtn = page.getByTestId('blog-approval-channel-shlink');
+    await shlinkBtn.click();
+    await expect(page.getByText('Kortlenke opprettet.')).toBeVisible();
+    await expect(shlinkBtn).toBeDisabled();
+    await page.getByTestId('blog-approval-channel-done').click();
+    await expect(page.getByTestId('blog-approval-channel-drafts')).toBeHidden();
+
+    if (base) {
+      await request.post(`${base}/api/e2e/godkjenning-queue/reset`);
+    }
+    await page.goto(`${E2E_PAGE}?type=blogg-redaksjon`, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('godkjenning-open-blogginnlegg--900002').click();
     await page.getByRole('button', { name: /Forkast \/ arkiver/ }).click();
     await expect(page.getByText('Utkastet er avvist.')).toBeVisible();
 
@@ -105,7 +124,7 @@ test.describe('Admin utkastkø (samlet kø)', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${E2E_PAGE}?type=blogg-redaksjon`, { waitUntil: 'domcontentloaded' });
 
-    await page.getByTestId('godkjenning-open-blogginnlegg--e2e-blog-1').click();
+    await page.getByTestId('godkjenning-open-blogginnlegg--900002').click();
     await expect(page.getByTestId('godkjenning-review-slot')).toBeVisible();
     await expect(page.getByTestId('godkjenning-queue-list')).toBeHidden();
 
@@ -121,7 +140,7 @@ test.describe('Admin utkastkø (samlet kø)', () => {
     await page.getByTestId('godkjenning-back-to-list').click();
     await expect(page.getByTestId('godkjenning-queue-list')).toBeVisible();
 
-    await page.getByTestId('godkjenning-open-blogginnlegg--e2e-blog-1').click();
+    await page.getByTestId('godkjenning-open-blogginnlegg--900002').click();
     await page.getByRole('button', { name: /Forkast \/ arkiver/ }).click();
     await expect(page.getByText('Utkastet er avvist.')).toBeVisible();
 
