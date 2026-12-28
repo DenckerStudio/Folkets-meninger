@@ -71,20 +71,29 @@ type Props = {
   initialData: AdminEmbeddingCoverage;
   embedded?: boolean;
   embedQueuePending?: number | null;
+  embedQueuePipelineMessage?: string | null;
 };
 
 export default function AdminEmbeddingsClient({
   initialData,
   embedded = false,
   embedQueuePending = null,
+  embedQueuePipelineMessage = null,
 }: Props) {
   const backlog = initialData.backlogHealth;
   const pendingV2Total =
     backlog && typeof backlog.pending_v2_total === 'number' ? backlog.pending_v2_total : null;
 
+  const pipelinePendingFromCoverage =
+    backlog && typeof backlog.pending_v2_total === 'number' ? backlog.pending_v2_total : null;
   const pipelinePending =
-    embedQueuePending ??
-    (backlog && typeof backlog.pending_v2_total === 'number' ? backlog.pending_v2_total : null);
+    embedQueuePending !== null && embedQueuePending !== undefined
+      ? embedQueuePending
+      : embedQueuePipelineMessage
+        ? null
+        : pipelinePendingFromCoverage;
+  const showOllamaQueueCard =
+    pipelinePending !== null || Boolean(embedQueuePipelineMessage);
 
   return (
     <div className="space-y-6">
@@ -113,18 +122,25 @@ export default function AdminEmbeddingsClient({
             Generert {formatNbDate(initialData.generatedAt)}. Tallene er lesetilgang mot produksjonsdata.
           </p>
 
-          {pipelinePending !== null ? (
+          {showOllamaQueueCard ? (
             <div
               className="rounded-xl border border-border bg-card p-4"
               data-testid="admin-embeddings-ollama-queue"
             >
               <h4 className="font-semibold text-foreground">ollama-embed-cpu</h4>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Ventende tekstbiter i embedding-køen:{' '}
-                <span className="font-semibold tabular-nums text-foreground">
-                  {formatInt(pipelinePending)}
-                </span>
-              </p>
+              {pipelinePending !== null ? (
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Ventende tekstbiter i embedding-køen:{' '}
+                  <span className="font-semibold tabular-nums text-foreground">
+                    {formatInt(pipelinePending)}
+                  </span>
+                </p>
+              ) : (
+                <p className="mt-1 text-sm text-destructive" role="status">
+                  {embedQueuePipelineMessage ??
+                    'Kunne ikke lese ventende tekstbiter i embedding-køen.'}
+                </p>
+              )}
             </div>
           ) : null}
 

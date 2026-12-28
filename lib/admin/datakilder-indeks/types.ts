@@ -28,11 +28,15 @@ export type CrawlErrorRow = {
   updatedAt: string | null;
 };
 
+export type CrawlErrorsLoadStatus = 'ready' | 'error' | 'not_configured';
+
 export type DatakilderIndeksIngestionPayload = {
   status: 'ready' | 'partial';
   services: IngestionServiceRow[];
   changedetectionWatches: ChangedetectionWatchRow[];
   recentCrawlErrors: CrawlErrorRow[];
+  crawlErrorsStatus: CrawlErrorsLoadStatus;
+  crawlErrorsMessage: string | null;
   warnings: string[];
 };
 
@@ -60,10 +64,20 @@ export type EmbedQueueRow = {
   configured: boolean;
   available: boolean;
   latencyMs: number | null;
-  embeddingQueuePending: number;
+  /** null når pipeline-kø ikke kunne leses */
+  embeddingQueuePending: number | null;
 };
 
-export type DatakilderIndeksEmbedQueuePayload = {
-  status: 'ready' | 'not_configured';
-  queue: EmbedQueueRow | null;
-};
+export type DatakilderIndeksEmbedQueuePayload =
+  | { status: 'not_configured'; queue: null }
+  | {
+      status: 'ready';
+      queue: EmbedQueueRow;
+      pipelineHealthError: false;
+    }
+  | {
+      status: 'ready';
+      queue: EmbedQueueRow;
+      pipelineHealthError: true;
+      message: string;
+    };

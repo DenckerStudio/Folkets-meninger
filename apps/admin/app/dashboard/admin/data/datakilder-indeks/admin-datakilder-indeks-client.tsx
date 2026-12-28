@@ -223,7 +223,17 @@ function IngestionHealthSection({
         </DatakilderSubsection>
       ) : null}
 
-      {data.recentCrawlErrors.length > 0 ? (
+      {data.crawlErrorsStatus === 'error' ? (
+        <p
+          className="text-sm text-destructive"
+          data-testid="admin-datakilder-crawl-errors-error"
+          role="status"
+        >
+          {data.crawlErrorsMessage ?? 'Kunne ikke laste nylige innhentingsfeil.'}
+        </p>
+      ) : null}
+
+      {data.crawlErrorsStatus === 'ready' && data.recentCrawlErrors.length > 0 ? (
         <DatakilderSubsection title="Nylige innhentingsfeil">
           <AdminResponsiveDataTable
             data-testid="admin-datakilder-crawl-errors"
@@ -340,7 +350,7 @@ function MeilisearchPanel({
 
   const runSync = async () => {
     const confirmed = window.confirm(
-      'Synkronisere Meilisearch på nytt? Dette legger inn/oppdaterer dokumenter via eksisterende sync-mekanisme. Ingen data slettes.',
+      'Synkronisere indeksen fm_tverrsok på nytt? Dette legger inn/oppdaterer dokumenter via eksisterende sync-mekanisme. Ingen data slettes.',
     );
     if (!confirmed) return;
     setSyncBusy(true);
@@ -418,7 +428,7 @@ function MeilisearchPanel({
             onClick={() => void runSync()}
           >
             {syncBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-            Synk / Reindekser
+            Synk fm_tverrsok
           </Button>
           <Button type="button" variant="ghost" className="min-h-11" onClick={onReload}>
             <RefreshCw className="mr-2 h-4 w-4" aria-hidden />
@@ -646,9 +656,17 @@ export default function AdminDatakilderIndeksClient({
     router.replace(datakilderIndeksHref(next, pageBasePath));
   };
 
-  const embedQueuePending =
-    embedQueueLoad.status === 'ready' && embedQueueLoad.data.queue
-      ? embedQueueLoad.data.queue.embeddingQueuePending
+  const embedQueuePayload =
+    embedQueueLoad.status === 'ready' && embedQueueLoad.data.status !== 'not_configured'
+      ? embedQueueLoad.data
+      : null;
+
+  const embedQueuePending = embedQueuePayload?.queue?.embeddingQueuePending ?? null;
+  const embedQueuePipelineMessage =
+    embedQueuePayload &&
+    embedQueuePayload.status === 'ready' &&
+    embedQueuePayload.pipelineHealthError
+      ? embedQueuePayload.message
       : null;
 
   const runEmbeddingCatchup = async () => {
@@ -723,6 +741,7 @@ export default function AdminDatakilderIndeksClient({
               initialData={initialEmbeddings}
               embedded
               embedQueuePending={embedQueuePending}
+              embedQueuePipelineMessage={embedQueuePipelineMessage}
             />
           </div>
         ) : null}

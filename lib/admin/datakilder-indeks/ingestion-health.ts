@@ -1,7 +1,5 @@
-import 'server-only';
-
 import { getSearxngBaseUrl } from '@/lib/chat/searxng';
-import { validateAdminToolUrl } from '@/lib/admin/ops-tools/validate-admin-tool-url';
+import { validatePublicAdminBrowserUrl } from '@/lib/admin/ops-tools/validate-admin-tool-url';
 import {
   fetchJsonWithTimeout,
   responseBodyLooksLikeHtml,
@@ -41,11 +39,15 @@ function joinUrl(base: string, path: string): string {
   return `${base.replace(/\/+$/, '')}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
+function publicAdminUrl(envKey: string): string | null {
+  return validatePublicAdminBrowserUrl(process.env[envKey]);
+}
+
 async function probeHttpOk(
   url: string,
   fetchImpl: FetchFn,
   init?: RequestInit,
-): Promise<ProbeResult> {
+): Promise<ProbeResult & { httpStatus?: number }> {
   const started = Date.now();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
@@ -65,6 +67,7 @@ async function probeHttpOk(
         status: response.status >= 500 ? 'down' : 'degraded',
         message: `HTTP ${response.status}`,
         latencyMs,
+        httpStatus: response.status,
       };
     }
     const contentType = response.headers.get('content-type');
@@ -74,9 +77,10 @@ async function probeHttpOk(
         status: 'degraded',
         message: 'Svarte med HTML (sjekk URL og tilgang)',
         latencyMs,
+        httpStatus: response.status,
       };
     }
-    return { status: 'healthy', message: null, latencyMs };
+    return { status: 'healthy', message: null, latencyMs, httpStatus: response.status };
   } catch (err) {
     if (err instanceof Error && err.name === 'AbortError') {
       return { status: 'down', message: 'Tidsavbrudd', latencyMs: null };
@@ -95,6 +99,18 @@ type ChangedetectionWatchApiRow = {
   last_changed?: number;
 };
 
+function parseChangedetectionWatchResponse(data: unknown): ChangedetectionWatchApiRow[] {
+  if (Array.isArray(data)) {
+    return data.filter((row) => row && typeof row === 'object') as ChangedetectionWatchApiRow[];
+  }
+  if (data && typeof data === 'object') {
+    return Object.values(data as Record<string, unknown>).filter(
+      (row): row is ChangedetectionWatchApiRow => row !== null && typeof row === 'object',
+    );
+  }
+  return [];
+}
+
 async function loadChangedetectionWatches(
   baseUrl: string,
   fetchImpl: FetchFn,
@@ -103,7 +119,7 @@ async function loadChangedetectionWatches(
   if (!apiKey) return [];
 
   const url = joinUrl(baseUrl, '/api/v1/watch');
-  const result = await fetchJsonWithTimeout<{ watches?: ChangedetectionWatchApiRow[] }>(
+  const result = await fetchJsonWithTimeout<unknown>(
     url,
     {
       method: 'GET',
@@ -116,11 +132,12 @@ async function loadChangedetectionWatches(
     PROBE_TIMEOUT_MS,
   );
 
-  if (!result.ok || !Array.isArray(result.data.watches)) {
+  if (!result.ok) {
     return [];
   }
 
-  return result.data.watches.slice(0, 12).map((row) => ({
+  const rows = parseChangedetectionWatchResponse(result.data);
+  return rows.slice(0, 12).map((row) => ({
     uuid: String(row.uuid ?? ''),
     title: String(row.title ?? row.url ?? 'Ukjent kilde'),
     url: String(row.url ?? ''),
@@ -133,6 +150,46 @@ async function loadChangedetectionWatches(
         ? new Date(row.last_changed * 1000).toISOString()
         : null,
   }));
+}
+
+async function probeChangedetection(
+  baseUrl: string,
+  fetchImpl: FetchFn,
+): Promise<ProbeResult> {
+  const apiKey = process.env.CHANGEDETECTION_API_KEY?.trim();
+  const url = joinUrl(baseUrl, '/api/v1/systeminfo');
+
+  if (!apiKey) {
+    const probe = await probeHttpOk(url, fetchImpl);
+    if (probe.httpStatus === 401 || probe.httpStatus === 403) {
+      return {
+        status: 'degraded',
+        message: 'CHANGEDETECTION_API_KEY mangler (tjenesten svarer)',
+        latencyMs: probe.latencyMs,
+      };
+    }
+    if (probe.status === 'healthy') {
+      return {
+        status: 'degraded',
+        message: 'CHANGEDETECTION_API_KEY mangler',
+        latencyMs: probe.latencyMs,
+      };
+    }
+    return {
+      status: probe.status,
+      message: probe.message,
+      latencyMs: probe.latencyMs,
+    };
+  }
+
+  const probe = await probeHttpOk(url, fetchImpl, {
+    headers: { 'x-api-key': apiKey },
+  });
+  return {
+    status: probe.status,
+    message: probe.message,
+    latencyMs: probe.latencyMs,
+  };
 }
 
 async function probeService(
@@ -149,7 +206,7 @@ async function probeService(
           status: 'not_configured',
           message: 'SEARXNG_BASE_URL er ikke satt',
           latencyMs: null,
-          adminUrl: validateAdminToolUrl(process.env.SEARXNG_ADMIN_URL),
+          adminUrl: publicAdminUrl('SEARXNG_ADMIN_URL'),
         };
       }
       const probe = await probeHttpOk(
@@ -162,12 +219,12 @@ async function probeService(
         status: probe.status,
         message: probe.message,
         latencyMs: probe.latencyMs,
-        adminUrl: validateAdminToolUrl(process.env.SEARXNG_ADMIN_URL) ?? baseUrl,
+        adminUrl: publicAdminUrl('SEARXNG_ADMIN_URL'),
       };
     }
     case 'changedetection': {
       const baseUrl = readInternalUrl('CHANGEDETECTION_INTERNAL_URL');
-      const adminUrl = validateAdminToolUrl(process.env.CHANGEDETECTION_ADMIN_URL);
+      const adminUrl = publicAdminUrl('CHANGEDETECTION_ADMIN_URL');
       if (!baseUrl) {
         return {
           id,
@@ -178,23 +235,19 @@ async function probeService(
           adminUrl,
         };
       }
-      const probe = await probeHttpOk(joinUrl(baseUrl, '/api/v1/systeminfo'), fetchImpl, {
-        headers: process.env.CHANGEDETECTION_API_KEY
-          ? { 'x-api-key': process.env.CHANGEDETECTION_API_KEY.trim() }
-          : undefined,
-      });
+      const probe = await probeChangedetection(baseUrl, fetchImpl);
       return {
         id,
         label: 'changedetection.io',
         status: probe.status,
         message: probe.message,
         latencyMs: probe.latencyMs,
-        adminUrl: adminUrl ?? baseUrl,
+        adminUrl,
       };
     }
     case 'crawl4ai': {
       const baseUrl = readInternalUrl('CRAWL4AI_INTERNAL_URL');
-      const adminUrl = validateAdminToolUrl(process.env.CRAWL4AI_ADMIN_URL);
+      const adminUrl = publicAdminUrl('CRAWL4AI_ADMIN_URL');
       if (!baseUrl) {
         return {
           id,
@@ -217,12 +270,12 @@ async function probeService(
         status: fallback.status,
         message: fallback.message,
         latencyMs: fallback.latencyMs,
-        adminUrl: adminUrl ?? baseUrl,
+        adminUrl,
       };
     }
     case 'docling': {
       const baseUrl = readInternalUrl('DOCLING_INTERNAL_URL');
-      const adminUrl = validateAdminToolUrl(process.env.DOCLING_ADMIN_URL);
+      const adminUrl = publicAdminUrl('DOCLING_ADMIN_URL');
       if (!baseUrl) {
         return {
           id,
@@ -242,7 +295,7 @@ async function probeService(
         status: fallback.status,
         message: fallback.message,
         latencyMs: fallback.latencyMs,
-        adminUrl: adminUrl ?? baseUrl,
+        adminUrl,
       };
     }
     default: {
@@ -274,14 +327,14 @@ export async function loadDatakilderIndeksIngestionHealth(
     'docling',
   ];
 
-  const [services, crawlErrors, changedetectionBase] = await Promise.all([
+  const [services, crawlSnapshot, changedetectionBase] = await Promise.all([
     Promise.all(serviceIds.map((id) => probeService(id, fetchImpl))),
     loadRecentCrawlErrors(),
     Promise.resolve(readInternalUrl('CHANGEDETECTION_INTERNAL_URL')),
   ]);
 
   let changedetectionWatches: ChangedetectionWatchRow[] = [];
-  if (changedetectionBase) {
+  if (changedetectionBase && process.env.CHANGEDETECTION_API_KEY?.trim()) {
     try {
       changedetectionWatches = await loadChangedetectionWatches(changedetectionBase, fetchImpl);
     } catch {
@@ -296,7 +349,9 @@ export async function loadDatakilderIndeksIngestionHealth(
     status: configured ? 'ready' : 'partial',
     services,
     changedetectionWatches,
-    recentCrawlErrors: crawlErrors,
+    recentCrawlErrors: crawlSnapshot.rows,
+    crawlErrorsStatus: crawlSnapshot.status,
+    crawlErrorsMessage: crawlSnapshot.message,
     warnings,
   };
 }

@@ -43,7 +43,8 @@ export async function loadDatakilderIndeksMeilisearchOverview(): Promise<Datakil
   if (!isMeilisearchConfigured()) {
     return {
       status: 'not_configured',
-      message: 'MEILISEARCH_HOST og MEILISEARCH_API_KEY må være satt på fm-admin.',
+      message:
+        'MEILISEARCH_HOST og MEILISEARCH_API_KEY må være satt på fm-admin (samme verdier som fm-web i Coolify; ingen felles proxy i kodebasen).',
     };
   }
 
@@ -52,7 +53,7 @@ export async function loadDatakilderIndeksMeilisearchOverview(): Promise<Datakil
   );
 
   const rows: MeilisearchIndexOverviewRow[] = [];
-  let hardError: string | null = null;
+  let anyStatsOk = false;
 
   for (const indexUid of indexUids) {
     const [statsRes, metaRes] = await Promise.all([
@@ -61,7 +62,6 @@ export async function loadDatakilderIndeksMeilisearchOverview(): Promise<Datakil
     ]);
 
     if (!statsRes.ok) {
-      hardError = hardError ?? statsRes.error;
       rows.push({
         indexUid,
         label: labelForIndex(indexUid),
@@ -72,6 +72,7 @@ export async function loadDatakilderIndeksMeilisearchOverview(): Promise<Datakil
       continue;
     }
 
+    anyStatsOk = true;
     const updatedAt = metaRes.ok ? metaRes.data.updatedAt ?? null : null;
     rows.push({
       indexUid,
@@ -82,8 +83,12 @@ export async function loadDatakilderIndeksMeilisearchOverview(): Promise<Datakil
     });
   }
 
-  if (rows.every((row) => row.numberOfDocuments === 0 && !row.updatedAt) && hardError) {
-    return { status: 'error', message: hardError };
+  if (!anyStatsOk) {
+    return {
+      status: 'error',
+      message:
+        'Kunne ikke hente Meilisearch-statistikk. Sjekk MEILISEARCH_HOST og MEILISEARCH_API_KEY på fm-admin (samme nøkler som fm-web i Coolify).',
+    };
   }
 
   return {

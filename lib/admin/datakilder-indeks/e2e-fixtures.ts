@@ -142,11 +142,14 @@ export const adminDatakilderIndeksE2eIngestion: DatakilderIndeksIngestionPayload
       updatedAt: '2026-12-27T22:00:00.000Z',
     },
   ],
+  crawlErrorsStatus: 'ready',
+  crawlErrorsMessage: null,
   warnings: ['Docling svarer ikke eller feiler.'],
 };
 
 export const adminDatakilderIndeksE2eEmbedQueue: DatakilderIndeksEmbedQueuePayload = {
   status: 'ready',
+  pipelineHealthError: false,
   queue: {
     id: 'ollama-embed-cpu',
     label: 'ollama-embed-cpu',

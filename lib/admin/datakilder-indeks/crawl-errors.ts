@@ -1,7 +1,5 @@
-import 'server-only';
-
 import { getServiceSupabase } from '@/lib/supabase';
-import type { CrawlErrorRow } from '@/lib/admin/datakilder-indeks/types';
+import type { CrawlErrorRow, CrawlErrorsLoadStatus } from '@/lib/admin/datakilder-indeks/types';
 
 function truncateTitle(value: string, max = 120): string {
   const trimmed = value.trim();
@@ -9,9 +7,19 @@ function truncateTitle(value: string, max = 120): string {
   return `${trimmed.slice(0, max - 1)}…`;
 }
 
-export async function loadRecentCrawlErrors(limit = 8): Promise<CrawlErrorRow[]> {
+export type CrawlErrorsSnapshot = {
+  status: CrawlErrorsLoadStatus;
+  rows: CrawlErrorRow[];
+  message: string | null;
+};
+
+export async function loadRecentCrawlErrors(limit = 8): Promise<CrawlErrorsSnapshot> {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
-    return [];
+    return {
+      status: 'not_configured',
+      rows: [],
+      message: null,
+    };
   }
 
   const service = getServiceSupabase();
@@ -32,6 +40,14 @@ export async function loadRecentCrawlErrors(limit = 8): Promise<CrawlErrorRow[]>
       .limit(perTable),
   ]);
 
+  if (hearingRes.error || issueRes.error) {
+    return {
+      status: 'error',
+      rows: [],
+      message: 'Kunne ikke laste nylige innhentingsfeil fra databasen.',
+    };
+  }
+
   const hearingRows: CrawlErrorRow[] = (hearingRes.data ?? []).map((row) => ({
     id: String(row.id),
     kind: 'hearing_document',
@@ -50,11 +66,13 @@ export async function loadRecentCrawlErrors(limit = 8): Promise<CrawlErrorRow[]>
     updatedAt: row.fetched_at ? String(row.fetched_at) : null,
   }));
 
-  return [...hearingRows, ...issueRows]
+  const rows = [...hearingRows, ...issueRows]
     .sort((a, b) => {
       const aTime = a.updatedAt ? Date.parse(a.updatedAt) : 0;
       const bTime = b.updatedAt ? Date.parse(b.updatedAt) : 0;
       return bTime - aTime;
     })
     .slice(0, limit);
+
+  return { status: 'ready', rows, message: null };
 }

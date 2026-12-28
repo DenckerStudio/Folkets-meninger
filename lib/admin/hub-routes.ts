@@ -220,13 +220,27 @@ export const ADMIN_LEGACY_PATH_REDIRECTS: readonly AdminLegacyRedirect[] = [
     sourcePath: '/dashboard/admin/kilder',
     destinationPath: adminHubRoutes.data.datakilderIndeks,
     preserveQuery: true,
-    remapSearch: () => datakilderIndeksHref('kilder'),
+    remapSearch: (search) => {
+      const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+      params.set('fane', 'kilder');
+      const qs = params.toString();
+      return qs
+        ? `${adminHubRoutes.data.datakilderIndeks}?${qs}`
+        : datakilderIndeksHref('kilder');
+    },
   },
   {
     sourcePath: '/dashboard/admin/embeddings',
     destinationPath: adminHubRoutes.data.datakilderIndeks,
     preserveQuery: true,
-    remapSearch: () => datakilderIndeksHref('embeddings'),
+    remapSearch: (search) => {
+      const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+      params.set('fane', 'embeddings');
+      const qs = params.toString();
+      return qs
+        ? `${adminHubRoutes.data.datakilderIndeks}?${qs}`
+        : datakilderIndeksHref('embeddings');
+    },
   },
   {
     sourcePath: '/dashboard/admin/data/kilder',
