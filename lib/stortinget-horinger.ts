@@ -87,6 +87,16 @@ export async function fetchStortingetHoringerLive(): Promise<StortingetHoring[]>
 
 const DEFAULT_HEARING_SESSIONS = ['2023-2024', '2024-2025', '2025-2026', '2026-2027'] as const;
 
+export async function fetchStortingetHoringerForSessionForVerification(
+  sessionId: string,
+): Promise<StortingetHoring[]> {
+  const url = `https://data.stortinget.no/eksport/horinger?sesjonid=${encodeURIComponent(sessionId)}&format=json`;
+  const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(60_000) });
+  if (!res.ok) return [];
+  const data = (await res.json()) as { horinger_liste?: StortingetHoring[] };
+  return data.horinger_liste ?? [];
+}
+
 export async function fetchStortingetHoringerForSession(sessionId: string): Promise<StortingetHoring[]> {
   const url = `https://data.stortinget.no/eksport/horinger?sesjonid=${encodeURIComponent(sessionId)}&format=json`;
   const res = await fetch(url, { next: { revalidate: 3600 }, signal: AbortSignal.timeout(60_000) });
@@ -139,6 +149,44 @@ export async function fetchStortingetHoringById(id: string): Promise<StortingetH
   if (cached) return cached;
   const list = await fetchStortingetHoringerLive();
   return list.find((h) => String(h.id) === String(id)) ?? null;
+}
+
+export type StortingetHoringFetchResult =
+  | { ok: true; hearing: StortingetHoring }
+  | { ok: false; kind: 'upstream' | 'not_found'; error?: string };
+
+/** Fresh høring for blog post-update verification (session exports, no DB/ISR cache). */
+export async function fetchStortingetHoringerForSessionsForVerification(
+  sessionIds: string[] = [...DEFAULT_HEARING_SESSIONS],
+): Promise<StortingetHoring[]> {
+  const byId = new Map<string, StortingetHoring>();
+  for (const sessionId of sessionIds) {
+    const list = await fetchStortingetHoringerForSessionForVerification(sessionId);
+    for (const hearing of list) {
+      const key = String(hearing.id);
+      if (!byId.has(key)) byId.set(key, hearing);
+    }
+  }
+  return [...byId.values()];
+}
+
+export async function fetchStortingetHoringByIdForVerification(
+  id: string,
+): Promise<StortingetHoringFetchResult> {
+  try {
+    const list = await fetchStortingetHoringerForSessionsForVerification();
+    const hearing = list.find((h) => String(h.id) === String(id));
+    if (!hearing) {
+      return { ok: false, kind: 'not_found', error: 'Fant ikke høring' };
+    }
+    return { ok: true, hearing };
+  } catch (error) {
+    return {
+      ok: false,
+      kind: 'upstream',
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
 }
 
 export function getHoringTitle(hearing: StortingetHoring): string {

@@ -30,6 +30,9 @@ import {
   listPublishedBlogPostsPaginated,
 } from '@/lib/blog/service';
 import { blogCitationMapFromPostSources } from '@/lib/blog/public-post-sources';
+import { BlogPostLiveUpdates } from '@/components/blog/blog-post-live-updates';
+import { latestBlogPostUpdateTimestamp } from '@/lib/blog/post-update-display';
+import { listVisibleBlogPostUpdatesForSlug } from '@/lib/blog/post-updates-read';
 import { blogIndexPath, blogPostOgImagePath, blogPostPath } from '@/lib/blog/urls';
 import { stripFixedSummaryOpening } from '@/lib/format/summary-opening';
 import { absoluteUrl, buildPageMetadata, truncateDescription } from '@/lib/seo/metadata';
@@ -94,18 +97,22 @@ export default async function BlogPostPage({ params }: PageProps) {
   const loaded = await blogCmsOrUnavailable(async () => {
     const post = await getPublishedBlogPostBySlug(slug);
     if (!post) return null;
-    const [saker, horinger, morePosts] = await Promise.all([
+    const [updates, saker, horinger, morePosts] = await Promise.all([
+      listVisibleBlogPostUpdatesForSlug(slug).catch(() => []),
       loadBlogRelatedSakCards(post.related_sak_ids),
       loadBlogRelatedHoringCards(post.related_horing_ids),
       listPublishedBlogPostsPaginated({ page: 1, pageSize: 3 }),
     ]);
-    return { post, saker, horinger, morePosts };
+    return { post, updates, saker, horinger, morePosts };
   });
 
   if (loaded.unavailable) return <BlogCmsUnavailableShell />;
   if (!loaded.data) notFound();
 
-  const { post, saker, horinger, morePosts } = loaded.data;
+  const { post, updates, saker, horinger, morePosts } = loaded.data;
+
+  const displayUpdatedAt =
+    latestBlogPostUpdateTimestamp(updates, post.updated_at) ?? post.updated_at;
 
   const headings = extractMarkdownHeadings(post.body_md);
   const citationSources = blogCitationMapFromPostSources(post.sources);
@@ -116,7 +123,12 @@ export default async function BlogPostPage({ params }: PageProps) {
     <GlossaryPublicScope>
     <LandingSectionContainer>
       <FormbricksContentView action={FORMBRICKS_ACTION_BLOGG_READ} />
-      <JsonLd data={[blogArticleJsonLd(post), blogBreadcrumbJsonLd(post)]} />
+      <JsonLd
+        data={[
+          blogArticleJsonLd({ ...post, updated_at: displayUpdatedAt }),
+          blogBreadcrumbJsonLd(post),
+        ]}
+      />
       <article className="mx-auto max-w-7xl">
         <nav className="text-sm text-[#001433]/60" data-landing-section aria-label="Brødsmulesti">
           <Link href={blogIndexPath()} className="hover:text-[#ba0c2f]">Blogg</Link>
@@ -163,8 +175,8 @@ export default async function BlogPostPage({ params }: PageProps) {
           </div>
           <p className="mt-4 text-sm text-[#001433]/65">
             {post.author_label} · Publisert {formatBlogDate(post.published_at)}
-            {post.updated_at && post.updated_at !== post.published_at
-              ? ` · Oppdatert ${formatBlogDate(post.updated_at)}`
+            {displayUpdatedAt && displayUpdatedAt !== post.published_at
+              ? ` · Oppdatert ${formatBlogDate(displayUpdatedAt)}`
               : ''}
             {' · '}
             {post.reading_time_minutes} min
@@ -187,6 +199,11 @@ export default async function BlogPostPage({ params }: PageProps) {
           <div className="min-w-0 space-y-8" data-landing-section>
             {post.argument_map ? <BlogArgumentMap snapshot={post.argument_map} /> : null}
             <PartyInlineMarkProvider>
+              <BlogPostLiveUpdates
+                updates={updates}
+                className="prose-lg"
+                citationSources={citationSources}
+              />
               <BlogArticleBody
                 markdown={post.body_md}
                 className="prose-lg"

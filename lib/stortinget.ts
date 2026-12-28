@@ -182,6 +182,10 @@ export async function getSaker(
   }
 }
 
+export async function getSakDetailForVerification(sakId: string): Promise<StortingetSakDetail | null> {
+  return getSakDetail(sakId);
+}
+
 export async function getSakDetail(
   sakId: string,
   opts?: { nextRevalidateSeconds?: number }

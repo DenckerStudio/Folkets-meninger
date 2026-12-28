@@ -89,3 +89,9 @@ Coolify can keep probing `/health`; schema/seed readiness is handled at process 
 | `POST /api/blog-ops/list-by-source-event` | Agent API key | List posts whose `sourceEvent` starts with prefix (newest `updatedAt` first) |
 | `POST /api/blog-ops/social-posted` | HMAC (`x-fm-timestamp`, `x-fm-signature`; secret = `REVALIDATE_SECRET` if `BLOG_OPS_SIGNING_SECRET` unset) | Set `socialPostedAt` + `blueskyUri` on **published** posts only |
 | `POST /api/blog-ops/review-interest` | Agent API key | Oppdater kun `review.interest*` på utkast (bevarer redaksjonell state; støtter `ifUnmodifiedSince`) |
+| `POST /api/blog-ops/post-updates/upsert` | HMAC (same as `social-posted`) | fm-web only: idempotent upsert of `post-updates` on **published** posts |
+| `POST /api/blog-ops/post-updates/list` | HMAC (same as `social-posted`) | fm-web only: alle statuser/synligheter for gitte `postIds` (paginert, uten interne felt) |
+
+**Migration:** apply `cms/src/migrations/20261228_120000_posts_review_interest.ts` and
+`cms/src/migrations/20261228_130000_post_updates.ts` before enabling n8n blog update workflow.
+Contract: `docs/n8n/blog-post-updates-contract.md`.

@@ -2,8 +2,8 @@ import { verifySignature } from '@/lib/hmac';
 
 export function blogOpsSigningSecret(): string | null {
   return (
-    process.env.BLOG_OPS_SIGNING_SECRET?.trim() ||
     process.env.REVALIDATE_SECRET?.trim() ||
+    process.env.BLOG_OPS_SIGNING_SECRET?.trim() ||
     null
   );
 }

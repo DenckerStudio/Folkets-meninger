@@ -13,7 +13,7 @@ export function stortingetUrl(pathname: string, query?: Record<string, string | 
 
 function parseStortingetDotNetDateMs(dateStr: string): number | null {
   if (!dateStr) return null;
-  const match = dateStr.match(/\/Date\((\d+)[+-]\d+\)\//);
+  const match = dateStr.match(/\/Date\((\d+)(?:[+-]\d+)?\)\//);
   if (match?.[1]) {
     return parseInt(match[1], 10);
   }
