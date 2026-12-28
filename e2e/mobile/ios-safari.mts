@@ -35,18 +35,10 @@ function assertHttpSuccess(status: number, routePath: string): void {
   }
 }
 
-async function fetchPageStatus(driver: Browser, url: string): Promise<number> {
-  const status = await driver.execute(
-    async (targetUrl: string) => {
-      const res = await fetch(targetUrl, { method: 'GET', credentials: 'omit', redirect: 'follow' });
-      return res.status;
-    },
-    url,
-  );
-  if (typeof status !== 'number') {
-    throw new Error(`could not read HTTP status for ${url}`);
-  }
-  return status;
+/** Node-side HEAD/GET mirrors Playwright navigation status (Safari execute fetch is flaky under WDA). */
+async function fetchHttpStatus(url: string): Promise<number> {
+  const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+  return res.status;
 }
 
 async function assertHeading(driver: Browser, route: MobileReadonlyRoute): Promise<void> {
@@ -121,7 +113,7 @@ async function assertAvstemningerLoaded(driver: Browser): Promise<void> {
 async function runRoute(driver: Browser, route: MobileReadonlyRoute): Promise<void> {
   const url = `${FM_MOBILE_BASE_URL}${route.path}`;
   log(`navigate ${url}`);
-  assertHttpSuccess(await fetchPageStatus(driver, url), route.path);
+  assertHttpSuccess(await fetchHttpStatus(url), route.path);
   await driver.url(url);
 
   const title = await driver.getTitle();
