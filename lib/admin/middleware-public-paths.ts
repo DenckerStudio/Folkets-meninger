@@ -8,6 +8,7 @@ import {
   isHenvendelserE2eMode,
 } from '@/lib/admin/henvendelser/e2e-mode';
 import { isAdminDriftE2eMode } from '@/lib/admin/drift/e2e-mode';
+import { isOppfangetInteresseE2eMode } from '@/lib/admin/oppfanget/interesse-signaler/e2e-mode';
 
 /**
  * fm-admin middleware: paths som slipper gjennom uten innlogget admin-økt.
@@ -47,6 +48,10 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
   if (isAdminDriftE2eMode()) {
     if (pathname === '/e2e/admin-drift') return true;
     if (pathname.startsWith('/api/e2e/drift/')) return true;
+  }
+  if (isOppfangetInteresseE2eMode()) {
+    if (pathname === '/e2e/admin-oppfanget-interesse') return true;
+    if (pathname.startsWith('/api/e2e/oppfanget/')) return true;
   }
   if (isGodkjenningQueueE2eMode()) {
     if (pathname === '/e2e/godkjenning-queue') return true;
