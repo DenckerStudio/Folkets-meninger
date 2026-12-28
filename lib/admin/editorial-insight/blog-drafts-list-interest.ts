@@ -10,6 +10,10 @@ import {
   scoreBlogDraftInterest,
   sortBlogDraftsByInterest,
 } from '@/lib/admin/editorial-insight/interest-score';
+import {
+  clearBackgroundInterestAttempts,
+  draftNeedsLocalAiInterestScore,
+} from '@/lib/admin/editorial-insight/interest-score-eligibility';
 import { persistBlogDraftInterestScore } from '@/lib/admin/editorial-insight/persist-interest-score';
 
 const DEFAULT_BG_MAX_DRAFTS = 10;
@@ -60,19 +64,25 @@ async function mapWithConcurrency<T, R>(
 /**
  * Scores and persists interest for drafts missing a saved score (bounded, for after()).
  */
+type ScorePersistOptions = {
+  maxDrafts?: number;
+  budgetMs?: number;
+  concurrency?: number;
+  acquireDraft?: (draftId: string) => boolean;
+  releaseDraft?: (draftId: string) => void;
+  onDraftStart?: (draft: BlogDraftReviewItem) => void;
+};
+
 export async function scoreAndPersistMissingBlogDraftInterests(
   drafts: BlogDraftReviewItem[],
-  options: {
-    maxDrafts?: number;
-    budgetMs?: number;
-    concurrency?: number;
-  } = {},
+  options: ScorePersistOptions = {},
 ): Promise<{ scored: number; persisted: number; failed: number }> {
   const maxDrafts = options.maxDrafts ?? DEFAULT_BG_MAX_DRAFTS;
   const budgetMs = options.budgetMs ?? DEFAULT_BG_BUDGET_MS;
   const concurrency = options.concurrency ?? DEFAULT_BG_CONCURRENCY;
   const targets = drafts
-    .filter((row) => !(typeof row.interestScore === 'number' && Number.isFinite(row.interestScore)))
+    .filter((row) => draftNeedsLocalAiInterestScore(row))
+    .filter((row) => (options.acquireDraft ? options.acquireDraft(row.id) : true))
     .slice(0, maxDrafts);
 
   if (targets.length === 0) {
@@ -87,18 +97,25 @@ export async function scoreAndPersistMissingBlogDraftInterests(
   let failed = 0;
 
   await mapWithConcurrency(targets, concurrency, async (draft) => {
-    if (Date.now() >= deadline) return;
-    scored += 1;
-    const result = await scoreBlogDraftInterest(draft, context);
-    const saved = await persistBlogDraftInterestScore(
-      draft.id,
-      result.interestScore,
-      result.rationale,
-      result.aiUsed,
-      { ifUnmodifiedSince: draft.updatedAt },
-    );
-    if (saved.ok) persisted += 1;
-    else failed += 1;
+    try {
+      if (Date.now() >= deadline) return;
+      options.onDraftStart?.(draft);
+      scored += 1;
+      const result = await scoreBlogDraftInterest(draft, context);
+      const saved = await persistBlogDraftInterestScore(
+        draft.id,
+        result.interestScore,
+        result.rationale,
+        result.aiUsed,
+        { ifUnmodifiedSince: draft.updatedAt },
+      );
+      if (saved.ok) {
+        persisted += 1;
+        if (result.aiUsed) clearBackgroundInterestAttempts(draft.id);
+      } else failed += 1;
+    } finally {
+      options.releaseDraft?.(draft.id);
+    }
   });
 
   return { scored, persisted, failed };

@@ -57,33 +57,36 @@ export const enforceDraftQueryForNonEditors: CollectionBeforeOperationHook = ({
   };
 };
 
-export const enforceDraftDataBeforeValidate: CollectionBeforeValidateHook = ({ data, req }) => {
-  if (!data || typeof data !== 'object') return data;
-  if (!isNonEditorContentWriter(req)) return data;
+export function constrainNonEditorAgentWrite(
+  data: DraftableData,
+  req: PayloadRequest,
+  mode: 'validate' | 'change',
+): DraftableData {
   if (isReviewInterestOnlyRequest(req)) {
-    const record = data as DraftableData;
-    if (record._status === 'published') {
-      throw new APIError('Agenter kan ikke publisere innlegg via API', 403);
+    if (data._status === 'published') {
+      if (mode === 'validate') {
+        throw new APIError('Agenter kan ikke publisere innlegg via API', 403);
+      }
+      data._status = 'draft';
     }
     return data;
   }
 
-  const record = data as DraftableData;
-  if (record._status === 'published') {
+  if (data._status === 'published' && mode === 'validate') {
     throw new APIError('Agenter kan ikke publisere innlegg via API', 403);
   }
-  return applyNonEditorDraftConstraints(record);
+
+  return applyNonEditorDraftConstraints(data);
+}
+
+export const enforceDraftDataBeforeValidate: CollectionBeforeValidateHook = ({ data, req }) => {
+  if (!data || typeof data !== 'object') return data;
+  if (!isNonEditorContentWriter(req)) return data;
+  return constrainNonEditorAgentWrite(data as DraftableData, req, 'validate');
 };
 
 export const enforceDraftDataBeforeChange: CollectionBeforeChangeHook = ({ data, req }) => {
   if (!data || typeof data !== 'object') return data;
   if (!isNonEditorContentWriter(req)) return data;
-  if (isReviewInterestOnlyRequest(req)) {
-    const record = data as DraftableData;
-    if (record._status === 'published') {
-      record._status = 'draft';
-    }
-    return record;
-  }
-  return applyNonEditorDraftConstraints(data as DraftableData);
+  return constrainNonEditorAgentWrite(data as DraftableData, req, 'change');
 };

@@ -25,6 +25,7 @@ export type BlogDraftReviewItem = {
   argumentMap: BlogArgumentMapSnapshot | null;
   interestScore?: number;
   interestRationale?: string;
+  interestAiUsed?: boolean;
 };
 
 /** Query flags for admin review lists — always read Payload draft versions. */
@@ -71,6 +72,7 @@ function mapBlogDraftReviewItem(post: PayloadPost): BlogDraftReviewItem {
       typeof post.review?.interestRationale === 'string' && post.review.interestRationale.trim()
         ? post.review.interestRationale.trim()
         : undefined,
+    interestAiUsed: post.review?.interestAiUsed === true ? true : post.review?.interestAiUsed === false ? false : undefined,
   };
 }
 

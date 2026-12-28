@@ -7,11 +7,9 @@ import {
   restoreExpiredBlogDraft,
 } from '@/lib/admin/blog-review';
 import { countBlogPublishedOrScheduledTodayOslo } from '@/lib/admin/editorial-scheduling/blog-day-count';
-import { draftHasPersistedInterestScore } from '@/lib/admin/editorial-insight/persist-interest-score';
-import {
-  preparePendingBlogDraftsForList,
-  scoreAndPersistMissingBlogDraftInterests,
-} from '@/lib/admin/editorial-insight/blog-drafts-list-interest';
+import { scheduleBackgroundInterestScoring } from '@/lib/admin/editorial-insight/blog-drafts-interest-background';
+import { draftNeedsLocalAiInterestScore } from '@/lib/admin/editorial-insight/interest-score-eligibility';
+import { preparePendingBlogDraftsForList } from '@/lib/admin/editorial-insight/blog-drafts-list-interest';
 import { isCmsConfigured } from '@/lib/cms/payload-client';
 
 export const dynamic = 'force-dynamic';
@@ -46,12 +44,15 @@ export async function GET(request: Request) {
       queue === 'pending' ? await preparePendingBlogDraftsForList(rawDrafts, sort) : rawDrafts;
 
     if (queue === 'pending') {
-      const missing = rawDrafts.filter((row) => !draftHasPersistedInterestScore(row));
-      if (missing.length > 0) {
+      const needsAi = rawDrafts.filter((row) => draftNeedsLocalAiInterestScore(row));
+      if (needsAi.length > 0) {
         after(() => {
-          void scoreAndPersistMissingBlogDraftInterests(missing).catch((error) => {
-            console.error('blog-drafts background interest scoring failed', error);
-          });
+          const run = scheduleBackgroundInterestScoring(needsAi);
+          if (run) {
+            void run.catch((error) => {
+              console.error('blog-drafts background interest scoring failed', error);
+            });
+          }
         });
       }
     }

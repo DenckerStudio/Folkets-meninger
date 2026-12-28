@@ -1,7 +1,16 @@
 import 'server-only';
 
-import type { BlogDraftReviewItem } from '@/lib/admin/blog-review';
 import { payloadPersistReviewInterest } from '@/lib/cms/payload-review-interest';
+
+export {
+  clearBackgroundInterestAttempts,
+  draftHasPersistedInterestScore,
+  draftNeedsLocalAiInterestScore,
+  getBackgroundInterestAttempts,
+  MAX_BACKGROUND_AI_INTEREST_ATTEMPTS,
+  noteBackgroundInterestAttempt,
+  resetBackgroundInterestAttemptsForTests,
+} from '@/lib/admin/editorial-insight/interest-score-eligibility';
 
 export async function persistBlogDraftInterestScore(
   draftId: string,
@@ -23,8 +32,4 @@ export async function persistBlogDraftInterestScore(
   }
 
   return { ok: true };
-}
-
-export function draftHasPersistedInterestScore(draft: BlogDraftReviewItem): boolean {
-  return typeof draft.interestScore === 'number' && Number.isFinite(draft.interestScore);
 }

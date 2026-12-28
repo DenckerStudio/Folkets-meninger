@@ -2,7 +2,7 @@ import type { CollectionBeforeChangeHook } from 'payload';
 import { APIError } from 'payload';
 import { isEditor, isReader } from '@/access/roles';
 import {
-  applyNonEditorDraftConstraints,
+  constrainNonEditorAgentWrite,
   isNonEditorContentWriter,
 } from '@/hooks/nonEditorDraftEnforcement';
 
@@ -16,5 +16,5 @@ export const agentDraftGuard: CollectionBeforeChangeHook = ({ data, req }) => {
   if (!isNonEditorContentWriter(req)) return data;
 
   if (!data || typeof data !== 'object') return data;
-  return applyNonEditorDraftConstraints(data as Record<string, unknown>);
+  return constrainNonEditorAgentWrite(data as Record<string, unknown> & { _status?: string }, req, 'change');
 };
