@@ -1,11 +1,12 @@
 /* Folkets Meninger — minimal offline shell (phase 1 PWA). No build step; keep logic plain JS. */
 'use strict';
 
-const CACHE_VERSION = 'fm-offline-v1';
+const CACHE_VERSION = 'fm-offline-v2';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const OFFLINE_URL = '/offline.html';
+const OFFLINE_SHELL_JS = '/offline-shell.js';
 
-const PRECACHE_URLS = [OFFLINE_URL, '/icon-192.png', '/icon-512.png', '/favicon.ico'];
+const PRECACHE_URLS = [OFFLINE_URL, OFFLINE_SHELL_JS, '/icon-192.png', '/icon-512.png', '/favicon.ico'];
 
 function isSameOrigin(url) {
   try {
@@ -33,6 +34,7 @@ function isCacheableStaticPath(pathname) {
   if (pathname.startsWith('/_next/static/')) return true;
   if (pathname === '/manifest.webmanifest') return true;
   if (pathname === OFFLINE_URL) return true;
+  if (pathname === OFFLINE_SHELL_JS) return true;
   if (/^\/icon-\d+(?:-maskable)?\.png$/i.test(pathname)) return true;
   if (pathname === '/favicon.ico' || pathname === '/favicon.svg') return true;
   return false;
@@ -65,6 +67,12 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+async function serveOfflineDocument() {
+  const cache = await caches.open(STATIC_CACHE);
+  const offline = await cache.match(OFFLINE_URL);
+  return offline || Response.error();
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
@@ -74,11 +82,16 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(async () => {
-        const cache = await caches.open(STATIC_CACHE);
-        const offline = await cache.match(OFFLINE_URL);
-        return offline || Response.error();
-      }),
+      (async () => {
+        if (!self.navigator.onLine) {
+          return serveOfflineDocument();
+        }
+        try {
+          return await fetch(new Request(request, { cache: 'no-store' }));
+        } catch {
+          return serveOfflineDocument();
+        }
+      })(),
     );
     return;
   }

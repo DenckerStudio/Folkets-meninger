@@ -42,45 +42,54 @@
           sans-serif;
         background: var(--bg);
         color: var(--fg);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 1.5rem;
+        padding: 1rem 1rem 1.5rem;
       }
-      main {
-        max-width: 22rem;
+      .offline-wrap {
+        margin: 0 auto;
+        max-width: 28rem;
         width: 100%;
+      }
+      .offline-card {
         background: var(--card);
         border: 1px solid var(--border);
         border-radius: 1rem;
-        padding: 1.75rem 1.5rem;
-        text-align: center;
+        padding: 1.25rem 1.125rem;
         box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
       }
-      img {
-        width: 3rem;
-        height: 3rem;
+      .offline-brand-row {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
         margin-bottom: 1rem;
       }
-      h1 {
-        font-size: 1.25rem;
-        font-weight: 600;
-        margin: 0 0 0.5rem;
-        line-height: 1.3;
+      img.offline-icon {
+        width: 2.75rem;
+        height: 2.75rem;
+        flex-shrink: 0;
       }
-      p {
-        margin: 0 0 1.25rem;
+      h1 {
+        font-size: 1.2rem;
+        font-weight: 600;
+        margin: 0;
+        line-height: 1.35;
+      }
+      .offline-muted {
+        margin: 0.75rem 0 0;
         color: var(--muted);
         font-size: 0.95rem;
         line-height: 1.5;
       }
-      button {
+      button,
+      .offline-sak-link {
         min-height: 2.75rem;
-        padding: 0 1.25rem;
         font-size: 1rem;
         font-weight: 500;
-        border: none;
         border-radius: 0.5rem;
+      }
+      button {
+        margin-top: 1rem;
+        padding: 0 1.25rem;
+        border: none;
         background: var(--brand);
         color: #fff;
         cursor: pointer;
@@ -91,21 +100,105 @@
           color: #0b1220;
         }
       }
-      button:focus-visible {
+      button:focus-visible,
+      .offline-sak-link:focus-visible {
         outline: 2px solid var(--brand);
         outline-offset: 2px;
+      }
+      #offline-sak-back {
+        margin-top: 0;
+        margin-bottom: 0.75rem;
+        width: auto;
+        padding: 0 0.75rem;
+        font-size: 0.95rem;
+        background: transparent;
+        color: var(--brand);
+        border: 1px solid var(--border);
+      }
+      .offline-list-heading {
+        font-size: 1rem;
+        margin: 1rem 0 0.5rem;
+      }
+      .offline-sak-items {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .offline-sak-items li {
+        border-top: 1px solid var(--border);
+        padding: 0.65rem 0;
+      }
+      .offline-sak-link {
+        display: block;
+        color: var(--fg);
+        text-decoration: none;
+        line-height: 1.35;
+        padding: 0.15rem 0;
+      }
+      .offline-sak-meta {
+        display: block;
+        margin-top: 0.2rem;
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+      #offline-sak-title {
+        font-size: 1.15rem;
+        font-weight: 600;
+        margin: 0 0 0.35rem;
+        line-height: 1.35;
+        word-break: break-word;
+      }
+      #offline-sak-opened {
+        margin: 0 0 0.75rem;
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+      #offline-sak-body {
+        margin: 0;
+        white-space: pre-wrap;
+        word-break: break-word;
+        font-size: 0.95rem;
+        line-height: 1.55;
+      }
+      [hidden] {
+        display: none !important;
       }
     </style>
   </head>
   <body>
-    <main>
-      <img src="/icon-192.png" width="48" height="48" alt="" aria-hidden="true" />
-      <h1>Du er uten nett</h1>
-      <p>
-        Folkets Meninger trenger nett for å hente saker og avstemninger. Sjekk tilkoblingen din og prøv
-        igjen.
-      </p>
-      <button type="button" onclick="window.location.reload()">Prøv igjen</button>
-    </main>
+    <div class="offline-wrap">
+      <div class="offline-card">
+        <div class="offline-brand-row">
+          <img class="offline-icon" src="/icon-192.png" width="44" height="44" alt="" aria-hidden="true" />
+          <h1>Du er uten nett</h1>
+        </div>
+        <p class="offline-muted">
+          Du kan lese saker du nylig har åpnet mens du var på nett. Avstemninger og innlogging krever tilkobling.
+        </p>
+
+        <button type="button" id="offline-sak-back" hidden>Tilbake til listen</button>
+
+        <div data-offline-panel="list" id="offline-panel-list">
+          <div id="offline-sak-list"></div>
+          <button type="button" onclick="window.location.reload()">Prøv igjen</button>
+        </div>
+
+        <div data-offline-panel="sak" id="offline-panel-sak" hidden>
+          <h2 id="offline-sak-title"></h2>
+          <p id="offline-sak-opened"></p>
+          <p id="offline-sak-body"></p>
+        </div>
+
+        <div data-offline-panel="missing" id="offline-panel-missing" hidden>
+          <p class="offline-muted">
+            Denne saken er ikke lagret for lesing uten nett. Åpne saken mens du er på nett, eller velg en annen sak fra
+            listen.
+          </p>
+          <button type="button" onclick="window.location.assign('/offline.html')">Vis lagrede saker</button>
+          <button type="button" onclick="window.location.reload()">Prøv igjen</button>
+        </div>
+      </div>
+    </div>
+    <script src="/offline-shell.js" defer></script>
   </body>
 </html>

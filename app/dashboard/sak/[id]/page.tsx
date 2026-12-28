@@ -54,6 +54,8 @@ import { SakPartyPromisesSection } from '@/components/party-promises/sak-party-p
 import { NewsletterForm } from '@/components/newsletter-form';
 import { loadPartyPromisesForSak } from '@/lib/party-promises/public-read.server';
 import StanceSection from './stance-section';
+import { OfflineSakRecorder } from '@/components/pwa/offline-sak-recorder';
+import { buildOfflineSakPayload } from '@/lib/pwa/offline-sak-public-content';
 import { SakRelatedSakerHoringer } from '@/components/sak/sak-related-saker-horinger';
 import { loadSakRelatedDiscovery } from '@/lib/sak/sak-related-discovery.server';
 import { ContentListenPlayer } from '@/components/audio/content-listen-player';
@@ -272,6 +274,17 @@ export default async function SakPage({
       : '';
   const henvisningForBrief =
     (sak.henvisning || henvisning || briefDescriptionLead || '').trim() || null;
+  const offlineSakPayload =
+  !isDedicatedResearchSak
+    ? buildOfflineSakPayload({
+        id: sak.id,
+        title: pageHeading,
+        summary: storedSummary,
+        kortvedtak: kortvedtak ?? null,
+        henvisning: henvisningForBrief,
+      })
+    : null;
+
   const saksbriefJumpLinks = [
     { id: SAKSBRIEF_SAMMENDRAG_ANCHOR_ID, label: 'Sammendrag' },
     ...(!isDedicatedResearchSak
@@ -290,6 +303,7 @@ export default async function SakPage({
 
   return (
     <GlossaryPublicScope>
+    {offlineSakPayload ? <OfflineSakRecorder payload={offlineSakPayload} /> : null}
     <RybbitSakView sakId={sak.id} />
     <PartyInlineMarkProvider>
     <DashboardPage
