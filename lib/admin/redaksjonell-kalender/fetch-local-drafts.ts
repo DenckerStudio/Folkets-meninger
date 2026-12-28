@@ -3,7 +3,13 @@ import {
   listSomeDraftsForAdmin,
 } from '@/lib/admin/publishing-studio/service';
 import type { ChannelFetchResult } from '@/lib/admin/redaksjonell-kalender/http';
-import { mapLocalNewsletterDraftToCalendarItem, mapLocalSomeDraftToCalendarItem } from '@/lib/admin/redaksjonell-kalender/normalize';
+import {
+  mapLocalNewsletterDraftToCalendarItem,
+  mapLocalNewsletterDraftUnscheduledItem,
+  mapLocalSomeDraftToCalendarItem,
+  mapLocalSomeDraftUnscheduledItem,
+  mergeUniqueCalendarItems,
+} from '@/lib/admin/redaksjonell-kalender/normalize';
 import type { EditorialCalendarItem } from '@/lib/admin/redaksjonell-kalender/types';
 
 function inWindow(iso: string | null | undefined, window: { from: Date; to: Date }): boolean {
@@ -13,43 +19,80 @@ function inWindow(iso: string | null | undefined, window: { from: Date; to: Date
   return ms >= window.from.getTime() && ms <= window.to.getTime();
 }
 
-function filterDraftsByWindow<T extends { scheduledAt: string | null }>(
-  drafts: T[],
+export type LocalPublishingCalendarBuckets = {
+  scheduled: EditorialCalendarItem[];
+  unscheduled: EditorialCalendarItem[];
+};
+
+export async function fetchLocalPublishingCalendarItems(
   window: { from: Date; to: Date },
-): T[] {
-  return drafts.filter((draft) => inWindow(draft.scheduledAt, window));
+  now = new Date(),
+): Promise<ChannelFetchResult<LocalPublishingCalendarBuckets>> {
+  const [someLoaded, newsletterLoaded] = await Promise.all([
+    listSomeDraftsForAdmin(),
+    listNewsletterDraftsForAdmin(),
+  ]);
+
+  if (someLoaded.tableMissing && newsletterLoaded.tableMissing) {
+    return { ok: false, reason: 'not_configured' };
+  }
+
+  const scheduled: EditorialCalendarItem[] = [];
+  const unscheduled: EditorialCalendarItem[] = [];
+
+  if (!someLoaded.tableMissing) {
+    for (const draft of someLoaded.drafts) {
+      const pending = mapLocalSomeDraftUnscheduledItem(draft);
+      if (pending) {
+        unscheduled.push(pending);
+        continue;
+      }
+      if (inWindow(draft.scheduledAt, window)) {
+        const item = mapLocalSomeDraftToCalendarItem(draft, now);
+        if (item) scheduled.push(item);
+      }
+    }
+  }
+
+  if (!newsletterLoaded.tableMissing) {
+    for (const draft of newsletterLoaded.drafts) {
+      const pending = mapLocalNewsletterDraftUnscheduledItem(draft);
+      if (pending) {
+        unscheduled.push(pending);
+        continue;
+      }
+      if (inWindow(draft.scheduledAt, window)) {
+        const item = mapLocalNewsletterDraftToCalendarItem(draft, now);
+        if (item) scheduled.push(item);
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    data: {
+      scheduled: mergeUniqueCalendarItems(scheduled),
+      unscheduled: mergeUniqueCalendarItems(unscheduled),
+    },
+  };
 }
 
+/** @deprecated Bruk fetchLocalPublishingCalendarItems */
 export async function fetchLocalSomeCalendarItems(
   window: { from: Date; to: Date },
   now = new Date(),
 ): Promise<ChannelFetchResult<EditorialCalendarItem[]>> {
-  const loaded = await listSomeDraftsForAdmin();
-  if (loaded.tableMissing) {
-    return { ok: false, reason: 'not_configured' };
-  }
-
-  const items: EditorialCalendarItem[] = [];
-  for (const draft of filterDraftsByWindow(loaded.drafts, window)) {
-    const item = mapLocalSomeDraftToCalendarItem(draft, now);
-    if (item) items.push(item);
-  }
-  return { ok: true, data: items };
+  const loaded = await fetchLocalPublishingCalendarItems(window, now);
+  if (!loaded.ok) return loaded;
+  return { ok: true, data: loaded.data.scheduled.filter((i) => i.channel === 'some') };
 }
 
+/** @deprecated Bruk fetchLocalPublishingCalendarItems */
 export async function fetchLocalNewsletterCalendarItems(
   window: { from: Date; to: Date },
   now = new Date(),
 ): Promise<ChannelFetchResult<EditorialCalendarItem[]>> {
-  const loaded = await listNewsletterDraftsForAdmin();
-  if (loaded.tableMissing) {
-    return { ok: false, reason: 'not_configured' };
-  }
-
-  const items: EditorialCalendarItem[] = [];
-  for (const draft of filterDraftsByWindow(loaded.drafts, window)) {
-    const item = mapLocalNewsletterDraftToCalendarItem(draft, now);
-    if (item) items.push(item);
-  }
-  return { ok: true, data: items };
+  const loaded = await fetchLocalPublishingCalendarItems(window, now);
+  if (!loaded.ok) return loaded;
+  return { ok: true, data: loaded.data.scheduled.filter((i) => i.channel === 'nyhetsbrev') };
 }

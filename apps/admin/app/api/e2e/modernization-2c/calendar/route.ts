@@ -21,6 +21,7 @@ export async function GET() {
 
   const payload: EditorialCalendarApiResponse = {
     items,
+    unscheduledItems: [],
     channels: {
       blogg: { state: 'ok' },
       nyhetsbrev: { state: 'not_configured', message: 'E2E' },

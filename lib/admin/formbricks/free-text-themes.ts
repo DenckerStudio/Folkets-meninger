@@ -43,6 +43,55 @@ export function summarizeFreeTextThemesDeterministic(answers: string[]): Formbri
     }));
 }
 
+function scoreAnswerAgainstTheme(theme: FormbricksFreeTextTheme, answer: string): number {
+  const lower = answer.trim().toLowerCase();
+  if (lower.length < 4) return 0;
+  const quotes = theme.exampleQuotes
+    .map((q) => q.trim().toLowerCase())
+    .filter((q) => q.length >= 8);
+  let best = 0;
+  for (const quote of quotes) {
+    if (lower.includes(quote)) {
+      best = Math.max(best, quote.length);
+    } else if (quote.includes(lower.slice(0, 80))) {
+      best = Math.max(best, Math.min(quote.length, lower.length));
+    }
+  }
+  const titleTokens = tokenKey(theme.title).split(/\s+/).filter(Boolean);
+  const answerTokens = new Set(tokenKey(lower).split(/\s+/).filter(Boolean));
+  const titleOverlap = titleTokens.filter((token) => answerTokens.has(token)).length;
+  if (titleOverlap > 0) {
+    best = Math.max(best, titleOverlap * 6);
+  }
+  return best;
+}
+
+/** Tildel hvert svar til nøyaktig ett tema (høyest score; ved likt: laveste indeks). */
+function assignAnswerCountsToThemes(
+  themes: FormbricksFreeTextTheme[],
+  answers: string[],
+): FormbricksFreeTextTheme[] {
+  const counts = new Array<number>(themes.length).fill(0);
+  for (const answer of answers) {
+    let bestIndex = -1;
+    let bestScore = 0;
+    for (let index = 0; index < themes.length; index += 1) {
+      const score = scoreAnswerAgainstTheme(themes[index], answer);
+      if (score > bestScore) {
+        bestScore = score;
+        bestIndex = index;
+      }
+    }
+    if (bestIndex >= 0 && bestScore > 0) {
+      counts[bestIndex] += 1;
+    }
+  }
+  return themes.map((theme, index) => ({
+    ...theme,
+    answerCount: theme.answerCount ?? counts[index],
+  }));
+}
+
 function parseAiThemesJson(raw: string): FormbricksFreeTextTheme[] | null {
   const trimmed = raw.trim();
   const jsonStart = trimmed.indexOf('[');
@@ -84,7 +133,11 @@ export async function summarizeFormbricksFreeTextThemes(args: {
   const baseline = summarizeFreeTextThemesDeterministic(unique);
 
   if (!isAnswerLlmConfigured() || unique.length < 3) {
-    return { ok: true, groupedBy: 'deterministic', themes: baseline };
+    return {
+      ok: true,
+      groupedBy: 'deterministic',
+      themes: assignAnswerCountsToThemes(baseline, unique),
+    };
   }
 
   const sample = unique.slice(0, MAX_ANSWERS_FOR_AI);
@@ -102,11 +155,19 @@ export async function summarizeFormbricksFreeTextThemes(args: {
     const text = await generateWithAnswerLlm(prompt, { timeoutMs: 12_000 });
     const parsed = parseAiThemesJson(text);
     if (parsed) {
-      return { ok: true, groupedBy: 'ai', themes: parsed };
+      return {
+        ok: true,
+        groupedBy: 'ai',
+        themes: assignAnswerCountsToThemes(parsed, unique),
+      };
     }
   } catch {
     // fall through
   }
 
-  return { ok: true, groupedBy: 'deterministic', themes: baseline };
+  return {
+    ok: true,
+    groupedBy: 'deterministic',
+    themes: assignAnswerCountsToThemes(baseline, unique),
+  };
 }

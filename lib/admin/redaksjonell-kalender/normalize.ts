@@ -193,6 +193,48 @@ function trimPostizContent(content: string | null | undefined): string {
   return text.length > 120 ? `${text.slice(0, 117)}…` : text;
 }
 
+function isLocalDraftSchedulable(workflowStatus: SomeDraftRow['workflowStatus']): boolean {
+  return workflowStatus !== 'avvist';
+}
+
+export function mapLocalSomeDraftUnscheduledItem(draft: SomeDraftRow): EditorialCalendarItem | null {
+  if (draft.scheduledAt?.trim()) return null;
+  if (!isLocalDraftSchedulable(draft.workflowStatus)) return null;
+  const title = draft.relatedTitle?.trim() || draft.bodyText.trim().slice(0, 120) || 'SoMe-utkast';
+  const updatedMs = parseIsoMs(draft.updatedAt) ?? Date.now();
+  return {
+    id: `some:local:${draft.id}`,
+    channel: 'some',
+    status: 'utkast',
+    title,
+    calendarAt: new Date(updatedMs).toISOString(),
+    reviewHref: publiseringsstudioSomeDraftHref(draft.id),
+    reviewHrefExternal: false,
+    schedulePending: true,
+    subtitle: 'Uplanlagt lokalt SoMe-utkast',
+  };
+}
+
+export function mapLocalNewsletterDraftUnscheduledItem(
+  draft: NewsletterDraftRow,
+): EditorialCalendarItem | null {
+  if (draft.scheduledAt?.trim()) return null;
+  if (draft.workflowStatus === 'avvist') return null;
+  const title = draft.subject.trim() || 'Nyhetsbrev-utkast';
+  const updatedMs = parseIsoMs(draft.updatedAt) ?? Date.now();
+  return {
+    id: `nyhetsbrev:local:${draft.id}`,
+    channel: 'nyhetsbrev',
+    status: 'utkast',
+    title,
+    calendarAt: new Date(updatedMs).toISOString(),
+    reviewHref: publiseringsstudioNewsletterDraftHref(draft.id),
+    reviewHrefExternal: false,
+    schedulePending: true,
+    subtitle: 'Uplanlagt lokalt nyhetsbrev-utkast',
+  };
+}
+
 export function mapLocalSomeDraftToCalendarItem(
   draft: SomeDraftRow,
   now: Date,

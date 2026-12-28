@@ -24,6 +24,9 @@ import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import type { ArgumentMapSuggestedIssue } from '@/lib/admin/research/argument-maps/types';
 import { isExternalHref, routes } from '@/lib/routes';
 import { stableArgumentkartThemeId } from '@/lib/admin/editorial-insight/stable-theme-id';
+import {
+  argumentSourceMatchesIssueId,
+} from '@/lib/admin/research/argument-maps/issue-source-match';
 import { cn } from '@/lib/utils';
 
 const ARGUMENTKART_GUIDE = (
@@ -54,11 +57,7 @@ function formatInt(n: number): string {
 }
 
 function argumentRowMatchesIssue(row: ArgumentMapArgumentRow, issueId: string): boolean {
-  const needle = issueId.trim();
-  if (!needle) return false;
-  return row.sources.some(
-    (source) => source.url.includes(needle) || source.title.includes(needle),
-  );
+  return row.sources.some((source) => argumentSourceMatchesIssueId(source, issueId));
 }
 
 function formatWeekLabel(isoDate: string): string {
@@ -321,8 +320,6 @@ export default function AdminArgumentkartClient({ initialView }: Props) {
                               const againstRows = map.argumentsAgainst
                                 .filter((row) => argumentRowMatchesIssue(row, item.issueId))
                                 .slice(0, 4);
-                              const themeForFallback = map.argumentsFor.slice(0, 3);
-                              const themeAgainstFallback = map.argumentsAgainst.slice(0, 3);
                               return (
                                 <div
                                   key={item.issueId}
@@ -335,30 +332,37 @@ export default function AdminArgumentkartClient({ initialView }: Props) {
                                       <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                                         For
                                       </p>
-                                      <ul className="space-y-1 text-xs">
-                                        {(forRows.length > 0 ? forRows : themeForFallback).map(
-                                          (row) => (
+                                      {forRows.length > 0 ? (
+                                        <ul className="space-y-1 text-xs">
+                                          {forRows.map((row) => (
                                             <li key={`${item.issueId}-for-${row.argument}`}>
                                               {row.argument}
                                             </li>
-                                          ),
-                                        )}
-                                      </ul>
+                                          ))}
+                                        </ul>
+                                      ) : (
+                                        <p className="text-xs text-muted-foreground">
+                                          Ingen «for»-argumenter med eksakt sak-kilde i kartet.
+                                        </p>
+                                      )}
                                     </div>
                                     <div>
                                       <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                                         Mot
                                       </p>
-                                      <ul className="space-y-1 text-xs">
-                                        {(againstRows.length > 0
-                                          ? againstRows
-                                          : themeAgainstFallback
-                                        ).map((row) => (
-                                          <li key={`${item.issueId}-mot-${row.argument}`}>
-                                            {row.argument}
-                                          </li>
-                                        ))}
-                                      </ul>
+                                      {againstRows.length > 0 ? (
+                                        <ul className="space-y-1 text-xs">
+                                          {againstRows.map((row) => (
+                                            <li key={`${item.issueId}-mot-${row.argument}`}>
+                                              {row.argument}
+                                            </li>
+                                          ))}
+                                        </ul>
+                                      ) : (
+                                        <p className="text-xs text-muted-foreground">
+                                          Ingen «mot»-argumenter med eksakt sak-kilde i kartet.
+                                        </p>
+                                      )}
                                     </div>
                                   </div>
                                 </div>

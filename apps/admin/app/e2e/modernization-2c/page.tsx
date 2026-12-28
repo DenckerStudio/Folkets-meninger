@@ -8,6 +8,7 @@ export const dynamic = 'force-dynamic';
 
 const CALENDAR_INITIAL: EditorialCalendarApiResponse = {
   items: E2E_CALENDAR_FIXTURE_ITEMS,
+  unscheduledItems: [],
   channels: {
     blogg: { state: 'ok' },
     nyhetsbrev: { state: 'not_configured', message: 'E2E' },

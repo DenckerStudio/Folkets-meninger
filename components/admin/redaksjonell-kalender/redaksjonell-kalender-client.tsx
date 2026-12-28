@@ -15,6 +15,7 @@ import {
   EditorialStatusBadge,
 } from '@/components/admin/redaksjonell-kalender/editorial-calendar-badges';
 import { EditorialCalendarSidePanel } from '@/components/admin/redaksjonell-kalender/editorial-calendar-side-panel';
+import { EditorialCalendarUnscheduledPanel } from '@/components/admin/redaksjonell-kalender/editorial-calendar-unscheduled-panel';
 import { formatDayHeading } from '@/lib/admin/redaksjonell-kalender/client-format';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { FilterTokenBar } from '@/components/ui/filter-token-bar';
@@ -232,9 +233,31 @@ export function RedaksjonellKalenderClient({
     setData((prev) => ({
       ...prev,
       items: prev.items.map((item) =>
-        item.id === itemId ? { ...item, calendarAt, status: 'planlagt' } : item,
+        item.id === itemId
+          ? { ...item, calendarAt, status: 'planlagt', schedulePending: false }
+          : item,
       ),
     }));
+  }, []);
+
+  const handleUnscheduledScheduled = useCallback((itemId: string, calendarAt: string) => {
+    setData((prev) => {
+      const pending = prev.unscheduledItems.find((row) => row.id === itemId);
+      if (!pending) return prev;
+      const scheduled: EditorialCalendarItem = {
+        ...pending,
+        calendarAt,
+        status: 'planlagt',
+        schedulePending: false,
+        subtitle:
+          pending.channel === 'some' ? 'Lokalt SoMe-utkast' : 'Lokalt nyhetsbrev-utkast',
+      };
+      return {
+        ...prev,
+        unscheduledItems: prev.unscheduledItems.filter((row) => row.id !== itemId),
+        items: [...prev.items.filter((row) => row.id !== itemId), scheduled],
+      };
+    });
   }, []);
 
   function shiftMonth(delta: number) {
@@ -247,6 +270,12 @@ export function RedaksjonellKalenderClient({
   return (
     <div className="space-y-4">
       <ChannelStatusStrip channels={data.channels} />
+
+      <EditorialCalendarUnscheduledPanel
+        items={data.unscheduledItems ?? []}
+        rescheduleApi={rescheduleApi}
+        onScheduled={handleUnscheduledScheduled}
+      />
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-lg border border-border bg-muted/30 p-1">
