@@ -276,3 +276,13 @@ export function factReceiptReadinessFromParsed(
   }
   return parsed.sources.length > 0 || parsed.verifiedNumbers.length > 0 ? 'klar' : 'delvis';
 }
+
+export function editorialFactReceiptReadinessFromInternal(
+  internalFactReceipt: Record<string, unknown>,
+  sourceCount: number,
+): 'klar' | 'delvis' | 'mangler' {
+  const parsed = parseEditorialFactReceipt(
+    Object.keys(internalFactReceipt).length > 0 ? JSON.stringify(internalFactReceipt) : null,
+  );
+  return factReceiptReadinessFromParsed(parsed, sourceCount);
+}

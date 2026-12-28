@@ -100,4 +100,33 @@ assert.equal(
   true,
 );
 
+assert.equal(
+  publishingNewsletterDraftQueuedForApproval({
+    workflowStatus: 'scheduled',
+    bodyHtml: '<p>Ukentlig</p>',
+    weeklySources: null,
+  }),
+  true,
+);
+
+assert.equal(
+  publishingSomeDraftQueuedForApproval({
+    workflowStatus: 'scheduled',
+    autoSourceKind: 'editorial_insight',
+    generationFingerprint: 'innsikt:abc',
+  }),
+  true,
+);
+
+const schedulePendingNewsletter = resolvePublishingWorkflowPatch({
+  existing: 'draft',
+  patch: { scheduled_at: '2027-06-01T08:00:00.000Z' },
+  touchesContent: false,
+  pendingStudioApproval: true,
+});
+assert.equal(schedulePendingNewsletter.ok, true);
+if (schedulePendingNewsletter.ok) {
+  assert.equal(schedulePendingNewsletter.workflowStatus, 'til_godkjenning');
+}
+
 console.log('lib/admin/publishing-studio/workflow-patch.test.ts: ok');

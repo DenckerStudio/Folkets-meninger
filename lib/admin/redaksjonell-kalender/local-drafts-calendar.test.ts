@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { osloReschedulePreservingTime } from '@/lib/admin/redaksjonell-kalender/reschedule-oslo';
-import { mapLocalSomeDraftToCalendarItem } from '@/lib/admin/redaksjonell-kalender/normalize';
-import type { SomeDraftRow } from '@/lib/admin/publishing-studio/service';
+import {
+  mapLocalNewsletterDraftUnscheduledItem,
+  mapLocalSomeDraftToCalendarItem,
+  mapLocalSomeDraftUnscheduledItem,
+} from '@/lib/admin/redaksjonell-kalender/normalize';
+import type { NewsletterDraftRow, SomeDraftRow } from '@/lib/admin/publishing-studio/service';
 
 const now = new Date('2026-03-01T12:00:00.000Z');
 const draft: SomeDraftRow = {
@@ -34,5 +38,32 @@ if (moved.ok) {
   assert.equal(moved.iso.slice(0, 10), '2026-07-20');
   assert.equal(moved.iso.slice(11, 19), draft.scheduledAt?.slice(11, 19));
 }
+
+const unscheduledSome: SomeDraftRow = { ...draft, scheduledAt: null, workflowStatus: 'draft' };
+const unscheduledItem = mapLocalSomeDraftUnscheduledItem(unscheduledSome);
+assert.ok(unscheduledItem);
+assert.equal(unscheduledItem?.schedulePending, true);
+assert.equal(mapLocalSomeDraftUnscheduledItem({ ...draft, scheduledAt: draft.scheduledAt }), null);
+
+const newsletterDraft: NewsletterDraftRow = {
+  id: '22222222-2222-4222-8222-222222222222',
+  workflowStatus: 'draft',
+  draftName: 'uke-24',
+  subject: 'Uke 24',
+  preheader: '',
+  introText: '',
+  bodyHtml: '',
+  weeklySources: null,
+  items: [],
+  scheduledAt: null,
+  listmonkCampaignRef: null,
+  generationFingerprint: null,
+  internalFactReceipt: {},
+  updatedAt: '2026-05-01T08:00:00.000Z',
+  createdAt: '2026-05-01T08:00:00.000Z',
+};
+const unscheduledNewsletter = mapLocalNewsletterDraftUnscheduledItem(newsletterDraft);
+assert.ok(unscheduledNewsletter);
+assert.equal(unscheduledNewsletter?.id, `nyhetsbrev:local:${newsletterDraft.id}`);
 
 console.log('lib/admin/redaksjonell-kalender/local-drafts-calendar.test.ts: ok');

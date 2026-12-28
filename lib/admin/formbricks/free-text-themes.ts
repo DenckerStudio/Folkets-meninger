@@ -3,6 +3,12 @@ import type { FormbricksFreeTextTheme, FormbricksFreeTextThemeResult } from '@/l
 
 const MAX_ANSWERS_FOR_AI = 40;
 const MAX_THEMES = 6;
+const ANSWER_ID_RE = /^a\d+$/;
+
+export type FormbricksAnswerCatalogEntry = {
+  id: string;
+  text: string;
+};
 
 function tokenKey(value: string): string {
   return value
@@ -14,6 +20,17 @@ function tokenKey(value: string): string {
     .slice(0, 3)
     .join(' ')
     .trim();
+}
+
+/** Stabile svar-id-er (`a0` …) fra rå Formbricks-liste; duplikate svar får egne id-er. */
+export function buildFormbricksAnswerCatalog(answers: string[]): FormbricksAnswerCatalogEntry[] {
+  const catalog: FormbricksAnswerCatalogEntry[] = [];
+  answers.forEach((answer, index) => {
+    const text = answer.trim();
+    if (text.length < 4) return;
+    catalog.push({ id: `a${index}`, text });
+  });
+  return catalog;
 }
 
 export function summarizeFreeTextThemesDeterministic(answers: string[]): FormbricksFreeTextTheme[] {
@@ -43,56 +60,33 @@ export function summarizeFreeTextThemesDeterministic(answers: string[]): Formbri
     }));
 }
 
-function scoreAnswerAgainstTheme(theme: FormbricksFreeTextTheme, answer: string): number {
-  const lower = answer.trim().toLowerCase();
-  if (lower.length < 4) return 0;
-  const quotes = theme.exampleQuotes
-    .map((q) => q.trim().toLowerCase())
-    .filter((q) => q.length >= 8);
-  let best = 0;
-  for (const quote of quotes) {
-    if (lower.includes(quote)) {
-      best = Math.max(best, quote.length);
-    } else if (quote.includes(lower.slice(0, 80))) {
-      best = Math.max(best, Math.min(quote.length, lower.length));
-    }
-  }
-  const titleTokens = tokenKey(theme.title).split(/\s+/).filter(Boolean);
-  const answerTokens = new Set(tokenKey(lower).split(/\s+/).filter(Boolean));
-  const titleOverlap = titleTokens.filter((token) => answerTokens.has(token)).length;
-  if (titleOverlap > 0) {
-    best = Math.max(best, titleOverlap * 6);
-  }
-  return best;
+type AiThemeRow = FormbricksFreeTextTheme & { answerIds?: string[] };
+
+function parseAnswerId(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const id = value.trim();
+  return ANSWER_ID_RE.test(id) ? id : null;
 }
 
-/** Tildel hvert svar til nøyaktig ett tema (høyest score; ved likt: laveste indeks). */
-function assignAnswerCountsToThemes(
-  themes: FormbricksFreeTextTheme[],
-  answers: string[],
+/** Valider AI-tildeling: kjente id-er, høyst én gang per svar totalt. */
+export function applyAnswerIdsToAiThemes(
+  themes: AiThemeRow[],
+  catalog: FormbricksAnswerCatalogEntry[],
 ): FormbricksFreeTextTheme[] {
-  const counts = new Array<number>(themes.length).fill(0);
-  for (const answer of answers) {
-    let bestIndex = -1;
-    let bestScore = 0;
-    for (let index = 0; index < themes.length; index += 1) {
-      const score = scoreAnswerAgainstTheme(themes[index], answer);
-      if (score > bestScore) {
-        bestScore = score;
-        bestIndex = index;
-      }
-    }
-    if (bestIndex >= 0 && bestScore > 0) {
-      counts[bestIndex] += 1;
-    }
-  }
-  return themes.map((theme, index) => ({
-    ...theme,
-    answerCount: theme.answerCount ?? counts[index],
-  }));
+  const validIds = new Set(catalog.map((entry) => entry.id));
+  const claimed = new Set<string>();
+  return themes.map((theme) => {
+    const candidates = (theme.answerIds ?? [])
+      .map((id) => parseAnswerId(id))
+      .filter((id): id is string => Boolean(id))
+      .filter((id) => validIds.has(id) && !claimed.has(id));
+    candidates.forEach((id) => claimed.add(id));
+    const { answerIds: _omit, ...rest } = theme;
+    return { ...rest, answerCount: candidates.length };
+  });
 }
 
-function parseAiThemesJson(raw: string): FormbricksFreeTextTheme[] | null {
+function parseAiThemesJson(raw: string): AiThemeRow[] | null {
   const trimmed = raw.trim();
   const jsonStart = trimmed.indexOf('[');
   const jsonEnd = trimmed.lastIndexOf(']');
@@ -100,7 +94,7 @@ function parseAiThemesJson(raw: string): FormbricksFreeTextTheme[] | null {
   try {
     const parsed = JSON.parse(trimmed.slice(jsonStart, jsonEnd + 1)) as unknown;
     if (!Array.isArray(parsed)) return null;
-    const themes: FormbricksFreeTextTheme[] = [];
+    const themes: AiThemeRow[] = [];
     for (const row of parsed) {
       if (!row || typeof row !== 'object') continue;
       const record = row as Record<string, unknown>;
@@ -112,8 +106,13 @@ function parseAiThemesJson(raw: string): FormbricksFreeTextTheme[] | null {
             .map((q) => q.trim().slice(0, 200))
             .slice(0, 3)
         : [];
+      const answerIds = Array.isArray(record.answerIds)
+        ? record.answerIds
+            .map((id) => parseAnswerId(id))
+            .filter((id): id is string => Boolean(id))
+        : [];
       if (!title || !summary) continue;
-      themes.push({ title, summary, exampleQuotes: quotes });
+      themes.push({ title, summary, exampleQuotes: quotes, answerIds });
     }
     return themes.length > 0 ? themes.slice(0, MAX_THEMES) : null;
   } catch {
@@ -125,30 +124,28 @@ export async function summarizeFormbricksFreeTextThemes(args: {
   surveyName: string;
   answers: string[];
 }): Promise<FormbricksFreeTextThemeResult> {
-  const unique = [...new Set(args.answers.map((a) => a.trim()).filter((a) => a.length >= 4))];
-  if (unique.length === 0) {
+  const catalog = buildFormbricksAnswerCatalog(args.answers);
+  if (catalog.length === 0) {
     return { ok: true, groupedBy: 'deterministic', themes: [] };
   }
 
-  const baseline = summarizeFreeTextThemesDeterministic(unique);
+  const deterministicTexts = catalog.map((entry) => entry.text);
+  const baseline = summarizeFreeTextThemesDeterministic(deterministicTexts);
 
-  if (!isAnswerLlmConfigured() || unique.length < 3) {
-    return {
-      ok: true,
-      groupedBy: 'deterministic',
-      themes: assignAnswerCountsToThemes(baseline, unique),
-    };
+  if (!isAnswerLlmConfigured() || catalog.length < 3) {
+    return { ok: true, groupedBy: 'deterministic', themes: baseline };
   }
 
-  const sample = unique.slice(0, MAX_ANSWERS_FOR_AI);
+  const sample = catalog.slice(0, MAX_ANSWERS_FOR_AI);
   const prompt = [
     'Du er redaksjonell analytiker for nettavisen Folkets Meninger.',
     'Grupper anonyme fritekstsvar fra en Formbricks-undersøkelse i norske temaer.',
-    'Svar KUN med gyldig JSON: en liste med objekter { "title", "summary", "exampleQuotes" }.',
+    'Svar KUN med gyldig JSON: en liste med objekter { "title", "summary", "exampleQuotes", "answerIds" }.',
+    'answerIds: alle svar-id du plasserer i temaet (fra listen under). Hvert id kan kun brukes i ett tema.',
     'Ikke ta med personnavn, e-post eller identifiserbare detaljer.',
     `Undersøkelse: ${args.surveyName}`,
     'Svar:',
-    ...sample.map((line, index) => `${index + 1}. ${line.slice(0, 300)}`),
+    ...sample.map((entry) => `[${entry.id}] ${entry.text.slice(0, 300)}`),
   ].join('\n');
 
   try {
@@ -158,16 +155,12 @@ export async function summarizeFormbricksFreeTextThemes(args: {
       return {
         ok: true,
         groupedBy: 'ai',
-        themes: assignAnswerCountsToThemes(parsed, unique),
+        themes: applyAnswerIdsToAiThemes(parsed, catalog),
       };
     }
   } catch {
     // fall through
   }
 
-  return {
-    ok: true,
-    groupedBy: 'deterministic',
-    themes: assignAnswerCountsToThemes(baseline, unique),
-  };
+  return { ok: true, groupedBy: 'deterministic', themes: baseline };
 }
