@@ -72,11 +72,19 @@ assert.equal(
 );
 
 const sessions = collectDocumentRefVerificationSessionIds({
-  activeSessionId: '2026-2027',
+  activeSessionId: '2025-2026',
+  latestSessionId: '2026-2027',
   textBundles: ['Prop. 88 L (2025-2026) ble vedtatt.'],
 });
 assert.ok(sessions.includes('2025-2026'));
 assert.ok(sessions.includes('2026-2027'));
+
+const sessionsFromOldDefault = collectDocumentRefVerificationSessionIds({
+  activeSessionId: '2025-2026',
+  latestSessionId: '2026-2027',
+  textBundles: [],
+});
+assert.ok(sessionsFromOldDefault.includes('2026-2027'));
 
 void (async () => {
   const loaded = await loadDocumentRefSakIndexForVerification({
@@ -98,6 +106,13 @@ void (async () => {
   });
   assert.equal(failed.indexTrust, 'partial');
   assert.equal(documentRefRequiresSakConfirmation(failed, 'Prop. 10 L (2026-2027)'), true);
+
+  const overCap = await loadDocumentRefSakIndexForVerification({
+    sessionIds: ['2020-2021', '2021-2022', '2022-2023', '2023-2024', '2024-2025', '2025-2026', '2026-2027', '2027-2028', '2028-2029'],
+    maxSessions: 8,
+    fetchSakerForSession: async () => rows,
+  });
+  assert.equal(overCap.indexTrust, 'partial');
 
   console.log('post-update-document-ref-uniqueness.test.ts: ok');
 })();

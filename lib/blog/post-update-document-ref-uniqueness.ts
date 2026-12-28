@@ -1,6 +1,9 @@
 import type { StortingetSak } from '@/lib/stortinget';
 import type { StortingetSakDetail } from '@/lib/stortinget';
-import { STORTINGET_ACTIVE_SESSION_ID } from '@/lib/stortinget-config';
+import {
+  STORTINGET_ACTIVE_SESSION_ID,
+  STORTINGET_LATEST_SESSION_ID,
+} from '@/lib/stortinget-config';
 import {
   canonicalDocumentRefKey,
   canonicalDocumentRefSessionComplete,
@@ -57,20 +60,62 @@ export function sessionIdsFromDocumentReferenceText(text: string): string[] {
   return [...sessions];
 }
 
-/** Aktiv + to foregående sesjoner + sesjoner nevnt i saker/artikkel. */
+/** Maks antall sesjoner vi henter; flere → partial uten å droppe enkelt-sesjoner. */
+export const MAX_DOCUMENT_REF_VERIFICATION_SESSIONS = 8;
+
+/** Parallellisme for sesjonsliste-henting. */
+export const DOCUMENT_REF_SESSION_FETCH_CONCURRENCY = 4;
+
+/** Aktiv + nyeste sesjon + to foregående + sesjoner nevnt i saker/artikkel. */
 export function collectDocumentRefVerificationSessionIds(args: {
   textBundles: string[];
   activeSessionId?: string;
+  latestSessionId?: string;
   priorSessionCount?: number;
 }): string[] {
   const active = (args.activeSessionId ?? STORTINGET_ACTIVE_SESSION_ID).trim();
-  const sessions = new Set<string>([active, ...previousStortingetSessionIds(active, args.priorSessionCount ?? 2)]);
+  const latest = (args.latestSessionId ?? STORTINGET_LATEST_SESSION_ID).trim();
+  const sessions = new Set<string>([
+    active,
+    latest,
+    ...previousStortingetSessionIds(latest, args.priorSessionCount ?? 2),
+    ...previousStortingetSessionIds(active, args.priorSessionCount ?? 2),
+  ]);
   for (const text of args.textBundles) {
     for (const sessionId of sessionIdsFromDocumentReferenceText(text)) {
       sessions.add(sessionId);
     }
   }
-  return [...sessions];
+  return [...sessions].filter(Boolean);
+}
+
+async function fetchSessionsWithConcurrency(
+  sessionIds: string[],
+  fetcher: FetchSakerForSessionVerification,
+  concurrency: number,
+): Promise<Array<{ sesjonId: string; ok: true; saker: Awaited<ReturnType<FetchSakerForSessionVerification>> } | { sesjonId: string; ok: false }>> {
+  const results: Array<
+    | { sesjonId: string; ok: true; saker: Awaited<ReturnType<FetchSakerForSessionVerification>> }
+    | { sesjonId: string; ok: false }
+  > = [];
+  let cursor = 0;
+  async function worker(): Promise<void> {
+    for (;;) {
+      const index = cursor;
+      cursor += 1;
+      if (index >= sessionIds.length) return;
+      const sesjonId = sessionIds[index];
+      try {
+        const saker = await fetcher(sesjonId);
+        results.push({ sesjonId, ok: true, saker });
+      } catch {
+        results.push({ sesjonId, ok: false });
+      }
+    }
+  }
+  const workers = Array.from({ length: Math.min(concurrency, sessionIds.length) }, () => worker());
+  await Promise.all(workers);
+  return results;
 }
 
 export function buildDocumentRefSakIndex(
@@ -189,6 +234,8 @@ export type FetchSakerForSessionVerification = (
 export async function loadDocumentRefSakIndexForVerification(args: {
   sessionIds: string[];
   fetchSakerForSession?: FetchSakerForSessionVerification;
+  maxSessions?: number;
+  fetchConcurrency?: number;
 }): Promise<DocumentRefSakIndex> {
   const fetcher = args.fetchSakerForSession ?? fetchSakerForSessionVerification;
   const sessionIds = [...new Set(args.sessionIds.map((id) => id.trim()).filter(Boolean))];
@@ -196,17 +243,24 @@ export async function loadDocumentRefSakIndexForVerification(args: {
     return { sakIdsByRefKey: new Map(), indexTrust: 'partial' };
   }
 
+  const maxSessions = args.maxSessions ?? MAX_DOCUMENT_REF_VERIFICATION_SESSIONS;
+  if (sessionIds.length > maxSessions) {
+    return { sakIdsByRefKey: new Map(), indexTrust: 'partial' };
+  }
+
+  const concurrency = args.fetchConcurrency ?? DOCUMENT_REF_SESSION_FETCH_CONCURRENCY;
+  const fetched = await fetchSessionsWithConcurrency(sessionIds, fetcher, concurrency);
+  if (fetched.some((row) => !row.ok)) {
+    return { sakIdsByRefKey: new Map(), indexTrust: 'partial' };
+  }
+
   let merged: DocumentRefSakIndex = { sakIdsByRefKey: new Map(), indexTrust: 'full' };
-  for (const sesjonId of sessionIds) {
-    try {
-      const saker = await fetcher(sesjonId);
-      merged = mergeDocumentRefSakIndexes(
-        merged,
-        buildDocumentRefSakIndexFromStortingetSaker(saker, 'full'),
-      );
-    } catch {
-      return { ...merged, indexTrust: 'partial' };
-    }
+  for (const row of fetched) {
+    if (!row.ok) continue;
+    merged = mergeDocumentRefSakIndexes(
+      merged,
+      buildDocumentRefSakIndexFromStortingetSaker(row.saker, 'full'),
+    );
   }
   return merged;
 }

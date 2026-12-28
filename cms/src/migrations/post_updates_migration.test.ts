@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const sql = readFileSync(
-  join(process.cwd(), 'cms/src/migrations/20261228_120000_post_updates.ts'),
+  join(process.cwd(), 'src/migrations/20261228_120000_post_updates.ts'),
   'utf8',
 );
 
