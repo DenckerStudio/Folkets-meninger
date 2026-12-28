@@ -130,7 +130,7 @@ export default function AdminEmbeddingsClient({
               <h4 className="font-semibold text-foreground">Embedding-tjeneste</h4>
               {pipelinePending !== null ? (
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Ventende tekstbiter i embedding-køen:{' '}
+                  Kø for tekstvektorer:{' '}
                   <span className="font-semibold tabular-nums text-foreground">
                     {formatInt(pipelinePending)}
                   </span>
@@ -138,7 +138,7 @@ export default function AdminEmbeddingsClient({
               ) : (
                 <p className="mt-1 text-sm text-destructive" role="status">
                   {embedQueuePipelineMessage ??
-                    'Kunne ikke lese ventende tekstbiter i embedding-køen.'}
+                    'Kunne ikke lese køen for tekstvektorer.'}
                 </p>
               )}
             </div>
@@ -147,7 +147,7 @@ export default function AdminEmbeddingsClient({
           <div className="grid gap-4 lg:grid-cols-2">
             {initialData.v2 ? (
               <StatusGrid
-                title="v2 (bge-m3)"
+                title="Tekstvektorer, versjon 2"
                 dimension={initialData.v2.dimension}
                 ready={initialData.v2.ready}
                 pending={initialData.v2.pending}
@@ -157,7 +157,7 @@ export default function AdminEmbeddingsClient({
                     <p>Uten v2-vektor: {formatInt(initialData.v2.missingVector)}</p>
                     <p>Siste v2-kjøring: {formatNbDate(initialData.v2.lastRunAt)}</p>
                     {pendingV2Total !== null ? (
-                      <p>Kø (pipeline-helse): {formatInt(pendingV2Total)} ventende v2</p>
+                      <p>Kø for tekstvektorer: {formatInt(pendingV2Total)} ventende</p>
                     ) : null}
                   </div>
                 }

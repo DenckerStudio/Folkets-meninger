@@ -334,7 +334,7 @@ async function probeService(
           id,
           label: 'Docling',
           status: 'not_configured',
-          message: 'Dokling-tjenesten er ikke konfigurert i admin.',
+          message: 'Docling-tjenesten er ikke konfigurert i admin.',
           latencyMs: null,
           adminUrl,
         };

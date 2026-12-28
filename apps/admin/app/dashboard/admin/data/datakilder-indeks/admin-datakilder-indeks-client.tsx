@@ -121,7 +121,7 @@ function IngestionHealthSection({
       <div className="space-y-1">
         <h2 className="text-base font-semibold text-foreground">Innhentingstjenester</h2>
         <p className="text-sm text-muted-foreground">
-          Helsetjekk mot changedetection, Crawl4AI, SearXNG og Docling. Én nede tjeneste stopper ikke
+          Helsesjekk mot changedetection, Crawl4AI, SearXNG og Docling. Én nede tjeneste stopper ikke
           resten av siden.
         </p>
       </div>

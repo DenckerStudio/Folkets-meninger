@@ -29,6 +29,7 @@ const envKeys = [
   'CRAWL4AI_ADMIN_URL',
   'DOCLING_INTERNAL_URL',
   'DOCLING_ADMIN_URL',
+  'DOCLING_SERVE_API_KEY',
   'SEARXNG_BASE_URL',
   'SEARXNG_ADMIN_URL',
   'SUPABASE_SERVICE_ROLE_KEY',
@@ -69,6 +70,20 @@ const changedetectionWatchesFixture = {
     last_changed: 1_600_000_000,
   },
 };
+
+function requestHeader(init: RequestInit | undefined, name: string): string | undefined {
+  const headers = init?.headers;
+  if (!headers) return undefined;
+  if (headers instanceof Headers) {
+    return headers.get(name) ?? undefined;
+  }
+  if (Array.isArray(headers)) {
+    const entry = headers.find(([key]) => key.toLowerCase() === name.toLowerCase());
+    return entry?.[1];
+  }
+  const record = headers as Record<string, string>;
+  return record[name] ?? record[name.toLowerCase()];
+}
 
 async function mockFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = typeof input === 'string' ? input : input.toString();
@@ -129,6 +144,34 @@ async function run(): Promise<void> {
   const cd = missingKeyPayload.services.find((row) => row.id === 'changedetection');
   assert.match(cd?.message ?? '', /API-nøkkel mangler/);
   assert.equal(cd?.status, 'degraded');
+
+  delete mutable.DOCLING_SERVE_API_KEY;
+  const doclingAuthPayload = await loadDatakilderIndeksIngestionHealth(async (input, init) => {
+    const url = typeof input === 'string' ? input : input.toString();
+    if (url.includes('/health')) {
+      return new Response('{}', { status: 403 });
+    }
+    return mockFetch(input, init);
+  });
+  const doclingDenied = doclingAuthPayload.services.find((row) => row.id === 'docling');
+  assert.equal(doclingDenied?.status, 'degraded');
+  assert.match(doclingDenied?.message ?? '', /API-nøkkel mangler/);
+
+  let doclingHealthApiKey: string | undefined;
+  mutable.DOCLING_SERVE_API_KEY = 'docling-probe-key';
+  await loadDatakilderIndeksIngestionHealth(async (input, init) => {
+    const url = typeof input === 'string' ? input : input.toString();
+    if (url.includes('/health')) {
+      doclingHealthApiKey = requestHeader(init, 'X-Api-Key');
+      return new Response(JSON.stringify({ status: 'ok' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    return mockFetch(input, init);
+  });
+  assert.equal(doclingHealthApiKey, 'docling-probe-key');
+  delete mutable.DOCLING_SERVE_API_KEY;
 }
 
 run()

@@ -84,7 +84,7 @@ export default function AdminKilderClient({ initialData, embedded = false }: Pro
           </dl>
 
           <section className="space-y-3">
-            <h3 className="text-lg font-semibold text-foreground">RAG-korpus (dokumenter og tekstbiter)</h3>
+            <h3 className="text-lg font-semibold text-foreground">Tekstgrunnlag (dokumenter og tekstbiter)</h3>
             <p className="text-sm text-muted-foreground">
               Gruppert etter dokumenttype og korpus. Perioder teller nye tekstbiter etter opprettelsestidspunkt.
             </p>
