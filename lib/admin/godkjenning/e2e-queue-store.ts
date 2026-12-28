@@ -12,6 +12,7 @@ const translationDismissed = new Set<string>();
 let issueDraftDismissed = false;
 const issueDraftPublished = new Map<string, boolean>();
 const omFmDiscardedIds = new Set<string>();
+const omFmPublishedIds = new Set<string>();
 
 const BASE_ITEMS: EditorialQueueItem[] = [
   {
@@ -116,14 +117,15 @@ export function e2eListGodkjenningQueueItems(): EditorialQueueItem[] {
         return false;
       }
     }
-    if (item.key === 'sak-utkast:e2e-sak-1' && issueDraftDismissed) {
-      return false;
+    if (item.key === 'sak-utkast:e2e-sak-1') {
+      if (issueDraftDismissed || issueDraftPublished.get('e2e-sak-1')) {
+        return false;
+      }
     }
-    if (
-      item.key === 'om-folkets-meninger:e2e-about-1' &&
-      omFmDiscardedIds.has('e2e-about-1')
-    ) {
-      return false;
+    if (item.key === 'om-folkets-meninger:e2e-about-1') {
+      if (omFmDiscardedIds.has('e2e-about-1') || omFmPublishedIds.has('e2e-about-1')) {
+        return false;
+      }
     }
     return true;
   });
@@ -183,6 +185,7 @@ export function e2eLoadGodkjenningReviewDetail(itemKey: string): EditorialReview
         expiredAt: null,
         restoredAt: null,
         payloadAdminUrl: about.admin_url,
+        isMilestone: about.is_milestone,
         factReceipt: null,
         argumentMap: null,
       },
@@ -212,6 +215,7 @@ export function e2eLoadGodkjenningReviewDetail(itemKey: string): EditorialReview
         expiredAt: null,
         restoredAt: null,
         payloadAdminUrl: null,
+        isMilestone: false,
         factReceipt: null,
         argumentMap: null,
       },
@@ -313,6 +317,10 @@ export function e2ePatchAboutPending(input: {
   }
   if (input.action === 'discard') {
     omFmDiscardedIds.add(input.id);
+    omFmPublishedIds.delete(input.id);
+  } else {
+    omFmPublishedIds.add(input.id);
+    omFmDiscardedIds.delete(input.id);
   }
   return { ok: true };
 }
@@ -325,6 +333,7 @@ export function resetGodkjenningE2eStore(): void {
   issueDraftDismissed = false;
   issueDraftPublished.clear();
   omFmDiscardedIds.clear();
+  omFmPublishedIds.clear();
 }
 
 export function e2eListAiSummaries(): AiSummaryReviewItem[] {

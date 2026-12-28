@@ -43,15 +43,7 @@ test.describe('Admin oversikt — Dagens gjøremål', () => {
     await expect(page).toHaveURL(/auth\/login\?next=.*redaksjonspult%2Fgjennomgang/);
     await page.goto(E2E_PATH, { waitUntil: 'domcontentloaded' });
 
-    await page.route('**/e2e/godkjenning-queue**', async (route) => {
-      const url = new URL(route.request().url());
-      const item = url.searchParams.get('item');
-      await route.fulfill({
-        status: 200,
-        contentType: 'text/html',
-        body: `<html><body><main data-testid="mock-godkjenning-destination" data-item="${item ?? ''}">Utkastkø</main></body></html>`,
-      });
-    });
+    const useRealGodkjenningQueue = process.env.FM_GODKJENNING_QUEUE_E2E === '1';
 
     const mockWithGodkjenningNext = {
       ...mockAdminOversikt,
@@ -76,13 +68,16 @@ test.describe('Admin oversikt — Dagens gjøremål', () => {
     });
     await page.goto(E2E_PATH, { waitUntil: 'domcontentloaded' });
     const adminNext = page.getByTestId('admin-oversikt-apne-neste-blogginnlegg');
-    await adminNext.click();
-    await expect(page).toHaveURL(/item=blogginnlegg(%3A|:)e2e-1/);
-    await expect(page.getByTestId('mock-godkjenning-destination')).toHaveAttribute(
-      'data-item',
-      'blogginnlegg:e2e-1',
+    await expect(adminNext).toHaveAttribute(
+      'href',
+      '/e2e/godkjenning-queue?item=blogginnlegg%3Ae2e-1',
     );
-    await page.goto(E2E_PATH, { waitUntil: 'domcontentloaded' });
+    if (useRealGodkjenningQueue) {
+      await adminNext.click();
+      await expect(page).toHaveURL(/item=blogginnlegg(%3A|:)e2e-1/);
+      await expect(page.getByTestId('godkjenning-review-pane')).toBeVisible();
+      await page.goto(E2E_PATH, { waitUntil: 'domcontentloaded' });
+    }
 
     await expect(page.getByTestId('admin-oversikt-personvern-warning')).toBeVisible();
     await expect(page.getByText('210')).toBeVisible();

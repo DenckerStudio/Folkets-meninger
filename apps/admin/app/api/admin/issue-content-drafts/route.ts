@@ -84,8 +84,17 @@ export async function PATCH(request: Request) {
     parsed.data.published,
   );
   if (!result.ok) {
-    const status = result.error === 'not_found' ? 404 : 500;
-    return NextResponse.json({ error: 'Kunne ikke oppdatere publisering.' }, { status });
+    const status =
+      result.error === 'not_found'
+        ? 404
+        : result.error === 'missing_seo_description'
+          ? 400
+          : 500;
+    const message =
+      result.error === 'missing_seo_description'
+        ? 'SEO-utkast mangler — publisering er ikke mulig.'
+        : 'Kunne ikke oppdatere publisering.';
+    return NextResponse.json({ error: message }, { status });
   }
 
   return NextResponse.json({ ok: true });

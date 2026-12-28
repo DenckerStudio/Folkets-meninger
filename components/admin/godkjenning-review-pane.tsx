@@ -695,6 +695,7 @@ function IssuePublishControls(props: {
         ) : null}
         <AdminMobileGodkjennAvvisBar
           disabled={pending}
+          godkjennDisabled={pending || props.published || !canPublish}
           godkjennLabel="Godkjenn SEO"
           avvisLabel="Avvis utkast"
           onGodkjenn={() => toggle(true)}
@@ -716,9 +717,15 @@ function OmFmBlogQueueReview(props: {
   const { draft } = props;
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState('');
-  const [shareOnBluesky, setShareOnBluesky] = useState(true);
+  const [shareOnBluesky, setShareOnBluesky] = useState(() => !draft.isMilestone);
 
   const runAction = (action: 'publish' | 'discard') => {
+    const confirmMessage =
+      action === 'publish'
+        ? `Publisere «${draft.title}» på bloggen?`
+        : `Forkaste utkastet «${draft.title}»? Det blir markert som avvist i CMS.`;
+    if (!window.confirm(confirmMessage)) return;
+
     startTransition(async () => {
       setError('');
       const result = await runAdminJsonAction<{ message?: string; error?: string }>(
@@ -729,7 +736,8 @@ function OmFmBlogQueueReview(props: {
           body: JSON.stringify({
             id: draft.id,
             action,
-            share_on_bluesky: action === 'publish' ? shareOnBluesky : undefined,
+            share_on_bluesky:
+              action === 'publish' ? (shareOnBluesky ?? !draft.isMilestone) : undefined,
           }),
         },
         'Handlingen feilet.',

@@ -1,4 +1,5 @@
 import { logPostgrestError } from '@/lib/admin/postgrest-error';
+import { issueTranslationContentFingerprint } from '@/lib/issue-translations/content-fingerprint';
 import { getServiceSupabase } from '@/lib/supabase';
 
 export type IssueTranslationLang = 'nn' | 'en';
@@ -20,13 +21,12 @@ function parseLang(value: unknown): IssueTranslationLang | null {
   return null;
 }
 
-/** Upubliserte rader uten tekst behandles som avvist fra køen (tekst nullstilles, ikke slettet). */
 export function issueTranslationHasQueueContent(row: {
   published: boolean;
   title: string | null;
   summary: string | null;
 }): boolean {
-  if (row.published) return true;
+  if (row.published) return false;
   return Boolean(row.title?.trim() || row.summary?.trim());
 }
 
@@ -35,8 +35,10 @@ export async function listIssueTranslationsForAdmin(): Promise<IssueTranslationA
   const { data, error } = await service
     .from('issue_translations')
     .select(
-      'issue_id, lang, title, summary, machine_translated, published, model, updated_at',
+      'issue_id, lang, title, summary, machine_translated, published, model, updated_at, queue_rejected_at',
     )
+    .eq('published', false)
+    .is('queue_rejected_at', null)
     .order('updated_at', { ascending: false })
     .limit(200);
 
@@ -95,7 +97,11 @@ export async function publishIssueTranslationForAdmin(
   const service = getServiceSupabase();
   const { data, error } = await service
     .from('issue_translations')
-    .update({ published: true })
+    .update({
+      published: true,
+      queue_rejected_at: null,
+      queue_rejected_fingerprint: null,
+    })
     .eq('issue_id', issueId)
     .eq('lang', lang)
     .eq('published', false)
@@ -117,9 +123,37 @@ export async function dismissIssueTranslationFromQueue(
   lang: IssueTranslationLang,
 ): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
   const service = getServiceSupabase();
+  const { data: existing, error: readError } = await service
+    .from('issue_translations')
+    .select('issue_id, title, summary, queue_rejected_at')
+    .eq('issue_id', issueId)
+    .eq('lang', lang)
+    .eq('published', false)
+    .maybeSingle();
+
+  if (readError) {
+    logPostgrestError('[admin/issue-translations] dismiss read failed', readError);
+    return { ok: false, error: readError.message };
+  }
+  if (!existing) {
+    return { ok: true, skipped: true };
+  }
+  if (existing.queue_rejected_at) {
+    return { ok: true, skipped: true };
+  }
+
+  const title = typeof existing.title === 'string' ? existing.title : null;
+  const summary = typeof existing.summary === 'string' ? existing.summary : null;
+  const fingerprint = issueTranslationContentFingerprint(title, summary);
+  const rejectedAt = new Date().toISOString();
+
   const { data, error } = await service
     .from('issue_translations')
-    .update({ title: null, summary: null, updated_at: new Date().toISOString() })
+    .update({
+      queue_rejected_at: rejectedAt,
+      queue_rejected_fingerprint: fingerprint,
+      updated_at: rejectedAt,
+    })
     .eq('issue_id', issueId)
     .eq('lang', lang)
     .eq('published', false)

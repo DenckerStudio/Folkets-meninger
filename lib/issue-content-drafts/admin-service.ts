@@ -70,6 +70,7 @@ export async function listIssueContentDraftsForAdminReview(): Promise<IssueConte
       'issue_id, quality_flag, quality_reason, neutrality_flag, neutrality_reason, tags, similar_issue_ids, seo_description, published, published_at, quality_model, tags_model, seo_model, quality_updated_at, tags_updated_at, seo_updated_at, updated_at',
     )
     .or('quality_flag.eq.true,neutrality_flag.eq.true')
+    .is('review_dismissed_at', null)
     .order('updated_at', { ascending: false });
 
   if (error) {
@@ -114,6 +115,23 @@ export async function setIssueContentDraftPublished(
   published: boolean,
 ): Promise<{ ok: boolean; error?: string }> {
   const service = getServiceSupabase();
+  if (published) {
+    const { data: draft, error: readError } = await service
+      .from('issue_content_drafts')
+      .select('seo_description')
+      .eq('issue_id', issueId.trim())
+      .maybeSingle();
+    if (readError) {
+      logPostgrestError('[admin/issue-content-drafts] publish read failed', readError);
+      return { ok: false, error: readError.message };
+    }
+    const seo =
+      typeof draft?.seo_description === 'string' ? draft.seo_description.trim() : '';
+    if (!seo) {
+      return { ok: false, error: 'missing_seo_description' };
+    }
+  }
+
   const { data, error } = await service.rpc('admin_set_issue_content_draft_published', {
     p_admin_user_id: adminUserId,
     p_issue_id: issueId.trim(),
@@ -132,22 +150,21 @@ export async function setIssueContentDraftPublished(
   return { ok: true };
 }
 
-/** Fjerner saken fra utkastkøen uten å slette SEO/tagger — nullstiller kvalitet/nøytralitet-flagg. */
+/** Fjerner saken fra utkastkøen uten å slette flagg, årsaker eller SEO/tagger. */
 export async function dismissIssueContentDraftFromQueue(
   issueId: string,
 ): Promise<{ ok: boolean; error?: string }> {
   const service = getServiceSupabase();
+  const dismissedAt = new Date().toISOString();
   const { data, error } = await service
     .from('issue_content_drafts')
     .update({
-      quality_flag: false,
-      neutrality_flag: false,
-      quality_reason: null,
-      neutrality_reason: null,
-      updated_at: new Date().toISOString(),
+      review_dismissed_at: dismissedAt,
+      updated_at: dismissedAt,
     })
     .eq('issue_id', issueId.trim())
     .or('quality_flag.eq.true,neutrality_flag.eq.true')
+    .is('review_dismissed_at', null)
     .select('issue_id')
     .maybeSingle();
 
