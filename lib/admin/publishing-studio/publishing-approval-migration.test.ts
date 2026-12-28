@@ -27,5 +27,7 @@ const cmdkBackfill = readFileSync(
 );
 assert.match(cmdkBackfill, /body_html = intro_text/);
 assert.match(cmdkBackfill, /listmonk_campaign_ref IS NULL/);
+assert.match(cmdkBackfill, /2\. Hva folk lurte på/);
+assert.doesNotMatch(cmdkBackfill, /intro_text\) ~ '\^</);
 
 console.log('lib/admin/publishing-studio/publishing-approval-migration.test.ts: ok');
