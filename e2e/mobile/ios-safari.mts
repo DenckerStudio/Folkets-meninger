@@ -1,3 +1,5 @@
+/** Production read-only smoke in iOS Simulator Safari (Appium + WebdriverIO). */
+
 import fs from 'node:fs';
 import path from 'node:path';
 import { remote, type Browser } from 'webdriverio';
