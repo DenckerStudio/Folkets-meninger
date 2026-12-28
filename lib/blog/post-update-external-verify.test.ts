@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { evaluateExternalArticleLinking } from '@/lib/blog/post-update-external-verify';
-import { buildDocumentRefSakIndexFromStortingetSaker } from '@/lib/blog/post-update-document-ref-uniqueness';
+import {
+  buildDocumentRefSakIndexFromStortingetSaker,
+  mergeDocumentRefSakIndexes,
+} from '@/lib/blog/post-update-document-ref-uniqueness';
 import { parseExternalArticleHtml } from '@/lib/blog/post-update-html-article';
 import { resolveStortingetLinksFromHrefs } from '@/lib/blog/post-update-stortinget-links';
 
@@ -12,7 +15,16 @@ const stortingetRows = JSON.parse(
     'utf8',
   ),
 ) as Array<{ id: number; henvisning: string }>;
-const documentRefIndex = buildDocumentRefSakIndexFromStortingetSaker(stortingetRows);
+const unique2025Rows = JSON.parse(
+  readFileSync(
+    join(process.cwd(), 'lib/blog/fixtures/stortinget-saker-2025-2026-unique.json'),
+    'utf8',
+  ),
+) as Array<{ id: number; henvisning: string }>;
+const documentRefIndex = mergeDocumentRefSakIndexes(
+  buildDocumentRefSakIndexFromStortingetSaker(stortingetRows),
+  buildDocumentRefSakIndexFromStortingetSaker(unique2025Rows),
+);
 
 void (async () => {
   const prop10Fixture = readFileSync(
@@ -175,6 +187,39 @@ void (async () => {
     postSakIds: ['200460'],
   });
   assert.equal(prop3Draft.ok, false);
+
+  const prevSessionHtml =
+    '<html><main><header class="article-header"><h1>Prop. 88 L (2025-2026)</h1><p>Prop. 88 L (2025-2026) vedtatt.</p></header></main></html>';
+  const prevOk = evaluateExternalArticleLinking({
+    articleHtml: prevSessionHtml,
+    parsed: parseExternalArticleHtml(prevSessionHtml),
+    trustedDocs: ['Prop. 88 L (2025-2026)'],
+    linkResolution: {
+      matchesPostSak: false,
+      matchesPostHoring: false,
+      prpMapsToPostDocument: false,
+      foreignSakLink: false,
+    },
+    documentRefIndex,
+    postSakIds: ['190001'],
+  });
+  assert.equal(prevOk.ok, true);
+
+  const partialIndex = { ...documentRefIndex, indexTrust: 'partial' as const };
+  const prevDraft = evaluateExternalArticleLinking({
+    articleHtml: prevSessionHtml,
+    parsed: parseExternalArticleHtml(prevSessionHtml),
+    trustedDocs: ['Prop. 88 L (2025-2026)'],
+    linkResolution: {
+      matchesPostSak: false,
+      matchesPostHoring: false,
+      prpMapsToPostDocument: false,
+      foreignSakLink: false,
+    },
+    documentRefIndex: partialIndex,
+    postSakIds: ['190001'],
+  });
+  assert.equal(prevDraft.ok, false);
 
   console.log('post-update-external-verify.test.ts: ok');
 })();

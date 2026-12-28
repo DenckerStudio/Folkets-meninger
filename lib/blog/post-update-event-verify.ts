@@ -34,8 +34,10 @@ import {
 import type { PostUpdateLinkContext } from '@/lib/blog/post-update-link-context';
 import type { PostUpdateEventReference } from '@/lib/blog/post-update-event-reference';
 import {
+  collectDocumentRefVerificationSessionIds,
   loadDocumentRefSakIndexForVerification,
   type DocumentRefSakIndex,
+  type FetchSakerForSessionVerification,
 } from '@/lib/blog/post-update-document-ref-uniqueness';
 import { trustedDocumentIdentifiersForPost } from '@/lib/blog/post-update-public-identifiers';
 import { latestPastSaksgangEventDate } from '@/lib/sak/saksgang-steps';
@@ -123,6 +125,7 @@ export type PostUpdateVerifyDeps = {
   resolvePrpHref?: ResolvePrpHrefToSakId;
   documentRefSakIndex?: DocumentRefSakIndex;
   loadDocumentRefSakIndex?: () => Promise<DocumentRefSakIndex>;
+  fetchSakerForSession?: FetchSakerForSessionVerification;
 };
 
 export async function verifyPostUpdateEventReference(args: {
@@ -367,11 +370,25 @@ export async function verifyPostUpdateEventReference(args: {
     hearings: hearingDetails,
   });
 
+  const verificationSessionIds = collectDocumentRefVerificationSessionIds({
+    textBundles: [
+      ...trustedDocs,
+      parsedArticle.primaryBodyText,
+      parsedArticle.fullVisibleText,
+      corpus,
+      bodyMarkdown,
+      ...sakDetails.map((detail) => detail?.henvisning ?? ''),
+    ],
+  });
+
   const documentRefIndex =
     deps.documentRefSakIndex ??
     (deps.loadDocumentRefSakIndex
       ? await deps.loadDocumentRefSakIndex()
-      : await loadDocumentRefSakIndexForVerification());
+      : await loadDocumentRefSakIndexForVerification({
+          sessionIds: verificationSessionIds,
+          fetchSakerForSession: deps.fetchSakerForSession,
+        }));
 
   const linkResolution = await resolveStortingetLinksFromHrefs({
     hrefs: parsedArticle.hrefs,
