@@ -2,12 +2,15 @@ import {
   isIncompleteCanonicalDocumentRef,
   parseCanonicalDocumentRef,
 } from '@/lib/blog/post-update-document-ref';
+import type { DocumentRefSakIndex } from '@/lib/blog/post-update-document-ref-uniqueness';
+import {
+  documentRefRequiresSakConfirmation,
+  isDocumentRefDistinguishingForPost,
+} from '@/lib/blog/post-update-document-ref-uniqueness';
 import {
   documentRefMatchesTrusted,
   extractDocumentReferenceTokens,
   findTrustedDocumentRefsInText,
-  isAmbiguousSharedDocumentRef,
-  isInnstDocumentRef,
 } from '@/lib/blog/post-update-public-identifiers';
 import type { ParsedExternalArticleHtml } from '@/lib/blog/post-update-html-article';
 import { extractPrimarySubjectText } from '@/lib/blog/post-update-html-article';
@@ -20,12 +23,28 @@ export type ExternalArticleLinkEvaluation =
 function hasDistinguishingConfirmation(args: {
   matchedDocs: string[];
   linkResolution: StortingetHrefResolution;
+  documentRefIndex: DocumentRefSakIndex;
+  postSakIds: string[];
 }): boolean {
   if (args.linkResolution.matchesPostSak || args.linkResolution.matchesPostHoring) {
     return true;
   }
-  return args.matchedDocs.some(
-    (doc) => isInnstDocumentRef(doc) || !isAmbiguousSharedDocumentRef(doc),
+  return args.matchedDocs.some((doc) =>
+    isDocumentRefDistinguishingForPost({
+      index: args.documentRefIndex,
+      documentRef: doc,
+      postSakIds: args.postSakIds,
+    }),
+  );
+}
+
+function allMatchedDocsRequireSakConfirmation(args: {
+  matchedDocs: string[];
+  documentRefIndex: DocumentRefSakIndex;
+}): boolean {
+  if (args.matchedDocs.length === 0) return false;
+  return args.matchedDocs.every((doc) =>
+    documentRefRequiresSakConfirmation(args.documentRefIndex, doc),
   );
 }
 
@@ -42,6 +61,8 @@ export function evaluateExternalArticleLinking(args: {
   parsed: ParsedExternalArticleHtml;
   trustedDocs: string[];
   linkResolution: StortingetHrefResolution;
+  documentRefIndex: DocumentRefSakIndex;
+  postSakIds: string[];
 }): ExternalArticleLinkEvaluation {
   const { parsed, trustedDocs, linkResolution } = args;
 
@@ -107,13 +128,22 @@ export function evaluateExternalArticleLinking(args: {
 
   if (
     hasTrustedInBody &&
-    !hasDistinguishingConfirmation({ matchedDocs: matchedInPrimary, linkResolution })
+  allMatchedDocsRequireSakConfirmation({
+      matchedDocs: matchedInPrimary,
+      documentRefIndex: args.documentRefIndex,
+    }) &&
+    !hasDistinguishingConfirmation({
+      matchedDocs: matchedInPrimary,
+      linkResolution,
+      documentRefIndex: args.documentRefIndex,
+      postSakIds: args.postSakIds,
+    })
   ) {
     return {
       ok: false,
       certainty: 'uncertain',
       reason:
-        'Dokumentreferansen (f.eks. Prop. 1 S) er for generell til å knytte sikkert til innleggets sak uten Innst. eller sakslenke.',
+        'Dokumentreferansen deles av flere Stortinget-saker (eller unikhet er ukjent) — krever sakslenke, løst PRP-treff eller unik Innst.',
     };
   }
 

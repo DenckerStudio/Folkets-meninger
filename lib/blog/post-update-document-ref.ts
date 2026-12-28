@@ -31,7 +31,8 @@ export type CanonicalDocumentRef = {
 
 export function parseCanonicalDocumentRef(raw: string): CanonicalDocumentRef | null {
   const text = normalizeDocumentRefSourceText(raw);
-  const prop = /\bProp\.\s*(\d+)\s*([A-ZÅÆØ])?\s*\(\s*(\d{4})\s*-\s*(\d{4})\s*\)/iu.exec(text);
+  const prop =
+    /\bProp\.\s*(\d+)\s*([A-ZÅÆØ]{1,2})?\s*\(\s*(\d{4})\s*-\s*(\d{4})\s*\)/iu.exec(text);
   if (prop) {
     return {
       kind: 'prop',
@@ -41,7 +42,8 @@ export function parseCanonicalDocumentRef(raw: string): CanonicalDocumentRef | n
       sessionEnd: Number.parseInt(prop[4], 10),
     };
   }
-  const innst = /\bInnst\.\s*(\d+)\s*([A-ZÅÆØ])?\s*\(\s*(\d{4})\s*-\s*(\d{4})\s*\)/iu.exec(text);
+  const innst =
+    /\bInnst\.\s*(\d+)\s*([A-ZÅÆØ]{1,2})?\s*\(\s*(\d{4})\s*-\s*(\d{4})\s*\)/iu.exec(text);
   if (innst) {
     return {
       kind: 'innst',
@@ -61,9 +63,10 @@ export function parseCanonicalDocumentRef(raw: string): CanonicalDocumentRef | n
       sessionEnd: Number.parseInt(meld[3], 10),
     };
   }
-  const dok8 = /\bDokument\s*8\s*:?\s*(\d+)\s*([A-ZÅÆØ])?\s*(?:\(\s*(\d{4})\s*-\s*(\d{4})\s*\))?/iu.exec(
-    text,
-  );
+  const dok8 =
+    /\bDokument\s*8\s*:?\s*(\d+)\s*([A-ZÅÆØ]{1,2})?\s*(?:\(\s*(\d{4})\s*-\s*(\d{4})\s*\))?/iu.exec(
+      text,
+    );
   if (dok8) {
     return {
       kind: 'dokument_8',
@@ -124,11 +127,21 @@ export function documentReferenceMatchesPropNumberAndSession(
   );
 }
 
-/** Prop. 1 S m.m. knytter seg til mange saker og identifiserer ikke én sak alene. */
-export function isAmbiguousSharedDocumentRef(raw: string): boolean {
+/** @deprecated Bruk documentRefRequiresSakConfirmation med DocumentRefSakIndex. */
+export function isAmbiguousSharedDocumentRef(
+  raw: string,
+  index?: { sakIdsByRefKey: ReadonlyMap<string, ReadonlySet<string>> },
+): boolean {
+  if (index) {
+    const parsed = parseCanonicalDocumentRef(raw);
+    if (!parsed || isIncompleteCanonicalDocumentRef(parsed)) return true;
+    const key = canonicalDocumentRefKey(parsed);
+    const count = index.sakIdsByRefKey.get(key)?.size ?? 0;
+    return count !== 1;
+  }
   const parsed = parseCanonicalDocumentRef(raw);
-  if (!parsed) return false;
-  return parsed.kind === 'prop' && parsed.number === 1 && parsed.suffix === 'S';
+  if (!parsed) return true;
+  return true;
 }
 
 export function isInnstDocumentRef(raw: string): boolean {
@@ -137,7 +150,7 @@ export function isInnstDocumentRef(raw: string): boolean {
 }
 
 const DOC_REF_SCAN =
-  /\b(?:Prop\.|Innst\.|Meld\.\s*St\.)\s*[^,.;(\n]{0,80}?\(\s*\d{4}\s*[-\u2010-\u2015\u2212‐‑‒–—―]\s*\d{4}\s*\)|\bDokument\s*8\s*:?\s*\d+\s*[A-ZÅÆØ]?\s*(?:\(\s*\d{4}\s*[-\u2010-\u2015\u2212‐‑‒–—―]\s*\d{4}\s*\))?/giu;
+  /\b(?:Prop\.|Innst\.|Meld\.\s*St\.)\s*[^,.;(\n]{0,80}?\(\s*\d{4}\s*[-\u2010-\u2015\u2212‐‑‒–—―]\s*\d{4}\s*\)|\bDokument\s*8\s*:?\s*\d+\s*[A-ZÅÆØ]{1,2}?\s*(?:\(\s*\d{4}\s*[-\u2010-\u2015\u2212‐‑‒–—―]\s*\d{4}\s*\))?/giu;
 
 export function extractDocumentReferenceTokens(text: string): string[] {
   const normalized = normalizeDocumentRefSourceText(text);

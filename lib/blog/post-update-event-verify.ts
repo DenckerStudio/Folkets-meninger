@@ -33,6 +33,10 @@ import {
 } from '@/lib/blog/post-update-stortinget-links';
 import type { PostUpdateLinkContext } from '@/lib/blog/post-update-link-context';
 import type { PostUpdateEventReference } from '@/lib/blog/post-update-event-reference';
+import {
+  loadDocumentRefSakIndexForVerification,
+  type DocumentRefSakIndex,
+} from '@/lib/blog/post-update-document-ref-uniqueness';
 import { trustedDocumentIdentifiersForPost } from '@/lib/blog/post-update-public-identifiers';
 import { latestPastSaksgangEventDate } from '@/lib/sak/saksgang-steps';
 import { isoCalendarDateInOsloFromInstant } from '@/lib/blog/post-update-date';
@@ -117,6 +121,8 @@ export type PostUpdateVerifyDeps = {
   fetchHoringById?: typeof fetchStortingetHoringByIdForVerification;
   fetchExternal?: typeof safeFetchHttpsText;
   resolvePrpHref?: ResolvePrpHrefToSakId;
+  documentRefSakIndex?: DocumentRefSakIndex;
+  loadDocumentRefSakIndex?: () => Promise<DocumentRefSakIndex>;
 };
 
 export async function verifyPostUpdateEventReference(args: {
@@ -361,6 +367,12 @@ export async function verifyPostUpdateEventReference(args: {
     hearings: hearingDetails,
   });
 
+  const documentRefIndex =
+    deps.documentRefSakIndex ??
+    (deps.loadDocumentRefSakIndex
+      ? await deps.loadDocumentRefSakIndex()
+      : await loadDocumentRefSakIndexForVerification());
+
   const linkResolution = await resolveStortingetLinksFromHrefs({
     hrefs: parsedArticle.hrefs,
     relatedSakIds: post.relatedSakIds,
@@ -374,6 +386,8 @@ export async function verifyPostUpdateEventReference(args: {
     parsed: parsedArticle,
     trustedDocs,
     linkResolution,
+    documentRefIndex,
+    postSakIds: post.relatedSakIds,
   });
   if (!externalEval.ok) {
     return { ok: false, certainty: externalEval.certainty, reason: externalEval.reason };

@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { buildDocumentRefSakIndexFromStortingetSaker } from '@/lib/blog/post-update-document-ref-uniqueness';
 import { verifyPostUpdateEventReference } from '@/lib/blog/post-update-event-verify';
+
+const stortingetRows = JSON.parse(
+  readFileSync(
+    join(process.cwd(), 'lib/blog/fixtures/stortinget-saker-2026-ls-index.json'),
+    'utf8',
+  ),
+) as Array<{ id: number; henvisning: string }>;
+const verificationRefIndex = buildDocumentRefSakIndexFromStortingetSaker(stortingetRows);
 
 const regjeringenFixture = readFileSync(
   join(process.cwd(), 'lib/blog/fixtures/regjeringen-prop-10-l-snippet.html'),
@@ -132,6 +141,7 @@ void (async () => {
         henvisning: 'Prop. 10 L (2026&#x2013;2027)',
       }),
       fetchHoringById: async () => ({ ok: false, kind: 'not_found' }),
+      documentRefSakIndex: verificationRefIndex,
     },
   });
   assert.equal(regjeringenOk.ok, true);
@@ -157,6 +167,7 @@ void (async () => {
         henvisning: 'Prop. 10 L (2026-2027)',
       }),
       fetchHoringById: async () => ({ ok: false, kind: 'not_found' }),
+      documentRefSakIndex: verificationRefIndex,
     },
   });
   assert.equal(poisoned.ok, false);
@@ -196,10 +207,43 @@ void (async () => {
       }),
       fetchHoringById: async () => ({ ok: false, kind: 'not_found' }),
       resolvePrpHref: resolvePrp,
+      documentRefSakIndex: verificationRefIndex,
     },
   });
   assert.equal(bfdBlocked.ok, false);
   if (!bfdBlocked.ok) assert.equal(bfdBlocked.certainty, 'uncertain');
+
+  const lsHtml = readFileSync(
+    join(process.cwd(), 'lib/blog/fixtures/regjeringen-prop-1-ls.html'),
+    'utf8',
+  );
+  const lsWrongPost = { ...post, relatedSakIds: ['200451'] };
+  const lsBlocked = await verifyPostUpdateEventReference({
+    reference: {
+      provider: 'external',
+      primary_source_url: 'https://www.regjeringen.no/no/aktuelt/prop-1-ls/',
+      subject_identifiers: [],
+    },
+    post: lsWrongPost,
+    sourceCorpus: 'Prop. 1 LS (2026-2027).',
+    sourceUrls: ['https://www.regjeringen.no/no/aktuelt/prop-1-ls/'],
+    bodyMarkdown: 'Prop. 1 LS (2026–2027) er lagt fram.',
+    deps: {
+      fetchExternal: async () => ({
+        ok: true,
+        text: lsHtml,
+        finalUrl: 'https://www.regjeringen.no/no/aktuelt/prop-1-ls/',
+      }),
+      fetchSak: async () => ({
+        id: 200451,
+        henvisning: 'Prop. 1 LS (2026–2027)',
+      }),
+      fetchHoringById: async () => ({ ok: false, kind: 'not_found' }),
+      resolvePrpHref: async () => null,
+      documentRefSakIndex: verificationRefIndex,
+    },
+  });
+  assert.equal(lsBlocked.ok, false);
   if (!poisoned.ok) assert.equal(poisoned.certainty, 'mismatch');
 
   const sakOk = await verifyPostUpdateEventReference({
