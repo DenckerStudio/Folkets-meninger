@@ -11,21 +11,27 @@ test.describe('Publiseringsstudio faner', () => {
       'Krever FM_PUBLISHING_STUDIO_E2E_PAGE=1 (CI fm-admin-steget).',
     );
 
+    const studio = page.getByTestId('publiseringsstudio-e2e');
+    const tab = (name: string, selected?: boolean) =>
+      studio.getByRole('tab', { name, exact: true, ...(selected === undefined ? {} : { selected }) });
+
     await page.goto(`${E2E_PATH}?fane=blogg`);
-    await expect(page.getByRole('tab', { name: LABEL.blogg, selected: true })).toBeVisible();
+    await expect(studio).toBeVisible();
+    await expect(tab(LABEL.blogg, true)).toBeVisible();
     await expect(page).toHaveURL(/fane=blogg/);
 
-    await page.getByRole('tab', { name: LABEL.some }).click();
-    await expect(page.getByRole('tab', { name: LABEL.some, selected: true })).toBeVisible();
+    await tab(LABEL.some).click();
+    await expect(tab(LABEL.some, true)).toBeVisible();
 
-    await page.getByRole('tab', { name: LABEL.nyhetsbrev }).click();
+    await tab(LABEL.nyhetsbrev).click();
     await expect(page).toHaveURL(/fane=nyhetsbrev/);
+    await expect(tab(LABEL.nyhetsbrev, true)).toBeVisible();
 
     await page.goBack();
-    await expect(page.getByRole('tab', { name: LABEL.some, selected: true })).toBeVisible();
+    await expect(tab(LABEL.some, true)).toBeVisible();
 
     await page.goBack();
-    await expect(page.getByRole('tab', { name: LABEL.blogg, selected: true })).toBeVisible();
+    await expect(tab(LABEL.blogg, true)).toBeVisible();
     await expect(page).toHaveURL(/fane=blogg/);
   });
 });
