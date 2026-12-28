@@ -7,6 +7,7 @@ import {
   restoreExpiredBlogDraft,
 } from '@/lib/admin/blog-review';
 import { countBlogPublishedOrScheduledTodayOslo } from '@/lib/admin/editorial-scheduling/blog-day-count';
+import { draftHasPersistedInterestScore } from '@/lib/admin/editorial-insight/persist-interest-score';
 import {
   enrichBlogDraftsWithInterestScores,
   sortBlogDraftsByInterest,
@@ -44,7 +45,15 @@ export async function GET(request: Request) {
     const drafts =
       queue === 'pending'
         ? sortBlogDraftsByInterest(
-            await enrichBlogDraftsWithInterestScores(rawDrafts, { skipAi: false }),
+            await (async () => {
+              const missingScores = rawDrafts.filter((row) => !draftHasPersistedInterestScore(row));
+              if (missingScores.length === 0) return rawDrafts;
+              const enrichedMissing = await enrichBlogDraftsWithInterestScores(missingScores, {
+                skipAi: true,
+              });
+              const byId = new Map(enrichedMissing.map((row) => [row.id, row]));
+              return rawDrafts.map((row) => byId.get(row.id) ?? row);
+            })(),
             sort,
           )
         : rawDrafts;

@@ -7,8 +7,10 @@ import type {
   DriftBeszelPayload,
   DriftGlitchTipIssue,
   DriftGlitchTipIssuesPayload,
+  DriftGpuPayload,
   DriftLocalAiPayload,
   DriftN8nAutomationsPayload,
+  DriftUptimePayload,
   GlitchTipProjectFilter,
 } from '@/lib/admin/drift/types';
 import type { DriftServiceCard } from '@/lib/admin/drift/types';
@@ -21,10 +23,25 @@ type GenericLoad<T> =
   | { status: 'error'; message: string }
   | { status: 'ready'; data: T };
 
+export type DriftE2eSeed = {
+  uptime?: DriftUptimePayload;
+  glitchtip?: DriftGlitchTipIssuesPayload;
+  n8n?: DriftN8nAutomationsPayload;
+  beszel?: DriftBeszelPayload;
+  gpu?: DriftGpuPayload;
+  localAi?: DriftLocalAiPayload;
+};
+
 type Props = {
   serviceCards: DriftServiceCard[];
   apiBasePath?: string;
+  e2eSeed?: DriftE2eSeed;
 };
+
+function seededLoad<T>(seed: T | undefined): GenericLoad<T> {
+  if (seed) return { status: 'ready', data: seed };
+  return { status: 'loading' };
+}
 
 function formatWhen(iso: string | null): string {
   if (!iso) return '—';
@@ -58,21 +75,27 @@ function IntegrationShell({
   );
 }
 
-export function AdminDriftClient({ serviceCards, apiBasePath = '/api/admin/drift' }: Props) {
+export function AdminDriftClient({
+  serviceCards,
+  apiBasePath = '/api/admin/drift',
+  e2eSeed,
+}: Props) {
   const [glitchFilter, setGlitchFilter] = useState<GlitchTipProjectFilter>('alle');
   const [glitchSort, setGlitchSort] = useState<'sist' | 'brukere'>('sist');
-  const [glitchState, setGlitchState] = useState<GenericLoad<DriftGlitchTipIssuesPayload>>({
-    status: 'loading',
-  });
-  const [n8nState, setN8nState] = useState<GenericLoad<DriftN8nAutomationsPayload>>({
-    status: 'loading',
-  });
-  const [beszelState, setBeszelState] = useState<GenericLoad<DriftBeszelPayload>>({
-    status: 'loading',
-  });
-  const [localAiState, setLocalAiState] = useState<GenericLoad<DriftLocalAiPayload>>({
-    status: 'loading',
-  });
+  const [glitchState, setGlitchState] = useState<GenericLoad<DriftGlitchTipIssuesPayload>>(() =>
+    seededLoad(e2eSeed?.glitchtip),
+  );
+  const [n8nState, setN8nState] = useState<GenericLoad<DriftN8nAutomationsPayload>>(() =>
+    seededLoad(e2eSeed?.n8n),
+  );
+  const [beszelState, setBeszelState] = useState<GenericLoad<DriftBeszelPayload>>(() =>
+    seededLoad(e2eSeed?.beszel),
+  );
+  const [gpuState, setGpuState] = useState<GenericLoad<DriftGpuPayload>>(() => seededLoad(e2eSeed?.gpu));
+  const [glitchActionError, setGlitchActionError] = useState<string | null>(null);
+  const [localAiState, setLocalAiState] = useState<GenericLoad<DriftLocalAiPayload>>(() =>
+    seededLoad(e2eSeed?.localAi),
+  );
   const [rescoreBusy, setRescoreBusy] = useState(false);
   const [rescoreMessage, setRescoreMessage] = useState<string | null>(null);
 
@@ -120,6 +143,20 @@ export function AdminDriftClient({ serviceCards, apiBasePath = '/api/admin/drift
     }
   }, [apiBasePath]);
 
+  const loadGpu = useCallback(async () => {
+    setGpuState({ status: 'loading' });
+    try {
+      const res = await fetch(`${apiBasePath}/gpu`, { cache: 'no-store' });
+      if (!res.ok) {
+        setGpuState({ status: 'error', message: 'Kunne ikke laste GPU-metrics.' });
+        return;
+      }
+      setGpuState({ status: 'ready', data: (await res.json()) as DriftGpuPayload });
+    } catch {
+      setGpuState({ status: 'error', message: 'Kunne ikke laste GPU-metrics.' });
+    }
+  }, [apiBasePath]);
+
   const loadLocalAi = useCallback(async () => {
     setLocalAiState({ status: 'loading' });
     try {
@@ -135,20 +172,29 @@ export function AdminDriftClient({ serviceCards, apiBasePath = '/api/admin/drift
   }, [apiBasePath]);
 
   useEffect(() => {
+    if (e2eSeed?.glitchtip) return;
     void loadGlitch();
-  }, [loadGlitch]);
+  }, [e2eSeed?.glitchtip, loadGlitch]);
 
   useEffect(() => {
+    if (e2eSeed?.n8n) return;
     void loadN8n();
-  }, [loadN8n]);
+  }, [e2eSeed?.n8n, loadN8n]);
 
   useEffect(() => {
+    if (e2eSeed?.beszel) return;
     void loadBeszel();
-  }, [loadBeszel]);
+  }, [e2eSeed?.beszel, loadBeszel]);
 
   useEffect(() => {
+    if (e2eSeed?.gpu) return;
+    void loadGpu();
+  }, [e2eSeed?.gpu, loadGpu]);
+
+  useEffect(() => {
+    if (e2eSeed?.localAi) return;
     void loadLocalAi();
-  }, [loadLocalAi]);
+  }, [e2eSeed?.localAi, loadLocalAi]);
 
   const sortedGlitchIssues = useMemo(() => {
     if (glitchState.status !== 'ready' || glitchState.data.status !== 'ready') return [];
@@ -166,12 +212,17 @@ export function AdminDriftClient({ serviceCards, apiBasePath = '/api/admin/drift
   }, [glitchSort, glitchState]);
 
   const updateGlitchIssue = async (issue: DriftGlitchTipIssue, disposition: 'resolved' | 'ignored') => {
+    setGlitchActionError(null);
     const res = await fetch(`${apiBasePath}/glitchtip/issues/${encodeURIComponent(issue.id)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ disposition }),
     });
-    if (!res.ok) return;
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) {
+      setGlitchActionError(body.error ?? 'Kunne ikke oppdatere feilen i GlitchTip.');
+      return;
+    }
     void loadGlitch();
   };
 
@@ -191,13 +242,16 @@ export function AdminDriftClient({ serviceCards, apiBasePath = '/api/admin/drift
       const body = (await res.json().catch(() => ({}))) as {
         error?: string;
         scoredCount?: number;
+        usedLocalAiCount?: number;
+        persistedCount?: number;
+        failedCount?: number;
       };
       if (!res.ok) {
         setRescoreMessage(body.error ?? 'Kunne ikke kjøre rescoring.');
         return;
       }
       setRescoreMessage(
-        `Rescoring fullført for ${body.scoredCount ?? 0} utkast (lokal AI der tilgjengelig).`,
+        `Lagret interessscore for ${body.persistedCount ?? body.scoredCount ?? 0} utkast · lokal AI: ${body.usedLocalAiCount ?? 0}${body.failedCount ? ` · feilet: ${body.failedCount}` : ''}.`,
       );
     } catch {
       setRescoreMessage('Kunne ikke kjøre rescoring.');
@@ -208,7 +262,11 @@ export function AdminDriftClient({ serviceCards, apiBasePath = '/api/admin/drift
 
   return (
     <div className="min-w-0 space-y-6">
-      <AdminUptimeServiceStrip fetchPath={`${apiBasePath}/uptime`} showDriftLink={false} />
+      <AdminUptimeServiceStrip
+        fetchPath={`${apiBasePath}/uptime`}
+        showDriftLink={false}
+        initialPayload={e2eSeed?.uptime}
+      />
 
       <IntegrationShell
         testId="admin-drift-services"
@@ -319,6 +377,11 @@ export function AdminDriftClient({ serviceCards, apiBasePath = '/api/admin/drift
         ) : null}
         {glitchState.status === 'ready' && glitchState.data.status === 'unavailable' ? (
           <p className="text-sm text-destructive">{glitchState.data.message}</p>
+        ) : null}
+        {glitchActionError ? (
+          <p className="text-sm text-destructive" data-testid="admin-drift-glitchtip-action-error">
+            {glitchActionError}
+          </p>
         ) : null}
         {glitchState.status === 'ready' && glitchState.data.status === 'ready' ? (
           <div className="space-y-2">
@@ -444,11 +507,11 @@ export function AdminDriftClient({ serviceCards, apiBasePath = '/api/admin/drift
             {beszelState.data.message}
           </p>
         ) : null}
-        {beszelState.status === 'ready' && beszelState.data.status === 'ready' ? (
-          <div className="grid gap-3 lg:grid-cols-2">
-            <ul className="space-y-2 rounded-lg border border-border p-3">
-              <p className="text-sm font-semibold text-foreground">Servere</p>
-              {beszelState.data.hosts.map((host) => (
+        <div className="grid gap-3 lg:grid-cols-2">
+          <ul className="space-y-2 rounded-lg border border-border p-3" data-testid="admin-drift-beszel-hosts">
+            <p className="text-sm font-semibold text-foreground">Servere (Beszel)</p>
+            {beszelState.status === 'ready' && beszelState.data.status === 'ready' ? (
+              beszelState.data.hosts.map((host) => (
                 <li key={host.id} className="text-sm text-muted-foreground">
                   <span className="font-medium text-foreground">{host.name}</span> · CPU{' '}
                   {host.cpuPercent ?? '—'}%
@@ -457,22 +520,38 @@ export function AdminDriftClient({ serviceCards, apiBasePath = '/api/admin/drift
                     : ''}
                   {host.diskUsedPercent != null ? ` · Disk ${host.diskUsedPercent}%` : ''}
                 </li>
-              ))}
-            </ul>
-            <ul className="space-y-2 rounded-lg border border-border p-3">
-              <p className="text-sm font-semibold text-foreground">GPU</p>
-              {beszelState.data.gpus.map((gpu) => (
-                <li key={gpu.name} className="text-sm text-muted-foreground">
-                  <span className="font-medium text-foreground">{gpu.name}</span>
-                  {gpu.vramUsedMiB != null && gpu.vramTotalMiB != null
-                    ? ` · VRAM ${gpu.vramUsedMiB}/${gpu.vramTotalMiB} MiB`
-                    : ' · VRAM —'}
-                  {gpu.temperatureC != null ? ` · ${gpu.temperatureC} °C` : ''}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
+              ))
+            ) : (
+              <li className="text-sm text-muted-foreground">—</li>
+            )}
+          </ul>
+          <ul className="space-y-2 rounded-lg border border-border p-3" data-testid="admin-drift-gpu">
+            <p className="text-sm font-semibold text-foreground">GPU (eksportør)</p>
+            {gpuState.status === 'loading' ? (
+              <li className="text-sm text-muted-foreground">Laster GPU …</li>
+            ) : null}
+            {gpuState.status === 'error' ? (
+              <li className="text-sm text-destructive">{gpuState.message}</li>
+            ) : null}
+            {gpuState.status === 'ready' && gpuState.data.status === 'not_configured' ? (
+              <li className="text-sm text-muted-foreground">{gpuState.data.message}</li>
+            ) : null}
+            {gpuState.status === 'ready' && gpuState.data.status === 'unavailable' ? (
+              <li className="text-sm text-destructive">{gpuState.data.message}</li>
+            ) : null}
+            {gpuState.status === 'ready' && gpuState.data.status === 'ready'
+              ? gpuState.data.gpus.map((gpu) => (
+                  <li key={gpu.name} className="text-sm text-muted-foreground">
+                    <span className="font-medium text-foreground">{gpu.name}</span>
+                    {gpu.vramUsedMiB != null && gpu.vramTotalMiB != null
+                      ? ` · VRAM ${gpu.vramUsedMiB}/${gpu.vramTotalMiB} MiB`
+                      : ' · VRAM —'}
+                    {gpu.temperatureC != null ? ` · ${gpu.temperatureC} °C` : ''}
+                  </li>
+                ))
+              : null}
+          </ul>
+        </div>
       </IntegrationShell>
 
       <IntegrationShell

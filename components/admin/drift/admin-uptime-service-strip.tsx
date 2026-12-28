@@ -45,17 +45,23 @@ function statusLabel(status: string): string {
 type Props = {
   fetchPath?: string;
   showDriftLink?: boolean;
+  initialPayload?: DriftUptimePayload;
 };
 
 export function AdminUptimeServiceStrip({
   fetchPath = '/api/admin/drift/uptime',
   showDriftLink = true,
+  initialPayload,
 }: Props) {
-  const [loadState, setLoadState] = useState<LoadState>({ status: 'loading' });
+  const [loadState, setLoadState] = useState<LoadState>(() =>
+    initialPayload ? { status: 'ready', data: initialPayload } : { status: 'loading' },
+  );
 
   const load = useCallback(async () => {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 12_000);
     try {
-      const res = await fetch(fetchPath, { cache: 'no-store' });
+      const res = await fetch(fetchPath, { cache: 'no-store', signal: controller.signal });
       if (!res.ok) {
         setLoadState({ status: 'error', message: 'Kunne ikke laste oppetid.' });
         return;
@@ -63,15 +69,15 @@ export function AdminUptimeServiceStrip({
       setLoadState({ status: 'ready', data: (await res.json()) as DriftUptimePayload });
     } catch {
       setLoadState({ status: 'error', message: 'Kunne ikke laste oppetid.' });
+    } finally {
+      window.clearTimeout(timeout);
     }
   }, [fetchPath]);
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => {
-      void load();
-    }, 0);
-    return () => window.clearTimeout(timeout);
-  }, [load]);
+    if (initialPayload) return;
+    void load();
+  }, [initialPayload, load]);
 
   return (
     <section

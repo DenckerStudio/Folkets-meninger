@@ -19,5 +19,7 @@ export async function POST() {
     ok: true,
     scoredCount: result.scoredCount,
     usedLocalAiCount: result.usedLocalAiCount,
+    persistedCount: result.persistedCount,
+    failedCount: result.failedCount,
   });
 }

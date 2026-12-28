@@ -1,7 +1,6 @@
 import { validateAdminToolUrl } from '@/lib/admin/ops-tools/validate-admin-tool-url';
-import type { DriftBeszelHostRow, DriftBeszelPayload, DriftGpuSnapshot } from '@/lib/admin/drift/types';
+import type { DriftBeszelHostRow, DriftBeszelPayload } from '@/lib/admin/drift/types';
 import type { FetchFn } from '@/lib/admin/system-health/fetch-json';
-import { loadDriftGpuSnapshots } from '@/lib/admin/drift/gpu-exporter';
 
 type PocketBaseAuthResponse = { token?: string };
 
@@ -11,8 +10,12 @@ type BeszelSystemRow = {
   status?: string;
   info?: {
     cpu?: number;
+    /** Brukt RAM — Beszel bruker `mp` (not `mem`). */
+    mp?: number;
     mem?: number;
     memTotal?: number;
+    /** Diskprosent — Beszel bruker `dp`. */
+    dp?: number;
     disk?: number;
   };
 };
@@ -55,18 +58,22 @@ async function beszelAuthToken(baseUrl: string, fetchImpl: FetchFn): Promise<str
   }
 }
 
+function bytesToGiB(value: number): number {
+  return Math.round((value / 1024 / 1024 / 1024) * 10) / 10;
+}
+
 function mapHost(row: BeszelSystemRow): DriftBeszelHostRow | null {
   const id = row.id?.trim();
   if (!id) return null;
   const info = row.info;
+  const memUsedBytes = typeof info?.mp === 'number' ? info.mp : info?.mem;
+  const memTotalBytes = info?.memTotal;
   const ramTotalGiB =
-    typeof info?.memTotal === 'number' && info.memTotal > 0
-      ? Math.round((info.memTotal / 1024 / 1024 / 1024) * 10) / 10
-      : null;
+    typeof memTotalBytes === 'number' && memTotalBytes > 0 ? bytesToGiB(memTotalBytes) : null;
   const ramUsedGiB =
-    typeof info?.mem === 'number' && info.mem > 0
-      ? Math.round((info.mem / 1024 / 1024 / 1024) * 10) / 10
-      : null;
+    typeof memUsedBytes === 'number' && memUsedBytes > 0 ? bytesToGiB(memUsedBytes) : null;
+  const diskUsed =
+    typeof info?.dp === 'number' ? info.dp : typeof info?.disk === 'number' ? info.disk : null;
 
   return {
     id,
@@ -75,7 +82,7 @@ function mapHost(row: BeszelSystemRow): DriftBeszelHostRow | null {
     cpuPercent: typeof info?.cpu === 'number' ? Math.round(info.cpu) : null,
     ramUsedGiB,
     ramTotalGiB,
-    diskUsedPercent: typeof info?.disk === 'number' ? Math.round(info.disk) : null,
+    diskUsedPercent: diskUsed != null ? Math.round(diskUsed) : null,
   };
 }
 
@@ -127,18 +134,9 @@ export async function loadDriftBeszelPayload(
     .map(mapHost)
     .filter((row): row is DriftBeszelHostRow => row !== null);
 
-  let gpus: DriftGpuSnapshot[] | null = await loadDriftGpuSnapshots(fetchImpl);
-  if (!gpus) {
-    gpus = [
-      { name: 'RTX 3060', vramUsedMiB: null, vramTotalMiB: null, temperatureC: null },
-      { name: 'RTX 3080', vramUsedMiB: null, vramTotalMiB: null, temperatureC: null },
-    ];
-  }
-
   return {
     status: 'ready',
     adminUrl: adminUrl ?? effectiveBase,
     hosts,
-    gpus,
   };
 }

@@ -1,6 +1,7 @@
 import type {
   DriftBeszelPayload,
   DriftGlitchTipIssuesPayload,
+  DriftGpuPayload,
   DriftLocalAiPayload,
   DriftN8nAutomationsPayload,
   DriftUptimePayload,
@@ -62,7 +63,7 @@ export const adminDriftE2eN8n: DriftN8nAutomationsPayload = {
         stoppedAt: '2026-12-27T09:05:00.000Z',
         errorMessage: null,
       },
-      canManualRerun: true,
+      canManualRerun: false,
     },
   ],
 };
@@ -81,6 +82,10 @@ export const adminDriftE2eBeszel: DriftBeszelPayload = {
       diskUsedPercent: 55,
     },
   ],
+};
+
+export const adminDriftE2eGpu: DriftGpuPayload = {
+  status: 'ready',
   gpus: [
     {
       name: 'RTX 3060',

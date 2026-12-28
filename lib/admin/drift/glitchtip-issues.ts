@@ -25,6 +25,15 @@ function readGlitchTipApiBaseUrl(): string | null {
   return null;
 }
 
+export function parseGlitchTipNumericCount(value: unknown): number {
+  if (typeof value === 'number' && Number.isFinite(value)) return Math.trunc(value);
+  if (typeof value === 'string' && value.trim()) {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return Math.trunc(parsed);
+  }
+  return 0;
+}
+
 function projectSlugFromRow(row: GlitchTipIssueRow): string | null {
   const project = row.project;
   if (typeof project === 'string' && project.trim()) return project.trim();
@@ -35,7 +44,7 @@ function projectSlugFromRow(row: GlitchTipIssueRow): string | null {
   return null;
 }
 
-function projectLabelFromSlug(slug: string | null): string {
+export function projectLabelFromSlug(slug: string | null): string {
   if (!slug) return 'Ukjent prosjekt';
   const lower = slug.toLowerCase();
   if (lower.includes('admin')) return 'fm-admin';
@@ -43,30 +52,34 @@ function projectLabelFromSlug(slug: string | null): string {
   return slug;
 }
 
+export function isGlitchTipFmProductProject(slug: string | null): boolean {
+  const label = projectLabelFromSlug(slug).toLowerCase();
+  return label === 'fm-admin' || label === 'fm-web';
+}
+
 function matchesProjectFilter(row: GlitchTipIssueRow, filter: GlitchTipProjectFilter): boolean {
-  if (filter === 'alle') return true;
   const slug = projectSlugFromRow(row);
+  if (!isGlitchTipFmProductProject(slug)) return false;
+  if (filter === 'alle') return true;
   const label = projectLabelFromSlug(slug).toLowerCase();
   if (filter === 'fm-admin') return label === 'fm-admin' || (slug?.toLowerCase().includes('admin') ?? false);
   if (filter === 'fm-web') {
     return label === 'fm-web' || (slug?.toLowerCase().includes('web') ?? false) || (slug?.toLowerCase().includes('folkets') ?? false);
   }
-  return true;
+  return false;
 }
 
 function mapIssueRow(row: GlitchTipIssueRow): DriftGlitchTipIssue | null {
   const id = row.id != null ? String(row.id) : '';
   if (!id) return null;
+  const slug = projectSlugFromRow(row);
+  if (!isGlitchTipFmProductProject(slug)) return null;
+
   const title = typeof row.title === 'string' && row.title.trim() ? row.title.trim() : 'Uten tittel';
   const culprit = typeof row.culprit === 'string' ? row.culprit : null;
   const lastSeen = typeof row.lastSeen === 'string' ? row.lastSeen : null;
-  const eventCount =
-    typeof row.count === 'number' && Number.isFinite(row.count) ? Math.trunc(row.count) : 0;
-  const userCount =
-    typeof row.userCount === 'number' && Number.isFinite(row.userCount)
-      ? Math.trunc(row.userCount)
-      : 0;
-  const slug = projectSlugFromRow(row);
+  const eventCount = parseGlitchTipNumericCount(row.count);
+  const userCount = parseGlitchTipNumericCount(row.userCount);
   const status = typeof row.status === 'string' ? row.status : 'unresolved';
 
   return {
@@ -154,6 +167,30 @@ export async function loadDriftGlitchTipIssues(
 
 export type GlitchTipIssueDisposition = 'resolved' | 'ignored';
 
+async function fetchGlitchTipIssueById(
+  issueId: string,
+  baseUrl: string,
+  organizationSlug: string,
+  token: string,
+  fetchImpl: FetchFn,
+): Promise<GlitchTipIssueRow | null> {
+  const url = `${baseUrl}/api/0/organizations/${encodeURIComponent(organizationSlug)}/issues/${encodeURIComponent(issueId)}/`;
+  const result = await fetchJsonWithTimeout<GlitchTipIssueRow>(
+    url,
+    {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+    },
+    fetchImpl,
+    8_000,
+  );
+  if (!result.ok) return null;
+  return result.data;
+}
+
 export async function updateDriftGlitchTipIssue(
   issueId: string,
   disposition: GlitchTipIssueDisposition,
@@ -169,6 +206,18 @@ export async function updateDriftGlitchTipIssue(
   const baseUrl = readGlitchTipApiBaseUrl();
   if (!baseUrl) {
     return { ok: false, status: 503, message: 'GlitchTip er ikke konfigurert.' };
+  }
+
+  const existing = await fetchGlitchTipIssueById(
+    trimmedId,
+    baseUrl,
+    organizationSlug,
+    token,
+    fetchImpl,
+  );
+  const slug = existing ? projectSlugFromRow(existing) : null;
+  if (!existing || !isGlitchTipFmProductProject(slug)) {
+    return { ok: false, status: 403, message: 'Feilen tilhører ikke fm-web eller fm-admin.' };
   }
 
   const url = `${baseUrl}/api/0/organizations/${encodeURIComponent(organizationSlug)}/issues/${encodeURIComponent(trimmedId)}/`;

@@ -14,10 +14,11 @@ test.describe('Admin drift og helse', () => {
   });
 
   test('desktop: oppetid, glitchtip, n8n og isolert Beszel-feil', async ({ page, request }) => {
-    await page.goto(E2E_PATH, { waitUntil: 'domcontentloaded' });
     await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(E2E_PATH, { waitUntil: 'domcontentloaded' });
 
     await expect(page.getByTestId('admin-uptime-service-strip')).toBeVisible();
+    await expect(page.getByTestId('admin-uptime-monitor-1')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('admin-uptime-monitor-1')).toContainText('fm-web');
     await expect(page.getByTestId('admin-uptime-monitor-2')).toContainText('Nede');
 
@@ -32,7 +33,7 @@ test.describe('Admin drift og helse', () => {
     expect(excluded.status()).toBe(404);
 
     const allowed = await request.post('/api/e2e/drift/n8n/workflows/wf-sync-1/rerun');
-    expect(allowed.ok()).toBeTruthy();
+    expect(allowed.status()).toBe(501);
 
     await page.screenshot({
       path: path.join(ARTIFACT_DIR, 'admin-drift-desktop.png'),
@@ -60,21 +61,11 @@ test.describe('Admin drift og helse', () => {
   });
 
   test('Beszel feiler uavhengig', async ({ page }) => {
-    await page.route('**/api/e2e/drift/beszel', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          status: 'unavailable',
-          message: 'Beszel utilgjengelig i test.',
-        }),
-      });
-    });
-
-    await page.goto(E2E_PATH, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${E2E_PATH}?beszel=fail`, { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('admin-drift-beszel')).toContainText('utilgjengelig', {
       ignoreCase: true,
     });
+    await expect(page.getByTestId('admin-drift-gpu')).toContainText('RTX 3060');
     await expect(page.getByTestId('admin-drift-glitchtip')).toBeVisible();
   });
 });

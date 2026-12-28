@@ -9,6 +9,40 @@ import type { DriftLocalAiModelRow, DriftLocalAiPayload } from '@/lib/admin/drif
 
 type OllamaTagsResponse = { models?: Array<{ name?: string }> };
 
+function joinUrl(base: string, path: string): string {
+  return `${base.replace(/\/+$/, '')}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
+async function probeLlamaCppHealth(
+  baseUrl: string,
+  fetchImpl: FetchFn,
+): Promise<{ available: boolean; latencyMs: number | null }> {
+  const started = Date.now();
+  const healthUrl = joinUrl(baseUrl, '/health');
+  const health = await fetchJsonWithTimeout<unknown>(
+    healthUrl,
+    { method: 'GET', headers: { Accept: 'application/json' } },
+    fetchImpl,
+    4_000,
+  );
+  if (health.ok) {
+    return { available: true, latencyMs: Date.now() - started };
+  }
+
+  const modelsUrl = joinUrl(baseUrl, '/v1/models');
+  const models = await fetchJsonWithTimeout<unknown>(
+    modelsUrl,
+    { method: 'GET', headers: { Accept: 'application/json' } },
+    fetchImpl,
+    4_000,
+  );
+  if (models.ok) {
+    return { available: true, latencyMs: Date.now() - started };
+  }
+
+  return { available: false, latencyMs: null };
+}
+
 async function probeTagsLatency(url: string, fetchImpl: FetchFn): Promise<number | null> {
   const started = Date.now();
   const result = await fetchJsonWithTimeout<OllamaTagsResponse>(
@@ -30,7 +64,7 @@ function modelListed(tags: OllamaTagsResponse, model: string): boolean {
   });
 }
 
-async function loadModelRow(args: {
+async function loadOllamaModelRow(args: {
   id: string;
   label: string;
   baseUrl: string | null;
@@ -86,6 +120,29 @@ async function loadModelRow(args: {
   };
 }
 
+async function loadLlamaServerModelRow(args: {
+  baseUrl: string | null;
+  fetchImpl: FetchFn;
+}): Promise<DriftLocalAiModelRow> {
+  if (!args.baseUrl?.trim()) {
+    return {
+      id: 'llama-server',
+      label: 'llama-server',
+      configured: false,
+      available: false,
+      latencyMs: null,
+    };
+  }
+  const probe = await probeLlamaCppHealth(args.baseUrl, args.fetchImpl);
+  return {
+    id: 'llama-server',
+    label: 'llama-server',
+    configured: true,
+    available: probe.available,
+    latencyMs: probe.latencyMs,
+  };
+}
+
 async function loadPipelineQueues(): Promise<{ summaryQueuePending: number; embeddingQueuePending: number }> {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
     return { summaryQueuePending: 0, embeddingQueuePending: 0 };
@@ -116,20 +173,18 @@ export async function loadDriftLocalAiStatus(
   const embedBase = (process.env.EMBED_BACKFILL_URL ?? process.env.EMBED_QUERY_URL ?? '').trim() || null;
 
   const [ollama, llamaServer, embedCpu, queues] = await Promise.all([
-    loadModelRow({
+    loadOllamaModelRow({
       id: 'ollama',
       label: 'Ollama',
       baseUrl: ollamaBase,
       modelName: answerModel,
       fetchImpl,
     }),
-    loadModelRow({
-      id: 'llama-server',
-      label: 'llama-server',
+    loadLlamaServerModelRow({
       baseUrl: llamaServerBase,
       fetchImpl,
     }),
-    loadModelRow({
+    loadOllamaModelRow({
       id: 'ollama-embed-cpu',
       label: 'ollama-embed-cpu',
       baseUrl: embedBase,

@@ -87,8 +87,12 @@ export type DriftBeszelPayload =
       status: 'ready';
       adminUrl: string;
       hosts: DriftBeszelHostRow[];
-      gpus: DriftGpuSnapshot[];
     };
+
+export type DriftGpuPayload =
+  | { status: 'not_configured'; message: string }
+  | { status: 'unavailable'; message: string }
+  | { status: 'ready'; gpus: DriftGpuSnapshot[] };
 
 export type DriftLocalAiModelRow = {
   id: string;

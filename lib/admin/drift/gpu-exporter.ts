@@ -1,84 +1,108 @@
 import { validateAdminToolUrl } from '@/lib/admin/ops-tools/validate-admin-tool-url';
-import type { DriftGpuSnapshot } from '@/lib/admin/drift/types';
+import type { DriftGpuPayload, DriftGpuSnapshot } from '@/lib/admin/drift/types';
 import type { FetchFn } from '@/lib/admin/system-health/fetch-json';
 
 function readGpuExporterUrl(): string | null {
   return validateAdminToolUrl(process.env.GPU_EXPORTER_INTERNAL_URL);
 }
 
-function parseMiBFromLine(line: string, metricName: string): number | null {
-  if (!line.startsWith(metricName)) return null;
+function parseMetricValue(line: string): number | null {
   const parts = line.trim().split(/\s+/);
   const value = parts.length >= 2 ? Number(parts[1]) : Number.NaN;
   if (!Number.isFinite(value)) return null;
-  return Math.round(value);
+  return value;
 }
 
-function parseGpuSnapshots(prometheusText: string): DriftGpuSnapshot[] {
+function labelValue(line: string, key: string): string | null {
+  const match = line.match(new RegExp(`${key}="([^"]+)"`));
+  return match?.[1] ?? null;
+}
+
+export function parseGpuSnapshotsFromPrometheus(prometheusText: string): DriftGpuSnapshot[] {
   const lines = prometheusText.split('\n');
-  const usedByIndex = new Map<string, number>();
-  const totalByIndex = new Map<string, number>();
-  const tempByIndex = new Map<string, number>();
+  const usedMiBByKey = new Map<string, number>();
+  const totalMiBByKey = new Map<string, number>();
+  const tempByKey = new Map<string, number>();
+  const nameByKey = new Map<string, string>();
 
   for (const line of lines) {
+    if (line.startsWith('nvidia_smi_gpu_info')) {
+      const uuid = labelValue(line, 'uuid') ?? labelValue(line, 'UUID');
+      const name = labelValue(line, 'name');
+      if (uuid && name) nameByKey.set(uuid, name);
+      continue;
+    }
+
+    const uuid = labelValue(line, 'uuid');
+    const index = labelValue(line, 'index') ?? labelValue(line, 'gpu');
+    const key = uuid ?? index ?? '0';
+
+    if (line.startsWith('nvidia_smi_memory_used_bytes')) {
+      const bytes = parseMetricValue(line);
+      if (bytes != null) usedMiBByKey.set(key, Math.round(bytes / (1024 * 1024)));
+    }
+    if (line.startsWith('nvidia_smi_memory_total_bytes')) {
+      const bytes = parseMetricValue(line);
+      if (bytes != null) totalMiBByKey.set(key, Math.round(bytes / (1024 * 1024)));
+    }
+    if (line.startsWith('nvidia_smi_temperature_gpu')) {
+      const temp = parseMetricValue(line);
+      if (temp != null) tempByKey.set(key, Math.round(temp));
+    }
+
     if (line.startsWith('gpu_memory_used_mib')) {
-      const idx = line.match(/index="(\d+)"/)?.[1] ?? line.match(/gpu="(\d+)"/)?.[1] ?? '0';
-      const value = parseMiBFromLine(line, 'gpu_memory_used_mib');
-      if (value != null) usedByIndex.set(idx, value);
+      const value = parseMetricValue(line);
+      if (value != null) usedMiBByKey.set(key, Math.round(value));
     }
     if (line.startsWith('gpu_memory_total_mib')) {
-      const idx = line.match(/index="(\d+)"/)?.[1] ?? line.match(/gpu="(\d+)"/)?.[1] ?? '0';
-      const value = parseMiBFromLine(line, 'gpu_memory_total_mib');
-      if (value != null) totalByIndex.set(idx, value);
+      const value = parseMetricValue(line);
+      if (value != null) totalMiBByKey.set(key, Math.round(value));
     }
     if (line.startsWith('gpu_temperature_celsius')) {
-      const idx = line.match(/index="(\d+)"/)?.[1] ?? line.match(/gpu="(\d+)"/)?.[1] ?? '0';
-      const value = parseMiBFromLine(line, 'gpu_temperature_celsius');
-      if (value != null) tempByIndex.set(idx, value);
-    }
-    if (line.startsWith('nvidia_gpu_memory_used_bytes')) {
-      const idx = line.match(/gpu="(\d+)"/)?.[1] ?? '0';
-      const parts = line.trim().split(/\s+/);
-      const bytes = parts.length >= 2 ? Number(parts[1]) : Number.NaN;
-      if (Number.isFinite(bytes)) usedByIndex.set(idx, Math.round(bytes / (1024 * 1024)));
-    }
-    if (line.startsWith('nvidia_gpu_memory_total_bytes')) {
-      const idx = line.match(/gpu="(\d+)"/)?.[1] ?? '0';
-      const parts = line.trim().split(/\s+/);
-      const bytes = parts.length >= 2 ? Number(parts[1]) : Number.NaN;
-      if (Number.isFinite(bytes)) totalByIndex.set(idx, Math.round(bytes / (1024 * 1024)));
+      const value = parseMetricValue(line);
+      if (value != null) tempByKey.set(key, Math.round(value));
     }
   }
 
-  const indices = new Set([...usedByIndex.keys(), ...totalByIndex.keys(), ...tempByIndex.keys()]);
-  if (indices.size === 0) {
-    return [
-      { name: 'RTX 3060', vramUsedMiB: null, vramTotalMiB: null, temperatureC: null },
-      { name: 'RTX 3080', vramUsedMiB: null, vramTotalMiB: null, temperatureC: null },
-    ];
-  }
+  const keys = new Set([...usedMiBByKey.keys(), ...totalMiBByKey.keys(), ...tempByKey.keys()]);
+  if (keys.size === 0) return [];
 
-  const labelForIndex = (idx: string): string => {
-    if (idx === '0') return 'RTX 3060';
-    if (idx === '1') return 'RTX 3080';
-    return `GPU ${idx}`;
+  const friendlyName = (key: string, position: number): string => {
+    const fromInfo = nameByKey.get(key);
+    if (fromInfo) return fromInfo;
+    if (key === '0' || position === 0) return 'RTX 3060';
+    if (key === '1' || position === 1) return 'RTX 3080';
+    return `GPU ${key}`;
   };
 
-  return [...indices]
-    .sort((a, b) => Number(a) - Number(b))
-    .map((idx) => ({
-      name: labelForIndex(idx),
-      vramUsedMiB: usedByIndex.get(idx) ?? null,
-      vramTotalMiB: totalByIndex.get(idx) ?? null,
-      temperatureC: tempByIndex.get(idx) ?? null,
+  return [...keys]
+    .sort((a, b) => String(a).localeCompare(String(b), 'en'))
+    .map((key, position) => ({
+      name: friendlyName(key, position),
+      vramUsedMiB: usedMiBByKey.get(key) ?? null,
+      vramTotalMiB: totalMiBByKey.get(key) ?? null,
+      temperatureC: tempByKey.get(key) ?? null,
     }));
 }
 
 export async function loadDriftGpuSnapshots(
   fetchImpl: FetchFn = fetch,
 ): Promise<DriftGpuSnapshot[] | null> {
+  const payload = await loadDriftGpuPayload(fetchImpl);
+  if (payload.status !== 'ready') return null;
+  return payload.gpus;
+}
+
+export async function loadDriftGpuPayload(
+  fetchImpl: FetchFn = fetch,
+): Promise<DriftGpuPayload> {
   const url = readGpuExporterUrl();
-  if (!url) return null;
+  if (!url) {
+    return {
+      status: 'not_configured',
+      message: 'GPU-eksportør er ikke konfigurert (GPU_EXPORTER_INTERNAL_URL).',
+    };
+  }
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5_000);
@@ -88,11 +112,17 @@ export async function loadDriftGpuSnapshots(
       headers: { Accept: 'text/plain' },
       signal: controller.signal,
     });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      return { status: 'unavailable', message: 'GPU-eksportør svarte med feil.' };
+    }
     const text = await response.text();
-    return parseGpuSnapshots(text);
+    const gpus = parseGpuSnapshotsFromPrometheus(text);
+    if (gpus.length === 0) {
+      return { status: 'unavailable', message: 'Ingen GPU-metrics i svaret fra eksportøren.' };
+    }
+    return { status: 'ready', gpus };
   } catch {
-    return null;
+    return { status: 'unavailable', message: 'Kunne ikke nå GPU-eksportøren.' };
   } finally {
     clearTimeout(timeout);
   }

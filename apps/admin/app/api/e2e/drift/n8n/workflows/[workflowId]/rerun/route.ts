@@ -15,5 +15,8 @@ export async function POST(
   if (workflowId === adminDriftE2eExcludedWorkflowId) {
     return NextResponse.json({ error: 'Workflow finnes ikke eller er utelatt.' }, { status: 404 });
   }
-  return NextResponse.json({ ok: true, executionId: 'exec-e2e-2' });
+  return NextResponse.json(
+    { error: 'Manuell kjøring via n8n API er ikke tilgjengelig på denne instansen.' },
+    { status: 501 },
+  );
 }

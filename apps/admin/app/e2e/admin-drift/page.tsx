@@ -4,9 +4,15 @@ import { isAdminDriftE2eMode } from '@/lib/admin/drift/e2e-mode';
 
 export const dynamic = 'force-dynamic';
 
-export default function AdminDriftE2ePage() {
+type PageProps = {
+  searchParams: Promise<{ beszel?: string }>;
+};
+
+export default async function AdminDriftE2ePage({ searchParams }: PageProps) {
   if (!isAdminDriftE2eMode()) {
     notFound();
   }
-  return <AdminDriftE2eHarness />;
+  const params = await searchParams;
+  const beszelVariant = params.beszel === 'fail' ? 'fail' : 'ok';
+  return <AdminDriftE2eHarness beszelVariant={beszelVariant} />;
 }

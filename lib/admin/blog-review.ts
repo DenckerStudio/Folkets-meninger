@@ -63,6 +63,14 @@ function mapBlogDraftReviewItem(post: PayloadPost): BlogDraftReviewItem {
       const parsed = parseBlogArgumentMapInput(post.argumentMap);
       return parsed.ok ? parsed.snapshot : null;
     })(),
+    interestScore:
+      typeof post.review?.interestScore === 'number' && Number.isFinite(post.review.interestScore)
+        ? Math.trunc(post.review.interestScore)
+        : undefined,
+    interestRationale:
+      typeof post.review?.interestRationale === 'string' && post.review.interestRationale.trim()
+        ? post.review.interestRationale.trim()
+        : undefined,
   };
 }
 
