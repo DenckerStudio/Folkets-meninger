@@ -141,6 +141,30 @@ export async function fetchStortingetHoringById(id: string): Promise<StortingetH
   return list.find((h) => String(h.id) === String(id)) ?? null;
 }
 
+export type StortingetHoringFetchResult =
+  | { ok: true; hearing: StortingetHoring }
+  | { ok: false; kind: 'upstream' | 'not_found'; error?: string };
+
+/** Fresh høring for blog post-update verification (session exports, no DB/ISR cache). */
+export async function fetchStortingetHoringByIdForVerification(
+  id: string,
+): Promise<StortingetHoringFetchResult> {
+  try {
+    const list = await fetchStortingetHoringerForSessions();
+    const hearing = list.find((h) => String(h.id) === String(id));
+    if (!hearing) {
+      return { ok: false, kind: 'not_found', error: 'Fant ikke høring' };
+    }
+    return { ok: true, hearing };
+  } catch (error) {
+    return {
+      ok: false,
+      kind: 'upstream',
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
 export function getHoringTitle(hearing: StortingetHoring): string {
   const sak = hearing.horing_sak_info_liste?.[0];
   return sak?.sak_tittel || sak?.sak_korttittel || 'Høring uten tittel';

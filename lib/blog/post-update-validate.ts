@@ -13,10 +13,11 @@ import {
   BLOG_POST_UPDATE_SOURCE_CORPUS_MAX_CHARS,
 } from '@/lib/blog/post-update-constants';
 import {
-  isUpdateDateBeforeEventOccurrence,
+  isEventBeforePostPublication,
   isUpdateDateBeforePostPublication,
   isUpdateDateInFutureOslo,
   parseIsoCalendarDateParts,
+  updateDateMatchesEventOslo,
 } from '@/lib/blog/post-update-date';
 import type { PostUpdateEventVerifyEvidence } from '@/lib/blog/post-update-event-verify';
 import {
@@ -45,6 +46,7 @@ export type BlogPostUpdateValidationInput = {
   eventOccurredAt?: string | null;
   voteVerification?: BlogPostUpdateVoteVerification | null;
   missingCounterpart?: string | null;
+  bothSidesCovered?: boolean | null;
 };
 
 export type BlogPostUpdateValidationResult =
@@ -99,11 +101,30 @@ export function validateBlogPostUpdateForAutoPublish(
   } else if (isUpdateDateInFutureOslo(input.updateDate.trim())) {
     reasons.push('update_date kan ikke ligge i fremtiden (Europe/Oslo).');
   } else if (isUpdateDateBeforePostPublication(input.updateDate.trim(), input.postPublishedAt)) {
-    reasons.push('Hendelsen kan ikke dateres før innlegget ble publisert.');
+    reasons.push('update_date kan ikke ligge før innlegget ble publisert.');
   } else if (
-    isUpdateDateBeforeEventOccurrence(input.updateDate.trim(), input.eventOccurredAt ?? null)
+    isEventBeforePostPublication(
+      input.eventOccurredAt ?? input.eventVerifyEvidence?.eventOccurredAt ?? null,
+      input.postPublishedAt,
+    )
   ) {
-    reasons.push('update_date kan ikke ligge før hendelsen ifølge kilden eller Stortinget.');
+    reasons.push('Hendelsen ligger før innlegget ble publisert.');
+  }
+
+  if (input.eventVerifyEvidence) {
+    const eventOslo = input.eventVerifyEvidence.eventDateOslo;
+    if (!eventOslo) {
+      reasons.push('Mangler verifisert hendelsesdato (Europe/Oslo).');
+    } else if (input.updateDate.trim() !== eventOslo) {
+      reasons.push(
+        `update_date må være samme kalenderdag som hendelsen (${eventOslo} i Europe/Oslo).`,
+      );
+    } else if (
+      input.eventOccurredAt &&
+      !updateDateMatchesEventOslo(input.updateDate.trim(), input.eventOccurredAt)
+    ) {
+      reasons.push('update_date samsvarer ikke med hendelsestidspunktet fra kilden.');
+    }
   }
 
   const corpus = input.sourceCorpus.trim().slice(0, BLOG_POST_UPDATE_SOURCE_CORPUS_MAX_CHARS);
@@ -173,14 +194,20 @@ export function validateBlogPostUpdateForAutoPublish(
     reasons.push(`Fjern relative tidsord: ${textFlags.relativeTime.join(', ')}.`);
   }
 
-  const needsCounterpartNote =
-    /\bmot\b/i.test(body) ||
-    input.voteVerification?.position === 'mot' ||
-    textFlags.motiveWords.length > 0;
-  if (needsCounterpartNote && counterpartMissing.length < 12) {
-    reasons.push(
-      'Når oppdateringen omtaler motstand/mot-parti, må missing_counterpart forklare fraværet av motpartens syn (min. 12 tegn).',
-    );
+  if (textFlags.motiveWords.length > 0) {
+    reasons.push(`Motivtilskrivning tillates ikke: ${textFlags.motiveWords.join(', ')}.`);
+  }
+
+  const needsCounterpartBalance =
+    textFlags.votedAgainstWithoutCheck || input.voteVerification?.position === 'mot';
+  if (needsCounterpartBalance) {
+    const balanced =
+      input.bothSidesCovered === true || counterpartMissing.length >= 12;
+    if (!balanced) {
+      reasons.push(
+        'Stemme mot / motstand krever both_sides_covered: true eller missing_counterpart (min. 12 tegn).',
+      );
+    }
   }
 
   if (
@@ -196,9 +223,12 @@ export function validateBlogPostUpdateForAutoPublish(
     return { ok: false, reasons: ['Kan ikke kjøre fakta­sjekk uten kildetekst.'] };
   }
 
+  const authority = input.eventVerifyEvidence?.authoritativeCorpus?.trim() ?? '';
+  const guardCorpus = authority ? `${authority}\n\n${corpus}` : corpus;
+
   const guard = runSomeMotorEditorialGuard({
     postText: body,
-    sourceCorpus: corpus,
+    sourceCorpus: guardCorpus,
     politicianSurnameSet: SOME_MOTOR_POLITICIAN_SURNAME_SET,
   });
   if (!guard.ok) {

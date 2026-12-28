@@ -14,6 +14,8 @@ for (const needle of [
   'payload_locked_documents_rels_post_updates_fk',
   'ON DELETE cascade',
   'payload_locked_documents_rels_post_updates_id_idx',
+  'post_updates_updated_at_idx',
+  'post_updates__status_idx',
 ]) {
   assert.ok(sql.includes(needle), `migrasjon mangler: ${needle}`);
 }

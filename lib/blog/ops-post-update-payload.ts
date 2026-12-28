@@ -13,6 +13,7 @@ export type CreateBlogPostUpdateInput = {
   eventReference: PostUpdateEventReference;
   voteVerification?: BlogPostUpdateVoteVerification | null;
   missingCounterpart?: string | null;
+  bothSidesCovered?: boolean | null;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -76,6 +77,9 @@ export function parseCreateBlogPostUpdateBody(
   const missingCounterpart =
     readString(body, 'missing_counterpart') || readString(body, 'missingCounterpart') || null;
 
+  const bothSidesCovered =
+    body.both_sides_covered === true || body.bothSidesCovered === true;
+
   return {
     ok: true,
     input: {
@@ -88,6 +92,7 @@ export function parseCreateBlogPostUpdateBody(
       eventReference: eventReferenceParsed.value,
       voteVerification,
       missingCounterpart,
+      bothSidesCovered: bothSidesCovered ? true : null,
     },
   };
 }

@@ -1,9 +1,34 @@
 import { canonicalSourceUrl } from '@/lib/sources/normalize';
-import { fetchStortingetHoringById } from '@/lib/stortinget-horinger';
-import { fetchSakVoteringer, sakVoteringTimeMs } from '@/lib/stortinget-voteringer';
-import { corpusContainsExactToken } from '@/lib/blog/post-update-text-match';
-import type { PostUpdateLinkContext } from '@/lib/blog/post-update-event-match';
+import { getSakDetail, type StortingetSakDetail } from '@/lib/stortinget';
+import {
+  fetchStortingetHoringByIdForVerification,
+  getHoringInnspillDeadline,
+  getHoringStartDate,
+  type StortingetHoring,
+} from '@/lib/stortinget-horinger';
+import {
+  fetchSakVoteringerForVerification,
+  sakVoteringTimeMs,
+  type StortingetVoteringFetchResult,
+} from '@/lib/stortinget-voteringer';
+import { parseStortingetDotNetDateToISO } from '@/lib/stortinget-utils';
+import {
+  buildHoringAuthoritativeCorpus,
+  buildSakAuthoritativeCorpus,
+  buildVoteringAuthoritativeCorpus,
+  validatePublishedTextAgainstAuthority,
+} from '@/lib/blog/post-update-authoritative';
+import type { PostUpdateLinkContext } from '@/lib/blog/post-update-link-context';
 import type { PostUpdateEventReference } from '@/lib/blog/post-update-event-reference';
+import {
+  corpusContainsAnyExactIdentifier,
+  corpusLinksToStortingetCase,
+  extractDocumentReferenceTokens,
+  identifiersFromSakDetail,
+} from '@/lib/blog/post-update-public-identifiers';
+import { isoCalendarDateInOsloFromInstant } from '@/lib/blog/post-update-date';
+import { safeFetchHttpsText } from '@/lib/blog/post-update-safe-fetch';
+import { corpusContainsExactToken } from '@/lib/blog/post-update-text-match';
 
 export type PostUpdateEventVerifyEvidence = {
   provider: string;
@@ -11,6 +36,8 @@ export type PostUpdateEventVerifyEvidence = {
   matched: Record<string, string>;
   notes: string[];
   eventOccurredAt?: string | null;
+  eventDateOslo?: string | null;
+  authoritativeCorpus?: string;
 };
 
 export type PostUpdateEventVerifyResult =
@@ -34,14 +61,64 @@ function isoFromMs(ms: number | null): string | null {
   return new Date(ms).toISOString();
 }
 
+function hearingEventMs(hearing: StortingetHoring): number | null {
+  const start = getHoringStartDate(hearing);
+  if (start) return start.getTime();
+  const deadline = getHoringInnspillDeadline(hearing);
+  return deadline?.getTime() ?? null;
+}
+
+function sakChangeEventMs(detail: StortingetSakDetail): number | null {
+  const raw = detail.sist_oppdatert_dato;
+  if (!raw?.trim()) return null;
+  const iso = parseStortingetDotNetDateToISO(raw);
+  if (!iso) return null;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function upstreamUncertain(context: string, error?: string): PostUpdateEventVerifyResult {
+  return {
+    ok: false,
+    certainty: 'uncertain',
+    reason: `Kunne ikke hente ${context} fra Stortinget${error ? ` (${error})` : ''}.`,
+  };
+}
+
+function validateAgainstAuthority(args: {
+  bodyMarkdown: string;
+  userSourceCorpus: string;
+  authoritativeCorpus: string;
+  requiredAnchorTokens: string[];
+}): PostUpdateEventVerifyResult | null {
+  const aligned = validatePublishedTextAgainstAuthority(args);
+  if (!aligned.ok) {
+    return { ok: false, certainty: 'mismatch', reason: aligned.reason };
+  }
+  return null;
+}
+
+export type PostUpdateVerifyDeps = {
+  fetchVoteringer?: typeof fetchSakVoteringerForVerification;
+  fetchHoring?: typeof fetchStortingetHoringByIdForVerification;
+  fetchSak?: typeof getSakDetail;
+  fetchExternal?: typeof safeFetchHttpsText;
+};
+
 export async function verifyPostUpdateEventReference(args: {
   reference: PostUpdateEventReference;
   post: PostUpdateLinkContext;
   sourceCorpus: string;
   sourceUrls: string[];
+  bodyMarkdown: string;
+  deps?: PostUpdateVerifyDeps;
 }): Promise<PostUpdateEventVerifyResult> {
-  const { reference, post, sourceCorpus } = args;
-  const corpus = sourceCorpus.trim();
+  const { reference, post, bodyMarkdown, deps = {} } = args;
+  const fetchVoteringer = deps.fetchVoteringer ?? fetchSakVoteringerForVerification;
+  const fetchHoring = deps.fetchHoring ?? fetchStortingetHoringByIdForVerification;
+  const fetchSak = deps.fetchSak ?? getSakDetail;
+  const fetchExternal = deps.fetchExternal ?? safeFetchHttpsText;
+  const corpus = args.sourceCorpus.trim();
   if (!corpus) {
     return { ok: false, certainty: 'uncertain', reason: 'Mangler kildetekst for hendelsesverifisering.' };
   }
@@ -64,9 +141,14 @@ export async function verifyPostUpdateEventReference(args: {
           reason: 'Voteringens sak finnes ikke på innlegget.',
         };
       }
-      const voteringer = await fetchSakVoteringer(sakId);
+      const fetched: StortingetVoteringFetchResult = await fetchVoteringer(sakId);
+      if (!fetched.ok) {
+        return fetched.kind === 'not_found'
+          ? { ok: false, certainty: 'mismatch', reason: 'Fant ingen voteringer for sak hos Stortinget.' }
+          : upstreamUncertain('voteringer', fetched.error);
+      }
       const numericId = Number.parseInt(voteringId, 10);
-      const row = voteringer.find((entry) => entry.votering_id === numericId);
+      const row = fetched.data.find((entry) => entry.votering_id === numericId);
       if (!row) {
         return {
           ok: false,
@@ -74,6 +156,24 @@ export async function verifyPostUpdateEventReference(args: {
           reason: 'Fant ikke voteringen hos Stortinget for denne saken.',
         };
       }
+      const authoritativeCorpus = buildVoteringAuthoritativeCorpus({ sakId, votering: row });
+      const textCheck = validateAgainstAuthority({
+        bodyMarkdown,
+        userSourceCorpus: corpus,
+        authoritativeCorpus,
+        requiredAnchorTokens: [sakId, voteringId],
+      });
+      if (textCheck) return textCheck;
+
+      const eventMs = sakVoteringTimeMs(row);
+      if (eventMs == null) {
+        return {
+          ok: false,
+          certainty: 'uncertain',
+          reason: 'Voteringen mangler dato hos Stortinget.',
+        };
+      }
+      const eventOccurredAt = isoFromMs(eventMs);
       return {
         ok: true,
         evidence: {
@@ -81,7 +181,9 @@ export async function verifyPostUpdateEventReference(args: {
           kind: 'votering',
           matched: { sak_id: sakId, votering_id: voteringId },
           notes: ['Hentet fra data.stortinget.no/eksport/voteringer'],
-          eventOccurredAt: isoFromMs(sakVoteringTimeMs(row)),
+          eventOccurredAt,
+          eventDateOslo: isoCalendarDateInOsloFromInstant(eventOccurredAt),
+          authoritativeCorpus,
         },
       };
     }
@@ -95,14 +197,13 @@ export async function verifyPostUpdateEventReference(args: {
           reason: 'horing krever horing_id i event_reference.',
         };
       }
-      const hearing = await fetchStortingetHoringById(horingId);
-      if (!hearing) {
-        return {
-          ok: false,
-          certainty: 'mismatch',
-          reason: 'Fant ikke høringen hos Stortinget.',
-        };
+      const fetched = await fetchHoring(horingId);
+      if (!fetched.ok) {
+        return fetched.kind === 'not_found'
+          ? { ok: false, certainty: 'mismatch', reason: 'Fant ikke høringen hos Stortinget.' }
+          : upstreamUncertain('høring', fetched.error);
       }
+      const hearing = fetched.hearing;
       const sakIdsOnHoring = (hearing.horing_sak_info_liste ?? [])
         .map((row) => (row.sak_id != null ? String(row.sak_id) : ''))
         .filter(Boolean);
@@ -115,8 +216,26 @@ export async function verifyPostUpdateEventReference(args: {
           reason: 'Høringen er ikke knyttet til innleggets sak eller høring.',
         };
       }
+      const authoritativeCorpus = buildHoringAuthoritativeCorpus(hearing);
+      const textCheck = validateAgainstAuthority({
+        bodyMarkdown,
+        userSourceCorpus: corpus,
+        authoritativeCorpus,
+        requiredAnchorTokens: [horingId],
+      });
+      if (textCheck) return textCheck;
+
+      const eventMs = hearingEventMs(hearing);
+      if (eventMs == null) {
+        return {
+          ok: false,
+          certainty: 'uncertain',
+          reason: 'Kunne ikke fastslå dato for høringshendelsen.',
+        };
+      }
       const matchedSak =
         sakIdsOnHoring.find((id) => post.relatedSakIds.includes(id)) ?? post.relatedSakIds[0] ?? '';
+      const eventOccurredAt = isoFromMs(eventMs);
       return {
         ok: true,
         evidence: {
@@ -124,7 +243,9 @@ export async function verifyPostUpdateEventReference(args: {
           kind: 'horing',
           matched: { horing_id: horingId, sak_id: matchedSak },
           notes: ['Hentet fra data.stortinget.no/eksport/horinger'],
-          eventOccurredAt: null,
+          eventOccurredAt,
+          eventDateOslo: isoCalendarDateInOsloFromInstant(eventOccurredAt),
+          authoritativeCorpus,
         },
       };
     }
@@ -137,26 +258,43 @@ export async function verifyPostUpdateEventReference(args: {
         reason: 'Sak-ID i event_reference matcher ikke innlegget.',
       };
     }
-    if (!corpusContainsExactToken(corpus, sakId)) {
+    const detail = await fetchSak(sakId);
+    if (!detail) {
+      return upstreamUncertain('sak', sakId);
+    }
+    const authoritativeCorpus = buildSakAuthoritativeCorpus(detail);
+    const textCheck = validateAgainstAuthority({
+      bodyMarkdown,
+      userSourceCorpus: corpus,
+      authoritativeCorpus,
+      requiredAnchorTokens: [sakId],
+    });
+    if (textCheck) return textCheck;
+
+    const eventMs = sakChangeEventMs(detail);
+    if (eventMs == null) {
       return {
         ok: false,
-        certainty: 'mismatch',
-        reason: 'Kildeteksten bekrefter ikke sak-ID for hendelsen.',
+        certainty: 'uncertain',
+        reason: 'Kunne ikke fastslå dato for sakendringen hos Stortinget.',
       };
     }
+    const eventOccurredAt = isoFromMs(eventMs);
     return {
       ok: true,
       evidence: {
         provider: 'stortinget',
         kind: 'sak',
         matched: { sak_id: sakId },
-        notes: ['Sak-ID bekreftet mot Stortingets hørings-/sakdata'],
-        eventOccurredAt: null,
+        notes: ['Hentet fra data.stortinget.no/eksport/sak'],
+        eventOccurredAt,
+        eventDateOslo: isoCalendarDateInOsloFromInstant(eventOccurredAt),
+        authoritativeCorpus,
       },
     };
   }
 
-  const urls = sourceUrlSet([...args.sourceUrls, reference.primary_source_url]);
+  const submittedSources = sourceUrlSet(args.sourceUrls);
   let primaryCanonical: string;
   try {
     primaryCanonical = canonicalSourceUrl(reference.primary_source_url).toLowerCase();
@@ -167,7 +305,7 @@ export async function verifyPostUpdateEventReference(args: {
       reason: 'Ugyldig primary_source_url i event_reference.',
     };
   }
-  if (!urls.has(primaryCanonical)) {
+  if (!submittedSources.has(primaryCanonical)) {
     return {
       ok: false,
       certainty: 'mismatch',
@@ -175,39 +313,87 @@ export async function verifyPostUpdateEventReference(args: {
     };
   }
 
-  const allowedOnPost = new Set<string>([
-    ...post.relatedSakIds,
-    ...post.relatedHoringIds,
-    ...(post.sourceEvent ? [post.sourceEvent] : []),
-    ...post.postSourceUrls.flatMap((url) => {
-      try {
-        return [canonicalSourceUrl(url).toLowerCase()];
-      } catch {
-        return [];
-      }
-    }),
-  ]);
+  const fetched = await fetchExternal(reference.primary_source_url);
+  if (!fetched.ok) {
+    return {
+      ok: false,
+      certainty: 'uncertain',
+      reason: `Kunne ikke hente primærkilden: ${fetched.error}`,
+    };
+  }
+  const authoritativeCorpus = fetched.text;
+  const combinedCheckCorpus = `${corpus}\n${authoritativeCorpus}`;
 
+  const sakDetails = await Promise.all(
+    post.relatedSakIds.map(async (id) => fetchSak(id).catch(() => null)),
+  );
+  const expectedIdentifiers = new Set<string>();
+  for (const detail of sakDetails) {
+    for (const token of identifiersFromSakDetail(detail)) {
+      expectedIdentifiers.add(token);
+    }
+  }
   for (const id of reference.subject_identifiers) {
-    if (!corpusContainsExactToken(corpus, id)) {
-      return {
-        ok: false,
-        certainty: 'mismatch',
-        reason: `Identifikator «${id}» finnes ikke i kildeteksten.`,
-      };
+    expectedIdentifiers.add(id.trim());
+  }
+  for (const doc of extractDocumentReferenceTokens(authoritativeCorpus)) {
+    expectedIdentifiers.add(doc);
+  }
+
+  const matchedIds = corpusContainsAnyExactIdentifier(
+    combinedCheckCorpus,
+    [...expectedIdentifiers],
+  );
+  const hasStortingetLink = corpusLinksToStortingetCase(combinedCheckCorpus, post.relatedSakIds, post.relatedHoringIds);
+
+  const conflicts = extractDocumentReferenceTokens(authoritativeCorpus).filter((docRef) => {
+    const normalized = docRef.replace(/\s+/g, ' ').trim();
+    for (const expected of expectedIdentifiers) {
+      if (expected.replace(/\s+/g, ' ').trim() === normalized) return false;
     }
-    const tiesToPost =
-      post.relatedSakIds.includes(id) ||
-      post.relatedHoringIds.includes(id) ||
-      (post.sourceEvent != null && post.sourceEvent === id) ||
-      allowedOnPost.has(id.toLowerCase());
-    if (!tiesToPost) {
-      return {
-        ok: false,
-        certainty: 'mismatch',
-        reason: `Identifikator «${id}» kobler ikke til innleggets sak/hendelse.`,
-      };
-    }
+    return true;
+  });
+
+  if (conflicts.length > 0) {
+    return {
+      ok: false,
+      certainty: 'mismatch',
+      reason: `Ekstern kilde peker på dokumentreferanse som ikke tilhører innlegget: ${conflicts[0]}`,
+    };
+  }
+
+  if (matchedIds.length === 0 && !hasStortingetLink) {
+    return {
+      ok: false,
+      certainty: 'uncertain',
+      reason:
+        'Ekstern artikkel mangler eksakt Prop./Innst./Meld./Dokument 8 eller lenke til innleggets sak/høring.',
+    };
+  }
+
+  const anchorTokens = matchedIds.length > 0 ? [matchedIds[0]!] : [];
+  if (hasStortingetLink && anchorTokens.length === 0 && post.relatedSakIds[0]) {
+    anchorTokens.push(post.relatedSakIds[0]!);
+  }
+
+  const textCheck = validateAgainstAuthority({
+    bodyMarkdown,
+    userSourceCorpus: corpus,
+    authoritativeCorpus,
+    requiredAnchorTokens: anchorTokens,
+  });
+  if (textCheck) return textCheck;
+
+  const docDates = extractDocumentReferenceTokens(authoritativeCorpus);
+  const isoInArticle =
+    authoritativeCorpus.match(/\b(20\d{2})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\b/)?.[0] ?? null;
+  const eventOccurredAt = isoInArticle ? `${isoInArticle}T12:00:00.000Z` : null;
+  if (!eventOccurredAt) {
+    return {
+      ok: false,
+      certainty: 'uncertain',
+      reason: 'Kunne ikke finne hendelsesdato i den eksterne primærkilden.',
+    };
   }
 
   return {
@@ -215,9 +401,17 @@ export async function verifyPostUpdateEventReference(args: {
     evidence: {
       provider: 'external',
       kind: 'document',
-      matched: { primary_source_url: reference.primary_source_url },
-      notes: reference.subject_identifiers.map((id) => `Identifikator i korpus: ${id}`),
-      eventOccurredAt: null,
+      matched: {
+        primary_source_url: reference.primary_source_url,
+        identifiers: matchedIds.join('; '),
+      },
+      notes: [
+        `Hentet primærkilde (${fetched.finalUrl})`,
+        ...docDates.slice(0, 3).map((d) => `Dok.ref. i kilde: ${d}`),
+      ],
+      eventOccurredAt,
+      eventDateOslo: isoCalendarDateInOsloFromInstant(eventOccurredAt),
+      authoritativeCorpus,
     },
   };
 }

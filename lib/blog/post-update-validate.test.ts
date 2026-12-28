@@ -15,6 +15,9 @@ const eventVerifyEvidence = {
   kind: 'sak',
   matched: { sak_id: '103102' },
   notes: ['test'],
+  eventOccurredAt: '2026-12-20T10:00:00.000Z',
+  eventDateOslo: '2026-12-20',
+  authoritativeCorpus: corpus,
 };
 
 const validBody =

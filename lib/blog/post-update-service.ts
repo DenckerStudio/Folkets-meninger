@@ -4,18 +4,25 @@ import type { PayloadPost } from '@/lib/cms/types';
 import { isCmsConfigured } from '@/lib/cms/payload-client';
 import { revalidateBlogPublicCaches } from '@/lib/blog/revalidate-public';
 import type {
-  PostUpdateEventKind,
+  PostUpdateReceiptEventKind,
   PostUpdateLinkContext,
-} from '@/lib/blog/post-update-event-match';
+} from '@/lib/blog/post-update-link-context';
 import type { PostUpdateEventReference } from '@/lib/blog/post-update-event-reference';
 import {
   buildBlogPostUpdateFactReceipt,
   factReceiptToCmsString,
 } from '@/lib/blog/post-update-fact-receipt';
 import { validateBlogPostUpdateForAutoPublish } from '@/lib/blog/post-update-validate';
-import { cmsBlogOpsListPostUpdates, cmsBlogOpsUpsertPostUpdate } from '@/lib/blog/post-update-cms';
+import {
+  cmsBlogOpsListPostUpdates,
+  cmsBlogOpsUpsertPostUpdate,
+  type CmsOpsPostUpdateRow,
+} from '@/lib/blog/post-update-cms';
 import type { CreateBlogPostUpdateInput } from '@/lib/blog/ops-post-update-payload';
-import { verifyPostUpdateEventReference } from '@/lib/blog/post-update-event-verify';
+import {
+  verifyPostUpdateEventReference,
+  type PostUpdateEventVerifyResult,
+} from '@/lib/blog/post-update-event-verify';
 import { adminBlogPostUrl } from '@/lib/blog/urls';
 
 export type ApplyBlogPostUpdateResult =
@@ -30,7 +37,13 @@ export type ApplyBlogPostUpdateResult =
     }
   | { ok: false; status: number; error: string; slug?: string };
 
-function receiptKindFromReference(reference: PostUpdateEventReference): PostUpdateEventKind {
+export type ApplyBlogPostUpdateDeps = {
+  verify?: typeof verifyPostUpdateEventReference;
+  loadPublishedPost?: typeof loadPublishedPayloadPostBySlug;
+  cmsUpsert?: typeof cmsBlogOpsUpsertPostUpdate;
+};
+
+function receiptKindFromReference(reference: PostUpdateEventReference): PostUpdateReceiptEventKind {
   if (reference.provider === 'external') return 'external';
   if (reference.kind === 'horing') return 'stortinget_horing';
   return 'stortinget_sak';
@@ -63,8 +76,13 @@ async function loadPublishedPayloadPostBySlug(slug: string): Promise<PayloadPost
 
 export async function applyBlogPostUpdateFromOps(
   input: CreateBlogPostUpdateInput,
+  deps: ApplyBlogPostUpdateDeps = {},
 ): Promise<ApplyBlogPostUpdateResult> {
-  const post = await loadPublishedPayloadPostBySlug(input.slug);
+  const loadPost = deps.loadPublishedPost ?? loadPublishedPayloadPostBySlug;
+  const verifyFn = deps.verify ?? verifyPostUpdateEventReference;
+  const upsert = deps.cmsUpsert ?? cmsBlogOpsUpsertPostUpdate;
+
+  const post = await loadPost(input.slug);
   if (!post) {
     return {
       ok: false,
@@ -77,11 +95,12 @@ export async function applyBlogPostUpdateFromOps(
   const linkContext = postLinkContext(post);
   const postPublishedAt = post.publishedAt ?? post.createdAt ?? null;
 
-  const verify = await verifyPostUpdateEventReference({
+  const verify: PostUpdateEventVerifyResult = await verifyFn({
     reference: input.eventReference,
     post: linkContext,
     sourceCorpus: input.sourceCorpus,
     sourceUrls: input.sources.map((row) => row.url),
+    bodyMarkdown: input.bodyMarkdown,
   });
 
   if (!verify.ok && verify.certainty === 'mismatch') {
@@ -116,6 +135,7 @@ export async function applyBlogPostUpdateFromOps(
     eventOccurredAt,
     voteVerification: input.voteVerification,
     missingCounterpart: input.missingCounterpart,
+    bothSidesCovered: input.bothSidesCovered,
   });
 
   if (validation.ok) {
@@ -153,7 +173,7 @@ export async function applyBlogPostUpdateFromOps(
     missingCounterpart: input.missingCounterpart,
   });
 
-  const cmsResult = await cmsBlogOpsUpsertPostUpdate({
+  const cmsResult = await upsert({
     slug: input.slug,
     eventId: input.eventId,
     updateDate: input.updateDate,
@@ -210,6 +230,28 @@ export type OpsPublishedBlogPostRow = {
   }>;
 };
 
+async function listAllOpsPostUpdatesForPosts(postIds: string[]) {
+  if (postIds.length === 0) {
+    return { ok: true as const, docs: [] };
+  }
+
+  const all: CmsOpsPostUpdateRow[] = [];
+
+  let page = 1;
+  let totalPages = 1;
+  do {
+    const batch = await cmsBlogOpsListPostUpdates({ postIds, page, limit: 200 });
+    if (!batch.ok) {
+      return batch;
+    }
+    all.push(...batch.docs);
+    totalPages = batch.totalPages;
+    page += 1;
+  } while (page <= totalPages);
+
+  return { ok: true as const, docs: all };
+}
+
 export async function listPublishedBlogPostsForOps(args: {
   page: number;
   limit: number;
@@ -241,7 +283,7 @@ export async function listPublishedBlogPostsForOps(args: {
 
   const docs = data.docs ?? [];
   const postIds = docs.map((doc) => String(doc.id));
-  const updatesList = await cmsBlogOpsListPostUpdates({ postIds, page: 1, limit: 200 });
+  const updatesList = await listAllOpsPostUpdatesForPosts(postIds);
   if (!updatesList.ok) {
     return { ok: false, status: updatesList.status, error: updatesList.error };
   }

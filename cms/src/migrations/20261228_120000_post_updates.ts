@@ -145,6 +145,21 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
 
     CREATE INDEX IF NOT EXISTS "payload_locked_documents_rels_post_updates_id_idx"
       ON "payload"."payload_locked_documents_rels" ("post_updates_id");
+
+    CREATE INDEX IF NOT EXISTS "post_updates_updated_at_idx"
+      ON "payload"."post_updates" ("updated_at");
+    CREATE INDEX IF NOT EXISTS "post_updates_created_at_idx"
+      ON "payload"."post_updates" ("created_at");
+    CREATE INDEX IF NOT EXISTS "post_updates__status_idx"
+      ON "payload"."post_updates" ("_status");
+    CREATE INDEX IF NOT EXISTS "post_updates_visibility_idx"
+      ON "payload"."post_updates" ("visibility");
+    CREATE INDEX IF NOT EXISTS "post_updates_event_id_idx"
+      ON "payload"."post_updates" ("event_id");
+    CREATE INDEX IF NOT EXISTS "_post_updates_v_parent_idx"
+      ON "payload"."_post_updates_v" ("parent_id");
+    CREATE INDEX IF NOT EXISTS "_post_updates_v_version_version_update_date_idx"
+      ON "payload"."_post_updates_v" ("version_update_date");
   `);
 }
 

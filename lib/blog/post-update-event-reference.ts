@@ -79,9 +79,6 @@ export function parsePostUpdateEventReference(
     if (!primary) {
       return { ok: false, error: 'external event_reference krever primary_source_url' };
     }
-    if (subject_identifiers.length === 0) {
-      return { ok: false, error: 'external event_reference krever subject_identifiers' };
-    }
     return {
       ok: true,
       value: {

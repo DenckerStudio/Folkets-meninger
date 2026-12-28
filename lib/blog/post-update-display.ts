@@ -33,7 +33,12 @@ export function formatBlogPostUpdateHeading(updateDate: string): string {
 export function composeBlogPostUpdatesMarkdown(updates: BlogPostUpdatePublic[]): string {
   const sorted = updates
     .slice()
-    .sort((a, b) => Date.parse(b.updateDate) - Date.parse(a.updateDate));
+    .sort(
+      (a, b) =>
+        Date.parse(b.updateDate) - Date.parse(a.updateDate) ||
+        Date.parse(b.publishedAt) - Date.parse(a.publishedAt) ||
+        b.bodyMarkdown.localeCompare(a.bodyMarkdown, 'nb'),
+    );
 
   const blocks: string[] = [];
   for (const update of sorted) {

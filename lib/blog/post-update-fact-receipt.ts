@@ -1,4 +1,4 @@
-import type { PostUpdateMatchEvidence } from '@/lib/blog/post-update-event-match';
+import type { PostUpdateMatchEvidence } from '@/lib/blog/post-update-link-context';
 import type { PostUpdateEventVerifyEvidence } from '@/lib/blog/post-update-event-verify';
 import { truncateFactReceiptForCms } from '@/lib/blog/post-update-validate';
 

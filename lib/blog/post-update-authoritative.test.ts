@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import {
+  buildVoteringAuthoritativeCorpus,
+  validatePublishedTextAgainstAuthority,
+} from '@/lib/blog/post-update-authoritative';
+
+const corpus = buildVoteringAuthoritativeCorpus({
+  sakId: '103102',
+  votering: {
+    votering_id: 88441,
+    antall_for: 45,
+    antall_mot: 32,
+    votering_tema: 'Innstilling fra komiteen',
+    votering_tid: '/Date(1766188800000)/',
+  },
+});
+
+const body =
+  'Sak 103102: Stortinget vedtok votering 88441 2026-12-20 med 45 stemmer for og 32 mot, i tråd med komitéens innstilling.';
+
+const ok = validatePublishedTextAgainstAuthority({
+  bodyMarkdown: body,
+  userSourceCorpus: `sak 103102 votering 88441 45 32 ${corpus}`,
+  authoritativeCorpus: corpus,
+  requiredAnchorTokens: ['103102', '88441'],
+});
+assert.equal(ok.ok, true);
+
+const unrelated = validatePublishedTextAgainstAuthority({
+  bodyMarkdown: 'Regjeringen åpnet en helt annen debatt om skatt uten voteringstall.',
+  userSourceCorpus: `sak 103102 votering 88441 ${corpus}`,
+  authoritativeCorpus: corpus,
+  requiredAnchorTokens: ['103102', '88441'],
+});
+assert.equal(unrelated.ok, false);
+
+console.log('post-update-authoritative.test.ts: ok');

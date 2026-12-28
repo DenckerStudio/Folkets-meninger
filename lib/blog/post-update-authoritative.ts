@@ -1,0 +1,146 @@
+import type { SakVotering } from '@/lib/alignment/types';
+import type { StortingetSakDetail } from '@/lib/stortinget';
+import type { StortingetHoring } from '@/lib/stortinget-horinger';
+import { formatLongDate } from '@/lib/format/date';
+import { corpusContainsExactToken } from '@/lib/blog/post-update-text-match';
+import { sakVoteringTimeMs } from '@/lib/stortinget-voteringer';
+import { stripMarkdownForWordCount } from '@/lib/blog/validate-editorial-blog-draft';
+
+function numbersMentionedInText(text: string): string[] {
+  const plain = stripMarkdownForWordCount(text).replace(/\b20\d{2}-\d{2}-\d{2}\b/g, ' ');
+  return [...plain.matchAll(/\b\d+\b/g)]
+    .map((m) => m[0])
+    .filter((value) => !(value.length === 4 && value >= '1900' && value <= '2099'));
+}
+
+export function buildVoteringAuthoritativeCorpus(args: {
+  sakId: string;
+  votering: SakVotering;
+}): string {
+  const { sakId, votering } = args;
+  const ms = sakVoteringTimeMs(votering);
+  const iso = ms ? new Date(ms).toISOString() : '';
+  return [
+    `sak_id: ${sakId}`,
+    `votering_id: ${votering.votering_id}`,
+    `votering_tema: ${votering.votering_tema ?? ''}`,
+    `antall_for: ${votering.antall_for ?? 0}`,
+    `antall_mot: ${votering.antall_mot ?? 0}`,
+    `vedtatt: ${votering.vedtatt === true}`,
+    `votering_tid: ${iso}`,
+    votering.votering_resultat_type_tekst ?? '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+export function buildHoringAuthoritativeCorpus(hearing: StortingetHoring): string {
+  const sakLines = (hearing.horing_sak_info_liste ?? []).map((row) =>
+    [
+      row.sak_id != null ? `sak_id: ${row.sak_id}` : '',
+      row.sak_henvisning ?? '',
+      row.sak_tittel ?? '',
+    ]
+      .filter(Boolean)
+      .join(' '),
+  );
+  return [
+    `horing_id: ${hearing.id}`,
+    `horing_status: ${hearing.horing_status ?? ''}`,
+    hearing.status_info_tekst ?? '',
+    hearing.innspillsfrist ?? '',
+    hearing.start_dato ?? '',
+    ...sakLines,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+export function buildSakAuthoritativeCorpus(detail: StortingetSakDetail): string {
+  return [
+    `sak_id: ${detail.id}`,
+    detail.henvisning ?? '',
+    detail.korttittel ?? '',
+    detail.tittel ?? '',
+    detail.sist_oppdatert_dato ?? '',
+    detail.innstillingstekst ?? '',
+    detail.kortvedtak ?? '',
+    detail.vedtakstekst ?? '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+export function validatePublishedTextAgainstAuthority(args: {
+  bodyMarkdown: string;
+  userSourceCorpus: string;
+  authoritativeCorpus: string;
+  requiredAnchorTokens: string[];
+}): { ok: true } | { ok: false; reason: string } {
+  const { bodyMarkdown, userSourceCorpus, authoritativeCorpus, requiredAnchorTokens } = args;
+  const userCorpus = userSourceCorpus.trim();
+  if (!userCorpus) {
+    return { ok: false, reason: 'Mangler source_corpus.' };
+  }
+
+  for (const token of requiredAnchorTokens) {
+    if (!corpusContainsExactToken(authoritativeCorpus, token)) {
+      return {
+        ok: false,
+        reason: `Intern hendelsesdata mangler forventet nøkkel: ${token}`,
+      };
+    }
+    if (!corpusContainsExactToken(userCorpus, token)) {
+      return {
+        ok: false,
+        reason: `source_corpus mangler nøkkel fra Stortinget: ${token}`,
+      };
+    }
+    if (!corpusContainsExactToken(bodyMarkdown, token)) {
+      return {
+        ok: false,
+        reason: `Teksten mangler nøkkel fra verifisert hendelse: ${token}`,
+      };
+    }
+  }
+
+  const forMatch = /antall_for:\s*(\d+)/i.exec(authoritativeCorpus);
+  const motMatch = /antall_mot:\s*(\d+)/i.exec(authoritativeCorpus);
+  if (forMatch && motMatch) {
+    const forVotes = forMatch[1];
+    const motVotes = motMatch[1];
+    if (
+      !corpusContainsExactToken(bodyMarkdown, forVotes) ||
+      !corpusContainsExactToken(bodyMarkdown, motVotes)
+    ) {
+      return {
+        ok: false,
+        reason: 'Stemmetal i teksten samsvarer ikke med verifisert votering.',
+      };
+    }
+  }
+
+  for (const number of numbersMentionedInText(bodyMarkdown)) {
+    const inAuthority = corpusContainsExactToken(authoritativeCorpus, number);
+    const inUser = corpusContainsExactToken(userCorpus, number);
+    if (!inAuthority && !inUser) {
+      return {
+        ok: false,
+        reason: `Tallet ${number} i teksten finnes ikke i verifisert kildemateriale.`,
+      };
+    }
+    if (!inAuthority && inUser) {
+      return {
+        ok: false,
+        reason: `Tallet ${number} i teksten samsvarer ikke med hendelsen fra Stortinget.`,
+      };
+    }
+  }
+
+  return { ok: true };
+}
+
+export function formatAuthorityDateNb(ms: number | null): string | null {
+  if (ms == null || !Number.isFinite(ms)) return null;
+  return formatLongDate(new Date(ms));
+}
