@@ -25,20 +25,23 @@ function formatInt(n: number): string {
 
 type Props = {
   initialData: AdminKildeOverview;
+  embedded?: boolean;
 };
 
-export default function AdminKilderClient({ initialData }: Props) {
+export default function AdminKilderClient({ initialData, embedded = false }: Props) {
   return (
-    <div className="space-y-6">
-      <AdminBackLink />
-      <div className="flex items-start gap-3">
-        <BookOpen className="mt-1 h-6 w-6 shrink-0 text-brand" aria-hidden />
-        <PageHeader
-          as="h2"
-          title="Kilder"
-          description="Oversikt over dokumenter, tekstbiter og oppfangede kilder i databasen."
-        />
-      </div>
+    <div className={embedded ? 'space-y-6' : 'space-y-6'}>
+      {embedded ? null : <AdminBackLink />}
+      {embedded ? null : (
+        <div className="flex items-start gap-3">
+          <BookOpen className="mt-1 h-6 w-6 shrink-0 text-brand" aria-hidden />
+          <PageHeader
+            as="h2"
+            title="Kilder"
+            description="Oversikt over dokumenter, tekstbiter og oppfangede kilder i databasen."
+          />
+        </div>
+      )}
 
       {!initialData.ready ? (
         <p

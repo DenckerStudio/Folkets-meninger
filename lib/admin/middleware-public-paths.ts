@@ -7,6 +7,7 @@ import {
   isBrukereDetailE2eMode,
   isHenvendelserE2eMode,
 } from '@/lib/admin/henvendelser/e2e-mode';
+import { isAdminDatakilderIndeksE2eMode } from '@/lib/admin/datakilder-indeks/e2e-mode';
 import { isAdminDriftE2eMode } from '@/lib/admin/drift/e2e-mode';
 
 /**
@@ -47,6 +48,10 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
   if (isAdminDriftE2eMode()) {
     if (pathname === '/e2e/admin-drift') return true;
     if (pathname.startsWith('/api/e2e/drift/')) return true;
+  }
+  if (isAdminDatakilderIndeksE2eMode()) {
+    if (pathname === '/e2e/admin-datakilder-indeks') return true;
+    if (pathname.startsWith('/api/e2e/datakilder-indeks/')) return true;
   }
   if (isGodkjenningQueueE2eMode()) {
     if (pathname === '/e2e/godkjenning-queue') return true;

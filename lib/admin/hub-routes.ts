@@ -1,3 +1,4 @@
+import { datakilderIndeksHref } from '@/lib/admin/datakilder-indeks/navigation';
 import { mapVerktoyQueryToDestination } from '@/lib/admin/ops-tools/placements';
 import { routes } from '@/lib/routes';
 
@@ -44,8 +45,11 @@ export const adminHubRoutes = {
       `${routes.admin}/data/research/${encodeURIComponent(id)}`,
     researchTopic: (id: string) =>
       `${routes.admin}/data/research/topics/${encodeURIComponent(id)}`,
-    kilder: `${routes.admin}/data/kilder`,
-    embeddings: `${routes.admin}/data/embeddings`,
+    datakilderIndeks: routes.adminDatakilderIndeks,
+    /** @deprecated Bruk data.datakilderIndeks */
+    kilder: routes.adminDatakilderIndeks,
+    /** @deprecated Bruk data.datakilderIndeks */
+    embeddings: datakilderIndeksHref('embeddings'),
     valgomatPartistandpunkt: routes.adminValgomatPartistandpunkt,
     appensFremtid: `${routes.admin}/data/appens-fremtid`,
   },
@@ -214,11 +218,41 @@ export const ADMIN_LEGACY_PATH_REDIRECTS: readonly AdminLegacyRedirect[] = [
   { sourcePath: '/dashboard/admin/research', destinationPath: adminHubRoutes.data.research },
   {
     sourcePath: '/dashboard/admin/kilder',
-    destinationPath: adminHubRoutes.data.kilder,
+    destinationPath: adminHubRoutes.data.datakilderIndeks,
+    preserveQuery: true,
+    remapSearch: () => datakilderIndeksHref('kilder'),
   },
   {
     sourcePath: '/dashboard/admin/embeddings',
-    destinationPath: adminHubRoutes.data.embeddings,
+    destinationPath: adminHubRoutes.data.datakilderIndeks,
+    preserveQuery: true,
+    remapSearch: () => datakilderIndeksHref('embeddings'),
+  },
+  {
+    sourcePath: '/dashboard/admin/data/kilder',
+    destinationPath: adminHubRoutes.data.datakilderIndeks,
+    preserveQuery: true,
+    remapSearch: (search) => {
+      const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+      params.set('fane', 'kilder');
+      const qs = params.toString();
+      return qs
+        ? `${adminHubRoutes.data.datakilderIndeks}?${qs}`
+        : datakilderIndeksHref('kilder');
+    },
+  },
+  {
+    sourcePath: '/dashboard/admin/data/embeddings',
+    destinationPath: adminHubRoutes.data.datakilderIndeks,
+    preserveQuery: true,
+    remapSearch: (search) => {
+      const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+      params.set('fane', 'embeddings');
+      const qs = params.toString();
+      return qs
+        ? `${adminHubRoutes.data.datakilderIndeks}?${qs}`
+        : datakilderIndeksHref('embeddings');
+    },
   },
   {
     sourcePath: '/dashboard/admin/forslag',
