@@ -21,4 +21,11 @@ const bodyHtmlMigration = readFileSync(
 assert.match(bodyHtmlMigration, /body_html/);
 assert.match(bodyHtmlMigration, /weekly_sources/);
 
+const cmdkBackfill = readFileSync(
+  join(process.cwd(), 'supabase/migrations/20261228150000_publishing_newsletter_cmdk_backfill.sql'),
+  'utf8',
+);
+assert.match(cmdkBackfill, /body_html = intro_text/);
+assert.match(cmdkBackfill, /listmonk_campaign_ref IS NULL/);
+
 console.log('lib/admin/publishing-studio/publishing-approval-migration.test.ts: ok');

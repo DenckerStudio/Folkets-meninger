@@ -514,6 +514,7 @@ export async function createNewsletterDraftForAdmin(
   const { data, error } = await service
     .from('publishing_newsletter_drafts')
     .insert({
+      draft_name: typeof input.draft_name === 'string' ? input.draft_name : '',
       subject: input.subject ?? '',
       preheader: input.preheader ?? '',
       intro_text: input.intro_text ?? '',

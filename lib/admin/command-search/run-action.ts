@@ -1,7 +1,8 @@
-import { adminHubRoutes } from '@/lib/admin/hub-routes';
+import { buildWeeklyNewsletterQuickActionCreatePayload } from '@/lib/admin/command-search/weekly-newsletter-quick-action-payload';
 import { buildWeeklyNewsletterDraft } from '@/lib/admin/publishing-studio/weekly-newsletter/build-html';
 import { loadWeeklyNewsletterSources } from '@/lib/admin/publishing-studio/weekly-newsletter/build-sources';
 import { createNewsletterDraftForAdmin } from '@/lib/admin/publishing-studio/service';
+import { publiseringsstudioWeeklyDraftHref } from '@/lib/admin/publishing-studio/navigation';
 import {
   adminQuickActionHref,
   isAdminCommandQuickActionId,
@@ -29,13 +30,7 @@ export async function runAdminCommandQuickAction(
       const sources = await loadWeeklyNewsletterSources();
       const built = buildWeeklyNewsletterDraft(sources);
       const stored = await createNewsletterDraftForAdmin(
-        {
-          subject: built.subject,
-          preheader: built.preheader,
-          intro_text: built.html.slice(0, 8000),
-          items: [],
-          workflow_status: 'draft',
-        },
+        buildWeeklyNewsletterQuickActionCreatePayload(built),
         adminUserId,
       );
       if (stored.tableMissing) {
@@ -48,7 +43,7 @@ export async function runAdminCommandQuickAction(
       if (!stored.draft) {
         return { ok: false, error: 'Kunne ikke lagre nyhetsbrev-utkastet.', status: 500 };
       }
-      const href = `${adminHubRoutes.innhold.publiseringsstudio}?fane=nyhetsbrev&utkast=${encodeURIComponent(stored.draft.id)}`;
+      const href = publiseringsstudioWeeklyDraftHref(stored.draft.id);
       return {
         ok: true,
         message: 'Ukens nyhetsbrev er lagret som utkast — ingenting er sendt.',

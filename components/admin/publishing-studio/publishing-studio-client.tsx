@@ -10,6 +10,7 @@ import { RedaksjonspultFaktakvitteringPanel } from '@/components/admin/redaksjon
 import { usePublishingStudioTab } from '@/components/admin/publishing-studio/use-publishing-studio-tab';
 import { PublishingIntegrationStatusBanner } from '@/components/admin/publishing-studio/integration-status-banner';
 import { NewsletterEmailPreview } from '@/components/admin/publishing-studio/newsletter-email-preview';
+import { WeeklyHtmlSandboxPreview } from '@/components/admin/publishing-studio/weekly-html-sandbox-preview';
 import { SomeChannelPreviewCard } from '@/components/admin/publishing-studio/some-channel-preview';
 import { WorkflowStatusBadge } from '@/components/admin/publishing-studio/workflow-status-badge';
 import { ShortLinkCopyButton } from '@/components/admin/publishing-studio/short-link-copy-button';
@@ -74,7 +75,19 @@ type Props = {
   cmsConfigured: boolean;
   storageConfigured: boolean;
   initialWeeklyDraftId?: string | null;
+  initialNewsletterDraftId?: string | null;
 };
+
+function pickInitialNewsletterDraftId(
+  drafts: NewsletterDraftRow[],
+  preferredId: string | null | undefined,
+): string | null {
+  const trimmed = preferredId?.trim();
+  if (trimmed && drafts.some((draft) => draft.id === trimmed)) {
+    return trimmed;
+  }
+  return drafts[0]?.id ?? null;
+}
 
 function newItemId(): string {
   return `item-${Math.random().toString(36).slice(2, 9)}`;
@@ -95,6 +108,7 @@ export function PublishingStudioClient({
   cmsConfigured,
   storageConfigured,
   initialWeeklyDraftId = null,
+  initialNewsletterDraftId = null,
 }: Props) {
   const tablistId = useId();
   const [tab, setTab] = usePublishingStudioTab(initialTab);
@@ -103,8 +117,8 @@ export function PublishingStudioClient({
   const [selectedSomeId, setSelectedSomeId] = useState<string | null>(
     initialSomeDrafts[0]?.id ?? null,
   );
-  const [selectedNewsletterId, setSelectedNewsletterId] = useState<string | null>(
-    initialNewsletterDrafts[0]?.id ?? null,
+  const [selectedNewsletterId, setSelectedNewsletterId] = useState<string | null>(() =>
+    pickInitialNewsletterDraftId(initialNewsletterDrafts, initialNewsletterDraftId),
   );
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -1267,13 +1281,21 @@ export function PublishingStudioClient({
                         </button>
                       ))}
                     </div>
-                    <NewsletterEmailPreview
-                      subject={newsletterForm.subject}
-                      preheader={newsletterForm.preheader}
-                      introText={newsletterForm.introText}
-                      items={newsletterForm.items}
-                      viewport={newsletterViewport}
-                    />
+                    {selectedNewsletter.bodyHtml.trim() ? (
+                      <WeeklyHtmlSandboxPreview
+                        html={selectedNewsletter.bodyHtml}
+                        title="Nyhetsbrev HTML"
+                        className="h-[min(70vh,36rem)] w-full rounded-lg border border-border bg-white"
+                      />
+                    ) : (
+                      <NewsletterEmailPreview
+                        subject={newsletterForm.subject}
+                        preheader={newsletterForm.preheader}
+                        introText={newsletterForm.introText}
+                        items={newsletterForm.items}
+                        viewport={newsletterViewport}
+                      />
+                    )}
                   </div>
                 </div>
               </>
