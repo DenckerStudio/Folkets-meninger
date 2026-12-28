@@ -1,12 +1,23 @@
 import { test, expect, type Page } from '@playwright/test';
 import path from 'node:path';
 import { formatDate } from '../lib/format/date';
+import { dayKeyFromParts, osloParts } from '../lib/kalender-events';
 
 const ARTIFACT_DIR = '/opt/cursor/artifacts';
 const E2E_PAGE = '/e2e/modernization-2c';
 const ORIGINAL_FIXTURE_CALENDAR_AT = '2026-06-15T06:00:00.000Z';
-/** Fast dato som krever månedsskifte i UI (desember 2026 → februar 2027). */
-const FUTURE_RESCHEDULE_DAY_KEY = '2027-02-05';
+
+/** 5. i måneden to Oslo-måneder frem — dekker månedsskifte i kalender-UI uavhengig av CI-dato. */
+function futureRescheduleDayKey(now = new Date()): string {
+  const { year, month } = osloParts(now);
+  let targetYear = year;
+  let targetMonth = month + 2;
+  while (targetMonth > 11) {
+    targetMonth -= 12;
+    targetYear += 1;
+  }
+  return dayKeyFromParts(targetYear, targetMonth, 5);
+}
 
 async function selectCalendarDayByKey(page: Page, dayKey: string): Promise<void> {
   const [year, month, day] = dayKey.split('-').map((part) => Number.parseInt(part, 10));
@@ -62,7 +73,7 @@ test.describe('fm-admin modernisering 2C', () => {
     await blogButton.click();
     await expect(page.getByText('finnes allerede')).toBeVisible();
 
-    await selectCalendarDayByKey(page, FUTURE_RESCHEDULE_DAY_KEY);
+    await selectCalendarDayByKey(page, futureRescheduleDayKey());
 
     const item = page.getByText('E2E SoMe-utkast (planlagt)');
     await item.click();

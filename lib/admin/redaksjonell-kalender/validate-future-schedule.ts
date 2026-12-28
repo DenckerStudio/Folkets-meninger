@@ -1,5 +1,5 @@
 const FUTURE_SCHEDULE_ERROR =
-  'Planlagt tidspunkt må ligge i fremtiden. Velg en senere dag i kalenderen — klokkeslettet fra utkastet beholdes.';
+  'Planlagt tidspunkt må ligge i fremtiden. Velg et senere tidspunkt.';
 
 export function validateFutureCalendarAt(
   iso: string,
