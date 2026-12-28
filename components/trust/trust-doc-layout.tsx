@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { LandingSectionContainer } from '@/components/landing-section-container';
+import { isStemmePlusProductPaused } from '@/lib/product/flags';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
@@ -18,11 +19,13 @@ function TrustDocHeroBand({
   title,
   description,
   relatedNavAriaLabel,
+  hideStemmePlusLink,
 }: {
   eyebrow: string;
   title: string;
   description: string;
   relatedNavAriaLabel: string;
+  hideStemmePlusLink: boolean;
 }) {
   return (
     <div className="border-b border-[#00205b]/10 bg-[#f7f8fb]/90 pb-10 pt-6">
@@ -35,7 +38,9 @@ function TrustDocHeroBand({
             aria-label={relatedNavAriaLabel}
             className="mt-6 flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium text-brand"
           >
-            <Link href={routes.stemmePlus} className="hover:text-brand/80">Stemme+</Link>
+            {hideStemmePlusLink ? null : (
+              <Link href={routes.stemmePlus} className="hover:text-brand/80">Stemme+</Link>
+            )}
             <Link href={routes.personvern} className="hover:text-brand/80">Personvern og infrastruktur</Link>
             <Link href={routes.omMetode} className="hover:text-brand/80">Metode for avstemninger</Link>
             <Link href={routes.omAi} className="hover:text-brand/80">AI og modeller</Link>
@@ -49,7 +54,7 @@ function TrustDocHeroBand({
   );
 }
 
-export function TrustDocLayout({
+export async function TrustDocLayout({
   eyebrow = 'Tillit og åpenhet',
   title,
   description,
@@ -57,6 +62,7 @@ export function TrustDocLayout({
   className,
   relatedNavAriaLabel = 'Tillit og åpenhet – relaterte sider',
 }: TrustDocLayoutProps) {
+  const hideStemmePlusLink = isStemmePlusProductPaused();
   return (
     <div className={cn('pb-16', className)}>
       <TrustDocHeroBand
@@ -64,6 +70,7 @@ export function TrustDocLayout({
         title={title}
         description={description}
         relatedNavAriaLabel={relatedNavAriaLabel}
+        hideStemmePlusLink={hideStemmePlusLink}
       />
       <LandingSectionContainer>
         <div className="mx-auto max-w-3xl pt-10">

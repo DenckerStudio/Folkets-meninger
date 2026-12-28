@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { isPublicDonationsEnabled, isStemmePlusProductPaused } from '@/lib/product/flags';
 import type { PublicListingVisibility } from '@/lib/public-pages/guest-nav-visibility';
 
 export function buildStaticSitemapEntries(
@@ -19,7 +20,6 @@ export function buildStaticSitemapEntries(
     { url: `${base}/blogg`, changeFrequency: 'weekly', priority: 0.5 },
     { url: `${base}/om/ai`, changeFrequency: 'monthly', priority: 0.3 },
     { url: `${base}/om/metode`, changeFrequency: 'monthly', priority: 0.3 },
-    { url: `${base}/stemme-plus`, changeFrequency: 'monthly', priority: 0.35 },
     { url: `${base}/personvern`, changeFrequency: 'monthly', priority: 0.3 },
     { url: `${base}/vilkar`, changeFrequency: 'monthly', priority: 0.3 },
   ];
@@ -37,6 +37,22 @@ export function buildStaticSitemapEntries(
       url: `${base}/dashboard/innsikt`,
       changeFrequency: 'daily',
       priority: 0.55,
+    });
+  }
+
+  if (!isStemmePlusProductPaused()) {
+    entries.push({
+      url: `${base}/stemme-plus`,
+      changeFrequency: 'monthly',
+      priority: 0.35,
+    });
+  }
+
+  if (isPublicDonationsEnabled()) {
+    entries.push({
+      url: `${base}/stott`,
+      changeFrequency: 'monthly',
+      priority: 0.25,
     });
   }
 

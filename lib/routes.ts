@@ -35,6 +35,7 @@ export const routes = {
   omMetode: '/om/metode',
   apneData: '/apne-data',
   stemmePlus: '/stemme-plus',
+  stott: '/stott',
   hvaErAnnerledes: '/#hva-er-annerledes',
   innspill: '/innspill',
   newsletter: '/nyhetsbrev',

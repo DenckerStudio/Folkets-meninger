@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import {
-  PRODUCT_TOUR_STEPS,
+  visibleProductTourSteps,
   type ProductTourPlacement,
   type ProductTourStep,
 } from '@/lib/onboarding';
@@ -27,10 +27,11 @@ export function ProductTour({
   onComplete,
   onSkip,
 }: ProductTourProps) {
+  const steps = visibleProductTourSteps();
   const [index, setIndex] = useState(0);
   const [target, setTarget] = useState<Rect | null>(null);
   const [popoverSize, setPopoverSize] = useState({ width: 320, height: 200 });
-  const step = PRODUCT_TOUR_STEPS[index];
+  const step = steps[index];
 
   const measure = useCallback((current: ProductTourStep) => {
     const el = queryVisible(current.selector);
@@ -70,7 +71,7 @@ export function ProductTour({
     };
   }, [onSkip]);
 
-  const isLast = index === PRODUCT_TOUR_STEPS.length - 1;
+  const isLast = index === steps.length - 1;
   const popoverPos = positionPopover(target, popoverSize, step.placement);
 
   const content = (
@@ -110,7 +111,7 @@ export function ProductTour({
         <div className="h-1 w-full bg-brand" />
         <div className="px-5 py-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-brand">
-            Steg {index + 1} av {PRODUCT_TOUR_STEPS.length}
+            Steg {index + 1} av {steps.length}
           </p>
           <h2 id="product-tour-title" className="mt-1.5 text-lg font-bold tracking-tight text-foreground">
             {step.title}
@@ -120,12 +121,12 @@ export function ProductTour({
             className="mt-4 h-1.5 overflow-hidden rounded-full bg-muted"
             role="progressbar"
             aria-valuemin={1}
-            aria-valuemax={PRODUCT_TOUR_STEPS.length}
+            aria-valuemax={steps.length}
             aria-valuenow={index + 1}
           >
             <div
               className="h-full rounded-full bg-brand"
-              style={{ width: `${((index + 1) / PRODUCT_TOUR_STEPS.length) * 100}%` }}
+              style={{ width: `${((index + 1) / steps.length) * 100}%` }}
             />
           </div>
           <div className="mt-4 flex items-center justify-between gap-3">

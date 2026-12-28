@@ -15,6 +15,28 @@ import { routes } from '@/lib/routes';
 
 const base = routes.minSide;
 
+const prevFmPaused = process.env.FM_STEMME_PLUS_PAUSED;
+const prevPublicPaused = process.env.NEXT_PUBLIC_FM_STEMME_PLUS_PAUSED;
+
+function setStemmePlusPaused(paused: boolean) {
+  const value = paused ? '1' : '0';
+  process.env.FM_STEMME_PLUS_PAUSED = value;
+  process.env.NEXT_PUBLIC_FM_STEMME_PLUS_PAUSED = value;
+}
+
+function restoreStemmePlusPausedEnv() {
+  if (prevFmPaused === undefined) {
+    delete process.env.FM_STEMME_PLUS_PAUSED;
+  } else {
+    process.env.FM_STEMME_PLUS_PAUSED = prevFmPaused;
+  }
+  if (prevPublicPaused === undefined) {
+    delete process.env.NEXT_PUBLIC_FM_STEMME_PLUS_PAUSED;
+  } else {
+    process.env.NEXT_PUBLIC_FM_STEMME_PLUS_PAUSED = prevPublicPaused;
+  }
+}
+
 test('min-side main nav has påvirkning, holdninger, hjertesaker and valgomat tab', () => {
   const ids = buildMinSideMainNavItems().map((item) => item.id);
   assert.deepEqual(ids, ['paavirkning', 'mine-holdninger', 'hjertesaker', 'partiene']);
@@ -30,10 +52,18 @@ test('resolveMinSideSectionId marks sub-routes active', () => {
 test('legacy tab query maps to canonical paths', () => {
   assert.equal(legacyTabRedirectPath('historikk'), `${base}/mine-holdninger`);
   assert.equal(legacyTabRedirectPath('preferanser'), minSideSettingsHref('preferanser'));
-  assert.equal(legacyTabRedirectPath('stemme-plus'), minSideSettingsHref('stemme-plus'));
   assert.equal(legacyTabRedirectPath('min-data'), minSideSettingsHref('personvern'));
-  assert.equal(legacyTabRedirectPath('nokler'), minSideSettingsHref('stemme-plus'));
   assert.equal(legacyTabRedirectPath('unknown'), null);
+
+  setStemmePlusPaused(true);
+  assert.equal(legacyTabRedirectPath('stemme-plus'), minSideSettingsHref('personvern'));
+  assert.equal(legacyTabRedirectPath('nokler'), minSideSettingsHref('personvern'));
+
+  setStemmePlusPaused(false);
+  assert.equal(legacyTabRedirectPath('stemme-plus'), minSideSettingsHref('stemme-plus'));
+  assert.equal(legacyTabRedirectPath('nokler'), minSideSettingsHref('stemme-plus'));
+
+  restoreStemmePlusPausedEnv();
 });
 
 test('isMinSidePath covers overview and nested routes', () => {
@@ -43,15 +73,25 @@ test('isMinSidePath covers overview and nested routes', () => {
 });
 
 test('legacy searchParams redirect preserves checkout and tour', () => {
+  setStemmePlusPaused(true);
+  assert.equal(
+    legacyMinSideRedirectFromSearchParams({ tab: 'stemme-plus', checkout: 'success' }),
+    `${base}/innstillinger?del=personvern&checkout=success`,
+  );
+
+  setStemmePlusPaused(false);
   assert.equal(
     legacyMinSideRedirectFromSearchParams({ tab: 'stemme-plus', checkout: 'success' }),
     `${base}/innstillinger?del=stemme-plus&checkout=success`,
   );
+
   assert.equal(
     legacyMinSideRedirectFromSearchParams({ tab: 'varsler', tour: '1' }),
     `${base}/innstillinger?del=varsler&tour=1`,
   );
   assert.equal(legacyMinSideRedirectFromSearchParams({}), null);
+
+  restoreStemmePlusPausedEnv();
 });
 
 test('account deletion slot mounts DeleteAccountSettings', () => {

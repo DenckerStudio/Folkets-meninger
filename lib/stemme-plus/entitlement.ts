@@ -1,3 +1,4 @@
+import { isStemmePlusProductPaused } from '@/lib/product/flags';
 import { getUser } from '@/lib/supabase-server';
 import { getOwnSubscription } from '@/lib/stemme-plus/service';
 import { isStemmePlusActive, type UserSubscriptionRow } from '@/lib/stemme-plus/tier';
@@ -46,4 +47,26 @@ export async function requireStemmePlus(): Promise<
   }
 
   return { ok: true, userId: auth.userId };
+}
+
+/** Premium chat / assistenter: Stemme+ når produktet er aktivt, ellers innlogging med servergrenser. */
+export async function requirePremiumChatAccess(): Promise<
+  | { ok: true; userId: string }
+  | { ok: false; status: 401 | 403; error: string }
+> {
+  const auth = await requireAuthedUser();
+  if (!auth.ok) return auth;
+
+  if (isStemmePlusProductPaused()) {
+    return { ok: true, userId: auth.userId };
+  }
+
+  return requireStemmePlus();
+}
+
+/** Legacy alias for API-ruter som tidligere krevde Stemme+. */
+export async function requirePremiumFeatureAccess(): Promise<
+  ReturnType<typeof requirePremiumChatAccess> extends Promise<infer R> ? R : never
+> {
+  return requirePremiumChatAccess();
 }

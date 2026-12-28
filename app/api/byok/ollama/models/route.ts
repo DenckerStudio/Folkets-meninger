@@ -7,7 +7,8 @@ import {
 } from '@/lib/byok/url-guard';
 import { byokOutboundForUser } from '@/lib/byok/outbound';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { requireStemmePlus } from '@/lib/stemme-plus/entitlement';
+import { blockIfUserByokDisabled } from '@/lib/byok/user-guard';
+import { requirePremiumFeatureAccess } from '@/lib/stemme-plus/entitlement';
 import { trustedClientIp } from '@/lib/trusted-client-ip';
 
 export const dynamic = 'force-dynamic';
@@ -21,7 +22,10 @@ function probeFailure(): NextResponse {
 
 export async function GET(request: Request) {
   try {
-    const gate = await requireStemmePlus();
+    const disabled = blockIfUserByokDisabled();
+    if (disabled) return disabled;
+
+    const gate = await requirePremiumFeatureAccess();
     if (!gate.ok) {
       return NextResponse.json({ error: gate.error }, { status: gate.status });
     }

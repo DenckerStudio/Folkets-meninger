@@ -1,12 +1,29 @@
 import { randomBytes } from 'node:crypto';
 import Stripe from 'stripe';
 import { getServiceSupabase } from '@/lib/supabase';
-import { getStemmePlusAppBaseUrl, getStripeRuntimeConfig } from '@/lib/stripe/config';
+import { minSideStripeSelfServiceReturnHref } from '@/lib/min-side/settings';
+import {
+  getStemmePlusAppBaseUrl,
+  getStripeRuntimeConfig,
+  isStripeDonationCheckoutConfigured,
+  isStripeSubscriptionCheckoutConfigured,
+} from '@/lib/stripe/config';
 
-export function getStripeClient(): Stripe | null {
+export function getStripeSubscriptionClient(): Stripe | null {
   const config = getStripeRuntimeConfig();
-  if (!config.secretKey) return null;
-  return new Stripe(config.secretKey);
+  if (!config.subscriptionSecretKey) return null;
+  return new Stripe(config.subscriptionSecretKey);
+}
+
+export function getStripeDonationsClient(): Stripe | null {
+  const config = getStripeRuntimeConfig();
+  if (!config.donationsSecretKey) return null;
+  return new Stripe(config.donationsSecretKey);
+}
+
+/** @deprecated Use getStripeSubscriptionClient */
+export function getStripeClient(): Stripe | null {
+  return getStripeSubscriptionClient();
 }
 
 export function mapStripeStatusToApp(status: string | null | undefined): string | null {
@@ -145,7 +162,7 @@ export async function createStemmePlusCheckoutSession(args: {
   amountNok: number;
 }): Promise<{ url: string } | { error: string; status: number }> {
   const config = getStripeRuntimeConfig();
-  if (!config.checkoutConfigured || !config.secretKey) {
+  if (!isStripeSubscriptionCheckoutConfigured() || !config.subscriptionSecretKey) {
     return {
       status: 503,
       error: 'Betaling er ikke tilgjengelig akkurat nå. Prøv igjen senere.',
@@ -153,7 +170,9 @@ export async function createStemmePlusCheckoutSession(args: {
   }
 
   const baseUrl = getStemmePlusAppBaseUrl();
-  const stripe = new Stripe(config.secretKey);
+  const returnPath = minSideStripeSelfServiceReturnHref();
+  const returnJoiner = returnPath.includes('?') ? '&' : '?';
+  const stripe = new Stripe(config.subscriptionSecretKey);
   const amountNok = args.amountNok;
   const session = await stripe.checkout.sessions.create({
     mode: 'subscription',
@@ -173,8 +192,8 @@ export async function createStemmePlusCheckoutSession(args: {
         },
       },
     ],
-    success_url: `${baseUrl}/dashboard/min-side/stemme-plus?checkout=success`,
-    cancel_url: `${baseUrl}/dashboard/min-side/stemme-plus?checkout=cancel`,
+    success_url: `${baseUrl}${returnPath}${returnJoiner}checkout=success`,
+    cancel_url: `${baseUrl}${returnPath}${returnJoiner}checkout=cancel`,
     client_reference_id: args.userId,
     customer_email: args.email || undefined,
     metadata: {
@@ -207,7 +226,7 @@ export async function createOneTimeDonationCheckoutSession(args: {
   email?: string | null;
 }): Promise<{ url: string } | { error: string; status: number }> {
   const config = getStripeRuntimeConfig();
-  if (!config.checkoutConfigured || !config.secretKey) {
+  if (!isStripeDonationCheckoutConfigured() || !config.donationsSecretKey) {
     return {
       status: 503,
       error: 'Betaling er ikke tilgjengelig akkurat nå. Prøv igjen senere.',
@@ -215,7 +234,7 @@ export async function createOneTimeDonationCheckoutSession(args: {
   }
 
   const baseUrl = getStemmePlusAppBaseUrl();
-  const stripe = new Stripe(config.secretKey);
+  const stripe = new Stripe(config.donationsSecretKey);
   const amountNok = args.amountNok;
   const userId = args.userId?.trim() || null;
 
@@ -262,14 +281,14 @@ export async function createBillingPortalSession(args: {
   customerId: string;
 }): Promise<{ url: string } | { error: string; status: number }> {
   const config = getStripeRuntimeConfig();
-  if (!config.secretKey) {
+  if (!config.subscriptionSecretKey) {
     return { status: 503, error: 'Abonnementsportalen er ikke tilgjengelig akkurat nå.' };
   }
   const baseUrl = getStemmePlusAppBaseUrl();
-  const stripe = new Stripe(config.secretKey);
+  const stripe = new Stripe(config.subscriptionSecretKey);
   const session = await stripe.billingPortal.sessions.create({
     customer: args.customerId,
-    return_url: `${baseUrl}/dashboard/min-side/stemme-plus`,
+    return_url: `${baseUrl}${minSideStripeSelfServiceReturnHref()}`,
   });
   return { url: session.url };
 }

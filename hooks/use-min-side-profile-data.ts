@@ -1,10 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { EarnedBadge } from '@/lib/knowledge/types';
 import type { UserPointsProgress } from '@/lib/user-points-levels';
 import type { StanceHistoryItem } from '@/lib/stances/types';
 import { useAuth } from '@/hooks/use-auth';
+import type { NotificationFrequency } from '@/lib/notifications/channels';
+import { isStemmePlusProductPausedPublic } from '@/lib/product/flags';
 
 export type MinSideProfileData = {
   loading: boolean;
@@ -15,19 +17,21 @@ export type MinSideProfileData = {
   categoriesSaving: boolean;
   labelsSaving: boolean;
   notifEmailEnabled: boolean;
-  notifFreq: Record<string, string>;
+  notifFrequency: NotificationFrequency;
   notifSaving: boolean;
+  notifError: string | null;
   points: number;
   pointsProgress: UserPointsProgress | null;
   badges: EarnedBadge[];
   fylkeCode: string | null;
   isStemmePlus: boolean;
+  fullNotificationEntitlements: boolean;
   setInterestCategories: (next: string[]) => void;
   setInterestLabels: (next: string[]) => void;
   onCategoriesSave: () => Promise<void>;
   onLabelsSave: () => Promise<void>;
   onNotifEmailChange: (value: boolean) => void;
-  onNotifFreqChange: (channel: string, value: string) => void;
+  onNotifFrequencyChange: (value: NotificationFrequency) => void;
   onNotifSave: () => Promise<void>;
   onFylkeSaved: (code: string | null) => void;
 };
@@ -41,16 +45,17 @@ export function useMinSideProfileData(): MinSideProfileData {
   const [categoriesSaving, setCategoriesSaving] = useState(false);
   const [labelsSaving, setLabelsSaving] = useState(false);
   const [notifEmailEnabled, setNotifEmailEnabled] = useState(true);
-  const [notifFreq, setNotifFreq] = useState<Record<string, string>>({
-    categories: 'daily',
-    labels: 'daily',
-  });
+  const [notifFrequency, setNotifFrequency] = useState<NotificationFrequency>('daily');
   const [notifSaving, setNotifSaving] = useState(false);
+  const [notifError, setNotifError] = useState<string | null>(null);
   const [points, setPoints] = useState(0);
   const [pointsProgress, setPointsProgress] = useState<UserPointsProgress | null>(null);
   const [badges, setBadges] = useState<EarnedBadge[]>([]);
   const [fylkeCode, setFylkeCode] = useState<string | null>(null);
   const [isStemmePlus, setIsStemmePlus] = useState(false);
+  const [fullNotificationEntitlements, setFullNotificationEntitlements] = useState(false);
+  const emailConsentTouchedRef = useRef(false);
+  const freqTouchedRef = useRef(false);
 
   useEffect(() => {
     if (!user) {
@@ -108,18 +113,21 @@ export function useMinSideProfileData(): MinSideProfileData {
     fetch('/api/notifications/preferences', { cache: 'no-store' })
       .then((res) => res.json())
       .then((json) => {
+        if (typeof json.full_notification_entitlements === 'boolean') {
+          setFullNotificationEntitlements(json.full_notification_entitlements);
+        }
         if (json.preferences) {
+          emailConsentTouchedRef.current = false;
+          freqTouchedRef.current = false;
           if (typeof json.preferences.email_enabled === 'boolean') {
             setNotifEmailEnabled(json.preferences.email_enabled);
           }
           if (
-            json.preferences.email_frequency_by_channel &&
-            typeof json.preferences.email_frequency_by_channel === 'object'
+            json.preferences.frequency === 'realtime' ||
+            json.preferences.frequency === 'daily' ||
+            json.preferences.frequency === 'weekly'
           ) {
-            setNotifFreq((prev) => ({
-              ...prev,
-              ...json.preferences.email_frequency_by_channel,
-            }));
+            setNotifFrequency(json.preferences.frequency);
           }
         }
       })
@@ -146,13 +154,15 @@ export function useMinSideProfileData(): MinSideProfileData {
     categoriesSaving,
     labelsSaving,
     notifEmailEnabled,
-    notifFreq,
+    notifFrequency,
     notifSaving,
+    notifError,
     points,
     pointsProgress,
     badges,
     fylkeCode,
     isStemmePlus,
+    fullNotificationEntitlements,
     setInterestCategories,
     setInterestLabels,
     onCategoriesSave: async () => {
@@ -179,19 +189,58 @@ export function useMinSideProfileData(): MinSideProfileData {
         setLabelsSaving(false);
       }
     },
-    onNotifEmailChange: setNotifEmailEnabled,
-    onNotifFreqChange: (channel, value) => setNotifFreq((prev) => ({ ...prev, [channel]: value })),
+    onNotifEmailChange: (value: boolean) => {
+      emailConsentTouchedRef.current = true;
+      setNotifEmailEnabled(value);
+    },
+    onNotifFrequencyChange: (value) => {
+      freqTouchedRef.current = true;
+      setNotifFrequency(value);
+    },
     onNotifSave: async () => {
       setNotifSaving(true);
+      setNotifError(null);
       try {
-        await fetch('/api/notifications/preferences', {
+        const body: Record<string, unknown> = {};
+        const stemmePlusPaused = isStemmePlusProductPausedPublic();
+
+        if (emailConsentTouchedRef.current) {
+          if (isStemmePlus) {
+            body.email_enabled = notifEmailEnabled;
+          } else if (stemmePlusPaused) {
+            body.notification_email_opt_in = notifEmailEnabled;
+            if (notifEmailEnabled) {
+              body.channel_email = true;
+            }
+          }
+        }
+
+        const maySaveFrequency =
+          freqTouchedRef.current &&
+          (isStemmePlus || (stemmePlusPaused && notifEmailEnabled) || (!stemmePlusPaused && notifEmailEnabled));
+        if (maySaveFrequency) {
+          body.frequency = notifFrequency;
+          if (isStemmePlus) {
+            body.email_frequency_by_channel = {
+              categories: notifFrequency,
+              labels: notifFrequency,
+            };
+          }
+        }
+        const res = await fetch('/api/notifications/preferences', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            email_enabled: notifEmailEnabled,
-            email_frequency_by_channel: notifFreq,
-          }),
+          body: JSON.stringify(body),
         });
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        if (!res.ok) {
+          setNotifError(json.error ?? 'Kunne ikke lagre innstillinger');
+          return;
+        }
+        emailConsentTouchedRef.current = false;
+        freqTouchedRef.current = false;
+      } catch {
+        setNotifError('Kunne ikke lagre innstillinger');
       } finally {
         setNotifSaving(false);
       }

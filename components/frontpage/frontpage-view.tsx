@@ -2,6 +2,7 @@ import { FrontpageCommunitySection } from '@/components/frontpage/frontpage-comm
 import { FrontpageExploreSection } from '@/components/frontpage/frontpage-explore-section';
 import { FrontpageHeroSection } from '@/components/frontpage/frontpage-hero-section';
 import { FrontpageVoteringStrip } from '@/components/frontpage/frontpage-votering-strip';
+import { SupportPoolSection } from '@/components/stemme-plus/support-pool-section';
 import { fetchFrontpageData } from '@/lib/landing/frontpage-data';
 
 export async function FrontpageView() {
@@ -33,6 +34,10 @@ export async function FrontpageView() {
         opinionsFailed={!data.loadFlags.opinions}
         pollsFailed={!data.loadFlags.polls}
       />
+
+      <section aria-label="Støttemål" className="flex justify-center">
+        <SupportPoolSection className="w-full max-w-md" />
+      </section>
 
       <FrontpageExploreSection />
     </div>
