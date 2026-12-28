@@ -13,14 +13,14 @@ test.describe('Publiseringsstudio faner', () => {
     await expect(page.getByRole('tab', { name: 'Bloggutkast', selected: true })).toBeVisible();
     await expect(page).toHaveURL(/fane=blogg/);
 
-    await page.getByRole('tab', { name: 'SoMe (Postiz)' }).click();
-    await expect(page.getByRole('tab', { name: 'SoMe (Postiz)', selected: true })).toBeVisible();
+    await page.getByRole('tab', { name: 'SoMe' }).click();
+    await expect(page.getByRole('tab', { name: 'SoMe', selected: true })).toBeVisible();
 
-    await page.getByRole('tab', { name: 'Nyhetsbrev-utkast' }).click();
+    await page.getByRole('tab', { name: 'Nyhetsbrev' }).click();
     await expect(page).toHaveURL(/fane=nyhetsbrev/);
 
     await page.goBack();
-    await expect(page.getByRole('tab', { name: 'SoMe (Postiz)', selected: true })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'SoMe', selected: true })).toBeVisible();
 
     await page.goBack();
     await expect(page.getByRole('tab', { name: 'Bloggutkast', selected: true })).toBeVisible();
