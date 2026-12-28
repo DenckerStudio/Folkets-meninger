@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { CivicHeart } from '@/components/icons/civic';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
+import { isStemmePlusProductPaused } from '@/lib/product/flags';
 import { routes } from '@/lib/routes';
 
 export type AdminNavItem = {
@@ -208,8 +209,10 @@ export const adminHubSections: AdminHubNavSection[] = [
       },
       {
         id: 'stemme-plus',
-        title: 'Stemme+',
-        description: 'Manuell tildeling av støttemedlemskap',
+        title: isStemmePlusProductPaused() ? 'Støttemål' : 'Stemme+',
+        description: isStemmePlusProductPaused()
+          ? 'Fellesskapets støttemål på forsiden'
+          : 'Manuell tildeling av støttemedlemskap',
         href: adminHubRoutes.brukere.stemmePlus,
         icon: CivicHeart,
         status: 'active',

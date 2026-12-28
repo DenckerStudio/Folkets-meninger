@@ -27,12 +27,16 @@ import {
   assertSafeByokBaseUrl,
 } from '@/lib/byok/url-guard';
 import { byokOutboundForUser } from '@/lib/byok/outbound';
-import { requireStemmePlus } from '@/lib/stemme-plus/entitlement';
+import { blockIfUserByokDisabled } from '@/lib/byok/user-guard';
+import { requirePremiumFeatureAccess } from '@/lib/stemme-plus/entitlement';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const gate = await requireStemmePlus();
+  const disabled = blockIfUserByokDisabled();
+  if (disabled) return disabled;
+
+  const gate = await requirePremiumFeatureAccess();
   if (!gate.ok) {
     return NextResponse.json({ error: gate.error }, { status: gate.status });
   }
@@ -46,7 +50,10 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const gate = await requireStemmePlus();
+  const disabled = blockIfUserByokDisabled();
+  if (disabled) return disabled;
+
+  const gate = await requirePremiumFeatureAccess();
   if (!gate.ok) {
     return NextResponse.json({ error: gate.error }, { status: gate.status });
   }
@@ -145,7 +152,10 @@ export async function POST(request: Request) {
 
 /** Switch the model on an already stored credential without re-entering the key. */
 export async function PATCH(request: Request) {
-  const gate = await requireStemmePlus();
+  const disabled = blockIfUserByokDisabled();
+  if (disabled) return disabled;
+
+  const gate = await requirePremiumFeatureAccess();
   if (!gate.ok) {
     return NextResponse.json({ error: gate.error }, { status: gate.status });
   }
@@ -223,7 +233,10 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE() {
-  const gate = await requireStemmePlus();
+  const disabled = blockIfUserByokDisabled();
+  if (disabled) return disabled;
+
+  const gate = await requirePremiumFeatureAccess();
   if (!gate.ok) {
     return NextResponse.json({ error: gate.error }, { status: gate.status });
   }

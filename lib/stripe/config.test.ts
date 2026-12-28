@@ -2,11 +2,15 @@ import assert from 'node:assert/strict';
 import {
   getStemmePlusAppBaseUrl,
   getStripeRuntimeConfig,
+  isStripeDonationCheckoutConfigured,
+  isStripeSubscriptionCheckoutConfigured,
   STEMME_PLUS_DEFAULT_APP_BASE_URL,
 } from './config';
 
 const keys = [
   'STRIPE_SECRET_KEY',
+  'STRIPE_SUBSCRIPTION_SECRET_KEY',
+  'STRIPE_DONATIONS_SECRET_KEY',
   'STRIPE_WEBHOOK_SECRET',
   'STRIPE_STEMME_PLUS_PRICE_ID',
   'NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY',
@@ -23,8 +27,17 @@ assert.equal(getStripeRuntimeConfig().checkoutConfigured, false);
 
 process.env.STRIPE_SECRET_KEY = 'sk_test_123';
 assert.equal(getStripeRuntimeConfig().checkoutConfigured, true);
+assert.equal(isStripeSubscriptionCheckoutConfigured(), true);
+assert.equal(isStripeDonationCheckoutConfigured(), true);
 assert.equal(getStripeRuntimeConfig().webhookConfigured, false);
 assert.equal(getStripeRuntimeConfig().priceId, null);
+
+delete process.env.STRIPE_SECRET_KEY;
+process.env.STRIPE_DONATIONS_SECRET_KEY = 'sk_donate';
+assert.equal(isStripeSubscriptionCheckoutConfigured(), false);
+assert.equal(isStripeDonationCheckoutConfigured(), true);
+process.env.STRIPE_SUBSCRIPTION_SECRET_KEY = 'sk_sub';
+assert.equal(isStripeSubscriptionCheckoutConfigured(), true);
 
 process.env.STRIPE_STEMME_PLUS_PRICE_ID = 'price_123';
 assert.equal(getStripeRuntimeConfig().priceId, 'price_123');

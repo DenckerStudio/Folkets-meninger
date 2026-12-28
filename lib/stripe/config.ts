@@ -1,34 +1,66 @@
 /**
- * Stripe checkout for Stemme+ on fm-web (Coolify).
- * Checkout stays disabled until secret key exists (Stemme+ uses dynamic price_data).
+ * Stripe checkout for Stemme+ and engangsdonasjoner on fm-web (Coolify).
+ * Subscription and donations can use separate secret keys so donasjoner can
+ * be enabled without opening Stemme+ checkout.
  */
 export type StripeRuntimeConfig = {
+  /** @deprecated Prefer subscriptionCheckoutConfigured */
   checkoutConfigured: boolean;
+  subscriptionCheckoutConfigured: boolean;
+  donationsCheckoutConfigured: boolean;
   webhookConfigured: boolean;
-  secretKey: string | null;
+  /** Subscription + portal + webhooks (fallback: STRIPE_SECRET_KEY) */
+  subscriptionSecretKey: string | null;
+  /** One-time donations only (fallback: STRIPE_SECRET_KEY) */
+  donationsSecretKey: string | null;
   webhookSecret: string | null;
   priceId: string | null;
   publishableKey: string | null;
 };
 
+function readEnvKey(name: string): string | null {
+  const value = process.env[name]?.trim();
+  return value || null;
+}
+
 export function getStripeRuntimeConfig(): StripeRuntimeConfig {
-  const secretKey = process.env.STRIPE_SECRET_KEY?.trim() || null;
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim() || null;
-  const priceId = process.env.STRIPE_STEMME_PLUS_PRICE_ID?.trim() || null;
-  const publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim() || null;
+  const legacySecret = readEnvKey('STRIPE_SECRET_KEY');
+  const subscriptionSecretKey =
+    readEnvKey('STRIPE_SUBSCRIPTION_SECRET_KEY') ?? legacySecret;
+  const donationsSecretKey = readEnvKey('STRIPE_DONATIONS_SECRET_KEY') ?? legacySecret;
+  const webhookSecret = readEnvKey('STRIPE_WEBHOOK_SECRET');
+  const priceId = readEnvKey('STRIPE_STEMME_PLUS_PRICE_ID');
+  const publishableKey = readEnvKey('NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY');
+
+  const subscriptionCheckoutConfigured = Boolean(subscriptionSecretKey);
+  const donationsCheckoutConfigured = Boolean(donationsSecretKey);
 
   return {
-    checkoutConfigured: Boolean(secretKey),
-    webhookConfigured: Boolean(secretKey && webhookSecret),
-    secretKey,
+    checkoutConfigured: subscriptionCheckoutConfigured,
+    subscriptionCheckoutConfigured,
+    donationsCheckoutConfigured,
+    webhookConfigured: Boolean(subscriptionSecretKey && webhookSecret),
+    subscriptionSecretKey,
+    donationsSecretKey,
     webhookSecret,
     priceId,
     publishableKey,
   };
 }
 
+/** Stemme+ subscription checkout (not donations). */
+export function isStripeSubscriptionCheckoutConfigured(): boolean {
+  return getStripeRuntimeConfig().subscriptionCheckoutConfigured;
+}
+
+/** Public one-time donation checkout (`/stott`, donate API). */
+export function isStripeDonationCheckoutConfigured(): boolean {
+  return getStripeRuntimeConfig().donationsCheckoutConfigured;
+}
+
+/** @deprecated Use isStripeSubscriptionCheckoutConfigured */
 export function isStripeCheckoutConfigured(): boolean {
-  return getStripeRuntimeConfig().checkoutConfigured;
+  return isStripeSubscriptionCheckoutConfigured();
 }
 
 /** Canonical public site for Stripe Checkout/portal return URLs. */
@@ -53,4 +85,3 @@ export function getStemmePlusAppBaseUrl(
     return STEMME_PLUS_DEFAULT_APP_BASE_URL;
   }
 }
-

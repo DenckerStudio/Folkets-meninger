@@ -8,6 +8,7 @@ import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 import { routes } from '@/lib/routes';
 import { PdfDownloadButton } from '@/components/pdf/pdf-download-button';
 import { scrollToSakStanceSection } from '@/lib/sak/scroll-to-sak-stance';
+import { isAiChatEnabledPublic, isStemmePlusProductPausedPublic } from '@/lib/product/flags';
 
 type SakPageActionsProps = {
   sakId: string;
@@ -46,19 +47,23 @@ export function SakPageActions({ sakId, title, description, className = '' }: Sa
       >
         Si din mening
       </button>
-      <button
-        type="button"
-        onClick={() => openChat({ issueId: sakId, issueTitle: title })}
-        className="inline-flex min-h-11 items-center rounded-xl px-3 text-brand transition-colors hover:bg-brand/10 hover:underline"
-      >
-        Spør Stemme+
-      </button>
-      <PublicSiteLink
-        href={routes.stemmePlus}
-        className="inline-flex min-h-11 items-center rounded-xl px-3 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-brand hover:underline"
-      >
-        Om Stemme+
-      </PublicSiteLink>
+      {isAiChatEnabledPublic() ? (
+        <button
+          type="button"
+          onClick={() => openChat({ issueId: sakId, issueTitle: title })}
+          className="inline-flex min-h-11 items-center rounded-xl px-3 text-brand transition-colors hover:bg-brand/10 hover:underline"
+        >
+          Spør om saken
+        </button>
+      ) : null}
+      {!isStemmePlusProductPausedPublic() ? (
+        <PublicSiteLink
+          href={routes.stemmePlus}
+          className="inline-flex min-h-11 items-center rounded-xl px-3 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-brand hover:underline"
+        >
+          Om Stemme+
+        </PublicSiteLink>
+      ) : null}
     </nav>
   );
 }

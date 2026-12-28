@@ -4,8 +4,9 @@ import {
   digestIncludesBody,
   digestIncludesChannelGroups,
   digestItemLimit,
+  hasFullNotificationEntitlements,
 } from '@/lib/stemme-plus/gates';
-import { isStemmePlusActive, type UserSubscriptionRow } from '@/lib/stemme-plus/tier';
+import type { UserSubscriptionRow } from '@/lib/stemme-plus/tier';
 
 export type DigestNotificationRow = {
   title: string;
@@ -31,7 +32,7 @@ export function prepareDigestForUser(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );
   const limited = sorted.slice(0, maxItems);
-  const isTeaser = !isStemmePlusActive(subscription);
+  const isTeaser = !hasFullNotificationEntitlements(subscription);
 
   if (!digestIncludesChannelGroups(subscription)) {
     return {

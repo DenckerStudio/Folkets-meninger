@@ -3,11 +3,19 @@ import { sendRealtimeNotificationEmail } from '@/lib/email/nodemailer';
 import { isSmtpConfigured } from '@/lib/email/smtp-config';
 import { toAbsoluteNotificationUrl } from '@/lib/notifications/digest';
 import { normalizeEmailFrequencyByChannel } from '@/lib/notifications/preferences';
-import { canUseRealtimeAlerts } from '@/lib/stemme-plus/gates';
+import {
+  resolveNotificationEmailDeliveryState,
+} from '@/lib/notifications/email-delivery-state';
+import {
+  snapshotEmailPrefs,
+  userEligibleForNotificationEmail,
+} from '@/lib/notifications/email-eligibility';
+import { canUseRealtimeAlerts, hasFullNotificationEntitlements } from '@/lib/stemme-plus/gates';
 import { getUserSubscription } from '@/lib/stemme-plus/service';
 import { isStemmePlusActive } from '@/lib/stemme-plus/tier';
 import {
   NOTIFICATION_PREFERENCE_COLUMNS,
+  NOTIFICATION_PREFERENCE_COLUMNS_WITH_OPT_IN,
   isMissingColumnError,
   normalizeNotificationPreferences,
   readCaseInfo,
@@ -57,9 +65,17 @@ async function getPreferences(userId: string) {
   let hasV2 = true;
   let { data, error } = await service
     .from('notification_preferences')
-    .select(`email_enabled,email_frequency_by_channel,${NOTIFICATION_PREFERENCE_COLUMNS}`)
+    .select(`email_enabled,email_frequency_by_channel,${NOTIFICATION_PREFERENCE_COLUMNS_WITH_OPT_IN}`)
     .eq('user_id', userId)
     .maybeSingle();
+
+  if (error && isMissingColumnError(error)) {
+    ({ data, error } = await service
+      .from('notification_preferences')
+      .select(`email_enabled,email_frequency_by_channel,${NOTIFICATION_PREFERENCE_COLUMNS}`)
+      .eq('user_id', userId)
+      .maybeSingle());
+  }
 
   if (error && isMissingColumnError(error)) {
     // Migration 20261014160000_notification_preferences_v2 not applied yet: fall back to legacy columns.
@@ -82,7 +98,7 @@ async function getPreferences(userId: string) {
     (row?.email_frequency_by_channel || {}) as Record<string, unknown>,
   );
 
-  return { ok: true as const, emailEnabled, freq, hasV2, row: hasV2 ? row : null };
+  return { ok: true as const, emailEnabled, freq, hasV2, row };
 }
 
 export async function createNotification(
@@ -96,10 +112,10 @@ export async function createNotification(
   // Server-side enforcement: tier is re-read at send time so a downgraded user
   // never keeps Stemme+ behaviour (email, realtime, relaxed old-case rule).
   const subscription = await getUserSubscription(input.userId);
-  const isPlus = isStemmePlusActive(subscription);
-  const v2 = normalizeNotificationPreferences(prefs.row, isPlus);
+  const fullEntitlements = hasFullNotificationEntitlements(subscription);
+  const v2 = normalizeNotificationPreferences(prefs.row, fullEntitlements);
 
-  if (!shouldSendNotification(v2, isPlus, input.type, readCaseInfo(input.data))) {
+  if (!shouldSendNotification(v2, fullEntitlements, input.type, readCaseInfo(input.data))) {
     return { ok: true, id: 'filtered', emailSent: false, emailSkippedReason: 'filtered' };
   }
 
@@ -123,19 +139,27 @@ export async function createNotification(
     return { ok: false, error: error.message };
   }
 
-  // E-mail is Stemme+ only: free users never get e-mail (their weekly digest is in-app).
-  if (!isPlus) {
+  const emailSnapshot = snapshotEmailPrefs({
+    emailEnabled: prefs.emailEnabled,
+    hasV2: prefs.hasV2,
+    row: prefs.row,
+    emailFrequencyByChannel: prefs.freq,
+  });
+  if (!userEligibleForNotificationEmail(subscription, emailSnapshot)) {
     return { ok: true, id: inserted.id, emailSent: false, emailSkippedReason: 'disabled' };
   }
 
-  const preference = prefs.hasV2 ? v2.frequency : (prefs.freq[input.channel] ?? 'daily');
-  const emailChannelOn = prefs.hasV2 ? v2.channel_email : true;
-  if (!prefs.emailEnabled || !emailChannelOn || preference !== 'realtime') {
+  const emailDelivery = resolveNotificationEmailDeliveryState({
+    row: prefs.row,
+    subscription,
+    fullEntitlements,
+  });
+  if (!emailDelivery.eligibleRealtimeEmail) {
     return {
       ok: true,
       id: inserted.id,
       emailSent: false,
-      emailSkippedReason: !prefs.emailEnabled || !emailChannelOn ? 'disabled' : 'not_realtime',
+      emailSkippedReason: 'not_realtime',
     };
   }
 
@@ -207,9 +231,19 @@ export async function dispatchNotification(
   const delivery = input.delivery ?? 'both';
 
   if (delivery === 'email_only') {
-    // E-mail is Stemme+ only — enforced for every server-side send path.
-    if (!isStemmePlusActive(await getUserSubscription(input.userId))) {
-      return { ok: false, error: 'E-post er kun for Stemme+' };
+    const subscription = await getUserSubscription(input.userId);
+    const prefs = await getPreferences(input.userId);
+    if (!prefs.ok) {
+      return { ok: false, error: prefs.error };
+    }
+    const emailSnapshot = snapshotEmailPrefs({
+      emailEnabled: prefs.emailEnabled,
+      hasV2: prefs.hasV2,
+      row: prefs.row,
+      emailFrequencyByChannel: prefs.freq,
+    });
+    if (!userEligibleForNotificationEmail(subscription, emailSnapshot)) {
+      return { ok: false, error: 'E-postvarsler er ikke slått på for denne brukeren' };
     }
     if (!isSmtpConfigured()) {
       return { ok: false, error: 'SMTP is not configured' };

@@ -27,6 +27,7 @@ import { EmptyState } from '@/components/dashboard/empty-state';
 import { PageHeader } from '@/components/page-header';
 import type { EarnedBadge } from '@/lib/knowledge/types';
 import type { UserPointsProgress } from '@/lib/user-points-levels';
+import type { NotificationFrequency } from '@/lib/notifications/channels';
 
 type ProfileShellProps = {
   stemmePlusCheckoutConfigured: boolean;
@@ -47,10 +48,7 @@ export function ProfileShell({ stemmePlusCheckoutConfigured, viewerIsAdmin }: Pr
   const [categoriesSaving, setCategoriesSaving] = useState(false);
   const [labelsSaving, setLabelsSaving] = useState(false);
   const [notifEmailEnabled, setNotifEmailEnabled] = useState(true);
-  const [notifFreq, setNotifFreq] = useState<Record<string, string>>({
-    categories: 'daily',
-    labels: 'daily',
-  });
+  const [notifFrequency, setNotifFrequency] = useState<NotificationFrequency>('daily');
   const [notifSaving, setNotifSaving] = useState(false);
   const [points, setPoints] = useState(0);
   const [pointsProgress, setPointsProgress] = useState<UserPointsProgress | null>(null);
@@ -118,13 +116,11 @@ export function ProfileShell({ stemmePlusCheckoutConfigured, viewerIsAdmin }: Pr
             setNotifEmailEnabled(json.preferences.email_enabled);
           }
           if (
-            json.preferences.email_frequency_by_channel &&
-            typeof json.preferences.email_frequency_by_channel === 'object'
+            json.preferences.frequency === 'realtime' ||
+            json.preferences.frequency === 'daily' ||
+            json.preferences.frequency === 'weekly'
           ) {
-            setNotifFreq((prev) => ({
-              ...prev,
-              ...json.preferences.email_frequency_by_channel,
-            }));
+            setNotifFrequency(json.preferences.frequency);
           }
         }
         if (typeof json.stemme_plus === 'boolean') {
@@ -161,7 +157,7 @@ export function ProfileShell({ stemmePlusCheckoutConfigured, viewerIsAdmin }: Pr
       categoriesSaving={categoriesSaving}
       labelsSaving={labelsSaving}
       notifEmailEnabled={notifEmailEnabled}
-      notifFreq={notifFreq}
+      notifFrequency={notifFrequency}
       notifSaving={notifSaving}
       onSignOut={handleSignOut}
       points={points}
@@ -206,9 +202,7 @@ export function ProfileShell({ stemmePlusCheckoutConfigured, viewerIsAdmin }: Pr
         }
       }}
       onNotifEmailChange={setNotifEmailEnabled}
-      onNotifFreqChange={(channel, value) =>
-        setNotifFreq((prev) => ({ ...prev, [channel]: value }))
-      }
+      onNotifFrequencyChange={setNotifFrequency}
       onNotifSave={async () => {
         setNotifSaving(true);
         try {
@@ -217,7 +211,11 @@ export function ProfileShell({ stemmePlusCheckoutConfigured, viewerIsAdmin }: Pr
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({
               email_enabled: notifEmailEnabled,
-              email_frequency_by_channel: notifFreq,
+              frequency: notifFrequency,
+              email_frequency_by_channel: {
+                categories: notifFrequency,
+                labels: notifFrequency,
+              },
             }),
           });
         } finally {
@@ -260,7 +258,7 @@ type ProfileShellAuthenticatedProps = {
   categoriesSaving: boolean;
   labelsSaving: boolean;
   notifEmailEnabled: boolean;
-  notifFreq: Record<string, string>;
+  notifFrequency: NotificationFrequency;
   notifSaving: boolean;
   onSignOut: () => void;
   points: number;
@@ -274,7 +272,7 @@ type ProfileShellAuthenticatedProps = {
   onCategoriesSave: () => Promise<void>;
   onLabelsSave: () => Promise<void>;
   onNotifEmailChange: (value: boolean) => void;
-  onNotifFreqChange: (channel: string, value: string) => void;
+  onNotifFrequencyChange: (value: NotificationFrequency) => void;
   onNotifSave: () => Promise<void>;
 };
 
@@ -290,7 +288,7 @@ function ProfileShellAuthenticated({
   categoriesSaving,
   labelsSaving,
   notifEmailEnabled,
-  notifFreq,
+  notifFrequency,
   notifSaving,
   onSignOut,
   points,
@@ -304,7 +302,7 @@ function ProfileShellAuthenticated({
   onCategoriesSave,
   onLabelsSave,
   onNotifEmailChange,
-  onNotifFreqChange,
+  onNotifFrequencyChange,
   onNotifSave,
 }: ProfileShellAuthenticatedProps) {
   const isAdminUser = useIsAdmin();
@@ -365,8 +363,8 @@ function ProfileShellAuthenticated({
               <ProfileNotifications
                 emailEnabled={notifEmailEnabled}
                 onEmailEnabledChange={onNotifEmailChange}
-                frequencies={notifFreq}
-                onFrequencyChange={onNotifFreqChange}
+                frequency={notifFrequency}
+                onFrequencyChange={onNotifFrequencyChange}
                 saving={notifSaving}
                 onSave={onNotifSave}
                 isStemmePlus={isStemmePlus}

@@ -13,20 +13,21 @@ import { loginWithNext } from '@/lib/safe-redirect';
 import { routes } from '@/lib/routes';
 
 test('resolveChatGate prefers login, then Stemme+, then BYOK', () => {
+  const legacy = { stemmePlusPaused: false, userByokEnabled: true } as const;
   assert.equal(
-    resolveChatGate({ authenticated: false, hasStemmePlus: false, hasByok: false }),
+    resolveChatGate({ authenticated: false, hasStemmePlus: false, hasByok: false, ...legacy }),
     'login',
   );
   assert.equal(
-    resolveChatGate({ authenticated: true, hasStemmePlus: false, hasByok: true }),
+    resolveChatGate({ authenticated: true, hasStemmePlus: false, hasByok: true, ...legacy }),
     'free',
   );
   assert.equal(
-    resolveChatGate({ authenticated: true, hasStemmePlus: true, hasByok: false }),
+    resolveChatGate({ authenticated: true, hasStemmePlus: true, hasByok: false, ...legacy }),
     'no-key',
   );
   assert.equal(
-    resolveChatGate({ authenticated: true, hasStemmePlus: true, hasByok: true }),
+    resolveChatGate({ authenticated: true, hasStemmePlus: true, hasByok: true, ...legacy }),
     'ready',
   );
 });

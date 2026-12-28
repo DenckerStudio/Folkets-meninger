@@ -7,7 +7,8 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { getServiceSupabase } from '@/lib/supabase';
 import { getServerSupabase } from '@/lib/supabase-server';
 import { getUserStanceHistory, getUserStanceSignals } from '@/lib/stances/service';
-import { requireStemmePlus } from '@/lib/stemme-plus/entitlement';
+import { blockIfAiChatDisabled } from '@/lib/chat/server-guard';
+import { requirePremiumFeatureAccess } from '@/lib/stemme-plus/entitlement';
 import { fetchStortingetHoringById, getHoringTitle } from '@/lib/stortinget-horinger';
 import { getPolitikereOversikt } from '@/lib/politikere-oversikt-load';
 import { trustedClientIp } from '@/lib/trusted-client-ip';
@@ -150,7 +151,10 @@ async function collectSignals(userId: string): Promise<ChatUserSignals> {
 }
 
 export async function GET(request: Request) {
-  const gate = await requireStemmePlus();
+  const disabled = blockIfAiChatDisabled();
+  if (disabled) return disabled;
+
+  const gate = await requirePremiumFeatureAccess();
   if (!gate.ok) {
     return NextResponse.json({ error: gate.error }, { status: gate.status });
   }

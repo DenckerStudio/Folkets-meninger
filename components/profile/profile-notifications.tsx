@@ -2,15 +2,18 @@
 
 import Link from 'next/link';
 import { ProfileCard } from '@/components/profile/profile-card';
-import { CHANNEL_UI_COPY, NOTIFICATION_CHANNELS } from '@/lib/notifications/channels';
+import type { NotificationFrequency } from '@/lib/notifications/channels';
+import { EMAIL_FREQUENCY_UI_OPTIONS } from '@/lib/notifications/frequency-ui';
 import { minSideSectionHref } from '@/lib/min-side/sections';
+import { isStemmePlusProductPausedPublic } from '@/lib/product/flags';
 
 type ProfileNotificationsProps = {
   emailEnabled: boolean;
   onEmailEnabledChange: (value: boolean) => void;
-  frequencies: Record<string, string>;
-  onFrequencyChange: (channel: string, value: string) => void;
+  frequency: NotificationFrequency;
+  onFrequencyChange: (value: NotificationFrequency) => void;
   saving: boolean;
+  saveError?: string | null;
   onSave: () => Promise<void>;
   isStemmePlus?: boolean;
 };
@@ -18,12 +21,17 @@ type ProfileNotificationsProps = {
 export function ProfileNotifications({
   emailEnabled,
   onEmailEnabledChange,
-  frequencies,
+  frequency,
   onFrequencyChange,
   saving,
+  saveError,
   onSave,
   isStemmePlus = false,
 }: ProfileNotificationsProps) {
+  const stemmePlusPaused = isStemmePlusProductPausedPublic();
+  const canPickRealtime = isStemmePlus || stemmePlusPaused;
+  const frequencyDisabled = !emailEnabled;
+
   return (
     <ProfileCard
       title="Varsler"
@@ -62,40 +70,46 @@ export function ProfileNotifications({
       </div>
 
       <div className="mt-4 space-y-3">
-        {NOTIFICATION_CHANNELS.map((channel) => {
-          const copy = CHANNEL_UI_COPY[channel];
+        <h4 className="text-sm font-medium text-foreground">Hvor ofte</h4>
+        {EMAIL_FREQUENCY_UI_OPTIONS.map((f) => {
+          const realtimeLocked = f.id === 'realtime' && !canPickRealtime;
           return (
-            <div
-              key={channel}
-              className="flex flex-col gap-2 rounded-xl border border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+            <label
+              key={f.id}
+              className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-muted/40 px-3 py-3"
             >
-              <div className="min-w-0">
-                <span className="text-sm font-medium text-foreground">{copy.label}</span>
-                <p className="text-xs text-muted-foreground mt-0.5">{copy.description}</p>
-              </div>
-              <select
-                value={frequencies[channel] ?? 'daily'}
-                onChange={(e) => onFrequencyChange(channel, e.target.value)}
-                disabled={!emailEnabled}
-                className="min-h-11 rounded-lg border border-border bg-background px-3 py-2 text-sm disabled:opacity-60"
-              >
-                <option value="realtime" disabled={!isStemmePlus}>
-                  Sanntid (én e-post per varsel){!isStemmePlus ? ' — Stemme+' : ''}
-                </option>
-                <option value="daily">Daglig oppsummering</option>
-                <option value="weekly">Ukentlig oppsummering{isStemmePlus ? '' : ' (smakebit)'}</option>
-              </select>
-            </div>
+              <input
+                type="radio"
+                name="min-side-email-frequency"
+                className="mt-0.5 h-4 w-4"
+                checked={frequency === f.id}
+                disabled={frequencyDisabled || realtimeLocked}
+                onChange={() => onFrequencyChange(f.id)}
+              />
+              <span>
+                <span className="block text-sm font-medium text-foreground">
+                  {f.label}
+                  {realtimeLocked ? ' — Stemme+' : ''}
+                </span>
+                <span className="block text-xs text-muted-foreground">{f.description}</span>
+              </span>
+            </label>
           );
         })}
       </div>
 
-      {!isStemmePlus ? (
+      {!isStemmePlus && !stemmePlusPaused ? (
         <p className="mt-4 text-sm text-muted-foreground">
           <Link href={minSideSectionHref('stemme-plus')} className="text-brand hover:underline">
             Stemme+
           </Link>{' '}
           gir sanntidsvarsler, rikere ukentlig oppsummering og smartere hjertesak-varsler.
+        </p>
+      ) : null}
+
+      {saveError ? (
+        <p className="mt-4 text-sm text-destructive" role="alert">
+          {saveError}
         </p>
       ) : null}
 
