@@ -98,3 +98,21 @@ export type PayloadPost = {
   } | null;
   _status?: 'draft' | 'published';
 };
+
+export type PayloadPostUpdate = {
+  id: string;
+  post: { id: string } | string;
+  eventKey: string;
+  eventId: string;
+  updateDate: string;
+  bodyMarkdown: string;
+  sourceCorpus?: string | null;
+  factReceipt?: string | null;
+  matchEvidence?: unknown;
+  visibility?: 'visible' | 'hidden' | null;
+  publishedAt?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+  sources?: Array<{ label: string; url: string; id?: string }> | null;
+  _status?: 'draft' | 'published';
+};

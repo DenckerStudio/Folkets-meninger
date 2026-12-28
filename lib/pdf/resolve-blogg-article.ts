@@ -10,6 +10,8 @@ import {
   bloggArticleFingerprint,
   renderBloggArticlePdfHtml,
 } from '@/lib/pdf/templates/blogg-article';
+import { composeBlogPostUpdatesMarkdown, latestBlogPostUpdateTimestamp } from '@/lib/blog/post-update-display';
+import { listVisibleBlogPostUpdatesForSlug } from '@/lib/blog/post-updates-read';
 
 export type ResolvedBloggArticlePdf =
   | { ok: true; model: BloggArticlePdfModel; html: string; fingerprint: string; filename: string }
@@ -27,11 +29,17 @@ export async function resolveBloggArticlePdf(slug: string): Promise<ResolvedBlog
       return { ok: false, status: 404, error: 'Artikkelen finnes ikke eller er ikke publisert' };
     }
 
+    const updates = await listVisibleBlogPostUpdatesForSlug(id).catch(() => []);
+    const displayUpdatedAt = latestBlogPostUpdateTimestamp(updates, post.updated_at);
+
     const publishedLabel = formatBlogDate(post.published_at);
     const updatedLabel =
-      post.updated_at && post.updated_at !== post.published_at
-        ? formatBlogDate(post.updated_at)
+      displayUpdatedAt && displayUpdatedAt !== post.published_at
+        ? formatBlogDate(displayUpdatedAt)
         : null;
+
+    const updatesMarkdown =
+      updates.length > 0 ? `${composeBlogPostUpdatesMarkdown(updates)}\n\n` : '';
 
     const model: BloggArticlePdfModel = {
       title: post.title,
@@ -39,7 +47,7 @@ export async function resolveBloggArticlePdf(slug: string): Promise<ResolvedBlog
       publishedLabel,
       updatedLabel,
       authorLabel: post.author_label,
-      bodyMarkdown: post.body_md,
+      bodyMarkdown: `${updatesMarkdown}${post.body_md}`,
       sources: mapPayloadSourcesToPublic(post.sources),
       sourceUrl: absoluteUrl(blogPostPath(post.slug)),
       generatedDateLabel: formatLongDate(new Date()),

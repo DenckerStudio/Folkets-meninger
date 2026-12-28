@@ -10,6 +10,7 @@ import { Authors } from '@/collections/Authors';
 import { Categories } from '@/collections/Categories';
 import { Media } from '@/collections/Media';
 import { Posts } from '@/collections/Posts';
+import { PostUpdates } from '@/collections/PostUpdates';
 import { Tags } from '@/collections/Tags';
 import { Users } from '@/collections/Users';
 import { resolveCmsServerUrl, trustedPayloadOrigins } from '@/lib/serverOrigins';
@@ -54,7 +55,7 @@ export default buildConfig({
       titleSuffix: '— Folkets Meninger CMS',
     },
   },
-  collections: [Users, Media, Categories, Tags, Authors, Posts],
+  collections: [Users, Media, Categories, Tags, Authors, Posts, PostUpdates],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || 'dev-only-change-me',
   typescript: {

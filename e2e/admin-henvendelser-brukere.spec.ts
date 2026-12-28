@@ -1,6 +1,44 @@
 import path from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { adminHubRoutes } from '../lib/admin/hub-routes';
+
+function waitE2eInnspillList(page: Page, workflow: string) {
+  return page.waitForResponse(
+    (res) =>
+      res.request().method() === 'GET' &&
+      res.url().includes('/api/e2e/henvendelser/innspill?') &&
+      res.url().includes(`workflow=${workflow}`) &&
+      res.ok(),
+  );
+}
+
+function waitE2eInnspillPatch(page: Page) {
+  return page.waitForResponse(
+    (res) =>
+      res.request().method() === 'PATCH' &&
+      res.url().includes('/api/e2e/henvendelser/innspill') &&
+      res.ok(),
+  );
+}
+
+function waitE2eKontaktList(page: Page, workflow: string) {
+  return page.waitForResponse(
+    (res) =>
+      res.request().method() === 'GET' &&
+      res.url().includes('/api/e2e/henvendelser/kontakt?') &&
+      res.url().includes(`workflow=${workflow}`) &&
+      res.ok(),
+  );
+}
+
+function waitE2eKontaktPatch(page: Page) {
+  return page.waitForResponse(
+    (res) =>
+      res.request().method() === 'PATCH' &&
+      res.url().includes('/api/e2e/henvendelser/kontakt') &&
+      res.ok(),
+  );
+}
 
 const ARTIFACT_DIR = '/opt/cursor/artifacts';
 const E2E_HENVENDELSER = '/e2e/henvendelser';
@@ -22,24 +60,29 @@ test.describe('Henvendelser og brukerdetalj', () => {
     await request.post(`${base}/api/e2e/henvendelser/reset`);
 
     await page.setViewportSize({ width: 1280, height: 900 });
+    const innspillInitialList = waitE2eInnspillList(page, 'all');
     await page.goto(E2E_HENVENDELSER, { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('admin-henvendelser')).toBeVisible();
+    await innspillInitialList;
 
+    const innspillListUlest = waitE2eInnspillList(page, 'ulest');
     await page.getByTestId('henvendelser-workflow-filter').selectOption('ulest');
+    await innspillListUlest;
     await expect(page.getByTestId('henvendelser-innspill-row-e2e-innspill-1')).toBeVisible();
 
     await page.getByTestId('henvendelser-innspill-row-e2e-innspill-1').click();
-    const innspillStatusPatch = page.waitForResponse(
-      (res) =>
-        res.request().method() === 'PATCH' &&
-        res.url().includes('/api/e2e/henvendelser/innspill') &&
-        res.ok(),
-    );
+    const innspillPatchUnderArbeid = waitE2eInnspillPatch(page);
+    const innspillListAfterPatch = waitE2eInnspillList(page, 'ulest');
     await page.getByRole('button', { name: 'Marker som under arbeid' }).click();
-    await innspillStatusPatch;
+    await innspillPatchUnderArbeid;
+    await innspillListAfterPatch;
+
+    const innspillListUnderArbeid = waitE2eInnspillList(page, 'under_arbeid');
     await page.getByTestId('henvendelser-workflow-filter').selectOption('under_arbeid');
-    await expect(page.getByTestId('henvendelser-innspill-row-e2e-innspill-1')).toBeVisible();
-    await page.getByTestId('henvendelser-innspill-row-e2e-innspill-1').click();
+    await innspillListUnderArbeid;
+    const innspillRow = page.getByTestId('henvendelser-innspill-row-e2e-innspill-1');
+    await expect(innspillRow).toBeVisible();
+    await innspillRow.click();
     await expect(page.getByTestId('henvendelser-create-blog-draft')).toBeEnabled();
 
     const blogDraftPost = page.waitForResponse(
@@ -53,18 +96,24 @@ test.describe('Henvendelser og brukerdetalj', () => {
     await blogDraftPost;
     await expect(page.getByText('Bloggutkast lagt i utkastkøen')).toBeVisible({ timeout: 15_000 });
 
+    const kontaktTabList = waitE2eKontaktList(page, 'under_arbeid');
     await page.getByTestId('henvendelser-tab-kontakt').click();
+    await kontaktTabList;
+
+    const kontaktListUlest = waitE2eKontaktList(page, 'ulest');
     await page.getByTestId('henvendelser-workflow-filter').selectOption('ulest');
+    await kontaktListUlest;
     await page.getByTestId('henvendelser-kontakt-row-e2e-kontakt-1').click();
-    const kontaktResolvePatch = page.waitForResponse(
-      (res) =>
-        res.request().method() === 'PATCH' &&
-        res.url().includes('/api/e2e/henvendelser/kontakt') &&
-        res.ok(),
-    );
+
+    const kontaktResolvePatch = waitE2eKontaktPatch(page);
+    const kontaktListAfterResolve = waitE2eKontaktList(page, 'ulest');
     await page.getByTestId('henvendelser-kontakt-resolve').click();
     await kontaktResolvePatch;
+    await kontaktListAfterResolve;
+
+    const kontaktListLost = waitE2eKontaktList(page, 'lost');
     await page.getByTestId('henvendelser-workflow-filter').selectOption('lost');
+    await kontaktListLost;
     await expect(page.getByTestId('henvendelser-kontakt-row-e2e-kontakt-1')).toBeVisible();
 
     await page.screenshot({
