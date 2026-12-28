@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin/gate';
 import { editBlogDraft, isBlogDraftEditConfigured, parseEditBlogDraftBody } from '@/lib/admin/blog-draft-edit';
 import {
@@ -9,9 +9,9 @@ import {
 import { countBlogPublishedOrScheduledTodayOslo } from '@/lib/admin/editorial-scheduling/blog-day-count';
 import { draftHasPersistedInterestScore } from '@/lib/admin/editorial-insight/persist-interest-score';
 import {
-  enrichBlogDraftsWithInterestScores,
-  sortBlogDraftsByInterest,
-} from '@/lib/admin/editorial-insight/interest-score';
+  preparePendingBlogDraftsForList,
+  scoreAndPersistMissingBlogDraftInterests,
+} from '@/lib/admin/editorial-insight/blog-drafts-list-interest';
 import { isCmsConfigured } from '@/lib/cms/payload-client';
 
 export const dynamic = 'force-dynamic';
@@ -43,20 +43,19 @@ export async function GET(request: Request) {
       countBlogPublishedOrScheduledTodayOslo(),
     ]);
     const drafts =
-      queue === 'pending'
-        ? sortBlogDraftsByInterest(
-            await (async () => {
-              const missingScores = rawDrafts.filter((row) => !draftHasPersistedInterestScore(row));
-              if (missingScores.length === 0) return rawDrafts;
-              const enrichedMissing = await enrichBlogDraftsWithInterestScores(missingScores, {
-                skipAi: false,
-              });
-              const byId = new Map(enrichedMissing.map((row) => [row.id, row]));
-              return rawDrafts.map((row) => byId.get(row.id) ?? row);
-            })(),
-            sort,
-          )
-        : rawDrafts;
+      queue === 'pending' ? await preparePendingBlogDraftsForList(rawDrafts, sort) : rawDrafts;
+
+    if (queue === 'pending') {
+      const missing = rawDrafts.filter((row) => !draftHasPersistedInterestScore(row));
+      if (missing.length > 0) {
+        after(() => {
+          void scoreAndPersistMissingBlogDraftInterests(missing).catch((error) => {
+            console.error('blog-drafts background interest scoring failed', error);
+          });
+        });
+      }
+    }
+
     return NextResponse.json({
       drafts,
       cmsConfigured: true,

@@ -15,7 +15,7 @@ type N8nWorkflowRow = {
   isArchived?: boolean;
 };
 
-type N8nWorkflowListResponse = { data?: N8nWorkflowRow[] };
+type N8nWorkflowListResponse = { data?: N8nWorkflowRow[]; nextCursor?: string | null };
 
 type N8nExecutionRow = {
   id?: string | number;
@@ -95,19 +95,26 @@ export async function loadDriftN8nAutomations(
     return { status: 'not_configured' };
   }
 
-  const workflowsResult = await n8nFetch<N8nWorkflowListResponse>(
-    '/api/v1/workflows?limit=250',
-    apiKey,
-    fetchImpl,
-  );
-
-  if (!workflowsResult.ok) {
-    return { status: 'unavailable', message: 'Kunne ikke hente workflows fra n8n.' };
+  const allWorkflowRows: N8nWorkflowRow[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < 20; page += 1) {
+    const query = new URLSearchParams({ limit: '100' });
+    if (cursor) query.set('cursor', cursor);
+    const workflowsResult = await n8nFetch<N8nWorkflowListResponse>(
+      `/api/v1/workflows?${query.toString()}`,
+      apiKey,
+      fetchImpl,
+    );
+    if (!workflowsResult.ok) {
+      return { status: 'unavailable', message: 'Kunne ikke hente workflows fra n8n.' };
+    }
+    allWorkflowRows.push(...(workflowsResult.data.data ?? []));
+    const next = workflowsResult.data.nextCursor?.trim();
+    if (!next) break;
+    cursor = next;
   }
 
-  const includedWorkflows = (workflowsResult.data.data ?? []).filter((workflow) =>
-    workflowPassesDriftInclusion(workflow),
-  );
+  const includedWorkflows = allWorkflowRows.filter((workflow) => workflowPassesDriftInclusion(workflow));
 
   const includedIds = new Set(
     includedWorkflows

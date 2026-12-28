@@ -67,6 +67,7 @@ export async function rescoreEditorialInboxWithLocalAi(): Promise<DriftRescoreIn
       row.result.interestScore,
       row.result.rationale,
       row.result.aiUsed,
+      { ifUnmodifiedSince: row.draft.updatedAt },
     );
     if (persisted.ok) persistedCount += 1;
     else failedCount += 1;

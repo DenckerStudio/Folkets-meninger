@@ -6,8 +6,14 @@ import type {
 import { APIError } from 'payload';
 import { canWriteContent, isEditor, isReader, type UserLike } from '@/access/roles';
 import type { PayloadRequest } from 'payload';
+import { REVIEW_INTEREST_ONLY_CONTEXT } from '@/lib/reviewInterestFields';
 
 type DraftableData = Record<string, unknown>;
+
+export function isReviewInterestOnlyRequest(req: PayloadRequest): boolean {
+  const context = req.context as Record<string, unknown> | undefined;
+  return context?.[REVIEW_INTEREST_ONLY_CONTEXT] === true;
+}
 
 export function isNonEditorContentWriter(req: PayloadRequest): boolean {
   const user = req.user as UserLike;
@@ -54,6 +60,13 @@ export const enforceDraftQueryForNonEditors: CollectionBeforeOperationHook = ({
 export const enforceDraftDataBeforeValidate: CollectionBeforeValidateHook = ({ data, req }) => {
   if (!data || typeof data !== 'object') return data;
   if (!isNonEditorContentWriter(req)) return data;
+  if (isReviewInterestOnlyRequest(req)) {
+    const record = data as DraftableData;
+    if (record._status === 'published') {
+      throw new APIError('Agenter kan ikke publisere innlegg via API', 403);
+    }
+    return data;
+  }
 
   const record = data as DraftableData;
   if (record._status === 'published') {
@@ -65,5 +78,12 @@ export const enforceDraftDataBeforeValidate: CollectionBeforeValidateHook = ({ d
 export const enforceDraftDataBeforeChange: CollectionBeforeChangeHook = ({ data, req }) => {
   if (!data || typeof data !== 'object') return data;
   if (!isNonEditorContentWriter(req)) return data;
+  if (isReviewInterestOnlyRequest(req)) {
+    const record = data as DraftableData;
+    if (record._status === 'published') {
+      record._status = 'draft';
+    }
+    return record;
+  }
   return applyNonEditorDraftConstraints(data as DraftableData);
 };
