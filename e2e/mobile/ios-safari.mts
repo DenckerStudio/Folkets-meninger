@@ -165,7 +165,10 @@ async function main(): Promise<void> {
     'appium:platformVersion': process.env.IOS_PLATFORM_VERSION,
     'appium:udid': process.env.IOS_DEVICE_UDID,
     'appium:newCommandTimeout': 240,
-    'appium:wdaLaunchTimeout': 300_000,
+    'appium:wdaLaunchTimeout': 600_000,
+    'appium:usePrebuiltWDA': true,
+    'appium:wdaStartupRetries': 4,
+    'appium:wdaStartupRetryInterval': 20_000,
   };
 
   if (!capabilities['appium:platformVersion']) {
@@ -182,6 +185,8 @@ async function main(): Promise<void> {
     port: Number(process.env.APPIUM_PORT || 4723),
     path: '/',
     logLevel: 'warn',
+    connectionRetryTimeout: 600_000,
+    connectionRetryCount: 2,
     capabilities,
   });
 
