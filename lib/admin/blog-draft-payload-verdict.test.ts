@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   applyBlogDraftPayloadVerdict,
+  rescheduleBlogDraftPublishedAtOnly,
   scheduleBlogDraftPayload,
   type BlogDraftPayloadVerdictDeps,
 } from '@/lib/admin/blog-draft-payload-verdict';
@@ -178,6 +179,42 @@ void (async () => {
   depsWithPost(draftPost({ _status: 'draft', review: { state: 'til_vurdering' } })),
 );
 assert.equal(scheduleFuture.ok, true);
+
+let reschedulePatch: Record<string, unknown> | null = null;
+const rescheduleDeps = depsWithPost(
+  draftPost({ _status: 'draft', review: { state: 'ny' }, publishedAt: '2030-01-10T06:00:00.000Z' }),
+  (_id, body) => {
+    reschedulePatch = body;
+    return {
+      ok: true,
+      id: 'post-1',
+      doc: draftPost({
+        _status: 'draft',
+        review: { state: 'ny' },
+        publishedAt: (body as { publishedAt?: string }).publishedAt,
+      }),
+    };
+  },
+);
+const reschedule = await rescheduleBlogDraftPublishedAtOnly(
+  'post-1',
+  '2030-02-01T06:00:00.000Z',
+  rescheduleDeps,
+);
+assert.equal(reschedule.ok, true);
+assert.ok(reschedulePatch);
+assert.deepEqual((reschedulePatch as { review?: { state?: string } }).review, { state: 'ny' });
+
+const reschedulePast = await rescheduleBlogDraftPublishedAtOnly(
+  'post-1',
+  '2020-01-01T06:00:00.000Z',
+  rescheduleDeps,
+);
+assert.equal(reschedulePast.ok, false);
+if (!reschedulePast.ok) {
+  assert.equal(reschedulePast.status, 400);
+  assert.match(reschedulePast.error, /fremtiden/);
+}
 
 console.log('lib/admin/blog-draft-payload-verdict.test.ts ok');
 })();

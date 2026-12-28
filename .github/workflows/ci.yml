@@ -53,6 +53,12 @@ jobs:
       - run: npm run test:unit
       - run: npm run build
       - run: node scripts/verify-opengraph-image-routes.mjs
+      - name: fm-cms production build (Dockerfile parity)
+        working-directory: cms
+        run: |
+          npm i -g npm@10.9.2
+          npm ci --ignore-scripts
+          npm run build
 
   test-unit:
     runs-on: ubuntu-latest
@@ -223,6 +229,7 @@ jobs:
           FM_ADMIN_OVERSIKT_E2E: '1'
           FM_ADMIN_HENVENDELSER_E2E: '1'
           FM_ADMIN_BRUKERE_E2E: '1'
+          FM_ADMIN_MODERNIZATION_2C_E2E: '1'
           FM_ADMIN_DRIFT_E2E: '1'
           FM_ADMIN_OPPFANGET_INTERESSE_E2E: '1'
           FM_ADMIN_MOBILE_PHASE1_E2E: '1'
@@ -241,6 +248,7 @@ jobs:
           export FM_ADMIN_OVERSIKT_E2E=1
           export FM_ADMIN_HENVENDELSER_E2E=1
           export FM_ADMIN_BRUKERE_E2E=1
+          export FM_ADMIN_MODERNIZATION_2C_E2E=1
           export FM_ADMIN_DRIFT_E2E=1
           export FM_ADMIN_OPPFANGET_INTERESSE_E2E=1
           export FM_ADMIN_MOBILE_PHASE1_E2E=1
@@ -262,6 +270,7 @@ jobs:
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_DRIFT_E2E=1 npx playwright test e2e/admin-drift.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_OPPFANGET_INTERESSE_E2E=1 npx playwright test e2e/admin-oppfanget-interesse.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_HENVENDELSER_E2E=1 FM_ADMIN_BRUKERE_E2E=1 FM_ADMIN_NAV_E2E=1 npx playwright test e2e/admin-henvendelser-brukere.spec.ts
+          PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_MODERNIZATION_2C_E2E=1 npx playwright test e2e/admin-modernization-2c.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_MOBILE_PHASE1_E2E=1 npx playwright test e2e/admin-mobile-phase1.spec.ts
 
   migration-sql-lint:

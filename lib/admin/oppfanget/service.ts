@@ -420,10 +420,11 @@ export async function listOppfangetForAdmin(
   }
 
   const showRedditArchiveList = filters.type === 'reddit';
+  const redditTotalInDb = await countRedditSignalsForAdmin();
   const redditRows = showRedditArchiveList ? await loadRedditSignalsForAdmin() : [];
-  const redditSignalTotal = showRedditArchiveList
-    ? redditRows.length
-    : await countRedditSignalsForAdmin();
+  const redditSignalTotal = redditTotalInDb;
+  const redditArchiveLimited =
+    showRedditArchiveList && redditTotalInDb > redditRows.length;
   const combinedRows = sortOppfangetRowsByLastSeen(
     showRedditArchiveList ? redditRows : researchRows,
   );
@@ -443,5 +444,6 @@ export async function listOppfangetForAdmin(
     tableMissingMessage: null,
     previewMock: false,
     redditSignalTotal,
+    redditArchiveLimited: redditArchiveLimited || undefined,
   };
 }

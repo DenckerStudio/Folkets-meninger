@@ -38,6 +38,16 @@ export function publiseringsstudioWeeklyDraftHref(draftId: string): string {
   return `${publiseringsstudioHref('ukens-nyhetsbrev')}&ukentlig=${encodeURIComponent(draftId)}`;
 }
 
+export function publiseringsstudioSomeDraftHref(draftId: string): string {
+  const base = adminHubRoutes.innhold.publiseringsstudio;
+  return `${base}?fane=some&utkast=${encodeURIComponent(draftId.trim())}`;
+}
+
+export function publiseringsstudioNewsletterDraftHref(draftId: string): string {
+  const base = adminHubRoutes.innhold.publiseringsstudio;
+  return `${base}?fane=nyhetsbrev&utkast=${encodeURIComponent(draftId.trim())}`;
+}
+
 export const PUBLISHING_STUDIO_TAB_LABELS: Record<PublishingStudioTab, string> = {
   blogg: 'Bloggutkast',
   some: 'SoMe',

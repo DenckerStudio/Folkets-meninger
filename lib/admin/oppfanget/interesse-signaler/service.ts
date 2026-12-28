@@ -14,7 +14,8 @@ export function buildUnavailableInteressePayload(): InteresseSignalerPayload {
   return {
     collectedAtIso: null,
     collectedAtOslo: null,
-    stale: true,
+    stale: false,
+    emptyTable: false,
     signalNote: 'Interessesignal, ikke offentlig mening',
     windowHours: 48,
     unavailable: true,

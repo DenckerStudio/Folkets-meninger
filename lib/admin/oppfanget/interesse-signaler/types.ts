@@ -63,6 +63,8 @@ export type InteresseSignalerPayload = {
   collectedAtIso: string | null;
   collectedAtOslo: string | null;
   stale: boolean;
+  /** Ingen rader i data table (forskjellig fra run_empty). */
+  emptyTable: boolean;
   signalNote: string;
   windowHours: number;
   unavailable: boolean;

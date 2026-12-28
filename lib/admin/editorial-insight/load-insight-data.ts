@@ -21,6 +21,8 @@ import {
   fallbackInsightLabel,
   resolveInsightPageTitles,
 } from '@/lib/admin/editorial-insight/resolve-page-titles';
+import { loadEditorialInsightFormbricksThemes } from '@/lib/admin/editorial-insight/formbricks-theme-summaries';
+import { enrichInsightThemesWithNewsValue } from '@/lib/admin/editorial-insight/news-value-score';
 import { groupInsightThemesHybrid } from '@/lib/admin/editorial-insight/theme-grouping';
 import type { EditorialInsightPeriodDays } from '@/lib/admin/editorial-insight/period';
 import {
@@ -254,6 +256,36 @@ export async function loadEditorialInsightPayload(args: {
     readerSignals,
   });
 
+  const themesWithNews = await enrichInsightThemesWithNewsValue(themeResult.themes);
+  const themes = themesWithNews.map((theme) => ({
+    ...theme,
+    newsValueScore: theme.newsValueScore,
+    newsValueRationale: theme.rationale,
+    newsValueAiUsed: theme.aiUsed,
+  }));
+
+  const formbricksThemesLoad = await loadEditorialInsightFormbricksThemes();
+  const formbricksThemeGroups = formbricksThemesLoad.rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    score: row.answerCount ?? 0,
+    suggestedAction: 'Vurder blogg eller avstemning fra Formbricks-tema.',
+    relatedPaths: [] as string[],
+    relatedKeywords: [] as string[],
+    readerSignals: [] as string[],
+    groupedBy: row.groupedBy,
+  }));
+  const formbricksWithNews = await enrichInsightThemesWithNewsValue(formbricksThemeGroups);
+  const formbricksThemes = formbricksThemesLoad.rows.map((row, index) => {
+    const scored = formbricksWithNews[index];
+    return {
+      ...row,
+      newsValueScore: scored?.newsValueScore,
+      newsValueRationale: scored?.rationale,
+      newsValueAiUsed: scored?.aiUsed,
+    };
+  });
+
   return {
     periodDays,
     generatedAt: new Date().toISOString(),
@@ -266,7 +298,9 @@ export async function loadEditorialInsightPayload(args: {
     searchKeywords,
     feedback,
     readerSignals: readerSignals.slice(0, 32),
-    themes: themeResult.themes,
+    themes,
     themeGrouping: themeResult.aiUsed ? 'ai' : 'deterministic',
+    formbricksThemes,
+    formbricksThemesConfigured: formbricksThemesLoad.configured,
   };
 }

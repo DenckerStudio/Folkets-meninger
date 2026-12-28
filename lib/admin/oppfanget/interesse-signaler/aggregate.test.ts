@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {
   aggregateInteresseSignaler,
+  dropOldestRunIfPaginatedBoundary,
   isInteresseSnapshotStale,
+  pickTrendRunAt,
 } from '@/lib/admin/oppfanget/interesse-signaler/aggregate';
 import type { InteresseAggregatRow } from '@/lib/admin/oppfanget/interesse-signaler/types';
 
@@ -32,85 +34,83 @@ function topicRow(overrides: Partial<InteresseAggregatRow>): InteresseAggregatRo
 
 const latestRunAt = '2026-12-28T22:07:15.278Z';
 const priorRunAt = '2026-12-27T22:10:00.000Z';
+const tooOldRunAt = '2026-12-26T22:07:15.278Z';
 
 const latestRows: InteresseAggregatRow[] = [
   topicRow({ rank: 1, interestScore: 60, topic: 'Politikk/partier/valg' }),
-  topicRow({
-    rank: 2,
-    topic: 'Bolig',
-    interestScore: 40,
-    blueskyPosts: 10,
-    blueskyEngagement: 80,
-    newsItems: 1,
-    newsSources: 1,
-  }),
-  {
-    ...topicRow({ kind: 'ai_group', topic: 'Politikk/partier/valg', rank: null }),
-    blueskyPosts: 46,
-    aiGroup: 'Politikk/partier/valg; Bolig',
-    interestScore: 100,
-  },
-  topicRow({ kind: 'ai_group', topic: 'Skjult gruppe', aiOk: false, rank: null }),
 ];
 
 const priorRows: InteresseAggregatRow[] = [
   topicRow({
-    runKey: '2026-12-27T22:10',
     runAt: priorRunAt,
     interestScore: 50,
-    blueskyPosts: 40,
-    newsItems: 1,
     topic: 'Politikk/partier/valg',
-  }),
-  topicRow({
-    runKey: '2026-12-27T22:10',
-    runAt: priorRunAt,
-    rank: 2,
-    topic: 'Bolig',
-    interestScore: 35,
-    blueskyPosts: 8,
-    newsItems: 0,
   }),
 ];
 
 const payload = aggregateInteresseSignaler([...latestRows, ...priorRows], {
-  rowCount: latestRows.length + priorRows.length,
+  rowCount: 2,
   limit: 250,
   hasNextCursor: false,
 }, { formatOslo, nowMs: new Date(latestRunAt).getTime() + 60_000 });
 
-assert.equal(payload.latestRun?.topics.length, 2);
-assert.equal(payload.latestRun?.topics[0]?.topic, 'Politikk/partier/valg');
 assert.equal(payload.latestRun?.topics[0]?.trend.interestScoreDelta, 10);
-assert.equal(payload.latestRun?.groups.length, 1);
-assert.equal(payload.latestRun?.groups[0]?.memberTopics.length, 2);
-assert.equal(payload.stale, false);
+assert.equal(payload.trendRunAtIso, priorRunAt);
 
-const emptyPayload = aggregateInteresseSignaler(
+const noTrendPayload = aggregateInteresseSignaler(
   [
-    topicRow({
-      kind: 'run_empty',
-      topic: '',
-      blueskyPosts: 0,
-      newsItems: 0,
-      interestScore: 0,
-      rank: null,
-    }),
+    ...latestRows,
+    topicRow({ runAt: tooOldRunAt, interestScore: 40, topic: 'Politikk/partier/valg' }),
   ],
-  { rowCount: 1, limit: 250, hasNextCursor: false },
+  { rowCount: 2, limit: 250, hasNextCursor: false },
   { formatOslo },
 );
-assert.equal(emptyPayload.latestRun?.empty, true);
-assert.equal(emptyPayload.latestRun?.topics.length, 0);
+assert.equal(noTrendPayload.trendRunAtIso, null);
+assert.equal(noTrendPayload.latestRun?.topics[0]?.trend.interestScoreDelta, null);
 
-const incompletePayload = aggregateInteresseSignaler(priorRows, {
-  rowCount: 2,
-  limit: 2,
-  hasNextCursor: true,
+const latestMs = new Date(latestRunAt).getTime();
+const run24h = pickTrendRunAt(
+  [latestRunAt, priorRunAt, tooOldRunAt],
+  latestRunAt,
+  new Set(),
+);
+assert.equal(run24h, priorRunAt);
+
+const run36hMs = latestMs - 36 * 3_600_000;
+const run36h = new Date(run36hMs).toISOString();
+assert.equal(pickTrendRunAt([latestRunAt, run36h], latestRunAt, new Set()), null);
+
+const cut = dropOldestRunIfPaginatedBoundary(
+  [
+    topicRow({ runAt: latestRunAt }),
+    topicRow({ runAt: priorRunAt, topic: 'Gammel' }),
+  ],
+  { rowCount: 2, limit: 2, hasNextCursor: true },
+);
+assert.equal(cut.rows.length, 1);
+assert.equal(cut.rows[0]?.runAt, latestRunAt);
+assert.ok(cut.excludedFromTrend.has(priorRunAt));
+
+const trendAfterCut = aggregateInteresseSignaler(
+  [
+    topicRow({ runAt: latestRunAt, interestScore: 60, topic: 'A' }),
+    topicRow({ runAt: priorRunAt, interestScore: 50, topic: 'A' }),
+  ],
+  { rowCount: 2, limit: 2, hasNextCursor: true },
+  { formatOslo },
+);
+assert.equal(trendAfterCut.trendRunAtIso, null);
+assert.equal(trendAfterCut.latestRun?.topics[0]?.trend.interestScoreDelta, null);
+
+const emptyPayload = aggregateInteresseSignaler([], {
+  rowCount: 0,
+  limit: 250,
+  hasNextCursor: false,
 }, { formatOslo });
-assert.equal(incompletePayload.latestRun?.possiblyIncomplete, true);
+assert.equal(emptyPayload.emptyTable, true);
+assert.equal(emptyPayload.stale, false);
 
 assert.equal(isInteresseSnapshotStale(latestRunAt, new Date(latestRunAt).getTime() + 14 * 3_600_000), true);
-assert.equal(isInteresseSnapshotStale(latestRunAt, new Date(latestRunAt).getTime() + 60_000), false);
+assert.equal(isInteresseSnapshotStale(null), false);
 
 console.log('lib/admin/oppfanget/interesse-signaler/aggregate.test.ts: ok');

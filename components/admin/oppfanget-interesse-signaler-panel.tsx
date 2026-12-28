@@ -8,8 +8,29 @@ import { cn } from '@/lib/utils';
 function isInteressePayload(value: unknown): value is InteresseSignalerPayload {
   if (!value || typeof value !== 'object') return false;
   const candidate = value as InteresseSignalerPayload;
-  return typeof candidate.unavailable === 'boolean' && typeof candidate.stale === 'boolean';
+  if (typeof candidate.unavailable !== 'boolean' || typeof candidate.stale !== 'boolean') {
+    return false;
+  }
+  if (
+    candidate.emptyTable !== undefined &&
+    typeof candidate.emptyTable !== 'boolean'
+  ) {
+    return false;
+  }
+  return true;
 }
+
+const unavailablePayload: InteresseSignalerPayload = {
+  collectedAtIso: null,
+  collectedAtOslo: null,
+  stale: false,
+  emptyTable: false,
+  signalNote: 'Interessesignal, ikke offentlig mening',
+  windowHours: 48,
+  unavailable: true,
+  latestRun: null,
+  trendRunAtIso: null,
+};
 
 function formatDelta(value: number | null): string {
   if (value === null) return '—';
@@ -52,44 +73,20 @@ export function OppfangetInteresseSignalerPanel({
     try {
       const res = await fetch(apiPath);
       if (!res.ok) {
-        setData({
-          collectedAtIso: null,
-          collectedAtOslo: null,
-          stale: true,
-          signalNote: 'Interessesignal, ikke offentlig mening',
-          windowHours: 48,
-          unavailable: true,
-          latestRun: null,
-          trendRunAtIso: null,
-        });
+        setData(unavailablePayload);
         return;
       }
       const json: unknown = await res.json();
       if (!isInteressePayload(json)) {
-        setData({
-          collectedAtIso: null,
-          collectedAtOslo: null,
-          stale: true,
-          signalNote: 'Interessesignal, ikke offentlig mening',
-          windowHours: 48,
-          unavailable: true,
-          latestRun: null,
-          trendRunAtIso: null,
-        });
+        setData(unavailablePayload);
         return;
       }
-      setData(json);
-    } catch {
       setData({
-        collectedAtIso: null,
-        collectedAtOslo: null,
-        stale: true,
-        signalNote: 'Interessesignal, ikke offentlig mening',
-        windowHours: 48,
-        unavailable: true,
-        latestRun: null,
-        trendRunAtIso: null,
+        ...json,
+        emptyTable: json.emptyTable ?? false,
       });
+    } catch {
+      setData(unavailablePayload);
     } finally {
       setPending(false);
     }
@@ -125,14 +122,14 @@ export function OppfangetInteresseSignalerPanel({
             </p>
           ) : null}
         </div>
-        {data?.stale && !pending ? (
+        {data?.stale && data.latestRun && !data.unavailable && !pending ? (
           <p
             className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-foreground"
             role="status"
             data-testid="oppfanget-interesse-stale"
           >
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-hidden />
-            Dataene er eldre enn forventet. Sjekk at nattlig innsamling kjører.
+            Dataene er eldre enn forventet. Innsamling kjører vanligvis omtrent hver sjette time.
           </p>
         ) : null}
         {data?.unavailable && !pending ? (
@@ -155,14 +152,20 @@ export function OppfangetInteresseSignalerPanel({
         </p>
       ) : null}
 
-      {!pending && run?.empty ? (
-        <p className="text-sm text-muted-foreground" data-testid="oppfanget-interesse-empty">
+      {!pending && data?.emptyTable ? (
+        <p className="text-sm text-muted-foreground" data-testid="oppfanget-interesse-table-empty">
+          Ingen interessesignaler er lagret ennå. Når innsamlingen har kjørt, vises temaer her.
+        </p>
+      ) : null}
+
+      {!pending && !data?.emptyTable && run?.empty ? (
+        <p className="text-sm text-muted-foreground" data-testid="oppfanget-interesse-run-empty">
           Siste kjøring fant ingen tydelige temaer i vinduet.
         </p>
       ) : null}
 
-      {!pending && !data?.unavailable && run && !run.empty && !showTopics ? (
-        <p className="text-sm text-muted-foreground" data-testid="oppfanget-interesse-empty">
+      {!pending && !data?.emptyTable && !data?.unavailable && run && !run.empty && !showTopics ? (
+        <p className="text-sm text-muted-foreground" data-testid="oppfanget-interesse-run-empty">
           Ingen temarader i siste kjøring.
         </p>
       ) : null}
@@ -176,7 +179,7 @@ export function OppfangetInteresseSignalerPanel({
                 <th scope="col" className="px-2 py-2 font-medium">#</th>
                 <th scope="col" className="px-2 py-2 font-medium">Tema</th>
                 <th scope="col" className="px-2 py-2 font-medium">Score</th>
-                <th scope="col" className="px-2 py-2 font-medium">Δ 24t</th>
+                <th scope="col" className="px-2 py-2 font-medium">Endring siste døgn</th>
                 <th scope="col" className="px-2 py-2 font-medium">Bluesky</th>
                 <th scope="col" className="px-2 py-2 font-medium">Nyheter</th>
               </tr>

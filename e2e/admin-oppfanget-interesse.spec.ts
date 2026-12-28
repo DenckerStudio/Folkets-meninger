@@ -16,6 +16,7 @@ test.describe('Oppfanget interessesignaler', () => {
     await page.goto(E2E_PATH, { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('oppfanget-interesse-signaler')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Interessesignaler' })).toBeVisible();
+    await expect(page.getByText('Laster interessesignaler…')).toHaveCount(0, { timeout: 15_000 });
     await expect(page.getByTestId('oppfanget-interesse-stale')).toHaveCount(0);
     await expect(page.getByTestId('oppfanget-interesse-topic-row')).toContainText('E2E-test tema');
     await expect(page.getByTestId('oppfanget-interesse-collected-at')).toContainText('Hentet');

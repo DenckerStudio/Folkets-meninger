@@ -8,6 +8,7 @@ import {
   OppfangetMobileCards,
 } from '@/components/admin/oppfanget-row-views';
 import type { OppfangetListResponse } from '@/lib/admin/oppfanget/types';
+import { REDDIT_SIGNALS_LIST_LIMIT } from '@/lib/reddit-signals/admin-map';
 import { isOppfangetListResponse } from '@/lib/admin/oppfanget/view-state';
 import type { ResearchBriefsByKind } from '@/lib/admin/research/service';
 import type { ResearchTopicSnapshot } from '@/lib/admin/research/topic-types';
@@ -126,6 +127,12 @@ export function OppfangetRedditArkivPanel({
           ) : null}
           {!pending && rows.length === 0 && !error ? (
             <p className="text-sm text-muted-foreground">Ingen Reddit-rader i arkivet.</p>
+          ) : null}
+          {archive?.redditArchiveLimited ? (
+            <p className="text-sm text-muted-foreground" data-testid="oppfanget-reddit-arkiv-limit">
+              Viser de {REDDIT_SIGNALS_LIST_LIMIT.toLocaleString('nb-NO')} nyeste radene. Arkivet inneholder
+              flere historiske Reddit-signaler.
+            </p>
           ) : null}
           {rows.length > 0 ? (
             <>

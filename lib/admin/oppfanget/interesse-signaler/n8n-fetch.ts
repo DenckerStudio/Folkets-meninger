@@ -2,6 +2,7 @@ import { validateAdminToolUrl } from '@/lib/admin/ops-tools/validate-admin-tool-
 import { fetchJsonWithTimeout, type FetchFn } from '@/lib/admin/system-health/fetch-json';
 import {
   INTERESSE_SIGNAL_FETCH_LIMIT,
+  INTERESSE_SIGNAL_MAX_FETCH_PAGES,
   readInteresseAggregatTableId,
 } from '@/lib/admin/oppfanget/interesse-signaler/config';
 import { parseInteresseAggregatRows } from '@/lib/admin/oppfanget/interesse-signaler/parse-row';
@@ -32,21 +33,22 @@ export type InteresseN8nFetchResult =
     }
   | { ok: false; reason: 'config' | 'http' | 'timeout' | 'network' };
 
-export async function fetchInteresseAggregatRowsFromN8n(
-  fetchImpl: FetchFn = fetch,
-  tableId: string = readInteresseAggregatTableId(),
-  limit: number = INTERESSE_SIGNAL_FETCH_LIMIT,
-): Promise<InteresseN8nFetchResult> {
-  const baseUrl = readN8nApiBaseUrl();
-  const apiKey = readN8nApiKey();
-  if (!baseUrl || !apiKey) {
-    return { ok: false, reason: 'config' };
-  }
-
+async function fetchInteressePage(
+  baseUrl: string,
+  apiKey: string,
+  tableId: string,
+  limit: number,
+  cursor: string | null,
+  fetchImpl: FetchFn,
+): Promise<
+  | { ok: true; rawRows: unknown[]; nextCursor: string | null }
+  | { ok: false; reason: 'http' | 'timeout' | 'network' }
+> {
   const params = new URLSearchParams({
     sortBy: 'run_at:desc',
     limit: String(limit),
   });
+  if (cursor) params.set('cursor', cursor);
   const url = `${baseUrl}/api/v1/data-tables/${encodeURIComponent(tableId)}/rows?${params.toString()}`;
 
   const result = await fetchJsonWithTimeout<N8nDataTableRowsResponse>(
@@ -68,11 +70,52 @@ export async function fetchInteresseAggregatRowsFromN8n(
   }
 
   const rawRows = Array.isArray(result.data.data) ? result.data.data : [];
-  const rows = parseInteresseAggregatRows(rawRows);
+  const next = result.data.nextCursor;
+  return {
+    ok: true,
+    rawRows,
+    nextCursor: typeof next === 'string' && next.trim() ? next : null,
+  };
+}
+
+export async function fetchInteresseAggregatRowsFromN8n(
+  fetchImpl: FetchFn = fetch,
+  tableId: string = readInteresseAggregatTableId(),
+  limit: number = INTERESSE_SIGNAL_FETCH_LIMIT,
+  maxPages: number = INTERESSE_SIGNAL_MAX_FETCH_PAGES,
+): Promise<InteresseN8nFetchResult> {
+  const baseUrl = readN8nApiBaseUrl();
+  const apiKey = readN8nApiKey();
+  if (!baseUrl || !apiKey) {
+    return { ok: false, reason: 'config' };
+  }
+
+  const rawCombined: unknown[] = [];
+  let cursor: string | null = null;
+  let hasNextCursor = false;
+
+  for (let page = 0; page < maxPages; page += 1) {
+    const pageResult = await fetchInteressePage(baseUrl, apiKey, tableId, limit, cursor, fetchImpl);
+    if (!pageResult.ok) {
+      return { ok: false, reason: pageResult.reason };
+    }
+    rawCombined.push(...pageResult.rawRows);
+    if (!pageResult.nextCursor) {
+      hasNextCursor = false;
+      break;
+    }
+    hasNextCursor = true;
+    cursor = pageResult.nextCursor;
+    if (page === maxPages - 1) {
+      hasNextCursor = true;
+    }
+  }
+
+  const rows = parseInteresseAggregatRows(rawCombined);
   const meta: InteresseFetchMeta = {
     rowCount: rows.length,
     limit,
-    hasNextCursor: Boolean(result.data.nextCursor),
+    hasNextCursor,
   };
 
   return { ok: true, rows, meta };

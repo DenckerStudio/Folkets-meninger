@@ -3,6 +3,12 @@ import type { FormbricksFreeTextTheme, FormbricksFreeTextThemeResult } from '@/l
 
 const MAX_ANSWERS_FOR_AI = 40;
 const MAX_THEMES = 6;
+const ANSWER_ID_RE = /^a\d+$/;
+
+export type FormbricksAnswerCatalogEntry = {
+  id: string;
+  text: string;
+};
 
 function tokenKey(value: string): string {
   return value
@@ -14,6 +20,17 @@ function tokenKey(value: string): string {
     .slice(0, 3)
     .join(' ')
     .trim();
+}
+
+/** Stabile svar-id-er (`a0` …) fra rå Formbricks-liste; duplikate svar får egne id-er. */
+export function buildFormbricksAnswerCatalog(answers: string[]): FormbricksAnswerCatalogEntry[] {
+  const catalog: FormbricksAnswerCatalogEntry[] = [];
+  answers.forEach((answer, index) => {
+    const text = answer.trim();
+    if (text.length < 4) return;
+    catalog.push({ id: `a${index}`, text });
+  });
+  return catalog;
 }
 
 export function summarizeFreeTextThemesDeterministic(answers: string[]): FormbricksFreeTextTheme[] {
@@ -39,10 +56,55 @@ export function summarizeFreeTextThemesDeterministic(answers: string[]): Formbri
       title: key.charAt(0).toUpperCase() + key.slice(1),
       summary: `${acc.count} svar handler om dette temaet.`,
       exampleQuotes: acc.examples,
+      answerCount: acc.count,
     }));
 }
 
-function parseAiThemesJson(raw: string): FormbricksFreeTextTheme[] | null {
+type AiThemeRow = FormbricksFreeTextTheme & { answerIds?: string[] };
+
+function totalThemeAnswerCount(themes: FormbricksFreeTextTheme[]): number {
+  return themes.reduce((sum, theme) => sum + (theme.answerCount ?? 0), 0);
+}
+
+export function markAiThemesSampleScope(
+  themes: FormbricksFreeTextTheme[],
+  scope: number,
+  eligible: number,
+): FormbricksFreeTextTheme[] {
+  if (scope >= eligible) return themes;
+  return themes.map((theme) => ({
+    ...theme,
+    answerCountScope: scope,
+    answerCountEligible: eligible,
+    summary: `${theme.summary} (Telling gjelder ${scope} av ${eligible} svar.)`,
+  }));
+}
+
+function parseAnswerId(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const id = value.trim();
+  return ANSWER_ID_RE.test(id) ? id : null;
+}
+
+/** Valider AI-tildeling: kjente id-er, høyst én gang per svar totalt. */
+export function applyAnswerIdsToAiThemes(
+  themes: AiThemeRow[],
+  catalog: FormbricksAnswerCatalogEntry[],
+): FormbricksFreeTextTheme[] {
+  const validIds = new Set(catalog.map((entry) => entry.id));
+  const claimed = new Set<string>();
+  return themes.map((theme) => {
+    const candidates = (theme.answerIds ?? [])
+      .map((id) => parseAnswerId(id))
+      .filter((id): id is string => Boolean(id))
+      .filter((id) => validIds.has(id) && !claimed.has(id));
+    candidates.forEach((id) => claimed.add(id));
+    const { answerIds: _omit, ...rest } = theme;
+    return { ...rest, answerCount: candidates.length };
+  });
+}
+
+function parseAiThemesJson(raw: string): AiThemeRow[] | null {
   const trimmed = raw.trim();
   const jsonStart = trimmed.indexOf('[');
   const jsonEnd = trimmed.lastIndexOf(']');
@@ -50,7 +112,7 @@ function parseAiThemesJson(raw: string): FormbricksFreeTextTheme[] | null {
   try {
     const parsed = JSON.parse(trimmed.slice(jsonStart, jsonEnd + 1)) as unknown;
     if (!Array.isArray(parsed)) return null;
-    const themes: FormbricksFreeTextTheme[] = [];
+    const themes: AiThemeRow[] = [];
     for (const row of parsed) {
       if (!row || typeof row !== 'object') continue;
       const record = row as Record<string, unknown>;
@@ -62,8 +124,13 @@ function parseAiThemesJson(raw: string): FormbricksFreeTextTheme[] | null {
             .map((q) => q.trim().slice(0, 200))
             .slice(0, 3)
         : [];
+      const answerIds = Array.isArray(record.answerIds)
+        ? record.answerIds
+            .map((id) => parseAnswerId(id))
+            .filter((id): id is string => Boolean(id))
+        : [];
       if (!title || !summary) continue;
-      themes.push({ title, summary, exampleQuotes: quotes });
+      themes.push({ title, summary, exampleQuotes: quotes, answerIds });
     }
     return themes.length > 0 ? themes.slice(0, MAX_THEMES) : null;
   } catch {
@@ -75,33 +142,43 @@ export async function summarizeFormbricksFreeTextThemes(args: {
   surveyName: string;
   answers: string[];
 }): Promise<FormbricksFreeTextThemeResult> {
-  const unique = [...new Set(args.answers.map((a) => a.trim()).filter((a) => a.length >= 4))];
-  if (unique.length === 0) {
+  const catalog = buildFormbricksAnswerCatalog(args.answers);
+  if (catalog.length === 0) {
     return { ok: true, groupedBy: 'deterministic', themes: [] };
   }
 
-  const baseline = summarizeFreeTextThemesDeterministic(unique);
+  const deterministicTexts = catalog.map((entry) => entry.text);
+  const baseline = summarizeFreeTextThemesDeterministic(deterministicTexts);
 
-  if (!isAnswerLlmConfigured() || unique.length < 3) {
+  if (!isAnswerLlmConfigured() || catalog.length < 3) {
     return { ok: true, groupedBy: 'deterministic', themes: baseline };
   }
 
-  const sample = unique.slice(0, MAX_ANSWERS_FOR_AI);
+  const sample = catalog.slice(0, MAX_ANSWERS_FOR_AI);
   const prompt = [
     'Du er redaksjonell analytiker for nettavisen Folkets Meninger.',
     'Grupper anonyme fritekstsvar fra en Formbricks-undersøkelse i norske temaer.',
-    'Svar KUN med gyldig JSON: en liste med objekter { "title", "summary", "exampleQuotes" }.',
+    'Svar KUN med gyldig JSON: en liste med objekter { "title", "summary", "exampleQuotes", "answerIds" }.',
+    'answerIds: alle svar-id du plasserer i temaet (fra listen under). Hvert id kan kun brukes i ett tema.',
     'Ikke ta med personnavn, e-post eller identifiserbare detaljer.',
     `Undersøkelse: ${args.surveyName}`,
     'Svar:',
-    ...sample.map((line, index) => `${index + 1}. ${line.slice(0, 300)}`),
+    ...sample.map((entry) => `[${entry.id}] ${entry.text.slice(0, 300)}`),
   ].join('\n');
 
   try {
     const text = await generateWithAnswerLlm(prompt, { timeoutMs: 12_000 });
     const parsed = parseAiThemesJson(text);
     if (parsed) {
-      return { ok: true, groupedBy: 'ai', themes: parsed };
+      const scopedThemes = applyAnswerIdsToAiThemes(parsed, sample);
+      if (totalThemeAnswerCount(scopedThemes) === 0) {
+        return { ok: true, groupedBy: 'deterministic', themes: baseline };
+      }
+      return {
+        ok: true,
+        groupedBy: 'ai',
+        themes: markAiThemesSampleScope(scopedThemes, sample.length, catalog.length),
+      };
     }
   } catch {
     // fall through

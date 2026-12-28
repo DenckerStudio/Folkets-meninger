@@ -8,7 +8,9 @@ import type {
 } from '@/lib/admin/oppfanget/interesse-signaler/types';
 
 const MS_PER_HOUR = 3_600_000;
-const TREND_TARGET_MS = 24 * MS_PER_HOUR;
+const TREND_MIN_HOURS_BEFORE = 18;
+const TREND_MAX_HOURS_BEFORE = 30;
+const TREND_IDEAL_HOURS_BEFORE = 24;
 
 export type InteresseFetchMeta = {
   rowCount: number;
@@ -16,13 +18,13 @@ export type InteresseFetchMeta = {
   hasNextCursor: boolean;
 };
 
-function runAtMs(row: InteresseAggregatRow): number {
-  return new Date(row.runAt).getTime();
+function runAtMs(runAt: string): number {
+  return new Date(runAt).getTime();
 }
 
 function sortRows(rows: InteresseAggregatRow[]): InteresseAggregatRow[] {
   return rows.slice().sort((a, b) => {
-    const byRun = runAtMs(b) - runAtMs(a);
+    const byRun = runAtMs(b.runAt) - runAtMs(a.runAt);
     if (byRun !== 0) return byRun;
     const rankA = a.rank ?? 9999;
     const rankB = b.rank ?? 9999;
@@ -31,35 +33,54 @@ function sortRows(rows: InteresseAggregatRow[]): InteresseAggregatRow[] {
   });
 }
 
-function groupByRunKey(rows: InteresseAggregatRow[]): Map<string, InteresseAggregatRow[]> {
+/** Grupper på full `run_at`, ikke minutt-nivå `run_key`. */
+export function groupInteresseRowsByRunAt(rows: InteresseAggregatRow[]): Map<string, InteresseAggregatRow[]> {
   const map = new Map<string, InteresseAggregatRow[]>();
   for (const row of rows) {
-    const list = map.get(row.runKey) ?? [];
+    const list = map.get(row.runAt) ?? [];
     list.push(row);
-    map.set(row.runKey, list);
+    map.set(row.runAt, list);
   }
   return map;
 }
 
-function orderedRunKeys(groups: Map<string, InteresseAggregatRow[]>): string[] {
-  return [...groups.entries()]
-    .map(([runKey, list]) => ({
-      runKey,
-      runAt: Math.max(...list.map(runAtMs)),
-    }))
-    .sort((a, b) => b.runAt - a.runAt)
-    .map((entry) => entry.runKey);
+function orderedRunAts(groups: Map<string, InteresseAggregatRow[]>): string[] {
+  return [...groups.keys()].sort((a, b) => runAtMs(b) - runAtMs(a));
+}
+
+/** Eldste `run_at` i sortert liste (sidste rad = lavest tid). */
+export function oldestRunAtInSortedRows(rows: InteresseAggregatRow[]): string | null {
+  if (rows.length === 0) return null;
+  return rows[rows.length - 1]?.runAt ?? null;
+}
+
+/**
+ * Fjerner eldste kjøring når paginering kuttes ved sidegrensen (kan ikke brukes til trend).
+ */
+export function dropOldestRunIfPaginatedBoundary(
+  rows: InteresseAggregatRow[],
+  meta: InteresseFetchMeta,
+): { rows: InteresseAggregatRow[]; excludedFromTrend: Set<string> } {
+  const excludedFromTrend = new Set<string>();
+  if (!meta.hasNextCursor || meta.rowCount < meta.limit || rows.length === 0) {
+    return { rows, excludedFromTrend };
+  }
+  const oldest = oldestRunAtInSortedRows(sortRows(rows));
+  if (!oldest) return { rows, excludedFromTrend };
+  excludedFromTrend.add(oldest);
+  const kept = rows.filter((row) => row.runAt !== oldest);
+  return { rows: kept, excludedFromTrend };
 }
 
 function possiblyIncompleteRun(
   rows: InteresseAggregatRow[],
-  runKey: string,
+  runAt: string,
   meta: InteresseFetchMeta,
 ): boolean {
   if (!meta.hasNextCursor || meta.rowCount < meta.limit) return false;
   if (rows.length === 0) return false;
-  const oldestRunKey = rows[rows.length - 1]?.runKey;
-  return oldestRunKey === runKey;
+  const oldest = oldestRunAtInSortedRows(rows);
+  return oldest === runAt;
 }
 
 function delta(current: number, prior: number | undefined): number | null {
@@ -138,42 +159,46 @@ function groupsForRun(
     .sort((a, b) => b.interestScore - a.interestScore);
 }
 
-function pickTrendRunKey(
-  runKeys: string[],
-  groups: Map<string, InteresseAggregatRow[]>,
-  latestKey: string,
+/** Kun kjøringer 18–30 timer før siste snapshot — brukes til «Endring siste døgn». */
+export function pickTrendRunAt(
+  runAts: string[],
+  latestRunAt: string,
+  excludedFromTrend: Set<string>,
 ): string | null {
-  const latestRows = groups.get(latestKey) ?? [];
-  const latestAt = Math.max(...latestRows.map(runAtMs));
+  const latestAt = runAtMs(latestRunAt);
   if (!Number.isFinite(latestAt)) return null;
 
-  let best: { runKey: string; distance: number } | null = null;
-  for (const runKey of runKeys) {
-    if (runKey === latestKey) continue;
-    const rows = groups.get(runKey) ?? [];
-    const runAt = Math.max(...rows.map(runAtMs));
-    if (!Number.isFinite(runAt)) continue;
-    const distance = Math.abs(runAt - (latestAt - TREND_TARGET_MS));
-    if (!best || distance < best.distance) {
-      best = { runKey, distance };
+  let best: { runAt: string; distanceFrom24h: number } | null = null;
+  for (const runAt of runAts) {
+    if (runAt === latestRunAt) continue;
+    if (excludedFromTrend.has(runAt)) continue;
+    const at = runAtMs(runAt);
+    if (!Number.isFinite(at)) continue;
+    const hoursBefore = (latestAt - at) / MS_PER_HOUR;
+    if (hoursBefore < TREND_MIN_HOURS_BEFORE || hoursBefore > TREND_MAX_HOURS_BEFORE) {
+      continue;
+    }
+    const distanceFrom24h = Math.abs(hoursBefore - TREND_IDEAL_HOURS_BEFORE);
+    if (!best || distanceFrom24h < best.distanceFrom24h) {
+      best = { runAt, distanceFrom24h };
     }
   }
-  return best?.runKey ?? null;
+  return best?.runAt ?? null;
 }
 
 function buildRunView(
-  runKey: string,
+  runAt: string,
   runRows: InteresseAggregatRow[],
   allRowsSorted: InteresseAggregatRow[],
   comparisonRows: InteresseAggregatRow[] | null,
   meta: InteresseFetchMeta,
 ): InteresseRunView {
-  const runAt = runRows.map((row) => row.runAt).sort().at(-1) ?? runRows[0]?.runAt ?? '';
+  const runKey = runRows[0]?.runKey ?? runAt;
   const empty = runRows.some((row) => row.kind === 'run_empty');
   return {
     runKey,
     runAt,
-    possiblyIncomplete: possiblyIncompleteRun(allRowsSorted, runKey, meta),
+    possiblyIncomplete: possiblyIncompleteRun(allRowsSorted, runAt, meta),
     empty,
     topics: empty ? [] : topicsForRun(runRows, comparisonRows),
     groups: empty ? [] : groupsForRun(runRows, comparisonRows),
@@ -181,9 +206,9 @@ function buildRunView(
 }
 
 export function isInteresseSnapshotStale(runAtIso: string | null, nowMs: number = Date.now()): boolean {
-  if (!runAtIso) return true;
+  if (!runAtIso) return false;
   const runAt = new Date(runAtIso).getTime();
-  if (!Number.isFinite(runAt)) return true;
+  if (!Number.isFinite(runAt)) return false;
   return nowMs - runAt > INTERESSE_SIGNAL_STALE_AFTER_HOURS * MS_PER_HOUR;
 }
 
@@ -193,14 +218,20 @@ export function aggregateInteresseSignaler(
   options: {
     formatOslo: (iso: string) => string | null;
     nowMs?: number;
+    excludedFromTrend?: Set<string>;
   },
 ): InteresseSignalerPayload {
-  const sorted = sortRows(rawRows);
+  const { rows: boundarySafeRows, excludedFromTrend: boundaryExcluded } =
+    dropOldestRunIfPaginatedBoundary(rawRows, meta);
+  const excludedFromTrend = new Set([...boundaryExcluded, ...(options.excludedFromTrend ?? [])]);
+  const sorted = sortRows(boundarySafeRows);
+
   if (sorted.length === 0) {
     return {
       collectedAtIso: null,
       collectedAtOslo: null,
-      stale: true,
+      stale: false,
+      emptyTable: true,
       signalNote: 'Interessesignal, ikke offentlig mening',
       windowHours: 48,
       unavailable: false,
@@ -209,14 +240,15 @@ export function aggregateInteresseSignaler(
     };
   }
 
-  const groups = groupByRunKey(sorted);
-  const runKeys = orderedRunKeys(groups);
-  const latestKey = runKeys[0];
-  if (!latestKey) {
+  const groups = groupInteresseRowsByRunAt(sorted);
+  const runAts = orderedRunAts(groups);
+  const latestRunAt = runAts[0];
+  if (!latestRunAt) {
     return {
       collectedAtIso: null,
       collectedAtOslo: null,
-      stale: true,
+      stale: false,
+      emptyTable: true,
       signalNote: sorted[0]?.signalNote ?? 'Interessesignal, ikke offentlig mening',
       windowHours: sorted[0]?.windowHours ?? 48,
       unavailable: false,
@@ -225,31 +257,30 @@ export function aggregateInteresseSignaler(
     };
   }
 
-  const trendKey = pickTrendRunKey(runKeys, groups, latestKey);
-  const comparisonRows = trendKey ? groups.get(trendKey) ?? null : null;
+  const trendRunAt = pickTrendRunAt(runAts, latestRunAt, excludedFromTrend);
+  const comparisonRows = trendRunAt ? groups.get(trendRunAt) ?? null : null;
   const latestRun = buildRunView(
-    latestKey,
-    groups.get(latestKey) ?? [],
+    latestRunAt,
+    groups.get(latestRunAt) ?? [],
     sorted,
     comparisonRows,
     meta,
   );
 
-  const trendRunAtIso = comparisonRows
-    ? comparisonRows.map((row) => row.runAt).sort().at(-1) ?? null
-    : null;
-
-  const windowHours = sorted.find((row) => row.runKey === latestKey)?.windowHours ?? 48;
-  const signalNote = sorted.find((row) => row.runKey === latestKey)?.signalNote ?? 'Interessesignal, ikke offentlig mening';
+  const windowHours = sorted.find((row) => row.runAt === latestRunAt)?.windowHours ?? 48;
+  const signalNote =
+    sorted.find((row) => row.runAt === latestRunAt)?.signalNote ??
+    'Interessesignal, ikke offentlig mening';
 
   return {
     collectedAtIso: latestRun.runAt,
     collectedAtOslo: options.formatOslo(latestRun.runAt),
     stale: isInteresseSnapshotStale(latestRun.runAt, options.nowMs),
+    emptyTable: false,
     signalNote,
     windowHours,
     unavailable: false,
     latestRun,
-    trendRunAtIso,
+    trendRunAtIso: trendRunAt,
   };
 }

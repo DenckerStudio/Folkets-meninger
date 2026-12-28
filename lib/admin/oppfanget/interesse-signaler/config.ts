@@ -8,6 +8,8 @@ export function readInteresseAggregatTableId(): string {
 
 export const INTERESSE_SIGNAL_FETCH_LIMIT = 250;
 
+export const INTERESSE_SIGNAL_MAX_FETCH_PAGES = 4;
+
 export const INTERESSE_SIGNAL_STALE_AFTER_HOURS = 13;
 
 export const INTERESSE_SIGNAL_DEFAULT_NOTE =
