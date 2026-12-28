@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -9,7 +9,11 @@ import { Input } from '@/components/ui/input';
 import type { WeeklyNewsletterDraft } from '@/lib/admin/publishing-studio/weekly-newsletter/types';
 import type { PublishingStudioCapabilities } from '@/lib/admin/publishing-studio/integration-status';
 import { publishingDraftApprovedForExternalSync } from '@/lib/admin/publishing-studio/draft-state';
+import type { PublishingWorkflowStatus } from '@/lib/admin/publishing-studio/draft-state';
+import type { NewsletterDraftRow } from '@/lib/admin/publishing-studio/service';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
+import { PUBLIC_APP_URL, routes } from '@/lib/routes';
+import { WeeklyHtmlSandboxPreview } from '@/components/admin/publishing-studio/weekly-html-sandbox-preview';
 
 type WeeklyNewsletterApiPaths = {
   weeklyGenerate: string;
@@ -22,6 +26,28 @@ type Props = {
   capabilities: PublishingStudioCapabilities;
   apiPaths?: WeeklyNewsletterApiPaths;
 };
+
+const WEEKLY_ITEM_ID = 'weekly-html';
+
+function buildNewsletterPayload(draft: WeeklyNewsletterDraft) {
+  const weeklyLanding = `${PUBLIC_APP_URL.replace(/\/$/, '')}${routes.blogg}`;
+  return {
+    subject: draft.subject,
+    preheader: draft.preheader,
+    intro_text: draft.preheader,
+    body_html: draft.html,
+    weekly_sources: draft.sources,
+    items: [
+      {
+        id: WEEKLY_ITEM_ID,
+        kind: 'custom' as const,
+        title: draft.subject.trim() || 'Ukens nyhetsbrev',
+        url: weeklyLanding,
+        teaser: 'Ukens nyhetsbrev generert fra fast mal',
+      },
+    ],
+  };
+}
 
 export function WeeklyNewsletterBuilder({ capabilities, apiPaths }: Props) {
   const paths = useMemo<WeeklyNewsletterApiPaths>(
@@ -39,10 +65,36 @@ export function WeeklyNewsletterBuilder({ capabilities, apiPaths }: Props) {
   const [message, setMessage] = useState<string | null>(null);
   const [draft, setDraft] = useState<WeeklyNewsletterDraft | null>(null);
   const [savedDraftId, setSavedDraftId] = useState<string | null>(null);
-  const [workflowStatus, setWorkflowStatus] = useState<
-    'draft' | 'til_godkjenning' | 'godkjent' | null
-  >(null);
+  const [workflowStatus, setWorkflowStatus] = useState<PublishingWorkflowStatus | null>(null);
   const [viewport, setViewport] = useState<'desktop' | 'mobile'>('mobile');
+
+  const reloadSavedDraft = useCallback(async () => {
+    if (!savedDraftId) return;
+    try {
+      const res = await fetch(paths.newsletterDraft(savedDraftId), { cache: 'no-store' });
+      const json = (await res.json()) as { draft?: NewsletterDraftRow; error?: string };
+      if (!res.ok || !json.draft) return;
+      setWorkflowStatus(json.draft.workflowStatus);
+      if (json.draft.bodyHtml) {
+        setDraft((prev) =>
+          prev
+            ? {
+                ...prev,
+                subject: json.draft!.subject,
+                preheader: json.draft!.preheader,
+                html: json.draft!.bodyHtml,
+              }
+            : prev,
+        );
+      }
+    } catch {
+      // ignorer — bruker kan lagre på nytt
+    }
+  }, [paths, savedDraftId]);
+
+  useEffect(() => {
+    void reloadSavedDraft();
+  }, [reloadSavedDraft]);
 
   const generate = useCallback(async () => {
     setBusy(true);
@@ -71,26 +123,17 @@ export function WeeklyNewsletterBuilder({ capabilities, apiPaths }: Props) {
     setBusy(true);
     setMessage(null);
     try {
-      const res = await fetch(paths.newsletterDrafts, {
-        method: 'POST',
+      const payload = buildNewsletterPayload(draft);
+      const url = savedDraftId ? paths.newsletterDraft(savedDraftId) : paths.newsletterDrafts;
+      const method = savedDraftId ? 'PATCH' : 'POST';
+      const res = await fetch(url, {
+        method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          subject: draft.subject,
-          preheader: draft.preheader,
-          intro_text: draft.preheader,
-          items: [
-            {
-              id: 'weekly-html',
-              kind: 'custom',
-              title: draft.subject,
-              url: '',
-              teaser: 'Ukens nyhetsbrev generert fra fast mal',
-            },
-          ],
-        }),
+        credentials: 'same-origin',
+        body: JSON.stringify(payload),
       });
       const json = (await res.json()) as {
-        draft?: { id: string; workflowStatus: string };
+        draft?: { id: string; workflowStatus: PublishingWorkflowStatus };
         error?: string;
       };
       if (!res.ok || !json.draft) {
@@ -98,12 +141,12 @@ export function WeeklyNewsletterBuilder({ capabilities, apiPaths }: Props) {
         return;
       }
       setSavedDraftId(json.draft.id);
-      setWorkflowStatus('draft');
+      setWorkflowStatus(json.draft.workflowStatus);
       setMessage('Lagret som nyhetsbrev-utkast. Send til utkastkø når du er klar.');
     } finally {
       setBusy(false);
     }
-  }, [draft, paths.newsletterDrafts]);
+  }, [draft, paths, savedDraftId]);
 
   const submitForApproval = useCallback(async () => {
     if (!savedDraftId) {
@@ -113,19 +156,21 @@ export function WeeklyNewsletterBuilder({ capabilities, apiPaths }: Props) {
     setBusy(true);
     setMessage(null);
     try {
-      const res = await fetch(paths.newsletterDraft(savedDraftId),
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ workflow_status: 'til_godkjenning' }),
-        },
-      );
-      const json = (await res.json()) as { draft?: { workflowStatus: string }; error?: string };
+      const res = await fetch(paths.newsletterDraft(savedDraftId), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ workflow_status: 'til_godkjenning' }),
+      });
+      const json = (await res.json()) as {
+        draft?: { workflowStatus: PublishingWorkflowStatus };
+        error?: string;
+      };
       if (!res.ok) {
         setMessage(json.error ?? 'Kunne ikke sende til utkastkøen.');
         return;
       }
-      setWorkflowStatus('til_godkjenning');
+      setWorkflowStatus(json.draft?.workflowStatus ?? 'til_godkjenning');
       setMessage('Sendt til utkastkøen for godkjenning.');
     } finally {
       setBusy(false);
@@ -133,9 +178,8 @@ export function WeeklyNewsletterBuilder({ capabilities, apiPaths }: Props) {
   }, [paths, savedDraftId]);
 
   const sendListmonkDraft = useCallback(async () => {
-    if (!draft) return;
-    if (!workflowStatus || !publishingDraftApprovedForExternalSync(workflowStatus)) {
-      setMessage('Utkastet må godkjennes i utkastkøen før Listmonk.');
+    if (!savedDraftId) {
+      setMessage('Lagre utkastet først.');
       return;
     }
     if (!capabilities.newsletter.listmonkSyncAvailable) {
@@ -145,15 +189,22 @@ export function WeeklyNewsletterBuilder({ capabilities, apiPaths }: Props) {
     setBusy(true);
     setMessage(null);
     try {
+      const statusRes = await fetch(paths.newsletterDraft(savedDraftId), { cache: 'no-store' });
+      const statusJson = (await statusRes.json()) as { draft?: NewsletterDraftRow };
+      const currentStatus = statusJson.draft?.workflowStatus ?? workflowStatus;
+      if (statusJson.draft) {
+        setWorkflowStatus(statusJson.draft.workflowStatus);
+      }
+      if (!currentStatus || !publishingDraftApprovedForExternalSync(currentStatus)) {
+        setMessage('Utkastet må godkjennes i utkastkøen før Listmonk.');
+        return;
+      }
+
       const res = await fetch(paths.weeklyListmonk, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({
-          name: draft.subject.slice(0, 200),
-          subject: draft.subject,
-          body: draft.html,
-        }),
+        body: JSON.stringify({ newsletter_draft_id: savedDraftId }),
       });
       const json = (await res.json()) as { message?: string; error?: string };
       if (!res.ok) {
@@ -161,10 +212,17 @@ export function WeeklyNewsletterBuilder({ capabilities, apiPaths }: Props) {
         return;
       }
       setMessage(json.message ?? 'Utkast opprettet i Listmonk (kun draft).');
+      await reloadSavedDraft();
     } finally {
       setBusy(false);
     }
-  }, [capabilities.newsletter.listmonkSyncAvailable, draft, paths.weeklyListmonk, workflowStatus]);
+  }, [
+    capabilities.newsletter.listmonkSyncAvailable,
+    paths.weeklyListmonk,
+    reloadSavedDraft,
+    savedDraftId,
+    workflowStatus,
+  ]);
 
   return (
     <div className="space-y-6" lang="nb-NO">
@@ -209,7 +267,7 @@ export function WeeklyNewsletterBuilder({ capabilities, apiPaths }: Props) {
           className="min-h-11"
           disabled={
             busy ||
-            !draft ||
+            !savedDraftId ||
             !capabilities.newsletter.listmonkSyncAvailable ||
             !workflowStatus ||
             !publishingDraftApprovedForExternalSync(workflowStatus)
@@ -218,6 +276,14 @@ export function WeeklyNewsletterBuilder({ capabilities, apiPaths }: Props) {
         >
           Send utkast til Listmonk
         </Button>
+        {savedDraftId && workflowStatus === 'til_godkjenning' ? (
+          <Link
+            href={`${adminHubRoutes.godkjenning}?type=publisering&item=${encodeURIComponent(`nyhetsbrev-utkast:${savedDraftId}`)}`}
+            className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm font-medium text-brand hover:bg-muted"
+          >
+            Åpne i utkastkøen
+          </Link>
+        ) : null}
       </div>
 
       {message ? (
@@ -303,10 +369,7 @@ export function WeeklyNewsletterBuilder({ capabilities, apiPaths }: Props) {
               }
               data-testid="weekly-nl-html-preview"
             >
-              <div
-                className="h-[min(70vh,36rem)] overflow-auto bg-white p-2 text-sm"
-                dangerouslySetInnerHTML={{ __html: draft.html }}
-              />
+              <WeeklyHtmlSandboxPreview html={draft.html} title="Ukens nyhetsbrev" />
             </div>
           </div>
         </div>

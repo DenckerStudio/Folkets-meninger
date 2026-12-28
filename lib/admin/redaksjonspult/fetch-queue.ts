@@ -34,6 +34,10 @@ import {
   listNewsletterDraftsForAdmin,
   listSomeDraftsForAdmin,
 } from '@/lib/admin/publishing-studio/service';
+import {
+  publishingNewsletterDraftQueuedForApproval,
+  publishingSomeDraftQueuedForApproval,
+} from '@/lib/admin/publishing-studio/workflow-patch';
 
 function reviewHref(key: string): string {
   return godkjenningHref('alle', { item: key });
@@ -363,7 +367,7 @@ export async function fetchEditorialQueueItems(
 
   if (!someStudio.tableMissing) {
     for (const draft of someStudio.drafts) {
-      if (draft.workflowStatus !== 'til_godkjenning') continue;
+      if (!publishingSomeDraftQueuedForApproval(draft)) continue;
       const updatedAt = draft.updatedAt;
       const status: EditorialQueueStatus = 'til_vurdering';
       const key = editorialQueueItemKey('some-utkast', draft.id);
@@ -388,7 +392,7 @@ export async function fetchEditorialQueueItems(
 
   if (!newsletterStudio.tableMissing) {
     for (const draft of newsletterStudio.drafts) {
-      if (draft.workflowStatus !== 'til_godkjenning') continue;
+      if (!publishingNewsletterDraftQueuedForApproval(draft)) continue;
       const updatedAt = draft.updatedAt;
       const status: EditorialQueueStatus = 'til_vurdering';
       const key = editorialQueueItemKey('nyhetsbrev-utkast', draft.id);

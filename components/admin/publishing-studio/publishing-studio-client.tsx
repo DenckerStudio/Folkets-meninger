@@ -46,7 +46,6 @@ import { ABOUT_BLOG_CATEGORY_SLUG } from '@/lib/blog/about-blog-constants';
 import { PUBLIC_APP_URL, routes } from '@/lib/routes';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import {
-  defaultNextOsloMorningUtc,
   osloLocalDateTimeToUtcDate,
   utcIsoToOsloLocalInput,
 } from '@/lib/format/oslo-datetime';
@@ -313,7 +312,7 @@ export function PublishingStudioClient({
     }
   };
 
-  const sendSomeDraftToPostiz = async (mode: 'draft' | 'schedule') => {
+  const sendSomeDraftToPostiz = async () => {
     if (!selectedSome) {
       setStudioMessage('Velg et utkast før du sender til Postiz.', 'error');
       return;
@@ -321,25 +320,12 @@ export function PublishingStudioClient({
     setBusy(true);
     setStudioMessage(null, 'info');
     try {
-      const body: { mode: 'draft' | 'schedule'; publish_at?: string } = { mode };
-      if (mode === 'schedule') {
-        const publishAtLocal = someForm.scheduledAtLocal.trim()
-          ? someForm.scheduledAtLocal
-          : utcIsoToOsloLocalInput(defaultNextOsloMorningUtc().toISOString());
-        const publishAt = osloLocalDateTimeToUtcDate(publishAtLocal);
-        if (!publishAt || publishAt.getTime() <= Date.now()) {
-          setStudioMessage('Velg et planlagt tidspunkt i fremtiden (Europe/Oslo).', 'error');
-          return;
-        }
-        body.publish_at = publishAt.toISOString();
-      }
-
       const res = await fetch(
         `/api/admin/publishing-studio/some-drafts/${encodeURIComponent(selectedSome.id)}/postiz`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
+          body: JSON.stringify({ mode: 'draft' }),
         },
       );
       const json = await readPublishingStudioJson<{
@@ -348,31 +334,16 @@ export function PublishingStudioClient({
         message?: string;
       }>(res);
       if (!json.ok || !json.data?.draft) {
-        setStudioMessage(
-          json.error ??
-            (mode === 'draft'
-              ? 'Kunne ikke sende utkast til Postiz.'
-              : 'Kunne ikke planlegge utkast i Postiz.'),
-          'error',
-        );
+        setStudioMessage(json.error ?? 'Kunne ikke sende utkast til Postiz.', 'error');
         return;
       }
       setSomeDrafts((prev) =>
         prev.map((d) => (d.id === json.data!.draft!.id ? json.data!.draft! : d)),
       );
       syncSomeForm(json.data.draft);
-      setStudioMessage(
-        json.data.message ??
-          (mode === 'draft' ? 'Utkast sendt til Postiz.' : 'Planlagt i Postiz.'),
-        'success',
-      );
+      setStudioMessage(json.data.message ?? 'Utkast sendt til Postiz.', 'success');
     } catch {
-      setStudioMessage(
-        mode === 'draft'
-          ? 'Kunne ikke sende utkast til Postiz — nettverksfeil. Prøv igjen.'
-          : 'Kunne ikke planlegge i Postiz — nettverksfeil. Prøv igjen.',
-        'error',
-      );
+      setStudioMessage('Kunne ikke sende utkast til Postiz — nettverksfeil. Prøv igjen.', 'error');
     } finally {
       setBusy(false);
     }
@@ -611,6 +582,13 @@ export function PublishingStudioClient({
           <h3 id={`${tablistId}-blogg`} className="text-base font-semibold text-foreground">
             Bloggutkast til vurdering
           </h3>
+          <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-3">
+            <p className="text-sm font-medium text-foreground">Kortlenke til blogginnlegg</p>
+            <p className="text-xs text-muted-foreground">
+              Lim inn publisert eller planlagt artikkel-URL — Shlink bruker samme domene som før.
+            </p>
+            <BlogShortLinkField />
+          </div>
           <BlogDraftReview />
         </section>
       ) : tab === 'ord-vs-handling' ? (
@@ -877,18 +855,9 @@ export function PublishingStudioClient({
                             type="button"
                             className="min-h-11"
                             disabled={busy || someTableMissing || !someExternallyApproved}
-                            onClick={() => void sendSomeDraftToPostiz('draft')}
+                            onClick={() => void sendSomeDraftToPostiz()}
                           >
                             Send som utkast til Postiz
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            className="min-h-11"
-                            disabled={busy || someTableMissing || !someExternallyApproved}
-                            onClick={() => void sendSomeDraftToPostiz('schedule')}
-                          >
-                            Planlegg i Postiz (08:00 neste dag)
                           </Button>
                         </>
                       ) : (
@@ -1321,6 +1290,26 @@ function fromLocalInputValue(value: string): string | null {
 function normalizeSomeLinkUrl(value: string): string | null {
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
+}
+
+function BlogShortLinkField() {
+  const [blogUrl, setBlogUrl] = useState(`${PUBLIC_APP_URL}${routes.blogg}`);
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+      <div className="min-w-0 flex-1 space-y-1">
+        <label htmlFor="blog-short-link-url" className="text-sm font-medium text-foreground">
+          Artikkel-URL
+        </label>
+        <Input
+          id="blog-short-link-url"
+          value={blogUrl}
+          onChange={(event) => setBlogUrl(event.target.value)}
+          className="min-h-11"
+        />
+      </div>
+      <ShortLinkCopyButton longUrl={blogUrl} tags={['blogg', 'publiseringsstudio']} />
+    </div>
+  );
 }
 
 function StudioActionStatus({

@@ -6,7 +6,10 @@ import type { EditorialQueueContentType } from '@/lib/admin/redaksjonspult/types
 import type { NewsletterDraftRow, SomeDraftRow } from '@/lib/admin/publishing-studio/service';
 import { SOME_CHANNEL_LABELS } from '@/lib/admin/publishing-studio/channels';
 import { NewsletterEmailPreview } from '@/components/admin/publishing-studio/newsletter-email-preview';
+import { WeeklyHtmlSandboxPreview } from '@/components/admin/publishing-studio/weekly-html-sandbox-preview';
+import { RedaksjonspultFaktakvitteringPanel } from '@/components/admin/redaksjonspult-faktakvittering-panel';
 import { SomeChannelPreviewCard } from '@/components/admin/publishing-studio/some-channel-preview';
+import { parseEditorialFactReceipt } from '@/lib/admin/redaksjonspult/fact-receipt-display';
 import {
   composeSomePostText,
   someLengthStatus,
@@ -127,6 +130,17 @@ export function PublishingDraftGodkjenningReview({
               </a>
             </p>
           ) : null}
+          <div className="border-t border-border pt-4">
+            <h3 className="text-sm font-semibold text-foreground">Intern faktakvittering</h3>
+            <RedaksjonspultFaktakvitteringPanel
+              className="mt-2"
+              parsed={
+                someDraft.internalFactReceipt && Object.keys(someDraft.internalFactReceipt).length > 0
+                  ? parseEditorialFactReceipt(JSON.stringify(someDraft.internalFactReceipt))
+                  : parseEditorialFactReceipt(null)
+              }
+            />
+          </div>
           {message ? (
             <p className="text-sm text-emerald-700 dark:text-emerald-400" role="status">
               {message}
@@ -178,6 +192,18 @@ export function PublishingDraftGodkjenningReview({
             <p className="text-sm text-muted-foreground">{newsletterDraft.preheader}</p>
           ) : null}
           <p className="whitespace-pre-wrap text-sm text-muted-foreground">{newsletterDraft.introText}</p>
+          {newsletterDraft.weeklySources ? (
+            <div className="rounded-lg border border-border bg-muted/20 p-3 text-xs text-muted-foreground">
+              <p className="font-medium text-foreground">Kilder (ukentlig mal)</p>
+              <p>Vindu: {newsletterDraft.weeklySources.windowLabel}</p>
+              <p>
+                Søk/hvorfor:{' '}
+                {newsletterDraft.weeklySources.searchInsight.whySource === 'ai'
+                  ? 'lokal AI med tall'
+                  : 'deterministisk'}
+              </p>
+            </div>
+          ) : null}
           <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
             {newsletterDraft.items.map((item) => (
               <li key={item.id}>
@@ -214,13 +240,21 @@ export function PublishingDraftGodkjenningReview({
             Listmonk får kun utkast med status draft etter manuell overføring — ingen auto-send.
           </p>
         </section>
-        <NewsletterEmailPreview
-          subject={newsletterDraft.subject}
-          preheader={newsletterDraft.preheader}
-          introText={newsletterDraft.introText}
-          items={newsletterDraft.items}
-          viewport="mobile"
-        />
+        {newsletterDraft.bodyHtml.trim() ? (
+          <WeeklyHtmlSandboxPreview
+            html={newsletterDraft.bodyHtml}
+            title="Nyhetsbrev HTML"
+            className="h-[min(70vh,36rem)] w-full rounded-lg border border-border bg-white"
+          />
+        ) : (
+          <NewsletterEmailPreview
+            subject={newsletterDraft.subject}
+            preheader={newsletterDraft.preheader}
+            introText={newsletterDraft.introText}
+            items={newsletterDraft.items}
+            viewport="mobile"
+          />
+        )}
       </div>
     );
   }

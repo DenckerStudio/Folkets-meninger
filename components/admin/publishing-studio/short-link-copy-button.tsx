@@ -4,6 +4,19 @@ import { useState } from 'react';
 import { Link2, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
+export function extractShortUrlFromShlinkResponse(json: {
+  shortUrl?: string | { shortUrl?: string };
+}): string | null {
+  if (typeof json.shortUrl === 'string' && json.shortUrl.trim()) {
+    return json.shortUrl.trim();
+  }
+  if (json.shortUrl && typeof json.shortUrl === 'object') {
+    const nested = json.shortUrl.shortUrl;
+    if (typeof nested === 'string' && nested.trim()) return nested.trim();
+  }
+  return null;
+}
+
 type Props = {
   longUrl: string;
   tags?: string[];
@@ -39,14 +52,14 @@ export function ShortLinkCopyButton({
         body: JSON.stringify({ longUrl: trimmed, tags }),
       });
       const json = (await res.json()) as {
-        shortUrl?: { shortUrl?: string };
+        shortUrl?: string | { shortUrl?: string };
         error?: string;
       };
-      if (!res.ok || !json.shortUrl?.shortUrl) {
+      const short = extractShortUrlFromShlinkResponse(json);
+      if (!res.ok || !short) {
         setError(json.error ?? 'Kunne ikke opprette kortlenke.');
         return;
       }
-      const short = json.shortUrl.shortUrl;
       onShortUrl?.(short);
       try {
         await navigator.clipboard.writeText(short);

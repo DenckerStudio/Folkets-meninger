@@ -19,8 +19,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Mangler longUrl' }, { status: 400 });
   }
 
-  return NextResponse.json({
-    shortUrl: {
+  return NextResponse.json(
+    {
       shortCode: 'e2e-flow',
       shortUrl: 'https://lenke.heyklever.app/e2e-flow',
       longUrl,
@@ -28,5 +28,6 @@ export async function POST(request: Request) {
       tags: ['e2e'],
       visitCount: 0,
     },
-  });
+    { status: 201 },
+  );
 }

@@ -11,5 +11,14 @@ assert.match(migration, /til_godkjenning/);
 assert.match(migration, /godkjent/);
 assert.match(migration, /publishing_some_drafts_workflow_status_check/);
 assert.match(migration, /publishing_newsletter_drafts_workflow_status_check/);
+assert.match(migration, /^BEGIN;/m);
+assert.match(migration, /lock_timeout/);
+
+const bodyHtmlMigration = readFileSync(
+  join(process.cwd(), 'supabase/migrations/20261228103000_publishing_newsletter_body_html.sql'),
+  'utf8',
+);
+assert.match(bodyHtmlMigration, /body_html/);
+assert.match(bodyHtmlMigration, /weekly_sources/);
 
 console.log('lib/admin/publishing-studio/publishing-approval-migration.test.ts: ok');

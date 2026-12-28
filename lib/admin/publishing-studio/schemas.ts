@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { PUBLISHING_SOME_CHANNELS, normalizeHashtags } from '@/lib/admin/publishing-studio/channels';
 import { PUBLISHING_WORKFLOW_STATUSES } from '@/lib/admin/publishing-studio/draft-state';
+import { PUBLISHING_WORKFLOW_STATUSES_CLIENT } from '@/lib/admin/publishing-studio/workflow-patch';
+
+const clientWorkflowStatusSchema = z.enum(PUBLISHING_WORKFLOW_STATUSES_CLIENT);
 
 const relatedKindSchema = z
   .enum(['blog', 'sak', 'ord_vs_handling', 'debatten', 'search'])
@@ -26,7 +29,7 @@ const someDraftCoreSchema = z.object({
   related_kind: relatedKindSchema,
   related_id: z.string().max(200).nullable().optional(),
   related_title: z.string().max(300).nullable().optional(),
-  workflow_status: z.enum(PUBLISHING_WORKFLOW_STATUSES),
+  workflow_status: clientWorkflowStatusSchema,
   scheduled_at: z.string().datetime().nullable().optional(),
 });
 
@@ -36,7 +39,7 @@ export const someDraftCreateSchema = someDraftCoreSchema
     channel: z.enum(PUBLISHING_SOME_CHANNELS),
     body_text: z.string().max(8000).optional().default(''),
     hashtags: z.array(z.string().max(80)).max(12).optional().default([]),
-    workflow_status: z.enum(PUBLISHING_WORKFLOW_STATUSES).optional().default('draft'),
+    workflow_status: clientWorkflowStatusSchema.optional().default('draft'),
   });
 
 export const someDraftPatchSchema = someDraftCoreSchema
@@ -59,19 +62,31 @@ const newsletterDraftCoreSchema = z.object({
   subject: z.string().max(200),
   preheader: z.string().max(200),
   intro_text: z.string().max(8000),
+  body_html: z.string().max(120_000).optional(),
+  weekly_sources: z.record(z.string(), z.unknown()).optional(),
   items: z.array(newsletterItemSchema).max(24),
-  workflow_status: z.enum(PUBLISHING_WORKFLOW_STATUSES),
+  workflow_status: clientWorkflowStatusSchema,
   scheduled_at: z.string().datetime().nullable().optional(),
 });
 
 export const newsletterDraftCreateSchema = newsletterDraftCoreSchema
-  .partial({ subject: true, preheader: true, intro_text: true, items: true, workflow_status: true })
+  .partial({
+    subject: true,
+    preheader: true,
+    intro_text: true,
+    body_html: true,
+    weekly_sources: true,
+    items: true,
+    workflow_status: true,
+  })
   .extend({
     subject: z.string().max(200).optional().default(''),
     preheader: z.string().max(200).optional().default(''),
     intro_text: z.string().max(8000).optional().default(''),
+    body_html: z.string().max(120_000).optional().default(''),
+    weekly_sources: z.record(z.string(), z.unknown()).optional().default({}),
     items: z.array(newsletterItemSchema).max(24).optional().default([]),
-    workflow_status: z.enum(PUBLISHING_WORKFLOW_STATUSES).optional().default('draft'),
+    workflow_status: clientWorkflowStatusSchema.optional().default('draft'),
   });
 
 export const newsletterDraftPatchSchema = newsletterDraftCoreSchema
@@ -80,6 +95,17 @@ export const newsletterDraftPatchSchema = newsletterDraftCoreSchema
     listmonk_campaign_ref: z.string().max(200).nullable().optional(),
   })
   .refine((value) => Object.keys(value).length > 0, { message: 'Tom oppdatering' });
+
+/** Kun utkastkøen: godkjenn eller avvis et utkast som ligger til godkjenning. */
+export const publishingDraftGodkjenningPatchSchema = z
+  .object({
+    workflow_status: z.enum(['godkjent', 'avvist']),
+  })
+  .strict();
+
+export const weeklyListmonkSyncSchema = z.object({
+  newsletter_draft_id: z.string().uuid(),
+});
 
 export function sanitizeSomeHashtagsInput(raw: string[] | undefined): string[] {
   return normalizeHashtags(raw ?? []);

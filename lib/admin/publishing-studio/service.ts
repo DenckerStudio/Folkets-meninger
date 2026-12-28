@@ -8,6 +8,12 @@ import {
   resolveWorkflowStatus,
   type PublishingWorkflowStatus,
 } from '@/lib/admin/publishing-studio/draft-state';
+import type { WeeklyNewsletterSources } from '@/lib/admin/publishing-studio/weekly-newsletter/types';
+import {
+  newsletterPatchTouchesContent,
+  resolvePublishingWorkflowPatch,
+  somePatchTouchesContent,
+} from '@/lib/admin/publishing-studio/workflow-patch';
 import type { NewsletterDraftItem } from '@/lib/admin/publishing-studio/newsletter-checklist';
 import { milestoneFromGenerationFingerprint } from '@/lib/admin/publishing-studio/some-motor/sak-milestone';
 import { getServiceSupabase } from '@/lib/supabase';
@@ -37,6 +43,8 @@ export type NewsletterDraftRow = {
   subject: string;
   preheader: string;
   introText: string;
+  bodyHtml: string;
+  weeklySources: WeeklyNewsletterSources | null;
   items: NewsletterDraftItem[];
   scheduledAt: string | null;
   listmonkCampaignRef: string | null;
@@ -133,6 +141,11 @@ function parseNewsletterItems(raw: unknown): NewsletterDraftItem[] {
   return items;
 }
 
+function parseWeeklySources(raw: unknown): WeeklyNewsletterSources | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  return raw as WeeklyNewsletterSources;
+}
+
 function parseNewsletterRow(raw: Record<string, unknown>): NewsletterDraftRow {
   return {
     id: String(raw.id),
@@ -140,6 +153,8 @@ function parseNewsletterRow(raw: Record<string, unknown>): NewsletterDraftRow {
     subject: String(raw.subject ?? ''),
     preheader: String(raw.preheader ?? ''),
     introText: String(raw.intro_text ?? ''),
+    bodyHtml: typeof raw.body_html === 'string' ? raw.body_html : '',
+    weeklySources: parseWeeklySources(raw.weekly_sources),
     items: parseNewsletterItems(raw.items),
     scheduledAt: typeof raw.scheduled_at === 'string' ? raw.scheduled_at : null,
     listmonkCampaignRef:
@@ -153,7 +168,7 @@ const SOME_SELECT =
   'id, channel, workflow_status, body_text, link_url, hashtags, related_kind, related_id, related_title, scheduled_at, postiz_draft_ref, generation_fingerprint, auto_source_kind, internal_fact_receipt, created_at, updated_at';
 
 const NEWSLETTER_SELECT =
-  'id, workflow_status, subject, preheader, intro_text, items, scheduled_at, listmonk_campaign_ref, created_at, updated_at';
+  'id, workflow_status, subject, preheader, intro_text, body_html, weekly_sources, items, scheduled_at, listmonk_campaign_ref, created_at, updated_at';
 
 export async function listSomeDraftsForAdmin(options?: {
   includeRejected?: boolean;
@@ -255,20 +270,18 @@ export async function updateSomeDraftForAdmin(
   if (existing.tableMissing) return { draft: null, tableMissing: true };
   if (!existing.draft) return { draft: null, tableMissing: false };
 
-  const nextStatus = resolveWorkflowStatus({
-    workflowStatus:
-      patch.workflow_status !== undefined
-        ? parsePublishingWorkflowStatus(String(patch.workflow_status))
-        : existing.draft.workflowStatus,
-    scheduledAt:
-      patch.scheduled_at !== undefined
-        ? (patch.scheduled_at as string | null)
-        : existing.draft.scheduledAt,
+  const workflowResolved = resolvePublishingWorkflowPatch({
+    existing: existing.draft.workflowStatus,
+    patch,
+    touchesContent: somePatchTouchesContent(patch),
   });
+  if (!workflowResolved.ok) {
+    return { draft: null, tableMissing: false, error: workflowResolved.error };
+  }
 
   const updatePayload: Record<string, unknown> = {
     updated_by: actorUserId,
-    workflow_status: nextStatus,
+    workflow_status: workflowResolved.workflowStatus,
   };
 
   for (const key of [
@@ -397,7 +410,7 @@ export async function createAutoSomeDraftIfAbsent(
     related_kind: input.related_kind ?? null,
     related_id: input.related_id ?? null,
     related_title: input.related_title ?? null,
-    workflow_status: 'draft',
+    workflow_status: 'til_godkjenning',
     scheduled_at: null,
     generation_fingerprint: input.generation_fingerprint ?? null,
     auto_source_kind: input.auto_source_kind ?? null,
@@ -485,6 +498,8 @@ export async function createNewsletterDraftForAdmin(
       subject: input.subject ?? '',
       preheader: input.preheader ?? '',
       intro_text: input.intro_text ?? '',
+      body_html: input.body_html ?? '',
+      weekly_sources: input.weekly_sources ?? {},
       items: input.items ?? [],
       workflow_status: workflowStatus,
       scheduled_at: input.scheduled_at ?? null,
@@ -506,31 +521,31 @@ export async function updateNewsletterDraftForAdmin(
   id: string,
   patch: Record<string, unknown>,
   actorUserId: string,
-): Promise<{ draft: NewsletterDraftRow | null; tableMissing: boolean }> {
+): Promise<{ draft: NewsletterDraftRow | null; tableMissing: boolean; error?: string }> {
   const existing = await getNewsletterDraftForAdmin(id);
   if (existing.tableMissing) return { draft: null, tableMissing: true };
   if (!existing.draft) return { draft: null, tableMissing: false };
 
-  const nextStatus = resolveWorkflowStatus({
-    workflowStatus:
-      patch.workflow_status !== undefined
-        ? parsePublishingWorkflowStatus(String(patch.workflow_status))
-        : existing.draft.workflowStatus,
-    scheduledAt:
-      patch.scheduled_at !== undefined
-        ? (patch.scheduled_at as string | null)
-        : existing.draft.scheduledAt,
+  const workflowResolved = resolvePublishingWorkflowPatch({
+    existing: existing.draft.workflowStatus,
+    patch,
+    touchesContent: newsletterPatchTouchesContent(patch),
   });
+  if (!workflowResolved.ok) {
+    return { draft: null, tableMissing: false, error: workflowResolved.error };
+  }
 
   const updatePayload: Record<string, unknown> = {
     updated_by: actorUserId,
-    workflow_status: nextStatus,
+    workflow_status: workflowResolved.workflowStatus,
   };
 
   for (const key of [
     'subject',
     'preheader',
     'intro_text',
+    'body_html',
+    'weekly_sources',
     'items',
     'scheduled_at',
     'listmonk_campaign_ref',
