@@ -93,28 +93,31 @@ async function fetchSessionsWithConcurrency(
   sessionIds: string[],
   fetcher: FetchSakerForSessionVerification,
   concurrency: number,
-): Promise<Array<{ sesjonId: string; ok: true; saker: Awaited<ReturnType<FetchSakerForSessionVerification>> } | { sesjonId: string; ok: false }>> {
+): Promise<
+  Array<
+    | { sesjonId: string; ok: true; saker: Awaited<ReturnType<FetchSakerForSessionVerification>> }
+    | { sesjonId: string; ok: false }
+  >
+> {
   const results: Array<
     | { sesjonId: string; ok: true; saker: Awaited<ReturnType<FetchSakerForSessionVerification>> }
     | { sesjonId: string; ok: false }
   > = [];
-  let cursor = 0;
-  async function worker(): Promise<void> {
-    for (;;) {
-      const index = cursor;
-      cursor += 1;
-      if (index >= sessionIds.length) return;
-      const sesjonId = sessionIds[index];
-      try {
-        const saker = await fetcher(sesjonId);
-        results.push({ sesjonId, ok: true, saker });
-      } catch {
-        results.push({ sesjonId, ok: false });
-      }
-    }
+  const width = Math.max(1, concurrency);
+  for (let offset = 0; offset < sessionIds.length; offset += width) {
+    const chunk = sessionIds.slice(offset, offset + width);
+    const chunkResults = await Promise.all(
+      chunk.map(async (sesjonId) => {
+        try {
+          const saker = await fetcher(sesjonId);
+          return { sesjonId, ok: true as const, saker };
+        } catch {
+          return { sesjonId, ok: false as const };
+        }
+      }),
+    );
+    results.push(...chunkResults);
   }
-  const workers = Array.from({ length: Math.min(concurrency, sessionIds.length) }, () => worker());
-  await Promise.all(workers);
   return results;
 }
 
