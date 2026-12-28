@@ -17,7 +17,7 @@ export const MOBILE_READONLY_ROUTES: MobileReadonlyRoute[] = [
   {
     id: 'home',
     path: '/',
-    heading: /Aktuelt på Stortinget nå|Folkets Meninger|Slik fungerer det/i,
+    heading: /Folkets forside|Aktuelt på Stortinget nå|Folkets Meninger|Slik fungerer det/i,
   },
   {
     id: 'saker',

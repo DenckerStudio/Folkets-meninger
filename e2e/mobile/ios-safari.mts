@@ -43,23 +43,20 @@ async function fetchHttpStatus(url: string): Promise<number> {
 }
 
 async function assertHeading(driver: Browser, route: MobileReadonlyRoute): Promise<void> {
-  if (route.id === 'home') {
-    const h1 = await driver.$('h1');
-    await h1.waitForExist({ timeout: 60_000 });
-    const text = (await h1.getText()).trim();
-    const matches =
-      /Aktuelt på Stortinget nå/i.test(text) ||
-      /Folkets Meninger/i.test(text) ||
-      /Slik fungerer det/i.test(text);
-    if (!matches) {
-      throw new Error(`home heading mismatch: "${text}"`);
+  const h1 = await driver.$('h1');
+  await h1.waitForExist({ timeout: 60_000 });
+  const text = (await h1.getText()).trim();
+
+  if (typeof route.heading === 'string') {
+    if (text !== route.heading) {
+      throw new Error(`heading mismatch for ${route.path}: expected "${route.heading}", got "${text}"`);
     }
     return;
   }
 
-  const name = typeof route.heading === 'string' ? route.heading : route.heading.source;
-  const heading = await driver.$(`h1*=${name}`);
-  await heading.waitForDisplayed({ timeout: 60_000 });
+  if (!route.heading.test(text)) {
+    throw new Error(`heading mismatch for ${route.path}: "${text}"`);
+  }
 }
 
 async function assertSakerHasCases(driver: Browser): Promise<void> {
