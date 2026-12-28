@@ -44,28 +44,34 @@ function projectSlugFromRow(row: GlitchTipIssueRow): string | null {
   return null;
 }
 
+const GLITCHTIP_FM_WEB_SLUGS = new Set(['fm-web']);
+const GLITCHTIP_FM_ADMIN_SLUGS = new Set(['fm-admin']);
+
+function normalizeGlitchTipProjectSlug(slug: string | null | undefined): string | null {
+  const trimmed = slug?.trim().toLowerCase();
+  return trimmed || null;
+}
+
 export function projectLabelFromSlug(slug: string | null): string {
   if (!slug) return 'Ukjent prosjekt';
-  const lower = slug.toLowerCase();
-  if (lower.includes('admin')) return 'fm-admin';
-  if (lower.includes('web') || lower.includes('fm')) return 'fm-web';
+  const normalized = normalizeGlitchTipProjectSlug(slug);
+  if (normalized && GLITCHTIP_FM_ADMIN_SLUGS.has(normalized)) return 'fm-admin';
+  if (normalized && GLITCHTIP_FM_WEB_SLUGS.has(normalized)) return 'fm-web';
   return slug;
 }
 
 export function isGlitchTipFmProductProject(slug: string | null): boolean {
-  const label = projectLabelFromSlug(slug).toLowerCase();
-  return label === 'fm-admin' || label === 'fm-web';
+  const normalized = normalizeGlitchTipProjectSlug(slug);
+  if (!normalized) return false;
+  return GLITCHTIP_FM_WEB_SLUGS.has(normalized) || GLITCHTIP_FM_ADMIN_SLUGS.has(normalized);
 }
 
 function matchesProjectFilter(row: GlitchTipIssueRow, filter: GlitchTipProjectFilter): boolean {
-  const slug = projectSlugFromRow(row);
-  if (!isGlitchTipFmProductProject(slug)) return false;
+  const slug = normalizeGlitchTipProjectSlug(projectSlugFromRow(row));
+  if (!slug || !isGlitchTipFmProductProject(slug)) return false;
   if (filter === 'alle') return true;
-  const label = projectLabelFromSlug(slug).toLowerCase();
-  if (filter === 'fm-admin') return label === 'fm-admin' || (slug?.toLowerCase().includes('admin') ?? false);
-  if (filter === 'fm-web') {
-    return label === 'fm-web' || (slug?.toLowerCase().includes('web') ?? false) || (slug?.toLowerCase().includes('folkets') ?? false);
-  }
+  if (filter === 'fm-admin') return GLITCHTIP_FM_ADMIN_SLUGS.has(slug);
+  if (filter === 'fm-web') return GLITCHTIP_FM_WEB_SLUGS.has(slug);
   return false;
 }
 

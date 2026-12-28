@@ -49,7 +49,7 @@ export async function GET(request: Request) {
               const missingScores = rawDrafts.filter((row) => !draftHasPersistedInterestScore(row));
               if (missingScores.length === 0) return rawDrafts;
               const enrichedMissing = await enrichBlogDraftsWithInterestScores(missingScores, {
-                skipAi: true,
+                skipAi: false,
               });
               const byId = new Map(enrichedMissing.map((row) => [row.id, row]));
               return rawDrafts.map((row) => byId.get(row.id) ?? row);

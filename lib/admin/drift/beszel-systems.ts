@@ -66,7 +66,8 @@ function mapHost(row: BeszelSystemRow): DriftBeszelHostRow | null {
   const id = row.id?.trim();
   if (!id) return null;
   const info = row.info;
-  const memUsedBytes = typeof info?.mp === 'number' ? info.mp : info?.mem;
+  const ramUsedPercent = typeof info?.mp === 'number' ? Math.round(info.mp) : null;
+  const memUsedBytes = info?.mem;
   const memTotalBytes = info?.memTotal;
   const ramTotalGiB =
     typeof memTotalBytes === 'number' && memTotalBytes > 0 ? bytesToGiB(memTotalBytes) : null;
@@ -80,6 +81,7 @@ function mapHost(row: BeszelSystemRow): DriftBeszelHostRow | null {
     name: row.name?.trim() || id,
     status: row.status?.trim() || 'unknown',
     cpuPercent: typeof info?.cpu === 'number' ? Math.round(info.cpu) : null,
+    ramUsedPercent,
     ramUsedGiB,
     ramTotalGiB,
     diskUsedPercent: diskUsed != null ? Math.round(diskUsed) : null,

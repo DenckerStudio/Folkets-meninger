@@ -437,7 +437,7 @@ export function AdminDriftClient({
       <IntegrationShell
         testId="admin-drift-n8n"
         title="Automatiseringer (n8n)"
-        description="Kun Folkets Meninger-workflows. Mapper Personlig og FRID IKS er skjult på server."
+        description="Kun allowlistede Folkets Meninger-workflows (uten Personlig / FRID IKS)."
       >
         {n8nState.status === 'loading' ? (
           <p className="text-sm text-muted-foreground">Laster n8n …</p>
@@ -515,8 +515,10 @@ export function AdminDriftClient({
                 <li key={host.id} className="text-sm text-muted-foreground">
                   <span className="font-medium text-foreground">{host.name}</span> · CPU{' '}
                   {host.cpuPercent ?? '—'}%
-                  {host.ramUsedGiB != null && host.ramTotalGiB != null
-                    ? ` · RAM ${host.ramUsedGiB}/${host.ramTotalGiB} GiB`
+                  {host.ramUsedPercent != null
+                    ? ` · RAM ${host.ramUsedPercent}%`
+                    : host.ramUsedGiB != null && host.ramTotalGiB != null
+                      ? ` · RAM ${host.ramUsedGiB}/${host.ramTotalGiB} GiB`
                     : ''}
                   {host.diskUsedPercent != null ? ` · Disk ${host.diskUsedPercent}%` : ''}
                 </li>

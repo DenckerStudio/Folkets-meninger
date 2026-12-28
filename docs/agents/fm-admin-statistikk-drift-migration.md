@@ -15,7 +15,7 @@ paneler og egne API-er under `/api/admin/drift/*`.
 |---------|----------------|---------------|
 | Uptime Kuma | Oppetidsstripe + monitorer | `UPTIME_KUMA_*` |
 | GlitchTip | Feilliste, løs/ignorer | `GLITCHTIP_API_*`, `GLITCHTIP_ORGANIZATION_SLUG` |
-| n8n | Automatiseringer (uten Personlig / FRID IKS) | `N8N_API_KEY`, `N8N_API_URL` |
+| n8n | Automatiseringer (eksplisitt FM allowliste; skjuler arkivert) | `N8N_API_KEY`, `N8N_API_URL` |
 | Beszel + gpu-exporter | Server + GPU-kort | `BESZEL_*`, `GPU_EXPORTER_INTERNAL_URL` |
 | Dozzle | «Åpne container-logger» på tjenestekort | `DOZZLE_ADMIN_URL` |
 | Lokal AI | Modellstatus, køer, rescoring innboks | `ANSWER_LLM_*`, `OLLAMA_*`, `EMBED_*` |
@@ -27,4 +27,5 @@ Shlink, Listmonk, Postiz, Formbricks, Hindsight m.m. **forblir** på hub-sider.
 - `BESZEL_API_URL`, `BESZEL_API_EMAIL`, `BESZEL_API_PASSWORD`
 - `GPU_EXPORTER_INTERNAL_URL`
 - `LLAMA_SERVER_INTERNAL_URL`
-- `N8N_DRIFT_RERUN_WORKFLOW_IDS` (valgfri overstyring)
+- `N8N_DRIFT_VISIBLE_WORKFLOW_IDS` (valgfri komma-liste som **utvider** allowlisten i kode)
+- `N8N_DRIFT_RERUN_WORKFLOW_IDS` (valgfri overstyring — manuell kjøring er deaktivert inntil n8n API støtter det)

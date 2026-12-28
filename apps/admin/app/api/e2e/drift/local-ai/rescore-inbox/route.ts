@@ -7,5 +7,11 @@ export async function POST() {
   if (!isAdminDriftE2eMode()) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
-  return NextResponse.json({ ok: true, scoredCount: 2, usedLocalAiCount: 2 });
+  return NextResponse.json({
+    ok: true,
+    scoredCount: 2,
+    usedLocalAiCount: 1,
+    persistedCount: 2,
+    failedCount: 0,
+  });
 }

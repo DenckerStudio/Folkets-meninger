@@ -1,22 +1,18 @@
 import { validateAdminToolUrl } from '@/lib/admin/ops-tools/validate-admin-tool-url';
 import { fetchJsonWithTimeout, type FetchFn } from '@/lib/admin/system-health/fetch-json';
 import { readN8nAdminUrl } from '@/lib/admin/system-health/n8n';
-import { classifyN8nWorkflowForDrift } from '@/lib/admin/drift/n8n-folkets-filter';
+import { isN8nWorkflowIdAllowedInDrift } from '@/lib/admin/drift/n8n-folkets-workflow-allowlist';
 import {
   isN8nPublicManualExecutionSupported,
   isN8nWorkflowManualRerunAllowed,
 } from '@/lib/admin/drift/n8n-rerun-allowlist';
 import type { DriftN8nAutomationsPayload, DriftN8nRunRow, DriftN8nWorkflowRow } from '@/lib/admin/drift/types';
 
-type N8nFolderRow = { id?: string; name?: string };
-type N8nFolderListResponse = { data?: N8nFolderRow[] };
-
 type N8nWorkflowRow = {
   id?: string;
   name?: string;
   active?: boolean;
-  parentFolderId?: string | null;
-  tags?: Array<{ name?: string }>;
+  isArchived?: boolean;
 };
 
 type N8nWorkflowListResponse = { data?: N8nWorkflowRow[] };
@@ -77,33 +73,15 @@ function mapRun(row: N8nExecutionRow): DriftN8nRunRow {
   };
 }
 
-function resolveFolderName(
-  workflow: N8nWorkflowRow,
-  folderNameById: Map<string, string>,
-): { folderName: string | null; hasParentFolder: boolean } {
-  const parentFolderId = workflow.parentFolderId;
-  const hasParentFolder = parentFolderId != null && String(parentFolderId).trim() !== '';
-  if (!hasParentFolder) {
-    return { folderName: null, hasParentFolder: false };
-  }
-  const folderName = folderNameById.get(String(parentFolderId)) ?? null;
-  return { folderName, hasParentFolder: true };
+export function isN8nWorkflowArchivedForDrift(workflow: N8nWorkflowRow | null | undefined): boolean {
+  return Boolean(workflow?.isArchived);
 }
 
-function workflowPassesDriftInclusion(
-  workflow: N8nWorkflowRow,
-  folderNameById: Map<string, string>,
-  foldersLoaded: boolean,
-): boolean {
-  const { folderName, hasParentFolder } = resolveFolderName(workflow, folderNameById);
-  return (
-    classifyN8nWorkflowForDrift({
-      folderName,
-      hasParentFolder,
-      tags: workflow.tags,
-      foldersLoaded,
-    }) === 'folkets_meninger'
-  );
+function workflowPassesDriftInclusion(workflow: N8nWorkflowRow): boolean {
+  const id = workflow.id != null ? String(workflow.id) : '';
+  if (!id) return false;
+  if (isN8nWorkflowArchivedForDrift(workflow)) return false;
+  return isN8nWorkflowIdAllowedInDrift(id);
 }
 
 export async function loadDriftN8nAutomations(
@@ -117,32 +95,18 @@ export async function loadDriftN8nAutomations(
     return { status: 'not_configured' };
   }
 
-  const [foldersResult, workflowsResult] = await Promise.all([
-    n8nFetch<N8nFolderListResponse>('/api/v1/folders', apiKey, fetchImpl),
-    n8nFetch<N8nWorkflowListResponse>('/api/v1/workflows?limit=250', apiKey, fetchImpl),
-  ]);
+  const workflowsResult = await n8nFetch<N8nWorkflowListResponse>(
+    '/api/v1/workflows?limit=250',
+    apiKey,
+    fetchImpl,
+  );
 
   if (!workflowsResult.ok) {
     return { status: 'unavailable', message: 'Kunne ikke hente workflows fra n8n.' };
   }
 
-  if (!foldersResult.ok) {
-    return {
-      status: 'unavailable',
-      message: 'Kunne ikke hente mapper fra n8n — workflows vises ikke uten klassifisering.',
-    };
-  }
-
-  const folderNameById = new Map<string, string>();
-  for (const folder of foldersResult.data.data ?? []) {
-    if (folder.id && folder.name) {
-      folderNameById.set(String(folder.id), folder.name);
-    }
-  }
-  const foldersLoaded = true;
-
   const includedWorkflows = (workflowsResult.data.data ?? []).filter((workflow) =>
-    workflowPassesDriftInclusion(workflow, folderNameById, foldersLoaded),
+    workflowPassesDriftInclusion(workflow),
   );
 
   const includedIds = new Set(
@@ -168,10 +132,9 @@ export async function loadDriftN8nAutomations(
   const manualRerunSupported = isN8nPublicManualExecutionSupported();
 
   const workflows: DriftN8nWorkflowRow[] = includedWorkflows
-    .map((workflow) => {
+    .flatMap((workflow): DriftN8nWorkflowRow[] => {
       const id = workflow.id != null ? String(workflow.id) : '';
-      if (!id) return null;
-      const { folderName } = resolveFolderName(workflow, folderNameById);
+      if (!id) return [];
       const canManualRerun =
         manualRerunSupported &&
         isN8nWorkflowManualRerunAllowed({
@@ -179,16 +142,17 @@ export async function loadDriftN8nAutomations(
           active: Boolean(workflow.active),
           name: workflow.name,
         });
-      return {
-        id,
-        name: workflow.name?.trim() || `Workflow ${id}`,
-        active: Boolean(workflow.active),
-        folderName,
-        latestRun: recentByWorkflow.get(id) ?? null,
-        canManualRerun,
-      };
+      return [
+        {
+          id,
+          name: workflow.name?.trim() || `Workflow ${id}`,
+          active: Boolean(workflow.active),
+          folderName: null,
+          latestRun: recentByWorkflow.get(id) ?? null,
+          canManualRerun,
+        },
+      ];
     })
-    .filter((row): row is DriftN8nWorkflowRow => row !== null)
     .sort((a, b) => a.name.localeCompare(b.name, 'nb'));
 
   return {
@@ -216,86 +180,27 @@ export async function isN8nWorkflowAccessibleForDrift(
   workflowId: string,
   fetchImpl: FetchFn = fetch,
 ): Promise<boolean> {
+  const trimmedId = workflowId.trim();
+  if (!isN8nWorkflowIdAllowedInDrift(trimmedId)) return false;
+
   const apiKey = process.env.N8N_API_KEY?.trim();
   if (!apiKey || !readN8nApiBaseUrl()) return false;
 
-  const foldersResult = await n8nFetch<N8nFolderListResponse>('/api/v1/folders', apiKey, fetchImpl);
-  if (!foldersResult.ok) return false;
-
-  const folderNameById = new Map<string, string>();
-  for (const folder of foldersResult.data.data ?? []) {
-    if (folder.id && folder.name) {
-      folderNameById.set(String(folder.id), folder.name);
-    }
-  }
-
-  const workflow = await fetchN8nWorkflowById(workflowId, apiKey, fetchImpl);
+  const workflow = await fetchN8nWorkflowById(trimmedId, apiKey, fetchImpl);
   if (!workflow) return false;
 
-  return workflowPassesDriftInclusion(workflow, folderNameById, true);
+  return workflowPassesDriftInclusion(workflow);
 }
 
 export async function runN8nWorkflowManually(
   workflowId: string,
-  fetchImpl: FetchFn = fetch,
+  _fetchImpl: FetchFn = fetch,
 ): Promise<{ ok: true; executionId: string | null } | { ok: false; status: number; message: string }> {
-  if (!isN8nPublicManualExecutionSupported()) {
-    return {
-      ok: false,
-      status: 501,
-      message:
-        'Manuell kjøring via n8n API er ikke tilgjengelig på denne instansen. Bruk n8n-grensesnittet eller webhook.',
-    };
-  }
-
-  const trimmedId = workflowId.trim();
-  const apiKey = process.env.N8N_API_KEY?.trim();
-  const baseUrl = readN8nApiBaseUrl();
-  if (!apiKey || !baseUrl) {
-    return { ok: false, status: 503, message: 'n8n er ikke konfigurert.' };
-  }
-
-  const workflow = await fetchN8nWorkflowById(trimmedId, apiKey, fetchImpl);
-  if (!workflow) {
-    return { ok: false, status: 404, message: 'Workflow finnes ikke eller er utelatt.' };
-  }
-
-  if (
-    !isN8nWorkflowManualRerunAllowed({
-      workflowId: trimmedId,
-      active: Boolean(workflow.active),
-      name: workflow.name,
-    })
-  ) {
-    return { ok: false, status: 403, message: 'Workflow er ikke på trygg-listen for manuell kjøring.' };
-  }
-
-  const accessible = await isN8nWorkflowAccessibleForDrift(trimmedId, fetchImpl);
-  if (!accessible) {
-    return { ok: false, status: 404, message: 'Workflow finnes ikke eller er utelatt.' };
-  }
-
-  const url = `${baseUrl}/api/v1/workflows/${encodeURIComponent(trimmedId)}/execute`;
-  const result = await fetchJsonWithTimeout<{ executionId?: string; data?: { executionId?: string } }>(
-    url,
-    {
-      method: 'POST',
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        'X-N8N-API-KEY': apiKey,
-      },
-      body: JSON.stringify({}),
-    },
-    fetchImpl,
-    15_000,
-  );
-
-  if (!result.ok) {
-    return { ok: false, status: 502, message: 'n8n startet ikke workflowen.' };
-  }
-
-  const executionIdRaw = result.data.executionId ?? result.data.data?.executionId;
-  const executionId = executionIdRaw != null ? String(executionIdRaw) : null;
-  return { ok: true, executionId };
+  void workflowId;
+  return {
+    ok: false,
+    status: 501,
+    message:
+      'Manuell kjøring via n8n API er ikke tilgjengelig på denne instansen. Bruk n8n-grensesnittet eller webhook.',
+  };
 }

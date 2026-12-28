@@ -75,6 +75,7 @@ export type DriftBeszelHostRow = {
   name: string;
   status: string;
   cpuPercent: number | null;
+  ramUsedPercent: number | null;
   ramUsedGiB: number | null;
   ramTotalGiB: number | null;
   diskUsedPercent: number | null;

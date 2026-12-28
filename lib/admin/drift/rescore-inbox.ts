@@ -72,6 +72,14 @@ export async function rescoreEditorialInboxWithLocalAi(): Promise<DriftRescoreIn
     else failedCount += 1;
   }
 
+  if (scored.length > 0 && persistedCount === 0) {
+    return {
+      ok: false,
+      status: 502,
+      message: 'Kunne ikke lagre interessscore i CMS for noen utkast.',
+    };
+  }
+
   return {
     ok: true,
     scoredCount: scored.length,

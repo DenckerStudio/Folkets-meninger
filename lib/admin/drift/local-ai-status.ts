@@ -163,10 +163,7 @@ async function loadPipelineQueues(): Promise<{ summaryQueuePending: number; embe
 export async function loadDriftLocalAiStatus(
   fetchImpl: FetchFn = fetch,
 ): Promise<DriftLocalAiPayload> {
-  if (!isAnswerLlmConfigured()) {
-    return { status: 'not_configured' };
-  }
-
+  const answerLlmConfigured = isAnswerLlmConfigured();
   const ollamaBase = (process.env.ANSWER_LLM_URL ?? process.env.OLLAMA_BASE_URL ?? '').trim() || null;
   const answerModel = process.env.ANSWER_LLM_MODEL?.trim() ?? '';
   const llamaServerBase = process.env.LLAMA_SERVER_INTERNAL_URL?.trim() || null;
@@ -199,7 +196,10 @@ export async function loadDriftLocalAiStatus(
 
   const anyReachable = [ollama, llamaServer, embedCpu].some((row) => row.configured && row.available);
   if (!anyReachable && [ollama, llamaServer, embedCpu].every((row) => row.configured && !row.available)) {
-    return { status: 'unavailable', message: 'Ingen lokale modeller svarte på /api/tags.' };
+    return {
+      status: 'unavailable',
+      message: 'Ingen konfigurerte lokale endepunkter svarte (Ollama /api/tags, llama-server /health).',
+    };
   }
 
   return {
@@ -207,6 +207,6 @@ export async function loadDriftLocalAiStatus(
     models: [ollama, llamaServer, embedCpu],
     summaryQueuePending: queues.summaryQueuePending,
     embeddingQueuePending: queues.embeddingQueuePending,
-    canRescoreInbox: Boolean(ollamaBase && answerModel),
+    canRescoreInbox: answerLlmConfigured && Boolean(ollamaBase && answerModel),
   };
 }
