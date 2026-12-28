@@ -29,20 +29,41 @@ test.describe('Henvendelser og brukerdetalj', () => {
     await expect(page.getByTestId('henvendelser-innspill-row-e2e-innspill-1')).toBeVisible();
 
     await page.getByTestId('henvendelser-innspill-row-e2e-innspill-1').click();
+    const innspillStatusPatch = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'PATCH' &&
+        res.url().includes('/api/e2e/henvendelser/innspill') &&
+        res.ok(),
+    );
     await page.getByRole('button', { name: 'Marker som under arbeid' }).click();
+    await innspillStatusPatch;
     await page.getByTestId('henvendelser-workflow-filter').selectOption('under_arbeid');
-    const innspillRow = page.getByTestId('henvendelser-innspill-row-e2e-innspill-1');
-    await expect(innspillRow).toBeVisible();
-    await innspillRow.click();
+    await expect(page.getByTestId('henvendelser-innspill-row-e2e-innspill-1')).toBeVisible();
+    await page.getByTestId('henvendelser-innspill-row-e2e-innspill-1').click();
     await expect(page.getByTestId('henvendelser-create-blog-draft')).toBeEnabled();
 
+    const blogDraftPost = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'POST' &&
+        res.url().includes('/api/e2e/henvendelser/') &&
+        res.url().includes('drafts') &&
+        res.ok(),
+    );
     await page.getByTestId('henvendelser-create-blog-draft').click();
-    await expect(page.getByText('Bloggutkast lagt i utkastkøen')).toBeVisible();
+    await blogDraftPost;
+    await expect(page.getByText('Bloggutkast lagt i utkastkøen')).toBeVisible({ timeout: 15_000 });
 
     await page.getByTestId('henvendelser-tab-kontakt').click();
     await page.getByTestId('henvendelser-workflow-filter').selectOption('ulest');
     await page.getByTestId('henvendelser-kontakt-row-e2e-kontakt-1').click();
+    const kontaktResolvePatch = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'PATCH' &&
+        res.url().includes('/api/e2e/henvendelser/kontakt') &&
+        res.ok(),
+    );
     await page.getByTestId('henvendelser-kontakt-resolve').click();
+    await kontaktResolvePatch;
     await page.getByTestId('henvendelser-workflow-filter').selectOption('lost');
     await expect(page.getByTestId('henvendelser-kontakt-row-e2e-kontakt-1')).toBeVisible();
 
