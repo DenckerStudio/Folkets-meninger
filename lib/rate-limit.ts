@@ -125,7 +125,11 @@ export function getRateLimitPolicy(
   if (pathname.startsWith('/api/byok')) {
     return { limit: 20, windowMs: 60_000 };
   }
-  if (pathname.startsWith('/api/stemme-plus/checkout') || pathname.startsWith('/api/stemme-plus/portal')) {
+  if (
+    pathname.startsWith('/api/stemme-plus/checkout') ||
+    pathname.startsWith('/api/stemme-plus/portal') ||
+    pathname.startsWith('/api/stemme-plus/donate')
+  ) {
     return { limit: 10, windowMs: 60_000 };
   }
   if (pathname.startsWith('/api/img')) {

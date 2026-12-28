@@ -39,6 +39,45 @@ test.describe('Admin oversikt — Dagens gjøremål', () => {
       'href',
       '/dashboard/admin/innhold/redaksjonspult/gjennomgang?item=blogginnlegg:e2e-1',
     );
+    await nextLink.click();
+    await expect(page).toHaveURL(/auth\/login\?next=.*redaksjonspult%2Fgjennomgang/);
+    await page.goto(E2E_PATH, { waitUntil: 'domcontentloaded' });
+
+    const useRealGodkjenningQueue = process.env.FM_GODKJENNING_QUEUE_E2E === '1';
+
+    const mockWithGodkjenningNext = {
+      ...mockAdminOversikt,
+      drafts: {
+        ...mockAdminOversikt.drafts,
+        items: mockAdminOversikt.drafts.items.map((draft) =>
+          draft.bucketId === 'blogginnlegg'
+            ? {
+                ...draft,
+                nextHref: '/e2e/godkjenning-queue?item=blogginnlegg%3Ae2e-1',
+              }
+            : draft,
+        ),
+      },
+    };
+    await page.route('**/api/admin/oversikt', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockWithGodkjenningNext),
+      });
+    });
+    await page.goto(E2E_PATH, { waitUntil: 'domcontentloaded' });
+    const adminNext = page.getByTestId('admin-oversikt-apne-neste-blogginnlegg');
+    await expect(adminNext).toHaveAttribute(
+      'href',
+      '/e2e/godkjenning-queue?item=blogginnlegg%3Ae2e-1',
+    );
+    if (useRealGodkjenningQueue) {
+      await adminNext.click();
+      await expect(page).toHaveURL(/item=blogginnlegg(%3A|:)e2e-1/);
+      await expect(page.getByTestId('godkjenning-review-pane')).toBeVisible();
+      await page.goto(E2E_PATH, { waitUntil: 'domcontentloaded' });
+    }
 
     await expect(page.getByTestId('admin-oversikt-personvern-warning')).toBeVisible();
     await expect(page.getByText('210')).toBeVisible();
@@ -56,6 +95,15 @@ test.describe('Admin oversikt — Dagens gjøremål', () => {
 
     await expect(page.getByTestId('admin-dagens-gjoremal')).toBeVisible();
     await expect(page.getByTestId('admin-oversikt-apne-neste-debattutkast')).toBeVisible();
+
+    const nextDebatt = page.getByTestId('admin-oversikt-apne-neste-debattutkast');
+    await expect(nextDebatt).toHaveAttribute(
+      'href',
+      '/dashboard/admin/innhold/redaksjonspult/gjennomgang?item=debattutkast:e2e-2',
+    );
+    await nextDebatt.click();
+    await expect(page).toHaveURL(/auth\/login\?next=.*redaksjonspult%2Fgjennomgang/);
+    await page.goto(E2E_PATH, { waitUntil: 'domcontentloaded' });
 
     const metrics = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,

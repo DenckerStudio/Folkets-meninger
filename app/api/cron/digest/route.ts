@@ -18,14 +18,19 @@ import { buildWeeklyOverview, type WeeklyOverview } from '@/lib/weekly-overview'
 import { routes } from '@/lib/routes';
 import { pickDigestChannels } from '@/lib/notifications/preferences';
 import { isDigestFrequency } from '@/lib/notifications/channels';
+import {
+  digestV2PrefsForUser,
+  snapshotEmailPrefs,
+  userEligibleForDigestEmail,
+} from '@/lib/notifications/email-eligibility';
 import { prepareDigestForUser } from '@/lib/notifications/enrichment';
 import { getUserSubscription } from '@/lib/stemme-plus/service';
 import { isStemmePlusActive } from '@/lib/stemme-plus/tier';
 import { NOTIFICATION_CHANNELS } from '@/lib/notifications/channels';
 import {
   NOTIFICATION_PREFERENCE_COLUMNS,
+  NOTIFICATION_PREFERENCE_COLUMNS_WITH_OPT_IN,
   isMissingColumnError,
-  normalizeNotificationPreferences,
 } from '@/lib/notifications/filters';
 
 export const dynamic = 'force-dynamic';
@@ -46,8 +51,7 @@ export async function GET(request: Request) {
   const origin = url.origin;
   const frequency = parseFrequency(url);
 
-  // E-mail is Stemme+ only. Free users get the weekly digest as ONE in-app
-  // summary notification, so SMTP only gates the Stemme+ e-mail path.
+  // Free users without e-post opt-in get the weekly digest as ONE in-app summary.
   const smtpConfigured = isSmtpConfigured();
   if (!smtpConfigured) {
     console.warn('Cron digest: SMTP is not configured, only in-app digests for free users will run');
@@ -60,7 +64,12 @@ export async function GET(request: Request) {
     let hasV2 = true;
     let { data: prefs, error: prefsError } = await service
       .from('notification_preferences')
-      .select(`${legacyColumns},${NOTIFICATION_PREFERENCE_COLUMNS}`);
+      .select(`${legacyColumns},${NOTIFICATION_PREFERENCE_COLUMNS_WITH_OPT_IN}`);
+    if (prefsError && isMissingColumnError(prefsError)) {
+      ({ data: prefs, error: prefsError } = await service
+        .from('notification_preferences')
+        .select(`${legacyColumns},${NOTIFICATION_PREFERENCE_COLUMNS}`));
+    }
     if (prefsError && isMissingColumnError(prefsError)) {
       // v2 migration not applied yet.
       hasV2 = false;
@@ -100,22 +109,44 @@ export async function GET(request: Request) {
     }
 
     for (const p of prefs || []) {
-      // Tier is enforced here too: free users only get the weekly in-app digest, never e-mail.
       const subscription = await getUserSubscription(p.user_id);
-      const isPlus = isStemmePlusActive(subscription);
-      if (isPlus && (!p.email_enabled || !smtpConfigured)) continue;
-      let channels: string[];
-      if (!isPlus) {
-        channels = frequency === 'weekly' ? [...NOTIFICATION_CHANNELS] : [];
-      } else if (hasV2) {
-        const v2 = normalizeNotificationPreferences(p as Record<string, unknown>, true);
-        channels = v2.channel_email && v2.frequency === frequency ? [...NOTIFICATION_CHANNELS] : [];
+      const isSubscriber = isStemmePlusActive(subscription);
+      const emailSnapshot = snapshotEmailPrefs({
+        emailEnabled: (p.email_enabled as boolean | null | undefined) ?? true,
+        hasV2,
+        row: hasV2 ? (p as Record<string, unknown>) : null,
+        emailFrequencyByChannel: (p.email_frequency_by_channel || {}) as Record<string, unknown>,
+      });
+
+      let channels: string[] = [];
+      let deliverViaEmail = false;
+
+      if (isSubscriber) {
+        if (!p.email_enabled || !smtpConfigured) continue;
+        deliverViaEmail = true;
+        if (hasV2) {
+          const v2 = digestV2PrefsForUser(p as Record<string, unknown>);
+          channels = v2.channel_email && v2.frequency === frequency ? [...NOTIFICATION_CHANNELS] : [];
+        } else {
+          channels = pickDigestChannels(
+            (p.email_frequency_by_channel || {}) as Record<string, unknown>,
+            frequency,
+          );
+        }
       } else {
-        channels = pickDigestChannels(
-          (p.email_frequency_by_channel || {}) as Record<string, unknown>,
-          frequency,
-        );
+        const digestEmailAllowed = userEligibleForDigestEmail(subscription, emailSnapshot);
+        if (digestEmailAllowed && p.email_enabled && smtpConfigured && hasV2) {
+          const v2 = digestV2PrefsForUser(p as Record<string, unknown>);
+          if (v2.channel_email && v2.frequency === frequency) {
+            channels = [...NOTIFICATION_CHANNELS];
+            deliverViaEmail = true;
+          }
+        }
+        if (channels.length === 0 && frequency === 'weekly') {
+          channels = [...NOTIFICATION_CHANNELS];
+        }
       }
+
       if (channels.length === 0) continue;
 
       usersProcessed += 1;
@@ -173,7 +204,7 @@ export async function GET(request: Request) {
         continue;
       }
 
-      if (!isPlus) {
+      if (!deliverViaEmail) {
         const summary = buildInAppDigestSummary(items, {
           url: routes.denneUka,
           overview: weeklyOverview,

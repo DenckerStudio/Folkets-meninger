@@ -113,7 +113,7 @@ export function ErrorsPanel({
             {edge.top404.length > 0 ? (
               <div>
                 <h3 className="mb-3 text-sm font-semibold text-foreground">Topp 404 fra serveren</h3>
-                <ul className="divide-y divide-border rounded-xl border border-border sm:hidden">
+                <ul className="divide-y divide-border rounded-xl border border-border md:hidden">
                   {edge.top404.map((row) => (
                     <li
                       key={`${row.host}:${row.pathTemplate}`}
@@ -136,7 +136,7 @@ export function ErrorsPanel({
                     </li>
                   ))}
                 </ul>
-                <div className="hidden overflow-x-auto rounded-xl border border-border sm:block">
+                <div className="hidden overflow-x-auto rounded-xl border border-border md:block">
                   <table className="min-w-full text-sm">
                     <caption className="sr-only">Topp 404 fra serveren</caption>
                     <thead>
@@ -212,7 +212,7 @@ export function ErrorsPanel({
             <h3 className="mb-3 text-sm font-semibold text-foreground">
               Topp app-feil ({appErrorsPeriodLabel})
             </h3>
-            <ul className="divide-y divide-border rounded-xl border border-border sm:hidden">
+            <ul className="divide-y divide-border rounded-xl border border-border md:hidden">
               {appErrors.map((row) => (
                 <li key={`${row.path}:${row.status}`} className="space-y-1 px-3 py-3">
                   <div className="flex min-h-11 items-center justify-between gap-3">
@@ -230,7 +230,7 @@ export function ErrorsPanel({
                 </li>
               ))}
             </ul>
-            <div className="hidden overflow-x-auto rounded-xl border border-border sm:block">
+            <div className="hidden overflow-x-auto rounded-xl border border-border md:block">
               <table className="min-w-full text-sm">
                 <caption className="sr-only">Topp app-feil {appErrorsPeriodLabel}</caption>
                 <thead>

@@ -16,6 +16,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:e2e": "playwright test",
+    "test:e2e:pwa-offline": "playwright test -c playwright.pwa-offline.config.ts",
     "env:test": "node scripts/use-test-env.mjs",
     "supabase:start": "npx supabase start",
     "supabase:stop": "npx supabase stop",

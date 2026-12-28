@@ -152,5 +152,5 @@ Respons:
 
 ## Deploy
 
-1. Kjør Payload-migrasjon `20261228_120000_post_updates` på fm-cms (Coolify Expert).
+1. Kjør Payload-migrasjon `20261228_130000_post_updates` på fm-cms (Coolify Expert).
 2. Deploy fm-cms deretter fm-web (signering via `REVALIDATE_SECRET` på begge apper).

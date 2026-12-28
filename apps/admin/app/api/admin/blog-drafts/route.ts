@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin/gate';
 import { editBlogDraft, isBlogDraftEditConfigured, parseEditBlogDraftBody } from '@/lib/admin/blog-draft-edit';
 import {
@@ -7,10 +7,9 @@ import {
   restoreExpiredBlogDraft,
 } from '@/lib/admin/blog-review';
 import { countBlogPublishedOrScheduledTodayOslo } from '@/lib/admin/editorial-scheduling/blog-day-count';
-import {
-  enrichBlogDraftsWithInterestScores,
-  sortBlogDraftsByInterest,
-} from '@/lib/admin/editorial-insight/interest-score';
+import { scheduleBackgroundInterestScoring } from '@/lib/admin/editorial-insight/blog-drafts-interest-background';
+import { draftNeedsLocalAiInterestScore } from '@/lib/admin/editorial-insight/interest-score-eligibility';
+import { preparePendingBlogDraftsForList } from '@/lib/admin/editorial-insight/blog-drafts-list-interest';
 import { isCmsConfigured } from '@/lib/cms/payload-client';
 
 export const dynamic = 'force-dynamic';
@@ -42,12 +41,22 @@ export async function GET(request: Request) {
       countBlogPublishedOrScheduledTodayOslo(),
     ]);
     const drafts =
-      queue === 'pending'
-        ? sortBlogDraftsByInterest(
-            await enrichBlogDraftsWithInterestScores(rawDrafts, { skipAi: false }),
-            sort,
-          )
-        : rawDrafts;
+      queue === 'pending' ? await preparePendingBlogDraftsForList(rawDrafts, sort) : rawDrafts;
+
+    if (queue === 'pending') {
+      const needsAi = rawDrafts.filter((row) => draftNeedsLocalAiInterestScore(row));
+      if (needsAi.length > 0) {
+        after(() => {
+          const run = scheduleBackgroundInterestScoring(needsAi);
+          if (run) {
+            void run.catch((error) => {
+              console.error('blog-drafts background interest scoring failed', error);
+            });
+          }
+        });
+      }
+    }
+
     return NextResponse.json({
       drafts,
       cmsConfigured: true,

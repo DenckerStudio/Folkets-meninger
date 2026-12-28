@@ -36,7 +36,8 @@ assert.doesNotMatch(panel, /Fra edge \(Traefik\)/);
 
 assert.match(client, /ADMIN_STATISTIKK_TABS/);
 assert.match(client, /AdminStatistikkYtelseSeoPanel/);
-assert.match(client, /AdminStatistikkDriftSection/);
+assert.match(client, /Drift og helse/);
+assert.doesNotMatch(client, /AdminStatistikkDriftSection/);
 assert.match(client, /useUmamiActiveVisitors/);
 assert.match(client, /AbortController/);
 assert.doesNotMatch(client, /UmamiEmbedPanel/);

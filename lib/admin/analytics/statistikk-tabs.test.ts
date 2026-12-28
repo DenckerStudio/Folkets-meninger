@@ -15,8 +15,8 @@ assert.equal(resolveAdminStatistikkTabId('eksport'), 'eksport');
 assert.equal(resolveAdminStatistikkTabId('engasjement'), 'engasjement');
 
 assert.ok(isAdminStatistikkTabId('ytelse-seo'));
-assert.equal(statistikkShouldOpenDriftSection('verktoy', null), true);
-assert.equal(statistikkShouldOpenDriftSection('trafikk', 'oppetid'), true);
+assert.equal(statistikkShouldOpenDriftSection('verktoy', null), false);
+assert.equal(statistikkShouldOpenDriftSection('trafikk', 'oppetid'), false);
 assert.equal(statistikkShouldOpenDriftSection('trafikk-innhold', null), false);
 
 console.log('lib/admin/analytics/statistikk-tabs.test.ts: ok');

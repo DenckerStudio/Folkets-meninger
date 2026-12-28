@@ -22,11 +22,16 @@ import { routes } from '@/lib/routes';
 import { loginWithNext } from '@/lib/safe-redirect';
 import {
   MIN_SIDE_SETTINGS_DEL_PARAM,
-  MIN_SIDE_SETTINGS_SECTIONS,
+  visibleMinSideSettingsSections,
   minSideSettingsHref,
   resolveMinSideSettingsSection,
   type MinSideSettingsSectionId,
 } from '@/lib/min-side/settings';
+import { StripeSubscriptionSelfService } from '@/components/profile/stripe-subscription-self-service';
+import {
+  isPublicDonationsEnabledPublic,
+  isStemmePlusProductPausedPublic,
+} from '@/lib/product/flags';
 import { cn } from '@/lib/utils';
 
 function MinSideLoginGate({ children }: { children: React.ReactNode }) {
@@ -165,11 +170,11 @@ export function MinSideInnstillingerPage({
         <PageHeader
           as="h2"
           title="Innstillinger"
-          description="Preferanser, varsler, Stemme+ og personvern på ett sted."
+          description="Preferanser, varsler og personvern på ett sted."
         />
 
         <nav className="flex flex-wrap gap-2" aria-label="Innstillingsseksjoner">
-          {MIN_SIDE_SETTINGS_SECTIONS.map((section) => {
+          {visibleMinSideSettingsSections().map((section) => {
             const active = section.id === activeSection;
             return (
               <Link
@@ -195,7 +200,7 @@ export function MinSideInnstillingerPage({
           {activeSection === 'varsler' ? (
             <MinSideVarslerSection isStemmePlus={false} />
           ) : null}
-          {activeSection === 'stemme-plus' ? (
+          {activeSection === 'stemme-plus' && !isStemmePlusProductPausedPublic() ? (
             <ProfileStemmePlus
               checkoutConfigured={checkoutConfigured}
               isAdmin={isAdmin}
@@ -204,6 +209,15 @@ export function MinSideInnstillingerPage({
           ) : null}
           {activeSection === 'personvern' ? (
             <>
+              {isStemmePlusProductPausedPublic() ? <StripeSubscriptionSelfService /> : null}
+              {isPublicDonationsEnabledPublic() ? (
+                <p className="text-sm text-muted-foreground">
+                  <Link href={routes.stott} className="font-medium text-brand hover:underline">
+                    Støtt Folkets Meninger
+                  </Link>{' '}
+                  med valgfri engangsdonasjon.
+                </p>
+              ) : null}
               <ProfilePrivacy userId={userId} accountDeletionPlacement="none" />
               <AccountDeletionSlot />
             </>
@@ -220,11 +234,12 @@ function MinSideVarslerSection({ isStemmePlus }: { isStemmePlus: boolean }) {
     <ProfileNotifications
       emailEnabled={data.notifEmailEnabled}
       onEmailEnabledChange={data.onNotifEmailChange}
-      frequencies={data.notifFreq}
-      onFrequencyChange={data.onNotifFreqChange}
+      frequency={data.notifFrequency}
+      onFrequencyChange={data.onNotifFrequencyChange}
       saving={data.notifSaving}
+      saveError={data.notifError}
       onSave={data.onNotifSave}
-      isStemmePlus={data.isStemmePlus || isStemmePlus}
+      isStemmePlus={data.fullNotificationEntitlements || data.isStemmePlus || isStemmePlus}
     />
   );
 }

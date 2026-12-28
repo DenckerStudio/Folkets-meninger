@@ -128,29 +128,43 @@ export function AdminUnlighthouseScoreCards({ state }: Props) {
         ))}
       </div>
       {data.pages.length > 0 ? (
-        <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="min-w-full text-left text-sm">
-            <caption className="sr-only">Unlighthouse per side</caption>
-            <thead className="border-b border-border bg-muted/30 text-xs text-muted-foreground">
-              <tr>
-                <th className="px-3 py-2 font-medium">Side</th>
-                <th className="px-3 py-2 font-medium">Ytelse</th>
-                <th className="px-3 py-2 font-medium">SEO</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.pages.map((page) => (
-                <tr key={page.path} className="border-b border-border/60 last:border-0">
-                  <td className="max-w-[14rem] truncate px-3 py-2 font-mono text-xs sm:max-w-none">
-                    {page.path}
-                  </td>
-                  <td className="px-3 py-2 tabular-nums">{scoreLabel(page.scores.performance)}</td>
-                  <td className="px-3 py-2 tabular-nums">{scoreLabel(page.scores.seo)}</td>
+        <>
+          <ul className="divide-y divide-border rounded-xl border border-border md:hidden" data-testid="admin-unlighthouse-pages-cards">
+            {data.pages.map((page) => (
+              <li key={page.path} className="space-y-1 px-3 py-3">
+                <p className="font-mono text-xs text-foreground break-all">{page.path}</p>
+                <p className="text-sm text-muted-foreground">
+                  Ytelse: <span className="tabular-nums text-foreground">{scoreLabel(page.scores.performance)}</span>
+                  {' · '}
+                  SEO: <span className="tabular-nums text-foreground">{scoreLabel(page.scores.seo)}</span>
+                </p>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto rounded-xl border border-border md:block" data-testid="admin-unlighthouse-pages-table">
+            <table className="min-w-full text-left text-sm">
+              <caption className="sr-only">Unlighthouse per side</caption>
+              <thead className="border-b border-border bg-muted/30 text-xs text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2 font-medium">Side</th>
+                  <th className="px-3 py-2 font-medium">Ytelse</th>
+                  <th className="px-3 py-2 font-medium">SEO</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {data.pages.map((page) => (
+                  <tr key={page.path} className="border-b border-border/60 last:border-0">
+                    <td className="max-w-[14rem] truncate px-3 py-2 font-mono text-xs lg:max-w-none">
+                      {page.path}
+                    </td>
+                    <td className="px-3 py-2 tabular-nums">{scoreLabel(page.scores.performance)}</td>
+                    <td className="px-3 py-2 tabular-nums">{scoreLabel(page.scores.seo)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       ) : null}
     </div>
   );

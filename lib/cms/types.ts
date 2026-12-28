@@ -91,6 +91,10 @@ export type PayloadPost = {
     state?: 'ny' | 'til_vurdering' | 'godkjent' | 'avvist' | string | null;
     note?: string | null;
     factReceipt?: string | null;
+    interestScore?: number | null;
+    interestRationale?: string | null;
+    interestScoredAt?: string | null;
+    interestAiUsed?: boolean | null;
   } | null;
   _status?: 'draft' | 'published';
 };

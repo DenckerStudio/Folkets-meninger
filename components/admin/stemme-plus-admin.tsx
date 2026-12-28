@@ -7,6 +7,7 @@ import type { StemmePlusSupportSnapshot } from '@/lib/admin/users/stemme-plus-su
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { PageHeader } from '@/components/page-header';
 import { STEMME_PLUS_SUBSCRIPTION_MIN_NOK } from '@/lib/stemme-plus/amount-nok';
+import { isStemmePlusProductPaused } from '@/lib/product/flags';
 import { cn } from '@/lib/utils';
 
 type Supporter = {
@@ -27,7 +28,8 @@ export function StemmePlusAdmin({
   checkoutConfigured: serverCheckoutConfigured,
   liveSupport,
 }: StemmePlusAdminProps) {
-  const [tab, setTab] = useState<AdminTab>('supporters');
+  const productPaused = isStemmePlusProductPaused();
+  const [tab, setTab] = useState<AdminTab>(productPaused ? 'goals' : 'supporters');
   const [email, setEmail] = useState('');
   const [supporters, setSupporters] = useState<Supporter[]>([]);
   const [checkoutConfigured, setCheckoutConfigured] = useState(serverCheckoutConfigured);
@@ -92,16 +94,24 @@ export function StemmePlusAdmin({
     <div className="space-y-6">
       <PageHeader
         as="h2"
-        title="Stemme+"
-        description={`Tildel eller fjern Stemme+ (fra ${STEMME_PLUS_SUBSCRIPTION_MIN_NOK} kr/mnd) og styr støttemål.`}
+        title={productPaused ? 'Støttemål' : 'Stemme+'}
+        description={
+          productPaused
+            ? 'Administrer aktivt støttemål som vises diskret på forsiden.'
+            : `Tildel eller fjern Stemme+ (fra ${STEMME_PLUS_SUBSCRIPTION_MIN_NOK} kr/mnd) og styr støttemål.`
+        }
       />
 
       <StemmePlusLiveSupportPanel snapshot={liveSupport} />
 
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Stemme+ administrasjon">
+      <div
+        className="flex flex-wrap gap-2"
+        role="tablist"
+        aria-label={productPaused ? 'Støttemål administrasjon' : 'Stemme+ administrasjon'}
+      >
         {(
           [
-            ['supporters', 'Støttespillere'],
+            ...(productPaused ? [] : ([['supporters', 'Støttespillere']] as const)),
             ['goals', 'Støttemål'],
           ] as const
         ).map(([id, label]) => (

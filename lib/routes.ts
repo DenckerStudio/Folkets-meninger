@@ -35,6 +35,7 @@ export const routes = {
   omMetode: '/om/metode',
   apneData: '/apne-data',
   stemmePlus: '/stemme-plus',
+  stott: '/stott',
   hvaErAnnerledes: '/#hva-er-annerledes',
   innspill: '/innspill',
   newsletter: '/nyhetsbrev',
@@ -70,6 +71,7 @@ export const routes = {
   admin: `${DASHBOARD_PREFIX}/admin`,
   adminGodkjenning: `${DASHBOARD_PREFIX}/admin/godkjenning`,
   adminStatistikk: `${DASHBOARD_PREFIX}/admin/statistikk`,
+  adminDriftOgHelse: `${DASHBOARD_PREFIX}/admin/drift`,
   /** @deprecated Bruk `adminStatistikk`. */
   adminStats: `${DASHBOARD_PREFIX}/admin/statistikk`,
   adminReels: `${DASHBOARD_PREFIX}/admin/godkjenning`,

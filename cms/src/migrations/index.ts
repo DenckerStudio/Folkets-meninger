@@ -5,7 +5,8 @@ import * as migration_20261020_150000_content_feedback_send_job from './20261020
 import * as migration_20261027_120000_posts_expired_at from './20261027_120000_posts_expired_at';
 import * as migration_20261215_040000_posts_argument_map from './20261215_040000_posts_argument_map';
 import * as migration_20261221_150000_posts_review_fact_receipt from './20261221_150000_posts_review_fact_receipt';
-import * as migration_20261228_120000_post_updates from './20261228_120000_post_updates';
+import * as migration_20261228_120000_posts_review_interest from './20261228_120000_posts_review_interest';
+import * as migration_20261228_130000_post_updates from './20261228_130000_post_updates';
 
 export const migrations = [
   {
@@ -44,8 +45,13 @@ export const migrations = [
     name: '20261221_150000_posts_review_fact_receipt',
   },
   {
-    up: migration_20261228_120000_post_updates.up,
-    down: migration_20261228_120000_post_updates.down,
-    name: '20261228_120000_post_updates',
+    up: migration_20261228_120000_posts_review_interest.up,
+    down: migration_20261228_120000_posts_review_interest.down,
+    name: '20261228_120000_posts_review_interest',
+  },
+  {
+    up: migration_20261228_130000_post_updates.up,
+    down: migration_20261228_130000_post_updates.down,
+    name: '20261228_130000_post_updates',
   },
 ];

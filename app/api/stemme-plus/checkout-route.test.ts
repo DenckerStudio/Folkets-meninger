@@ -7,6 +7,7 @@ const donate = readFileSync(new URL('./donate/route.ts', import.meta.url), 'utf8
 assert.match(checkout, /parseStemmePlusSubscriptionAmountNok/);
 assert.match(checkout, /amountNok: parsed\.amountNok/);
 assert.match(checkout, /ownUserHasStemmePlus/);
+assert.match(checkout, /blockIfStemmePlusPurchasesPaused/);
 assert.doesNotMatch(donate, /getUser\(\)[\s\S]*stemme_plus/);
 assert.match(donate, /parseOneTimeDonationAmountNok/);
 assert.match(donate, /createOneTimeDonationCheckoutSession/);

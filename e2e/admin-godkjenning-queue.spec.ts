@@ -131,4 +131,189 @@ test.describe('Admin utkastkø (samlet kø)', () => {
       fullPage: true,
     });
   });
+
+  test('mobil: godkjenn og avvis oversettelse i samlet kø', async ({ page, request, baseURL }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(
+      `${E2E_PAGE}?type=vurdering&item=${encodeURIComponent('oversettelse:e2e-issue-2:nn')}`,
+      { waitUntil: 'domcontentloaded' },
+    );
+
+    await expect(page.getByTestId('godkjenning-review-pane')).toBeVisible();
+    const bar = page.getByTestId('admin-mobile-draft-actions');
+    await expect(bar.getByRole('button', { name: 'Godkjenn oversettelse' })).toBeVisible();
+    await expect(bar.getByRole('button', { name: 'Avvis oversettelse' })).toBeVisible();
+
+    await page.screenshot({
+      path: path.join(ARTIFACT_DIR, 'godkjenning-queue-mobile-oversettelse-before.png'),
+      fullPage: true,
+    });
+
+    const approvePatch = page.waitForRequest(
+      (req) =>
+        req.method() === 'PATCH' &&
+        req.url().includes('/api/e2e/godkjenning-queue/issue-translations'),
+    );
+    await bar.getByRole('button', { name: 'Godkjenn oversettelse' }).click();
+    const approveReq = await approvePatch;
+    expect(approveReq.postDataJSON()).toMatchObject({
+      issueId: 'e2e-issue-2',
+      lang: 'nn',
+      published: true,
+    });
+    await expect(page.getByTestId('godkjenning-open-oversettelse--e2e-issue-2--nn')).toHaveCount(0);
+
+    const base = baseURL ?? process.env.PLAYWRIGHT_BASE_URL;
+    if (base) {
+      await request.post(`${base}/api/e2e/godkjenning-queue/reset`);
+    }
+    await page.goto(
+      `${E2E_PAGE}?type=vurdering&item=${encodeURIComponent('oversettelse:e2e-issue-2:nn')}`,
+      { waitUntil: 'domcontentloaded' },
+    );
+
+    const dismissPatch = page.waitForRequest(
+      (req) =>
+        req.method() === 'PATCH' &&
+        req.url().includes('/api/e2e/godkjenning-queue/issue-translations'),
+    );
+    await page
+      .getByTestId('admin-mobile-draft-actions')
+      .getByRole('button', { name: 'Avvis oversettelse' })
+      .click();
+    const dismissReq = await dismissPatch;
+    const dismissBody = dismissReq.postDataJSON() as {
+      action?: string;
+      issueId?: string;
+      lang?: string;
+    };
+    expect(dismissBody.action).toBe('dismiss');
+    expect(dismissBody.issueId).toBe('e2e-issue-2');
+    expect(dismissBody.lang).toBe('nn');
+    await expect(page.getByTestId('godkjenning-open-oversettelse--e2e-issue-2--nn')).toHaveCount(0);
+  });
+
+  test('mobil: sak-utkast godkjenn SEO og avvis i samlet kø', async ({ page, request, baseURL }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(
+      `${E2E_PAGE}?type=sak-utkast&item=${encodeURIComponent('sak-utkast:e2e-sak-1')}`,
+      { waitUntil: 'domcontentloaded' },
+    );
+
+    const bar = page.getByTestId('admin-mobile-draft-actions');
+    await expect(bar.getByRole('button', { name: 'Godkjenn SEO' })).toBeVisible();
+    await expect(bar.getByRole('button', { name: 'Avvis utkast' })).toBeVisible();
+    await expect(bar.getByRole('checkbox')).toBeVisible();
+    await expect(bar.getByRole('button', { name: 'Godkjenn SEO' })).toBeEnabled();
+
+    await page.screenshot({
+      path: path.join(ARTIFACT_DIR, 'godkjenning-queue-mobile-sak-utkast-before.png'),
+      fullPage: true,
+    });
+
+    const approvePatch = page.waitForRequest(
+      (req) =>
+        req.method() === 'PATCH' &&
+        req.url().includes('/api/e2e/godkjenning-queue/issue-content-drafts'),
+    );
+    await bar.getByRole('button', { name: 'Godkjenn SEO' }).click();
+    const approveReq = await approvePatch;
+    expect(approveReq.postDataJSON()).toMatchObject({
+      issueId: 'e2e-sak-1',
+      published: true,
+    });
+    await expect(page.getByTestId('godkjenning-open-sak-utkast--e2e-sak-1')).toHaveCount(0);
+
+    const base = baseURL ?? process.env.PLAYWRIGHT_BASE_URL;
+    if (base) {
+      await request.post(`${base}/api/e2e/godkjenning-queue/reset`);
+    }
+    await page.goto(
+      `${E2E_PAGE}?type=sak-utkast&item=${encodeURIComponent('sak-utkast:e2e-sak-1')}`,
+      { waitUntil: 'domcontentloaded' },
+    );
+
+    const dismissPatch = page.waitForRequest(
+      (req) =>
+        req.method() === 'PATCH' &&
+        req.url().includes('/api/e2e/godkjenning-queue/issue-content-drafts'),
+    );
+    await page
+      .getByTestId('admin-mobile-draft-actions')
+      .getByRole('button', { name: 'Avvis utkast' })
+      .click();
+    const dismissReq = await dismissPatch;
+    expect(dismissReq.postDataJSON()).toMatchObject({
+      action: 'dismiss_queue',
+      issueId: 'e2e-sak-1',
+    });
+    await expect(page.getByTestId('godkjenning-open-sak-utkast--e2e-sak-1')).toHaveCount(0);
+
+    await page.screenshot({
+      path: path.join(ARTIFACT_DIR, 'godkjenning-queue-mobile-sak-utkast.png'),
+      fullPage: true,
+    });
+  });
+
+  test('mobil: Om FM publiser og forkast i samlet kø', async ({ page, request, baseURL }) => {
+    page.on('dialog', (dialog) => dialog.accept());
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(
+      `${E2E_PAGE}?type=om-folkets-meninger&item=${encodeURIComponent('om-folkets-meninger:e2e-about-1')}`,
+      { waitUntil: 'domcontentloaded' },
+    );
+
+    const bar = page.getByTestId('admin-mobile-draft-actions');
+    await expect(bar.getByRole('button', { name: 'Publiser' })).toBeVisible();
+    await expect(bar.getByRole('button', { name: 'Forkast' })).toBeVisible();
+    await expect(bar.getByRole('link', { name: /Payload/ })).toBeVisible();
+
+    await page.screenshot({
+      path: path.join(ARTIFACT_DIR, 'godkjenning-queue-mobile-om-fm-before.png'),
+      fullPage: true,
+    });
+
+    const publishPatch = page.waitForRequest(
+      (req) =>
+        req.method() === 'PATCH' &&
+        req.url().includes('/api/e2e/godkjenning-queue/about-pending'),
+    );
+    await bar.getByRole('button', { name: 'Publiser' }).click();
+    const publishReq = await publishPatch;
+    expect(publishReq.postDataJSON()).toMatchObject({
+      id: 'e2e-about-1',
+      action: 'publish',
+      share_on_bluesky: true,
+    });
+    await expect(page.getByTestId('godkjenning-open-om-folkets-meninger--e2e-about-1')).toHaveCount(
+      0,
+    );
+
+    const base = baseURL ?? process.env.PLAYWRIGHT_BASE_URL;
+    if (base) {
+      await request.post(`${base}/api/e2e/godkjenning-queue/reset`);
+    }
+    await page.goto(
+      `${E2E_PAGE}?type=om-folkets-meninger&item=${encodeURIComponent('om-folkets-meninger:e2e-about-1')}`,
+      { waitUntil: 'domcontentloaded' },
+    );
+
+    const discardPatch = page.waitForRequest(
+      (req) =>
+        req.method() === 'PATCH' &&
+        req.url().includes('/api/e2e/godkjenning-queue/about-pending'),
+    );
+    await page.getByTestId('admin-mobile-draft-actions').getByRole('button', { name: 'Forkast' }).click();
+    const discardReq = await discardPatch;
+    expect(discardReq.postDataJSON()).toMatchObject({
+      id: 'e2e-about-1',
+      action: 'discard',
+    });
+    await expect(page.getByTestId('godkjenning-open-om-folkets-meninger--e2e-about-1')).toHaveCount(0);
+
+    await page.screenshot({
+      path: path.join(ARTIFACT_DIR, 'godkjenning-queue-mobile-om-fm.png'),
+      fullPage: true,
+    });
+  });
 });

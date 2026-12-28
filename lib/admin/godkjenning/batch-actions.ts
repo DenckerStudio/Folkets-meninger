@@ -89,7 +89,11 @@ async function batchApproveTranslation(
 
   const { error: updateError } = await service
     .from('issue_translations')
-    .update({ published: true })
+    .update({
+      published: true,
+      queue_rejected_at: null,
+      queue_rejected_fingerprint: null,
+    })
     .eq('issue_id', issueId)
     .eq('lang', lang);
 

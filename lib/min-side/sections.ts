@@ -3,6 +3,7 @@ import { FileText, Heart, LayoutDashboard, PieChart } from 'lucide-react';
 import { routes } from '@/lib/routes';
 import {
   MIN_SIDE_SETTINGS_DEL_PARAM,
+  minSideLegacyStemmePlusSettingsHref,
   minSideSettingsHref,
   type MinSideSettingsSectionId,
 } from '@/lib/min-side/settings';
@@ -119,7 +120,7 @@ export function minSideSectionHref(id: MinSideNavTarget): string {
       return minSideSettingsHref('varsler');
     case 'stemme-plus':
     case 'nokler':
-      return minSideSettingsHref('stemme-plus');
+      return minSideLegacyStemmePlusSettingsHref();
     case 'personvern':
       return minSideSettingsHref('personvern');
     default: {
@@ -151,8 +152,6 @@ const LEGACY_TAB_TO_PATH: Record<string, string> = {
   innstillinger: mainTabHref('hjertesaker'),
   preferanser: minSideSettingsHref('preferanser'),
   varsler: minSideSettingsHref('varsler'),
-  'stemme-plus': minSideSettingsHref('stemme-plus'),
-  nokler: minSideSettingsHref('stemme-plus'),
   'min-data': minSideSettingsHref('personvern'),
   personvern: minSideSettingsHref('personvern'),
   'stemmer-og-meninger': mainTabHref('mine-holdninger'),
@@ -160,6 +159,9 @@ const LEGACY_TAB_TO_PATH: Record<string, string> = {
 
 export function legacyTabRedirectPath(tab: string | null): string | null {
   if (!tab) return null;
+  if (tab === 'stemme-plus' || tab === 'nokler') {
+    return minSideLegacyStemmePlusSettingsHref();
+  }
   return LEGACY_TAB_TO_PATH[tab] ?? null;
 }
 

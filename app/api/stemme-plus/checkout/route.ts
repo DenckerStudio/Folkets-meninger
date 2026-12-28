@@ -2,12 +2,16 @@ import { NextResponse } from 'next/server';
 import { getServerSupabase, getUser } from '@/lib/supabase-server';
 import { isStripeCheckoutConfigured } from '@/lib/stripe/config';
 import { parseStemmePlusSubscriptionAmountNok } from '@/lib/stemme-plus/amount-nok';
+import { blockIfStemmePlusPurchasesPaused } from '@/lib/stemme-plus/purchase-guard';
 import { createStemmePlusCheckoutSession } from '@/lib/stripe/subscription';
 import { ownUserHasStemmePlus, readUserSubscription } from '@/lib/stemme-plus/service';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
+  const paused = blockIfStemmePlusPurchasesPaused();
+  if (paused) return paused;
+
   const user = await getUser();
   if (!user) {
     return NextResponse.json({ error: 'Du må være logget inn' }, { status: 401 });

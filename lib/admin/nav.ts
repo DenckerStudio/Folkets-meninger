@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import {
+  Activity,
   BarChart3,
   BookOpen,
   CalendarDays,
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react';
 import { CivicHeart } from '@/components/icons/civic';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
+import { isStemmePlusProductPaused } from '@/lib/product/flags';
 import { routes } from '@/lib/routes';
 
 export type AdminNavItem = {
@@ -55,9 +57,17 @@ export const adminHubSections: AdminHubNavSection[] = [
       {
         id: 'statistikk',
         title: 'Statistikk',
-        description: 'Plattformtall, trafikk, deling, feil og innebygde analyseverktøy',
+        description: 'Plattformtall, trafikk, engasjement, ytelse og eksport',
         href: adminHubRoutes.statistikk,
         icon: BarChart3,
+        status: 'active',
+      },
+      {
+        id: 'drift-og-helse',
+        title: 'Drift og helse',
+        description: 'Oppetid, feil, n8n, server, GPU og lokal AI',
+        href: adminHubRoutes.driftOgHelse,
+        icon: Activity,
         status: 'active',
       },
       {
@@ -199,8 +209,10 @@ export const adminHubSections: AdminHubNavSection[] = [
       },
       {
         id: 'stemme-plus',
-        title: 'Stemme+',
-        description: 'Manuell tildeling av støttemedlemskap',
+        title: isStemmePlusProductPaused() ? 'Støttemål' : 'Stemme+',
+        description: isStemmePlusProductPaused()
+          ? 'Fellesskapets støttemål på forsiden'
+          : 'Manuell tildeling av støttemedlemskap',
         href: adminHubRoutes.brukere.stemmePlus,
         icon: CivicHeart,
         status: 'active',
