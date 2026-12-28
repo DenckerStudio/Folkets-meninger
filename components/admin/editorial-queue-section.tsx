@@ -137,12 +137,12 @@ export function EditorialQueueSection({
   }, [queueApiPath, search, typeFilter]);
 
   useEffect(() => {
-    load();
-  }, [load, refreshToken]);
-
-  useEffect(() => {
     batchErrorActiveRef.current = false;
   }, [search, typeFilter]);
+
+  useEffect(() => {
+    load();
+  }, [load, refreshToken]);
 
   const runBatchApprove = () => {
     const keys = [...selectedBatch];

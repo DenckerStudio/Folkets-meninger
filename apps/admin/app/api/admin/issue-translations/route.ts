@@ -1,19 +1,32 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireAdmin } from '@/lib/admin/gate';
-import { logPostgrestError } from '@/lib/admin/postgrest-error';
-import { listIssueTranslationsForAdmin } from '@/lib/issue-translations/admin-service';
-import { getServiceSupabase } from '@/lib/supabase';
+import {
+  dismissIssueTranslationFromQueue,
+  listIssueTranslationsForAdmin,
+  publishIssueTranslationForAdmin,
+} from '@/lib/issue-translations/admin-service';
 
 export const dynamic = 'force-dynamic';
 
-const patchSchema = z
+const publishSchema = z
   .object({
+    action: z.literal('publish').optional(),
     issueId: z.string().trim().min(1).max(40),
     lang: z.enum(['nn', 'en']),
-    published: z.boolean(),
+    published: z.literal(true),
   })
   .strict();
+
+const dismissSchema = z
+  .object({
+    action: z.literal('dismiss'),
+    issueId: z.string().trim().min(1).max(40),
+    lang: z.enum(['nn', 'en']),
+  })
+  .strict();
+
+const patchSchema = z.union([publishSchema, dismissSchema]);
 
 export async function GET() {
   const auth = await requireAdmin();
@@ -55,31 +68,24 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: 'Ugyldig forespørsel' }, { status: 400 });
   }
 
-  if (!parsed.data.published) {
-    return NextResponse.json(
-      { error: 'Avpublisering støttes ikke fra utkastkøen.' },
-      { status: 400 },
+  if ('action' in parsed.data && parsed.data.action === 'dismiss') {
+    const result = await dismissIssueTranslationFromQueue(
+      parsed.data.issueId,
+      parsed.data.lang,
     );
+    if (!result.ok) {
+      return NextResponse.json({ error: 'Kunne ikke avvise oversettelsen.' }, { status: 500 });
+    }
+    return NextResponse.json({ ok: true, skipped: result.skipped === true });
   }
 
-  const service = getServiceSupabase();
-  const { data, error } = await service
-    .from('issue_translations')
-    .update({ published: true })
-    .eq('issue_id', parsed.data.issueId)
-    .eq('lang', parsed.data.lang)
-    .eq('published', false)
-    .select('issue_id')
-    .maybeSingle();
-
-  if (error) {
-    logPostgrestError('[admin/issue-translations] publish failed', error);
+  const result = await publishIssueTranslationForAdmin(
+    parsed.data.issueId,
+    parsed.data.lang,
+  );
+  if (!result.ok) {
     return NextResponse.json({ error: 'Kunne ikke godkjenne oversettelsen.' }, { status: 500 });
   }
 
-  if (!data) {
-    return NextResponse.json({ ok: true, skipped: true });
-  }
-
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, skipped: result.skipped === true });
 }

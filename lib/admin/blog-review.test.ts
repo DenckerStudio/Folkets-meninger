@@ -30,6 +30,7 @@ const baseRow: BlogDraftReviewItem = {
   payloadAdminUrl: 'https://cms.example.test/admin/collections/posts/post-1',
   categorySlug: null,
   argumentMap: null,
+  isMilestone: false,
 };
 
 const saved = {

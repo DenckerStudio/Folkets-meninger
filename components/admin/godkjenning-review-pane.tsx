@@ -5,6 +5,9 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, useTransition, type ReactNode } from 'react';
 import { ArrowLeft, Download, Loader2 } from 'lucide-react';
 import { AdminMobileDraftActions } from '@/components/admin/admin-mobile-draft-actions';
+import { AdminMobileGodkjennAvvisBar } from '@/components/admin/admin-mobile-godkjenn-avvis-bar';
+import { Checkbox } from '@/components/ui/checkbox';
+import { buttonVariants } from '@/components/ui/button';
 import type { AiSummaryReviewItem } from '@/lib/admin/ai-summary-review';
 import type { WakeupReportDraftRow } from '@/lib/admin/wakeup-reports/service';
 import type { IssueTranslationAdminRow } from '@/lib/issue-translations/admin-service';
@@ -325,7 +328,7 @@ export function GodkjenningReviewPane({
         <TranslationQueueReview
           item={translationItem}
           issueTranslationsApi={apiPaths.issueTranslations}
-          onSaved={refreshDetailAndQueue}
+          onSaved={afterSaved}
           onQueueRefresh={refreshQueueOnly}
         />
       ) : null}
@@ -340,7 +343,17 @@ export function GodkjenningReviewPane({
         />
       ) : null}
 
-      {detail?.kind === 'blog' ? (
+      {detail?.kind === 'blog' && detail.contentType === 'om-folkets-meninger' ? (
+        <OmFmBlogQueueReview
+          draft={detail.draft}
+          aboutBlogPendingApi={apiPaths.aboutBlogPending}
+          onDone={refreshDetailAndQueue}
+          onSaved={afterSaved}
+          onQueueRefresh={refreshQueueOnly}
+        />
+      ) : null}
+
+      {detail?.kind === 'blog' && detail.contentType !== 'om-folkets-meninger' ? (
         <div className="grid min-w-0 gap-6 lg:grid-cols-2 lg:items-start">
           <section className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-4">
             <header className="space-y-1">
@@ -444,7 +457,9 @@ export function GodkjenningReviewPane({
       {detail?.kind === 'issue' ? (
         <IssueReview
           detail={detail}
+          issueContentDraftsApi={apiPaths.issueContentDrafts}
           onRefresh={refreshDetailAndQueue}
+          onSaved={afterSaved}
           onQueueRefresh={refreshQueueOnly}
         />
       ) : null}
@@ -519,7 +534,9 @@ function DebateReview(props: {
 
 function IssueReview(props: {
   detail: Extract<EditorialReviewDetail, { kind: 'issue' }>;
+  issueContentDraftsApi: string;
   onRefresh: () => void;
+  onSaved: () => void;
   onQueueRefresh: () => void;
 }) {
   const { row } = props.detail;
@@ -548,7 +565,9 @@ function IssueReview(props: {
           issueId={row.issueId}
           published={row.published}
           seoDescription={row.seoDescription}
+          issueContentDraftsApi={props.issueContentDraftsApi}
           onDone={props.onRefresh}
+          onSaved={props.onSaved}
           onQueueRefresh={props.onQueueRefresh}
         />
       </section>
@@ -563,7 +582,9 @@ function IssuePublishControls(props: {
   issueId: string;
   published: boolean;
   seoDescription: string | null;
+  issueContentDraftsApi: string;
   onDone: () => void;
+  onSaved: () => void;
   onQueueRefresh: () => void;
 }) {
   const [pending, startTransition] = useTransition();
@@ -574,7 +595,7 @@ function IssuePublishControls(props: {
     startTransition(async () => {
       setError('');
       const result = await runAdminJsonAction<{ error?: string }>(
-        '/api/admin/issue-content-drafts',
+        props.issueContentDraftsApi,
         {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
@@ -585,36 +606,247 @@ function IssuePublishControls(props: {
       finishAdminJsonAction(result, {
         setError,
         onQueueRefresh: props.onQueueRefresh,
-        onSuccess: props.onDone,
+        onSuccess: () => {
+          props.onDone();
+          if (published) props.onSaved();
+        },
       });
     });
   };
 
-  const controls = (
-    <div className="space-y-2">
+  const dismiss = () => {
+    startTransition(async () => {
+      setError('');
+      const result = await runAdminJsonAction<{ error?: string }>(
+        props.issueContentDraftsApi,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'dismiss_queue', issueId: props.issueId }),
+        },
+        'Kunne ikke avvise.',
+      );
+      finishAdminJsonAction(result, {
+        setError,
+        onQueueRefresh: props.onQueueRefresh,
+        onSuccess: props.onSaved,
+      });
+    });
+  };
+
+  const seoCheckbox = (
+    <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-foreground">
+      <input
+        type="checkbox"
+        className="h-5 w-5 shrink-0 rounded border-border"
+        checked={props.published}
+        disabled={pending || !canPublish}
+        onChange={(event) => toggle(event.target.checked)}
+      />
+      <span>Publiser SEO-beskrivelse på sakssiden</span>
+    </label>
+  );
+
+  const desktopActions = (
+    <div className="space-y-3">
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-foreground">
-        <input
-          type="checkbox"
-          className="h-5 w-5 shrink-0 rounded border-border"
-          checked={props.published}
-          disabled={pending || !canPublish}
-          onChange={(event) => toggle(event.target.checked)}
-        />
-        <span>Publiser SEO-beskrivelse på sakssiden</span>
-      </label>
+      {seoCheckbox}
       {!canPublish ? (
         <p className="text-sm text-muted-foreground">
           Legg inn SEO-utkast via jobben før publisering er mulig.
         </p>
       ) : null}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={pending || props.published || !canPublish}
+          onClick={() => toggle(true)}
+          className={cn(
+            'inline-flex min-h-11 items-center justify-center rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:opacity-90 disabled:opacity-50',
+            VURDER_FOCUS_RING,
+          )}
+        >
+          Godkjenn SEO
+        </button>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={dismiss}
+          className={cn(
+            'inline-flex min-h-11 items-center justify-center rounded-xl border border-border px-4 py-2.5 text-sm font-medium hover:bg-muted/40 disabled:opacity-50',
+            VURDER_FOCUS_RING,
+          )}
+        >
+          Avvis utkast
+        </button>
+      </div>
     </div>
   );
 
   return (
     <div className="space-y-2 border-t border-border pt-4">
-      <div className="hidden md:block">{controls}</div>
-      <MobilePrimaryActions>{controls}</MobilePrimaryActions>
+      <div className="hidden md:block">{desktopActions}</div>
+      <div className="md:hidden">
+        {error ? <p className="mb-2 text-sm text-destructive">{error}</p> : null}
+        {!canPublish ? (
+          <p className="mb-2 text-sm text-muted-foreground">
+            Legg inn SEO-utkast via jobben før publisering er mulig.
+          </p>
+        ) : null}
+        <AdminMobileGodkjennAvvisBar
+          disabled={pending}
+          godkjennDisabled={pending || props.published || !canPublish}
+          godkjennLabel="Godkjenn SEO"
+          avvisLabel="Avvis utkast"
+          onGodkjenn={() => toggle(true)}
+          onAvvis={dismiss}
+          extraActions={seoCheckbox}
+        />
+      </div>
+    </div>
+  );
+}
+
+function OmFmBlogQueueReview(props: {
+  draft: Extract<EditorialReviewDetail, { kind: 'blog' }>['draft'];
+  aboutBlogPendingApi: string;
+  onDone: () => void;
+  onSaved: () => void;
+  onQueueRefresh: () => void;
+}) {
+  const { draft } = props;
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState('');
+  const [shareOnBluesky, setShareOnBluesky] = useState(() => !draft.isMilestone);
+
+  const runAction = (action: 'publish' | 'discard') => {
+    const confirmMessage =
+      action === 'publish'
+        ? `Publisere «${draft.title}» på bloggen?`
+        : `Forkaste utkastet «${draft.title}»? Det blir markert som avvist i CMS.`;
+    if (!window.confirm(confirmMessage)) return;
+
+    startTransition(async () => {
+      setError('');
+      const result = await runAdminJsonAction<{ message?: string; error?: string }>(
+        props.aboutBlogPendingApi,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: draft.id,
+            action,
+            share_on_bluesky:
+              action === 'publish' ? (shareOnBluesky ?? !draft.isMilestone) : undefined,
+          }),
+        },
+        'Handlingen feilet.',
+      );
+      finishAdminJsonAction(result, {
+        setError,
+        onQueueRefresh: props.onQueueRefresh,
+        onSuccess: () => {
+          props.onDone();
+          props.onSaved();
+        },
+      });
+    });
+  };
+
+  const payloadHref = draft.payloadAdminUrl;
+
+  return (
+    <div className="grid min-w-0 gap-6 lg:grid-cols-2 lg:items-start">
+      <section className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-4">
+        <header className="space-y-1">
+          <h1 className="text-xl font-bold text-foreground">{draft.title}</h1>
+          <p className="text-sm text-muted-foreground">Om Folkets Meninger · manuell publisering i Payload</p>
+        </header>
+        {draft.excerpt ? <p className="text-sm text-muted-foreground">{draft.excerpt}</p> : null}
+        <div className="rounded-xl border border-border bg-muted/20 p-4">
+          <BlogArticleBody markdown={draft.bodyMarkdown} />
+        </div>
+        <div className="hidden space-y-3 border-t border-border pt-4 md:block">
+          {error ? <p className="text-sm text-destructive">{error}</p> : null}
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-foreground">
+            <Checkbox
+              checked={shareOnBluesky}
+              disabled={pending}
+              onCheckedChange={(checked) => setShareOnBluesky(checked === true)}
+            />
+            <span>Del på Bluesky</span>
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => runAction('publish')}
+              className={cn(buttonVariants({ variant: 'default' }), 'min-h-11')}
+            >
+              Publiser
+            </button>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => runAction('discard')}
+              className={cn(buttonVariants({ variant: 'outline' }), 'min-h-11')}
+            >
+              Forkast
+            </button>
+            {payloadHref ? (
+              <a
+                href={payloadHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(buttonVariants({ variant: 'outline' }), 'min-h-11 gap-1.5')}
+              >
+                Payload
+              </a>
+            ) : null}
+          </div>
+        </div>
+        <div className="md:hidden">
+          {error ? <p className="mb-2 text-sm text-destructive">{error}</p> : null}
+          <AdminMobileGodkjennAvvisBar
+            disabled={pending}
+            godkjennLabel="Publiser"
+            avvisLabel="Forkast"
+            onGodkjenn={() => runAction('publish')}
+            onAvvis={() => runAction('discard')}
+            extraActions={
+              <>
+                <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm text-foreground">
+                  <Checkbox
+                    checked={shareOnBluesky}
+                    disabled={pending}
+                    onCheckedChange={(checked) => setShareOnBluesky(checked === true)}
+                  />
+                  <span>Del på Bluesky</span>
+                </label>
+                {payloadHref ? (
+                  <a
+                    href={payloadHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={cn(
+                      buttonVariants({ variant: 'outline' }),
+                      'min-h-11 w-full justify-center gap-1.5',
+                    )}
+                  >
+                    Payload
+                  </a>
+                ) : null}
+              </>
+            }
+          />
+        </div>
+      </section>
+      <aside className="min-w-0 rounded-2xl border border-border bg-card p-4">
+        <RedaksjonspultFaktakvitteringPanel
+          parsed={draft.factReceipt ? { kind: 'plain', text: draft.factReceipt, extractedUrls: [] } : { kind: 'empty' }}
+          sourceLinks={draft.sources}
+        />
+      </aside>
     </div>
   );
 }
@@ -976,22 +1208,29 @@ function TranslationQueueReview(props: {
     });
   };
 
-  const actions = (
-    <>
-      {error ? <p className="w-full text-sm text-destructive">{error}</p> : null}
-      <button
-        type="button"
-        disabled={pending || item.published}
-        onClick={publish}
-        className={cn(
-          'inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:opacity-90 disabled:opacity-50',
-          VURDER_FOCUS_RING,
-        )}
-      >
-        Godkjenn oversettelse
-      </button>
-    </>
-  );
+  const dismiss = () => {
+    startTransition(async () => {
+      setError('');
+      const result = await runAdminJsonAction<{ error?: string }>(
+        props.issueTranslationsApi,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'dismiss',
+            issueId: item.issueId,
+            lang: item.lang,
+          }),
+        },
+        'Kunne ikke avvise.',
+      );
+      finishAdminJsonAction(result, {
+        setError,
+        onQueueRefresh: props.onQueueRefresh,
+        onSuccess: props.onSaved,
+      });
+    });
+  };
 
   return (
     <div className="grid min-w-0 gap-4 lg:grid-cols-2 lg:items-start">
@@ -1005,10 +1244,43 @@ function TranslationQueueReview(props: {
         {item.summary ? (
           <p className="whitespace-pre-wrap text-sm text-muted-foreground">{item.summary}</p>
         ) : null}
-        <div className="hidden border-t border-border pt-4 sm:block">
-          <div className="flex flex-wrap gap-2">{actions}</div>
+        <div className="hidden space-y-2 border-t border-border pt-4 md:block">
+          {error ? <p className="text-sm text-destructive">{error}</p> : null}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={pending || item.published}
+              onClick={publish}
+              className={cn(
+                'inline-flex min-h-11 items-center justify-center rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:opacity-90 disabled:opacity-50',
+                VURDER_FOCUS_RING,
+              )}
+            >
+              Godkjenn oversettelse
+            </button>
+            <button
+              type="button"
+              disabled={pending || item.published}
+              onClick={dismiss}
+              className={cn(
+                'inline-flex min-h-11 items-center justify-center rounded-xl border border-border px-4 py-2.5 text-sm font-medium hover:bg-muted/40 disabled:opacity-50',
+                VURDER_FOCUS_RING,
+              )}
+            >
+              Avvis oversettelse
+            </button>
+          </div>
         </div>
-        <MobilePrimaryActions>{actions}</MobilePrimaryActions>
+        <div className="md:hidden">
+          {error ? <p className="mb-2 text-sm text-destructive">{error}</p> : null}
+          <AdminMobileGodkjennAvvisBar
+            disabled={pending || item.published}
+            godkjennLabel="Godkjenn oversettelse"
+            avvisLabel="Avvis oversettelse"
+            onGodkjenn={publish}
+            onAvvis={dismiss}
+          />
+        </div>
       </section>
       <aside className="rounded-2xl border border-border bg-card p-4">
         <RedaksjonspultFaktakvitteringPanel parsed={{ kind: 'empty' }} />

@@ -11,6 +11,8 @@ type AdminMobileGodkjennAvvisBarProps = {
   godkjennLabel?: string;
   avvisLabel?: string;
   disabled?: boolean;
+  /** Kun Godkjenn-knappen; Avvis kan fortsatt være aktiv. */
+  godkjennDisabled?: boolean;
   /** Ekstra handlinger over Godkjenn/Avvis (f.eks. Lagre). */
   extraActions?: ReactNode;
   className?: string;
@@ -25,6 +27,7 @@ export function AdminMobileGodkjennAvvisBar({
   godkjennLabel = 'Godkjenn',
   avvisLabel = 'Avvis',
   disabled = false,
+  godkjennDisabled = false,
   extraActions,
   className,
 }: AdminMobileGodkjennAvvisBarProps) {
@@ -34,7 +37,7 @@ export function AdminMobileGodkjennAvvisBar({
       <div className="grid grid-cols-2 gap-2" role="group" aria-label="Godkjenn eller avvis">
         <button
           type="button"
-          disabled={disabled}
+          disabled={disabled || godkjennDisabled}
           onClick={onGodkjenn}
           className={cn(
             'inline-flex min-h-11 items-center justify-center rounded-lg border border-brand bg-brand/15 px-3 py-2.5 text-sm font-medium text-brand disabled:opacity-50',
