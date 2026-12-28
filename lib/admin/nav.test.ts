@@ -21,6 +21,9 @@ assert.ok(flatIds.includes('redaksjonell-kalender'));
 assert.ok(flatIds.includes('redaksjonsinnsikt'));
 assert.ok(flatIds.includes('drift-og-helse'));
 assert.ok(flatIds.includes('valgomat-partistandpunkt'));
+assert.ok(flatIds.includes('datakilder-indeks'));
+assert.ok(!flatIds.includes('kilder'));
+assert.ok(!flatIds.includes('embeddings'));
 assert.ok(!flatIds.includes('oppgaver'));
 
 const sectionLabels = adminHubSections.map((s) => s.label);

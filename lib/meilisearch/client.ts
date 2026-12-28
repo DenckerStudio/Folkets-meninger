@@ -96,6 +96,35 @@ export async function meilisearchUpsertDocuments(
   });
 }
 
+export type MeilisearchIndexStats = {
+  numberOfDocuments?: number;
+  isIndexing?: boolean;
+  fieldDistribution?: Record<string, number>;
+};
+
+export type MeilisearchIndexMeta = {
+  uid?: string;
+  primaryKey?: string;
+  createdAt?: string;
+  updatedAt?: string;
+};
+
+export async function meilisearchGetIndexStats(
+  indexUid: string,
+): Promise<MeilisearchRequestResult<MeilisearchIndexStats>> {
+  return meilisearchFetch(`/indexes/${encodeURIComponent(indexUid)}/stats`, {
+    method: 'GET',
+  });
+}
+
+export async function meilisearchGetIndex(
+  indexUid: string,
+): Promise<MeilisearchRequestResult<MeilisearchIndexMeta>> {
+  return meilisearchFetch(`/indexes/${encodeURIComponent(indexUid)}`, {
+    method: 'GET',
+  });
+}
+
 export type MeilisearchSearchHit = {
   id?: string;
   _formatted?: Record<string, unknown>;
