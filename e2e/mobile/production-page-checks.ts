@@ -23,12 +23,30 @@ export function assertHttpSuccess(status: number, path: string): void {
   expect(status, `HTTP ${status} for ${path}`).toBeLessThan(400);
 }
 
-export async function assertSakerHasCases(page: Page): Promise<void> {
-  await expect(page.getByText(SAK_LOADING_EMPTY_COPY)).toHaveCount(0, { timeout: 120_000 });
-  await expect(page.getByText(SAK_LIST_COUNT_RE)).toBeVisible({ timeout: 120_000 });
+async function expectSakerListPopulated(page: Page): Promise<void> {
+  await expect(page.getByText(SAK_LIST_COUNT_RE)).toBeVisible({ timeout: 90_000 });
   await expect(page.locator(`a[href*="${SAK_DETAIL_LINK_SUBSTRING}"]`).first()).toBeVisible({
     timeout: 60_000,
   });
+}
+
+export async function assertSakerHasCases(page: Page): Promise<void> {
+  const waitForCases = async (): Promise<void> => {
+    await expect(async () => {
+      const loadingCopy = page.getByText(SAK_LOADING_EMPTY_COPY, { exact: true });
+      if (await loadingCopy.isVisible()) {
+        throw new Error('saker: still on Stortinget loading empty state');
+      }
+      await expectSakerListPopulated(page);
+    }).toPass({ timeout: 120_000 });
+  };
+
+  try {
+    await waitForCases();
+  } catch {
+    await page.reload({ waitUntil: 'load', timeout: 120_000 });
+    await waitForCases();
+  }
 }
 
 export async function assertAvstemningerLoaded(page: Page): Promise<void> {

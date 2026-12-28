@@ -67,7 +67,8 @@ jobs:
       - name: Install Appium (xcuitest)
         run: |
           npm install -g appium@2
-          appium driver install xcuitest
+          # Latest xcuitest requires Appium 4; pin for Appium 2.x on hosted runners.
+          appium driver install xcuitest@9.10.5
 
       - name: Pre-build WebDriverAgent (first Simulator session)
         run: appium driver run xcuitest build-wda
