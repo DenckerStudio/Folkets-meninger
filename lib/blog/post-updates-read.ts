@@ -42,22 +42,28 @@ export async function listVisibleBlogPostUpdatesForSlug(
     const postId = postLookup.docs[0]?.id;
     if (!postId) return [];
 
-    const data = await payloadFetchList<PayloadPostUpdate>(
-      'post-updates',
-      {
-        limit: 50,
-        depth: 0,
-        sort: '-updateDate',
-        'where[post][equals]': postId,
-        'where[_status][equals]': 'published',
-        'where[visibility][equals]': 'visible',
-      },
-      READ_CACHE,
-    );
+    try {
+      const data = await payloadFetchList<PayloadPostUpdate>(
+        'post-updates',
+        {
+          limit: 50,
+          depth: 0,
+          sort: '-updateDate',
+          'where[post][equals]': postId,
+          'where[_status][equals]': 'published',
+          'where[visibility][equals]': 'visible',
+        },
+        READ_CACHE,
+      );
 
-    return (data.docs ?? [])
-      .map(mapPayloadPostUpdate)
-      .filter((row): row is BlogPostUpdatePublic => Boolean(row));
+      return (data.docs ?? [])
+        .map(mapPayloadPostUpdate)
+        .filter((row): row is BlogPostUpdatePublic => Boolean(row));
+    } catch (error) {
+      // CMS uten migrert post-updates-samling (404/5xx): vis artikkelen uten live-oppdateringer.
+      logBloggCmsReadFailure('loader', error);
+      return [];
+    }
   } catch (error) {
     logBloggCmsReadFailure('loader', error);
     return [];

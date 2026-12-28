@@ -69,24 +69,45 @@ function StatusGrid({
 
 type Props = {
   initialData: AdminEmbeddingCoverage;
+  embedded?: boolean;
+  embedQueuePending?: number | null;
+  embedQueuePipelineMessage?: string | null;
 };
 
-export default function AdminEmbeddingsClient({ initialData }: Props) {
+export default function AdminEmbeddingsClient({
+  initialData,
+  embedded = false,
+  embedQueuePending = null,
+  embedQueuePipelineMessage = null,
+}: Props) {
   const backlog = initialData.backlogHealth;
   const pendingV2Total =
     backlog && typeof backlog.pending_v2_total === 'number' ? backlog.pending_v2_total : null;
 
+  const pipelinePendingFromCoverage =
+    backlog && typeof backlog.pending_v2_total === 'number' ? backlog.pending_v2_total : null;
+  const pipelinePending =
+    embedQueuePending !== null && embedQueuePending !== undefined
+      ? embedQueuePending
+      : embedQueuePipelineMessage
+        ? null
+        : pipelinePendingFromCoverage;
+  const showOllamaQueueCard =
+    pipelinePending !== null || Boolean(embedQueuePipelineMessage);
+
   return (
     <div className="space-y-6">
-      <AdminBackLink />
-      <div className="flex items-start gap-3">
-        <Layers className="mt-1 h-6 w-6 shrink-0 text-brand" aria-hidden />
-        <PageHeader
-          as="h2"
-          title="Embeddings"
-          description="Dekning og køstatus for tekstvektorer i document_chunks."
-        />
-      </div>
+      {embedded ? null : <AdminBackLink />}
+      {embedded ? null : (
+        <div className="flex items-start gap-3">
+          <Layers className="mt-1 h-6 w-6 shrink-0 text-brand" aria-hidden />
+          <PageHeader
+            as="h2"
+            title="Embeddings"
+            description="Dekning og køstatus for tekstvektorer i document_chunks."
+          />
+        </div>
+      )}
 
       {!initialData.ready ? (
         <p
@@ -101,10 +122,32 @@ export default function AdminEmbeddingsClient({ initialData }: Props) {
             Generert {formatNbDate(initialData.generatedAt)}. Tallene er lesetilgang mot produksjonsdata.
           </p>
 
+          {showOllamaQueueCard ? (
+            <div
+              className="rounded-xl border border-border bg-card p-4"
+              data-testid="admin-embeddings-ollama-queue"
+            >
+              <h4 className="font-semibold text-foreground">Embedding-tjeneste</h4>
+              {pipelinePending !== null ? (
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Kø for tekstvektorer:{' '}
+                  <span className="font-semibold tabular-nums text-foreground">
+                    {formatInt(pipelinePending)}
+                  </span>
+                </p>
+              ) : (
+                <p className="mt-1 text-sm text-destructive" role="status">
+                  {embedQueuePipelineMessage ??
+                    'Kunne ikke lese køen for tekstvektorer.'}
+                </p>
+              )}
+            </div>
+          ) : null}
+
           <div className="grid gap-4 lg:grid-cols-2">
             {initialData.v2 ? (
               <StatusGrid
-                title="v2 (bge-m3)"
+                title="Tekstvektorer, versjon 2"
                 dimension={initialData.v2.dimension}
                 ready={initialData.v2.ready}
                 pending={initialData.v2.pending}
@@ -114,7 +157,7 @@ export default function AdminEmbeddingsClient({ initialData }: Props) {
                     <p>Uten v2-vektor: {formatInt(initialData.v2.missingVector)}</p>
                     <p>Siste v2-kjøring: {formatNbDate(initialData.v2.lastRunAt)}</p>
                     {pendingV2Total !== null ? (
-                      <p>Kø (pipeline-helse): {formatInt(pendingV2Total)} ventende v2</p>
+                      <p>Kø for tekstvektorer: {formatInt(pendingV2Total)} ventende</p>
                     ) : null}
                   </div>
                 }

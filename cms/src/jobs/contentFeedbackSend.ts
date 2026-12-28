@@ -42,23 +42,24 @@ export const contentFeedbackSendTask: TaskConfig = {
     { name: 'snapshot', type: 'json', required: true },
   ],
   handler: async ({ input, req, job }) => {
-    if (!input) {
+    if (!input || typeof input !== 'object') {
       throw new Error('contentFeedbackSend: missing job input');
     }
-    const snapshot = input.snapshot as ContentFeedbackSendInput['snapshot'];
+    const jobInput = input as ContentFeedbackSendInput;
+    const snapshot = jobInput.snapshot;
 
     try {
       await sendContentFeedbackWebhook(
         {
-          event: input.event as ContentFeedbackWebhookEvent,
-          event_id: input.eventId,
-          post_id: input.postId,
+          event: jobInput.event as ContentFeedbackWebhookEvent,
+          event_id: jobInput.eventId,
+          post_id: jobInput.postId,
           slug: snapshot.slug ?? '',
           title: snapshot.title ?? '',
           excerpt: snapshot.excerpt ?? '',
           categories: Array.isArray(snapshot.categories) ? snapshot.categories : [],
           origin: snapshot.origin ?? 'n8n',
-          occurred_at: input.occurredAt,
+          occurred_at: jobInput.occurredAt,
         },
         req.payload.logger,
       );

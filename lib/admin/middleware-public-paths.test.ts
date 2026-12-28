@@ -105,4 +105,11 @@ assert.equal(isFmAdminMiddlewarePublicPath('/api/e2e/drift/uptime'), true);
 if (prevDrift === undefined) delete process.env.FM_ADMIN_DRIFT_E2E;
 else process.env.FM_ADMIN_DRIFT_E2E = prevDrift;
 
+const prevDatakilder = process.env.FM_ADMIN_DATAKILDER_INDEKS_E2E;
+(process.env as Record<string, string | undefined>).FM_ADMIN_DATAKILDER_INDEKS_E2E = '1';
+assert.equal(isFmAdminMiddlewarePublicPath('/e2e/admin-datakilder-indeks'), true);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/e2e/datakilder-indeks/ingestion'), true);
+if (prevDatakilder === undefined) delete process.env.FM_ADMIN_DATAKILDER_INDEKS_E2E;
+else process.env.FM_ADMIN_DATAKILDER_INDEKS_E2E = prevDatakilder;
+
 console.log('lib/admin/middleware-public-paths.test.ts: ok');

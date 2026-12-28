@@ -92,7 +92,10 @@ export const routes = {
     `${DASHBOARD_PREFIX}/admin/data/research/topics/${encodeURIComponent(id)}`,
   adminVurder: `${DASHBOARD_PREFIX}/admin/godkjenning`,
   adminBlogg: `${DASHBOARD_PREFIX}/admin/innhold/blogg`,
+  adminDatakilderIndeks: `${DASHBOARD_PREFIX}/admin/data/datakilder-indeks`,
+  /** @deprecated Bruk adminDatakilderIndeks (?fane=kilder). */
   adminKilder: `${DASHBOARD_PREFIX}/admin/data/kilder`,
+  /** @deprecated Bruk adminDatakilderIndeks (?fane=embeddings). */
   adminEmbeddings: `${DASHBOARD_PREFIX}/admin/data/embeddings`,
   adminValgomatPartistandpunkt: `${DASHBOARD_PREFIX}/admin/data/valgomat-partistandpunkt`,
   adminSak: `${DASHBOARD_PREFIX}/admin/innhold/sak-avstemninger`,

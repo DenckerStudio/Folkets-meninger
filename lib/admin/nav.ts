@@ -5,9 +5,9 @@ import {
   BookOpen,
   CalendarDays,
   ClipboardCheck,
+  Database,
   Gavel,
   Inbox,
-  Layers,
   LayoutDashboard,
   Lightbulb,
   ListChecks,
@@ -170,19 +170,11 @@ export const adminHubSections: AdminHubNavSection[] = [
         status: 'active',
       },
       {
-        id: 'kilder',
-        title: 'Kilder',
-        description: 'Dokumenter, tekstbiter og oppfangede kilder',
-        href: adminHubRoutes.data.kilder,
-        icon: BookOpen,
-        status: 'active',
-      },
-      {
-        id: 'embeddings',
-        title: 'Embeddings',
-        description: 'Dekning og kø for tekstvektorer',
-        href: adminHubRoutes.data.embeddings,
-        icon: Layers,
+        id: 'datakilder-indeks',
+        title: 'Datakilder og indeks',
+        description: 'Kilder, Meilisearch, pgvector og innhentingstjenester',
+        href: adminHubRoutes.data.datakilderIndeks,
+        icon: Database,
         status: 'active',
       },
     ],
@@ -278,6 +270,10 @@ export function resolveAdminHeaderTitle(pathname: string, search = ''): string {
 
   if (path.startsWith(adminHubRoutes.innhold.publiseringsstudio)) {
     return 'Publiseringsstudio';
+  }
+
+  if (path.startsWith(adminHubRoutes.data.datakilderIndeks)) {
+    return 'Datakilder og indeks';
   }
 
   if (path.startsWith(routes.admin)) return 'Oversikt';

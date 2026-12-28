@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload';
 import {
   postUpdatesDeleteAccess,
+  postUpdatesEditorFieldAccess,
   postUpdatesReadAccess,
   postUpdatesVersionsReadAccess,
   postUpdatesWriteAccess,
@@ -82,7 +83,7 @@ export const PostUpdates: CollectionConfig = {
     {
       name: 'sourceCorpus',
       type: 'textarea',
-      access: { read: postUpdatesWriteAccess, update: postUpdatesWriteAccess },
+      access: { read: postUpdatesEditorFieldAccess, update: postUpdatesEditorFieldAccess },
       admin: {
         description: 'Intern kildetekst brukt i fakta­sjekk — publiseres aldri.',
       },
@@ -90,14 +91,14 @@ export const PostUpdates: CollectionConfig = {
     {
       name: 'matchEvidence',
       type: 'json',
-      access: { read: postUpdatesWriteAccess, update: postUpdatesWriteAccess },
+      access: { read: postUpdatesEditorFieldAccess, update: postUpdatesEditorFieldAccess },
       admin: { readOnly: true, description: 'Intern koblingsbevis mellom hendelse og innlegg.' },
     },
     {
       name: 'factReceipt',
       type: 'textarea',
       maxLength: 8000,
-      access: { read: postUpdatesWriteAccess, update: postUpdatesWriteAccess },
+      access: { read: postUpdatesEditorFieldAccess, update: postUpdatesEditorFieldAccess },
       admin: {
         description: 'Intern faktakvittering — vises aldri på folkets-meninger.no.',
       },
