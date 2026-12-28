@@ -53,6 +53,12 @@ jobs:
       - run: npm run test:unit
       - run: npm run build
       - run: node scripts/verify-opengraph-image-routes.mjs
+      - name: fm-cms production build (Dockerfile parity)
+        working-directory: cms
+        run: |
+          npm i -g npm@10.9.2
+          npm ci --ignore-scripts
+          npm run build
 
   test-unit:
     runs-on: ubuntu-latest
