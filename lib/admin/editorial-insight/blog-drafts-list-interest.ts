@@ -10,10 +10,11 @@ import {
   scoreBlogDraftInterest,
   sortBlogDraftsByInterest,
 } from '@/lib/admin/editorial-insight/interest-score';
+import { clearBackgroundInterestAttempts } from '@/lib/admin/editorial-insight/interest-score-eligibility';
 import {
-  clearBackgroundInterestAttempts,
-  draftNeedsLocalAiInterestScore,
-} from '@/lib/admin/editorial-insight/interest-score-eligibility';
+  buildBackgroundInterestTargets,
+  releaseBackgroundInterestTargets,
+} from '@/lib/admin/editorial-insight/blog-drafts-interest-inflight';
 import { persistBlogDraftInterestScore } from '@/lib/admin/editorial-insight/persist-interest-score';
 
 const DEFAULT_BG_MAX_DRAFTS = 10;
@@ -80,24 +81,33 @@ export async function scoreAndPersistMissingBlogDraftInterests(
   const maxDrafts = options.maxDrafts ?? DEFAULT_BG_MAX_DRAFTS;
   const budgetMs = options.budgetMs ?? DEFAULT_BG_BUDGET_MS;
   const concurrency = options.concurrency ?? DEFAULT_BG_CONCURRENCY;
-  const targets = drafts
-    .filter((row) => draftNeedsLocalAiInterestScore(row))
-    .filter((row) => (options.acquireDraft ? options.acquireDraft(row.id) : true))
-    .slice(0, maxDrafts);
+  const acquire = options.acquireDraft ?? ((id: string) => {
+    void id;
+    return true;
+  });
+  const targets = buildBackgroundInterestTargets(drafts, maxDrafts, acquire);
 
   if (targets.length === 0) {
     return { scored: 0, persisted: 0, failed: 0 };
   }
 
-  const deadline = Date.now() + budgetMs;
-  const context = await loadInterestScoreSharedContext();
+  const releaseTargets = () => {
+    if (options.releaseDraft) {
+      for (const row of targets) options.releaseDraft(row.id);
+    } else {
+      releaseBackgroundInterestTargets(targets);
+    }
+  };
 
-  let scored = 0;
-  let persisted = 0;
-  let failed = 0;
+  try {
+    const deadline = Date.now() + budgetMs;
+    const context = await loadInterestScoreSharedContext();
 
-  await mapWithConcurrency(targets, concurrency, async (draft) => {
-    try {
+    let scored = 0;
+    let persisted = 0;
+    let failed = 0;
+
+    await mapWithConcurrency(targets, concurrency, async (draft) => {
       if (Date.now() >= deadline) return;
       options.onDraftStart?.(draft);
       scored += 1;
@@ -113,10 +123,10 @@ export async function scoreAndPersistMissingBlogDraftInterests(
         persisted += 1;
         if (result.aiUsed) clearBackgroundInterestAttempts(draft.id);
       } else failed += 1;
-    } finally {
-      options.releaseDraft?.(draft.id);
-    }
-  });
+    });
 
-  return { scored, persisted, failed };
+    return { scored, persisted, failed };
+  } finally {
+    releaseTargets();
+  }
 }
