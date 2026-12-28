@@ -36,8 +36,16 @@ test.describe('Henvendelser og brukerdetalj', () => {
     await innspillRow.click();
     await expect(page.getByTestId('henvendelser-create-blog-draft')).toBeEnabled();
 
+    const blogDraftPost = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'POST' &&
+        res.url().includes('/api/e2e/henvendelser/') &&
+        res.url().includes('drafts') &&
+        res.ok(),
+    );
     await page.getByTestId('henvendelser-create-blog-draft').click();
-    await expect(page.getByText('Bloggutkast lagt i utkastkøen')).toBeVisible();
+    await blogDraftPost;
+    await expect(page.getByText('Bloggutkast lagt i utkastkøen')).toBeVisible({ timeout: 15_000 });
 
     await page.getByTestId('henvendelser-tab-kontakt').click();
     await page.getByTestId('henvendelser-workflow-filter').selectOption('ulest');

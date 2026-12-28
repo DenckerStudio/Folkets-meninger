@@ -135,6 +135,9 @@ psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/site_feedback_inbox.sql
 echo "Running ai_suggestions_drafts.sql ..."
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/ai_suggestions_drafts.sql
 
+echo "Running admin_queue_rejections.sql ..."
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/admin_queue_rejections.sql
+
 echo "Dropping prod-drift tables before 150000 ..."
 psql "$DB_URL" -v ON_ERROR_STOP=1 -q <<'SQL'
 DROP TABLE IF EXISTS public.opinion_innspill_endorsements CASCADE;

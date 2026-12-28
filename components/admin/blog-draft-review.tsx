@@ -392,7 +392,11 @@ export function BlogDraftReview({ excludeCategorySlug }: BlogDraftReviewProps = 
                 title="Vurder blogginnlegg"
                 description="Hva fungerte med utkastet, og hva bør justeres før publisering?"
                 blogPostsTodayOslo={blogPostsTodayOslo}
-                onSkip={() => setActiveId(null)}
+                onQueueRefresh={loadDrafts}
+                onSkip={() => {
+                  loadDrafts();
+                  setActiveId(null);
+                }}
                 onSaved={() => {
                   loadDrafts();
                   setActiveId(null);
