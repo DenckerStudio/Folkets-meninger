@@ -21,7 +21,8 @@ env:
 jobs:
   ios-safari:
     name: iOS Simulator (Safari)
-    runs-on: macos-15
+  # macos-15(-intel) failed runner acquisition on this PR; try standard macos-26.
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -44,9 +45,14 @@ jobs:
 
       - name: Install Appium (xcuitest)
         run: |
-          npm install -g appium@2
-          # Latest xcuitest requires Appium 4; pin for Appium 2.x on hosted runners.
-          appium driver install xcuitest@9.10.5
+          SDK_MAJOR=$(xcodebuild -showsdks | sed -n 's/.*iphonesimulator\([0-9][0-9]*\)\..*/\1/p' | head -1)
+          if [ -n "$SDK_MAJOR" ] && [ "$SDK_MAJOR" -ge 26 ]; then
+            npm install -g appium@4
+            appium driver install xcuitest
+          else
+            npm install -g appium@2
+            appium driver install xcuitest@9.10.5
+          fi
 
       - name: Pre-build WebDriverAgent for booted Simulator
         run: appium driver run xcuitest build-wda
