@@ -22,5 +22,7 @@ test.describe('Blogg live-oppdateringer', () => {
     expect(nyesteIdx).toBeLessThan(eldreIdx);
 
     await expect(body).not.toContainText('Skjult utkast-tekst-e2e-må-ikke-vises');
+    await expect(body).toContainText('Kilder');
+    await expect(body.getByRole('link', { name: 'Stortinget' })).toBeVisible();
   });
 });

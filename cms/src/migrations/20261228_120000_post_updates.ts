@@ -73,6 +73,7 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
     CREATE TABLE IF NOT EXISTS "payload"."_post_updates_v" (
       "id" serial PRIMARY KEY NOT NULL,
       "parent_id" integer,
+      "version_post_id" integer,
       "version_event_key" varchar,
       "version_event_id" varchar,
       "version_update_date" timestamp(3) with time zone,
@@ -103,7 +104,13 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
     ALTER TABLE "payload"."post_updates"
       ADD CONSTRAINT "post_updates_post_id_posts_id_fk"
       FOREIGN KEY ("post_id") REFERENCES "payload"."posts"("id")
-      ON DELETE set null ON UPDATE no action;
+      ON DELETE cascade ON UPDATE no action;
+
+    ALTER TABLE "payload"."payload_locked_documents_rels"
+      ADD COLUMN IF NOT EXISTS "post_updates_id" integer;
+
+    ALTER TABLE "payload"."_post_updates_v"
+      ADD COLUMN IF NOT EXISTS "version_post_id" integer;
 
     ALTER TABLE "payload"."_post_updates_v_version_sources"
       DROP CONSTRAINT IF EXISTS "_post_updates_v_version_sources_parent_id_fk";
@@ -118,11 +125,35 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
       ADD CONSTRAINT "_post_updates_v_parent_id_post_updates_id_fk"
       FOREIGN KEY ("parent_id") REFERENCES "payload"."post_updates"("id")
       ON DELETE set null ON UPDATE no action;
+
+    ALTER TABLE "payload"."_post_updates_v"
+      DROP CONSTRAINT IF EXISTS "_post_updates_v_version_post_id_posts_id_fk";
+    ALTER TABLE "payload"."_post_updates_v"
+      ADD CONSTRAINT "_post_updates_v_version_post_id_posts_id_fk"
+      FOREIGN KEY ("version_post_id") REFERENCES "payload"."posts"("id")
+      ON DELETE set null ON UPDATE no action;
+
+    ALTER TABLE "payload"."payload_locked_documents_rels"
+      DROP CONSTRAINT IF EXISTS "payload_locked_documents_rels_post_updates_fk";
+    ALTER TABLE "payload"."payload_locked_documents_rels"
+      ADD CONSTRAINT "payload_locked_documents_rels_post_updates_fk"
+      FOREIGN KEY ("post_updates_id") REFERENCES "payload"."post_updates"("id")
+      ON DELETE cascade ON UPDATE no action;
+
+    CREATE INDEX IF NOT EXISTS "_post_updates_v_version_post_idx"
+      ON "payload"."_post_updates_v" ("version_post_id");
+
+    CREATE INDEX IF NOT EXISTS "payload_locked_documents_rels_post_updates_id_idx"
+      ON "payload"."payload_locked_documents_rels" ("post_updates_id");
   `);
 }
 
 export async function down({ db }: MigrateDownArgs): Promise<void> {
   await db.execute(sql`
+    ALTER TABLE "payload"."payload_locked_documents_rels" DROP CONSTRAINT IF EXISTS "payload_locked_documents_rels_post_updates_fk";
+    DROP INDEX IF EXISTS "payload"."payload_locked_documents_rels_post_updates_id_idx";
+    ALTER TABLE "payload"."payload_locked_documents_rels" DROP COLUMN IF EXISTS "post_updates_id";
+
     DROP TABLE IF EXISTS "payload"."_post_updates_v_version_sources";
     DROP TABLE IF EXISTS "payload"."_post_updates_v";
     DROP TABLE IF EXISTS "payload"."post_updates_sources";

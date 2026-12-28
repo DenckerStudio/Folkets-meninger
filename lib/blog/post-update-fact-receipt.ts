@@ -1,4 +1,6 @@
 import type { PostUpdateMatchEvidence } from '@/lib/blog/post-update-event-match';
+import type { PostUpdateEventVerifyEvidence } from '@/lib/blog/post-update-event-verify';
+import { truncateFactReceiptForCms } from '@/lib/blog/post-update-validate';
 
 export type BlogPostUpdateMatchReceipt =
   | PostUpdateMatchEvidence
@@ -13,6 +15,7 @@ export type BlogPostUpdateInternalFactReceipt = {
   version: 1;
   summary: string;
   matchEvidence: BlogPostUpdateMatchReceipt;
+  eventVerifyEvidence?: PostUpdateEventVerifyEvidence | null;
   sourcesUsed: Array<{ label: string; url: string }>;
   verifiedNumbers: string[];
   verifiedDates: string[];
@@ -22,6 +25,7 @@ export type BlogPostUpdateInternalFactReceipt = {
 
 export function buildBlogPostUpdateFactReceipt(args: {
   matchEvidence: BlogPostUpdateMatchReceipt;
+  eventVerifyEvidence?: PostUpdateEventVerifyEvidence | null;
   sources: Array<{ label: string; url: string }>;
   verifiedNumbers: string[];
   verifiedDates: string[];
@@ -35,6 +39,7 @@ export function buildBlogPostUpdateFactReceipt(args: {
       ? 'Auto-publisert etter server-side fakta- og koblingssjekk.'
       : 'Lagret som utkast — auto-publisering feilet sjekkene.',
     matchEvidence: args.matchEvidence,
+    eventVerifyEvidence: args.eventVerifyEvidence ?? null,
     sourcesUsed: args.sources,
     verifiedNumbers: args.verifiedNumbers,
     verifiedDates: args.verifiedDates,
@@ -47,5 +52,5 @@ export function buildBlogPostUpdateFactReceipt(args: {
 }
 
 export function factReceiptToCmsString(receipt: BlogPostUpdateInternalFactReceipt): string {
-  return JSON.stringify(receipt);
+  return truncateFactReceiptForCms(JSON.stringify(receipt));
 }

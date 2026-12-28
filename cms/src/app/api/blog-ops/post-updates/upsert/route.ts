@@ -30,37 +30,31 @@ function isoDateToPayload(value: string): string {
   return trimmed;
 }
 
-async function syncPostUpdatedAtDisplay(
-  payload: Awaited<ReturnType<typeof getPayload>>,
-  postId: string | number,
-): Promise<void> {
-  const updates = await payload.find({
-    collection: 'post-updates',
-    where: {
-      and: [
-        { post: { equals: postId } },
-        { _status: { equals: 'published' } },
-        { visibility: { equals: 'visible' } },
-      ],
-    },
-    sort: '-updateDate',
-    limit: 1,
-    depth: 0,
-    overrideAccess: true,
-    pagination: false,
-  });
+function isPgUniqueViolation(error: unknown): boolean {
+  return Boolean(
+    error &&
+      typeof error === 'object' &&
+      'code' in error &&
+      (error as { code: string }).code === '23505',
+  );
+}
 
-  const latest = updates.docs[0] as { updateDate?: string } | undefined;
-  const display = latest?.updateDate ?? null;
-
-  if (!display) return;
-
-  await payload.update({
-    collection: 'posts',
-    id: postId,
-    depth: 0,
-    overrideAccess: true,
-    data: { updatedAtDisplay: display },
+function buildExistingResponse(args: {
+  existing: { id: string | number; visibility?: string; _status?: string };
+  eventKey: string;
+  slug: string;
+}): NextResponse {
+  const { existing, eventKey, slug } = args;
+  const hidden = existing.visibility === 'hidden';
+  return NextResponse.json({
+    ok: true,
+    id: String(existing.id),
+    eventKey,
+    slug,
+    publish: existing._status === 'published',
+    visibility: hidden ? 'hidden' : 'visible',
+    created: false,
+    skippedHidden: hidden,
   });
 }
 
@@ -136,30 +130,8 @@ export async function POST(request: Request) {
       }
     | undefined;
 
-  if (existing?.visibility === 'hidden') {
-    return NextResponse.json({
-      ok: true,
-      id: String(existing.id),
-      eventKey,
-      slug,
-      publish: existing._status === 'published',
-      visibility: 'hidden',
-      created: false,
-      skippedHidden: true,
-    });
-  }
-
   if (existing?.id) {
-    return NextResponse.json({
-      ok: true,
-      id: String(existing.id),
-      eventKey,
-      slug,
-      publish: existing._status === 'published',
-      visibility: existing.visibility === 'hidden' ? 'hidden' : 'visible',
-      created: false,
-      skippedHidden: false,
-    });
+    return buildExistingResponse({ existing, eventKey, slug });
   }
 
   const now = new Date().toISOString();
@@ -186,10 +158,6 @@ export async function POST(request: Request) {
       data,
     });
 
-    if (publish) {
-      await syncPostUpdatedAtDisplay(payload, post.id);
-    }
-
     return NextResponse.json({
       ok: true,
       id: String(created.id),
@@ -201,8 +169,7 @@ export async function POST(request: Request) {
       skippedHidden: false,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (/unique/i.test(message)) {
+    if (isPgUniqueViolation(error)) {
       const raced = await payload.find({
         collection: 'post-updates',
         where: { eventKey: { equals: eventKey } },
@@ -213,16 +180,10 @@ export async function POST(request: Request) {
       });
       const doc = raced.docs[0];
       if (doc?.id) {
-        return NextResponse.json({
-          ok: true,
-          id: String(doc.id),
+        return buildExistingResponse({
+          existing: doc as { id: string | number; visibility?: string; _status?: string },
           eventKey,
           slug,
-          publish: (doc as { _status?: string })._status === 'published',
-          visibility:
-            (doc as { visibility?: string }).visibility === 'hidden' ? 'hidden' : 'visible',
-          created: false,
-          skippedHidden: (doc as { visibility?: string }).visibility === 'hidden',
         });
       }
     }

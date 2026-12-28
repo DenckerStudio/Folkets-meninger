@@ -1,11 +1,26 @@
 import { BLOG_POST_UPDATE_HEADING } from '@/lib/blog/post-update-constants';
 import { formatBlogDate } from '@/lib/blog/format';
 
+export type BlogPostUpdateSourcePublic = {
+  label: string;
+  url: string;
+};
+
 export type BlogPostUpdatePublic = {
   updateDate: string;
   bodyMarkdown: string;
   publishedAt: string;
+  sources?: BlogPostUpdateSourcePublic[];
 };
+
+function formatUpdateSourcesBlock(sources: BlogPostUpdateSourcePublic[]): string {
+  const rows = sources.filter((row) => row.label?.trim() && row.url?.trim());
+  if (rows.length === 0) return '';
+  const items = rows.map(
+    (source, index) => `${index + 1}. [${source.label.trim()}](${source.url.trim()})`,
+  );
+  return `\n\n#### Kilder\n\n${items.join('\n')}`;
+}
 
 export function formatBlogPostUpdateHeading(updateDate: string): string {
   const label = /^\d{4}-\d{2}-\d{2}$/.test(updateDate.trim())
@@ -14,16 +29,17 @@ export function formatBlogPostUpdateHeading(updateDate: string): string {
   return `${BLOG_POST_UPDATE_HEADING} (${label})`;
 }
 
-/** Nyeste oppdatering øverst; hver blokk får egen h2. */
+/** Nyeste oppdatering øverst; hver blokk får egen h2 og egne kilder. */
 export function composeBlogPostUpdatesMarkdown(updates: BlogPostUpdatePublic[]): string {
   const sorted = updates
     .slice()
-  .sort((a, b) => Date.parse(b.updateDate) - Date.parse(a.updateDate));
+    .sort((a, b) => Date.parse(b.updateDate) - Date.parse(a.updateDate));
 
   const blocks: string[] = [];
   for (const update of sorted) {
     const heading = formatBlogPostUpdateHeading(update.updateDate);
-    blocks.push(`## ${heading}\n\n${update.bodyMarkdown.trim()}`);
+    const sourcesBlock = formatUpdateSourcesBlock(update.sources ?? []);
+    blocks.push(`## ${heading}\n\n${update.bodyMarkdown.trim()}${sourcesBlock}`);
   }
   return blocks.join('\n\n');
 }

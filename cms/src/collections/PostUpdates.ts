@@ -5,7 +5,7 @@ import {
   postUpdatesVersionsReadAccess,
   postUpdatesWriteAccess,
 } from '@/access/postUpdatesAccess';
-import { postUpdateAfterChange } from '@/hooks/postUpdateAfterChange';
+import { postUpdateAfterChange, postUpdateAfterDelete } from '@/hooks/postUpdateAfterChange';
 
 export const PostUpdates: CollectionConfig = {
   slug: 'post-updates',
@@ -32,6 +32,7 @@ export const PostUpdates: CollectionConfig = {
   },
   hooks: {
     afterChange: [postUpdateAfterChange],
+    afterDelete: [postUpdateAfterDelete],
   },
   fields: [
     {

@@ -11,10 +11,17 @@ function mapPayloadPostUpdate(doc: PayloadPostUpdate): BlogPostUpdatePublic | nu
   const body = doc.bodyMarkdown?.trim();
   const updateDate = doc.updateDate?.trim();
   if (!body || !updateDate) return null;
+  const sources = (doc.sources ?? [])
+    .map((row) => ({
+      label: typeof row.label === 'string' ? row.label.trim() : '',
+      url: typeof row.url === 'string' ? row.url.trim() : '',
+    }))
+    .filter((row) => row.label && row.url);
   return {
-    updateDate,
+    updateDate: updateDate.slice(0, 10),
     bodyMarkdown: body,
     publishedAt: doc.publishedAt ?? doc.updatedAt ?? updateDate,
+    sources,
   };
 }
 
@@ -55,38 +62,4 @@ export async function listVisibleBlogPostUpdatesForSlug(
     logBloggCmsReadFailure('loader', error);
     return [];
   }
-}
-
-export async function listPostUpdatesForOps(postIds: string[]): Promise<Map<string, PayloadPostUpdate[]>> {
-  const byPost = new Map<string, PayloadPostUpdate[]>();
-  if (postIds.length === 0) return byPost;
-
-  const allowed = new Set(postIds.map((id) => String(id)));
-
-  try {
-    const data = await payloadFetchList<PayloadPostUpdate>(
-      'post-updates',
-      {
-        limit: 500,
-        depth: 0,
-        sort: '-updateDate',
-      },
-      { allowIsrCache: false, revalidate: 0 },
-    );
-
-    for (const doc of data.docs ?? []) {
-      const postField = doc.post;
-      const postId = typeof postField === 'string' ? postField : postField?.id;
-      if (!postId) continue;
-      const key = String(postId);
-      if (!allowed.has(key)) continue;
-      const bucket = byPost.get(key) ?? [];
-      bucket.push(doc);
-      byPost.set(key, bucket);
-    }
-  } catch (error) {
-    logBloggCmsReadFailure('list', error);
-  }
-
-  return byPost;
 }

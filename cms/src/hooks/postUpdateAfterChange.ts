@@ -1,54 +1,53 @@
-import type { CollectionAfterChangeHook } from 'payload';
+import type { CollectionAfterChangeHook, CollectionAfterDeleteHook } from 'payload';
+import { requestBlogRevalidateForSlug } from '@/lib/requestBlogRevalidate';
 
-async function latestVisibleUpdateDate(
+async function postSlugForPostId(
   payload: Parameters<CollectionAfterChangeHook>[0]['req']['payload'],
   postId: string | number,
 ): Promise<string | null> {
-  const found = await payload.find({
-    collection: 'post-updates',
-    where: {
-      and: [
-        { post: { equals: postId } },
-        { _status: { equals: 'published' } },
-        { visibility: { equals: 'visible' } },
-      ],
-    },
-    sort: '-updateDate',
-    limit: 1,
-    depth: 0,
-    overrideAccess: true,
-    pagination: false,
-  });
-  const row = found.docs[0] as { updateDate?: string } | undefined;
-  return row?.updateDate ?? null;
+  try {
+    const found = await payload.findByID({
+      collection: 'posts',
+      id: postId,
+      depth: 0,
+      overrideAccess: true,
+    });
+    const slug = (found as { slug?: string }).slug;
+    return typeof slug === 'string' && slug.trim() ? slug.trim() : null;
+  } catch {
+    return null;
+  }
 }
 
-/** Holder `posts.updatedAtDisplay` i sync med synlige oppdateringer — uten å endre brødtekst eller publiseringstid. */
-export const postUpdateAfterChange: CollectionAfterChangeHook = async ({ doc, req }) => {
-  const row = doc as { post?: string | number | { id?: string | number }; id?: string | number };
+function postIdFromUpdateDoc(doc: unknown): string | number | null {
+  const row = doc as { post?: string | number | { id?: string | number } };
   const postRef = row.post;
-  const postId =
-    typeof postRef === 'object' && postRef?.id != null
-      ? postRef.id
-      : typeof postRef === 'string' || typeof postRef === 'number'
-        ? postRef
-        : null;
-  if (postId == null) return doc;
+  if (typeof postRef === 'object' && postRef?.id != null) return postRef.id;
+  if (typeof postRef === 'string' || typeof postRef === 'number') return postRef;
+  return null;
+}
 
+async function revalidatePostFromUpdateDoc(
+  doc: unknown,
+  req: Parameters<CollectionAfterChangeHook>[0]['req'],
+): Promise<void> {
+  const postId = postIdFromUpdateDoc(doc);
+  if (postId == null) return;
+  const slug = await postSlugForPostId(req.payload, postId);
+  if (!slug) return;
   try {
-    const display = await latestVisibleUpdateDate(req.payload, postId);
-    if (display) {
-      await req.payload.update({
-        collection: 'posts',
-        id: postId,
-        depth: 0,
-        overrideAccess: true,
-        data: { updatedAtDisplay: display },
-      });
-    }
+    await requestBlogRevalidateForSlug(slug);
   } catch (error) {
-    req.payload.logger.error({ msg: 'postUpdateAfterChange failed', error });
+    req.payload.logger.error({ msg: 'postUpdate revalidate failed', error, slug });
   }
+}
 
+/** Oppdateringer endrer ikke `posts`-dokumentet — kun cache på nettstedet. */
+export const postUpdateAfterChange: CollectionAfterChangeHook = async ({ doc, req }) => {
+  await revalidatePostFromUpdateDoc(doc, req);
   return doc;
+};
+
+export const postUpdateAfterDelete: CollectionAfterDeleteHook = async ({ doc, req }) => {
+  await revalidatePostFromUpdateDoc(doc, req);
 };

@@ -2,20 +2,20 @@ import { decodePayloadRelatedEntityIds } from '@/lib/cms/payload-related-ids';
 import { payloadFetchList } from '@/lib/cms/payload-client';
 import type { PayloadPost } from '@/lib/cms/types';
 import { isCmsConfigured } from '@/lib/cms/payload-client';
-import { getPublishedBlogPostBySlug } from '@/lib/blog/service';
 import { revalidateBlogPublicCaches } from '@/lib/blog/revalidate-public';
-import {
-  matchPostUpdateEventToPost,
-  type PostUpdateLinkContext,
+import type {
+  PostUpdateEventKind,
+  PostUpdateLinkContext,
 } from '@/lib/blog/post-update-event-match';
+import type { PostUpdateEventReference } from '@/lib/blog/post-update-event-reference';
 import {
   buildBlogPostUpdateFactReceipt,
   factReceiptToCmsString,
 } from '@/lib/blog/post-update-fact-receipt';
 import { validateBlogPostUpdateForAutoPublish } from '@/lib/blog/post-update-validate';
-import { cmsBlogOpsUpsertPostUpdate } from '@/lib/blog/post-update-cms';
+import { cmsBlogOpsListPostUpdates, cmsBlogOpsUpsertPostUpdate } from '@/lib/blog/post-update-cms';
 import type { CreateBlogPostUpdateInput } from '@/lib/blog/ops-post-update-payload';
-import { listPostUpdatesForOps } from '@/lib/blog/post-updates-read';
+import { verifyPostUpdateEventReference } from '@/lib/blog/post-update-event-verify';
 import { adminBlogPostUrl } from '@/lib/blog/urls';
 
 export type ApplyBlogPostUpdateResult =
@@ -29,6 +29,12 @@ export type ApplyBlogPostUpdateResult =
       adminUrl: string | null;
     }
   | { ok: false; status: number; error: string; slug?: string };
+
+function receiptKindFromReference(reference: PostUpdateEventReference): PostUpdateEventKind {
+  if (reference.provider === 'external') return 'external';
+  if (reference.kind === 'horing') return 'stortinget_horing';
+  return 'stortinget_sak';
+}
 
 function postLinkContext(post: PayloadPost): PostUpdateLinkContext {
   return {
@@ -69,60 +75,76 @@ export async function applyBlogPostUpdateFromOps(
   }
 
   const linkContext = postLinkContext(post);
-  const match = matchPostUpdateEventToPost(input.eventBinding, linkContext);
+  const postPublishedAt = post.publishedAt ?? post.createdAt ?? null;
+
+  const verify = await verifyPostUpdateEventReference({
+    reference: input.eventReference,
+    post: linkContext,
+    sourceCorpus: input.sourceCorpus,
+    sourceUrls: input.sources.map((row) => row.url),
+  });
+
+  if (!verify.ok && verify.certainty === 'mismatch') {
+    return {
+      ok: false,
+      status: 422,
+      error: verify.reason,
+      slug: input.slug,
+    };
+  }
+
+  const eventVerifyEvidence = verify.ok ? verify.evidence : null;
+  const eventOccurredAt = verify.ok ? (verify.evidence.eventOccurredAt ?? null) : null;
 
   const validationReasons: string[] = [];
-  if (!match.ok) {
-    validationReasons.push(match.reason);
+  if (!verify.ok) {
+    validationReasons.push(verify.reason);
   }
 
   let autoPublish = false;
   let verifiedNumbers: string[] = [];
   let verifiedDates: string[] = [];
 
-  if (match.ok) {
-    const validation = validateBlogPostUpdateForAutoPublish({
-      bodyMarkdown: input.bodyMarkdown,
-      updateDate: input.updateDate,
-      sources: input.sources,
-      sourceCorpus: input.sourceCorpus,
-      matchEvidence: match.evidence,
-    });
-    if (validation.ok) {
-      autoPublish = true;
-      verifiedNumbers = validation.verifiedNumbers;
-      verifiedDates = validation.verifiedDates;
-    } else {
-      validationReasons.push(...validation.reasons);
-    }
-  } else if (!input.sourceCorpus.trim()) {
-    validationReasons.push('Mangler source_corpus.');
-  } else {
-    const softValidation = validateBlogPostUpdateForAutoPublish({
-      bodyMarkdown: input.bodyMarkdown,
-      updateDate: input.updateDate,
-      sources: input.sources,
-      sourceCorpus: input.sourceCorpus,
-      matchEvidence: null,
-    });
-    if (!softValidation.ok) {
-      validationReasons.push(...softValidation.reasons);
-    }
-  }
+  const validation = validateBlogPostUpdateForAutoPublish({
+    bodyMarkdown: input.bodyMarkdown,
+    updateDate: input.updateDate,
+    postPublishedAt,
+    sources: input.sources,
+    sourceCorpus: input.sourceCorpus,
+    eventReference: input.eventReference,
+    eventVerifyEvidence,
+    eventOccurredAt,
+    voteVerification: input.voteVerification,
+    missingCounterpart: input.missingCounterpart,
+  });
 
-  if (!match.ok && match.certainty === 'mismatch') {
+  if (validation.ok) {
+    autoPublish = true;
+    verifiedNumbers = validation.verifiedNumbers;
+    verifiedDates = validation.verifiedDates;
+  } else {
+    validationReasons.push(...validation.reasons);
     autoPublish = false;
   }
 
   const factReceipt = buildBlogPostUpdateFactReceipt({
-    matchEvidence: match.ok
-      ? match.evidence
-      : {
-          certainty: match.certainty,
-          reason: match.reason,
+    matchEvidence: verify.ok
+      ? {
+          kind: receiptKindFromReference(input.eventReference),
+          certainty: 'certain' as const,
           postSlug: input.slug,
-          kind: input.eventBinding.kind,
+          matchedSakIds: linkContext.relatedSakIds,
+          matchedHoringIds: linkContext.relatedHoringIds,
+          matchedSourceEvent: linkContext.sourceEvent,
+          notes: eventVerifyEvidence?.notes ?? [],
+        }
+      : {
+          certainty: verify.certainty,
+          reason: verify.reason,
+          postSlug: input.slug,
+          kind: receiptKindFromReference(input.eventReference),
         },
+    eventVerifyEvidence,
     sources: input.sources,
     verifiedNumbers,
     verifiedDates,
@@ -139,7 +161,7 @@ export async function applyBlogPostUpdateFromOps(
     sources: input.sources,
     sourceCorpus: input.sourceCorpus,
     factReceipt: factReceiptToCmsString(factReceipt),
-    matchEvidence: factReceipt.matchEvidence,
+    matchEvidence: eventVerifyEvidence ?? factReceipt.matchEvidence,
     publish: autoPublish,
   });
 
@@ -218,7 +240,26 @@ export async function listPublishedBlogPostsForOps(args: {
   );
 
   const docs = data.docs ?? [];
-  const updatesByPost = await listPostUpdatesForOps(docs.map((doc) => String(doc.id)));
+  const postIds = docs.map((doc) => String(doc.id));
+  const updatesList = await cmsBlogOpsListPostUpdates({ postIds, page: 1, limit: 200 });
+  if (!updatesList.ok) {
+    return { ok: false, status: updatesList.status, error: updatesList.error };
+  }
+
+  const updatesByPost = new Map<string, OpsPublishedBlogPostRow['updates']>();
+  for (const row of updatesList.docs) {
+    const postId = String(row.postId);
+    const bucket = updatesByPost.get(postId) ?? [];
+    bucket.push({
+      eventKey: row.eventKey,
+      eventId: row.eventId,
+      updateDate: row.updateDate,
+      status: row.status,
+      visibility: row.visibility,
+      bodyMarkdown: row.bodyMarkdown,
+    });
+    updatesByPost.set(postId, bucket);
+  }
 
   const posts: OpsPublishedBlogPostRow[] = docs.map((post) => {
     const postId = String(post.id);
@@ -232,14 +273,7 @@ export async function listPublishedBlogPostsForOps(args: {
       relatedSakIds: decodePayloadRelatedEntityIds(post.relatedSakIds),
       relatedHoringIds: decodePayloadRelatedEntityIds(post.relatedHoringIds),
       sources: (post.sources ?? []).map((row) => ({ label: row.label, url: row.url })),
-      updates: updates.map((row) => ({
-        eventKey: row.eventKey,
-        eventId: row.eventId,
-        updateDate: row.updateDate,
-        status: row._status === 'published' ? 'published' : 'draft',
-        visibility: row.visibility === 'hidden' ? 'hidden' : 'visible',
-        bodyMarkdown: row.bodyMarkdown,
-      })),
+      updates,
     };
   });
 
@@ -253,6 +287,7 @@ export async function listPublishedBlogPostsForOps(args: {
 }
 
 export async function loadPublishedBlogPostWithUpdates(slug: string) {
+  const { getPublishedBlogPostBySlug } = await import('@/lib/blog/service');
   const post = await getPublishedBlogPostBySlug(slug);
   if (!post) return null;
   const { listVisibleBlogPostUpdatesForSlug } = await import('@/lib/blog/post-updates-read');
