@@ -1,4 +1,5 @@
 import { fetchBloggCalendarItems } from '@/lib/admin/redaksjonell-kalender/fetch-blog';
+import { fetchLocalPublishingCalendarItems } from '@/lib/admin/redaksjonell-kalender/fetch-local-drafts';
 import { fetchListmonkCalendarItems } from '@/lib/admin/redaksjonell-kalender/fetch-listmonk';
 import { fetchPostizCalendarItems } from '@/lib/admin/redaksjonell-kalender/fetch-postiz';
 import { channelMetaFromFetch, mergeUniqueCalendarItems } from '@/lib/admin/redaksjonell-kalender/normalize';
@@ -31,24 +32,48 @@ export async function loadEditorialCalendar(
   window: { from: Date; to: Date },
   now = new Date(),
 ): Promise<EditorialCalendarApiResponse> {
-  const [blogg, nyhetsbrev, some] = await Promise.all([
+  const [blogg, nyhetsbrevListmonk, somePostiz, localPublishing] = await Promise.all([
     fetchBloggCalendarItems(window, now),
     fetchListmonkCalendarItems(window, now),
     fetchPostizCalendarItems(window),
+    fetchLocalPublishingCalendarItems(window, now),
   ]);
+
+  const localScheduled = localPublishing.ok ? localPublishing.data.scheduled : [];
+  const unscheduledItems = localPublishing.ok ? localPublishing.data.unscheduled : [];
 
   const items = mergeUniqueCalendarItems([
     ...(blogg.ok ? blogg.data : []),
-    ...(nyhetsbrev.ok ? nyhetsbrev.data : []),
-    ...(some.ok ? some.data : []),
+    ...(nyhetsbrevListmonk.ok ? nyhetsbrevListmonk.data : []),
+    ...localScheduled.filter((row) => row.channel === 'nyhetsbrev'),
+    ...(somePostiz.ok ? somePostiz.data : []),
+    ...localScheduled.filter((row) => row.channel === 'some'),
   ]);
+
+  const localNyhetsbrev = localScheduled.filter((row) => row.channel === 'nyhetsbrev');
+  const localSome = localScheduled.filter((row) => row.channel === 'some');
 
   return {
     items,
+    unscheduledItems: mergeUniqueCalendarItems(unscheduledItems),
     channels: {
       blogg: channelMetaFromFetch(blogg),
-      nyhetsbrev: channelMetaFromFetch(nyhetsbrev),
-      some: channelMetaFromFetch(some),
+      nyhetsbrev: channelMetaFromFetch(
+        nyhetsbrevListmonk.ok || localNyhetsbrev.length > 0
+          ? {
+              ok: true,
+              data: [...(nyhetsbrevListmonk.ok ? nyhetsbrevListmonk.data : []), ...localNyhetsbrev],
+            }
+          : nyhetsbrevListmonk,
+      ),
+      some: channelMetaFromFetch(
+        somePostiz.ok || localSome.length > 0
+          ? {
+              ok: true,
+              data: [...(somePostiz.ok ? somePostiz.data : []), ...localSome],
+            }
+          : somePostiz,
+      ),
     },
     fetchedAt: now.toISOString(),
   };

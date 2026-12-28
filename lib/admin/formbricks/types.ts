@@ -109,6 +109,12 @@ export type FormbricksFreeTextTheme = {
   title: string;
   summary: string;
   exampleQuotes: string[];
+  /** Antall svar som grunnla temaet (deterministisk telling eller AI). */
+  answerCount?: number;
+  /** Når AI kun så et utvalg: antall svar i utvalget (ikke hele undersøkelsen). */
+  answerCountScope?: number;
+  /** Totalt antall kvalifiserte svar i undersøkelsen. */
+  answerCountEligible?: number;
 };
 
 export type FormbricksFreeTextThemeResult =

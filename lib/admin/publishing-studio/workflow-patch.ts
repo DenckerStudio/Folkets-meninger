@@ -63,7 +63,16 @@ export function resolvePublishingWorkflowPatch(input: {
   touchesContent: boolean;
   /** Kun server etter Postiz-synk — aldri fra klient-API. */
   allowPostizInternalSync?: boolean;
+  /** SoMe/nyhetsbrev med innhold som fortsatt skal i godkjenningskø ved planlegging. */
+  pendingStudioApproval?: boolean;
 }): WorkflowPatchResult {
+  if (input.existing === 'avvist' && input.patch.scheduled_at !== undefined) {
+    return {
+      ok: false,
+      error: 'Avviste utkast kan ikke få ny planlagt dato. Opprett et nytt utkast ved behov.',
+    };
+  }
+
   const requested =
     input.patch.workflow_status !== undefined
       ? String(input.patch.workflow_status)
@@ -140,6 +149,9 @@ export function resolvePublishingWorkflowPatch(input: {
       if (preservesApprovalWhenScheduling(input.existing)) {
         return { ok: true, workflowStatus: input.existing };
       }
+      if (input.pendingStudioApproval && input.existing !== 'avvist' && input.existing !== 'godkjent') {
+        return { ok: true, workflowStatus: 'til_godkjenning' };
+      }
       return { ok: true, workflowStatus: 'scheduled' };
     }
     if (input.existing === 'scheduled') {
@@ -150,23 +162,17 @@ export function resolvePublishingWorkflowPatch(input: {
   return { ok: true, workflowStatus: input.existing };
 }
 
-export function publishingSomeDraftQueuedForApproval(draft: {
-  workflowStatus: PublishingWorkflowStatus;
+function publishingSomeDraftAwaitingApprovalContent(draft: {
   autoSourceKind: string | null;
   generationFingerprint: string | null;
 }): boolean {
-  if (draft.workflowStatus === 'til_godkjenning') return true;
-  if (draft.workflowStatus !== 'draft') return false;
   return Boolean(draft.autoSourceKind?.trim() || draft.generationFingerprint?.trim());
 }
 
-export function publishingNewsletterDraftQueuedForApproval(draft: {
-  workflowStatus: PublishingWorkflowStatus;
+function publishingNewsletterDraftAwaitingApprovalContent(draft: {
   bodyHtml: string;
   weeklySources: unknown;
 }): boolean {
-  if (draft.workflowStatus === 'til_godkjenning') return true;
-  if (draft.workflowStatus !== 'draft') return false;
   const hasWeeklyBody = draft.bodyHtml.trim().length > 0;
   const hasWeeklySources =
     draft.weeklySources !== null &&
@@ -174,4 +180,48 @@ export function publishingNewsletterDraftQueuedForApproval(draft: {
     !Array.isArray(draft.weeklySources) &&
     Object.keys(draft.weeklySources as Record<string, unknown>).length > 0;
   return hasWeeklyBody || hasWeeklySources;
+}
+
+export function publishingSomeDraftQueuedForApproval(draft: {
+  workflowStatus: PublishingWorkflowStatus;
+  autoSourceKind: string | null;
+  generationFingerprint: string | null;
+  postizDraftRef?: string | null;
+}): boolean {
+  if (draft.postizDraftRef?.trim()) return false;
+  if (draft.workflowStatus === 'godkjent' || draft.workflowStatus === 'avvist') return false;
+  if (draft.workflowStatus === 'til_godkjenning') return true;
+  if (!publishingSomeDraftAwaitingApprovalContent(draft)) return false;
+  return draft.workflowStatus === 'draft' || draft.workflowStatus === 'scheduled';
+}
+
+export function publishingNewsletterDraftQueuedForApproval(draft: {
+  workflowStatus: PublishingWorkflowStatus;
+  bodyHtml: string;
+  weeklySources: unknown;
+  listmonkCampaignRef?: string | null;
+}): boolean {
+  if (draft.listmonkCampaignRef?.trim()) return false;
+  if (draft.workflowStatus === 'godkjent' || draft.workflowStatus === 'avvist') return false;
+  if (draft.workflowStatus === 'til_godkjenning') return true;
+  if (!publishingNewsletterDraftAwaitingApprovalContent(draft)) return false;
+  return draft.workflowStatus === 'draft' || draft.workflowStatus === 'scheduled';
+}
+
+export function publishingSomeDraftPendingStudioApproval(draft: {
+  workflowStatus: PublishingWorkflowStatus;
+  autoSourceKind: string | null;
+  generationFingerprint: string | null;
+  postizDraftRef?: string | null;
+}): boolean {
+  return publishingSomeDraftQueuedForApproval(draft);
+}
+
+export function publishingNewsletterDraftPendingStudioApproval(draft: {
+  workflowStatus: PublishingWorkflowStatus;
+  bodyHtml: string;
+  weeklySources: unknown;
+  listmonkCampaignRef?: string | null;
+}): boolean {
+  return publishingNewsletterDraftQueuedForApproval(draft);
 }

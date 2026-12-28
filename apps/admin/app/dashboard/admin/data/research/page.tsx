@@ -14,7 +14,9 @@ import {
 import { loadRedditSpikeBadgeForAdmin } from '@/lib/reddit-signals/spike-badge-server';
 import { listRedditSignalsForAdmin } from '@/lib/reddit-signals/service';
 import RedditClustersClient from '@/components/admin/reddit-clusters-client';
+import { ResearchViewTabs } from '@/components/admin/research-view-tabs';
 import { expireStaleResearchBriefsThrottled } from '@/lib/admin/research/expire-stale-throttled';
+import { enrichOppfangetListResponse } from '@/lib/admin/research/opfanget-pipeline';
 import { getLatestResearchBriefsByClusterIds } from '@/lib/admin/research/service';
 import { getResearchTopicSnapshotsBySources } from '@/lib/admin/research/topic-service';
 import { isOppfangetRedditRow } from '@/lib/admin/oppfanget/types';
@@ -106,7 +108,8 @@ export default async function AdminResearchPage({ searchParams }: PageProps) {
 
   const filters = parseOppfangetFilters(params);
   await expireStaleResearchBriefsThrottled();
-  const initialData = await listOppfangetForAdmin(filters, preview);
+  const initialList = await listOppfangetForAdmin(filters, preview);
+  const initialData = await enrichOppfangetListResponse(initialList);
   const researchWebhooksConfigured = isResearchWebhookConfigured();
   const missingResearchWebhookEnvKeys = getMissingResearchWebhookEnvKeys();
   const researchBriefsByCluster = await getLatestResearchBriefsByClusterIds(
@@ -125,9 +128,15 @@ export default async function AdminResearchPage({ searchParams }: PageProps) {
   } = await supabase.auth.getUser();
 
   const initialOpsTab = readOpsToolTabParam('research', params);
+  const aiMinneActive = initialOpsTab === 'ai-minne';
 
   return (
     <div className="space-y-8">
+      {aiMinneActive ? (
+        <div className="space-y-2">
+          <ResearchViewTabs active="ai-minne" spikeBadgeActive={spikeBadgeActive} devPreview={preview} />
+        </div>
+      ) : null}
       <AdminOppfangetClient
         initialData={initialData}
         initialFilters={filters}

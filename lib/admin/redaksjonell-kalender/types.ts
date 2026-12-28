@@ -24,11 +24,17 @@ export type EditorialCalendarItem = {
   /** Åpne/gjennomgå (ekstern eller admin) */
   reviewHref: string;
   reviewHrefExternal: boolean;
+  /** Kalender kan ikke endre planlagt tid (eksternt system). */
+  rescheduleDisabled?: boolean;
+  /** Lokalt utkast uten planlagt tid — vises i egen liste til admin setter dato. */
+  schedulePending?: boolean;
   subtitle?: string | null;
 };
 
 export type EditorialCalendarApiResponse = {
   items: EditorialCalendarItem[];
+  /** Lokale SoMe/nyhetsbrev uten scheduled_at */
+  unscheduledItems: EditorialCalendarItem[];
   channels: Record<EditorialCalendarChannel, EditorialChannelMeta>;
   fetchedAt: string;
 };

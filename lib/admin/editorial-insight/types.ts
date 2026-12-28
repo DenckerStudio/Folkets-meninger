@@ -38,6 +38,21 @@ export type EditorialInsightThemeGroup = {
   relatedKeywords: string[];
   readerSignals: string[];
   groupedBy: 'deterministic' | 'ai';
+  newsValueScore?: number;
+  newsValueRationale?: string;
+  newsValueAiUsed?: boolean;
+};
+
+export type EditorialInsightFormbricksThemeRow = {
+  id: string;
+  title: string;
+  summary: string;
+  groupedBy: 'deterministic' | 'ai';
+  /** Kun satt når vi har et eksakt antall (ikke gjettes). */
+  answerCount?: number;
+  newsValueScore?: number;
+  newsValueAiUsed?: boolean;
+  newsValueRationale?: string;
 };
 
 export type EditorialInsightSearchRow = {
@@ -73,9 +88,13 @@ export type EditorialInsightPayload = {
   readerSignals: EditorialInsightReaderSignal[];
   themes: EditorialInsightThemeGroup[];
   themeGrouping: 'ai' | 'deterministic';
+  formbricksThemes: EditorialInsightFormbricksThemeRow[];
+  formbricksThemesConfigured: boolean;
 };
 
 export type EditorialInsightDraftKind = 'page' | 'search' | 'feedback';
+
+export type InsightQuickDraftChannel = 'blog' | 'some' | 'poll';
 
 export type EditorialInsightDraftPrefill = {
   kind: EditorialInsightDraftKind;

@@ -13,7 +13,7 @@ assert.equal(getResearchTableMenuItems(emptyBriefs, clusterId).length, 2);
 
 const labels = getResearchTableMenuItems(emptyBriefs, clusterId).map((item) => item.label);
 assert.ok(labels.includes('Utdyp research'), 'forvent utdyp-handling uten brief');
-assert.ok(labels.includes('Lag blogginnlegg'), 'forvent blogg-handling uten brief');
+assert.ok(labels.includes('Lag bloggutkast'), 'forvent blogg-handling uten brief');
 assert.equal(labels.some((label) => label.includes('Reel')), false);
 
 const ts = '2026-11-02T12:00:00.000Z';
