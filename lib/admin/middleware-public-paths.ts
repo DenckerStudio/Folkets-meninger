@@ -9,6 +9,7 @@ import {
   isHenvendelserE2eMode,
 } from '@/lib/admin/henvendelser/e2e-mode';
 import { isAdminDriftE2eMode } from '@/lib/admin/drift/e2e-mode';
+import { isAdminSakPoll4aE2eMode } from '@/lib/admin/sak-poll/e2e-mode';
 
 /**
  * fm-admin middleware: paths som slipper gjennom uten innlogget admin-økt.
@@ -74,6 +75,10 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
   if (isEditorialInsight2cE2eMode()) {
     if (pathname === '/e2e/modernization-2c') return true;
     if (pathname.startsWith('/api/e2e/modernization-2c')) return true;
+  }
+  if (isAdminSakPoll4aE2eMode()) {
+    if (pathname === '/e2e/modernization-4a') return true;
+    if (pathname.startsWith('/api/e2e/modernization-4a')) return true;
   }
   if (isAdminMobilePhase1E2eMode()) {
     if (pathname === '/e2e/admin-mobile-phase1') return true;

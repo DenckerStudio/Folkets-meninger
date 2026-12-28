@@ -132,14 +132,6 @@ export const adminHubSections: AdminHubNavSection[] = [
         status: 'active',
       },
       {
-        id: 'terskel-kandidater',
-        title: 'Terskelkandidater',
-        description: 'Temaer som nærmer seg regelen for ny avstemning',
-        href: adminHubRoutes.innhold.terskelKandidater,
-        icon: Scale,
-        status: 'active',
-      },
-      {
         id: 'valgomat-partistandpunkt',
         title: 'Valgomat',
         description: 'Påstander og godkjenning av partistandpunkt',
@@ -394,6 +386,12 @@ export function adminCommandActions(): Array<{
       label: 'Begrepsliste',
       href: adminHubRoutes.innhold.begreper,
       keywords: ['glossary', 'tooltip', 'stortinget', 'forklaring'],
+    },
+    {
+      id: 'cmd-innhold-sak-kandidater',
+      label: 'Åpne terskelkandidater',
+      href: adminHubRoutes.innhold.terskelKandidater,
+      keywords: ['terskel', 'kandidat', 'terskelkandidater', 'avstemning', 'sak-avstemninger'],
     },
     {
       id: 'cmd-data-research',
