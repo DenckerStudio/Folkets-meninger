@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {
+  extractSakIdFromStortingetUrl,
   parsePrpPath,
   resolveStortingetLinksFromHrefs,
 } from '@/lib/blog/post-update-stortinget-links';
@@ -7,23 +8,51 @@ import {
 const prp10 = parsePrpPath('/no/id/PRP/10/20262027/000');
 assert.deepEqual(prp10, { propNumber: 10, sessionStart: 2026, sessionEnd: 2027 });
 
-const prp1 = parsePrpPath('/id/PRP/1/20262027/BFD');
-assert.deepEqual(prp1, { propNumber: 1, sessionStart: 2026, sessionEnd: 2027 });
+assert.equal(
+  extractSakIdFromStortingetUrl(
+    'https://www.stortinget.no/no/Saker-og-publikasjoner/Saker/Sak/?p=200518',
+  ),
+  '200518',
+);
 
-const links = resolveStortingetLinksFromHrefs({
+void (async () => {
+const prpResolve = async (href: string) => {
+  if (href.includes('/PRP/10/')) return '200518';
+  if (href.includes('/PRP/1/20262027/BFD')) return '200111';
+  return null;
+};
+
+const prop10 = await resolveStortingetLinksFromHrefs({
   hrefs: ['https://www.stortinget.no/id/PRP/10/20262027/000'],
-  relatedSakIds: [],
+  relatedSakIds: ['200518'],
   relatedHoringIds: [],
   sakDetails: [{ id: 200518, henvisning: 'Prop. 10 L (2026–2027)' }],
+  resolvePrpHref: prpResolve,
 });
-assert.equal(links.prpMapsToPostDocument, true);
+assert.equal(prop10.prpMapsToPostDocument, true);
+assert.equal(prop10.matchesPostSak, true);
+assert.equal(prop10.foreignSakLink, false);
 
-const prop1Shared = resolveStortingetLinksFromHrefs({
+const bfdCorrect = await resolveStortingetLinksFromHrefs({
   hrefs: ['https://www.stortinget.no/id/PRP/1/20262027/BFD'],
-  relatedSakIds: [],
+  relatedSakIds: ['200111'],
   relatedHoringIds: [],
-  sakDetails: [{ id: 999, henvisning: 'Prop. 99 L (2026–2027)' }],
+  sakDetails: [{ id: 200111, henvisning: 'Prop. 1 S (2026–2027)' }],
+  resolvePrpHref: prpResolve,
 });
-assert.equal(prop1Shared.prpMapsToPostDocument, false);
+assert.equal(bfdCorrect.matchesPostSak, true);
+assert.equal(bfdCorrect.foreignSakLink, false);
+
+const bfdWrongPost = await resolveStortingetLinksFromHrefs({
+  hrefs: ['https://www.stortinget.no/id/PRP/1/20262027/BFD'],
+  relatedSakIds: ['200222'],
+  relatedHoringIds: [],
+  sakDetails: [{ id: 200222, henvisning: 'Prop. 1 S (2026–2027)' }],
+  resolvePrpHref: prpResolve,
+});
+assert.equal(bfdWrongPost.matchesPostSak, false);
+assert.equal(bfdWrongPost.prpMapsToPostDocument, false);
+assert.equal(bfdWrongPost.foreignSakLink, true);
 
 console.log('post-update-stortinget-links.test.ts: ok');
+})();

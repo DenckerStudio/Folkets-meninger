@@ -27,7 +27,10 @@ import {
   extractArticleDateIsoFromHtml,
   parseExternalArticleHtml,
 } from '@/lib/blog/post-update-html-article';
-import { resolveStortingetLinksFromHrefs } from '@/lib/blog/post-update-stortinget-links';
+import {
+  resolveStortingetLinksFromHrefs,
+  type ResolvePrpHrefToSakId,
+} from '@/lib/blog/post-update-stortinget-links';
 import type { PostUpdateLinkContext } from '@/lib/blog/post-update-link-context';
 import type { PostUpdateEventReference } from '@/lib/blog/post-update-event-reference';
 import { trustedDocumentIdentifiersForPost } from '@/lib/blog/post-update-public-identifiers';
@@ -113,6 +116,7 @@ export type PostUpdateVerifyDeps = {
   fetchSak?: typeof getSakDetailForVerification;
   fetchHoringById?: typeof fetchStortingetHoringByIdForVerification;
   fetchExternal?: typeof safeFetchHttpsText;
+  resolvePrpHref?: ResolvePrpHrefToSakId;
 };
 
 export async function verifyPostUpdateEventReference(args: {
@@ -357,11 +361,12 @@ export async function verifyPostUpdateEventReference(args: {
     hearings: hearingDetails,
   });
 
-  const linkResolution = resolveStortingetLinksFromHrefs({
+  const linkResolution = await resolveStortingetLinksFromHrefs({
     hrefs: parsedArticle.hrefs,
     relatedSakIds: post.relatedSakIds,
     relatedHoringIds: post.relatedHoringIds,
     sakDetails,
+    resolvePrpHref: deps.resolvePrpHref,
   });
 
   const externalEval = evaluateExternalArticleLinking({
@@ -376,9 +381,7 @@ export async function verifyPostUpdateEventReference(args: {
 
   const matchedIds = externalEval.matchedDocumentRefs;
   const hasStortingetLink =
-    linkResolution.matchesPostSak ||
-    linkResolution.matchesPostHoring ||
-    linkResolution.prpMapsToPostDocument;
+    linkResolution.matchesPostSak || linkResolution.matchesPostHoring;
 
   const publicAnchors: AuthorityAnchor[] = matchedIds.map((token) => ({
     token,

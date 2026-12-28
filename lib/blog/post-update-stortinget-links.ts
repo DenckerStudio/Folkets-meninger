@@ -1,14 +1,17 @@
 import type { StortingetSakDetail } from '@/lib/stortinget';
-import {
-  documentReferenceMatchesPropNumberAndSession,
-  normalizeDocumentRefSourceText,
-} from '@/lib/blog/post-update-document-ref';
+import { safeResolveHttpsUrl } from '@/lib/blog/post-update-safe-fetch';
+import { normalizeDocumentRefSourceText } from '@/lib/blog/post-update-document-ref';
 
 export type StortingetHrefResolution = {
   matchesPostSak: boolean;
   matchesPostHoring: boolean;
+  /** PRP-lenke som slo opp til innleggets sak (sak_id). */
   prpMapsToPostDocument: boolean;
+  /** PRP eller direkte sakslenke peker på en annen sak enn innleggets. */
+  foreignSakLink: boolean;
 };
+
+export type ResolvePrpHrefToSakId = (href: string) => Promise<string | null>;
 
 function decodeHref(raw: string): string {
   try {
@@ -49,15 +52,32 @@ export function parsePrpPath(pathname: string): PrpPathIdentity | null {
   return null;
 }
 
+export function isStortingetPrpHref(href: string): boolean {
+  try {
+    const pathname = new URL(href, 'https://www.stortinget.no').pathname;
+    return /\/id\/PRP\//i.test(pathname);
+  } catch {
+    return false;
+  }
+}
+
+export function extractSakIdFromStortingetUrl(url: string): string | null {
+  if (/horing/i.test(url)) {
+    const match = /[?&]p=(\d+)(?:&|#|$)/i.exec(url);
+    return match && /\/horing\//i.test(url) ? match[1] : null;
+  }
+  if (!/\/sak\//i.test(url)) return null;
+  const match = /[?&]p=(\d+)(?:&|#|$)/i.exec(url);
+  return match?.[1] ?? null;
+}
+
+function normalizeSakIdSet(ids: string[]): Set<string> {
+  return new Set(ids.map((id) => id.trim()).filter(Boolean));
+}
+
 function hrefMatchesSakId(href: string, sakId: string): boolean {
-  const lower = href.toLowerCase();
-  const id = sakId.trim();
-  if (!id) return false;
-  if (/horing/i.test(href)) return false;
-  if (new RegExp(`[?&]p=${id}(?:&|#|$)`, 'i').test(href) && /\/sak\//i.test(href)) return true;
-  if (new RegExp(`sakid=${id}(?:&|#|$)`, 'i').test(href)) return true;
-  if (lower.includes(`/sak/${id}`)) return true;
-  return false;
+  const extracted = extractSakIdFromStortingetUrl(href);
+  return extracted != null && extracted === sakId.trim();
 }
 
 function hrefMatchesHoringId(href: string, horingId: string): boolean {
@@ -71,41 +91,36 @@ function hrefMatchesHoringId(href: string, horingId: string): boolean {
   return false;
 }
 
-function prpHrefMapsToPost(href: string, sakDetails: (StortingetSakDetail | null)[]): boolean {
-  let pathname = href;
-  try {
-    pathname = new URL(href, 'https://www.stortinget.no').pathname;
-  } catch {
-    /* keep raw */
-  }
-  const prp = parsePrpPath(pathname);
-  if (!prp) return false;
-  for (const detail of sakDetails) {
-    const henvisning = detail?.henvisning?.trim();
-    if (!henvisning) continue;
-    if (
-      documentReferenceMatchesPropNumberAndSession(
-        henvisning,
-        prp.propNumber,
-        prp.sessionStart,
-        prp.sessionEnd,
-      )
-    ) {
-      return true;
-    }
-  }
-  return false;
+function foreignSakIdFromHref(href: string, relatedSakIds: Set<string>): string | null {
+  const sakId = extractSakIdFromStortingetUrl(href);
+  if (!sakId) return null;
+  if (relatedSakIds.size === 0) return null;
+  return relatedSakIds.has(sakId) ? null : sakId;
 }
 
-export function resolveStortingetLinksFromHrefs(args: {
+export async function defaultResolvePrpHrefToSakId(href: string): Promise<string | null> {
+  if (!href.includes('stortinget.no') || !isStortingetPrpHref(href)) return null;
+  const resolved = await safeResolveHttpsUrl(href);
+  if (!resolved.ok) return null;
+  return extractSakIdFromStortingetUrl(resolved.finalUrl);
+}
+
+export async function resolveStortingetLinksFromHrefs(args: {
   hrefs: string[];
   relatedSakIds: string[];
   relatedHoringIds: string[];
   sakDetails: (StortingetSakDetail | null)[];
-}): StortingetHrefResolution {
+  resolvePrpHref?: ResolvePrpHrefToSakId;
+}): Promise<StortingetHrefResolution> {
+  const relatedSaks = normalizeSakIdSet(args.relatedSakIds);
+  const resolver = args.resolvePrpHref ?? defaultResolvePrpHrefToSakId;
+
   let matchesPostSak = false;
   let matchesPostHoring = false;
   let prpMapsToPostDocument = false;
+  let foreignSakLink = false;
+
+  const prpHrefs = new Set<string>();
 
   for (const raw of args.hrefs) {
     const href = decodeHref(raw);
@@ -121,12 +136,29 @@ export function resolveStortingetLinksFromHrefs(args: {
         matchesPostHoring = true;
       }
     }
-    if (prpHrefMapsToPost(href, args.sakDetails)) {
-      prpMapsToPostDocument = true;
+
+    const foreign = foreignSakIdFromHref(href, relatedSaks);
+    if (foreign) {
+      foreignSakLink = true;
+    }
+
+    if (isStortingetPrpHref(href)) {
+      prpHrefs.add(href);
     }
   }
 
-  return { matchesPostSak, matchesPostHoring, prpMapsToPostDocument };
+  for (const href of prpHrefs) {
+    const resolvedSakId = await resolver(href);
+    if (!resolvedSakId) continue;
+    if (relatedSaks.has(resolvedSakId)) {
+      matchesPostSak = true;
+      prpMapsToPostDocument = true;
+    } else if (relatedSaks.size > 0) {
+      foreignSakLink = true;
+    }
+  }
+
+  return { matchesPostSak, matchesPostHoring, prpMapsToPostDocument, foreignSakLink };
 }
 
 /** @deprecated bruk resolveStortingetLinksFromHrefs */

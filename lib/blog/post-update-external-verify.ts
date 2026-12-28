@@ -21,11 +21,7 @@ function hasDistinguishingConfirmation(args: {
   matchedDocs: string[];
   linkResolution: StortingetHrefResolution;
 }): boolean {
-  if (
-    args.linkResolution.matchesPostSak ||
-    args.linkResolution.matchesPostHoring ||
-    args.linkResolution.prpMapsToPostDocument
-  ) {
+  if (args.linkResolution.matchesPostSak || args.linkResolution.matchesPostHoring) {
     return true;
   }
   return args.matchedDocs.some(
@@ -48,6 +44,16 @@ export function evaluateExternalArticleLinking(args: {
   linkResolution: StortingetHrefResolution;
 }): ExternalArticleLinkEvaluation {
   const { parsed, trustedDocs, linkResolution } = args;
+
+  if (linkResolution.foreignSakLink) {
+    return {
+      ok: false,
+      certainty: 'uncertain',
+      reason:
+        'Stortinget-lenke i artikkelen peker på en annen sak enn innleggets — kan ikke auto-publiseres.',
+    };
+  }
+
   const matchedInPrimary = findTrustedDocumentRefsInText(parsed.primaryBodyText, trustedDocs);
   const matchedInFullArticle = findTrustedDocumentRefsInText(parsed.fullVisibleText, trustedDocs);
 
@@ -88,10 +94,7 @@ export function evaluateExternalArticleLinking(args: {
   }
 
   const hasTrustedInBody = matchedInPrimary.length > 0;
-  const hasTrustedLink =
-    linkResolution.matchesPostSak ||
-    linkResolution.matchesPostHoring ||
-    linkResolution.prpMapsToPostDocument;
+  const hasTrustedLink = linkResolution.matchesPostSak || linkResolution.matchesPostHoring;
 
   if (!hasTrustedInBody && !hasTrustedLink) {
     return {

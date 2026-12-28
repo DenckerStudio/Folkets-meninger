@@ -160,6 +160,46 @@ void (async () => {
     },
   });
   assert.equal(poisoned.ok, false);
+
+  const bfdHtml = readFileSync(
+    join(process.cwd(), 'lib/blog/fixtures/regjeringen-bfd-prop-1-s.html'),
+    'utf8',
+  );
+  const resolvePrp = async (href: string) => {
+    if (href.includes('/PRP/1/20262027/BFD')) return '200111';
+    return null;
+  };
+  const bfdJusticePost = {
+    ...post,
+    relatedSakIds: ['200222'],
+  };
+  const bfdBlocked = await verifyPostUpdateEventReference({
+    reference: {
+      provider: 'external',
+      primary_source_url: 'https://www.regjeringen.no/no/aktuelt/bfd-budsjett/',
+      subject_identifiers: [],
+    },
+    post: bfdJusticePost,
+    sourceCorpus: 'Prop. 1 S (2026-2027) statsbudsjett.',
+    sourceUrls: ['https://www.regjeringen.no/no/aktuelt/bfd-budsjett/'],
+    bodyMarkdown: 'Prop. 1 S (2026–2027) for justisdepartementets budsjett.',
+    deps: {
+      fetchExternal: async () => ({
+        ok: true,
+        text: bfdHtml,
+        finalUrl: 'https://www.regjeringen.no/no/aktuelt/bfd-budsjett/',
+      }),
+      fetchSak: async () => ({
+        id: 200222,
+        henvisning: 'Prop. 1 S (2026–2027)',
+        korttittel: 'Justisdepartementets budsjett',
+      }),
+      fetchHoringById: async () => ({ ok: false, kind: 'not_found' }),
+      resolvePrpHref: resolvePrp,
+    },
+  });
+  assert.equal(bfdBlocked.ok, false);
+  if (!bfdBlocked.ok) assert.equal(bfdBlocked.certainty, 'uncertain');
   if (!poisoned.ok) assert.equal(poisoned.certainty, 'mismatch');
 
   const sakOk = await verifyPostUpdateEventReference({

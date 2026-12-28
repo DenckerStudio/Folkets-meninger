@@ -113,6 +113,55 @@ export type SafeFetchTextResult =
   | { ok: true; text: string; finalUrl: string }
   | { ok: false; error: string };
 
+export type SafeResolveUrlResult =
+  | { ok: true; finalUrl: string }
+  | { ok: false; error: string };
+
+export async function safeResolveHttpsUrl(urlString: string): Promise<SafeResolveUrlResult> {
+  try {
+    let current = assertSafePublicHttpsUrl(urlString);
+    let redirects = 0;
+    for (;;) {
+      await assertResolvablePublicHost(current.hostname);
+      const res = await fetch(current, {
+        method: 'GET',
+        redirect: 'manual',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        headers: { Accept: 'text/html,application/xhtml+xml;q=0.8' },
+      });
+
+      if (res.status >= 300 && res.status < 400) {
+        const location = res.headers.get('location');
+        if (!location) {
+          return { ok: false, error: `HTTP ${res.status} uten Location` };
+        }
+        if (redirects >= MAX_REDIRECTS) {
+          return { ok: false, error: 'For mange omdirigeringer' };
+        }
+        redirects += 1;
+        current = assertSafePublicHttpsUrl(new URL(location, current).toString());
+        await res.body?.cancel();
+        continue;
+      }
+
+      await res.body?.cancel();
+
+      if (!res.ok) {
+        return { ok: false, error: `HTTP ${res.status}` };
+      }
+
+      const finalUrl = res.url || current.toString();
+      const finalParsed = assertSafePublicHttpsUrl(finalUrl);
+      await assertResolvablePublicHost(finalParsed.hostname);
+      return { ok: true, finalUrl: finalParsed.toString() };
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return { ok: false, error: message };
+  }
+}
+
 export async function safeFetchHttpsText(urlString: string): Promise<SafeFetchTextResult> {
   try {
     let current = assertSafePublicHttpsUrl(urlString);
