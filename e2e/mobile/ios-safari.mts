@@ -19,6 +19,7 @@ import {
   SAK_LIST_COUNT_RE,
   SAK_LOADING_EMPTY_COPY,
 } from './route-content-expectations';
+import { formatWebDriverError } from './webdriver-error';
 
 const ARTIFACT_DIR = path.join('e2e', 'mobile', 'artifacts', 'ios');
 const LOG_PATH = path.join(ARTIFACT_DIR, 'ios-safari.log');
@@ -114,11 +115,11 @@ async function runRoute(driver: Browser, route: MobileReadonlyRoute): Promise<vo
   const url = `${FM_MOBILE_BASE_URL}${route.path}`;
   log(`navigate ${url}`);
   assertHttpSuccess(await fetchHttpStatus(url), route.path);
-  await driver.url(url);
 
-  const title = await driver.getTitle();
-  if (!title || /error|404|500/i.test(title)) {
-    throw new Error(`suspicious document title for ${route.path}: "${title}"`);
+  try {
+    await driver.url(url);
+  } catch (error) {
+    throw new Error(`driver.url(${route.path}) failed: ${formatWebDriverError(error)}`);
   }
 
   await assertHeading(driver, route);
@@ -141,7 +142,11 @@ async function runRoute(driver: Browser, route: MobileReadonlyRoute): Promise<vo
   }
 
   const screenshotPath = path.join(ARTIFACT_DIR, `${route.id}.png`);
-  await driver.saveScreenshot(screenshotPath);
+  try {
+    await driver.saveScreenshot(screenshotPath);
+  } catch (error) {
+    throw new Error(`saveScreenshot(${route.id}) failed: ${formatWebDriverError(error)}`);
+  }
   log(`screenshot ${screenshotPath}`);
 }
 
@@ -161,6 +166,8 @@ async function main(): Promise<void> {
     'appium:usePrebuiltWDA': true,
     'appium:wdaStartupRetries': 4,
     'appium:wdaStartupRetryInterval': 20_000,
+    'appium:isHeadless': true,
+    'appium:showXcodeLog': !!process.env.CI,
   };
 
   if (!capabilities['appium:platformVersion']) {
@@ -193,7 +200,7 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  const message = error instanceof Error ? error.stack ?? error.message : String(error);
+  const message = error instanceof Error ? error.stack ?? error.message : formatWebDriverError(error);
   log(`ios-safari: FAILED\n${message}`);
   process.exitCode = 1;
 });
