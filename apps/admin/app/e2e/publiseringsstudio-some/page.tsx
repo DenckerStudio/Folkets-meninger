@@ -11,7 +11,7 @@ const E2E_DRAFT_ID = '11111111-1111-4111-8111-111111111111';
 const initialSomeDraft: SomeDraftRow = {
   id: E2E_DRAFT_ID,
   channel: 'x',
-  workflowStatus: 'draft',
+  workflowStatus: 'godkjent',
   bodyText: 'E2E-test: Stortingssak med full setning.',
   linkUrl: 'https://www.folkets-meninger.no/saker/e2e-demo',
   hashtags: ['#folketsmeninger'],

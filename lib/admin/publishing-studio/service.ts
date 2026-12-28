@@ -8,6 +8,13 @@ import {
   resolveWorkflowStatus,
   type PublishingWorkflowStatus,
 } from '@/lib/admin/publishing-studio/draft-state';
+import { parseWeeklySourcesFromStorage } from '@/lib/admin/publishing-studio/weekly-newsletter/normalize-weekly-sources';
+import type { WeeklyNewsletterSources } from '@/lib/admin/publishing-studio/weekly-newsletter/types';
+import {
+  newsletterPatchTouchesContent,
+  resolvePublishingWorkflowPatch,
+  somePatchTouchesContent,
+} from '@/lib/admin/publishing-studio/workflow-patch';
 import type { NewsletterDraftItem } from '@/lib/admin/publishing-studio/newsletter-checklist';
 import { milestoneFromGenerationFingerprint } from '@/lib/admin/publishing-studio/some-motor/sak-milestone';
 import { getServiceSupabase } from '@/lib/supabase';
@@ -34,14 +41,23 @@ export type SomeDraftRow = {
 export type NewsletterDraftRow = {
   id: string;
   workflowStatus: PublishingWorkflowStatus;
+  draftName: string;
   subject: string;
   preheader: string;
   introText: string;
+  bodyHtml: string;
+  weeklySources: WeeklyNewsletterSources | null;
   items: NewsletterDraftItem[];
   scheduledAt: string | null;
   listmonkCampaignRef: string | null;
+  generationFingerprint: string | null;
+  internalFactReceipt: Record<string, unknown>;
   updatedAt: string;
   createdAt: string;
+};
+
+export type PublishingDraftUpdateOptions = {
+  allowPostizInternalSync?: boolean;
 };
 
 function isTableMissing(error: { code?: string; message?: string }): boolean {
@@ -133,17 +149,33 @@ function parseNewsletterItems(raw: unknown): NewsletterDraftItem[] {
   return items;
 }
 
+function parseWeeklySources(raw: unknown): WeeklyNewsletterSources | null {
+  return parseWeeklySourcesFromStorage(raw);
+}
+
 function parseNewsletterRow(raw: Record<string, unknown>): NewsletterDraftRow {
+  const factRaw = raw.internal_fact_receipt;
+  const internalFactReceipt =
+    factRaw && typeof factRaw === 'object' && !Array.isArray(factRaw)
+      ? (factRaw as Record<string, unknown>)
+      : {};
+
   return {
     id: String(raw.id),
     workflowStatus: parsePublishingWorkflowStatus(String(raw.workflow_status ?? 'draft')),
+    draftName: typeof raw.draft_name === 'string' ? raw.draft_name : '',
     subject: String(raw.subject ?? ''),
     preheader: String(raw.preheader ?? ''),
     introText: String(raw.intro_text ?? ''),
+    bodyHtml: typeof raw.body_html === 'string' ? raw.body_html : '',
+    weeklySources: parseWeeklySources(raw.weekly_sources),
     items: parseNewsletterItems(raw.items),
     scheduledAt: typeof raw.scheduled_at === 'string' ? raw.scheduled_at : null,
     listmonkCampaignRef:
       typeof raw.listmonk_campaign_ref === 'string' ? raw.listmonk_campaign_ref : null,
+    generationFingerprint:
+      typeof raw.generation_fingerprint === 'string' ? raw.generation_fingerprint : null,
+    internalFactReceipt,
     updatedAt: String(raw.updated_at ?? ''),
     createdAt: String(raw.created_at ?? ''),
   };
@@ -153,7 +185,7 @@ const SOME_SELECT =
   'id, channel, workflow_status, body_text, link_url, hashtags, related_kind, related_id, related_title, scheduled_at, postiz_draft_ref, generation_fingerprint, auto_source_kind, internal_fact_receipt, created_at, updated_at';
 
 const NEWSLETTER_SELECT =
-  'id, workflow_status, subject, preheader, intro_text, items, scheduled_at, listmonk_campaign_ref, created_at, updated_at';
+  'id, workflow_status, draft_name, subject, preheader, intro_text, body_html, weekly_sources, items, scheduled_at, listmonk_campaign_ref, generation_fingerprint, internal_fact_receipt, created_at, updated_at';
 
 export async function listSomeDraftsForAdmin(options?: {
   includeRejected?: boolean;
@@ -250,25 +282,25 @@ export async function updateSomeDraftForAdmin(
   id: string,
   patch: Record<string, unknown>,
   actorUserId: string,
+  options?: PublishingDraftUpdateOptions,
 ): Promise<{ draft: SomeDraftRow | null; tableMissing: boolean; error?: string }> {
   const existing = await getSomeDraftForAdmin(id);
   if (existing.tableMissing) return { draft: null, tableMissing: true };
   if (!existing.draft) return { draft: null, tableMissing: false };
 
-  const nextStatus = resolveWorkflowStatus({
-    workflowStatus:
-      patch.workflow_status !== undefined
-        ? parsePublishingWorkflowStatus(String(patch.workflow_status))
-        : existing.draft.workflowStatus,
-    scheduledAt:
-      patch.scheduled_at !== undefined
-        ? (patch.scheduled_at as string | null)
-        : existing.draft.scheduledAt,
+  const workflowResolved = resolvePublishingWorkflowPatch({
+    existing: existing.draft.workflowStatus,
+    patch,
+    touchesContent: somePatchTouchesContent(patch),
+    allowPostizInternalSync: options?.allowPostizInternalSync,
   });
+  if (!workflowResolved.ok) {
+    return { draft: null, tableMissing: false, error: workflowResolved.error };
+  }
 
   const updatePayload: Record<string, unknown> = {
     updated_by: actorUserId,
-    workflow_status: nextStatus,
+    workflow_status: workflowResolved.workflowStatus,
   };
 
   for (const key of [
@@ -397,7 +429,7 @@ export async function createAutoSomeDraftIfAbsent(
     related_kind: input.related_kind ?? null,
     related_id: input.related_id ?? null,
     related_title: input.related_title ?? null,
-    workflow_status: 'draft',
+    workflow_status: 'til_godkjenning',
     scheduled_at: null,
     generation_fingerprint: input.generation_fingerprint ?? null,
     auto_source_kind: input.auto_source_kind ?? null,
@@ -437,11 +469,9 @@ export async function listNewsletterDraftsForAdmin(): Promise<{
   tableMissing: boolean;
 }> {
   const service = getServiceSupabase();
-  const { data, error } = await service
-    .from('publishing_newsletter_drafts')
-    .select(NEWSLETTER_SELECT)
-    .order('updated_at', { ascending: false })
-    .limit(50);
+  let query = service.from('publishing_newsletter_drafts').select(NEWSLETTER_SELECT);
+  query = query.neq('workflow_status', 'avvist');
+  const { data, error } = await query.order('updated_at', { ascending: false }).limit(50);
 
   if (error) {
     logPostgrestError('[admin/publishing-studio] list newsletter', error);
@@ -484,9 +514,12 @@ export async function createNewsletterDraftForAdmin(
   const { data, error } = await service
     .from('publishing_newsletter_drafts')
     .insert({
+      draft_name: typeof input.draft_name === 'string' ? input.draft_name : '',
       subject: input.subject ?? '',
       preheader: input.preheader ?? '',
       intro_text: input.intro_text ?? '',
+      body_html: input.body_html ?? '',
+      weekly_sources: input.weekly_sources ?? {},
       items: input.items ?? [],
       workflow_status: workflowStatus,
       scheduled_at: input.scheduled_at ?? null,
@@ -508,31 +541,31 @@ export async function updateNewsletterDraftForAdmin(
   id: string,
   patch: Record<string, unknown>,
   actorUserId: string,
-): Promise<{ draft: NewsletterDraftRow | null; tableMissing: boolean }> {
+): Promise<{ draft: NewsletterDraftRow | null; tableMissing: boolean; error?: string }> {
   const existing = await getNewsletterDraftForAdmin(id);
   if (existing.tableMissing) return { draft: null, tableMissing: true };
   if (!existing.draft) return { draft: null, tableMissing: false };
 
-  const nextStatus = resolveWorkflowStatus({
-    workflowStatus:
-      patch.workflow_status !== undefined
-        ? parsePublishingWorkflowStatus(String(patch.workflow_status))
-        : existing.draft.workflowStatus,
-    scheduledAt:
-      patch.scheduled_at !== undefined
-        ? (patch.scheduled_at as string | null)
-        : existing.draft.scheduledAt,
+  const workflowResolved = resolvePublishingWorkflowPatch({
+    existing: existing.draft.workflowStatus,
+    patch,
+    touchesContent: newsletterPatchTouchesContent(patch),
   });
+  if (!workflowResolved.ok) {
+    return { draft: null, tableMissing: false, error: workflowResolved.error };
+  }
 
   const updatePayload: Record<string, unknown> = {
     updated_by: actorUserId,
-    workflow_status: nextStatus,
+    workflow_status: workflowResolved.workflowStatus,
   };
 
   for (const key of [
     'subject',
     'preheader',
     'intro_text',
+    'body_html',
+    'weekly_sources',
     'items',
     'scheduled_at',
     'listmonk_campaign_ref',
@@ -556,4 +589,108 @@ export async function updateNewsletterDraftForAdmin(
   }
   if (!data) return { draft: null, tableMissing: false };
   return { draft: parseNewsletterRow(data as Record<string, unknown>), tableMissing: false };
+}
+
+export function normalizeWeeklyNewsletterWeekFingerprint(weekKey: string): string {
+  const trimmed = weekKey.trim();
+  if (!trimmed) return '';
+  return trimmed.startsWith('weekly_newsletter:') ? trimmed : `weekly_newsletter:${trimmed}`;
+}
+
+export async function ingestWeeklyNewsletterFromOps(input: {
+  name: string;
+  subject: string;
+  preheader: string;
+  bodyHtml: string;
+  weeklySources: unknown;
+  internalFactReceipt: Record<string, unknown>;
+  weekKey: string;
+}): Promise<
+  | { status: 'created'; draft: NewsletterDraftRow; tableMissing: false }
+  | { status: 'duplicate'; draft: NewsletterDraftRow; tableMissing: false }
+  | { status: 'error'; draft: null; tableMissing: boolean; error: string }
+> {
+  const fingerprint = normalizeWeeklyNewsletterWeekFingerprint(input.weekKey);
+  if (!fingerprint) {
+    return { status: 'error', draft: null, tableMissing: false, error: 'week_key er tom.' };
+  }
+
+  const service = getServiceSupabase();
+
+  const { data: existingRow, error: lookupError } = await service
+    .from('publishing_newsletter_drafts')
+    .select(NEWSLETTER_SELECT)
+    .eq('generation_fingerprint', fingerprint)
+    .neq('workflow_status', 'avvist')
+    .maybeSingle();
+
+  if (lookupError) {
+    logPostgrestError('[ops/publishing-studio] weekly newsletter lookup', lookupError);
+    return {
+      status: 'error',
+      draft: null,
+      tableMissing: isTableMissing(lookupError),
+      error: lookupError.message,
+    };
+  }
+  if (existingRow) {
+    return {
+      status: 'duplicate',
+      draft: parseNewsletterRow(existingRow as Record<string, unknown>),
+      tableMissing: false,
+    };
+  }
+
+  const insertPayload = {
+    draft_name: input.name.trim(),
+    subject: input.subject.trim(),
+    preheader: input.preheader.trim(),
+    intro_text: input.preheader.trim(),
+    body_html: input.bodyHtml,
+    weekly_sources: input.weeklySources ?? {},
+    items: [],
+    workflow_status: 'til_godkjenning',
+    generation_fingerprint: fingerprint,
+    internal_fact_receipt: input.internalFactReceipt,
+    scheduled_at: null,
+    created_by: null,
+    updated_by: null,
+  };
+
+  const { data, error } = await service
+    .from('publishing_newsletter_drafts')
+    .insert(insertPayload)
+    .select(NEWSLETTER_SELECT)
+    .single();
+
+  if (error) {
+    if (error.code === '23505') {
+      const { data: raced } = await service
+        .from('publishing_newsletter_drafts')
+        .select(NEWSLETTER_SELECT)
+        .eq('generation_fingerprint', fingerprint)
+        .neq('workflow_status', 'avvist')
+        .maybeSingle();
+      if (raced) {
+        return {
+          status: 'duplicate',
+          draft: parseNewsletterRow(raced as Record<string, unknown>),
+          tableMissing: false,
+        };
+      }
+    }
+    logPostgrestError('[ops/publishing-studio] weekly newsletter ingest', error);
+    return {
+      status: 'error',
+      draft: null,
+      tableMissing: isTableMissing(error),
+      error: error.message,
+    };
+  }
+
+  return {
+    status: 'created',
+    draft: parseNewsletterRow(data as Record<string, unknown>),
+    tableMissing: false,
+  };
 }

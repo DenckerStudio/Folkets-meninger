@@ -14,6 +14,7 @@ assert.equal(
   godkjenningQueueTypeFilterParam('blogg-redaksjon'),
   'blogginnlegg,om-folkets-meninger,debattutkast',
 );
-assert.equal(GODKJENNING_QUEUE_FILTER_OPTIONS.length, 6);
+assert.equal(GODKJENNING_QUEUE_FILTER_OPTIONS.length, 7);
+assert.equal(godkjenningQueueTypeFilterParam('publisering'), 'some-utkast,nyhetsbrev-utkast');
 
 console.log('lib/admin/godkjenning/inbox-mapping.test.ts: ok');

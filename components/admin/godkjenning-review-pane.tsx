@@ -36,6 +36,7 @@ import {
   finishAdminJsonAction,
   runAdminJsonAction,
 } from '@/lib/admin/godkjenning/client-json-action';
+import { PublishingDraftGodkjenningReview } from '@/components/admin/publishing-studio/publishing-draft-godkjenning-review';
 import { cn } from '@/lib/utils';
 
 const EDITORIAL_REVIEW_TYPES = new Set([
@@ -69,6 +70,10 @@ export function GodkjenningReviewPane({
   const [translationItem, setTranslationItem] = useState<IssueTranslationAdminRow | null>(null);
   const [wakeupRow, setWakeupRow] = useState<WakeupReportDraftRow | null>(null);
   const [innspillRow, setInnspillRow] = useState<SiteFeedbackAdminRow | null>(null);
+  const [publishingReviewKey, setPublishingReviewKey] = useState<{
+    contentType: 'some-utkast' | 'nyhetsbrev-utkast';
+    contentId: string;
+  } | null>(null);
   const [editEnabled, setEditEnabled] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -94,6 +99,7 @@ export function GodkjenningReviewPane({
       setTranslationItem(null);
       setWakeupRow(null);
       setInnspillRow(null);
+      setPublishingReviewKey(null);
       return;
     }
     const key = parseEditorialQueueItemKey(itemKey);
@@ -109,6 +115,12 @@ export function GodkjenningReviewPane({
       setTranslationItem(null);
       setWakeupRow(null);
       setInnspillRow(null);
+      setPublishingReviewKey(null);
+
+      if (key.contentType === 'some-utkast' || key.contentType === 'nyhetsbrev-utkast') {
+        setPublishingReviewKey({ contentType: key.contentType, contentId: key.contentId });
+        return;
+      }
 
       if (key.contentType === 'sammendrag') {
         const res = await fetch(apiPaths.aiSummaries);
@@ -305,11 +317,21 @@ export function GodkjenningReviewPane({
       !summaryItem &&
       !translationItem &&
       !wakeupRow &&
-      !innspillRow ? (
+      !innspillRow &&
+      !publishingReviewKey ? (
         <p className="inline-flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
           Laster gjennomgang…
         </p>
+      ) : null}
+
+      {publishingReviewKey ? (
+        <PublishingDraftGodkjenningReview
+          contentType={publishingReviewKey.contentType}
+          contentId={publishingReviewKey.contentId}
+          onSaved={afterSaved}
+          onQueueRefresh={refreshQueueOnly}
+        />
       ) : null}
 
       {summaryItem ? (
