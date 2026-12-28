@@ -93,13 +93,14 @@ autoritativ sannhet når teksten valideres.
 
 | provider | kind | Felter | Verifisering |
 |----------|------|--------|--------------|
-| `stortinget` | `votering` | `sak_id`, `votering_id` | Henter voteringer fra `data.stortinget.no` uten cache; `sak_id`/`votering_id` må finnes i både `source_corpus` og `body_markdown`, med stemmetal som matcher Stortinget. |
-| `stortinget` | `horing` | `horing_id` | Henter høring fra Stortinget; høring/sak må matche innleggets `relatedHoringIds` / `relatedSakIds`; tekst må inneholde `horing_id`. |
-| `stortinget` | `sak` | `sak_id` | Henter sak fra Stortinget; `sak_id` i tekst og korpus; hendelsesdato fra `sist_oppdatert_dato` når den finnes. |
-| `external` | — | `primary_source_url`, `subject_identifiers[]` (valgfritt, kun hint) | `primary_source_url` må være i `sources`. Server henter HTML, ekstraherer synlig tekst og sammenligner **kun** mot dokumentreferanser fra innleggets Stortinget-saker/høringer (ikke mot `source_corpus` eller `subject_identifiers` fra n8n). Krever eksakt Prop./Innst./Meld. St./Dokument 8 **i den hentede artikkelen** eller lenke til innleggets sak/høring. Annen Prop. i artikkelen → `422`. Mangler treff → **utkast**. Hendelsesdato fra `article:published_time` / JSON-LD, ikke vilkårlig dato i HTML. |
+| `stortinget` | `votering` | `sak_id`, `votering_id` | Henter voteringer fra `data.stortinget.no` uten cache; `sak_id`/`votering_id` i `source_corpus`; `body_markdown` må nevne sakens offentlige Prop./Innst./Dokument 8 eller tydelig del av sakstittel, og stemmetal som matcher Stortinget (inkl. enstemmig `-1`). |
+| `stortinget` | `horing` | `horing_id` | Henter høring fra Stortinget; høring/sak må matche innleggets `relatedHoringIds` / `relatedSakIds`; `body_markdown` må nevne offentlig dokumentref./tittel og `horing_id` kan stå kun i `source_corpus`. |
+| `stortinget` | `sak` | `sak_id` | Henter sak fra Stortinget; `sak_id` i `source_corpus` (ikke påkrevd i offentlig tekst); hendelsesdato fra siste reelle dato i **saksgang** (ekskl. `01.01.0001`). |
+| `external` | — | `primary_source_url`, `subject_identifiers[]` (valgfritt, kun hint) | `primary_source_url` må være i `sources`. Server henter HTML, leser `href` (Stortinget `Sak/?p=`, `Horing/?p=`, `/id/PRP/…`) og primær artikkeltekst (uten «les også»/relatert). Dokumentreferanser normaliseres (HTML-entiteter, bindestrek-varianter). **Kun** treff mot Prop./Innst./Meld. St./Dokument 8 fra innleggets saker/høringer i primærteksten, eller bekreftende sakslenke. `jf.` andre Prop.-nr. avvises ikke. Feil **hovedtema** i artikkelen → `422`. Kun generell Prop. 1 S uten Innst./sakslenke → **utkast**. Referanse bare i tilleggsseksjon → **utkast**. Publiseringsdato fra `article:published_time` (ikke `modified`). |
 
-Eksterne nyheter/regjeringen: fyll `subject_identifiers` når du vet dokumentreferansen (f.eks.
-`Prop. 133 L (2024–2025)`). Teksten og korpus må bruke samme eksakte referanse som primærkilden.
+Eksterne nyheter/regjeringen: `subject_identifiers` er valgfrie hint; serveren matcher dokumentreferanser
+kanonisk mot innleggets Stortinget-saker/høringer (samme Prop./Innst./år uavhengig av entiteter og
+bindestrek).
 
 ### Motpart / balanse
 

@@ -1,0 +1,96 @@
+import {
+  documentRefMatchesTrusted,
+  extractDocumentReferenceTokens,
+  findTrustedDocumentRefsInText,
+  isAmbiguousSharedDocumentRef,
+  isInnstDocumentRef,
+} from '@/lib/blog/post-update-public-identifiers';
+import type { ParsedExternalArticleHtml } from '@/lib/blog/post-update-html-article';
+import { extractPrimarySubjectText } from '@/lib/blog/post-update-html-article';
+import type { StortingetHrefResolution } from '@/lib/blog/post-update-stortinget-links';
+
+export type ExternalArticleLinkEvaluation =
+  | { ok: true; matchedDocumentRefs: string[] }
+  | { ok: false; certainty: 'mismatch' | 'uncertain'; reason: string };
+
+function hasDistinguishingConfirmation(args: {
+  matchedDocs: string[];
+  linkResolution: StortingetHrefResolution;
+}): boolean {
+  if (
+    args.linkResolution.matchesPostSak ||
+    args.linkResolution.matchesPostHoring ||
+    args.linkResolution.prpMapsToPostDocument
+  ) {
+    return true;
+  }
+  return args.matchedDocs.some(
+    (doc) => isInnstDocumentRef(doc) || !isAmbiguousSharedDocumentRef(doc),
+  );
+}
+
+function detectPrimaryDocumentRef(articleHtml: string, primaryBodyText: string): string | null {
+  const subject = extractPrimarySubjectText(articleHtml);
+  const fromSubject = subject ? extractDocumentReferenceTokens(subject) : [];
+  if (fromSubject[0]) return fromSubject[0];
+  const fromLead = extractDocumentReferenceTokens(primaryBodyText.slice(0, 600));
+  return fromLead[0] ?? null;
+}
+
+export function evaluateExternalArticleLinking(args: {
+  articleHtml: string;
+  parsed: ParsedExternalArticleHtml;
+  trustedDocs: string[];
+  linkResolution: StortingetHrefResolution;
+}): ExternalArticleLinkEvaluation {
+  const { parsed, trustedDocs, linkResolution } = args;
+  const matchedInPrimary = findTrustedDocumentRefsInText(parsed.primaryBodyText, trustedDocs);
+  const matchedInFullArticle = findTrustedDocumentRefsInText(parsed.fullVisibleText, trustedDocs);
+
+  if (matchedInFullArticle.length > 0 && matchedInPrimary.length === 0) {
+    return {
+      ok: false,
+      certainty: 'uncertain',
+      reason:
+        'Dokumentreferansen finnes bare i relaterte eller tilleggsseksjoner, ikke i artikkelteksten.',
+    };
+  }
+
+  const primaryRef = detectPrimaryDocumentRef(args.articleHtml, parsed.primaryBodyText);
+  if (primaryRef && trustedDocs.length > 0 && !documentRefMatchesTrusted(primaryRef, trustedDocs)) {
+    return {
+      ok: false,
+      certainty: 'mismatch',
+      reason: `Artikkelens hovedtema (${primaryRef}) matcher ikke innleggets sak.`,
+    };
+  }
+
+  const hasTrustedInBody = matchedInPrimary.length > 0;
+  const hasTrustedLink =
+    linkResolution.matchesPostSak ||
+    linkResolution.matchesPostHoring ||
+    linkResolution.prpMapsToPostDocument;
+
+  if (!hasTrustedInBody && !hasTrustedLink) {
+    return {
+      ok: false,
+      certainty: 'uncertain',
+      reason:
+        'Ekstern artikkel mangler eksakt Prop./Innst./Meld./Dokument 8 eller lenke til innleggets sak/høring.',
+    };
+  }
+
+  if (
+    hasTrustedInBody &&
+    !hasDistinguishingConfirmation({ matchedDocs: matchedInPrimary, linkResolution })
+  ) {
+    return {
+      ok: false,
+      certainty: 'uncertain',
+      reason:
+        'Dokumentreferansen (f.eks. Prop. 1 S) er for generell til å knytte sikkert til innleggets sak uten Innst. eller sakslenke.',
+    };
+  }
+
+  return { ok: true, matchedDocumentRefs: matchedInPrimary };
+}

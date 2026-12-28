@@ -16,7 +16,7 @@ const corpus = buildVoteringAuthoritativeCorpus({
 });
 
 const body =
-  'Sak 103102: Stortinget vedtok votering 88441 2026-12-20 med 45 stemmer for og 32 mot, i tråd med komitéens innstilling.';
+  'Prop. 10 L (2026–2027): Stortinget vedtok 2026-12-20 med 45 stemmer for og 32 mot, i tråd med komitéens innstilling.';
 
 const ok = validatePublishedTextAgainstAuthority({
   bodyMarkdown: body,
@@ -26,6 +26,7 @@ const ok = validatePublishedTextAgainstAuthority({
     { token: '103102', requireInPublicText: false },
     { token: '88441', requireInPublicText: false },
   ],
+  publicSubject: { documentRefs: ['Prop. 10 L (2026-2027)'], titleTokens: [] },
 });
 assert.equal(ok.ok, true);
 
@@ -37,6 +38,7 @@ const unrelated = validatePublishedTextAgainstAuthority({
     { token: '103102', requireInPublicText: false },
     { token: '88441', requireInPublicText: false },
   ],
+  publicSubject: { documentRefs: ['Prop. 10 L (2026-2027)'], titleTokens: [] },
 });
 assert.equal(unrelated.ok, false);
 

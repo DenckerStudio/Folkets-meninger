@@ -16,22 +16,22 @@ import {
   buildHoringAuthoritativeCorpus,
   buildSakAuthoritativeCorpus,
   buildVoteringAuthoritativeCorpus,
+  publicSubjectHintsFromHearing,
+  publicSubjectHintsFromSakDetail,
   validatePublishedTextAgainstAuthority,
   type AuthorityAnchor,
+  type PublicEventSubjectHints,
 } from '@/lib/blog/post-update-authoritative';
+import { evaluateExternalArticleLinking } from '@/lib/blog/post-update-external-verify';
 import {
   extractArticleDateIsoFromHtml,
-  extractVisibleTextFromHtml,
+  parseExternalArticleHtml,
 } from '@/lib/blog/post-update-html-article';
+import { resolveStortingetLinksFromHrefs } from '@/lib/blog/post-update-stortinget-links';
 import type { PostUpdateLinkContext } from '@/lib/blog/post-update-link-context';
 import type { PostUpdateEventReference } from '@/lib/blog/post-update-event-reference';
-import {
-  corpusContainsAnyExactIdentifier,
-  corpusLinksToStortingetCase,
-  documentRefMatchesTrusted,
-  extractDocumentReferenceTokens,
-  trustedDocumentIdentifiersForPost,
-} from '@/lib/blog/post-update-public-identifiers';
+import { trustedDocumentIdentifiersForPost } from '@/lib/blog/post-update-public-identifiers';
+import { latestPastSaksgangEventDate } from '@/lib/sak/saksgang-steps';
 import { isoCalendarDateInOsloFromInstant } from '@/lib/blog/post-update-date';
 import { safeFetchHttpsText } from '@/lib/blog/post-update-safe-fetch';
 import { corpusContainsExactToken } from '@/lib/blog/post-update-text-match';
@@ -75,6 +75,8 @@ function hearingEventMs(hearing: StortingetHoring): number | null {
 }
 
 function sakChangeEventMs(detail: StortingetSakDetail): number | null {
+  const fromSaksgang = latestPastSaksgangEventDate(detail.saksgang?.saksgang_steg_liste);
+  if (fromSaksgang) return fromSaksgang.getTime();
   const raw = detail.sist_oppdatert_dato;
   if (!raw?.trim()) return null;
   const iso = parseStortingetDotNetDateToISO(raw);
@@ -96,6 +98,7 @@ function validateAgainstAuthority(args: {
   userSourceCorpus: string;
   authoritativeCorpus: string;
   anchors: AuthorityAnchor[];
+  publicSubject?: PublicEventSubjectHints;
 }): PostUpdateEventVerifyResult | null {
   const aligned = validatePublishedTextAgainstAuthority(args);
   if (!aligned.ok) {
@@ -164,6 +167,7 @@ export async function verifyPostUpdateEventReference(args: {
           reason: 'Fant ikke voteringen hos Stortinget for denne saken.',
         };
       }
+      const sakDetail = await fetchSak(sakId);
       const authoritativeCorpus = buildVoteringAuthoritativeCorpus({ sakId, votering: row });
       const textCheck = validateAgainstAuthority({
         bodyMarkdown,
@@ -173,6 +177,7 @@ export async function verifyPostUpdateEventReference(args: {
           { token: sakId, requireInPublicText: false },
           { token: voteringId, requireInPublicText: false },
         ],
+        publicSubject: publicSubjectHintsFromSakDetail(sakDetail),
       });
       if (textCheck) return textCheck;
 
@@ -233,6 +238,7 @@ export async function verifyPostUpdateEventReference(args: {
         userSourceCorpus: corpus,
         authoritativeCorpus,
         anchors: [{ token: horingId, requireInPublicText: false }],
+        publicSubject: publicSubjectHintsFromHearing(hearing),
       });
       if (textCheck) return textCheck;
 
@@ -279,6 +285,7 @@ export async function verifyPostUpdateEventReference(args: {
       userSourceCorpus: corpus,
       authoritativeCorpus,
       anchors: [{ token: sakId, requireInPublicText: false }],
+      publicSubject: publicSubjectHintsFromSakDetail(detail),
     });
     if (textCheck) return textCheck;
 
@@ -333,8 +340,8 @@ export async function verifyPostUpdateEventReference(args: {
     };
   }
   const articleHtml = fetched.text;
-  const articleText = extractVisibleTextFromHtml(articleHtml);
-  const authoritativeCorpus = articleText;
+  const parsedArticle = parseExternalArticleHtml(articleHtml);
+  const authoritativeCorpus = parsedArticle.primaryBodyText;
 
   const sakDetails = await Promise.all(
     post.relatedSakIds.map(async (id) => fetchSak(id).catch(() => null)),
@@ -350,44 +357,44 @@ export async function verifyPostUpdateEventReference(args: {
     hearings: hearingDetails,
   });
 
-  const matchedIds = corpusContainsAnyExactIdentifier(articleText, trustedDocs);
-  const hasStortingetLink = corpusLinksToStortingetCase(
-    articleText,
-    post.relatedSakIds,
-    post.relatedHoringIds,
-  );
+  const linkResolution = resolveStortingetLinksFromHrefs({
+    hrefs: parsedArticle.hrefs,
+    relatedSakIds: post.relatedSakIds,
+    relatedHoringIds: post.relatedHoringIds,
+    sakDetails,
+  });
 
-  const conflicts = extractDocumentReferenceTokens(articleText).filter(
-    (docRef) => !documentRefMatchesTrusted(docRef, trustedDocs),
-  );
-
-  if (conflicts.length > 0) {
-    return {
-      ok: false,
-      certainty: 'mismatch',
-      reason: `Ekstern kilde peker på dokumentreferanse som ikke tilhører innlegget: ${conflicts[0]}`,
-    };
+  const externalEval = evaluateExternalArticleLinking({
+    articleHtml,
+    parsed: parsedArticle,
+    trustedDocs,
+    linkResolution,
+  });
+  if (!externalEval.ok) {
+    return { ok: false, certainty: externalEval.certainty, reason: externalEval.reason };
   }
 
-  if (matchedIds.length === 0 && !hasStortingetLink) {
-    return {
-      ok: false,
-      certainty: 'uncertain',
-      reason:
-        'Ekstern artikkel mangler eksakt Prop./Innst./Meld./Dokument 8 eller lenke til innleggets sak/høring.',
-    };
-  }
+  const matchedIds = externalEval.matchedDocumentRefs;
+  const hasStortingetLink =
+    linkResolution.matchesPostSak ||
+    linkResolution.matchesPostHoring ||
+    linkResolution.prpMapsToPostDocument;
 
   const publicAnchors: AuthorityAnchor[] = matchedIds.map((token) => ({
     token,
     requireInPublicText: true,
   }));
 
+  const primarySak = sakDetails.find(Boolean) ?? null;
   const textCheck = validateAgainstAuthority({
     bodyMarkdown,
     userSourceCorpus: corpus,
     authoritativeCorpus,
     anchors: publicAnchors,
+    publicSubject:
+      matchedIds.length > 0
+        ? { documentRefs: matchedIds, titleTokens: [] }
+        : publicSubjectHintsFromSakDetail(primarySak),
   });
   if (textCheck) return textCheck;
 
