@@ -21,7 +21,7 @@ env:
 jobs:
   ios-safari:
     name: iOS Simulator (Safari)
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -49,9 +49,6 @@ jobs:
           appium driver install xcuitest@9.10.5
 
       - name: Pre-build WebDriverAgent for booted Simulator
-        env:
-          DEVICE_NAME: ${{ env.IOS_DEVICE_NAME }}
-          PLATFORM_VERSION: ${{ env.IOS_PLATFORM_VERSION }}
         run: appium driver run xcuitest build-wda
 
       - name: Start Appium

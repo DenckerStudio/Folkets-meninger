@@ -200,7 +200,7 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  const message = error instanceof Error ? error.stack ?? error.message : formatWebDriverError(error);
+  const message = formatWebDriverError(error);
   log(`ios-safari: FAILED\n${message}`);
   process.exitCode = 1;
 });

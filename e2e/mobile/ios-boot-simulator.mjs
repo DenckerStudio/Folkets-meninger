@@ -1,6 +1,6 @@
 /**
  * Pick an iPhone simulator whose iOS runtime matches the active Xcode iphonesimulator SDK
- * (GitHub macos-15-intel ships Xcode 16.4 / iOS 18.x; do not boot iOS 26 betas with that toolchain).
+ * (Do not boot a newer iOS beta than the active Xcode iphonesimulator SDK — WDA must match.)
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
