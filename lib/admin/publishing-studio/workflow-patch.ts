@@ -61,6 +61,8 @@ export function resolvePublishingWorkflowPatch(input: {
   existing: PublishingWorkflowStatus;
   patch: Record<string, unknown>;
   touchesContent: boolean;
+  /** Kun server etter Postiz-synk — aldri fra klient-API. */
+  allowPostizInternalSync?: boolean;
 }): WorkflowPatchResult {
   const requested =
     input.patch.workflow_status !== undefined
@@ -115,6 +117,7 @@ export function resolvePublishingWorkflowPatch(input: {
   }
 
   if (
+    input.allowPostizInternalSync &&
     somePostizInternalSyncPatch(input.patch) &&
     input.existing === 'godkjent' &&
     !input.patch.workflow_status

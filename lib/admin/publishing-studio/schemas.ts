@@ -107,6 +107,19 @@ export const weeklyListmonkSyncSchema = z.object({
   newsletter_draft_id: z.string().uuid(),
 });
 
+/** n8n → fm-web: ukentlig nyhetsbrev til utkastkø (aldri Listmonk her). */
+export const weeklyNewsletterOpsIngestSchema = z
+  .object({
+    name: z.string().trim().min(1).max(200),
+    subject: z.string().trim().min(4).max(300),
+    preheader: z.string().trim().max(500).optional().default(''),
+    body_html: z.string().trim().min(40).max(500_000),
+    weekly_sources: z.record(z.string(), z.unknown()).optional(),
+    internal_fact_receipt: z.record(z.string(), z.unknown()).optional().default({}),
+    week_key: z.string().trim().min(4).max(120),
+  })
+  .strict();
+
 export function sanitizeSomeHashtagsInput(raw: string[] | undefined): string[] {
   return normalizeHashtags(raw ?? []);
 }

@@ -109,7 +109,19 @@ export function WeeklyNewsletterBuilder({
     [pathname, router, searchParams, weeklyDraftUrlParam],
   );
 
-  const reloadSavedDraft = useCallback(async () => {
+  const refreshWorkflowStatusOnly = useCallback(async () => {
+    if (!savedDraftId) return;
+    try {
+      const res = await fetch(paths.newsletterDraft(savedDraftId), { cache: 'no-store' });
+      const json = (await res.json()) as { draft?: NewsletterDraftRow; error?: string };
+      if (!res.ok || !json.draft) return;
+      setWorkflowStatus(json.draft.workflowStatus);
+    } catch {
+      // ignorer
+    }
+  }, [paths, savedDraftId]);
+
+  const loadSavedDraftContent = useCallback(async () => {
     if (!savedDraftId) return;
     try {
       const res = await fetch(paths.newsletterDraft(savedDraftId), { cache: 'no-store' });
@@ -119,17 +131,6 @@ export function WeeklyNewsletterBuilder({
       const weekly = weeklyNewsletterDraftFromNewsletterRow(json.draft);
       if (weekly) {
         setDraft(weekly);
-      } else if (json.draft.bodyHtml) {
-        setDraft((prev) =>
-          prev
-            ? {
-                ...prev,
-                subject: json.draft!.subject,
-                preheader: json.draft!.preheader,
-                html: json.draft!.bodyHtml,
-              }
-            : prev,
-        );
       }
     } catch {
       // ignorer — bruker kan lagre på nytt
@@ -165,16 +166,16 @@ export function WeeklyNewsletterBuilder({
   );
 
   useEffect(() => {
-    void reloadSavedDraft();
-  }, [reloadSavedDraft]);
+    void loadSavedDraftContent();
+  }, [loadSavedDraftContent]);
 
   useEffect(() => {
     const onFocus = () => {
-      void reloadSavedDraft();
+      void refreshWorkflowStatusOnly();
     };
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
-        void reloadSavedDraft();
+        void refreshWorkflowStatusOnly();
       }
     };
     window.addEventListener('focus', onFocus);
@@ -183,15 +184,16 @@ export function WeeklyNewsletterBuilder({
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [reloadSavedDraft]);
+  }, [refreshWorkflowStatusOnly]);
 
   useEffect(() => {
     const fromUrl = searchParams.get(weeklyDraftUrlParam)?.trim();
     const targetId = fromUrl || initialOpenDraftId?.trim() || null;
     if (!targetId || targetId === savedDraftId) return;
+    if (draft && !savedDraftId) return;
     void openSavedDraft(targetId);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- kun når URL/initial id endres
-  }, [initialOpenDraftId, searchParams, weeklyDraftUrlParam]);
+  }, [draft, initialOpenDraftId, savedDraftId, searchParams, weeklyDraftUrlParam]);
 
   const generate = useCallback(async () => {
     setBusy(true);
@@ -311,14 +313,14 @@ export function WeeklyNewsletterBuilder({
         return;
       }
       setMessage(json.message ?? 'Utkast opprettet i Listmonk (kun draft).');
-      await reloadSavedDraft();
+      await refreshWorkflowStatusOnly();
     } finally {
       setBusy(false);
     }
   }, [
     capabilities.newsletter.listmonkSyncAvailable,
-    paths.weeklyListmonk,
-    reloadSavedDraft,
+    paths,
+    refreshWorkflowStatusOnly,
     savedDraftId,
     workflowStatus,
   ]);

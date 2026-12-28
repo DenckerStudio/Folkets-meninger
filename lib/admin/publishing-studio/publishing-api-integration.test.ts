@@ -39,6 +39,7 @@ const someRow = (
 const newsletterRow = (
   overrides: Partial<NewsletterDraftRow> & Pick<NewsletterDraftRow, 'id' | 'workflowStatus'>,
 ): NewsletterDraftRow => ({
+  draftName: '',
   subject: 'Emne',
   preheader: 'Forhånd',
   introText: '',
@@ -47,6 +48,8 @@ const newsletterRow = (
   items: [],
   scheduledAt: null,
   listmonkCampaignRef: null,
+  generationFingerprint: null,
+  internalFactReceipt: {},
   updatedAt: '2026-12-27T12:00:00.000Z',
   createdAt: '2026-12-27T12:00:00.000Z',
   ...overrides,
@@ -76,12 +79,13 @@ const deps: PublishingStudioApiDeps = {
     });
     return { draft: someStore, tableMissing: false };
   },
-  updateSome: async (id, patch) => {
+  updateSome: async (id, patch, _userId, options) => {
     if (id !== someStore.id) return { draft: null, tableMissing: false, error: ' ikke funnet' };
     const resolved = resolvePublishingWorkflowPatch({
       existing: someStore.workflowStatus,
       patch,
       touchesContent: somePatchTouchesContent(patch),
+      allowPostizInternalSync: options?.allowPostizInternalSync,
     });
     if (!resolved.ok) return { draft: null, tableMissing: false, error: resolved.error };
     const next = { ...someStore };
@@ -220,7 +224,7 @@ const listmonkUnapproved = await handleWeeklyNewsletterListmonkPost(
 assert.equal(listmonkUnapproved.status, 409);
 
 someStore = someRow({ id: 's1', workflowStatus: 'godkjent' });
-const postizMeta = await handleSomeDraftPatch(
+const postizSpoof = await handleSomeDraftPatch(
   's1',
   new Request('http://localhost', {
     method: 'PATCH',
@@ -231,8 +235,8 @@ const postizMeta = await handleSomeDraftPatch(
   }),
   deps,
 );
-assert.equal(postizMeta.status, 200);
-assert.equal(someStore.workflowStatus, 'godkjent');
+assert.equal(postizSpoof.status, 200);
+assert.equal(someStore.workflowStatus, 'draft');
 
 console.log('lib/admin/publishing-studio/publishing-api-integration.test.ts: ok');
 }

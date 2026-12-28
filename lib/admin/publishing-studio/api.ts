@@ -343,7 +343,9 @@ export async function handleSomeDraftPostizPlanPost(
     ...linkPatch,
   };
 
-  const patched = await deps.updateSome(id, patch, auth.userId);
+  const patched = await deps.updateSome(id, patch, auth.userId, {
+    allowPostizInternalSync: true,
+  });
   if (patched.tableMissing) {
     return { status: 503, body: { error: 'Database-tabellen for SoMe-utkast mangler ennå.' } };
   }

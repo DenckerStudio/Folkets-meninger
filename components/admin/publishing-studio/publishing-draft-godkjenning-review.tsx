@@ -208,6 +208,18 @@ export function PublishingDraftGodkjenningReview({
               </p>
             </div>
           ) : null}
+          <div className="border-t border-border pt-4">
+            <h3 className="text-sm font-semibold text-foreground">Intern faktakvittering</h3>
+            <RedaksjonspultFaktakvitteringPanel
+              className="mt-2"
+              parsed={
+                newsletterDraft.internalFactReceipt &&
+                Object.keys(newsletterDraft.internalFactReceipt).length > 0
+                  ? parseEditorialFactReceipt(JSON.stringify(newsletterDraft.internalFactReceipt))
+                  : parseEditorialFactReceipt(null)
+              }
+            />
+          </div>
           <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
             {newsletterDraft.items.map((item) => (
               <li key={item.id}>

@@ -62,13 +62,22 @@ assert.equal(scheduledBypass.ok, true);
 if (scheduledBypass.ok) assert.equal(scheduledBypass.workflowStatus, 'til_godkjenning');
 
 assert.equal(somePostizInternalSyncPatch({ postiz_draft_ref: 'p1', link_url: 'https://fm.no/s/x' }), true);
-const postizMetaOnly = resolvePublishingWorkflowPatch({
+const postizMetaClient = resolvePublishingWorkflowPatch({
   existing: 'godkjent',
   patch: { postiz_draft_ref: 'p1', link_url: 'https://fm.no/s/x' },
   touchesContent: true,
 });
-assert.equal(postizMetaOnly.ok, true);
-if (postizMetaOnly.ok) assert.equal(postizMetaOnly.workflowStatus, 'godkjent');
+assert.equal(postizMetaClient.ok, true);
+if (postizMetaClient.ok) assert.equal(postizMetaClient.workflowStatus, 'draft');
+
+const postizMetaServer = resolvePublishingWorkflowPatch({
+  existing: 'godkjent',
+  patch: { postiz_draft_ref: 'p1', link_url: 'https://fm.no/s/x' },
+  touchesContent: true,
+  allowPostizInternalSync: true,
+});
+assert.equal(postizMetaServer.ok, true);
+if (postizMetaServer.ok) assert.equal(postizMetaServer.workflowStatus, 'godkjent');
 
 assert.equal(
   publishingSomeDraftQueuedForApproval({
