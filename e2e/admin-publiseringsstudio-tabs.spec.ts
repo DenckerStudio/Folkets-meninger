@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { PUBLISHING_STUDIO_TAB_LABELS } from '@/lib/admin/publishing-studio/navigation';
 
 const E2E_PATH = '/e2e/publiseringsstudio-tabs';
+const LABEL = PUBLISHING_STUDIO_TAB_LABELS;
 
 test.describe('Publiseringsstudio faner', () => {
   test('synkroniserer ?fane= med aktiv fane og nettleserhistorikk', async ({ page }) => {
@@ -9,21 +11,27 @@ test.describe('Publiseringsstudio faner', () => {
       'Krever FM_PUBLISHING_STUDIO_E2E_PAGE=1 (CI fm-admin-steget).',
     );
 
+    const studio = page.getByTestId('publiseringsstudio-e2e');
+    const tab = (name: string, selected?: boolean) =>
+      studio.getByRole('tab', { name, exact: true, ...(selected === undefined ? {} : { selected }) });
+
     await page.goto(`${E2E_PATH}?fane=blogg`);
-    await expect(page.getByRole('tab', { name: 'Bloggutkast', selected: true })).toBeVisible();
+    await expect(studio).toBeVisible();
+    await expect(tab(LABEL.blogg, true)).toBeVisible();
     await expect(page).toHaveURL(/fane=blogg/);
 
-    await page.getByRole('tab', { name: 'SoMe' }).click();
-    await expect(page.getByRole('tab', { name: 'SoMe', selected: true })).toBeVisible();
+    await tab(LABEL.some).click();
+    await expect(tab(LABEL.some, true)).toBeVisible();
 
-    await page.getByRole('tab', { name: 'Nyhetsbrev' }).click();
+    await tab(LABEL.nyhetsbrev).click();
     await expect(page).toHaveURL(/fane=nyhetsbrev/);
+    await expect(tab(LABEL.nyhetsbrev, true)).toBeVisible();
 
     await page.goBack();
-    await expect(page.getByRole('tab', { name: 'SoMe', selected: true })).toBeVisible();
+    await expect(tab(LABEL.some, true)).toBeVisible();
 
     await page.goBack();
-    await expect(page.getByRole('tab', { name: 'Bloggutkast', selected: true })).toBeVisible();
+    await expect(tab(LABEL.blogg, true)).toBeVisible();
     await expect(page).toHaveURL(/fane=blogg/);
   });
 });
