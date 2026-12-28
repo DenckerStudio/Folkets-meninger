@@ -1,6 +1,6 @@
 /**
  * Read-only production smoke routes for real mobile browsers (PWA today, Capacitor later).
- * Override base URL with FM_MOBILE_BASE_URL when testing other deploys or apps/mobile.
+ * Override base URL with `FM_MOBILE_BASE_URL` when testing other deploys or apps/mobile.
  */
 export const FM_MOBILE_BASE_URL =
   process.env.FM_MOBILE_BASE_URL?.replace(/\/$/, '') ||
