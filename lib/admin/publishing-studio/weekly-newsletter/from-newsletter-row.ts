@@ -1,8 +1,11 @@
 import type { NewsletterDraftRow } from '@/lib/admin/publishing-studio/service';
+import {
+  EMPTY_WEEKLY_NEWSLETTER_SOURCES,
+  normalizeWeeklySources,
+} from '@/lib/admin/publishing-studio/weekly-newsletter/normalize-weekly-sources';
 import type {
   WeeklyNewsletterDraft,
   WeeklyNewsletterSectionId,
-  WeeklyNewsletterSources,
 } from '@/lib/admin/publishing-studio/weekly-newsletter/types';
 
 const ALL_SECTIONS_TRUE: Record<WeeklyNewsletterSectionId, boolean> = {
@@ -11,21 +14,6 @@ const ALL_SECTIONS_TRUE: Record<WeeklyNewsletterSectionId, boolean> = {
   'ord-vs-handling': true,
   'hva-folk-mener': true,
   horinger: true,
-};
-
-const EMPTY_WEEKLY_SOURCES: WeeklyNewsletterSources = {
-  generatedAt: '',
-  windowLabel: '',
-  ukensSak: null,
-  searchInsight: {
-    topPages: [],
-    topSearches: [],
-    whySummary: '',
-    whySource: 'deterministic',
-  },
-  ordVsHandling: null,
-  folkMener: null,
-  hearings: [],
 };
 
 export function newsletterDraftIsWeeklySaved(row: NewsletterDraftRow): boolean {
@@ -42,7 +30,10 @@ export function weeklyNewsletterDraftFromNewsletterRow(
   row: NewsletterDraftRow,
 ): WeeklyNewsletterDraft | null {
   if (!newsletterDraftIsWeeklySaved(row)) return null;
-  const sources = (row.weeklySources as WeeklyNewsletterSources | null) ?? EMPTY_WEEKLY_SOURCES;
+  const sources =
+    row.weeklySources !== null
+      ? normalizeWeeklySources(row.weeklySources)
+      : EMPTY_WEEKLY_NEWSLETTER_SOURCES;
   return {
     subject: row.subject,
     preheader: row.preheader,

@@ -93,4 +93,11 @@ assert.equal(isFmAdminMiddlewarePublicPath('/api/e2e/mobile-phase1/hindsight'), 
 if (prevMobile === undefined) delete process.env.FM_ADMIN_MOBILE_PHASE1_E2E;
 else process.env.FM_ADMIN_MOBILE_PHASE1_E2E = prevMobile;
 
+const prevDrift = process.env.FM_ADMIN_DRIFT_E2E;
+(process.env as Record<string, string | undefined>).FM_ADMIN_DRIFT_E2E = '1';
+assert.equal(isFmAdminMiddlewarePublicPath('/e2e/admin-drift'), true);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/e2e/drift/uptime'), true);
+if (prevDrift === undefined) delete process.env.FM_ADMIN_DRIFT_E2E;
+else process.env.FM_ADMIN_DRIFT_E2E = prevDrift;
+
 console.log('lib/admin/middleware-public-paths.test.ts: ok');

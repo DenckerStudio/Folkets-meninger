@@ -1,4 +1,6 @@
+import { notFound } from 'next/navigation';
 import { HeartHandshake } from 'lucide-react';
+import { isStemmePlusProductPaused } from '@/lib/product/flags';
 import { CivicTick } from '@/components/icons/civic';
 import { StemmePlusPublicCta } from '@/components/stemme-plus/stemme-plus-public-cta';
 import { StemmePlusPublicPricing } from '@/components/stemme-plus/stemme-plus-public-pricing';
@@ -21,6 +23,10 @@ export const metadata = buildPageMetadata({
 });
 
 export default function StemmePlusPublicPage() {
+  if (isStemmePlusProductPaused()) {
+    notFound();
+  }
+
   const priceLabel = formatStemmePlusMonthlyPrice();
   const checkoutConfigured = isStripeCheckoutConfigured();
 

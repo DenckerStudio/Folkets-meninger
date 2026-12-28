@@ -13,6 +13,10 @@ import { ANALYTICS_FOOTER_NOTICE } from '@/lib/analytics/collection-notice';
 import { useGuestNavVisibility } from '@/components/guest-nav-visibility-provider';
 import { isHrefHiddenForGuest } from '@/lib/public-pages/guest-nav-visibility';
 import { LANDING_FOOTER_TAGLINE } from '@/lib/landing/homepage-copy';
+import {
+  isPublicDonationsEnabledPublic,
+  isStemmePlusProductPausedPublic,
+} from '@/lib/product/flags';
 import { RssSubscribeButton } from '@/components/rss/rss-subscribe-button';
 
 const platformLinks = [
@@ -23,16 +27,26 @@ const platformLinks = [
   { href: routes.folketsMeninger, label: 'Folkets meninger' },
 ] as const;
 
-const trustLinks = [
+const trustLinksBase = [
   { href: routes.hvaErAnnerledes, label: 'Hva er annerledes' },
   { href: routes.faq, label: 'Vanlige spørsmål' },
-  { href: routes.stemmePlus, label: 'Stemme+' },
   { href: routes.personvern, label: 'Personvern' },
   { href: routes.vilkar, label: 'Brukervilkår' },
   { href: routes.omAi, label: 'AI og modeller' },
   { href: routes.omMetode, label: 'Metode for avstemninger' },
   { href: routes.apneData, label: 'Åpne data (API)' },
 ] as const;
+
+function buildTrustLinks(): { href: string; label: string }[] {
+  const links: { href: string; label: string }[] = [...trustLinksBase];
+  if (!isStemmePlusProductPausedPublic()) {
+    links.splice(2, 0, { href: routes.stemmePlus, label: 'Stemme+' });
+  }
+  if (isPublicDonationsEnabledPublic()) {
+    links.push({ href: routes.stott, label: 'Støtt Folkets Meninger' });
+  }
+  return links;
+}
 
 const signedOutAboutLinks = [
   { href: routes.omOss, label: 'Om oss' },
@@ -57,6 +71,7 @@ export function LandingFooter() {
     (link) => !isHrefHiddenForGuest(link.href, hiddenHrefs, isLoggedIn),
   );
   const aboutLinks = user ? signedInAboutLinks : signedOutAboutLinks;
+  const trustLinks = buildTrustLinks();
   const showAnalyticsNotice = isAnalyticsEnabled();
 
   return (

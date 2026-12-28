@@ -20,6 +20,7 @@ import {
 } from '@/lib/onboarding';
 import { NORWAY_COUNTIES } from '@/lib/polls/norway-counties';
 import { loginWithNext, toRelativeNext } from '@/lib/safe-redirect';
+import { isAiChatEnabledPublic } from '@/lib/product/flags';
 import { cn } from '@/lib/utils';
 
 type Direction = 1 | -1;
@@ -305,7 +306,9 @@ function WelcomePanel() {
             Til slutt: en kort omvisning
           </span>
           <span className="mt-0.5 block text-sm text-muted-foreground">
-            Saker, varsler og Stemme+-chatten. Du kan hoppe over når som helst.
+            {isAiChatEnabledPublic()
+              ? 'Saker, varsler og chat. Du kan hoppe over når som helst.'
+              : 'Saker og varsler. Du kan hoppe over når som helst.'}
           </span>
         </span>
       </li>

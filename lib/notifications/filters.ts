@@ -15,8 +15,12 @@ export const DEFAULT_MAX_CASE_AGE_DAYS = 30;
 export const MIN_MAX_CASE_AGE_DAYS = 7;
 export const MAX_MAX_CASE_AGE_DAYS = 365;
 
+export const NOTIFICATION_EMAIL_OPT_IN_COLUMN = 'notification_email_opt_in';
+
 export const NOTIFICATION_PREFERENCE_COLUMNS =
   'skip_finished,max_case_age_days,enabled_types,only_followed,channel_in_app,channel_push,channel_email,frequency';
+
+export const NOTIFICATION_PREFERENCE_COLUMNS_WITH_OPT_IN = `${NOTIFICATION_PREFERENCE_COLUMNS},${NOTIFICATION_EMAIL_OPT_IN_COLUMN}`;
 
 export type NotificationPreferencesV2 = {
   skip_finished: boolean;

@@ -1,3 +1,4 @@
+import { isMilestoneBlogSourceEvent } from '@/lib/blog/milestone-source-event';
 import { payloadGetPostById } from '@/lib/cms/payload-get-post';
 import { getCmsEditorKey, isCmsConfigured } from '@/lib/cms/payload-client';
 import {
@@ -121,6 +122,9 @@ export async function loadEditorialReviewDetail(
           payloadAdminUrl: null,
           categorySlug: null,
           argumentMap: null,
+          isMilestone: isMilestoneBlogSourceEvent(
+            typeof res.doc.sourceEvent === 'string' ? res.doc.sourceEvent.trim() : null,
+          ),
         };
       }
     }

@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Bell, CalendarClock, Lock, Mail, Smartphone, Sparkles, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { routes } from '@/lib/routes';
+import { minSideSectionHref } from '@/lib/min-side/sections';
+import { minSideSettingsHref } from '@/lib/min-side/settings';
 import {
   FREE_NOTIFICATION_PREFERENCES,
   MAX_MAX_CASE_AGE_DAYS,
@@ -14,6 +15,8 @@ import {
   type NotificationPreferenceType,
   type NotificationPreferencesV2,
 } from '@/lib/notifications/filters';
+import { isStemmePlusProductPausedPublic } from '@/lib/product/flags';
+import { EMAIL_FREQUENCY_UI_OPTIONS } from '@/lib/notifications/frequency-ui';
 
 const TYPE_OPTIONS: Array<{ id: NotificationPreferenceType; label: string; description: string }> = [
   { id: 'new_case', label: 'Nye saker', description: 'Nye Stortingssaker i temaer og emner du følger.' },
@@ -22,13 +25,7 @@ const TYPE_OPTIONS: Array<{ id: NotificationPreferenceType; label: string; descr
   { id: 'hearing_deadline', label: 'Høringsfrister', description: 'Påminnelser om høringsfrister.' },
 ];
 
-const FREQUENCY_OPTIONS: Array<{ id: NotificationPreferencesV2['frequency']; label: string; description: string }> = [
-  { id: 'realtime', label: 'Med en gang', description: 'Én e-post per varsel.' },
-  { id: 'daily', label: 'Daglig sammendrag', description: 'Én e-post per dag.' },
-  { id: 'weekly', label: 'Ukentlig sammendrag', description: 'Én e-post per uke.' },
-];
-
-const UPGRADE_HREF = `${routes.minSide}/stemme-plus`;
+const FREQUENCY_OPTIONS = EMAIL_FREQUENCY_UI_OPTIONS;
 
 type Props = {
   open: boolean;
@@ -47,10 +44,10 @@ function useIsMobile() {
   return isMobile;
 }
 
-function LockedBadge() {
+function LockedBadge({ href }: { href: string }) {
   return (
     <Link
-      href={UPGRADE_HREF}
+      href={href}
       className="inline-flex items-center gap-1 rounded-full bg-brand/10 px-2 py-0.5 text-[11px] font-semibold text-brand hover:bg-brand/20"
     >
       <Lock className="h-3 w-3" aria-hidden />
@@ -63,11 +60,13 @@ function Section({
   icon,
   title,
   locked,
+  upgradeHref,
   children,
 }: {
   icon: React.ReactNode;
   title: string;
   locked?: boolean;
+  upgradeHref: string;
   children: React.ReactNode;
 }) {
   return (
@@ -75,7 +74,7 @@ function Section({
       <div className="flex items-center gap-2">
         <span className="text-muted-foreground">{icon}</span>
         <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-        {locked ? <LockedBadge /> : null}
+        {locked ? <LockedBadge href={upgradeHref} /> : null}
       </div>
       <div className={cn('space-y-2', locked && 'opacity-60')}>{children}</div>
     </section>
@@ -127,7 +126,16 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
   const closeBtnRef = React.useRef<HTMLButtonElement | null>(null);
   const [prefs, setPrefs] = React.useState<NotificationPreferencesV2>(FREE_NOTIFICATION_PREFERENCES);
   const [isPlus, setIsPlus] = React.useState(false);
+  const [fullEntitlements, setFullEntitlements] = React.useState(false);
+  const [emailOptIn, setEmailOptIn] = React.useState(false);
+  const [emailOptInTouched, setEmailOptInTouched] = React.useState(false);
+  const [frequencyTouched, setFrequencyTouched] = React.useState(false);
+  const [optInColumnAvailable, setOptInColumnAvailable] = React.useState(true);
   const [v2Available, setV2Available] = React.useState(true);
+  const stemmePlusPaused = isStemmePlusProductPausedPublic();
+  const upgradeHref = stemmePlusPaused
+    ? minSideSettingsHref('personvern')
+    : minSideSectionHref('stemme-plus');
   const [loading, setLoading] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [message, setMessage] = React.useState<string | null>(null);
@@ -158,6 +166,11 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
           frequency: p.frequency,
         });
         setIsPlus(Boolean(json.stemme_plus));
+        setFullEntitlements(Boolean(json.full_notification_entitlements));
+        setEmailOptIn(Boolean(json.notification_email_opt_in));
+        setEmailOptInTouched(false);
+        setFrequencyTouched(false);
+        setOptInColumnAvailable(json.notification_email_opt_in_available !== false);
         setV2Available(json.v2_available !== false);
       } catch {
         if (!cancelled) setMessage('Kunne ikke hente innstillinger');
@@ -202,10 +215,38 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
     setSaving(true);
     setMessage(null);
     try {
+      const body: Record<string, unknown> = {
+        skip_finished: prefs.skip_finished,
+        max_case_age_days: prefs.max_case_age_days,
+        enabled_types: prefs.enabled_types,
+        only_followed: prefs.only_followed,
+        channel_in_app: prefs.channel_in_app,
+        channel_push: prefs.channel_push,
+      };
+      if (isPlus) {
+        body.channel_email = prefs.channel_email;
+        if (frequencyTouched) {
+          body.frequency = prefs.frequency;
+          body.email_frequency_by_channel = {
+            categories: prefs.frequency,
+            labels: prefs.frequency,
+          };
+        }
+      } else if (stemmePlusPaused && (emailOptInTouched || frequencyTouched)) {
+        if (emailOptInTouched) {
+          body.notification_email_opt_in = emailOptIn;
+          if (emailOptIn) {
+            body.channel_email = true;
+          }
+        }
+        if (frequencyTouched && emailOptIn) {
+          body.frequency = prefs.frequency;
+        }
+      }
       const res = await fetch('/api/notifications/preferences', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(prefs),
+        body: JSON.stringify(body),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -220,7 +261,8 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
     }
   };
 
-  const locked = !isPlus;
+  const filterLocked = !isPlus && !stemmePlusPaused;
+  const canEditEmail = isPlus || (stemmePlusPaused && fullEntitlements);
 
   const body = (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -230,9 +272,9 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
             <p className="text-xs text-muted-foreground">Din plan</p>
             <p className="text-sm font-semibold text-foreground">{loading ? 'Laster…' : isPlus ? 'Stemme+' : 'Gratis'}</p>
           </div>
-          {!loading && !isPlus ? (
+          {!loading && !isPlus && !stemmePlusPaused ? (
             <Link
-              href={UPGRADE_HREF}
+              href={upgradeHref}
               className="inline-flex min-h-11 items-center rounded-xl bg-brand px-3 text-sm font-semibold text-white"
             >
               Oppgrader
@@ -240,12 +282,17 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
           ) : null}
         </div>
 
-        <Section icon={<CalendarClock className="h-4 w-4" />} title="Gamle og ferdige saker" locked={locked}>
+        <Section
+          icon={<CalendarClock className="h-4 w-4" />}
+          title="Gamle og ferdige saker"
+          locked={filterLocked}
+          upgradeHref={upgradeHref}
+        >
           <ToggleRow
             id="np-skip-finished"
             label="Ikke varsle om ferdigbehandlede saker"
-            checked={locked ? true : prefs.skip_finished}
-            disabled={locked || !v2Available}
+            checked={filterLocked ? true : prefs.skip_finished}
+            disabled={filterLocked || !v2Available}
             onChange={(v) => update('skip_finished', v)}
           />
           <label className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 px-3 py-3">
@@ -265,45 +312,55 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
                 type="number"
                 min={MIN_MAX_CASE_AGE_DAYS}
                 max={MAX_MAX_CASE_AGE_DAYS}
-                disabled={locked || !v2Available}
-                value={locked ? 30 : prefs.max_case_age_days}
+                disabled={filterLocked || !v2Available}
+                value={filterLocked ? 30 : prefs.max_case_age_days}
                 onChange={(e) => update('max_case_age_days', Number(e.target.value) || 30)}
                 className="h-full w-full bg-transparent text-right text-sm"
               />
             </div>
           </label>
-          {locked ? (
+          {filterLocked ? (
             <p className="text-xs text-muted-foreground">
               Gratis: du får aldri varsler om ferdigbehandlede saker eller saker eldre enn 30 dager.
             </p>
           ) : null}
         </Section>
 
-        <Section icon={<Bell className="h-4 w-4" />} title="Varseltyper" locked={locked}>
+        <Section
+          icon={<Bell className="h-4 w-4" />}
+          title="Varseltyper"
+          locked={filterLocked}
+          upgradeHref={upgradeHref}
+        >
           {TYPE_OPTIONS.map((t) => (
             <ToggleRow
               key={t.id}
               id={`np-type-${t.id}`}
               label={t.label}
               description={t.description}
-              checked={locked ? true : prefs.enabled_types.includes(t.id)}
-              disabled={locked || !v2Available}
+              checked={filterLocked ? true : prefs.enabled_types.includes(t.id)}
+              disabled={filterLocked || !v2Available}
               onChange={(v) => toggleType(t.id, v)}
             />
           ))}
         </Section>
 
-        <Section icon={<Sparkles className="h-4 w-4" />} title="Kun det jeg følger" locked={locked}>
+        <Section
+          icon={<Sparkles className="h-4 w-4" />}
+          title="Kun det jeg følger"
+          locked={filterLocked}
+          upgradeHref={upgradeHref}
+        >
           <ToggleRow
             id="np-only-followed"
             label="Kun temaer, partier og saker jeg følger"
-            checked={locked ? false : prefs.only_followed}
-            disabled={locked || !v2Available}
+            checked={filterLocked ? false : prefs.only_followed}
+            disabled={filterLocked || !v2Available}
             onChange={(v) => update('only_followed', v)}
           />
         </Section>
 
-        <Section icon={<Smartphone className="h-4 w-4" />} title="Kanaler">
+        <Section icon={<Smartphone className="h-4 w-4" />} title="Kanaler" upgradeHref={upgradeHref}>
           <ToggleRow
             id="np-channel-in-app"
             label="I appen"
@@ -318,29 +375,40 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
             checked={prefs.channel_push}
             onChange={(v) => update('channel_push', v)}
           />
-          {locked ? (
-            <p className="px-1 text-xs text-muted-foreground">
-              E-postvarsler er kun for Stemme+. <Link href={UPGRADE_HREF} className="font-semibold text-brand hover:underline">Oppgrader</Link>
-            </p>
-          ) : (
+          {canEditEmail ? (
             <ToggleRow
               id="np-channel-email"
               label="E-post"
-              checked={prefs.channel_email}
-              disabled={!v2Available}
-              onChange={(v) => update('channel_email', v)}
+              checked={isPlus ? prefs.channel_email : emailOptIn}
+              disabled={!v2Available || (!optInColumnAvailable && !emailOptIn)}
+              onChange={(v) => {
+                if (isPlus) {
+                  update('channel_email', v);
+                  return;
+                }
+                setEmailOptInTouched(true);
+                setEmailOptIn(v);
+                update('channel_email', v);
+              }}
             />
-          )}
+          ) : filterLocked ? (
+            <p className="px-1 text-xs text-muted-foreground">
+              E-postvarsler er kun for Stemme+.{' '}
+              <Link href={upgradeHref} className="font-semibold text-brand hover:underline">
+                Oppgrader
+              </Link>
+            </p>
+          ) : null}
         </Section>
 
-        <Section icon={<Mail className="h-4 w-4" />} title="Hvor ofte">
-          {locked ? (
+        <Section icon={<Mail className="h-4 w-4" />} title="Hvor ofte" upgradeHref={upgradeHref}>
+          {filterLocked ? (
             <div className="rounded-xl border border-border bg-muted/40 px-3 py-3">
               <p className="text-sm font-medium text-foreground">Ukentlig i appen</p>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 Gratis brukere får ett samlet varsel i appen hver uke (ingen e-post). Med Stemme+ kan du velge e-post med en gang, daglig eller ukentlig.
               </p>
-              <Link href={UPGRADE_HREF} className="mt-2 inline-flex text-xs font-semibold text-brand hover:underline">
+              <Link href={upgradeHref} className="mt-2 inline-flex text-xs font-semibold text-brand hover:underline">
                 Oppgrader til Stemme+
               </Link>
             </div>
@@ -355,8 +423,11 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
                   name="np-frequency"
                   className="mt-0.5 h-4 w-4"
                   checked={prefs.frequency === f.id}
-                  disabled={!v2Available}
-                  onChange={() => update('frequency', f.id)}
+                  disabled={!v2Available || (!isPlus && !emailOptIn)}
+                  onChange={() => {
+                    setFrequencyTouched(true);
+                    update('frequency', f.id);
+                  }}
                 />
                 <span>
                   <span className="block text-sm font-medium text-foreground">{f.label}</span>
@@ -367,13 +438,13 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
           )}
         </Section>
 
-        {locked ? (
+        {filterLocked ? (
           <div className="rounded-xl border border-brand/30 bg-brand/5 p-4">
             <p className="text-sm font-semibold text-brand">Få full kontroll med Stemme+</p>
             <p className="mt-1 text-xs text-muted-foreground">
               Filtrer gamle saker, velg varseltyper, kun det du følger, e-post og frekvens.
             </p>
-            <Link href={UPGRADE_HREF} className="mt-2 inline-flex text-sm font-semibold text-brand hover:underline">
+            <Link href={upgradeHref} className="mt-2 inline-flex text-sm font-semibold text-brand hover:underline">
               Se Stemme+
             </Link>
           </div>

@@ -3,6 +3,7 @@ import 'server-only';
 import { rescheduleBlogDraftPublishedAtOnly } from '@/lib/admin/blog-draft-payload-verdict';
 import { isEditorialInsight2cE2eMode } from '@/lib/admin/editorial-insight/e2e-mode';
 import {
+  E2E_CALENDAR_FIXTURE_ITEMS,
   e2eGetCalendarItemSchedule,
   e2eSetCalendarItemSchedule,
 } from '@/lib/admin/redaksjonell-kalender/e2e-calendar-store';
@@ -110,6 +111,29 @@ export async function rescheduleEditorialCalendarItem(
     return { ok: false, status: 400, error: 'Ukjent kalenderelement.' };
   }
 
+  if (isEditorialInsight2cE2eMode()) {
+    const override = e2eGetCalendarItemSchedule(input.itemId);
+    const fixture = E2E_CALENDAR_FIXTURE_ITEMS.find((row) => row.id === input.itemId);
+    const storedIso =
+      override ??
+      fixture?.calendarAt ??
+      (typeof input.previousCalendarAt === 'string' ? input.previousCalendarAt : null);
+
+    const converted = osloReschedulePreservingTime(input.dayKey, storedIso, 8);
+    if (!converted.ok) {
+      return { ok: false, status: 400, error: converted.error };
+    }
+    const calendarAt = converted.iso;
+
+    const future = validateFutureCalendarAt(calendarAt);
+    if (!future.ok) {
+      return { ok: false, status: 400, error: future.error };
+    }
+
+    e2eSetCalendarItemSchedule(input.itemId, calendarAt);
+    return { ok: true, calendarAt, idempotent: false };
+  }
+
   const stored = await loadStoredCalendarAtIso(input.itemId);
   if (!stored.ok) {
     return { ok: false, status: stored.status, error: stored.error };
@@ -128,11 +152,6 @@ export async function rescheduleEditorialCalendarItem(
   const future = validateFutureCalendarAt(calendarAt);
   if (!future.ok) {
     return { ok: false, status: 400, error: future.error };
-  }
-
-  if (isEditorialInsight2cE2eMode()) {
-    e2eSetCalendarItemSchedule(input.itemId, calendarAt);
-    return { ok: true, calendarAt, idempotent: false };
   }
 
   switch (parsed.channel) {

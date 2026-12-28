@@ -10,7 +10,9 @@ import {
   getHoringTitle,
   isHoringOpen,
 } from '@/lib/stortinget-horinger';
-import { requireStemmePlus } from '@/lib/stemme-plus/entitlement';
+import { blockIfUserLlmAssistDisabled } from '@/lib/chat/server-guard';
+import { isUserByokEnabled } from '@/lib/product/flags';
+import { requirePremiumFeatureAccess } from '@/lib/stemme-plus/entitlement';
 import { getServerSupabase } from '@/lib/supabase-server';
 import { trustedClientIp } from '@/lib/trusted-client-ip';
 
@@ -21,9 +23,19 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const gate = await requireStemmePlus();
+  const llmOff = blockIfUserLlmAssistDisabled();
+  if (llmOff) return llmOff;
+
+  const gate = await requirePremiumFeatureAccess();
   if (!gate.ok) {
     return NextResponse.json({ error: gate.error }, { status: gate.status });
+  }
+
+  if (!isUserByokEnabled()) {
+    return NextResponse.json(
+      { error: 'Utkast med AI er midlertidig utilgjengelig.' },
+      { status: 503 },
+    );
   }
 
   const { id } = await params;

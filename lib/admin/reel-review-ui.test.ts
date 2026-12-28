@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { adminHubRoutes } from '@/lib/admin/hub-routes';
+import { adminReelDraftUrl, researchBriefOutputLink } from '@/lib/admin/research/labels';
 
-const previewSrc = readFileSync(
-  join(process.cwd(), 'components/admin/reel-content-preview.tsx'),
-  'utf8',
-);
 const panelSrc = readFileSync(
   join(process.cwd(), 'components/admin/content-feedback-panel.tsx'),
   'utf8',
@@ -14,18 +12,21 @@ const godkjenningSrc = readFileSync(
   join(process.cwd(), 'apps/admin/app/dashboard/admin/godkjenning/admin-godkjenning-client.tsx'),
   'utf8',
 );
+const labelsSrc = readFileSync(join(process.cwd(), 'lib/admin/research/labels.ts'), 'utf8');
 
-assert.match(previewSrc, /Tittel/);
-assert.match(previewSrc, /Beskrivelse/);
-assert.match(previewSrc, /Kilder/);
-assert.match(previewSrc, /neutralSummary/);
-assert.match(previewSrc, /listReelPollSourceLinks/);
 assert.match(panelSrc, /preview \? title : \(contentSubjectTitle \?\? title\)/);
 assert.match(panelSrc, /\{preview\}/);
 assert.doesNotMatch(godkjenningSrc, /ReelDraftReview/);
 assert.match(godkjenningSrc, /GodkjenningReviewPane/);
 assert.match(godkjenningSrc, /EditorialQueueSection/);
 assert.match(godkjenningSrc, /router\.refresh\(\)/);
+assert.doesNotMatch(labelsSrc, /Åpne Reel-utkast/);
+assert.match(labelsSrc, /Åpne avstemningsutkast/);
+
+assert.equal(adminReelDraftUrl('poll-1'), adminHubRoutes.godkjenning);
+const reelLink = researchBriefOutputLink('reel', 'poll-9', 'done');
+assert.ok(reelLink);
+assert.equal(reelLink?.label, 'Åpne avstemningsutkast');
 
 const blogReviewSrc = readFileSync(
   join(process.cwd(), 'components/admin/blog-draft-review.tsx'),

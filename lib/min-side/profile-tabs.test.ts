@@ -13,6 +13,14 @@ import {
 import { routes } from '@/lib/routes';
 
 const base = routes.minSide;
+const prevFmPaused = process.env.FM_STEMME_PLUS_PAUSED;
+const prevPublicPaused = process.env.NEXT_PUBLIC_FM_STEMME_PLUS_PAUSED;
+
+function setStemmePlusPaused(paused: boolean) {
+  const value = paused ? '1' : '0';
+  process.env.FM_STEMME_PLUS_PAUSED = value;
+  process.env.NEXT_PUBLIC_FM_STEMME_PLUS_PAUSED = value;
+}
 
 test('legacy tab query maps to canonical min-side paths', () => {
   assert.equal(legacyTabRedirectPath('historikk'), `${base}/mine-holdninger`);
@@ -20,11 +28,28 @@ test('legacy tab query maps to canonical min-side paths', () => {
   assert.equal(legacyTabRedirectPath('innstillinger'), `${base}/hjertesaker`);
   assert.equal(legacyTabRedirectPath('preferanser'), minSideSettingsHref('preferanser'));
   assert.equal(legacyTabRedirectPath('varsler'), minSideSettingsHref('varsler'));
-  assert.equal(legacyTabRedirectPath('stemme-plus'), minSideSettingsHref('stemme-plus'));
-  assert.equal(legacyTabRedirectPath('nokler'), minSideSettingsHref('stemme-plus'));
   assert.equal(legacyTabRedirectPath('min-data'), minSideSettingsHref('personvern'));
   assert.equal(legacyTabRedirectPath('stemmer-og-meninger'), `${base}/mine-holdninger`);
   assert.equal(legacyTabRedirectPath('unknown'), null);
+
+  setStemmePlusPaused(true);
+  assert.equal(legacyTabRedirectPath('stemme-plus'), minSideSettingsHref('personvern'));
+  assert.equal(legacyTabRedirectPath('nokler'), minSideSettingsHref('personvern'));
+
+  setStemmePlusPaused(false);
+  assert.equal(legacyTabRedirectPath('stemme-plus'), minSideSettingsHref('stemme-plus'));
+  assert.equal(legacyTabRedirectPath('nokler'), minSideSettingsHref('stemme-plus'));
+
+  if (prevFmPaused === undefined) {
+    delete process.env.FM_STEMME_PLUS_PAUSED;
+  } else {
+    process.env.FM_STEMME_PLUS_PAUSED = prevFmPaused;
+  }
+  if (prevPublicPaused === undefined) {
+    delete process.env.NEXT_PUBLIC_FM_STEMME_PLUS_PAUSED;
+  } else {
+    process.env.NEXT_PUBLIC_FM_STEMME_PLUS_PAUSED = prevPublicPaused;
+  }
 });
 
 test('resolveProfileTab maps legacy ids to current tabs', () => {

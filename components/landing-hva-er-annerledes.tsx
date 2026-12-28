@@ -9,9 +9,11 @@ import { SoftBlurIn } from '@/components/ui/soft-blur-in';
 import { TextReveal } from '@/components/ui/text-reveal';
 import { HVA_ER_ANNERLEDES_INTRO } from '@/lib/landing/homepage-copy';
 import { STEMME_PLUS_MONTHLY_PRICE_NOK, STEMME_PLUS_NON_INFLUENCE_NOTE } from '@/lib/stemme-plus/constants';
+import { isStemmePlusProductPausedPublic } from '@/lib/product/flags';
 import { routes } from '@/lib/routes';
 
 export function LandingHvaErAnnerledes() {
+  const stemmePlusPaused = isStemmePlusProductPausedPublic();
   const tiles = [
     {
       icon: Megaphone,
@@ -53,21 +55,29 @@ export function LandingHvaErAnnerledes() {
         </>
       ),
     },
-    {
-      icon: HeartHandshake,
-      title: `Stemme+ (${STEMME_PLUS_MONTHLY_PRICE_NOK} kr/mnd)`,
-      accentClassName: 'text-[#ba0c2f]',
-      className: 'sm:col-span-2',
-      body: (
-        <>
-          Valgfritt støttemedlemskap gir merker, rikere varsler og mulighet til å bruke din egen språkmodell-tilgang.{' '}
-          <Link href={routes.stemmePlus} className="font-medium text-[#00205b] underline underline-offset-4">
-            Les om Stemme+
-          </Link>
-          . {STEMME_PLUS_NON_INFLUENCE_NOTE}
-        </>
-      ),
-    },
+    ...(stemmePlusPaused
+      ? []
+      : [
+          {
+            icon: HeartHandshake,
+            title: `Stemme+ (${STEMME_PLUS_MONTHLY_PRICE_NOK} kr/mnd)`,
+            accentClassName: 'text-[#ba0c2f]',
+            className: 'sm:col-span-2',
+            body: (
+              <>
+                Valgfritt støttemedlemskap gir merker, rikere varsler og mulighet til å bruke din egen
+                språkmodell-tilgang.{' '}
+                <Link
+                  href={routes.stemmePlus}
+                  className="font-medium text-[#00205b] underline underline-offset-4"
+                >
+                  Les om Stemme+
+                </Link>
+                . {STEMME_PLUS_NON_INFLUENCE_NOTE}
+              </>
+            ),
+          },
+        ]),
   ];
 
   return (

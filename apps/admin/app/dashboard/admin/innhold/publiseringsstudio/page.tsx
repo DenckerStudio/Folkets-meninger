@@ -52,6 +52,7 @@ async function PublishingStudioBody({
     ]);
 
   const weeklyDraftId = readParam(searchParams, 'ukentlig');
+  const newsletterDraftId = readParam(searchParams, 'utkast');
 
   const seedRelated =
     sakId && seedTitle
@@ -77,6 +78,7 @@ async function PublishingStudioBody({
       cmsConfigured={cmsConfigured}
       storageConfigured={storageConfigured}
       initialWeeklyDraftId={weeklyDraftId}
+      initialNewsletterDraftId={newsletterDraftId}
     />
     <PublishingOpsToolsSection
       capabilities={capabilities}

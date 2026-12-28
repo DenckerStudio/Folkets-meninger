@@ -17,7 +17,9 @@ import { createUserLanguageModel } from '@/lib/chat/model';
 import { createChatTools, selectFocusedChatTools } from '@/lib/chat/tools';
 import { createOllamaVectorizer } from '@/lib/chat/vector-search';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { requireStemmePlus } from '@/lib/stemme-plus/entitlement';
+import { blockIfAiChatDisabled } from '@/lib/chat/server-guard';
+import { isUserByokEnabled } from '@/lib/product/flags';
+import { requirePremiumFeatureAccess } from '@/lib/stemme-plus/entitlement';
 import { getServerSupabase } from '@/lib/supabase-server';
 import { trustedClientIp } from '@/lib/trusted-client-ip';
 
@@ -40,9 +42,19 @@ function readImpactProfile(body: Record<string, unknown>): unknown {
 }
 
 export async function POST(request: Request) {
-  const gate = await requireStemmePlus();
+  const disabled = blockIfAiChatDisabled();
+  if (disabled) return disabled;
+
+  const gate = await requirePremiumFeatureAccess();
   if (!gate.ok) {
     return Response.json({ error: gate.error }, { status: gate.status });
+  }
+
+  if (!isUserByokEnabled()) {
+    return Response.json(
+      { error: 'Chat krever at produktbrytere for AI er slått på.', chat_disabled: true },
+      { status: 503 },
+    );
   }
 
   const ipRate = await checkRateLimit(`chat:ip:${trustedClientIp(request)}`, 20, 60_000);

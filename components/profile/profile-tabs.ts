@@ -68,7 +68,7 @@ export const PROFILE_TABS = [
     id: 'innstillinger' as const,
     label: 'Innstillinger',
     icon: Settings,
-    description: 'Preferanser, varsler, Stemme+ og personvern',
+    description: 'Preferanser, varsler og personvern',
   },
 ];
 

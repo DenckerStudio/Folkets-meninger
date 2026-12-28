@@ -33,6 +33,7 @@ const draft: BlogDraftReviewItem = {
   restoredAt: null,
   payloadAdminUrl: null,
   categorySlug: null,
+  isMilestone: false,
   argumentMap: null,
 };
 

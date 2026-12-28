@@ -13,6 +13,7 @@ import {
   formatStemmePlusMonthlyPrice,
   STEMME_PLUS_NON_INFLUENCE_NOTE,
 } from '@/lib/stemme-plus/public-page';
+import { isStemmePlusProductPaused } from '@/lib/product/flags';
 import { TRUST_HOSTING_SUMMARY } from '@/lib/trust/subprocessors';
 
 export const metadata = buildPageMetadata({
@@ -61,11 +62,18 @@ export default function OmOssPage() {
           Tjenesten drives privat av den ansvarlige. Kjernefunksjonene — blant annet å lese saker,
           stemme i avstemninger når du er innlogget, og se offentlig statistikk — er gratis å bruke.
         </p>
-        <p>
-          Vi tilbyr et valgfritt betalt abonnement, Stemme+ ({stemmePlusPrice}), for de som vil
-          støtte videre utvikling og få ekstra fordeler som støttemerke og rikere varsler.{' '}
-          {STEMME_PLUS_NON_INFLUENCE_NOTE}
-        </p>
+        {isStemmePlusProductPaused() ? (
+          <p>
+            Betalt støttemedlemskap er midlertidig satt på pause mens vi vurderer modellen videre.
+            Kjernefunksjonene forblir gratis.
+          </p>
+        ) : (
+          <p>
+            Vi tilbyr et valgfritt betalt abonnement, Stemme+ ({stemmePlusPrice}), for de som vil
+            støtte videre utvikling og få ekstra fordeler som støttemerke og rikere varsler.{' '}
+            {STEMME_PLUS_NON_INFLUENCE_NOTE}
+          </p>
+        )}
       </section>
 
       <section className="space-y-3 text-sm leading-relaxed text-foreground">

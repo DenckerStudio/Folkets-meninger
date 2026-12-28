@@ -462,7 +462,7 @@ export function WeeklyNewsletterBuilder({
             </div>
             <p className="text-xs text-muted-foreground">
               Hvorfor-kilde:{' '}
-              {draft.sources.searchInsight.whySource === 'ai'
+              {draft.sources.searchInsight?.whySource === 'ai'
                 ? 'lokal AI (klever) med tall fra Rybbit/søk'
                 : 'deterministisk fallback'}
             </p>

@@ -39,14 +39,13 @@ export function resolveAdminStatistikkTabId(
   return LEGACY_STAT_TAB_ALIASES[trimmed] ?? 'trafikk-innhold';
 }
 
-/** Om gammel `fane=verktoy` (eller verktoy-query) skal åpne drift-seksjonen nederst. */
+/** @deprecated Etter 3B — bruk redirect til /admin/drift i stedet for åpne seksjon på statistikk. */
 export function statistikkShouldOpenDriftSection(
-  faneRaw: string | null | undefined,
-  verktoyRaw: string | null | undefined,
+  _faneRaw: string | null | undefined,
+  _verktoyRaw: string | null | undefined,
 ): boolean {
-  const fane = faneRaw?.trim();
-  if (fane === 'verktoy') return true;
-  return Boolean(verktoyRaw?.trim());
+  return false;
 }
 
+/** @deprecated Flyttet til `admin/drift`. */
 export const ADMIN_STATISTIKK_DRIFT_SECTION_ID = 'admin-statistikk-drift-verktoy';

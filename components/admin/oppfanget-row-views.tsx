@@ -415,8 +415,8 @@ export function OppfangetDesktopTable({
   const headBase = 'px-2 py-1.5 font-medium';
 
   return (
-    <div className="hidden sm:block">
-      <p className="mb-2 text-xs text-muted-foreground md:hidden">
+    <div className="hidden md:block">
+      <p className="mb-2 text-xs text-muted-foreground lg:hidden">
         Tabellen kan rulles sideveis på smale skjermer.
       </p>
       <div className="max-w-full overflow-x-auto rounded-xl border border-border">
@@ -529,7 +529,7 @@ export function OppfangetMobileCards({
   devPreview?: string;
 }) {
   return (
-    <ul className="space-y-3 sm:hidden">
+    <ul className="space-y-3 md:hidden">
       {rows.map((row) => {
         if (isOppfangetRedditRow(row)) {
           return (

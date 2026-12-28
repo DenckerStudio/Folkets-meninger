@@ -193,7 +193,11 @@ export function AiSummaryReview() {
                   contentSubjectTitle={item.title}
                   title="Vurder sammendraget"
                   description="Godkjenn eller avvis sammendraget. Ved avvisning settes saken i kø for ny generering."
-                  onSkip={() => setActiveId(null)}
+                  onQueueRefresh={load}
+                  onSkip={() => {
+                    load();
+                    setActiveId(null);
+                  }}
                   onSaved={() => {
                     setActiveId(null);
                     load();

@@ -1,5 +1,6 @@
 import type { BlogArgumentMapSnapshot } from '@/lib/blog/argument-map';
 import { parseBlogArgumentMapInput } from '@/lib/blog/argument-map';
+import { isMilestoneBlogSourceEvent } from '@/lib/blog/milestone-source-event';
 import { adminBlogPostUrl } from '@/lib/blog/urls';
 import type { BlogDraftEditSaved } from '@/lib/admin/blog-draft-edit';
 import { resolvePayloadCategorySlug } from '@/lib/admin/blog-review-category';
@@ -23,8 +24,10 @@ export type BlogDraftReviewItem = {
   payloadAdminUrl: string | null;
   categorySlug: string | null;
   argumentMap: BlogArgumentMapSnapshot | null;
+  isMilestone: boolean;
   interestScore?: number;
   interestRationale?: string;
+  interestAiUsed?: boolean;
 };
 
 /** Query flags for admin review lists — always read Payload draft versions. */
@@ -63,6 +66,21 @@ function mapBlogDraftReviewItem(post: PayloadPost): BlogDraftReviewItem {
       const parsed = parseBlogArgumentMapInput(post.argumentMap);
       return parsed.ok ? parsed.snapshot : null;
     })(),
+    isMilestone: isMilestoneBlogSourceEvent(post.sourceEvent?.trim() || null),
+    interestScore:
+      typeof post.review?.interestScore === 'number' && Number.isFinite(post.review.interestScore)
+        ? Math.trunc(post.review.interestScore)
+        : undefined,
+    interestRationale:
+      typeof post.review?.interestRationale === 'string' && post.review.interestRationale.trim()
+        ? post.review.interestRationale.trim()
+        : undefined,
+    interestAiUsed:
+      post.review?.interestAiUsed === true
+        ? true
+        : post.review?.interestAiUsed === false
+          ? false
+          : undefined,
   };
 }
 

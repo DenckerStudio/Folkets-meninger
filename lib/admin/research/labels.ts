@@ -48,7 +48,7 @@ export function researchBriefOutputLink(
   }
   if (kind === 'reel') {
     if (!outputRef) return null;
-    return { href: adminReelDraftUrl(outputRef), label: 'Åpne Reel-utkast' };
+    return { href: adminReelDraftUrl(outputRef), label: 'Åpne avstemningsutkast' };
   }
   if (kind === 'deepen') {
     if (outputRef?.startsWith('http://') || outputRef?.startsWith('https://')) {

@@ -205,6 +205,7 @@ jobs:
           npx playwright test e2e/pr-pakke-3-public.spec.ts
           npx playwright test e2e/glossary-tooltips.spec.ts
           npx playwright test e2e/email-otp-paste.spec.ts
+          npx playwright test e2e/stemme-plus-paused.spec.ts
           npx playwright test e2e/site-logo-visibility.spec.ts
           CI=1 FM_PWA_E2E_REUSE_SERVER=1 npm run test:e2e:pwa-offline
       - name: fm-admin build og Playwright (publiseringsstudio-faner)
@@ -221,6 +222,7 @@ jobs:
           FM_ADMIN_HENVENDELSER_E2E: '1'
           FM_ADMIN_BRUKERE_E2E: '1'
           FM_ADMIN_MODERNIZATION_2C_E2E: '1'
+          FM_ADMIN_DRIFT_E2E: '1'
           FM_ADMIN_MOBILE_PHASE1_E2E: '1'
         run: |
           set -a
@@ -238,6 +240,7 @@ jobs:
           export FM_ADMIN_HENVENDELSER_E2E=1
           export FM_ADMIN_BRUKERE_E2E=1
           export FM_ADMIN_MODERNIZATION_2C_E2E=1
+          export FM_ADMIN_DRIFT_E2E=1
           export FM_ADMIN_MOBILE_PHASE1_E2E=1
           cd apps/admin && npm run build
           export PORT=3002
@@ -254,6 +257,7 @@ jobs:
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_COMMAND_SEARCH_E2E=1 npx playwright test e2e/admin-command-search.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_COMMAND_SEARCH_E2E=1 npx playwright test e2e/admin-command-search-destinations.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_OVERSIKT_E2E=1 npx playwright test e2e/admin-oversikt-dashboard.spec.ts
+          PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_DRIFT_E2E=1 npx playwright test e2e/admin-drift.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_HENVENDELSER_E2E=1 FM_ADMIN_BRUKERE_E2E=1 FM_ADMIN_NAV_E2E=1 npx playwright test e2e/admin-henvendelser-brukere.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_MODERNIZATION_2C_E2E=1 npx playwright test e2e/admin-modernization-2c.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_MOBILE_PHASE1_E2E=1 npx playwright test e2e/admin-mobile-phase1.spec.ts

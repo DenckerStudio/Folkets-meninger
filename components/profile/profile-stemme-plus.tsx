@@ -189,6 +189,7 @@ export function ProfileStemmePlus({
     : null;
 
   return (
+    <div data-stemme-plus-settings="">
     <ProfileCard
       title="Stemme+"
       description={`Støtt utviklingen (månedlig abonnement fra ${STEMME_PLUS_SUBSCRIPTION_MIN_NOK} kr/mnd). ${STEMME_PLUS_NON_INFLUENCE_NOTE}`}
@@ -331,5 +332,6 @@ export function ProfileStemmePlus({
         />
       ) : null}
     </ProfileCard>
+    </div>
   );
 }

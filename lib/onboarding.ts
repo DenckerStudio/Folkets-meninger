@@ -1,4 +1,5 @@
 import type { User } from '@supabase/supabase-js';
+import { isAiChatEnabledPublic } from '@/lib/product/flags';
 import { pollBallotSlugPhrase } from '@/lib/polls/ballot-buttons';
 
 /** Post-signup onboarding wizard and optional product tour for Folkets Meninger. */
@@ -248,3 +249,11 @@ export const PRODUCT_TOUR_STEPS: readonly ProductTourStep[] = [
     openNav: false,
   },
 ] as const;
+
+/** Tour steps that match current product flags (f.eks. uten chat når AI-chat er av). */
+export function visibleProductTourSteps(): readonly ProductTourStep[] {
+  if (isAiChatEnabledPublic()) {
+    return PRODUCT_TOUR_STEPS;
+  }
+  return PRODUCT_TOUR_STEPS.filter((step) => step.id !== 'stemme');
+}

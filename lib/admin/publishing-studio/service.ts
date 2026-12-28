@@ -8,6 +8,7 @@ import {
   resolveWorkflowStatus,
   type PublishingWorkflowStatus,
 } from '@/lib/admin/publishing-studio/draft-state';
+import { parseWeeklySourcesFromStorage } from '@/lib/admin/publishing-studio/weekly-newsletter/normalize-weekly-sources';
 import type { WeeklyNewsletterSources } from '@/lib/admin/publishing-studio/weekly-newsletter/types';
 import {
   newsletterPatchTouchesContent,
@@ -152,8 +153,7 @@ function parseNewsletterItems(raw: unknown): NewsletterDraftItem[] {
 }
 
 function parseWeeklySources(raw: unknown): WeeklyNewsletterSources | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  return raw as WeeklyNewsletterSources;
+  return parseWeeklySourcesFromStorage(raw);
 }
 
 function parseNewsletterRow(raw: Record<string, unknown>): NewsletterDraftRow {
@@ -542,6 +542,7 @@ export async function createNewsletterDraftForAdmin(
   const { data, error } = await service
     .from('publishing_newsletter_drafts')
     .insert({
+      draft_name: typeof input.draft_name === 'string' ? input.draft_name : '',
       subject: input.subject ?? '',
       preheader: input.preheader ?? '',
       intro_text: input.intro_text ?? '',

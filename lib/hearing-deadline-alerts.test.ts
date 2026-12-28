@@ -15,9 +15,13 @@ const utkastRoute = readFileSync(
   join(process.cwd(), 'app/api/horinger/[id]/utkast/route.ts'),
   'utf-8',
 );
-assert.match(utkastRoute, /requireStemmePlus/);
+assert.match(utkastRoute, /requirePremiumFeatureAccess/);
+assert.match(utkastRoute, /blockIfUserLlmAssistDisabled/);
+assert.match(utkastRoute, /isUserByokEnabled/);
+assert.match(utkastRoute, /Utkast med AI er midlertidig utilgjengelig/);
 assert.match(utkastRoute, /checkRateLimit/);
-assert.match(utkastRoute, /hearing-utkast:user/);
+assert.match(utkastRoute, /hearing-utkast:ip:/);
+assert.match(utkastRoute, /hearing-utkast:user:/);
 
 if (prevFlag === undefined) {
   delete process.env.HEARING_DEADLINE_ALERTS_ENABLED;

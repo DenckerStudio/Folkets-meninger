@@ -1,3 +1,4 @@
+import { isStemmePlusProductPausedPublic, isUserByokEnabledPublic } from '@/lib/product/flags';
 import { loginWithNext } from '@/lib/safe-redirect';
 
 export type ChatGateReason = 'login' | 'free' | 'no-key' | 'ready';
@@ -11,9 +12,23 @@ export function resolveChatGate(input: {
   authenticated: boolean;
   hasStemmePlus: boolean;
   hasByok: boolean;
+  stemmePlusPaused?: boolean;
+  userByokEnabled?: boolean;
 }): ChatGateReason {
   if (!input.authenticated) return 'login';
-  if (!input.hasStemmePlus) return 'free';
+
+  const paused = input.stemmePlusPaused ?? isStemmePlusProductPausedPublic();
+  if (paused && !input.hasStemmePlus) {
+    return 'free';
+  }
+
+  if (!paused && !input.hasStemmePlus) return 'free';
+
+  const byokEnabled = input.userByokEnabled ?? isUserByokEnabledPublic();
+  if (!byokEnabled) {
+    return 'no-key';
+  }
+
   if (!input.hasByok) return 'no-key';
   return 'ready';
 }

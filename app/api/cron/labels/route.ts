@@ -9,7 +9,8 @@ import {
   isCaseFinished,
   isCaseOlderThan,
 } from '@/lib/notifications/filters';
-import { userHasStemmePlus } from '@/lib/stemme-plus/service';
+import { getUserSubscription } from '@/lib/stemme-plus/service';
+import { hasFullNotificationEntitlements } from '@/lib/stemme-plus/gates';
 
 export const dynamic = 'force-dynamic';
 
@@ -131,8 +132,9 @@ export async function GET(request: Request) {
           if (alreadyNotified) continue;
 
           notifiedUsers.add(userId);
-          const isPlus = await userHasStemmePlus(userId);
-          const matchedLabels = isPlus
+          const subscription = await getUserSubscription(userId);
+          const richAlerts = hasFullNotificationEntitlements(subscription);
+          const matchedLabels = richAlerts
             ? labels.filter((entry: string) => byLabel.get(entry)?.has(userId))
             : [label];
 
@@ -141,13 +143,13 @@ export async function GET(request: Request) {
             type: 'new_case_for_label',
             channel: 'labels',
             title: `Ny sak: ${label}`,
-            body: buildLabelAlertBody(title, matchedLabels, isPlus),
+            body: buildLabelAlertBody(title, matchedLabels, richAlerts),
             url: `/dashboard/sak/${issueId}`,
             data: {
               issueId,
               label,
               labels: matchedLabels,
-              stemmePlus: isPlus,
+              stemmePlus: richAlerts,
               status: caseInfo.status,
               ferdigbehandlet: caseInfo.ferdigbehandlet,
               date: caseInfo.date,

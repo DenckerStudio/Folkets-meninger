@@ -8,6 +8,7 @@ export const ABOUT_BLOG_INBOX_CATEGORY_SLUG = 'om-folkets-meninger';
 export const adminHubRoutes = {
   oversikt: routes.admin,
   statistikk: routes.adminStatistikk,
+  driftOgHelse: routes.adminDriftOgHelse,
   innsikt: routes.adminRedaksjonsinnsikt,
   godkjenning: `${routes.admin}/godkjenning`,
   kalender: `${routes.admin}/kalender`,

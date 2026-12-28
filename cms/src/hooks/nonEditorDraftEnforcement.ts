@@ -6,8 +6,14 @@ import type {
 import { APIError } from 'payload';
 import { canWriteContent, isEditor, isReader, type UserLike } from '@/access/roles';
 import type { PayloadRequest } from 'payload';
+import { REVIEW_INTEREST_ONLY_CONTEXT } from '@/lib/reviewInterestFields';
 
 type DraftableData = Record<string, unknown>;
+
+export function isReviewInterestOnlyRequest(req: PayloadRequest): boolean {
+  const context = req.context as Record<string, unknown> | undefined;
+  return context?.[REVIEW_INTEREST_ONLY_CONTEXT] === true;
+}
 
 export function isNonEditorContentWriter(req: PayloadRequest): boolean {
   const user = req.user as UserLike;
@@ -51,19 +57,36 @@ export const enforceDraftQueryForNonEditors: CollectionBeforeOperationHook = ({
   };
 };
 
+export function constrainNonEditorAgentWrite(
+  data: DraftableData,
+  req: PayloadRequest,
+  mode: 'validate' | 'change',
+): DraftableData {
+  if (isReviewInterestOnlyRequest(req)) {
+    if (data._status === 'published') {
+      if (mode === 'validate') {
+        throw new APIError('Agenter kan ikke publisere innlegg via API', 403);
+      }
+      data._status = 'draft';
+    }
+    return data;
+  }
+
+  if (data._status === 'published' && mode === 'validate') {
+    throw new APIError('Agenter kan ikke publisere innlegg via API', 403);
+  }
+
+  return applyNonEditorDraftConstraints(data);
+}
+
 export const enforceDraftDataBeforeValidate: CollectionBeforeValidateHook = ({ data, req }) => {
   if (!data || typeof data !== 'object') return data;
   if (!isNonEditorContentWriter(req)) return data;
-
-  const record = data as DraftableData;
-  if (record._status === 'published') {
-    throw new APIError('Agenter kan ikke publisere innlegg via API', 403);
-  }
-  return applyNonEditorDraftConstraints(record);
+  return constrainNonEditorAgentWrite(data as DraftableData, req, 'validate');
 };
 
 export const enforceDraftDataBeforeChange: CollectionBeforeChangeHook = ({ data, req }) => {
   if (!data || typeof data !== 'object') return data;
   if (!isNonEditorContentWriter(req)) return data;
-  return applyNonEditorDraftConstraints(data as DraftableData);
+  return constrainNonEditorAgentWrite(data as DraftableData, req, 'change');
 };

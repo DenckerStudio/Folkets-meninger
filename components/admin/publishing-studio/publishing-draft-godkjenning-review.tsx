@@ -199,10 +199,10 @@ export function PublishingDraftGodkjenningReview({
           {newsletterDraft.weeklySources ? (
             <div className="rounded-lg border border-border bg-muted/20 p-3 text-xs text-muted-foreground">
               <p className="font-medium text-foreground">Kilder (ukentlig mal)</p>
-              <p>Vindu: {newsletterDraft.weeklySources.windowLabel}</p>
+              <p>Vindu: {newsletterDraft.weeklySources.windowLabel || '—'}</p>
               <p>
                 Søk/hvorfor:{' '}
-                {newsletterDraft.weeklySources.searchInsight.whySource === 'ai'
+                {newsletterDraft.weeklySources.searchInsight?.whySource === 'ai'
                   ? 'lokal AI med tall'
                   : 'deterministisk'}
               </p>
