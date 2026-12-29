@@ -1,4 +1,14 @@
 const STALE_RUNNING_MS = 30 * 60_000;
+const DEFAULT_DOSSIER_JOB_TIMEOUT_MS = 25 * 60_000;
+
+export function resolveSakssokDossierJobTimeoutMs(): number {
+  const raw = process.env.SAKSSOK_JOB_TIMEOUT_MS;
+  const fromEnv = raw ? Number(raw) : Number.NaN;
+  if (Number.isFinite(fromEnv) && fromEnv > 60_000) {
+    return Math.min(fromEnv, STALE_RUNNING_MS);
+  }
+  return DEFAULT_DOSSIER_JOB_TIMEOUT_MS;
+}
 
 let chain: Promise<void> = Promise.resolve();
 let activeDossierId: string | null = null;

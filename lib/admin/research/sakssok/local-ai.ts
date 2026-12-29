@@ -5,6 +5,10 @@ import {
 } from '@/lib/admin/research/sakssok/schema';
 import { expandNorwegianToken } from '@/lib/admin/research/sakssok/norwegian-query';
 import { meaningfulQueryTerms } from '@/lib/admin/research/sakssok/query-terms';
+
+export type AnswerLlmFetchOptions = {
+  fetchImpl?: typeof fetch;
+};
 import { normalizeSubSearchQuery, normalizeSubSearchRows } from '@/lib/admin/research/sakssok/sub-search-normalize';
 import {
   holderAppearsInSource,
@@ -346,9 +350,38 @@ ${lines.join('\n')}`;
   }
 }
 
+function strictIdsInBatch(batchIds: string[], strictDeterministicIds: Set<string>): string[] {
+  return batchIds.filter((id) => strictDeterministicIds.has(id));
+}
+
+/** Slår batch-utfall inn i relevante id-er med streng deterministisk fallback. */
+export function applyAiRelevanceBatchOutcome(input: {
+  batchIds: string[];
+  strictDeterministicIds: Set<string>;
+  outcome: AiRelevanceBatchOutcome;
+}): string[] {
+  const strictInBatch = strictIdsInBatch(input.batchIds, input.strictDeterministicIds);
+  if (
+    input.outcome.kind === 'failed' ||
+    input.outcome.kind === 'keep_batch' ||
+    input.outcome.kind === 'none'
+  ) {
+    return strictInBatch;
+  }
+  if (input.outcome.kind === 'selected') {
+    const out = new Set<string>(strictInBatch);
+    for (const id of input.outcome.relevantIds) out.add(id);
+    return [...out];
+  }
+  const _never: never = input.outcome;
+  return _never;
+}
+
 export async function filterHitsByLocalAiRelevance(input: {
   problemStatement: string;
   hits: Array<{ id: string; title: string; excerpt: string }>;
+  /** Strenge emnetreff — beholdes alltid ved vellykket AI; eneste fallback ved feil bolker. */
+  strictDeterministicIds: Set<string>;
 }): Promise<AiHitRelevanceResult> {
   if (!isAnswerLlmConfigured()) return { kind: 'unconfigured' };
   if (input.hits.length === 0) return { kind: 'ok', relevantIds: new Set() };
@@ -362,19 +395,13 @@ export async function filterHitsByLocalAiRelevance(input: {
         problemStatement: input.problemStatement,
         hits: batch,
       });
-      if (batchResult.kind === 'failed') {
-        for (const id of batchIds) relevantIds.add(id);
-        continue;
+      for (const id of applyAiRelevanceBatchOutcome({
+        batchIds,
+        strictDeterministicIds: input.strictDeterministicIds,
+        outcome: batchResult,
+      })) {
+        relevantIds.add(id);
       }
-      if (batchResult.kind === 'keep_batch') {
-        for (const id of batchIds) relevantIds.add(id);
-        continue;
-      }
-      if (batchResult.kind === 'selected') {
-        for (const id of batchResult.relevantIds) relevantIds.add(id);
-        continue;
-      }
-      // kind === 'none' — modellen valgte ingen i denne batchen
     }
     return { kind: 'ok', relevantIds } as const;
   });
@@ -432,14 +459,40 @@ export function fallbackArgumentProposition(problemStatement: string): string {
   return `Bør ${lower}?`;
 }
 
-export async function proposeArgumentPropositionWithLocalAi(
+export function propositionAnchoredInSearch(
+  proposition: string,
   problemStatement: string,
-): Promise<string | null> {
+  sourceTitles: string[] = [],
+): boolean {
+  const prop = proposition.toLowerCase();
+  const anchorHay = `${problemStatement} ${sourceTitles.join(' ')}`.toLowerCase();
+  const terms = meaningfulQueryTerms(problemStatement).filter((t) => t.length >= 4);
+  if (terms.length === 0) return proposition.length >= 12;
+  const hits = terms.filter((t) => prop.includes(t));
+  const need = Math.min(2, terms.length);
+  if (hits.length < need) return false;
+  const extraWords = prop
+    .replace(/[?!.:,«»"']/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 6 && !['bør', 'skal', 'burde'].includes(w));
+  const foreign = extraWords.filter((w) => !anchorHay.includes(w));
+  return foreign.length <= 1;
+}
+
+export async function proposeArgumentPropositionWithLocalAi(input: {
+  problemStatement: string;
+  sourceTitles: string[];
+}): Promise<string | null> {
   if (!isAnswerLlmConfigured()) return null;
+  const titles = input.sourceTitles.slice(0, 8).map((t) => t.slice(0, 120));
   return withSerializedAi(async () => {
-    const prompt = `Formuler ÉTT eksplisitt normativt spørsmål på bokmål (maks 120 tegn) som argumenter for/mot kan vurderes mot.
-Eksempel: «Bør bompenger brukes til å finansiere vei?»
-Problemstilling: «${problemStatement.slice(0, 320)}»
+    const prompt = `Formuler ÉTT kort ja/nei-spørsmål på bokmål (maks 110 tegn) som argumenter for/mot kan vurderes mot.
+Spørsmålet skal være nøytralt og tett på søketemaet — ikke legg til nye premisser, løsninger eller detaljer som ikke finnes i søket eller kildetitlene.
+Bruk «bør …?» der det passer. Ikke finn på egen policy utover temaet.
+
+Søket: «${input.problemStatement.slice(0, 280)}»
+Kildetitler: ${titles.map((t) => `«${t}»`).join('; ') || '(ingen)'}
+
 Svar KUN med JSON: {"proposition": "..."}`;
     try {
       const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 25_000, formatJson: true });
@@ -448,7 +501,8 @@ Svar KUN med JSON: {"proposition": "..."}`;
       const parsed = JSON.parse(jsonMatch[0]) as { proposition?: string };
       const p = typeof parsed.proposition === 'string' ? parsed.proposition.trim() : '';
       if (p.length < 12 || p.length > 160) return null;
-      return p.endsWith('?') ? p : `${p}?`;
+      const withQ = p.endsWith('?') ? p : `${p}?`;
+      return propositionAnchoredInSearch(withQ, input.problemStatement, titles) ? withQ : null;
     } catch {
       return null;
     }
@@ -480,6 +534,7 @@ export async function verifyExtractedArgumentsWithLocalAi(input: {
   title: string;
   sourceText: string;
   arguments: ExtractedSourceArgument[];
+  llm?: AnswerLlmFetchOptions;
 }): Promise<ExtractedSourceArgument[]> {
   if (!isAnswerLlmConfigured() || input.arguments.length === 0) return input.arguments;
   const source = input.sourceText.trim().slice(0, 12_000);
@@ -500,7 +555,11 @@ Svar KUN med JSON:
 Sitater:
 ${lines.join('\n')}`;
     try {
-      const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 35_000, formatJson: true });
+      const raw = await generateWithAnswerLlm(prompt, {
+        timeoutMs: 35_000,
+        formatJson: true,
+        fetchImpl: input.llm?.fetchImpl,
+      });
       const jsonMatch = raw.match(/\{[\s\S]*\}/);
       if (!jsonMatch) return input.arguments;
       const parsed = JSON.parse(jsonMatch[0]) as {
@@ -523,15 +582,16 @@ ${lines.join('\n')}`;
   });
 }
 
-export async function extractArgumentsFromSourceWithLocalAi(input: {
-  problemStatement: string;
-  argumentProposition: string;
-  title: string;
-  sourceText: string;
-}): Promise<SourceArgumentsExtraction> {
-  if (!isAnswerLlmConfigured()) return { kind: 'unconfigured' };
+async function extractArgumentRowsFromSourceWithLocalAi(
+  input: {
+    problemStatement: string;
+    argumentProposition: string;
+    title: string;
+    sourceText: string;
+  },
+  llm: AnswerLlmFetchOptions = {},
+): Promise<ExtractedSourceArgument[] | 'failed'> {
   const source = input.sourceText.trim().slice(0, 12_000);
-  if (source.length < 80) return { kind: 'ok', arguments: [] };
   return withSerializedAi(async () => {
     const prompt = `Spørsmål å vurdere argumenter mot: «${input.argumentProposition.slice(0, 200)}»
 (Bakgrunn: ${input.problemStatement.slice(0, 160)})
@@ -546,37 +606,59 @@ Svar KUN med JSON:
 Kildetekst:
 ${source}`;
     try {
-      const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 55_000, formatJson: true });
+      const raw = await generateWithAnswerLlm(prompt, {
+        timeoutMs: 55_000,
+        formatJson: true,
+        fetchImpl: llm.fetchImpl,
+      });
       const jsonMatch = raw.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) return { kind: 'failed' } as const;
+      if (!jsonMatch) return 'failed';
       const parsed = JSON.parse(jsonMatch[0]) as {
         arguments?: Array<{ quote?: string; stance?: string; holder?: string }>;
       };
-      if (!Array.isArray(parsed.arguments)) return { kind: 'failed' } as const;
-      const firstPass = buildExtractedArgumentsFromLlmRows(parsed.arguments, source);
-      const verified = await verifyExtractedArgumentsWithLocalAi({
-        proposition: input.argumentProposition,
-        title: input.title,
-        sourceText: source,
-        arguments: firstPass,
-      });
-      return {
-        kind: 'ok',
-        arguments: verified,
-      } as const;
+      if (!Array.isArray(parsed.arguments)) return 'failed';
+      return buildExtractedArgumentsFromLlmRows(parsed.arguments, source);
     } catch {
-      return { kind: 'failed' } as const;
+      return 'failed';
     }
   });
+}
+
+export async function extractArgumentsFromSourceWithLocalAi(
+  input: {
+    problemStatement: string;
+    argumentProposition: string;
+    title: string;
+    sourceText: string;
+  },
+  llm: AnswerLlmFetchOptions = {},
+): Promise<SourceArgumentsExtraction> {
+  if (!isAnswerLlmConfigured()) return { kind: 'unconfigured' };
+  const source = input.sourceText.trim().slice(0, 12_000);
+  if (source.length < 80) return { kind: 'ok', arguments: [] };
+
+  const firstPass = await extractArgumentRowsFromSourceWithLocalAi(input, llm);
+  if (firstPass === 'failed') return { kind: 'failed' };
+  if (firstPass.length === 0) return { kind: 'ok', arguments: [] };
+
+  const verified = await verifyExtractedArgumentsWithLocalAi({
+    proposition: input.argumentProposition,
+    title: input.title,
+    sourceText: source,
+    arguments: firstPass,
+    llm,
+  });
+  return { kind: 'ok', arguments: verified };
 }
 
 /** Én retry ved `failed` — brukes fra dossier-builder. */
 export async function extractArgumentsFromSourceWithRetry(
   input: Parameters<typeof extractArgumentsFromSourceWithLocalAi>[0],
+  llm: AnswerLlmFetchOptions = {},
 ): Promise<SourceArgumentsExtraction> {
-  const first = await extractArgumentsFromSourceWithLocalAi(input);
+  const first = await extractArgumentsFromSourceWithLocalAi(input, llm);
   if (first.kind !== 'failed') return first;
-  return extractArgumentsFromSourceWithLocalAi(input);
+  return extractArgumentsFromSourceWithLocalAi(input, llm);
 }
 
 export async function writeStatusSummaryWithLocalAi(input: {

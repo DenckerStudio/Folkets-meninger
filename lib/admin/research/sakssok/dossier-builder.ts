@@ -155,9 +155,6 @@ export async function buildDossierFromHits(input: {
         englishTerms: input.englishTerms ?? [],
       });
 
-  const propositionFromAi = await proposeArgumentPropositionWithLocalAi(input.problemStatement);
-  const argumentProposition =
-    propositionFromAi ?? fallbackArgumentProposition(input.problemStatement);
   const lovhits = relevantHits.filter((h) => h.sourceType === 'lovdata');
   const primaryLov = pickRegulationHit(lovhits, input.relevanceProfile);
 
@@ -174,6 +171,13 @@ export async function buildDossierFromHits(input: {
       })
       .filter((c) => c.text.length >= 40),
   ).slice(0, 8);
+
+  const propositionFromAi = await proposeArgumentPropositionWithLocalAi({
+    problemStatement: input.problemStatement,
+    sourceTitles: relevantHits.slice(0, 10).map((h) => h.title),
+  });
+  const argumentProposition =
+    propositionFromAi ?? fallbackArgumentProposition(input.problemStatement);
 
   const { rawFor, rawAgainst, extractionUnavailable, sourcesFailedCount } =
     await collectArgumentsFromSources(relevantHits, input.problemStatement, argumentProposition);
@@ -207,7 +211,10 @@ export async function buildDossierFromHits(input: {
     argumentsExtractionNote =
       'Argumenter for og mot kunne ikke hentes ut (lokal AI var utilgjengelig eller svarte ikke).';
   } else if (sourcesFailedCount > 0) {
-    argumentsExtractionNote = `Noen kilder (${sourcesFailedCount}) ga ikke argumenter — utdrag kan mangle eller lokal AI feilet for disse.`;
+    argumentsExtractionNote =
+      sourcesFailedCount === 1
+        ? 'Lokal AI feilet for 1 kilde ved argumentuttrekk.'
+        : `Lokal AI feilet for ${sourcesFailedCount} kilder ved argumentuttrekk.`;
   }
 
   const missingCounterpart =

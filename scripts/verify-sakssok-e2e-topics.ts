@@ -64,6 +64,7 @@ async function runTopic(problem: string) {
     ctx.problemProfile,
     { englishQueries: englishForFilter },
   );
+  const strictDeterministicIds = new Set(deterministic.map((h) => h.id));
   let merged = deterministic;
   let hitsPreFilteredForDossier = false;
   const aiRelevant = await filterHitsByLocalAiRelevance({
@@ -73,6 +74,7 @@ async function runTopic(problem: string) {
       title: h.title,
       excerpt: (h.bodyText ?? h.snippet).slice(0, 400),
     })),
+    strictDeterministicIds,
   });
   if (aiRelevant.kind === 'ok') {
     merged = candidates.filter((h) => aiRelevant.relevantIds.has(h.id));

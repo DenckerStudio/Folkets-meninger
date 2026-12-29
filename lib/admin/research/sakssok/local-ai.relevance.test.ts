@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {
+  applyAiRelevanceBatchOutcome,
   fallbackArgumentProposition,
   mergeAiRelevanceBatchFromModelIds,
+  propositionAnchoredInSearch,
 } from '@/lib/admin/research/sakssok/local-ai';
 
 async function run() {
@@ -25,6 +27,41 @@ async function run() {
   const prop = fallbackArgumentProposition('Bompenger på riksvei');
   assert.match(prop, /bompenger/i);
   assert.ok(prop.endsWith('?'));
+
+  assert.ok(
+    propositionAnchoredInSearch(
+      'Bør bompenger på riksvei økes?',
+      'bompenger på riksvei',
+    ),
+  );
+  assert.equal(
+    propositionAnchoredInSearch(
+      'Bør selvkjørende biler tillates i EU uten felles ansvar for ulykker?',
+      'Selvkjørende biler i EU',
+      [],
+    ),
+    false,
+  );
+
+  const relevanceBatch = ['det:1', 'det:2', 'relax:3', 'relax:4'];
+  const strict = new Set(['det:1', 'det:2']);
+  const failedOnlyStrict = applyAiRelevanceBatchOutcome({
+    batchIds: relevanceBatch,
+    strictDeterministicIds: strict,
+    outcome: { kind: 'keep_batch' },
+  });
+  assert.deepEqual(failedOnlyStrict.sort(), ['det:1', 'det:2']);
+
+  const selectedKeepsStrict = applyAiRelevanceBatchOutcome({
+    batchIds: relevanceBatch,
+    strictDeterministicIds: strict,
+    outcome: { kind: 'selected', relevantIds: new Set(['relax:3']) },
+  });
+  assert.ok(selectedKeepsStrict.includes('det:1'));
+  assert.ok(selectedKeepsStrict.includes('det:2'));
+  assert.ok(selectedKeepsStrict.includes('relax:3'));
+  assert.equal(selectedKeepsStrict.includes('det:2'), true);
+  assert.equal(selectedKeepsStrict.includes('relax:4'), false);
 
   console.log('lib/admin/research/sakssok/local-ai.relevance.test.ts: ok');
 }

@@ -26,6 +26,7 @@ import {
   enqueueSakssokJob,
   getActiveSakssokDossierId,
   isSakssokJobRunning,
+  resolveSakssokDossierJobTimeoutMs,
   staleRunningCutoffIso,
 } from '@/lib/admin/research/sakssok/job-queue';
 import { getServiceSupabase } from '@/lib/supabase';
@@ -172,7 +173,29 @@ async function patchDossier(
   if (error) throw error;
 }
 
-export async function runSakssokDossierJob(dossierId: string): Promise<void> {
+function withSakssokJobTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(
+        new Error(
+          `Sakssøk-jobben avbrøt etter ${Math.round(timeoutMs / 60_000)} minutter (tidsfrist).`,
+        ),
+      );
+    }, timeoutMs);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
+async function runSakssokDossierJobBody(dossierId: string): Promise<void> {
   let subSearches: SakssokSubSearch[] = [];
   try {
     const row = await getSakssokDossierById(dossierId);
@@ -275,6 +298,7 @@ export async function runSakssokDossierJob(dossierId: string): Promise<void> {
       buildAiRelevanceCandidateHits(mergedHits, searchCtx.problemProfile, {
         englishQueries: englishForFilter,
       });
+    const strictDeterministicIds = new Set(deterministicHits.map((h) => h.id));
 
     let hitsForDossier = deterministicHits;
     let hitsPreFilteredForDossier = false;
@@ -286,6 +310,7 @@ export async function runSakssokDossierJob(dossierId: string): Promise<void> {
         title: h.title,
         excerpt: (h.bodyText ?? h.snippet).slice(0, 400),
       })),
+      strictDeterministicIds,
     });
     if (aiRelevant.kind === 'ok') {
       hitsForDossier = aiCandidateHits.filter((h) => aiRelevant.relevantIds.has(h.id));
@@ -356,6 +381,11 @@ export async function runSakssokDossierJob(dossierId: string): Promise<void> {
   } finally {
     endSakssokSearchJob();
   }
+}
+
+export async function runSakssokDossierJob(dossierId: string): Promise<void> {
+  const timeoutMs = resolveSakssokDossierJobTimeoutMs();
+  await withSakssokJobTimeout(runSakssokDossierJobBody(dossierId), timeoutMs);
 }
 
 function dedupeHits(hits: SakssokSourceHit[]): SakssokSourceHit[] {
