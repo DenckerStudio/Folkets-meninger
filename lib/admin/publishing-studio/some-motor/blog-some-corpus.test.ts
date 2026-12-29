@@ -66,6 +66,7 @@ if (rich.ok) {
   assert.match(rich.sourceCorpus, /Artikkel \(utdrag\)/);
   assert.match(rich.suggestedBody, /forby reklame|fossil/i);
   assert.doesNotMatch(rich.suggestedBody, /les mer på Folkets Meninger/i);
+  assert.doesNotMatch(rich.sourceCorpus, /BakgrunnMDG/i);
 }
 
 assert.match(formatMilestoneLabel('soon:2027-01-07'), /Votering planlagt 7\. januar 2027/);

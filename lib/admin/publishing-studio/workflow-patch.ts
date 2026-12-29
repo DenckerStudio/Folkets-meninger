@@ -17,6 +17,7 @@ const SOME_CONTENT_KEYS = [
   'related_kind',
   'related_id',
   'related_title',
+  'thread_parts',
 ] as const;
 
 const NEWSLETTER_CONTENT_KEYS = [

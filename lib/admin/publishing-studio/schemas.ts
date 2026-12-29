@@ -43,10 +43,18 @@ export const someDraftCreateSchema = someDraftCoreSchema
     workflow_status: clientWorkflowStatusSchema.optional().default('draft'),
   });
 
+const someThreadPartSchema = z.object({
+  partIndex: z.number().int().min(0),
+  bodyText: z.string().max(4000),
+});
+
 export const someDraftPatchSchema = someDraftCoreSchema
   .partial()
   .extend({
     postiz_draft_ref: z.string().max(200).nullable().optional(),
+    thread_parts: z.array(someThreadPartSchema).max(6).optional(),
+    case_key: z.string().max(200).nullable().optional(),
+    quality_gate: z.record(z.string(), z.unknown()).optional(),
   })
   .refine((value) => Object.keys(value).length > 0, { message: 'Tom oppdatering' });
 

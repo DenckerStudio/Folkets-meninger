@@ -7,7 +7,12 @@ import {
   AUTO_SOME_CHANNELS,
   readSomeMotorFreshnessConfig,
 } from '@/lib/admin/publishing-studio/some-motor/config';
+import { threadPartsToPrimaryBody } from '@/lib/admin/publishing-studio/some-motor/compose-thread';
+import { composeSomeThreadWithOptionalLlm } from '@/lib/admin/publishing-studio/some-motor/compose-thread-llm';
+import { buildBlogSlugToIssueIdMap } from '@/lib/admin/publishing-studio/some-motor/blog-issue-map';
 import { runSomeMotorEditorialGuard } from '@/lib/admin/publishing-studio/some-motor/editorial-guard';
+import { buildSomeDraftStorageQualityFieldsAsync } from '@/lib/admin/publishing-studio/some-quality-storage';
+import { isSomeQualityGatePassed } from '@/lib/admin/publishing-studio/some-motor/quality-gate-pass';
 import { evaluateSomeMotorIssueFreshness } from '@/lib/admin/publishing-studio/some-motor/freshness';
 import { loadSomeMotorPoliticianSurnameSet } from '@/lib/admin/publishing-studio/some-motor/politician-surnames-loader';
 import type {
@@ -19,7 +24,7 @@ import type {
 import { resolveBlogSafeChannelFingerprint } from '@/lib/admin/publishing-studio/some-motor/generation-fingerprint';
 import { checkSakDraftDedupForChannel } from '@/lib/admin/publishing-studio/some-motor/sak-draft-dedupe';
 import { isPublishingReadySomeBody } from '@/lib/admin/publishing-studio/some-motor/text-complete';
-import { createAutoSomeDraftIfAbsent } from '@/lib/admin/publishing-studio/service';
+import { createAutoSomeDraftIfAbsent, listSomeDraftsForAdmin } from '@/lib/admin/publishing-studio/service';
 
 export type RunSomeMotorOptions = {
   sourceKinds?: SomeMotorAutoSourceKind[];
@@ -34,6 +39,11 @@ export async function runSomeMotorGeneration(
   options: RunSomeMotorOptions = {},
 ): Promise<SomeMotorRunResult> {
   const config = readSomeMotorFreshnessConfig();
+  const [{ drafts: motorDrafts }, blogSlugToIssueId] = await Promise.all([
+    listSomeDraftsForAdmin({ includeRejected: true }),
+    buildBlogSlugToIssueIdMap(),
+  ]);
+  const motorQualityContext = { allDrafts: motorDrafts, blogSlugToIssueId };
   const collected = await collectSomeMotorCandidates(now, config);
   let candidates = collected.candidates;
   const skipped: SomeMotorSkipEntry[] = [...collected.preSkipped];
@@ -160,6 +170,58 @@ export async function runSomeMotorGeneration(
         continue;
       }
 
+      const threadResult = await composeSomeThreadWithOptionalLlm({
+        channel,
+        corpus: candidate.sourceCorpus,
+        lead: composed.bodyText,
+        linkUrl: composed.linkUrl,
+        hashtags: composed.hashtags,
+        generationFingerprint: fingerprint,
+        internalFactReceipt: candidate.factReceipt,
+        relatedTitle: candidate.relatedTitle,
+      });
+      if (!threadResult.ok) {
+        skipped.push({
+          fingerprint,
+          reason: 'quality_gate',
+          detail: threadResult.flagReason ?? 'Tråden kunne ikke bygges.',
+        });
+        continue;
+      }
+      const threadParts = threadResult.parts;
+      const threadedBody = threadPartsToPrimaryBody(threadParts) || composed.bodyText;
+      const storageQuality = await buildSomeDraftStorageQualityFieldsAsync({
+        channel,
+        bodyText: threadedBody,
+        linkUrl: composed.linkUrl,
+        hashtags: composed.hashtags,
+        threadParts,
+        relatedKind: candidate.relatedKind,
+        relatedId: candidate.relatedId,
+        relatedTitle: candidate.relatedTitle,
+        issueId: candidate.issueId,
+        generationFingerprint: dedup.generationFingerprint,
+        internalFactReceipt: {
+          ...candidate.factReceipt,
+          copySource: composed.copySource,
+          motorGeneratedAt: now.toISOString(),
+          sourceCorpus: candidate.sourceCorpus,
+        },
+        sourceCorpus: candidate.sourceCorpus,
+        context: motorQualityContext,
+      });
+      if (!isSomeQualityGatePassed(storageQuality.quality_gate)) {
+        const reasons = Array.isArray((storageQuality.quality_gate as { reasons?: string[] }).reasons)
+          ? (storageQuality.quality_gate as { reasons: string[] }).reasons
+          : ['Kvalitetssperre'];
+        skipped.push({
+          fingerprint,
+          reason: 'quality_gate',
+          detail: reasons.join(' '),
+        });
+        continue;
+      }
+
       if (options.dryRun) {
         previews.push({
           fingerprint,
@@ -177,7 +239,7 @@ export async function runSomeMotorGeneration(
       const inserted = await createAutoSomeDraftIfAbsent(
         {
           channel,
-          body_text: composed.bodyText,
+          body_text: threadedBody,
           link_url: composed.linkUrl,
           hashtags: composed.hashtags,
           related_kind: candidate.relatedKind,
@@ -190,6 +252,9 @@ export async function runSomeMotorGeneration(
             copySource: composed.copySource,
             motorGeneratedAt: now.toISOString(),
           },
+          case_key: storageQuality.case_key,
+          thread_parts: storageQuality.thread_parts,
+          quality_gate: storageQuality.quality_gate,
         },
         actorUserId,
       );

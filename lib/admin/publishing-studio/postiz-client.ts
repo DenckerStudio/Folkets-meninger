@@ -20,6 +20,8 @@ function envIntegrationId(channel: PublishingSomeChannel): string | null {
 export type CreatePostizDraftInput = {
   channel: PublishingSomeChannel;
   content: string;
+  /** Flere deler = tråd/svar-kjede i Postiz (første del brukes som fallback for content). */
+  contentParts?: string[];
   publishAtUtc: string;
   type?: 'draft' | 'schedule';
 };
@@ -27,6 +29,7 @@ export type CreatePostizDraftInput = {
 export type BuildPostizCreatePostRequestBodyInput = CreatePostizDraftInput & {
   integrationId: string;
   type: 'draft' | 'schedule';
+  contentParts?: string[];
 };
 
 /** Postiz krever kanalspesifikke settings — se docs.postiz.com/public-api/providers/* */
@@ -49,6 +52,10 @@ export function buildPostizIntegrationSettings(
 export function buildPostizCreatePostRequestBody(
   input: BuildPostizCreatePostRequestBodyInput,
 ): Record<string, unknown> {
+  const parts =
+    input.contentParts && input.contentParts.length > 0
+      ? input.contentParts
+      : [input.content];
   return {
     type: input.type,
     date: input.publishAtUtc,
@@ -58,7 +65,7 @@ export function buildPostizCreatePostRequestBody(
     posts: [
       {
         integration: { id: input.integrationId },
-        value: [{ content: input.content, image: [] as string[] }],
+        value: parts.map((content) => ({ content, image: [] as string[] })),
         settings: buildPostizIntegrationSettings(input.channel),
       },
     ],
@@ -109,6 +116,89 @@ function sanitizePostizErrorSnippet(text: string): string {
   return text.replace(/\b(api[_-]?key|authorization|bearer)\b/gi, '[redacted]').slice(0, 200);
 }
 
+export type PostizMutationResult =
+  | { ok: true }
+  | { ok: false; status: number; error: string };
+
+async function postizAuthorizedFetch(
+  path: string,
+  init: RequestInit,
+): Promise<{ res: Response; rawText: string } | PostizMutationResult> {
+  const base = resolvePostizApiBase();
+  const auth = resolvePostizAuthHeader();
+  if (!base || !auth) {
+    return {
+      ok: false,
+      status: 503,
+      error: 'Postiz er ikke konfigurert i miljøet (mangler API-URL eller nøkkel).',
+    };
+  }
+  try {
+    const res = await fetch(`${base.replace(/\/+$/, '')}${path}`, {
+      ...init,
+      headers: {
+        Authorization: auth,
+        Accept: 'application/json',
+        ...(init.headers ?? {}),
+      },
+      cache: 'no-store',
+    });
+    const rawText = await res.text().catch(() => '');
+    return { res, rawText };
+  } catch (error) {
+    return {
+      ok: false,
+      status: 502,
+      error: error instanceof Error ? error.message : 'Kunne ikke nå Postiz.',
+    };
+  }
+}
+
+export async function deletePostizPostFromStudio(postId: string): Promise<PostizMutationResult> {
+  const trimmed = postId.trim();
+  if (!trimmed) {
+    return { ok: false, status: 400, error: 'Mangler Postiz-innlegg-id.' };
+  }
+  const fetched = await postizAuthorizedFetch(`/posts/${encodeURIComponent(trimmed)}`, {
+    method: 'DELETE',
+  });
+  if ('ok' in fetched && fetched.ok === false) return fetched;
+  const { res, rawText } = fetched as { res: Response; rawText: string };
+  if (!res.ok) {
+    return {
+      ok: false,
+      status: 502,
+      error: `Postiz kunne ikke slette innlegget (HTTP ${res.status})${rawText ? `: ${sanitizePostizErrorSnippet(rawText)}` : ''}.`,
+    };
+  }
+  return { ok: true };
+}
+
+export async function reschedulePostizPostFromStudio(
+  postId: string,
+  publishAtUtc: string,
+): Promise<PostizMutationResult> {
+  const trimmed = postId.trim();
+  if (!trimmed) {
+    return { ok: false, status: 400, error: 'Mangler Postiz-innlegg-id.' };
+  }
+  const fetched = await postizAuthorizedFetch(`/posts/${encodeURIComponent(trimmed)}/date`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ date: publishAtUtc, action: 'schedule' }),
+  });
+  if ('ok' in fetched && fetched.ok === false) return fetched;
+  const { res, rawText } = fetched as { res: Response; rawText: string };
+  if (!res.ok) {
+    return {
+      ok: false,
+      status: 502,
+      error: `Postiz kunne ikke flytte tidspunkt (HTTP ${res.status})${rawText ? `: ${sanitizePostizErrorSnippet(rawText)}` : ''}.`,
+    };
+  }
+  return { ok: true };
+}
+
 export async function createPostizDraftFromStudio(
   input: CreatePostizDraftInput,
 ): Promise<CreatePostizDraftResult> {
@@ -135,6 +225,7 @@ export async function createPostizDraftFromStudio(
   const body = buildPostizCreatePostRequestBody({
     channel: input.channel,
     content: input.content,
+    contentParts: input.contentParts,
     publishAtUtc: input.publishAtUtc,
     integrationId,
     type: postizType,

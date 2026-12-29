@@ -313,6 +313,16 @@ export async function handleSomeDraftPostizPlanPost(
     }
   }
 
+  const threadContents =
+    draft.threadParts.length > 0
+      ? draft.threadParts.map((part, index, arr) =>
+          composeSomePostText({
+            body: part.bodyText,
+            linkUrl: index === arr.length - 1 ? linkUrlForPostiz : null,
+            hashtags: index === arr.length - 1 ? draft.hashtags : [],
+          }),
+        )
+      : undefined;
   const postiz = await createPostizDraftFromStudio({
     channel: draft.channel,
     content: composeSomePostText({
@@ -320,6 +330,7 @@ export async function handleSomeDraftPostizPlanPost(
       linkUrl: linkUrlForPostiz,
       hashtags: draft.hashtags,
     }),
+    contentParts: threadContents,
     publishAtUtc: publishAt,
     type: 'draft',
   });
