@@ -11,17 +11,26 @@ import type { OppfangetListResponse } from '@/lib/admin/oppfanget/types';
 
 export type OppfangetRowWithScores = OppfangetRow & Partial<OppfangetRelevanceScore>;
 
+export type OppfangetDisplayPipelineOptions = {
+  /** Reddit-arkiv (`type=reddit`) viser historikk uten 90-dagers ferskhetsfilter. */
+  skipFreshnessFilter?: boolean;
+};
+
 /** Felles filter (ferskhet) + relevanssortering for Research og `/api/admin/oppfanget`. */
 export async function prepareOppfangetRowsForAdminDisplay(
   rows: OppfangetRow[],
+  options: OppfangetDisplayPipelineOptions = {},
 ): Promise<OppfangetRowWithScores[]> {
-  const filtered = await filterOppfangetRowsByFreshnessAsync(rows);
+  const filtered = options.skipFreshnessFilter
+    ? rows
+    : await filterOppfangetRowsByFreshnessAsync(rows);
   return rankOppfangetRowsByRelevance(filtered);
 }
 
 export async function enrichOppfangetListResponse(
   list: OppfangetListResponse,
+  options: OppfangetDisplayPipelineOptions = {},
 ): Promise<OppfangetListResponse & { rows: OppfangetRowWithScores[] }> {
-  const rows = await prepareOppfangetRowsForAdminDisplay(list.rows);
+  const rows = await prepareOppfangetRowsForAdminDisplay(list.rows, options);
   return { ...list, rows };
 }
