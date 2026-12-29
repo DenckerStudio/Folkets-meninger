@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export const metadata = buildPageMetadata({
   title: 'Støtt Folkets Meninger',
   description:
-    'Valgfri engangsdonasjon for å støtte drift og videre utvikling. Gir ikke abonnement eller ekstra stemme.',
+    'Frivillig støtte til driften av nettstedet. Gir ikke abonnement eller ekstra stemme.',
   canonicalPath: routes.stott,
 });
 
@@ -38,7 +38,7 @@ export default async function StottPage({
     <TrustDocLayout
       eyebrow="Støtte"
       title="Støtt Folkets Meninger"
-      description="Engangsdonasjon via Stripe. Pengene går til drift — det opprettes ikke abonnement eller ekstra stemme."
+      description="Frivillig støtte til driften via Stripe. Pengene går til drift — det opprettes ikke abonnement eller ekstra stemme."
     >
       <StottDonationClient donateReturn={donateReturn} />
     </TrustDocLayout>

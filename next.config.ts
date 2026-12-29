@@ -21,13 +21,6 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  /** Speiler serverflagg til klient ved build (Coolify runtime-env alene når ikke rebuild). */
-  env: {
-    NEXT_PUBLIC_FM_PUBLIC_DONATIONS_ENABLED:
-      process.env.NEXT_PUBLIC_FM_PUBLIC_DONATIONS_ENABLED ??
-      process.env.FM_PUBLIC_DONATIONS_ENABLED ??
-      '',
-  },
   serverExternalPackages: ['capjs-core', 'esbuild'],
   async headers() {
     return [

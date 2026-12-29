@@ -71,19 +71,9 @@ export function isUserLlmAssistEnabled(): boolean {
   return isUserByokEnabled();
 }
 
-/**
- * Leses med statiske process.env-referanser (ikke dynamisk nøkkel) slik at Next.js
- * kan inline NEXT_PUBLIC_* i klientbündler.
- */
-function publicDonationsEnvRaw(): string | undefined {
-  const serverFlag = process.env.FM_PUBLIC_DONATIONS_ENABLED?.trim();
-  if (serverFlag) return serverFlag;
-  return process.env.NEXT_PUBLIC_FM_PUBLIC_DONATIONS_ENABLED?.trim();
-}
-
-/** Offentlig engangsdonasjon (/stott, footer-lenke). Av som standard til Mathias slår det på. */
+/** Server/API: kun runtime `FM_PUBLIC_DONATIONS_ENABLED` (ikke bake-in fra NEXT_PUBLIC). */
 export function isPublicDonationsEnabled(): boolean {
-  const raw = publicDonationsEnvRaw();
+  const raw = process.env.FM_PUBLIC_DONATIONS_ENABLED?.trim();
   if (raw === undefined) return false;
   const lower = raw.toLowerCase();
   if (TRUTHY.has(lower)) return true;
@@ -91,11 +81,7 @@ export function isPublicDonationsEnabled(): boolean {
   return false;
 }
 
-/**
- * Klientkomponenter uten serverprop: bruk NEXT_PUBLIC_FM_PUBLIC_DONATIONS_ENABLED
- * (speiles fra FM_PUBLIC_DONATIONS_ENABLED i next.config ved build). Foretrekk
- * serverprop `publicDonationsEnabled` i footer/min-side for runtime-korrekt SSR.
- */
+/** Klient uten serverprop — statisk NEXT_PUBLIC_* (footer bruker serverprop). */
 export function isPublicDonationsEnabledPublic(): boolean {
   const raw = process.env.NEXT_PUBLIC_FM_PUBLIC_DONATIONS_ENABLED?.trim();
   if (raw === undefined) return false;
@@ -109,4 +95,4 @@ export const STEMME_PLUS_PURCHASES_BLOCKED_MESSAGE =
   'Stemme+ er midlertidig ikke tilgjengelig for nye abonnement. Eksisterende abonnement kan administreres i innstillinger.';
 
 export const PUBLIC_DONATIONS_DISABLED_MESSAGE =
-  'Donasjon er ikke tilgjengelig akkurat nå. Takk for interessen.';
+  'Frivillig støtte til driften er ikke tilgjengelig akkurat nå. Takk for interessen.';

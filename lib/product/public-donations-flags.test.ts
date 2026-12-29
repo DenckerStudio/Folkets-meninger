@@ -14,7 +14,11 @@ assert.doesNotMatch(
   /isPublicDonationsEnabled[\s\S]*readEnvFlag\(/,
 );
 assert.match(src, /process\.env\.FM_PUBLIC_DONATIONS_ENABLED/);
-assert.match(src, /process\.env\.NEXT_PUBLIC_FM_PUBLIC_DONATIONS_ENABLED/);
+const serverFn = src.slice(
+  src.indexOf('export function isPublicDonationsEnabled'),
+  src.indexOf('export function isPublicDonationsEnabledPublic'),
+);
+assert.doesNotMatch(serverFn, /NEXT_PUBLIC_FM_PUBLIC_DONATIONS_ENABLED/);
 
 const prevFm = process.env.FM_PUBLIC_DONATIONS_ENABLED;
 const prevPublic = process.env.NEXT_PUBLIC_FM_PUBLIC_DONATIONS_ENABLED;
@@ -39,8 +43,12 @@ try {
 
   delete process.env.FM_PUBLIC_DONATIONS_ENABLED;
   process.env.NEXT_PUBLIC_FM_PUBLIC_DONATIONS_ENABLED = 'yes';
-  assert.equal(isPublicDonationsEnabled(), true);
+  assert.equal(isPublicDonationsEnabled(), false);
   assert.equal(isPublicDonationsEnabledPublic(), true);
+
+  process.env.FM_PUBLIC_DONATIONS_ENABLED = 'false';
+  process.env.NEXT_PUBLIC_FM_PUBLIC_DONATIONS_ENABLED = 'true';
+  assert.equal(isPublicDonationsEnabled(), false);
 } finally {
   restore();
 }

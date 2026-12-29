@@ -13,15 +13,13 @@ assert.equal(stripDonateQueryFromSearch('?donate=success'), '');
 assert.equal(stripDonateQueryFromSearch('?donate=success&foo=1'), '?foo=1');
 assert.equal(stripDonateQueryFromSearch('?foo=1'), '?foo=1');
 
-const clientSrc = readFileSync(
-  new URL('./stott-donation-client.tsx', import.meta.url),
+const bannerSrc = readFileSync(
+  new URL('./stott-donation-return-banner.tsx', import.meta.url),
   'utf8',
 );
-const pageSrc = readFileSync(
-  new URL('../../app/stott/page.tsx', import.meta.url),
-  'utf8',
-);
-assert.match(clientSrc, /donateReturn/);
-assert.match(pageSrc, /donateReturn/);
+assert.match(bannerSrc, /history\.replaceState/);
+assert.doesNotMatch(bannerSrc, /useRouter/);
+assert.match(bannerSrc, /useState/);
+assert.match(bannerSrc, /Takk for støtten/);
 
 console.log('components/donations/stott-donation-return-banner.test.ts ok');

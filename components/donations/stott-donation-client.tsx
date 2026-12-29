@@ -31,7 +31,7 @@ export function StottDonationClient({
       });
       const json = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
       if (!res.ok) {
-        throw new Error(json.error || 'Kunne ikke starte donasjon');
+        throw new Error(json.error || 'Kunne ikke starte betaling');
       }
       if (typeof json.url === 'string') {
         window.location.href = json.url;
@@ -39,7 +39,7 @@ export function StottDonationClient({
       }
       throw new Error('Fant ingen betalingsside.');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Kunne ikke starte donasjon');
+      setError(e instanceof Error ? e.message : 'Kunne ikke starte betaling');
     } finally {
       setBusy(false);
     }
@@ -49,8 +49,8 @@ export function StottDonationClient({
     <div className="space-y-4">
       <StottDonationReturnBanner donateReturn={donateReturn} />
       <p className="text-sm leading-relaxed text-muted-foreground">
-        Donasjonen er frivillig og gir ikke tilgang til betalte funksjoner. Du kan donere med eller uten
-        innlogging.
+        Dette er frivillig støtte til driften. Beløpet gir ikke tilgang til betalte funksjoner. Du kan
+        betale med eller uten innlogging.
       </p>
       {error ? (
         <p className="text-sm text-destructive" role="alert">
@@ -59,7 +59,7 @@ export function StottDonationClient({
       ) : null}
       <StemmePlusAmountPicker
         title="Velg beløp"
-        description={`Engangsbetaling fra ${ONE_TIME_DONATION_MIN_NOK} kr.`}
+        description={`Engangsbeløp fra ${ONE_TIME_DONATION_MIN_NOK} kr.`}
         quickAmounts={DONATION_QUICK_AMOUNTS_NOK}
         defaultAmount={DONATION_QUICK_AMOUNTS_NOK[0] ?? ONE_TIME_DONATION_MIN_NOK}
         minNok={ONE_TIME_DONATION_MIN_NOK}

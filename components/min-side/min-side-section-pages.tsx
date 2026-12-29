@@ -214,7 +214,7 @@ export function MinSideInnstillingerPage({
                   <Link href={routes.stott} className="font-medium text-brand hover:underline">
                     Støtt Folkets Meninger
                   </Link>{' '}
-                  med valgfri engangsdonasjon.
+                  med frivillig støtte til driften.
                 </p>
               ) : null}
               <ProfilePrivacy userId={userId} accountDeletionPlacement="none" />

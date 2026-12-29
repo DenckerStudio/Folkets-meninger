@@ -1,7 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 
 export type StottDonateReturnState = 'success' | 'cancel' | null;
 
@@ -25,30 +24,30 @@ export function StottDonationReturnBanner({
 }: {
   donateReturn: StottDonateReturnState;
 }) {
-  const router = useRouter();
+  const [banner] = useState<StottDonateReturnState>(() => donateReturn);
 
   useEffect(() => {
-    if (!donateReturn) return;
+    if (!banner || typeof window === 'undefined') return;
     const path = window.location.pathname;
     const cleaned = stripDonateQueryFromSearch(window.location.search);
-    router.replace(`${path}${cleaned}`, { scroll: false });
-  }, [donateReturn, router]);
+    window.history.replaceState(window.history.state, '', `${path}${cleaned}`);
+  }, [banner]);
 
-  if (donateReturn === 'success') {
+  if (banner === 'success') {
     return (
       <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-900 dark:text-emerald-100">
-        <p className="font-semibold">Takk for donasjonen!</p>
+        <p className="font-semibold">Takk for støtten!</p>
         <p className="mt-1 text-emerald-800/90 dark:text-emerald-100/90">
-          Vi har mottatt betalingen. Donasjonen gir ikke abonnement eller ekstra stemme.
+          Vi har mottatt betalingen. Frivillig støtte til driften gir ikke abonnement eller ekstra stemme.
         </p>
       </div>
     );
   }
 
-  if (donateReturn === 'cancel') {
+  if (banner === 'cancel') {
     return (
       <div className="rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-        Donasjonen ble avbrutt. Du kan prøve igjen når du vil.
+        Betalingen ble avbrutt. Du kan prøve igjen når du vil.
       </div>
     );
   }
