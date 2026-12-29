@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { assertPublishingStudioFlowE2eApi } from '@/lib/admin/publishing-studio/e2e-flow-guard';
+import { DEFAULT_SHLINK_BASE_URL } from '@/lib/admin/shlink/defaults';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
   return NextResponse.json(
     {
       shortCode: 'e2e-flow',
-      shortUrl: 'https://lenke.heyklever.app/e2e-flow',
+      shortUrl: `${DEFAULT_SHLINK_BASE_URL}/e2e-flow`,
       longUrl,
       dateCreated: '2026-12-27T12:00:00.000Z',
       tags: ['e2e'],
