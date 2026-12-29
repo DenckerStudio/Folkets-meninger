@@ -12,7 +12,6 @@ import { usePoliticalConsent } from '@/hooks/use-political-consent';
 import { pollBallotSlugPhrase } from '@/lib/polls/ballot-buttons';
 import { STANCE_LOCKED_UI_HEADING } from '@/lib/stances/issue-stance-locked';
 import { SAK_STANCE_SECTION_ANCHOR_ID, sakStanceSectionHeadingId } from '@/lib/sak/anchors';
-import { SakDelBar } from '@/components/sak/sak-del-bar';
 import { SakNextStepCard } from '@/components/sak/sak-next-step-card';
 import { SakStanceInlineComparison } from '@/components/sak/sak-stance-inline-comparison';
 import { SakTrialStanceSaveCta } from '@/components/sak/sak-trial-stance-save-cta';
@@ -235,13 +234,6 @@ export default function StanceSection({
         </div>
       )}
 
-      <SakDelBar
-        sakId={sakId}
-        title={sakTitle ?? 'Stortingssak'}
-        description={sakSummary}
-        className="mb-6"
-      />
-
       <div
         data-fm-political-ui=""
         className="rr-mask mb-6 grid grid-cols-3 gap-2 sm:mb-8 sm:gap-4"
@@ -346,13 +338,6 @@ export default function StanceSection({
       {displayStance ? (
         <>
           <SakStanceInlineComparison sakId={sakId} userStance={displayStance} />
-          <SakDelBar
-            sakId={sakId}
-            title={sakTitle ?? 'Stortingssak'}
-            description={sakSummary}
-            emphasize
-            className="mt-4"
-          />
         </>
       ) : null}
 

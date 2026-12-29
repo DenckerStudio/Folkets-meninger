@@ -38,7 +38,8 @@ assert.match(
   'SakPageActions skal scrolle til holdningskortet',
 );
 assert.match(stanceSrc, /id=\{SAK_STANCE_SECTION_ANCHOR_ID\}/, 'stance-section skal ha anker-id');
-assert.match(stanceSrc, /SakDelBar/, 'stance-section skal ha Del-kontroller');
+assert.doesNotMatch(stanceSrc, /SakDelBar/, 'stance-section skal ikke ha innebygde Del-kontroller');
+assert.match(actionsSrc, /ShareTrigger/, 'SakPageActions skal ha én del-trigger øverst på siden');
 assert.match(stanceSrc, /SakStanceInlineComparison/, 'stance-section skal vise sammenligning etter stemme');
 assert.match(stanceSrc, /SakTrialStanceSaveCta/, 'stance-section skal vise lagre-prøvestemme CTA');
 assert.match(stanceSrc, /writeTrialStance/, 'stance-section skal lagre prøvestemme lokalt');

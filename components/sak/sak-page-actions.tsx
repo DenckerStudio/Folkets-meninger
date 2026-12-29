@@ -32,8 +32,10 @@ export function SakPageActions({ sakId, title, description, className = '' }: Sa
     >
       <PdfDownloadButton href={`/api/pdf/sak/${encodeURIComponent(sakId)}`} />
       <ShareTrigger
+        data-testid="sak-share-trigger"
         label="Del sak"
         dialogTitle="Del saken"
+        openDialogOnClick
         url={sakUrl}
         title={title}
         text={`Se denne saken på Folkets Meninger: ${title}`}
