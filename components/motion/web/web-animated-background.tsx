@@ -8,13 +8,18 @@
 
 import { cn } from '@/lib/utils';
 import { AnimatePresence, Transition, motion } from 'motion/react';
-import { Children, cloneElement, ReactElement, useState, useId } from 'react';
+import { Children, cloneElement, type ReactElement, useId, useState } from 'react';
+
+type AnimatedBackgroundChild = ReactElement<{
+  'data-id': string;
+  className?: string;
+  children?: React.ReactNode;
+}>;
 
 export type AnimatedBackgroundProps = {
-  children:
-    | ReactElement<{ 'data-id': string }>[]
-    | ReactElement<{ 'data-id': string }>;
-  defaultValue?: string;
+  children: AnimatedBackgroundChild | AnimatedBackgroundChild[];
+  /** Controlled active id; when omitted, selection is managed internally. */
+  value?: string | null;
   onValueChange?: (newActiveId: string | null) => void;
   className?: string;
   transition?: Transition;
@@ -23,24 +28,25 @@ export type AnimatedBackgroundProps = {
 
 export function AnimatedBackground({
   children,
-  defaultValue,
+  value,
   onValueChange,
   className,
   transition,
   enableHover = false,
 }: AnimatedBackgroundProps) {
-  const [activeId, setActiveId] = useState<string | null>(defaultValue ?? null);
+  const [internalId, setInternalId] = useState<string | null>(null);
   const uniqueId = useId();
+  const isControlled = value !== undefined;
+  const activeId = isControlled ? value : internalId;
 
   const handleSetActiveId = (id: string | null) => {
-    setActiveId(id);
-
-    if (onValueChange) {
-      onValueChange(id);
+    if (!isControlled) {
+      setInternalId(id);
     }
+    onValueChange?.(id);
   };
 
-  return Children.map(children, (child: any, index) => {
+  return Children.map(children, (child: AnimatedBackgroundChild, index) => {
     const id = child.props['data-id'];
 
     const interactionProps = enableHover
@@ -59,7 +65,7 @@ export function AnimatedBackground({
         className: cn('relative inline-flex', child.props.className),
         'data-checked': activeId === id ? 'true' : 'false',
         ...interactionProps,
-      },
+      } as Record<string, unknown>,
       <>
         <AnimatePresence initial={false}>
           {activeId === id && (
@@ -67,18 +73,14 @@ export function AnimatedBackground({
               layoutId={`background-${uniqueId}`}
               className={cn('absolute inset-0', className)}
               transition={transition}
-              initial={{ opacity: defaultValue ? 1 : 0 }}
-              animate={{
-                opacity: 1,
-              }}
-              exit={{
-                opacity: 0,
-              }}
+              initial={{ opacity: 1 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
             />
           )}
         </AnimatePresence>
-        <div className='z-10'>{child.props.children}</div>
-      </>
+        <div className="z-10">{child.props.children}</div>
+      </>,
     );
   });
 }

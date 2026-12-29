@@ -94,7 +94,10 @@ export function FrontpageCommunitySection({
           <p className="text-sm text-muted-foreground">Les hva folk debatterer — og del din egen mening.</p>
         </div>
         {opinionsFailed ? (
-          <FrontpageEmptyState action={{ href: routes.folketsMeninger, label: 'Gå til debatten' }}>
+          <FrontpageEmptyState
+            title="Kunne ikke laste"
+            action={{ href: routes.folketsMeninger, label: 'Gå til debatten' }}
+          >
             Kunne ikke laste meninger akkurat nå.
           </FrontpageEmptyState>
         ) : opinions.length ? (
@@ -127,7 +130,10 @@ export function FrontpageCommunitySection({
           <p className="text-sm text-muted-foreground">Stem med Nei, Blank eller Ja — uten at navnet vises.</p>
         </div>
         {pollsFailed ? (
-          <FrontpageEmptyState action={{ href: routes.avstemninger, label: 'Gå til avstemninger' }}>
+          <FrontpageEmptyState
+            title="Kunne ikke laste"
+            action={{ href: routes.avstemninger, label: 'Gå til avstemninger' }}
+          >
             Avstemninger er midlertidig utilgjengelige.
           </FrontpageEmptyState>
         ) : (

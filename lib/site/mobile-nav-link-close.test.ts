@@ -7,7 +7,7 @@ import { describe, it } from 'node:test';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 describe('mobile nav close on navigation', () => {
-  it('public and landing drawers use shared link close helpers', () => {
+  it('public and landing drawers delegate link close on menu click', () => {
     const publicNav = readFileSync(
       path.join(root, 'components/site/app-public-mobile-nav.tsx'),
       'utf8',
@@ -16,8 +16,10 @@ describe('mobile nav close on navigation', () => {
       path.join(root, 'components/landing-mobile-menu.tsx'),
       'utf8',
     );
-    assert.match(publicNav, /mobileNavLinkCloseHandlers/);
-    assert.match(landing, /mobileNavLinkCloseHandlers/);
+    assert.match(publicNav, /closeMobileMenuOnNavigateClick/);
+    assert.match(landing, /closeMobileMenuOnNavigateClick/);
+    assert.doesNotMatch(publicNav, /mobileNavLinkCloseHandlers/);
+    assert.doesNotMatch(landing, /onPointerDown/);
   });
 
   it('chrome providers close on pathname in layout effect', () => {

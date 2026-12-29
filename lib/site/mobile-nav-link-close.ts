@@ -1,18 +1,21 @@
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import type { MouseEvent } from 'react';
 
 type CloseFn = () => void;
 
 /**
- * Touch-friendly close handlers for in-drawer Next.js links.
- * Some mobile browsers defer or drop click after soft navigation; pointerdown
- * closes the overlay immediately while navigation proceeds.
+ * Close the mobile menu when the user activates an in-panel navigation link.
+ * Attach to the menu panel (`onClick`); pathname change still closes via `useCloseMobileMenuOnPathname`.
  */
-export function mobileNavLinkCloseHandlers(close: CloseFn) {
-  return {
-    onClick: close,
-    onPointerDown: (event: ReactPointerEvent<HTMLAnchorElement>) => {
-      if (event.pointerType !== 'touch' || event.button !== 0) return;
-      close();
-    },
-  };
+export function closeMobileMenuOnNavigateClick(
+  event: MouseEvent<HTMLElement>,
+  close: CloseFn,
+) {
+  if (event.defaultPrevented) return;
+  const anchor = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>(
+    'a[href]',
+  );
+  if (!anchor) return;
+  const href = anchor.getAttribute('href');
+  if (!href || href.startsWith('#')) return;
+  close();
 }

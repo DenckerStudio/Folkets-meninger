@@ -8,6 +8,10 @@ import { LandingLogo } from '@/components/landing-logo';
 import { FlagStripe } from '@/components/motion/flag-stripe';
 import { cn } from '@/lib/utils';
 import { routes } from '@/lib/routes';
+import {
+  landingHeaderNavLinkActiveClass,
+  landingHeaderNavLinkClass,
+} from '@/lib/landing/landing-header-nav';
 import { touchTargetLinkClass } from '@/lib/touch-target';
 import { useAuth } from '@/hooks/use-auth';
 import {
@@ -68,15 +72,15 @@ export function LandingHeader() {
             variant="outline"
             className={cn(
               touchTargetLinkClass,
-              'gap-2 border-[#00205b]/15 bg-white text-sm text-[#001433]/80',
-              'hover:border-[#00205b]/30 hover:bg-[#00205b]/[0.04]',
+              'gap-2 border-border bg-background text-sm text-muted-foreground',
+              'hover:border-border hover:bg-muted/50',
             )}
             aria-label="Åpne søk"
             onClick={() => setSearchOpen(true)}
           >
             <Search className="h-4 w-4 shrink-0" aria-hidden />
             <span className="hidden sm:inline">Søk</span>
-            <kbd className="hidden rounded border border-[#00205b]/15 px-1.5 py-0.5 font-mono text-xs lg:inline">
+            <kbd className="hidden rounded border border-border px-1.5 py-0.5 font-mono text-xs lg:inline">
               ⌘K
             </kbd>
           </Button>
@@ -84,9 +88,8 @@ export function LandingHeader() {
           <Link
             href={routes.home}
             className={cn(
-              touchTargetLinkClass,
-              'hidden whitespace-nowrap px-3 text-sm font-medium text-[#001433]/65 transition-colors hover:text-[#ba0c2f] md:inline-flex',
-              pathname === routes.home && 'font-semibold text-[#ba0c2f]',
+              landingHeaderNavLinkClass,
+              pathname === routes.home && landingHeaderNavLinkActiveClass,
             )}
             aria-current={pathname === routes.home ? 'page' : undefined}
           >
@@ -94,19 +97,13 @@ export function LandingHeader() {
           </Link>
           <Link
             href={routes.blogg}
-            className={cn(
-              touchTargetLinkClass,
-              'hidden whitespace-nowrap px-3 text-sm font-medium text-[#001433]/65 transition-colors hover:text-[#ba0c2f] md:inline-flex',
-            )}
+            className={landingHeaderNavLinkClass}
           >
             Blogg
           </Link>
           <Link
             href={routes.omOss}
-            className={cn(
-              touchTargetLinkClass,
-              'hidden whitespace-nowrap px-3 text-sm font-medium text-[#001433]/65 transition-colors hover:text-[#ba0c2f] md:inline-flex',
-            )}
+            className={landingHeaderNavLinkClass}
           >
             Om oss
           </Link>

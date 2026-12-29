@@ -13,7 +13,7 @@ describe('app-public-mobile-nav', () => {
       'utf8',
     );
     assert.match(src, /createPortal\(drawer, document\.body\)/);
-    assert.match(src, /mobileNavLinkCloseHandlers\(close\)/);
+    assert.match(src, /closeMobileMenuOnNavigateClick/);
     assert.match(src, /dashboardSidebarNavItems/);
   });
 

@@ -6,8 +6,6 @@ import { Search } from 'lucide-react';
 import { routes } from '@/lib/routes';
 import { isTverrsokActive } from '@/lib/site-nav-links';
 import { cn } from '@/lib/utils';
-import { mobileNavLinkCloseHandlers } from '@/lib/site/mobile-nav-link-close';
-
 type TverrsokSearchNavLinkProps = {
   variant?: 'desktop' | 'drawer';
   collapsed?: boolean;
@@ -25,12 +23,10 @@ export function TverrsokSearchNavLink({
   const active = isTverrsokActive(pathname);
   const isDrawer = variant === 'drawer';
 
-  const navigateHandlers = onNavigate ? mobileNavLinkCloseHandlers(onNavigate) : undefined;
-
   return (
     <Link
       href={routes.tverrsok}
-      {...navigateHandlers}
+      onClick={onNavigate ? () => onNavigate() : undefined}
       className={cn(
         'flex min-h-11 items-center gap-3 font-medium transition-colors',
         isDrawer

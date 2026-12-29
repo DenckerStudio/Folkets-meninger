@@ -71,7 +71,7 @@ function StackedCards({ icon: Icon }: { icon: LucideIcon }) {
 /** The stacked-card drawing, a title, one line of copy and the actions. */
 export function WebStackedEmptyState({
   icon = Inbox,
-  title = "Ingen treff",
+  title,
   description = "Det er ikke noe å vise her ennå.",
   actions,
   className,
@@ -86,7 +86,9 @@ export function WebStackedEmptyState({
       )}
     >
       <StackedCards icon={icon} />
-      <p className="mt-5 font-medium text-[15px] text-foreground">{title}</p>
+      {title ? (
+        <p className="mt-5 font-medium text-[15px] text-foreground">{title}</p>
+      ) : null}
       <p className="mt-1 max-w-sm text-balance text-[13.5px] text-muted-foreground">
         {description}
       </p>

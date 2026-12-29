@@ -126,9 +126,7 @@ export function Header() {
               )}
             </>
           )}
-          <Suspense fallback={null}>
-            <AppPublicMobileNav />
-          </Suspense>
+          <AppPublicMobileNav />
         </div>
       </nav>
     </header>

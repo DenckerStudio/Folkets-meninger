@@ -89,6 +89,7 @@ export function FrontpageHeroSection({ hero, secondarySaker, loadFailed }: Front
     >
       {loadFailed ? (
         <FrontpageEmptyState
+          title="Kunne ikke laste"
           action={{ href: routes.saker, label: 'Gå til saker' }}
         >
           Kunne ikke laste aktuelle saker akkurat nå.

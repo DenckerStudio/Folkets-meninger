@@ -10,10 +10,11 @@ import { frontpageFocusRing } from '@/components/frontpage/frontpage-section-sha
 export function FrontpageEmptyState({
   children,
   action,
-  title = 'Ingen treff',
+  title,
 }: {
   children: string;
   action?: { href: string; label: string };
+  /** Omit for copy-only empty states; use «Kunne ikke laste» on fetch errors, not «Ingen treff». */
   title?: string;
 }) {
   return (

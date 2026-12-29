@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useId, useMemo, useRef, useSyncExternalStore } from 'react';
+import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Lock, LogIn, Menu, X } from 'lucide-react';
@@ -22,8 +22,8 @@ import { KontaktOssSidebarButton } from '@/components/contact/kontakt-oss-sideba
 import { ProfileMenuAccountTrigger } from '@/components/profile/profile-menu-account-trigger';
 import { loginWithNext } from '@/lib/safe-redirect';
 import { getProfileDisplayName } from '@/lib/profile/user-display';
-import { readNavPreviewMode } from '@/lib/site/nav-preview-fixture';
-import { mobileNavLinkCloseHandlers } from '@/lib/site/mobile-nav-link-close';
+import { AppPublicMobileNavPreviewEffects } from '@/components/site/app-public-mobile-nav-preview';
+import { closeMobileMenuOnNavigateClick } from '@/lib/site/mobile-nav-link-close';
 
 const PANEL_EASE = [0.32, 0.72, 0, 1] as const;
 
@@ -51,16 +51,13 @@ type AppPublicMobileNavProps = {
 
 export function AppPublicMobileNav({ className }: AppPublicMobileNavProps) {
   const pathname = usePathname() ?? '';
-  const searchParams = useSearchParams();
-  const navPreview = readNavPreviewMode(searchParams.get('navPreview'));
   const { user, loading: authLoading } = useAuth();
   const { hiddenHrefs } = useGuestNavVisibility();
   const isLoggedIn = Boolean(user);
   const loginHref = loginWithNext(pathname);
   const isMounted = useIsMounted();
 
-  const { publicNavOpen, closePublicNav, togglePublicNav, openProfileMenu, openPublicNav } =
-    useSiteMobileChrome();
+  const { publicNavOpen, closePublicNav, togglePublicNav, openProfileMenu } = useSiteMobileChrome();
   const panelId = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
@@ -114,18 +111,6 @@ export function AppPublicMobileNav({ className }: AppPublicMobileNavProps) {
   }, [publicNavOpen, close]);
 
   useEffect(() => {
-    if (navPreview === 'profile-open') {
-      openProfileMenu();
-    }
-  }, [navPreview, openProfileMenu]);
-
-  useEffect(() => {
-    if (navPreview === 'guest' || navPreview === 'logged-in') {
-      openPublicNav();
-    }
-  }, [navPreview, openPublicNav]);
-
-  useEffect(() => {
     if (!publicNavOpen) {
       const id = window.requestAnimationFrame(() => toggleRef.current?.focus());
       return () => window.cancelAnimationFrame(id);
@@ -163,6 +148,7 @@ export function AppPublicMobileNav({ className }: AppPublicMobileNavProps) {
             animate={{ x: 0 }}
             exit={reducedMotion ? undefined : { x: '100%' }}
             transition={panelTransition}
+            onClick={(event) => closeMobileMenuOnNavigateClick(event, close)}
           >
             <div className="flex items-center justify-between border-b border-border px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top,0px))]">
               <span className="text-sm font-semibold text-foreground">Meny</span>
@@ -181,7 +167,7 @@ export function AppPublicMobileNav({ className }: AppPublicMobileNavProps) {
             </div>
             <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-2 overflow-y-auto overscroll-contain p-3">
               <li>
-                <TverrsokSearchNavLink variant="drawer" onNavigate={close} />
+                <TverrsokSearchNavLink variant="drawer" />
               </li>
               {navItems.map((item, index) => {
                 const active = item.isActive?.(pathname) ?? false;
@@ -189,7 +175,7 @@ export function AppPublicMobileNav({ className }: AppPublicMobileNavProps) {
                 const motionProps = reducedMotion
                   ? {}
                   : {
-                      initial: { opacity: 0, x: 12 } as const,
+                      initial: { opacity: 1, x: 12 } as const,
                       animate: { opacity: 1, x: 0 } as const,
                       transition: { delay: 0.05 + index * 0.025, duration: 0.22, ease: PANEL_EASE },
                     };
@@ -197,7 +183,6 @@ export function AppPublicMobileNav({ className }: AppPublicMobileNavProps) {
                   <motion.li key={item.href} {...motionProps}>
                     <Link
                       href={item.href}
-                      {...mobileNavLinkCloseHandlers(close)}
                       className={cn(
                         touchTargetLinkClass,
                         'flex w-full items-center gap-3 rounded-xl border-l-[3px] px-3 text-[0.9375rem] font-medium transition-colors',
@@ -220,7 +205,7 @@ export function AppPublicMobileNav({ className }: AppPublicMobileNavProps) {
                 {...(reducedMotion
                   ? {}
                   : {
-                      initial: { opacity: 0, x: 12 } as const,
+                      initial: { opacity: 1, x: 12 } as const,
                       animate: { opacity: 1, x: 0 } as const,
                       transition: {
                         delay: 0.05 + navItems.length * 0.025,
@@ -241,7 +226,6 @@ export function AppPublicMobileNav({ className }: AppPublicMobileNavProps) {
               ) : !user ? (
                 <Link
                   href={loginHref}
-                  {...mobileNavLinkCloseHandlers(close)}
                   className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-muted/50"
                 >
                   <LogIn className="h-4 w-4 shrink-0" aria-hidden />
@@ -270,6 +254,9 @@ export function AppPublicMobileNav({ className }: AppPublicMobileNavProps) {
 
   return (
     <>
+      <Suspense fallback={null}>
+        <AppPublicMobileNavPreviewEffects />
+      </Suspense>
       <div className={cn('md:hidden', className)}>
         {publicNavOpen ? null : (
           <button
