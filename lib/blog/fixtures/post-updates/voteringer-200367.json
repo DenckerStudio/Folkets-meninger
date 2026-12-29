@@ -1,0 +1,27 @@
+{
+  "sak_id": 200367,
+  "sak_votering_liste": [
+    {
+      "votering_id": 28857,
+      "antall_for": 56,
+      "antall_mot": 45,
+      "antall_ikke_tilstede": 68,
+      "vedtatt": true,
+      "votering_tema": "Det voteres alternativt mellom innstillingen  og forslag nr..1 fra FrP og H og forslag nr..2 fra FrP og H og forslag nr..3 fra FrP og H og forslag nr..4 fra FrP og H",
+      "votering_tid": "/Date(1796739015930+0100)/",
+      "alternativ_votering_id": 28858,
+      "sak_id": 200367
+    },
+    {
+      "votering_id": 28858,
+      "antall_for": 45,
+      "antall_mot": 56,
+      "antall_ikke_tilstede": 68,
+      "vedtatt": false,
+      "votering_tema": "Det voteres alternativt mellom innstillingen  og forslag nr..1 fra FrP og H og forslag nr..2 fra FrP og H og forslag nr..3 fra FrP og H og forslag nr..4 fra FrP og H",
+      "votering_tid": "/Date(1796739015930+0100)/",
+      "alternativ_votering_id": 28857,
+      "sak_id": 200367
+    }
+  ]
+}

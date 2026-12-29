@@ -10,6 +10,7 @@ import {
 } from '@/lib/admin/henvendelser/e2e-mode';
 import { isAdminDatakilderIndeksE2eMode } from '@/lib/admin/datakilder-indeks/e2e-mode';
 import { isAdminDriftE2eMode } from '@/lib/admin/drift/e2e-mode';
+import { isOppfangetInteresseE2eMode } from '@/lib/admin/oppfanget/interesse-signaler/e2e-mode';
 import { isAdminSakPoll4aE2eMode } from '@/lib/admin/sak-poll/e2e-mode';
 
 /**
@@ -50,6 +51,10 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
   if (isAdminDriftE2eMode()) {
     if (pathname === '/e2e/admin-drift') return true;
     if (pathname.startsWith('/api/e2e/drift/')) return true;
+  }
+  if (isOppfangetInteresseE2eMode()) {
+    if (pathname === '/e2e/admin-oppfanget-interesse') return true;
+    if (pathname.startsWith('/api/e2e/oppfanget/')) return true;
   }
   if (isAdminDatakilderIndeksE2eMode()) {
     if (pathname === '/e2e/admin-datakilder-indeks') return true;

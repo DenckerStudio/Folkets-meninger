@@ -1,7 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { ExternalLink, RefreshCw } from 'lucide-react';
+import { formatN8nExecutionStatusLabel, formatDriftServiceAvailabilityLabel } from '@/lib/admin/drift/status-labels';
+import { datakilderIndeksHref } from '@/lib/admin/datakilder-indeks/navigation';
 import { AdminUptimeServiceStrip } from '@/components/admin/drift/admin-uptime-service-strip';
 import type {
   DriftBeszelPayload,
@@ -55,14 +58,17 @@ function IntegrationShell({
   description,
   children,
   testId,
+  sectionId,
 }: {
   title: string;
   description: string;
   children: React.ReactNode;
   testId: string;
+  sectionId?: string;
 }) {
   return (
     <section
+      id={sectionId}
       data-testid={testId}
       className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-6"
     >
@@ -320,6 +326,7 @@ export function AdminDriftClient({
       </IntegrationShell>
 
       <IntegrationShell
+        sectionId="admin-drift-glitchtip"
         testId="admin-drift-glitchtip"
         title="GlitchTip"
         description="Uløste feil — marker som løst eller ignorer uten å forlate admin."
@@ -462,7 +469,11 @@ export function AdminDriftClient({
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-foreground">{row.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    {row.latestRun?.status ?? (row.active ? 'Aktiv' : 'Inaktiv')}
+                    {row.latestRun
+                      ? formatN8nExecutionStatusLabel(row.latestRun.status)
+                      : row.active
+                        ? 'Aktiv'
+                        : 'Inaktiv'}
                     {row.latestRun?.errorMessage ? ` · ${row.latestRun.errorMessage}` : ''}
                   </p>
                 </div>
@@ -578,8 +589,29 @@ export function AdminDriftClient({
         {localAiState.status === 'ready' && localAiState.data.status === 'ready' ? (
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              Kø sammendrag: {localAiState.data.summaryQueuePending} · Kø embeddings:{' '}
-              {localAiState.data.embeddingQueuePending}
+              Kø AI-sammendrag:{' '}
+              {localAiState.data.pipelineHealthError ? (
+                <span className="text-destructive">Kunne ikke lese pipeline-kø</span>
+              ) : (
+                <span className="tabular-nums text-foreground">
+                  {localAiState.data.summaryQueuePending ?? '—'}
+                </span>
+              )}
+              {' · '}
+              <Link
+                href={datakilderIndeksHref('embeddings')}
+                className="text-brand underline-offset-4 hover:underline"
+              >
+                Tekstvektor-kø
+              </Link>
+              :{' '}
+              {localAiState.data.pipelineHealthError ? (
+                <span className="text-destructive">Kunne ikke lese pipeline-kø</span>
+              ) : (
+                <span className="tabular-nums text-foreground">
+                  {localAiState.data.embeddingQueuePending ?? '—'}
+                </span>
+              )}
             </p>
             <ul className="space-y-2">
               {localAiState.data.models.map((model) => (
@@ -589,13 +621,11 @@ export function AdminDriftClient({
                 >
                   <span className="font-medium text-foreground">{model.label}</span>
                   <span className="text-muted-foreground">
-                    {!model.configured
-                      ? 'Ikke konfigurert'
-                      : model.available
-                        ? model.latencyMs != null
-                          ? `${model.latencyMs} ms`
-                          : 'Tilgjengelig'
-                        : 'Utilgjengelig'}
+                    {formatDriftServiceAvailabilityLabel({
+                      configured: model.configured,
+                      available: model.available,
+                      latencyMs: model.latencyMs,
+                    })}
                   </span>
                 </li>
               ))}

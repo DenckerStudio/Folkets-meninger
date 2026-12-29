@@ -138,6 +138,21 @@ async function loadRedditSignalsForAdmin(): Promise<OppfangetRedditRow[]> {
   return rows;
 }
 
+async function countRedditSignalsForAdmin(): Promise<number> {
+  const service = getServiceSupabase();
+  const { count, error } = await service
+    .from('reddit_signals')
+    .select('id', { count: 'exact', head: true });
+
+  if (error) {
+    if (isMissingRedditTableError(error)) {
+      return 0;
+    }
+    throw error;
+  }
+  return count ?? 0;
+}
+
 function sortOppfangetRowsByLastSeen(rows: OppfangetRow[]): OppfangetRow[] {
   return rows.slice().sort((a, b) => {
     const aTime = new Date(a.lastSeenAt).getTime();
@@ -404,9 +419,15 @@ export async function listOppfangetForAdmin(
     }
   }
 
-  const redditRows = await loadRedditSignalsForAdmin();
-  const redditSignalTotal = redditRows.length;
-  const combinedRows = sortOppfangetRowsByLastSeen([...researchRows, ...redditRows]);
+  const showRedditArchiveList = filters.type === 'reddit';
+  const redditTotalInDb = await countRedditSignalsForAdmin();
+  const redditRows = showRedditArchiveList ? await loadRedditSignalsForAdmin() : [];
+  const redditSignalTotal = redditTotalInDb;
+  const redditArchiveLimited =
+    showRedditArchiveList && redditTotalInDb > redditRows.length;
+  const combinedRows = sortOppfangetRowsByLastSeen(
+    showRedditArchiveList ? redditRows : researchRows,
+  );
 
   const filterable = combinedRows.map((row) =>
     toFilterableFromOppfangetRow(row, clusterById.get(row.id)?.metadata ?? null),
@@ -423,5 +444,6 @@ export async function listOppfangetForAdmin(
     tableMissingMessage: null,
     previewMock: false,
     redditSignalTotal,
+    redditArchiveLimited: redditArchiveLimited || undefined,
   };
 }

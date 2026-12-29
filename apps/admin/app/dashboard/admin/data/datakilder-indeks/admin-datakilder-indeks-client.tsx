@@ -13,6 +13,7 @@ import {
 import { AnimatedTabs } from '@/components/ui/animated-tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { AdminPhase3HubLinks } from '@/components/admin/admin-phase3-hub-links';
 import { PageHeader } from '@/components/page-header';
 import type { AdminEmbeddingCoverage } from '@/lib/admin/embeddings/coverage';
 import {
@@ -477,7 +478,14 @@ const meilisearchColumns: AdminResponsiveColumn<MeilisearchIndexOverviewRow>[] =
     mobileLabel: 'Dokumenter',
     headerClassName: 'text-right',
     className: 'text-right tabular-nums',
-    cell: (row: MeilisearchIndexOverviewRow) => formatInt(row.numberOfDocuments),
+    cell: (row: MeilisearchIndexOverviewRow) =>
+      row.statsLoadFailed ? (
+        <span className="text-destructive" title="Kunne ikke laste indeksstatistikk">
+          Feilet
+        </span>
+      ) : (
+        formatInt(row.numberOfDocuments)
+      ),
   },
   {
     id: 'indexing',
@@ -703,6 +711,8 @@ export default function AdminDatakilderIndeksClient({
           description="Kilder i databasen, tverrsøk og tekstvektorer, samt status for innhentingstjenester."
         />
       </div>
+
+      <AdminPhase3HubLinks current="datakilder" />
 
       <IngestionHealthSection load={ingestionLoad} />
 

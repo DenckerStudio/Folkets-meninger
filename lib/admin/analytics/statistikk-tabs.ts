@@ -16,7 +16,6 @@ const LEGACY_STAT_TAB_ALIASES: Record<string, AdminStatistikkTabId> = {
   trafikk: 'trafikk-innhold',
   umami: 'trafikk-innhold',
   deling: 'engasjement',
-  feil: 'ytelse-seo',
   verktoy: 'trafikk-innhold',
   eksport: 'eksport',
 };

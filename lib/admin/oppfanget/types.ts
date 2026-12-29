@@ -97,6 +97,8 @@ export type OppfangetListResponse = {
   counts: OppfangetStatusCounts;
   /** Reddit-rader lastet for listen (før filtre), brukes til tom tilstand. */
   redditSignalTotal: number;
+  /** `true` når arkivet har flere rader enn visningsgrensen (nyeste beholdes). */
+  redditArchiveLimited?: boolean;
   tableMissing: boolean;
   tableMissingMessage: string | null;
   previewMock: boolean;

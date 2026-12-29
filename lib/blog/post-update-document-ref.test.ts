@@ -7,6 +7,7 @@ import {
   extractDocumentReferenceTokens,
   findTrustedDocumentRefsInText,
   parseCanonicalDocumentRef,
+  stripDocumentReferencesForNumberCheck,
 } from '@/lib/blog/post-update-document-ref';
 
 assert.ok(
@@ -38,5 +39,15 @@ assert.equal(
   findTrustedDocumentRefsInText('Se Dokument 8:95 S', ['Dokument 8:95 S (2026-2027)']).length,
   0,
 );
+
+const strippedPoison = stripDocumentReferencesForNumberCheck(
+  'Prop. 1 S ga 999999 kroner (2026-2027)',
+);
+assert.match(strippedPoison, /999999/);
+
+const strippedDok8 = stripDocumentReferencesForNumberCheck(
+  'Dokument 8:316 (2025-2026) ble behandlet.',
+);
+assert.doesNotMatch(strippedDok8, /Dokument\s*8/i);
 
 console.log('post-update-document-ref.test.ts: ok');
