@@ -71,16 +71,14 @@ export function AdminAnimatedTabs({
           );
   });
 
-  return (
+  const tabList = (
     <div
       role="tablist"
       aria-label={ariaLabel}
       className={cn(
-        'min-w-0 max-w-full gap-1 rounded-2xl border border-border bg-muted/40 p-1',
-        stretchTabs
-          ? 'flex'
-          : 'flex w-full flex-nowrap overflow-x-auto [-webkit-overflow-scrolling:touch]',
-        className,
+        'gap-1 rounded-2xl border border-border bg-muted/40 p-1',
+        stretchTabs ? 'flex min-w-0 max-w-full' : 'inline-flex w-max max-w-none flex-nowrap',
+        !stretchTabs ? undefined : className,
       )}
     >
       <AnimatedBackground
@@ -95,4 +93,19 @@ export function AdminAnimatedTabs({
       </AnimatedBackground>
     </div>
   );
+
+  if (!stretchTabs) {
+    return (
+      <div
+        className={cn(
+          'min-w-0 w-full max-w-full overflow-x-auto [-webkit-overflow-scrolling:touch]',
+          className,
+        )}
+      >
+        {tabList}
+      </div>
+    );
+  }
+
+  return tabList;
 }

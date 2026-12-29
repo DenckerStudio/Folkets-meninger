@@ -36,12 +36,15 @@ export function ResponsiveRankedTable({
   }
 
   return (
-    <div>
+    <div className="min-w-0 max-w-full">
       <h3 className="mb-3 text-sm font-semibold text-foreground">{title}</h3>
 
-      <ul className="divide-y divide-border rounded-xl border border-border md:hidden">
+      <ul className="min-w-0 max-w-full divide-y divide-border rounded-xl border border-border md:hidden">
         {rows.map((row) => (
-          <li key={row.id} className="flex min-h-11 items-center justify-between gap-3 px-3 py-2.5">
+          <li
+            key={row.id}
+            className="flex min-h-11 min-w-0 items-center justify-between gap-3 px-3 py-2.5"
+          >
             <span
               className={cn(
                 'min-w-0 flex-1 truncate text-sm text-foreground',

@@ -27,6 +27,7 @@ import {
   AdminTabPanel,
 } from '@/components/admin/animated';
 import { cn } from '@/lib/utils';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 type LoadState =
   | { status: 'loading' }
@@ -120,6 +121,7 @@ export default function AdminStatistikkClient({
   umamiAdminUrl?: string | null;
   initialTabId?: AdminStatistikkTabId | string | null;
 }) {
+  const isMobile = useIsMobile();
   const { count: activeVisitors, loading: activeVisitorsLoading } = useUmamiActiveVisitors();
   const umamiHref = normalizedUmamiAdminHref(umamiAdminUrl);
   const tablistId = useId();
@@ -290,7 +292,7 @@ export default function AdminStatistikkClient({
   };
 
   return (
-    <div className="min-w-0 max-w-full space-y-6 overflow-x-hidden">
+    <div className="min-w-0 max-w-full space-y-6 overflow-x-clip">
       <p className="text-sm text-muted-foreground">
         Fire faner med native tall fra Rybbit (primær), Umami (sammenligning), plattform og
         Unlighthouse. Periodefilteret styrer førsteparts telling, oversiktskort og delingslenker;
@@ -311,10 +313,11 @@ export default function AdminStatistikkClient({
         onSelect={(id) => setTab(id as AdminStatistikkTabId)}
         ariaLabel="Statistikkfaner"
         idPrefix={tablistId}
-        stretchTabs={false}
-        className="w-full max-w-full flex-nowrap overflow-x-auto rounded-xl border-0 bg-muted/50 p-1 [-webkit-overflow-scrolling:touch] sm:flex-wrap sm:overflow-visible"
+        stretchTabs={!isMobile}
+        className="rounded-xl border-0 bg-muted/50"
         tabClassName={cn(
-          'snap-start text-[11px] leading-snug sm:flex-1 sm:max-w-none sm:text-sm',
+          'snap-start text-[11px] leading-snug sm:max-w-none sm:text-sm',
+          isMobile ? 'max-w-[10.5rem]' : undefined,
           VURDER_FOCUS_RING,
         )}
       />
