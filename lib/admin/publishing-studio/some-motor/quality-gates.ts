@@ -185,11 +185,12 @@ export function runSomeQualityGates(input: SomeQualityGateContext): SomeQualityG
     sourceCorpus: input.sourceCorpus,
   });
 
+  const combinedThread = parts
+    .map((p) => p.bodyText.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join(' ');
+
   if (!input.skipSubstanceCheck) {
-    const combinedThread = parts
-      .map((p) => p.bodyText.replace(/\s+/g, ' ').trim())
-      .filter(Boolean)
-      .join(' ');
     const thin = rejectThinOrUnclearSomePost(combinedThread, input.relatedTitle);
     if (thin) pushReason(reasons, thin);
     if (decidedCaseThreadMissingVoteOutcome(combinedThread, decided)) {
@@ -212,7 +213,9 @@ export function runSomeQualityGates(input: SomeQualityGateContext): SomeQualityG
     if (DANGLING_END_RE.test(partText) || /…\s*$/.test(partText) || /\bkl\.?\s*$/i.test(partText)) {
       pushReason(reasons, `${label} slutter midt i en setning eller med «kl.».`);
     }
-    if (postTextUsesPresentProposalAboutDecidedCase(partText, decided)) {
+    if (
+      postTextUsesPresentProposalAboutDecidedCase(partText, decided, { combinedThreadText: combinedThread })
+    ) {
       pushReason(reasons, `${label} framstiller forslag som pågående om en allerede avgjort sak.`);
     }
     checkBodyLength(

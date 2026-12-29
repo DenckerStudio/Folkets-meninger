@@ -35,6 +35,17 @@ assert.equal(
   ),
   false,
 );
+assert.equal(
+  postTextUsesPresentProposalAboutDecidedCase(
+    'Regjeringen har fremmet et forslag om endring i tollreglene.',
+    decided,
+    {
+      combinedThreadText:
+        'Regjeringen har fremmet et forslag om endring i tollreglene. Stortinget vedtok endringene den 10. desember 2026 med 72 stemmer for og 29 stemmer mot.',
+    },
+  ),
+  false,
+);
 
 const committeeFuture = `
 Komiteen tilrår at forslaget ikke vedtas. Behandling i Stortinget er planlagt 7. januar 2027. Saken er ikke ferdigbehandlet.

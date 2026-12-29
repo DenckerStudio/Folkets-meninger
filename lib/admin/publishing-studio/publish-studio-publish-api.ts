@@ -20,6 +20,7 @@ import {
   prepareAdminSomeQualityRefresh,
   refreshSomeDraftQualityFields,
 } from '@/lib/admin/publishing-studio/some-motor/admin-some-quality-refresh';
+import { someDraftProtectedFromAutoThreadOverwrite } from '@/lib/admin/publishing-studio/some-motor/some-draft-auto-guard';
 import { createSomeDraftQualityEnvironment } from '@/lib/admin/publishing-studio/some-motor/some-draft-source-loader';
 import { buildPublishChannelPlanFromDraft } from '@/lib/admin/publishing-studio/some-motor/thread-publish-sync';
 import { getSomeDraftForAdmin, listSomeDraftsForAdmin } from '@/lib/admin/publishing-studio/service';
@@ -130,14 +131,20 @@ export async function handleSomeQualityRefreshPost(
   for (const draft of batch) {
     const fields = await refreshSomeDraftQualityFields(draft, qualityContext, environment);
     if (!fields) continue;
+    const protectedDraft = someDraftProtectedFromAutoThreadOverwrite(draft);
     const result = await deps.updateSome(
       draft.id,
-      {
-        case_key: fields.case_key,
-        thread_parts: fields.thread_parts,
-        body_text: fields.body_text,
-        quality_gate: fields.quality_gate,
-      },
+      protectedDraft
+        ? {
+            case_key: fields.case_key,
+            quality_gate: fields.quality_gate,
+          }
+        : {
+            case_key: fields.case_key,
+            thread_parts: fields.thread_parts,
+            body_text: fields.body_text,
+            quality_gate: fields.quality_gate,
+          },
       actorUserId,
       { allowPostizInternalSync: true },
     );

@@ -2,6 +2,7 @@ import type { PublishingSomeChannel } from '@/lib/admin/publishing-studio/channe
 import type { SomeDraftRow } from '@/lib/admin/publishing-studio/service';
 import { composeSomeThreadWithOptionalLlm } from '@/lib/admin/publishing-studio/some-motor/compose-thread-llm';
 import type { SomeDraftQualityEnvironment } from '@/lib/admin/publishing-studio/some-motor/some-draft-source-loader';
+import { someDraftAllowsQualityRefreshThreadRegen } from '@/lib/admin/publishing-studio/some-motor/some-draft-auto-guard';
 import { isThreadManuallyEdited } from '@/lib/admin/publishing-studio/some-motor/thread-manual-edit';
 import { mirrorBodyTextFromThreadParts } from '@/lib/admin/publishing-studio/some-motor/thread-publish-sync';
 import {
@@ -57,7 +58,10 @@ export async function rebuildSomeDraftQualityFields(
 
   const corpus = await options.environment.loadSourceCorpus(draft);
   const manualThread = isThreadManuallyEdited(draft.internalFactReceipt);
-  const regenerate = options.regenerateThread !== false && !manualThread;
+  const regenerate =
+    options.regenerateThread !== false &&
+    !manualThread &&
+    someDraftAllowsQualityRefreshThreadRegen(draft);
 
   let threadParts = preservedThreadParts(draft);
   let bodyText = preservedBodyText(draft, threadParts);

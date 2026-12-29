@@ -114,8 +114,14 @@ export function decidedCaseThreadMissingVoteOutcome(combinedThreadText: string, 
   return !threadTextStatesVoteOutcome(combinedThreadText);
 }
 
-export function postTextUsesPresentProposalAboutDecidedCase(text: string, decided: boolean): boolean {
+export function postTextUsesPresentProposalAboutDecidedCase(
+  text: string,
+  decided: boolean,
+  options?: { combinedThreadText?: string },
+): boolean {
   if (!decided) return false;
+  const combined = options?.combinedThreadText?.replace(/\s+/g, ' ').trim() ?? '';
+  if (combined && threadTextStatesVoteOutcome(combined)) return false;
   if (!PROPOSAL_FRAMING_RE.test(text)) return false;
   if (threadTextStatesVoteOutcome(text)) return false;
   return true;

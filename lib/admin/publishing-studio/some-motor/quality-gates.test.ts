@@ -117,4 +117,25 @@ const decidedNoOutcome = runSomeQualityGates({
 });
 assert.equal(decidedNoOutcome.ok, false);
 
+const decidedWithOutcomeInLaterPart = runSomeQualityGates({
+  ...base,
+  channel: 'x',
+  linkUrl: 'https://www.folkets-meninger.no/blogg/vedtak',
+  sourceCorpus: decidedCorpus,
+  generationFingerprint: 'sak:200431:vote:2026-11-10:x',
+  threadParts: [
+    {
+      partIndex: 0,
+      bodyText: 'Regjeringen har fremmet et forslag om endring i tollreglene for netthandel.',
+    },
+    {
+      partIndex: 1,
+      bodyText:
+        'Stortinget vedtok endringene den 10. desember 2026 med 72 stemmer for og 29 stemmer mot.',
+    },
+  ],
+  bodyText: 'Regjeringen har fremmet et forslag om endring i tollreglene for netthandel.',
+});
+assert.equal(decidedWithOutcomeInLaterPart.ok, true);
+
 console.log('lib/admin/publishing-studio/some-motor/quality-gates.test.ts: ok');

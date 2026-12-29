@@ -2,13 +2,13 @@ import { after } from 'next/server';
 import { z } from 'zod';
 import { verifyOpsSecret } from '@/lib/ops-auth';
 import {
-  blogComposeStatusFromReceipt,
   blogSomeStubThreadParts,
   completeBlogSomeDraftCompose,
   findBlogSomeDraftForIngest,
   ingestBlogSomeDraftFromOps,
   prepareBlogSomeIngestContext,
 } from '@/lib/admin/publishing-studio/some-motor/blog-some-ingest-ops';
+import { resolveBlogIngestComposeDisposition } from '@/lib/admin/publishing-studio/some-motor/some-draft-auto-guard';
 import { createAutoSomeDraftIfAbsent } from '@/lib/admin/publishing-studio/service';
 import { PUBLISHING_SOME_CHANNELS } from '@/lib/admin/publishing-studio/channels';
 
@@ -25,6 +25,10 @@ const bodySchema = z
     dry_run: z.boolean().optional(),
   })
   .strict();
+
+function scheduleBlogBackgroundCompose(draftId: string, ctx: Parameters<typeof completeBlogSomeDraftCompose>[1]) {
+  return after(() => completeBlogSomeDraftCompose(draftId, ctx));
+}
 
 export async function POST(request: Request) {
   const auth = verifyOpsSecret(request);
@@ -62,18 +66,14 @@ export async function POST(request: Request) {
 
   const existing = await findBlogSomeDraftForIngest(ctx);
   if (existing) {
-    const composeStatus = blogComposeStatusFromReceipt(existing.internalFactReceipt ?? {});
-    if (composeStatus === 'ready') {
+    const disposition = resolveBlogIngestComposeDisposition(existing.internalFactReceipt ?? {});
+    if (disposition === 'duplicate') {
       return Response.json({ ok: true, duplicate: true, draft: existing });
     }
-    if (composeStatus === 'pending') {
+    if (disposition === 'composing') {
       return Response.json({ ok: true, composing: true, draft: existing });
     }
-    after(() => {
-      void completeBlogSomeDraftCompose(existing.id, ctx).catch((error) => {
-        console.error('blog-some-ingest background compose failed', error);
-      });
-    });
+    scheduleBlogBackgroundCompose(existing.id, ctx);
     return Response.json({ ok: true, composing: true, retry: true, draft: existing });
   }
 
@@ -108,18 +108,20 @@ export async function POST(request: Request) {
     return Response.json({ error: 'Tabellen publishing_some_drafts mangler.' }, { status: 503 });
   }
   if (inserted.status === 'duplicate' && inserted.draft) {
-    return Response.json({ ok: true, composing: true, duplicate: true, draft: inserted.draft });
+    const disposition = resolveBlogIngestComposeDisposition(inserted.draft.internalFactReceipt ?? {});
+    if (disposition === 'duplicate') {
+      return Response.json({ ok: true, duplicate: true, draft: inserted.draft });
+    }
+    if (disposition === 'composing') {
+      return Response.json({ ok: true, composing: true, duplicate: true, draft: inserted.draft });
+    }
+    scheduleBlogBackgroundCompose(inserted.draft.id, ctx);
+    return Response.json({ ok: true, composing: true, retry: true, draft: inserted.draft });
   }
   if (inserted.status !== 'created' || !inserted.draft) {
     return Response.json({ error: inserted.error ?? 'Lagring feilet' }, { status: 500 });
   }
 
-  const draftId = inserted.draft.id;
-  after(() => {
-    void completeBlogSomeDraftCompose(draftId, ctx).catch((error) => {
-      console.error('blog-some-ingest background compose failed', error);
-    });
-  });
-
+  scheduleBlogBackgroundCompose(inserted.draft.id, ctx);
   return Response.json({ ok: true, composing: true, draft: inserted.draft }, { status: 202 });
 }

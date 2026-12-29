@@ -10,8 +10,14 @@ import { runSomeQualityGates } from '@/lib/admin/publishing-studio/some-motor/qu
 import { createShlinkShortUrlSequential } from '@/lib/admin/publishing-studio/some-motor/short-link';
 import { rejectInternalOrLowQualityBlogSomeBody } from '@/lib/admin/publishing-studio/some-motor/blog-ingest-body-validation';
 import {
+  mergeBlogComposeReceipt,
+  someDraftAllowsBlogBackgroundCompose,
+} from '@/lib/admin/publishing-studio/some-motor/some-draft-auto-guard';
+import {
   findSomeDraftByGenerationFingerprint,
+  getSomeDraftForAdmin,
   updateAutoSomeDraftContent,
+  type SomeDraftRow,
 } from '@/lib/admin/publishing-studio/service';
 import { buildSomeDraftStorageQualityFields } from '@/lib/admin/publishing-studio/some-quality-storage';
 import { listPublishedBlogPosts } from '@/lib/blog/service';
@@ -54,14 +60,8 @@ export type BlogSomeOpsIngestResult =
     }
   | { ok: false; error: string; qualityGate?: { ok: boolean; reasons: string[] } };
 
-export type BlogSomeComposeReceiptStatus = 'pending' | 'ready' | 'failed';
-
-export function blogComposeStatusFromReceipt(
-  receipt: Record<string, unknown> | null | undefined,
-): BlogSomeComposeReceiptStatus | null {
-  const raw = receipt?.blogComposeStatus;
-  return raw === 'pending' || raw === 'ready' || raw === 'failed' ? raw : null;
-}
+export type { BlogSomeComposeReceiptStatus } from '@/lib/admin/publishing-studio/some-motor/some-draft-auto-guard';
+export { blogComposeStatusFromReceipt } from '@/lib/admin/publishing-studio/some-motor/some-draft-auto-guard';
 
 export async function prepareBlogSomeIngestContext(
   body: BlogSomeOpsIngestBody,
@@ -224,47 +224,88 @@ export function blogSomeStubThreadParts(lead: string): Array<{ partIndex: number
   return [{ partIndex: 0, bodyText: text }];
 }
 
-export async function completeBlogSomeDraftCompose(draftId: string, ctx: BlogSomePreparedContext): Promise<void> {
-  const composed = await composeBlogSomeThreadFromPrepared(ctx);
-  if (!composed.ok) {
-    await updateAutoSomeDraftContent(draftId, {
-      quality_gate: {
-        ok: false,
-        reasons: [composed.error, ...(composed.qualityGate?.reasons ?? [])].filter(Boolean),
-        checkedAt: new Date().toISOString(),
-      },
-      internal_fact_receipt: {
-        cmsId: ctx.cmsId,
-        blogComposeStatus: 'failed',
-        blogComposeError: composed.error,
-      },
-    });
-    return;
-  }
-
-  const storage = buildSomeDraftStorageQualityFields({
-    channel: ctx.channel,
-    bodyText: composed.bodyText,
-    linkUrl: composed.linkUrl,
-    hashtags: ['#FolketsMeninger'],
-    threadParts: composed.threadParts,
-    relatedKind: 'blog',
-    relatedId: ctx.slug,
-    generationFingerprint: composed.generationFingerprint,
-    internalFactReceipt: { cmsId: ctx.cmsId, sources: [{ url: ctx.publicUrl, label: 'Blogg' }] },
-    sourceCorpus: ctx.corpus,
-  });
-
-  await updateAutoSomeDraftContent(draftId, {
-    body_text: composed.bodyText,
-    link_url: composed.linkUrl,
-    thread_parts: composed.threadParts,
-    case_key: storage.case_key,
-    quality_gate: composed.qualityGate,
-    internal_fact_receipt: {
-      cmsId: ctx.cmsId,
-      blogComposeStatus: 'ready',
-      sources: [{ url: ctx.publicUrl, label: 'Blogg' }],
+async function applyBlogComposeFailure(
+  draft: SomeDraftRow,
+  ctx: BlogSomePreparedContext,
+  message: string,
+  extraReasons: string[] = [],
+): Promise<void> {
+  if (!someDraftAllowsBlogBackgroundCompose(draft)) return;
+  const reasons = [message, ...extraReasons].filter(Boolean);
+  const result = await updateAutoSomeDraftContent(draft.id, {
+    quality_gate: {
+      ok: false,
+      reasons,
+      checkedAt: new Date().toISOString(),
     },
+    internal_fact_receipt: mergeBlogComposeReceipt(draft.internalFactReceipt, {
+      cmsId: ctx.cmsId,
+      blogComposeStatus: 'failed',
+      blogComposeError: message,
+    }),
   });
+  if (!result.ok) {
+    console.error('[blog-some-ingest] could not persist compose failure', result.error);
+  }
+}
+
+export async function completeBlogSomeDraftCompose(draftId: string, ctx: BlogSomePreparedContext): Promise<void> {
+  let draft: SomeDraftRow | null = null;
+  try {
+    const loaded = await getSomeDraftForAdmin(draftId);
+    if (loaded.tableMissing || !loaded.draft) return;
+    draft = loaded.draft;
+    if (!someDraftAllowsBlogBackgroundCompose(draft)) return;
+
+    const composed = await composeBlogSomeThreadFromPrepared(ctx);
+    if (!composed.ok) {
+      await applyBlogComposeFailure(
+        draft,
+        ctx,
+        composed.error,
+        composed.qualityGate?.reasons ?? [],
+      );
+      return;
+    }
+
+    const storage = buildSomeDraftStorageQualityFields({
+      channel: ctx.channel,
+      bodyText: composed.bodyText,
+      linkUrl: composed.linkUrl,
+      hashtags: ['#FolketsMeninger'],
+      threadParts: composed.threadParts,
+      relatedKind: 'blog',
+      relatedId: ctx.slug,
+      generationFingerprint: composed.generationFingerprint,
+      internalFactReceipt: { cmsId: ctx.cmsId, sources: [{ url: ctx.publicUrl, label: 'Blogg' }] },
+      sourceCorpus: ctx.corpus,
+    });
+
+    const refreshed = await getSomeDraftForAdmin(draftId);
+    if (!refreshed.draft || !someDraftAllowsBlogBackgroundCompose(refreshed.draft)) return;
+
+    const result = await updateAutoSomeDraftContent(draftId, {
+      body_text: composed.bodyText,
+      link_url: composed.linkUrl,
+      thread_parts: composed.threadParts,
+      case_key: storage.case_key,
+      quality_gate: composed.qualityGate,
+      internal_fact_receipt: mergeBlogComposeReceipt(refreshed.draft.internalFactReceipt, {
+        cmsId: ctx.cmsId,
+        blogComposeStatus: 'ready',
+        blogComposeError: null,
+        sources: [{ url: ctx.publicUrl, label: 'Blogg' }],
+      }),
+    });
+    if (!result.ok) {
+      console.error('[blog-some-ingest] could not persist composed thread', result.error);
+    }
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : 'Uventet feil under trådgenerering.';
+    console.error('[blog-some-ingest] background compose failed', error);
+    if (draft) {
+      await applyBlogComposeFailure(draft, ctx, message);
+    }
+  }
 }
