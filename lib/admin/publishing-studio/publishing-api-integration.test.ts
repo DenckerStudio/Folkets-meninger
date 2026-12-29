@@ -45,7 +45,6 @@ const newsletterRow = (
   introText: '',
   bodyHtml: '<p>Hei verden med nok tegn til Listmonk-test.</p>',
   weeklySources: null,
-  storedWeeklyBlogUrls: [],
   items: [],
   scheduledAt: null,
   listmonkCampaignRef: null,

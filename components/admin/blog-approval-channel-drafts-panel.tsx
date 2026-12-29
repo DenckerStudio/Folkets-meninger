@@ -39,6 +39,7 @@ export function BlogApprovalChannelDraftsPanel({
   const [shlinkMessage, setShlinkMessage] = useState('');
   const [newsletterMessage, setNewsletterMessage] = useState('');
   const [newsletterAdminUrl, setNewsletterAdminUrl] = useState<string | null>(null);
+  const [newsletterDeferred, setNewsletterDeferred] = useState(false);
   const [error, setError] = useState('');
 
   const publicUrl = publicBlogPostHref(draft.slug);
@@ -73,6 +74,7 @@ export function BlogApprovalChannelDraftsPanel({
           shortUrl?: string;
           message?: string;
           adminUrl?: string;
+          deferred?: boolean;
         };
         if (!res.ok) {
           setPending('error');
@@ -107,8 +109,12 @@ export function BlogApprovalChannelDraftsPanel({
           setShlinkMessage(json.message ?? 'Kortlenke klar.');
           setShlinkState('done');
         } else {
-          setNewsletterMessage(json.message ?? 'Nyhetsbrevutkast oppdatert.');
-          setNewsletterAdminUrl(typeof json.adminUrl === 'string' ? json.adminUrl : null);
+          const deferred = json.deferred === true;
+          setNewsletterDeferred(deferred);
+          setNewsletterMessage(json.message ?? '');
+          setNewsletterAdminUrl(
+            !deferred && typeof json.adminUrl === 'string' ? json.adminUrl : null,
+          );
           setNewsletterState('done');
         }
         onQueueRefresh?.();
@@ -233,7 +239,7 @@ export function BlogApprovalChannelDraftsPanel({
             'blog-approval-channel-newsletter',
             newsletterState,
             () => runAction('newsletter'),
-            'Nyhetsbrev oppdatert',
+            newsletterDeferred ? 'Notert' : 'Nyhetsbrev oppdatert',
           )}
           {newsletterMessage ? (
             <p className="text-xs text-muted-foreground" role="status">

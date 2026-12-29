@@ -106,25 +106,3 @@ export function newsletterItemsForHtmlFromRaw(itemsRaw: unknown): NewsletterDraf
   }
   return out;
 }
-
-export function dedupeRawNewsletterItems(itemsRaw: unknown): unknown {
-  if (!Array.isArray(itemsRaw)) return [];
-  const out: unknown[] = [];
-  for (const entry of itemsRaw) {
-    if (!entry || typeof entry !== 'object') continue;
-    const row = entry as { id: string; url: string };
-    if (typeof row.id !== 'string' || typeof row.url !== 'string') continue;
-    if (
-      out.some(
-        (prev) =>
-          prev &&
-          typeof prev === 'object' &&
-          newsletterItemsShareBlogIdentity(prev as { id: string; url: string }, row),
-      )
-    ) {
-      continue;
-    }
-    out.push(entry);
-  }
-  return out;
-}

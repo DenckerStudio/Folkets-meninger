@@ -8,7 +8,6 @@ import {
   resolveWorkflowStatus,
   type PublishingWorkflowStatus,
 } from '@/lib/admin/publishing-studio/draft-state';
-import { extractStoredWeeklyBlogUrls } from '@/lib/admin/publishing-studio/newsletter-blog-url-dedupe';
 import {
   rawItemsFromNewsletterDbRow,
   rowHasNullishItems,
@@ -57,7 +56,6 @@ export type NewsletterDraftRow = {
   introText: string;
   bodyHtml: string;
   weeklySources: WeeklyNewsletterSources | null;
-  storedWeeklyBlogUrls: string[];
   items: NewsletterDraftItem[];
   scheduledAt: string | null;
   listmonkCampaignRef: string | null;
@@ -180,7 +178,6 @@ export function parseNewsletterRow(raw: Record<string, unknown>): NewsletterDraf
     introText: String(raw.intro_text ?? ''),
     bodyHtml: typeof raw.body_html === 'string' ? raw.body_html : '',
     weeklySources: parseWeeklySources(raw.weekly_sources),
-    storedWeeklyBlogUrls: extractStoredWeeklyBlogUrls(raw.weekly_sources),
     items: parseNewsletterItems(raw.items),
     scheduledAt: typeof raw.scheduled_at === 'string' ? raw.scheduled_at : null,
     listmonkCampaignRef:
@@ -548,33 +545,21 @@ export async function createNewsletterDraftForAdmin(
   });
 
   const service = getServiceSupabase();
-  const insertRow: Record<string, unknown> = {
-    draft_name: typeof input.draft_name === 'string' ? input.draft_name : '',
-    subject: input.subject ?? '',
-    preheader: input.preheader ?? '',
-    intro_text: input.intro_text ?? '',
-    body_html: input.body_html ?? '',
-    weekly_sources: input.weekly_sources ?? {},
-    items: input.items ?? [],
-    workflow_status: workflowStatus,
-    scheduled_at: input.scheduled_at ?? null,
-    created_by: actorUserId,
-    updated_by: actorUserId,
-  };
-  if (typeof input.generation_fingerprint === 'string' && input.generation_fingerprint.trim()) {
-    insertRow.generation_fingerprint = input.generation_fingerprint.trim();
-  }
-  if (
-    input.internal_fact_receipt &&
-    typeof input.internal_fact_receipt === 'object' &&
-    !Array.isArray(input.internal_fact_receipt)
-  ) {
-    insertRow.internal_fact_receipt = input.internal_fact_receipt;
-  }
-
   const { data, error } = await service
     .from('publishing_newsletter_drafts')
-    .insert(insertRow)
+    .insert({
+      draft_name: typeof input.draft_name === 'string' ? input.draft_name : '',
+      subject: input.subject ?? '',
+      preheader: input.preheader ?? '',
+      intro_text: input.intro_text ?? '',
+      body_html: input.body_html ?? '',
+      weekly_sources: input.weekly_sources ?? {},
+      items: input.items ?? [],
+      workflow_status: workflowStatus,
+      scheduled_at: input.scheduled_at ?? null,
+      created_by: actorUserId,
+      updated_by: actorUserId,
+    })
     .select(NEWSLETTER_SELECT)
     .single();
 
@@ -627,7 +612,6 @@ export async function updateNewsletterDraftForAdmin(
     'items',
     'scheduled_at',
     'listmonk_campaign_ref',
-    'internal_fact_receipt',
   ] as const) {
     if (patch[key] !== undefined) {
       updatePayload[key] = patch[key];

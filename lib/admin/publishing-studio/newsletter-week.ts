@@ -1,6 +1,3 @@
-import { startOfIsoWeekOslo } from '@/lib/admin/redaksjonell-kalender/oslo-week';
-import { isoWeekFromWeekStart } from '@/lib/research/argument-maps/iso-week';
-
 export function normalizeWeeklyNewsletterWeekFingerprint(weekKey: string): string {
   const trimmed = weekKey.trim();
   if (!trimmed) return '';
@@ -12,11 +9,6 @@ export function formatUtcDateYmd(date: Date): string {
   const m = String(date.getUTCMonth() + 1).padStart(2, '0');
   const d = String(date.getUTCDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
-}
-
-export function currentOsloIsoWeekKey(now: Date = new Date()): string {
-  const monday = startOfIsoWeekOslo(now);
-  return isoWeekFromWeekStart(formatUtcDateYmd(monday)) ?? '';
 }
 
 export function weeklyNewsletterFingerprintForWeek(weekKey: string): string {

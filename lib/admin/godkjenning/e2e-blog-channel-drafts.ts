@@ -1,4 +1,8 @@
 import type { BlogApprovalChannelAction } from '@/lib/admin/blog-approval-channel-draft-source';
+import {
+  BLOG_NEWSLETTER_DEFER_NO_OPEN_DRAFT_MESSAGE,
+  BLOG_NEWSLETTER_DEFER_NOT_PUBLISHED_MESSAGE,
+} from '@/lib/admin/publishing-studio/newsletter-weekly-append';
 
 type E2eSomeRecord = {
   postId: string;
@@ -6,10 +10,9 @@ type E2eSomeRecord = {
   workflowStatus: 'til_godkjenning';
 };
 
-type E2eNewsletterRecord = {
-  postId: string;
-  workflowStatus: 'til_godkjenning';
-  itemId: string;
+type E2eNewsletterOpenWeekly = {
+  draftId: string;
+  itemIds: Set<string>;
 };
 
 type E2eShlinkRecord = {
@@ -18,17 +21,31 @@ type E2eShlinkRecord = {
 };
 
 const someDrafts = new Map<string, E2eSomeRecord>();
-let newsletterTarget: E2eNewsletterRecord | null = null;
+let openWeeklyNewsletter: E2eNewsletterOpenWeekly | null = null;
 const shlinkBySlug = new Map<string, E2eShlinkRecord>();
+
+/** Simulerer et åpent ukenyhetsbrev fra n8n (fredag-ingest). */
+export function e2eSetOpenWeeklyNewsletterDraft(draftId = 'e2e-weekly-newsletter-open'): void {
+  openWeeklyNewsletter = { draftId, itemIds: new Set() };
+}
 
 export function e2eResetBlogChannelDrafts(): void {
   someDrafts.clear();
-  newsletterTarget = null;
+  openWeeklyNewsletter = null;
   shlinkBySlug.clear();
 }
 
 const E2E_BLOG_POST = {
-  '900002': { slug: 'e2e-bloggutkast', title: 'E2E bloggutkast' },
+  '900002': {
+    slug: 'e2e-bloggutkast',
+    title: 'E2E bloggutkast',
+    cmsStatus: 'draft' as const,
+  },
+  '900003': {
+    slug: 'e2e-blogg-publisert',
+    title: 'E2E publisert',
+    cmsStatus: 'published' as const,
+  },
 } as const;
 
 export function e2eRunBlogChannelDraftAction(input: {
@@ -98,38 +115,54 @@ export function e2eRunBlogChannelDraftAction(input: {
       };
     }
     case 'newsletter': {
-      const itemId = `blog:${blog.slug}`;
-      if (newsletterTarget?.itemId === itemId) {
+      if (blog.cmsStatus !== 'published') {
         return {
           ok: true,
           result: {
             ok: true,
             action: 'newsletter',
             created: false,
-            workflowStatus: 'til_godkjenning',
-            draftId: 'e2e-newsletter-open',
-            godkjenningUrl: '/dashboard/admin/godkjenning?type=publisering',
-            adminUrl: '/dashboard/admin/publiseringsstudio?fane=nyhetsbrev&utkast=e2e-newsletter-open',
-            message: 'Blogginnlegget ligger allerede i nyhetsbrevutkastet.',
+            deferred: true,
+            adminUrl: null,
+            message: BLOG_NEWSLETTER_DEFER_NOT_PUBLISHED_MESSAGE,
           },
         };
       }
-      newsletterTarget = {
-        postId: input.postId,
-        workflowStatus: 'til_godkjenning',
-        itemId,
-      };
+
+      if (!openWeeklyNewsletter) {
+        return {
+          ok: true,
+          result: {
+            ok: true,
+            action: 'newsletter',
+            created: false,
+            deferred: true,
+            adminUrl: null,
+            message: BLOG_NEWSLETTER_DEFER_NO_OPEN_DRAFT_MESSAGE,
+          },
+        };
+      }
+
+      const itemId = `blog:${input.postId}`;
+      const already = openWeeklyNewsletter.itemIds.has(itemId);
+      if (!already) {
+        openWeeklyNewsletter.itemIds.add(itemId);
+      }
+      const draftId = openWeeklyNewsletter.draftId;
       return {
         ok: true,
         result: {
           ok: true,
           action: 'newsletter',
-          created: true,
+          created: false,
+          deferred: false,
           workflowStatus: 'til_godkjenning',
-          draftId: 'e2e-newsletter-open',
+          draftId,
           godkjenningUrl: '/dashboard/admin/godkjenning?type=publisering',
-          adminUrl: '/dashboard/admin/publiseringsstudio?fane=nyhetsbrev&utkast=e2e-newsletter-open',
-          message: 'Nytt nyhetsbrevutkast lagt i utkastkøen.',
+          adminUrl: `/dashboard/admin/publiseringsstudio?fane=nyhetsbrev&utkast=${draftId}`,
+          message: already
+            ? 'Blogginnlegget ligger allerede i nyhetsbrevutkastet.'
+            : 'Blogginnlegg lagt til i nyhetsbrevutkastet.',
         },
       };
     }

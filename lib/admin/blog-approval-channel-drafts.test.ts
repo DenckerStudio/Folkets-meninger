@@ -22,7 +22,7 @@ import {
 import { truncatePostBodyToLimit } from '@/lib/admin/publishing-studio/some-motor/text-complete';
 
 assert.equal(blogApprovalSomeFingerprint('min-slug', 'x'), 'blog:min-slug:x');
-assert.equal(blogApprovalNewsletterItemId('foo-bar'), 'blog:foo-bar');
+assert.equal(blogApprovalNewsletterItemId('900042'), 'blog:900042');
 
 assert.equal(
   isBlogPostEligibleForChannelDrafts({ status: 'published', reviewState: 'ny' }),

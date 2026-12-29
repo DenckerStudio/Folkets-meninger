@@ -51,7 +51,6 @@ const row: NewsletterDraftRow = {
   introText: built.preheader,
   bodyHtml: built.html,
   weeklySources: null,
-  storedWeeklyBlogUrls: [],
   items: [],
   scheduledAt: null,
   listmonkCampaignRef: null,

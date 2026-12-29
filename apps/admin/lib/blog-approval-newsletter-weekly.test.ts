@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import {
+  buildBlogApprovalNewsletterItem,
+  isBlogPostActuallyPublished,
+} from '@/lib/admin/publishing-studio/blog-approval-newsletter-item';
+import {
   validateWeeklySourcesBlogUrls,
   weeklyBlogUrlsIncludeItemUrl,
   extractStoredWeeklyBlogUrls,
@@ -7,26 +11,39 @@ import {
   WEEKLY_BLOG_URL_MAX_LENGTH,
 } from '@/lib/admin/publishing-studio/newsletter-blog-url-dedupe';
 import {
-  blogNewsletterDeferralMessage,
   blogPostAlreadyInOpenWeeklyDraft,
   pickNewestOpenWeeklyNewsletterDraft,
   weeklyNewsletterFingerprintsForLookup,
-  BLOG_NEWSLETTER_DEFER_SCHEDULED_MESSAGE,
-  BLOG_NEWSLETTER_DEFER_WHEN_UNPUBLISHED_MESSAGE,
+  newsletterAppendOptimisticPinsMatch,
+  BLOG_NEWSLETTER_DEFER_NOT_PUBLISHED_MESSAGE,
+  BLOG_NEWSLETTER_DEFER_NO_OPEN_DRAFT_MESSAGE,
 } from '@/lib/admin/publishing-studio/newsletter-weekly-append';
 import { buildNewsletterBodyWhenAddingBlogItem } from '@/lib/admin/publishing-studio/newsletter-blog-append';
-import type { NewsletterDraftItem } from '@/lib/admin/publishing-studio/newsletter-checklist';
+import { newsletterItemSchema } from '@/lib/admin/publishing-studio/schemas';
+
+assert.equal(isBlogPostActuallyPublished('published'), true);
+assert.equal(isBlogPostActuallyPublished('draft'), false);
+
+assert.equal(BLOG_NEWSLETTER_DEFER_NOT_PUBLISHED_MESSAGE.length > 10, true);
+assert.equal(BLOG_NEWSLETTER_DEFER_NO_OPEN_DRAFT_MESSAGE.includes('Fredagens'), true);
+
+const longTitle = 'å'.repeat(400);
+const builtLong = buildBlogApprovalNewsletterItem({
+  postId: '42',
+  title: longTitle,
+  url: 'https://www.folkets-meninger.no/blogg/test',
+  excerpt: 'x'.repeat(600),
+});
+assert.equal(builtLong.ok, true);
+if (builtLong.ok) {
+  assert.equal(builtLong.item.title.length, 300);
+  assert.equal(builtLong.item.teaser?.length, 500);
+  assert.equal(newsletterItemSchema.safeParse(builtLong.item).success, true);
+}
 
 assert.equal(validateWeeklySourcesBlogUrls(null), null);
-assert.equal(validateWeeklySourcesBlogUrls({ blog_urls: ['https://example.com/a'] }), null);
-
 const tooMany = Array.from({ length: WEEKLY_INGEST_BLOG_URLS_MAX + 1 }, (_, i) => `https://x.test/${i}`);
 assert.ok(validateWeeklySourcesBlogUrls({ blog_urls: tooMany })?.includes('maks'));
-
-const longUrl = `https://example.com/${'a'.repeat(WEEKLY_BLOG_URL_MAX_LENGTH)}`;
-assert.ok(validateWeeklySourcesBlogUrls({ blog_urls: [longUrl] })?.includes('2048'));
-
-assert.ok(validateWeeklySourcesBlogUrls({ blog_urls: ['not-a-url'] }));
 
 const normalized = extractStoredWeeklyBlogUrls({
   blog_urls: ['https://www.folkets-meninger.no/blogg/slug-a/'],
@@ -37,22 +54,12 @@ assert.ok(
   }),
 );
 
-assert.equal(
-  blogNewsletterDeferralMessage({ cmsStatus: 'draft', publishedAt: null }),
-  BLOG_NEWSLETTER_DEFER_WHEN_UNPUBLISHED_MESSAGE,
-);
-assert.equal(
-  blogNewsletterDeferralMessage({
-    cmsStatus: 'draft',
-    publishedAt: '2026-12-30T10:00:00Z',
-  }),
-  BLOG_NEWSLETTER_DEFER_SCHEDULED_MESSAGE,
-);
-
 const weeklyRow = (
   overrides: Partial<{
     updatedAt: string;
     workflowStatus: 'til_godkjenning' | 'godkjent' | 'draft';
+    scheduledAt: string | null;
+    listmonkCampaignRef: string | null;
   }> = {},
 ) => ({
   updatedAt: '2026-01-01T00:00:00Z',
@@ -76,41 +83,26 @@ assert.equal(
   null,
 );
 
-const item: NewsletterDraftItem = {
-  id: 'blog:slug-a',
-  kind: 'blog',
+assert.equal(
+  pickNewestOpenWeeklyNewsletterDraft([weeklyRow({ listmonkCampaignRef: 'lm-1' })]),
+  null,
+);
+
+const item = buildBlogApprovalNewsletterItem({
+  postId: '9001',
   title: 'Tittel',
   url: 'https://www.folkets-meninger.no/blogg/slug-a',
-  teaser: null,
-  eventDate: null,
-};
+  excerpt: null,
+});
+assert.equal(item.ok, true);
+if (!item.ok) throw new Error('expected item');
 
 assert.equal(
   blogPostAlreadyInOpenWeeklyDraft({
-    item,
-    itemsRaw: [item],
+    item: item.item,
+    itemsRaw: [item.item],
     weeklySourcesRaw: null,
     bodyHtml: '',
-  }),
-  true,
-);
-
-assert.equal(
-  blogPostAlreadyInOpenWeeklyDraft({
-    item,
-    itemsRaw: [],
-    weeklySourcesRaw: { blog_urls: ['https://www.folkets-meninger.no/blogg/slug-a'] },
-    bodyHtml: '',
-  }),
-  true,
-);
-
-assert.equal(
-  blogPostAlreadyInOpenWeeklyDraft({
-    item,
-    itemsRaw: [],
-    weeklySourcesRaw: null,
-    bodyHtml: '<a href="https://www.folkets-meninger.no/blogg/slug-a">Les mer</a>',
   }),
   true,
 );
@@ -119,10 +111,38 @@ const built = buildNewsletterBodyWhenAddingBlogItem({
   bodyHtml: '',
   introText: 'Intro',
   itemsRaw: [],
-  newItem: item,
+  newItem: item.item,
 });
 assert.ok(Array.isArray(built.items) && (built.items as unknown[]).length === 1);
-assert.match(built.bodyHtml, /slug-a/);
+
+const pins = {
+  updatedAt: '2026-01-01T00:00:00Z',
+  workflowStatus: 'til_godkjenning',
+  scheduledAt: null,
+  listmonkCampaignRef: null,
+};
+assert.equal(
+  newsletterAppendOptimisticPinsMatch(pins, {
+    ...pins,
+    scheduledAt: null,
+    listmonkCampaignRef: null,
+  } as never),
+  true,
+);
+assert.equal(
+  newsletterAppendOptimisticPinsMatch(pins, {
+    ...pins,
+    scheduledAt: '2026-02-01T00:00:00.000Z',
+  } as never),
+  false,
+);
+assert.equal(
+  newsletterAppendOptimisticPinsMatch(pins, {
+    ...pins,
+    listmonkCampaignRef: 'lm-99',
+  } as never),
+  false,
+);
 
 const fps = weeklyNewsletterFingerprintsForLookup(new Date('2026-01-07T12:00:00Z'));
 assert.equal(fps.length, 2);

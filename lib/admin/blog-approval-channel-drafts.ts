@@ -7,12 +7,15 @@ import type {
 export type { BlogApprovalChannelAction, BlogApprovalDraftSource } from '@/lib/admin/blog-approval-channel-draft-source';
 import { loadApprovedBlogForChannelDrafts } from '@/lib/admin/blog-approval-channel-draft-load';
 import {
-  blogApprovalNewsletterItemId,
+  BLOG_NEWSLETTER_DEFER_NO_OPEN_DRAFT_MESSAGE,
+  BLOG_NEWSLETTER_DEFER_NOT_PUBLISHED_MESSAGE,
   blogApprovalSomeBodyFromTitleFallback,
   blogApprovalSomeFingerprint,
-  blogNewsletterDeferralMessage,
   blogPostAlreadyInOpenWeeklyDraft,
+  buildBlogApprovalNewsletterItem,
   buildNewsletterBodyWhenAddingBlogItem,
+  isBlogPostActuallyPublished,
+  newsletterAppendOptimisticPinsFromRow,
   pickNewestOpenWeeklyNewsletterDraft,
   weeklyNewsletterFingerprintsForLookup,
 } from '@/lib/admin/blog-approval-channel-drafts-pure';
@@ -33,14 +36,11 @@ import {
   publiseringsstudioNewsletterDraftHref,
   publiseringsstudioSomeDraftHref,
 } from '@/lib/admin/publishing-studio/navigation';
-import type { NewsletterDraftItem } from '@/lib/admin/publishing-studio/newsletter-checklist';
 import {
   createAutoSomeDraftIfAbsent,
   getNewsletterDraftByFingerprint,
-  getNewsletterDraftForAdmin,
   hasActiveSomeDraftFingerprint,
   type NewsletterDraftRow,
-  type SomeDraftRow,
 } from '@/lib/admin/publishing-studio/service';
 import { editorialQueueItemKey } from '@/lib/admin/redaksjonspult/types';
 import { publicBlogPostHref } from '@/lib/admin/public-app-link-urls';
@@ -124,6 +124,7 @@ export type BlogApprovalChannelResult =
       ok: true;
       action: 'newsletter';
       created: boolean;
+      deferred?: boolean;
       workflowStatus?: 'til_godkjenning';
       draftId?: string;
       godkjenningUrl?: string;
@@ -293,6 +294,7 @@ export async function addBlogPostToNewsletterDraft(args: {
   | {
       ok: true;
       created: boolean;
+      deferred?: boolean;
       workflowStatus?: 'til_godkjenning';
       draftId?: string;
       godkjenningUrl?: string;
@@ -301,9 +303,21 @@ export async function addBlogPostToNewsletterDraft(args: {
     }
   | { ok: false; status: number; error: string }
 > {
+  const cmsStatus = args.draft.cmsStatus ?? 'draft';
+  if (!isBlogPostActuallyPublished(cmsStatus)) {
+    return {
+      ok: true,
+      created: false,
+      deferred: true,
+      adminUrl: null,
+      message: BLOG_NEWSLETTER_DEFER_NOT_PUBLISHED_MESSAGE,
+    };
+  }
+
   const slug = args.draft.slug.trim();
   const title = args.draft.title.trim();
-  if (!slug || !title) {
+  const postId = args.draft.id.trim();
+  if (!slug || !title || !postId) {
     return { ok: false, status: 400, error: 'Blogginnlegg mangler tittel eller nettadresse.' };
   }
 
@@ -312,15 +326,16 @@ export async function addBlogPostToNewsletterDraft(args: {
     return { ok: false, status: 400, error: 'Blogginnlegg mangler nettadresse.' };
   }
 
-  const teaser = args.draft.excerpt?.trim() || null;
-  const item: NewsletterDraftItem = {
-    id: blogApprovalNewsletterItemId(slug),
-    kind: 'blog',
+  const builtItem = buildBlogApprovalNewsletterItem({
+    postId,
     title,
     url,
-    teaser,
-    eventDate: null,
-  };
+    excerpt: args.draft.excerpt,
+  });
+  if (!builtItem.ok) {
+    return { ok: false, status: 400, error: builtItem.error };
+  }
+  const item = builtItem.item;
 
   const fingerprints = weeklyNewsletterFingerprintsForLookup();
   const loadedRows: Array<{
@@ -358,11 +373,9 @@ export async function addBlogPostToNewsletterDraft(args: {
     return {
       ok: true,
       created: false,
+      deferred: true,
       adminUrl: null,
-      message: blogNewsletterDeferralMessage({
-        cmsStatus: args.draft.cmsStatus,
-        publishedAt: args.draft.publishedAt,
-      }),
+      message: BLOG_NEWSLETTER_DEFER_NO_OPEN_DRAFT_MESSAGE,
     };
   }
 
@@ -405,8 +418,7 @@ export async function addBlogPostToNewsletterDraft(args: {
   const patched = await patchNewsletterDraftOptimistic({
     target: {
       id: target.draft.id,
-      updatedAt: target.draft.updatedAt,
-      workflowStatus: target.draft.workflowStatus,
+      ...newsletterAppendOptimisticPinsFromRow(target.draft),
     },
     actorUserId: args.adminUserId,
     idempotentNoOp: true,
@@ -493,16 +505,4 @@ export async function runBlogApprovalChannelAction(args: {
       return _exhaustive;
     }
   }
-}
-
-/** Hjelper for tester: bekrefter at auto-opprettede SoMe-utkast starter i kø. */
-export function assertSomeDraftQueued(draft: SomeDraftRow | null): boolean {
-  return draft?.workflowStatus === 'til_godkjenning';
-}
-
-/** Hjelper for tester: bekrefter at nyhetsbrevutkast ikke sendes til Listmonk her. */
-export async function newsletterDraftHasNoListmonkRef(draftId: string): Promise<boolean> {
-  const row = await getNewsletterDraftForAdmin(draftId);
-  if (!row.draft) return true;
-  return !row.draft.listmonkCampaignRef?.trim();
 }

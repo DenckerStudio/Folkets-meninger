@@ -4,6 +4,11 @@ import { logPostgrestError } from '@/lib/admin/postgrest-error';
 import { automaticNewsletterUpdatedBy } from '@/lib/admin/publishing-studio/newsletter-automatic-patch';
 import { isNewsletterWorkflowOpenForContentPatch } from '@/lib/admin/publishing-studio/newsletter-draft-target';
 import {
+  isOpenWeeklyNewsletterAppendTarget,
+  newsletterAppendOptimisticPinsMatch,
+  type NewsletterAppendOptimisticPins,
+} from '@/lib/admin/publishing-studio/newsletter-weekly-append';
+import {
   rawItemsFromNewsletterDbRow,
   rowHasNullishItems,
   type NewsletterDraftDbRow,
@@ -73,28 +78,32 @@ async function reloadNewsletterWithRaw(
 }
 
 export async function patchNewsletterDraftOptimistic(args: {
-  target: { id: string; updatedAt: string; workflowStatus: string };
+  target: NewsletterAppendOptimisticPins & { id: string };
   actorUserId?: string | null;
   buildPatch: (fresh: NewsletterDraftWithRawItems) => Record<string, unknown> | null;
   /** Når buildPatch returnerer null: ingen DB-skriving, men returner gjeldende rad. */
   idempotentNoOp?: boolean;
-  allowCloseToStatus?: 'avvist';
 }): Promise<
   | { ok: true; draft: NewsletterDraftRow }
   | { ok: false; status: 409 | 404 | 503; error: string }
 > {
-  const attempt = async (row: {
-    id: string;
-    updatedAt: string;
-    workflowStatus: string;
-  }): Promise<{ draft: NewsletterDraftRow | null; conflict: boolean; readError?: string }> => {
+  const pinsFromTarget = (row: NewsletterAppendOptimisticPins & { id: string }) => ({
+    updatedAt: row.updatedAt,
+    workflowStatus: row.workflowStatus,
+    scheduledAt: row.scheduledAt,
+    listmonkCampaignRef: row.listmonkCampaignRef,
+  });
+
+  const attempt = async (
+    row: NewsletterAppendOptimisticPins & { id: string },
+  ): Promise<{ draft: NewsletterDraftRow | null; conflict: boolean; readError?: string }> => {
     const fresh = await reloadNewsletterWithRaw(row.id);
     if ('error' in fresh) return { draft: null, conflict: false, readError: fresh.error };
     if (!fresh) return { draft: null, conflict: false };
-    if (fresh.updatedAt !== row.updatedAt || fresh.workflowStatus !== row.workflowStatus) {
+    if (!newsletterAppendOptimisticPinsMatch(pinsFromTarget(row), fresh)) {
       return { draft: null, conflict: true };
     }
-    if (!isNewsletterWorkflowOpenForContentPatch(fresh.workflowStatus)) {
+    if (!isOpenWeeklyNewsletterAppendTarget(fresh)) {
       return { draft: null, conflict: true };
     }
 
@@ -108,26 +117,18 @@ export async function patchNewsletterDraftOptimistic(args: {
     }
 
     const safePatch = { ...patch };
-    const closingToAvvist =
-      args.allowCloseToStatus === 'avvist' && safePatch.workflow_status === 'avvist';
-
     if (
       safePatch.workflow_status !== undefined &&
-      !isNewsletterWorkflowOpenForContentPatch(String(safePatch.workflow_status)) &&
-      !closingToAvvist
+      !isNewsletterWorkflowOpenForContentPatch(String(safePatch.workflow_status))
     ) {
       delete safePatch.workflow_status;
     }
 
-    if (!closingToAvvist) {
-      if (
-        fresh.workflowStatus === 'godkjent' ||
-        fresh.workflowStatus === 'avvist' ||
-        fresh.workflowStatus === 'scheduled'
-      ) {
-        return { draft: null, conflict: true };
-      }
-    } else if (!isNewsletterWorkflowOpenForContentPatch(fresh.workflowStatus)) {
+    if (
+      fresh.workflowStatus === 'godkjent' ||
+      fresh.workflowStatus === 'avvist' ||
+      fresh.workflowStatus === 'scheduled'
+    ) {
       return { draft: null, conflict: true };
     }
 
@@ -169,7 +170,7 @@ export async function patchNewsletterDraftOptimistic(args: {
   if ('error' in reloaded) {
     return { ok: false, status: 503, error: reloaded.error };
   }
-  if (!isNewsletterWorkflowOpenForContentPatch(reloaded.workflowStatus)) {
+  if (!isOpenWeeklyNewsletterAppendTarget(reloaded)) {
     return {
       ok: false,
       status: 409,
@@ -181,6 +182,8 @@ export async function patchNewsletterDraftOptimistic(args: {
     id: reloaded.id,
     updatedAt: reloaded.updatedAt,
     workflowStatus: reloaded.workflowStatus,
+    scheduledAt: reloaded.scheduledAt,
+    listmonkCampaignRef: reloaded.listmonkCampaignRef,
   });
 
   if (result.draft) return { ok: true, draft: result.draft };

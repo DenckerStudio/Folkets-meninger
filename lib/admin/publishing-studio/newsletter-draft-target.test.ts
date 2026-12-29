@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
 import {
-  draftHasIngestedWeeklyContent,
   isNewsletterDraftUnscheduledOpen,
   isOpenWeeklyNewsletterTarget,
 } from '@/lib/admin/publishing-studio/newsletter-draft-target';
-import type { WeeklyNewsletterSources } from '@/lib/admin/publishing-studio/weekly-newsletter/types';
 
 const openBase = {
   workflowStatus: 'til_godkjenning',
@@ -39,12 +37,13 @@ assert.equal(
   false,
 );
 
-const sourcesStub = { windowLabel: 'uke 1' } as WeeklyNewsletterSources;
-assert.equal(draftHasIngestedWeeklyContent({ bodyHtml: '', weeklySources: sourcesStub }), true);
 assert.equal(
-  draftHasIngestedWeeklyContent({ bodyHtml: '<p>1. Ukens viktigste sak</p>', weeklySources: null }),
-  true,
+  isNewsletterDraftUnscheduledOpen({
+    ...openBase,
+    generationFingerprint: 'weekly_newsletter:2026-W01',
+    listmonkCampaignRef: 'lm-123',
+  }),
+  false,
 );
-assert.equal(draftHasIngestedWeeklyContent({ bodyHtml: '<p>Kun blogg</p>', weeklySources: null }), false);
 
 console.log('lib/admin/publishing-studio/newsletter-draft-target.test.ts: ok');

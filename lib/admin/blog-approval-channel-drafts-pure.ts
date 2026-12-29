@@ -38,7 +38,6 @@ export {
 
 export {
   blogSlugFromNewsletterItem,
-  dedupeRawNewsletterItems,
   mergeRawNewsletterItems,
   newsletterBodyHtmlContainsBlogSlug,
   newsletterItemsForHtmlFromRaw,
@@ -47,24 +46,27 @@ export {
 } from '@/lib/admin/publishing-studio/newsletter-items-raw';
 
 export {
-  draftHasIngestedWeeklyContent,
   isNewsletterDraftUnscheduledOpen,
   isOpenWeeklyNewsletterTarget,
 } from '@/lib/admin/publishing-studio/newsletter-draft-target';
 
-export {
-  currentOsloIsoWeekKey,
-  weeklyNewsletterFingerprintForWeek,
-} from '@/lib/admin/publishing-studio/newsletter-week';
+export { weeklyNewsletterFingerprintForWeek } from '@/lib/admin/publishing-studio/newsletter-week';
 
 export {
-  blogNewsletterDeferralMessage,
   blogPostAlreadyInOpenWeeklyDraft,
   pickNewestOpenWeeklyNewsletterDraft,
   weeklyNewsletterFingerprintsForLookup,
-  BLOG_NEWSLETTER_DEFER_SCHEDULED_MESSAGE,
-  BLOG_NEWSLETTER_DEFER_WHEN_UNPUBLISHED_MESSAGE,
+  newsletterAppendOptimisticPinsFromRow,
+  newsletterAppendOptimisticPinsMatch,
+  BLOG_NEWSLETTER_DEFER_NOT_PUBLISHED_MESSAGE,
+  BLOG_NEWSLETTER_DEFER_NO_OPEN_DRAFT_MESSAGE,
 } from '@/lib/admin/publishing-studio/newsletter-weekly-append';
+
+export {
+  blogApprovalNewsletterItemId,
+  buildBlogApprovalNewsletterItem,
+  isBlogPostActuallyPublished,
+} from '@/lib/admin/publishing-studio/blog-approval-newsletter-item';
 
 export { buildNewsletterBodyWhenAddingBlogItem } from '@/lib/admin/publishing-studio/newsletter-blog-append';
 
@@ -81,10 +83,6 @@ export function blogApprovalSomeFingerprint(
   channel: PublishingStudioUiSomeChannel,
 ): string {
   return blogChannelGenerationFingerprint({ fingerprint: `blog:${slug.trim()}` }, channel);
-}
-
-export function blogApprovalNewsletterItemId(slug: string): string {
-  return `blog:${slug.trim()}`;
 }
 
 export function isBlogPostEligibleForChannelDrafts(input: {

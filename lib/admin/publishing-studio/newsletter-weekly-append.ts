@@ -4,7 +4,10 @@ import {
   weeklyBlogUrlsIncludeItemUrl,
 } from '@/lib/admin/publishing-studio/newsletter-blog-url-dedupe';
 import type { NewsletterDraftItem } from '@/lib/admin/publishing-studio/newsletter-checklist';
-import { isOpenWeeklyNewsletterTarget } from '@/lib/admin/publishing-studio/newsletter-draft-target';
+import {
+  isNewsletterDraftUnscheduledOpen,
+  isOpenWeeklyNewsletterTarget,
+} from '@/lib/admin/publishing-studio/newsletter-draft-target';
 import {
   blogSlugFromNewsletterItem,
   mergeRawNewsletterItems,
@@ -14,11 +17,11 @@ import type { NewsletterDraftRow } from '@/lib/admin/publishing-studio/service';
 import { formatUtcDateYmd, weeklyNewsletterFingerprintForWeek } from '@/lib/admin/publishing-studio/newsletter-week';
 import { isoWeekFromWeekStart } from '@/lib/research/argument-maps/iso-week';
 
-export const BLOG_NEWSLETTER_DEFER_WHEN_UNPUBLISHED_MESSAGE =
-  'Innlegget kommer automatisk med i neste ukentlige nyhetsbrev når det er publisert.';
-
-export const BLOG_NEWSLETTER_DEFER_SCHEDULED_MESSAGE =
+export const BLOG_NEWSLETTER_DEFER_NOT_PUBLISHED_MESSAGE =
   'Innlegget kommer med i det ukentlige nyhetsbrevet etter at det er publisert.';
+
+export const BLOG_NEWSLETTER_DEFER_NO_OPEN_DRAFT_MESSAGE =
+  'Det finnes ikke et åpent ukenyhetsbrev å legge innlegget i nå. Fredagens nyhetsbrev henter automatisk de nyeste publiserte innleggene.';
 
 export function previousOsloIsoWeekKey(now: Date = new Date()): string {
   const monday = startOfIsoWeekOslo(now);
@@ -39,19 +42,71 @@ export function weeklyNewsletterFingerprintsForLookup(now: Date = new Date()): s
   );
 }
 
-export function pickNewestOpenWeeklyNewsletterDraft<
-  T extends Pick<NewsletterDraftRow, 'updatedAt' | 'generationFingerprint' | 'workflowStatus' | 'listmonkCampaignRef' | 'scheduledAt' | 'bodyHtml' | 'weeklySources'>,
->(rows: T[]): T | null {
-  const open = rows.filter((row) =>
-    isOpenWeeklyNewsletterTarget({
-      workflowStatus: row.workflowStatus,
-      listmonkCampaignRef: row.listmonkCampaignRef,
-      scheduledAt: row.scheduledAt,
-      generationFingerprint: row.generationFingerprint,
-      bodyHtml: row.bodyHtml,
-      weeklySources: row.weeklySources,
-    }),
+export type NewsletterAppendOptimisticPins = {
+  updatedAt: string;
+  workflowStatus: string;
+  scheduledAt: string | null;
+  listmonkCampaignRef: string | null;
+};
+
+export function newsletterAppendOptimisticPinsFromRow(
+  row: Pick<
+    NewsletterDraftRow,
+    'updatedAt' | 'workflowStatus' | 'scheduledAt' | 'listmonkCampaignRef'
+  >,
+): NewsletterAppendOptimisticPins {
+  return {
+    updatedAt: row.updatedAt,
+    workflowStatus: row.workflowStatus,
+    scheduledAt: row.scheduledAt,
+    listmonkCampaignRef: row.listmonkCampaignRef,
+  };
+}
+
+export function newsletterAppendOptimisticPinsMatch(
+  pins: NewsletterAppendOptimisticPins,
+  fresh: Pick<
+    NewsletterDraftRow,
+    'updatedAt' | 'workflowStatus' | 'scheduledAt' | 'listmonkCampaignRef'
+  >,
+): boolean {
+  return (
+    fresh.updatedAt === pins.updatedAt &&
+    fresh.workflowStatus === pins.workflowStatus &&
+    (fresh.scheduledAt ?? null) === (pins.scheduledAt ?? null) &&
+    (fresh.listmonkCampaignRef ?? null) === (pins.listmonkCampaignRef ?? null)
   );
+}
+
+export function isOpenWeeklyNewsletterAppendTarget(
+  row: Pick<
+    NewsletterDraftRow,
+    | 'updatedAt'
+    | 'workflowStatus'
+    | 'listmonkCampaignRef'
+    | 'scheduledAt'
+    | 'generationFingerprint'
+    | 'bodyHtml'
+    | 'weeklySources'
+  >,
+): boolean {
+  if (!isOpenWeeklyNewsletterTarget(row)) return false;
+  return isNewsletterDraftUnscheduledOpen(row);
+}
+
+export function pickNewestOpenWeeklyNewsletterDraft<
+  T extends Pick<
+    NewsletterDraftRow,
+    | 'updatedAt'
+    | 'generationFingerprint'
+    | 'workflowStatus'
+    | 'listmonkCampaignRef'
+    | 'scheduledAt'
+    | 'bodyHtml'
+    | 'weeklySources'
+  >,
+>(rows: T[]): T | null {
+  const open = rows.filter((row) => isOpenWeeklyNewsletterAppendTarget(row));
   if (open.length === 0) return null;
   return [...open].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0] ?? null;
 }
@@ -78,14 +133,4 @@ export function blogPostAlreadyInOpenWeeklyDraft(input: {
     return true;
   }
   return false;
-}
-
-export function blogNewsletterDeferralMessage(input: {
-  cmsStatus: 'published' | 'draft';
-  publishedAt: string | null;
-}): string {
-  if (input.cmsStatus !== 'published' && input.publishedAt?.trim()) {
-    return BLOG_NEWSLETTER_DEFER_SCHEDULED_MESSAGE;
-  }
-  return BLOG_NEWSLETTER_DEFER_WHEN_UNPUBLISHED_MESSAGE;
 }
