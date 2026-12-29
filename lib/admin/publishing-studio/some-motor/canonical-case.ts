@@ -12,6 +12,8 @@ export function extractIssueIdFromDraft(
     const slug = draft.relatedId.trim();
     const mapped = blogSlugToIssueId?.get(slug);
     if (mapped) return mapped;
+    const slugTail = /-(\d{5,6})$/.exec(slug);
+    if (slugTail?.[1]) return slugTail[1];
     const receipt = draft.internalFactReceipt ?? {};
     const relatedSak = receipt.relatedSakId ?? receipt.issueId;
     if (typeof relatedSak === 'string' && /^\d{4,}$/.test(relatedSak.trim())) {
