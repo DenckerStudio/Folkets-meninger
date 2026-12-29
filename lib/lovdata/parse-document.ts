@@ -133,10 +133,10 @@ export function normalizeParagraphLabel(raw: string): string {
     .trim();
 }
 
-/** True when label looks like a document position (§87) rather than a real marker (§ 8-1). */
+/** Heuristic audit helper: long numeric §-only labels (often old parser fallbacks). */
 export function isSuspectOrdinalParagraphLabel(label: string): boolean {
   const trimmed = label.trim();
-  return /^§\d{2,4}$/.test(trimmed) && !trimmed.includes('-');
+  return /^§\d{3,}$/.test(trimmed) && !trimmed.includes('-');
 }
 
 /** Read the official paragraph/article label from Lovdata XML — never invent from position. */
