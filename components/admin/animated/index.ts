@@ -7,6 +7,5 @@ export { AdminNumberTicker } from '@/components/admin/animated/number-ticker';
 export { AdminMagicCard } from '@/components/admin/animated/magic-card';
 export { AdminStackedEmptyState } from '@/components/admin/animated/stacked-empty-state';
 export { AdminEmptyState } from '@/components/admin/animated/admin-empty-state';
-export { AdminInsightCards, type AdminInsight } from '@/components/admin/animated/admin-insight-cards';
 export { AdminSkeleton, AdminOversiktLoadingSkeleton } from '@/components/admin/animated/admin-skeleton';
 export { AdminTabPanel } from '@/components/admin/animated/admin-tab-panel';

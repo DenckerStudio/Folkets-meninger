@@ -123,8 +123,12 @@ function AdminBrukereAdminsPanel() {
 
 export default function AdminBrukereClient({
   openUserIdFromQuery,
+  usersApiBase,
+  userDetailApiBase,
 }: {
   openUserIdFromQuery?: string;
+  usersApiBase?: string;
+  userDetailApiBase?: string;
 }) {
   const [tab, setTab] = useState<TabId>('all');
 
@@ -150,7 +154,11 @@ export default function AdminBrukereClient({
 
       <div role="tabpanel" aria-labelledby={`brukere-${tab}`}>
         {tab === 'all' ? (
-          <AdminUsersTable initialOpenUserId={openUserIdFromQuery ?? null} />
+          <AdminUsersTable
+            initialOpenUserId={openUserIdFromQuery ?? null}
+            usersApiBase={usersApiBase}
+            userDetailApiBase={userDetailApiBase}
+          />
         ) : (
           <AdminBrukereAdminsPanel />
         )}

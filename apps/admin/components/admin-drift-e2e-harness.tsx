@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminE2eShell } from '@/admin-components/admin-e2e-shell';
 import { AdminDriftClient } from '../app/dashboard/admin/drift/admin-drift-client';
 import {
   adminDriftE2eBeszel,
@@ -23,9 +24,10 @@ export function AdminDriftE2eHarness({ beszelVariant = 'ok' }: Props) {
   const beszel = beszelVariant === 'fail' ? adminDriftE2eBeszelFailure : adminDriftE2eBeszel;
 
   return (
-    <div className="space-y-6 p-4" data-testid="admin-drift-e2e-root">
-      <h1 className="text-xl font-semibold text-foreground">Drift og helse (e2e)</h1>
-      <AdminDriftClient
+    <AdminE2eShell>
+      <div className="space-y-6" data-testid="admin-drift-e2e-root">
+        <h1 className="text-xl font-semibold text-foreground">Drift og helse</h1>
+        <AdminDriftClient
         serviceCards={serviceCards}
         apiBasePath={E2E_API_BASE}
         e2eSeed={{
@@ -37,6 +39,7 @@ export function AdminDriftE2eHarness({ beszelVariant = 'ok' }: Props) {
           localAi: adminDriftE2eLocalAi,
         }}
       />
-    </div>
+      </div>
+    </AdminE2eShell>
   );
 }

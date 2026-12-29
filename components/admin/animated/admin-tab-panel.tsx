@@ -1,7 +1,8 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { AdminInView } from '@/components/admin/animated/in-view';
+import { motion } from 'motion/react';
+import { ADMIN_MOTION_TRANSITION } from '@/components/admin/animated/motion-constants';
 
 type AdminTabPanelProps = {
   panelKey: string;
@@ -9,11 +10,17 @@ type AdminTabPanelProps = {
   className?: string;
 };
 
-/** Kort innfading ved faneskifte. */
+/** Kort innfading ved faneskifte – innhold forblir synlig (opacity 1). */
 export function AdminTabPanel({ panelKey, children, className }: AdminTabPanelProps) {
   return (
-    <AdminInView key={panelKey} className={className} once>
+    <motion.div
+      key={panelKey}
+      className={className}
+      initial={{ opacity: 1, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={ADMIN_MOTION_TRANSITION}
+    >
       {children}
-    </AdminInView>
+    </motion.div>
   );
 }
