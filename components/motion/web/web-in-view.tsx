@@ -6,7 +6,7 @@
  * @license MIT — licenses/in-view-LICENSE
  */
 
-import { ReactNode, useEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect, useRef } from 'react';
 import {
   motion,
   useAnimation,
@@ -48,7 +48,7 @@ export function WebInView({
   const isInView = useInView(ref, viewOptions);
   const controls = useAnimation();
   const hasBeenOutOfView = useRef(false);
-  const [revealed, setRevealed] = useState(false);
+  const revealedRef = useRef(false);
 
   const hidden = withFullOpacity(variants?.hidden ?? {});
   const visible = withFullOpacity(variants?.visible ?? { y: 0 });
@@ -56,24 +56,20 @@ export function WebInView({
   const offsetY = typeof hiddenOffset.y === 'number' ? hiddenOffset.y : 0;
 
   useEffect(() => {
-    void controls.set(AT_REST);
-  }, [controls]);
-
-  useEffect(() => {
     if (!isInView) {
       hasBeenOutOfView.current = true;
       return;
     }
-    if (!hasBeenOutOfView.current || revealed || offsetY === 0) {
+    if (!hasBeenOutOfView.current || revealedRef.current || offsetY === 0) {
       return;
     }
 
-    setRevealed(true);
+    revealedRef.current = true;
     void (async () => {
       await controls.set({ opacity: 1, y: offsetY });
       await controls.start({ ...visible, transition });
     })();
-  }, [isInView, revealed, offsetY, controls, visible, transition]);
+  }, [isInView, offsetY, controls, visible, transition]);
 
   const MotionComponent = motion[as as keyof typeof motion] as typeof motion.div;
 

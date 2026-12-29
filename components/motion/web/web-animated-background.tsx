@@ -8,14 +8,7 @@
 
 import { cn } from '@/lib/utils';
 import { AnimatePresence, Transition, motion } from 'motion/react';
-import {
-  Children,
-  cloneElement,
-  ReactElement,
-  useEffect,
-  useState,
-  useId,
-} from 'react';
+import { Children, cloneElement, ReactElement, useState, useId } from 'react';
 
 export type AnimatedBackgroundProps = {
   children:
@@ -36,7 +29,7 @@ export function AnimatedBackground({
   transition,
   enableHover = false,
 }: AnimatedBackgroundProps) {
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(defaultValue ?? null);
   const uniqueId = useId();
 
   const handleSetActiveId = (id: string | null) => {
@@ -46,12 +39,6 @@ export function AnimatedBackground({
       onValueChange(id);
     }
   };
-
-  useEffect(() => {
-    if (defaultValue !== undefined) {
-      setActiveId(defaultValue);
-    }
-  }, [defaultValue]);
 
   return Children.map(children, (child: any, index) => {
     const id = child.props['data-id'];
