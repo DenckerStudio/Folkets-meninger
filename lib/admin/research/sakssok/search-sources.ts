@@ -56,7 +56,12 @@ async function searchStortingetBundle(
   query: string,
   profile: SakssokRelevanceProfile,
 ): Promise<SakssokSourceHit[]> {
-  const hybrid = await searchStortingetSources(query, { limit: 10 });
+  const queries = [query, `${query} innstilling`, `${query} representantforslag`];
+  const hybridBuckets: Awaited<ReturnType<typeof searchStortingetSources>> = [];
+  for (const q of [...new Set(queries.map((s) => s.trim()).filter(Boolean))]) {
+    hybridBuckets.push(...(await searchStortingetSources(q, { limit: 8 })));
+  }
+  const hybrid = hybridBuckets;
   const meili = await meilisearchMultiSearch([
     { indexUid: 'stortinget_issues', q: query, limit: 8 },
     { indexUid: 'stortinget_hearings', q: query, limit: 6 },

@@ -1,3 +1,4 @@
+import { extractIsoDateFromNorwegianDocumentText } from '@/lib/admin/research/sakssok/document-date';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
 
 export const SAKSSOK_UNKNOWN_DATE_LABEL = 'Dato ukjent';
@@ -16,13 +17,20 @@ function isoFromParts(year: string, month: string, day: string): string | null {
   return iso;
 }
 
-/** Prøv å hente ISO-dato fra URL eller eksisterende felt. */
-export function resolveHitIsoDate(hit: SakssokSourceHit): string {
+/** Prøv å hente ISO-dato fra URL, metadata eller dokumenttekst. */
+export function resolveHitIsoDate(
+  hit: SakssokSourceHit,
+  options: { bodyText?: string } = {},
+): string {
   if (hit.publishedAt) {
     const parsed = new Date(hit.publishedAt);
     if (!Number.isNaN(parsed.getTime())) return parsed.toISOString().slice(0, 10);
     if (/^\d{4}-\d{2}-\d{2}$/.test(hit.publishedAt)) return hit.publishedAt;
   }
+
+  const haystack = options.bodyText ?? hit.bodyText ?? hit.snippet;
+  const fromText = extractIsoDateFromNorwegianDocumentText(haystack);
+  if (fromText) return fromText;
 
   const refMatch = hit.url.match(STORTINGET_REF_DATE);
   if (refMatch) {
@@ -33,10 +41,6 @@ export function resolveHitIsoDate(hit: SakssokSourceHit): string {
     const year = monthNum >= 9 && Number.isFinite(sessionStart) ? sessionStart : sessionStart + 1;
     const fromRef = isoFromParts(String(year), month, day);
     if (fromRef) return fromRef;
-  }
-
-  if (/\/Innstillinger\//i.test(hit.url) || /inns-\d{4}/i.test(hit.url)) {
-    return SAKSSOK_UNKNOWN_DATE_LABEL;
   }
 
   return SAKSSOK_UNKNOWN_DATE_LABEL;

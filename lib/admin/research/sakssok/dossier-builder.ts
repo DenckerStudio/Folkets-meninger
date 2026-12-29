@@ -57,7 +57,7 @@ function claimFromHit(
   const base = {
     text: text.trim(),
     url: hit.url,
-    date: resolveHitIsoDate(hit),
+    date: resolveHitIsoDate(hit, { bodyText: sourceText }),
     source_label: holder ? `${holder} · ${sourceLabelForHit(hit)}` : sourceLabelForHit(hit),
     holder_kind: holderKindForHit(hit),
   };
@@ -240,13 +240,8 @@ export async function buildDossierFromHits(input: {
     { fetchDiagnostics: input.fetchDiagnostics },
   );
 
-  const argumentsFor = verifiedClaims(rawFor.filter((c) => isKnownIsoDate(c.date))).slice(0, 6);
-  const argumentsAgainst = verifiedClaims(
-    rawAgainst.filter((c) => isKnownIsoDate(c.date)),
-  ).slice(0, 6);
-  const claimsWithoutDate = verifiedClaims(
-    [...rawFor, ...rawAgainst].filter((c) => !isKnownIsoDate(c.date)),
-  );
+  const argumentsFor = verifiedClaims(rawFor).slice(0, 6);
+  const argumentsAgainst = verifiedClaims(rawAgainst).slice(0, 6);
 
   const timeline = relevantHits
     .filter((h) => isKnownIsoDate(resolveHitIsoDate(h)))
@@ -263,8 +258,7 @@ export async function buildDossierFromHits(input: {
   if (
     extractionUnavailable &&
     argumentsFor.length === 0 &&
-    argumentsAgainst.length === 0 &&
-    claimsWithoutDate.length === 0
+    argumentsAgainst.length === 0
   ) {
     argumentsExtractionNote =
       'Argumenter for og mot kunne ikke hentes ut (lokal AI var utilgjengelig eller svarte ikke).';
@@ -273,6 +267,13 @@ export async function buildDossierFromHits(input: {
       sourcesFailedCount === 1
         ? 'Lokal AI feilet for 1 kilde ved argumentuttrekk.'
         : `Lokal AI feilet for ${sourcesFailedCount} kilder ved argumentuttrekk.`;
+  } else if (
+    argumentsFor.length === 0 &&
+    argumentsAgainst.length === 0 &&
+    extractionDiagnostic.extracted_for + extractionDiagnostic.extracted_against > 0 &&
+    !argumentsExtractionNote
+  ) {
+    argumentsExtractionNote = `Argumenter ble funnet i kilder (${extractionDiagnostic.extracted_for + extractionDiagnostic.extracted_against}), men ingen ble verifisert for visning.`;
   } else if (
     argumentsFor.length === 0 &&
     argumentsAgainst.length === 0 &&
@@ -331,7 +332,6 @@ export async function buildDossierFromHits(input: {
     arguments_against: argumentsAgainst,
     positions,
     timeline,
-    ...(claimsWithoutDate.length > 0 ? { claims_without_date: claimsWithoutDate } : {}),
     argument_proposition: argumentProposition,
     ...(argumentsExtractionNote ? { arguments_extraction_note: argumentsExtractionNote } : {}),
     ...(input.fetchDiagnostics && input.fetchDiagnostics.length > 0

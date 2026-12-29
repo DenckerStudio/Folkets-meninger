@@ -3,6 +3,7 @@ import { assertSafeFetchUrl } from '@/lib/admin/fetch/safe-url';
 import { safeFetch } from '@/lib/admin/fetch/safe-fetch';
 import { parseExternalArticleHtml } from '@/lib/blog/post-update-html-article';
 import { decodeHtmlEntities } from '@/lib/blog/post-update-document-ref';
+import { extractIsoDateFromNorwegianDocumentText } from '@/lib/admin/research/sakssok/document-date';
 import { exportIdFromPublicationUrl } from '@/lib/stortinget-publication-url';
 import { fetchPublikasjonHtml } from '@/lib/stortinget-publikasjon';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
@@ -74,18 +75,35 @@ function mergeReadablePage(
   return { text: primary, unreadable: false, strategy };
 }
 
+export function stortingetReferatPageIsAgendaOnly(text: string): boolean {
+  const norm = decodeHtmlEntities(text).toLowerCase();
+  if (!norm.includes('referat') && !norm.includes('møte')) return false;
+  if (stortingetPublicationHasSubstance(text)) return false;
+  if (norm.includes('innstilling') || norm.includes('representantforslag')) return false;
+  return text.length < 2_500;
+}
+
 async function fetchStortingetPublicationText(
   url: string,
   hit: SakssokSourceHit,
-): Promise<{ text: string; unreadable: boolean; note?: string; strategy: string }> {
+): Promise<{
+  text: string;
+  unreadable: boolean;
+  note?: string;
+  strategy: string;
+  documentDate?: string | null;
+}> {
   const exportId = exportIdFromPublicationUrl(url);
   if (exportId) {
     const pub = await fetchPublikasjonHtml(exportId);
     if (pub?.plainText?.trim()) {
+      const documentDate =
+        pub.documentDate ?? extractIsoDateFromNorwegianDocumentText(pub.plainText);
       return {
         text: pub.plainText.slice(0, 80_000),
         unreadable: false,
         strategy: 'stortinget_api_html',
+        documentDate,
       };
     }
   }
@@ -104,7 +122,73 @@ async function fetchStortingetPublicationText(
   }
 
   if (!mergedAll.unreadable) return mergedAll;
-  return mergedAll;
+  return { ...mergedAll, documentDate: null };
+}
+
+async function fetchPdfText(
+  url: string,
+  hit: SakssokSourceHit,
+): Promise<{
+  text: string;
+  unreadable: boolean;
+  note?: string;
+  strategy: string;
+  documentDate?: string | null;
+}> {
+  const safe = await assertSafeFetchUrl(url);
+  if (!safe.ok) {
+    return {
+      text: hit.snippet ?? '',
+      unreadable: true,
+      note: safe.reason,
+      strategy: 'pdf_blocked',
+    };
+  }
+  try {
+    const res = await safeFetch(safe.url.toString(), {
+      timeoutMs: 25_000,
+      headers: { Accept: 'application/pdf' },
+    });
+    if (!res.ok) {
+      return {
+        text: hit.snippet ?? '',
+        unreadable: true,
+        note: `HTTP ${res.status}`,
+        strategy: 'pdf_http_error',
+      };
+    }
+    const buffer = Buffer.from(await res.arrayBuffer());
+    if (buffer.length < 32) {
+      return { text: '', unreadable: true, note: 'Tom PDF', strategy: 'pdf_empty' };
+    }
+    const { PDFParse } = await import('pdf-parse');
+    const parser = new PDFParse({ data: buffer });
+    const parsed = await parser.getText();
+    await parser.destroy();
+    const text = decodeHtmlEntities(parsed.text ?? '').trim();
+    if (text.length < 80) {
+      return {
+        text: hit.snippet ?? '',
+        unreadable: true,
+        note: 'PDF uten uttrekkbar tekst',
+        strategy: 'pdf_no_text',
+      };
+    }
+    return {
+      text: text.slice(0, 80_000),
+      unreadable: false,
+      strategy: 'pdf_parse',
+      documentDate: extractIsoDateFromNorwegianDocumentText(text),
+    };
+  } catch (error) {
+    const note = error instanceof Error ? error.message : 'PDF-lesing feilet';
+    return {
+      text: hit.snippet ?? '',
+      unreadable: true,
+      note,
+      strategy: 'pdf_error',
+    };
+  }
 }
 
 async function fetchRegjeringenHtmlText(
@@ -150,23 +234,36 @@ async function fetchRegjeringenHtmlText(
 export async function fetchSakssokSourceFullText(
   hit: SakssokSourceHit,
   options: { timeoutMs?: number } = {},
-): Promise<CrawledPage & { strategy: string }> {
+): Promise<CrawledPage & { strategy: string; documentDate?: string | null }> {
   const url = hit.url;
   void options.timeoutMs;
 
   if (PDF_URL.test(url)) {
+    const pdf = await fetchPdfText(url, hit);
     return {
       url,
       title: hit.title,
-      text: hit.snippet?.trim() ?? '',
-      unreadable: true,
-      note: 'PDF — fulltekst ikke hentet i Sakssøk (bruk HTML-kilde eller søkeutdrag)',
-      strategy: 'pdf_skipped',
+      text: pdf.text,
+      unreadable: pdf.unreadable,
+      note: pdf.note,
+      strategy: pdf.strategy,
+      documentDate: pdf.documentDate ?? null,
     };
   }
 
-  if (STORTINGET_PUBLICATION_PATH.test(url)) {
+  if (STORTINGET_PUBLICATION_PATH.test(url) || /\.stortinget\.no/i.test(hit.domain)) {
     const st = await fetchStortingetPublicationText(url, hit);
+    if (stortingetReferatPageIsAgendaOnly(st.text)) {
+      return {
+        url,
+        title: hit.title,
+        text: st.text,
+        unreadable: true,
+        note: 'Referat-side uten debattekst — prøv innstilling eller representantforslag',
+        strategy: 'stortinget_referat_agenda',
+        documentDate: st.documentDate ?? null,
+      };
+    }
     return {
       url,
       title: hit.title,
@@ -174,6 +271,7 @@ export async function fetchSakssokSourceFullText(
       unreadable: st.unreadable,
       note: st.note,
       strategy: st.strategy,
+      documentDate: st.documentDate ?? null,
     };
   }
 
@@ -225,11 +323,18 @@ export async function enrichHitBodyFromFullTextFetch(
     };
   }
 
+  const publishedAt =
+    page.documentDate ??
+    hit.publishedAt ??
+    extractIsoDateFromNorwegianDocumentText(page.text) ??
+    null;
+
   return {
     hit: {
       ...hit,
       bodyText: decodeHtmlEntities(page.text),
       unreadable: false,
+      ...(publishedAt ? { publishedAt } : {}),
     },
     diagnostic,
   };

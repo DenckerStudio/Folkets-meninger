@@ -1,3 +1,4 @@
+import { parseStortingetDocumentDateFromHtml } from '@/lib/admin/research/sakssok/document-date';
 import { stortingetUrl } from '@/lib/stortinget-utils';
 import { htmlToPlainText, sanitizeStortingetHtml, wrapDocumentHtmlForDisplay } from '@/lib/html-document';
 
@@ -8,6 +9,7 @@ export type FetchedPublikasjon = {
   displayHtml: string;
   plainText: string;
   mimeType: 'text/html';
+  documentDate: string | null;
 };
 
 export async function fetchPublikasjonHtml(exportId: string): Promise<FetchedPublikasjon | null> {
@@ -32,6 +34,7 @@ export async function fetchPublikasjonHtml(exportId: string): Promise<FetchedPub
     }
 
     const rawHtml = await response.text();
+    const documentDate = parseStortingetDocumentDateFromHtml(rawHtml);
     const sanitized = sanitizeStortingetHtml(rawHtml);
     if (!sanitized) return null;
 
@@ -43,6 +46,7 @@ export async function fetchPublikasjonHtml(exportId: string): Promise<FetchedPub
       displayHtml: wrapDocumentHtmlForDisplay(sanitized, exportId),
       plainText,
       mimeType: 'text/html',
+      documentDate,
     };
   } catch (error) {
     console.warn(`[publikasjon] Failed to fetch ${exportId}:`, error);

@@ -18,6 +18,7 @@ import {
   AI_RELEVANCE_BATCH_SIZE,
   mergeAiRelevanceBatchIds,
 } from '@/lib/admin/research/sakssok/ai-relevance-merge';
+import { isBareTitleArgument } from '@/lib/admin/research/sakssok/argument-quote';
 
 let aiChain: Promise<void> = Promise.resolve();
 
@@ -429,11 +430,14 @@ export type SourceArgumentsExtraction =
 export function buildExtractedArgumentsFromLlmRows(
   rows: Array<{ quote?: string; stance?: string; holder?: string }>,
   source: string,
+  options: { title?: string } = {},
 ): ExtractedSourceArgument[] {
   const out: ExtractedSourceArgument[] = [];
+  const title = options.title ?? '';
   for (const row of rows) {
     const quote = typeof row.quote === 'string' ? row.quote.trim() : '';
     if (!quote || quote.length < 25) continue;
+    if (isBareTitleArgument(quote, title, source)) continue;
     if (!quoteInSource(quote, source)) continue;
     const stance = parseAiArgumentStance(typeof row.stance === 'string' ? row.stance : '');
     if (!stance) continue;
@@ -451,8 +455,8 @@ export function buildExtractedArgumentsFromLlmRows(
   return out.slice(0, 6);
 }
 
-function propositionTopicHay(problemStatement: string, sourceTitles: string[]): string {
-  return `${problemStatement} ${sourceTitles.join(' ')}`.toLowerCase();
+function propositionTopicHay(problemStatement: string): string {
+  return problemStatement.toLowerCase();
 }
 
 function termAppearsInProposition(proposition: string, term: string): boolean {
@@ -503,11 +507,11 @@ export function fallbackArgumentProposition(problemStatement: string): string {
 export function propositionAnchoredInSearch(
   proposition: string,
   problemStatement: string,
-  sourceTitles: string[] = [],
+  _sourceTitles: string[] = [],
 ): boolean {
   const trimmed = proposition.trim();
   if (trimmed.length < 10) return false;
-  const anchorHay = propositionTopicHay(problemStatement, sourceTitles);
+  const anchorHay = propositionTopicHay(problemStatement);
   const terms = meaningfulQueryTerms(problemStatement).filter((t) => t.length >= 4);
   if (terms.length === 0) return trimmed.length >= 12;
   const hits = terms.filter((t) => termAppearsInProposition(trimmed, t));
@@ -656,7 +660,7 @@ async function extractArgumentRowsFromSourceWithLocalAi(
 Tittel: ${input.title.slice(0, 180)}
 
 Finn konkrete argumenter FOR og MOT spørsmålet i teksten. Hvert argument må være EKSAKT sitat (1–2 setninger) kopiert ordrett fra teksten.
-Ikke ta med rene fakta, tidslinjer, tekniske presiseringer eller beskrivelser uten normativt innhold.
+Ikke bruk dokumenttittelen eller overskrifter som argument. Ikke ta med rene fakta, tidslinjer, tekniske presiseringer eller beskrivelser uten normativt innhold.
 
 Svar KUN med JSON:
 {"arguments": [{"quote":"...", "stance":"for"|"against", "holder":"navn eller parti om kjent"}]}
@@ -675,7 +679,7 @@ ${source}`;
         arguments?: Array<{ quote?: string; stance?: string; holder?: string }>;
       };
       if (!Array.isArray(parsed.arguments)) return 'failed';
-      return buildExtractedArgumentsFromLlmRows(parsed.arguments, source);
+      return buildExtractedArgumentsFromLlmRows(parsed.arguments, source, { title: input.title });
     } catch {
       return 'failed';
     }
