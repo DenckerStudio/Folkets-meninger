@@ -36,6 +36,10 @@ test.describe('Stemme+ pause og AI-chat av', () => {
   });
 
   test('/stott er ikke tilgjengelig når donasjoner er av', async ({ page }) => {
+    const donationsOn =
+      process.env.FM_PUBLIC_DONATIONS_ENABLED === '1' ||
+      process.env.FM_PUBLIC_DONATIONS_ENABLED === 'true';
+    test.skip(donationsOn, 'Playwright-smoke kjører med FM_PUBLIC_DONATIONS_ENABLED for /stott-tester');
     const res = await page.goto('/stott');
     expect(res?.status()).toBe(404);
   });

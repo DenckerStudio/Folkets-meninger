@@ -86,7 +86,7 @@ export function LandingMobileMenu() {
       type="button"
       className={cn(
         touchTargetIconButtonClass,
-        'md:hidden rounded-lg text-[#001433]/80 transition-colors hover:bg-[#00205b]/[0.06] hover:text-[#ba0c2f]',
+        'md:hidden rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-brand',
       )}
       aria-label={open ? 'Lukk meny' : 'Åpne meny'}
       aria-expanded={open}
@@ -173,7 +173,7 @@ export function LandingMobileMenuPanel() {
         <div className="fixed inset-0 z-[80] md:hidden" role="presentation">
           <motion.button
             type="button"
-            className="absolute inset-0 bg-[#001433]/40 backdrop-blur-[1px]"
+            className="absolute inset-0 bg-black/40 backdrop-blur-[1px]"
             aria-label="Lukk meny"
             onClick={close}
             initial={reducedMotion ? false : { opacity: 0 }}
@@ -187,21 +187,21 @@ export function LandingMobileMenuPanel() {
             role="dialog"
             aria-modal="true"
             aria-label="Mobilmeny"
-            className="absolute inset-x-0 top-0 flex max-h-[min(85vh,520px)] flex-col overflow-hidden rounded-b-2xl border-b border-[#00205b]/10 bg-white shadow-xl"
+            className="absolute inset-x-0 top-0 flex max-h-[min(85vh,520px)] flex-col overflow-hidden rounded-b-2xl border-b border-border bg-card shadow-xl"
             initial={reducedMotion ? false : { y: '-100%' }}
             animate={{ y: 0 }}
             exit={reducedMotion ? undefined : { y: '-100%' }}
             transition={panelTransition}
           >
-            <div className="flex items-center justify-between border-b border-[#00205b]/10 px-3 py-3 pt-[max(0.75rem,env(safe-area-inset-top,0px))] sm:px-6">
-              <span className="text-sm font-semibold text-[#001433]">Meny</span>
+            <div className="flex items-center justify-between border-b border-border px-3 py-3 pt-[max(0.75rem,env(safe-area-inset-top,0px))] sm:px-6">
+              <span className="text-sm font-semibold text-foreground">Meny</span>
               <button
                 type="button"
                 data-landing-sheet-close
                 onClick={close}
                 className={cn(
                   touchTargetIconButtonClass,
-                  'rounded-lg text-[#001433]/70 transition-colors hover:bg-[#00205b]/[0.06] hover:text-[#ba0c2f]',
+                  'rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-brand',
                 )}
                 aria-label="Lukk"
               >
@@ -219,8 +219,8 @@ export function LandingMobileMenuPanel() {
                         touchTargetLinkClass,
                         'w-full rounded-xl px-2 text-base font-medium transition-colors',
                         active
-                          ? 'bg-[#00205b]/[0.06] text-[#ba0c2f]'
-                          : 'text-[#001433]/80 hover:bg-[#00205b]/[0.04] hover:text-[#ba0c2f]',
+                          ? 'bg-muted text-brand'
+                          : 'text-muted-foreground hover:bg-muted/70 hover:text-brand',
                       )}
                       onClick={close}
                       aria-current={active ? 'page' : undefined}

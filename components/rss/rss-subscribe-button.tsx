@@ -21,9 +21,9 @@ const VARIANT_CLASS: Record<NonNullable<RssSubscribeButtonProps['variant']>, str
   default:
     'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted',
   landing:
-    'inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-2 text-sm font-medium text-[#00205b] transition-colors hover:text-[#ba0c2f]',
+    'inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-2 text-sm font-medium text-foreground transition-colors hover:text-brand',
   footer:
-    'inline-flex min-h-11 items-center justify-center gap-2 rounded-md text-sm font-medium text-[#001433]/70 transition-colors hover:text-[#ba0c2f]',
+    'inline-flex min-h-11 items-center justify-center gap-2 rounded-md text-sm font-medium text-muted-foreground transition-colors hover:text-brand',
 };
 
 export function RssSubscribeButton({

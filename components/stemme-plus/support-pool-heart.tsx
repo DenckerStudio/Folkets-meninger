@@ -7,6 +7,10 @@ import {
   formatSupportPoolPercent,
   visualFillPercent,
 } from '@/lib/stemme-plus/support-pool-format';
+import {
+  formatSupportPoolPeriodStartLabel,
+  isBeforeSupportPoolPeriodStart,
+} from '@/lib/stemme-plus/support-pool-period';
 import { cn } from '@/lib/utils';
 
 const HEART_PATH =
@@ -21,6 +25,8 @@ export function SupportPoolHeart({ pool, className }: SupportPoolHeartProps) {
   const fillPct = visualFillPercent(pool.percent);
   const fillY = 100 - fillPct;
   const percentLabel = formatSupportPoolPercent(pool.percent);
+  const beforePeriodStart = isBeforeSupportPoolPeriodStart(pool.period_start);
+  const periodStartLabel = formatSupportPoolPeriodStartLabel(pool.period_start);
   return (
     <article
       className={cn(
@@ -38,6 +44,14 @@ export function SupportPoolHeart({ pool, className }: SupportPoolHeartProps) {
       </h2>
       {pool.description ? (
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{pool.description}</p>
+      ) : null}
+
+      {beforePeriodStart && periodStartLabel ? (
+        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+          Innsamlingen starter{' '}
+          <span className="font-medium text-foreground">{periodStartLabel}</span>. Beløp som betales fra
+          den datoen teller mot målet.
+        </p>
       ) : null}
 
       <p className="mt-3 text-sm">
@@ -76,10 +90,8 @@ export function SupportPoolHeart({ pool, className }: SupportPoolHeartProps) {
 
           <path
             d={HEART_PATH}
-            fill="hsl(var(--muted))"
-            stroke="#FFFFFF"
             strokeWidth="2.5"
-            className="opacity-90"
+            className="fill-border stroke-border opacity-95 dark:fill-muted"
           />
 
           <g clipPath={`url(#heart-clip-${pool.goal_id})`}>
@@ -105,17 +117,16 @@ export function SupportPoolHeart({ pool, className }: SupportPoolHeartProps) {
           <path
             d={HEART_PATH}
             fill="none"
-            stroke="#FFFFFF"
+            stroke="var(--color-background)"
             strokeWidth="2.5"
-            opacity="0.95"
+            className="opacity-90"
           />
         </svg>
 
-        <p
-          className="pointer-events-none absolute inset-0 flex items-center justify-center text-2xl font-bold text-foreground"
-          style={{ textShadow: '0 1px 8px rgba(255,255,255,0.95), 0 0 2px rgba(0,32,91,0.35)' }}
-        >
-          {percentLabel}
+        <p className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <span className="rounded-md bg-background/85 px-2 py-0.5 text-2xl font-bold text-foreground shadow-sm backdrop-blur-[2px]">
+            {percentLabel}
+          </span>
         </p>
       </div>
 

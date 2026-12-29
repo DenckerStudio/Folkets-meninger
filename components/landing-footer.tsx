@@ -76,7 +76,7 @@ export function LandingFooter({
   const showAnalyticsNotice = isAnalyticsEnabled();
 
   return (
-    <footer className="mt-8 border-t border-[#00205b]/10 bg-[#f7f8fb] text-[#001433]">
+    <footer className="mt-8 border-t border-border bg-muted/40 text-foreground">
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-5 lg:gap-8">
           <div className="lg:col-span-2">
@@ -85,16 +85,16 @@ export function LandingFooter({
               aria-label="Folkets meninger – til forsiden"
               className="inline-flex rounded-md transition-opacity hover:opacity-90"
             >
-              <LandingLogo appearance="light" />
+              <LandingLogo appearance="auto" />
             </Link>
-            <p className="mt-5 max-w-md text-sm leading-relaxed text-[#001433]/65">
+            <p className="mt-5 max-w-md text-sm leading-relaxed text-muted-foreground">
               {LANDING_FOOTER_TAGLINE}
             </p>
             <Link
               href={routes.innspill}
               className={cn(
                 touchTargetLinkClass,
-                'mt-5 gap-2 text-sm font-medium text-[#00205b] transition-colors hover:text-[#ba0c2f]',
+                'mt-5 gap-2 text-sm font-medium text-brand transition-colors hover:text-brand-accent',
               )}
             >
               <MessageSquarePlus className="h-4 w-4" aria-hidden />
@@ -103,7 +103,7 @@ export function LandingFooter({
           </div>
 
           <div>
-            <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-[#ba0c2f]">Plattform</h2>
+            <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-accent">Plattform</h2>
             <ul className="mt-4 space-y-3">
               {visiblePlatformLinks.map((link) => (
                 <li key={link.href}>
@@ -111,7 +111,7 @@ export function LandingFooter({
                     href={link.href}
                     className={cn(
                       touchTargetLinkClass,
-                      'text-sm text-[#001433]/70 transition-colors hover:text-[#ba0c2f]',
+                      'text-sm text-muted-foreground transition-colors hover:text-brand-accent',
                     )}
                   >
                     {link.label}
@@ -122,7 +122,7 @@ export function LandingFooter({
           </div>
 
           <div>
-            <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-[#ba0c2f]">Tillit</h2>
+            <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-accent">Tillit</h2>
             <ul className="mt-4 space-y-3">
               {trustLinks.map((link) => (
                 <li key={link.href}>
@@ -130,7 +130,7 @@ export function LandingFooter({
                     href={link.href}
                     className={cn(
                       touchTargetLinkClass,
-                      'text-sm text-[#001433]/70 transition-colors hover:text-[#ba0c2f]',
+                      'text-sm text-muted-foreground transition-colors hover:text-brand-accent',
                     )}
                   >
                     {link.label}
@@ -141,7 +141,7 @@ export function LandingFooter({
           </div>
 
           <div>
-            <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-[#ba0c2f]">Om</h2>
+            <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-accent">Om</h2>
             <ul className="mt-4 space-y-3">
               {aboutLinks.map((link) => (
                 <li key={link.href}>
@@ -149,7 +149,7 @@ export function LandingFooter({
                     href={link.href}
                     className={cn(
                       touchTargetLinkClass,
-                      'text-sm text-[#001433]/70 transition-colors hover:text-[#ba0c2f]',
+                      'text-sm text-muted-foreground transition-colors hover:text-brand-accent',
                     )}
                   >
                     {link.label}
@@ -160,23 +160,23 @@ export function LandingFooter({
           </div>
         </div>
 
-        <div className="mt-12 space-y-3 border-t border-[#00205b]/10 pt-6">
+        <div className="mt-12 space-y-3 border-t border-border pt-6">
           {showAnalyticsNotice ? (
-            <p className="text-xs text-[#001433]/70">
+            <p className="text-xs text-muted-foreground">
               {ANALYTICS_FOOTER_NOTICE}{' '}
               <Link
                 href={routes.personvern}
-                className="font-medium text-[#00205b] underline-offset-2 hover:text-[#ba0c2f] hover:underline"
+                className="font-medium text-brand underline-offset-2 hover:text-brand-accent hover:underline"
               >
                 Les mer
               </Link>
             </p>
           ) : null}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-[#001433]/70">© {year} Folkets meninger. Alle rettigheter forbeholdt.</p>
+            <p className="text-xs text-muted-foreground">© {year} Folkets meninger. Alle rettigheter forbeholdt.</p>
             <div className="flex flex-wrap items-center gap-3 sm:justify-end">
               <RssSubscribeButton variant="footer" label="RSS" />
-              <p className="text-xs text-[#001433]/70">
+              <p className="text-xs text-muted-foreground">
                 Uavhengig initiativ — vi samarbeider ikke med Regjeringen eller Stortinget.
               </p>
             </div>
