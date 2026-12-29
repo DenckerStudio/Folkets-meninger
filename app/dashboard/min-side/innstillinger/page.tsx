@@ -6,7 +6,7 @@ import {
   minSideSettingsHref,
   resolveMinSideSettingsSection,
 } from '@/lib/min-side/settings';
-import { isStemmePlusProductPaused } from '@/lib/product/flags';
+import { isPublicDonationsEnabled, isStemmePlusProductPaused } from '@/lib/product/flags';
 import { isStripeCheckoutConfigured } from '@/lib/stripe/config';
 import { getServerSupabase } from '@/lib/supabase-server';
 
@@ -41,6 +41,7 @@ export default async function MinSideInnstillingerRoute({
       isAdmin={viewerIsAdmin}
       userId={user?.id ?? ''}
       initialSection={initialSection}
+      publicDonationsEnabled={isPublicDonationsEnabled()}
     />
   );
 }

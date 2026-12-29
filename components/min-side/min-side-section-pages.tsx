@@ -28,10 +28,7 @@ import {
   type MinSideSettingsSectionId,
 } from '@/lib/min-side/settings';
 import { StripeSubscriptionSelfService } from '@/components/profile/stripe-subscription-self-service';
-import {
-  isPublicDonationsEnabledPublic,
-  isStemmePlusProductPausedPublic,
-} from '@/lib/product/flags';
+import { isStemmePlusProductPausedPublic } from '@/lib/product/flags';
 import { cn } from '@/lib/utils';
 
 function MinSideLoginGate({ children }: { children: React.ReactNode }) {
@@ -154,11 +151,13 @@ export function MinSideInnstillingerPage({
   isAdmin,
   userId,
   initialSection,
+  publicDonationsEnabled = false,
 }: {
   checkoutConfigured: boolean;
   isAdmin: boolean;
   userId: string;
   initialSection: MinSideSettingsSectionId;
+  publicDonationsEnabled?: boolean;
 }) {
   const searchParams = useSearchParams();
   const delParam = searchParams.get(MIN_SIDE_SETTINGS_DEL_PARAM);
@@ -210,7 +209,7 @@ export function MinSideInnstillingerPage({
           {activeSection === 'personvern' ? (
             <>
               {isStemmePlusProductPausedPublic() ? <StripeSubscriptionSelfService /> : null}
-              {isPublicDonationsEnabledPublic() ? (
+              {publicDonationsEnabled ? (
                 <p className="text-sm text-muted-foreground">
                   <Link href={routes.stott} className="font-medium text-brand hover:underline">
                     Støtt Folkets Meninger

@@ -16,9 +16,11 @@ const webhook = readFileSync(
   new URL('../../app/api/webhooks/stripe/route.ts', import.meta.url),
   'utf8',
 );
-assert.match(webhook, /recordCheckoutDonationContribution/);
-assert.match(webhook, /recordInvoiceSubscriptionContribution/);
-assert.match(webhook, /recordChargeRefundedContribution/);
+assert.match(webhook, /applyStripeWebhookEvent/);
+assert.match(
+  readFileSync(new URL('./webhook-handler.ts', import.meta.url), 'utf8'),
+  /checkout\.session\.async_payment_succeeded/,
+);
 
 assert.equal(
   isOneTimeDonationCheckoutSession({

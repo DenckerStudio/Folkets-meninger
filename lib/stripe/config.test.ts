@@ -4,6 +4,7 @@ import {
   getStripeRuntimeConfig,
   isStripeDonationCheckoutConfigured,
   isStripeSubscriptionCheckoutConfigured,
+  isStripeWebhookConfigured,
   STEMME_PLUS_DEFAULT_APP_BASE_URL,
 } from './config';
 
@@ -36,6 +37,10 @@ delete process.env.STRIPE_SECRET_KEY;
 process.env.STRIPE_DONATIONS_SECRET_KEY = 'sk_donate';
 assert.equal(isStripeSubscriptionCheckoutConfigured(), false);
 assert.equal(isStripeDonationCheckoutConfigured(), true);
+assert.equal(isStripeWebhookConfigured(), false);
+process.env.STRIPE_WEBHOOK_SECRET = 'whsec_donate';
+assert.equal(isStripeWebhookConfigured(), true);
+delete process.env.STRIPE_WEBHOOK_SECRET;
 process.env.STRIPE_SUBSCRIPTION_SECRET_KEY = 'sk_sub';
 assert.equal(isStripeSubscriptionCheckoutConfigured(), true);
 

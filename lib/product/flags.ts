@@ -71,16 +71,38 @@ export function isUserLlmAssistEnabled(): boolean {
   return isUserByokEnabled();
 }
 
-/** Offentlig engangsdonasjon (/stott, footer-lenke). Av som standard til Mathias slår det på. */
-export function isPublicDonationsEnabled(): boolean {
-  return envFlagEnabled(
-    ['FM_PUBLIC_DONATIONS_ENABLED', 'NEXT_PUBLIC_FM_PUBLIC_DONATIONS_ENABLED'],
-    false,
-  );
+/**
+ * Leses med statiske process.env-referanser (ikke dynamisk nøkkel) slik at Next.js
+ * kan inline NEXT_PUBLIC_* i klientbündler.
+ */
+function publicDonationsEnvRaw(): string | undefined {
+  const serverFlag = process.env.FM_PUBLIC_DONATIONS_ENABLED?.trim();
+  if (serverFlag) return serverFlag;
+  return process.env.NEXT_PUBLIC_FM_PUBLIC_DONATIONS_ENABLED?.trim();
 }
 
+/** Offentlig engangsdonasjon (/stott, footer-lenke). Av som standard til Mathias slår det på. */
+export function isPublicDonationsEnabled(): boolean {
+  const raw = publicDonationsEnvRaw();
+  if (raw === undefined) return false;
+  const lower = raw.toLowerCase();
+  if (TRUTHY.has(lower)) return true;
+  if (FALSY.has(lower)) return false;
+  return false;
+}
+
+/**
+ * Klientkomponenter uten serverprop: bruk NEXT_PUBLIC_FM_PUBLIC_DONATIONS_ENABLED
+ * (speiles fra FM_PUBLIC_DONATIONS_ENABLED i next.config ved build). Foretrekk
+ * serverprop `publicDonationsEnabled` i footer/min-side for runtime-korrekt SSR.
+ */
 export function isPublicDonationsEnabledPublic(): boolean {
-  return isPublicDonationsEnabled();
+  const raw = process.env.NEXT_PUBLIC_FM_PUBLIC_DONATIONS_ENABLED?.trim();
+  if (raw === undefined) return false;
+  const lower = raw.toLowerCase();
+  if (TRUTHY.has(lower)) return true;
+  if (FALSY.has(lower)) return false;
+  return false;
 }
 
 export const STEMME_PLUS_PURCHASES_BLOCKED_MESSAGE =

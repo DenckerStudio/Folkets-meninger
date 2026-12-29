@@ -26,6 +26,11 @@ export function getStripeClient(): Stripe | null {
   return getStripeSubscriptionClient();
 }
 
+/** Any configured secret key — used only to construct webhook events. */
+export function getStripeWebhookVerificationClient(): Stripe | null {
+  return getStripeSubscriptionClient() ?? getStripeDonationsClient();
+}
+
 export function mapStripeStatusToApp(status: string | null | undefined): string | null {
   if (!status) return null;
   return status;

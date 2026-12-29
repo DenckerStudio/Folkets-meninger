@@ -13,10 +13,7 @@ import { ANALYTICS_FOOTER_NOTICE } from '@/lib/analytics/collection-notice';
 import { useGuestNavVisibility } from '@/components/guest-nav-visibility-provider';
 import { isHrefHiddenForGuest } from '@/lib/public-pages/guest-nav-visibility';
 import { LANDING_FOOTER_TAGLINE } from '@/lib/landing/homepage-copy';
-import {
-  isPublicDonationsEnabledPublic,
-  isStemmePlusProductPausedPublic,
-} from '@/lib/product/flags';
+import { isStemmePlusProductPausedPublic } from '@/lib/product/flags';
 import { RssSubscribeButton } from '@/components/rss/rss-subscribe-button';
 
 const platformLinks = [
@@ -37,12 +34,12 @@ const trustLinksBase = [
   { href: routes.apneData, label: 'Åpne data (API)' },
 ] as const;
 
-function buildTrustLinks(): { href: string; label: string }[] {
+function buildTrustLinks(publicDonationsEnabled: boolean): { href: string; label: string }[] {
   const links: { href: string; label: string }[] = [...trustLinksBase];
   if (!isStemmePlusProductPausedPublic()) {
     links.splice(2, 0, { href: routes.stemmePlus, label: 'Stemme+' });
   }
-  if (isPublicDonationsEnabledPublic()) {
+  if (publicDonationsEnabled) {
     links.push({ href: routes.stott, label: 'Støtt Folkets Meninger' });
   }
   return links;
@@ -62,7 +59,11 @@ const signedInAboutLinks = [
   { href: routes.dashboard, label: 'Dashboard' },
 ] as const;
 
-export function LandingFooter() {
+export function LandingFooter({
+  publicDonationsEnabled = false,
+}: {
+  publicDonationsEnabled?: boolean;
+}) {
   const year = new Date().getFullYear();
   const { user } = useAuth();
   const { hiddenHrefs } = useGuestNavVisibility();
@@ -71,7 +72,7 @@ export function LandingFooter() {
     (link) => !isHrefHiddenForGuest(link.href, hiddenHrefs, isLoggedIn),
   );
   const aboutLinks = user ? signedInAboutLinks : signedOutAboutLinks;
-  const trustLinks = buildTrustLinks();
+  const trustLinks = buildTrustLinks(publicDonationsEnabled);
   const showAnalyticsNotice = isAnalyticsEnabled();
 
   return (

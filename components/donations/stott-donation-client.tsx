@@ -1,6 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import {
+  StottDonationReturnBanner,
+  type StottDonateReturnState,
+} from '@/components/donations/stott-donation-return-banner';
 import { StemmePlusAmountPicker } from '@/components/stemme-plus/stemme-plus-amount-picker';
 import {
   DONATION_QUICK_AMOUNTS_NOK,
@@ -8,7 +12,11 @@ import {
   ONE_TIME_DONATION_MIN_NOK,
 } from '@/lib/stemme-plus/amount-nok';
 
-export function StottDonationClient() {
+export function StottDonationClient({
+  donateReturn = null,
+}: {
+  donateReturn?: StottDonateReturnState;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,7 +46,8 @@ export function StottDonationClient() {
   };
 
   return (
-  <div className="space-y-4">
+    <div className="space-y-4">
+      <StottDonationReturnBanner donateReturn={donateReturn} />
       <p className="text-sm leading-relaxed text-muted-foreground">
         Donasjonen er frivillig og gir ikke tilgang til betalte funksjoner. Du kan donere med eller uten
         innlogging.
