@@ -78,16 +78,16 @@ export async function searchEurLexByFullText(
   queryEn: string,
   options: { limit?: number; fetchImpl?: typeof fetch } = {},
 ): Promise<EurLexSearchResult> {
-  const needle = queryEn.trim().slice(0, 120);
+  const needle = queryEn.trim().slice(0, 80);
   if (!needle) return { hits: [], error: null };
   const limit = options.limit ?? 8;
   const fetchImpl = options.fetchImpl ?? fetch;
-  const stripped = needle.replace(/^['"]|['"]$/g, '').trim();
-  const words = stripped.split(/\s+/).filter(Boolean);
+  const words = needle.split(/\s+/).filter(Boolean).slice(0, 2);
+  if (words.length === 0) return { hits: [], error: null };
   const bifInner =
     words.length >= 2
       ? words.map((w) => `'${w.replace(/'/g, "\\'")}'`).join(' and ')
-      : `'${(words[0] ?? stripped).replace(/'/g, "\\'")}'`;
+      : `'${words[0]!.replace(/'/g, "\\'")}'`;
 
   const sparql = `
 PREFIX cdm: <http://publications.europa.eu/ontology/cdm#>
@@ -123,10 +123,25 @@ SELECT DISTINCT ?celex ?title WHERE {
   return { hits, error: hits.length === 0 ? 'EUR-Lex fulltekstsøk ga ingen treff' : null };
 }
 
+function rankCelexHits(hits: EurLexHit[], subjectTerms: string[]): EurLexHit[] {
+  const terms = subjectTerms.map((t) => t.toLowerCase()).filter((t) => t.length >= 4);
+  if (terms.length === 0) return hits;
+  const scored = hits.map((hit) => {
+    const hay = `${hit.title} ${hit.snippet} ${hit.celex ?? ''}`.toLowerCase();
+    let score = 0;
+    for (const term of terms) {
+      if (hay.includes(term)) score += 2;
+    }
+    return { hit, score };
+  });
+  scored.sort((a, b) => b.score - a.score);
+  return scored.map((s) => s.hit);
+}
+
 export async function searchEurLexForEosReferences(
   eosReferences: string[],
   englishFallbackQuery: string,
-  options: { fetchImpl?: typeof fetch } = {},
+  options: { fetchImpl?: typeof fetch; subjectTerms?: string[] } = {},
 ): Promise<EurLexSearchResult> {
   const hits: EurLexHit[] = [];
   const errors: string[] = [];
@@ -141,23 +156,30 @@ export async function searchEurLexForEosReferences(
     }
   }
 
-  if (hits.length < 3 && englishFallbackQuery.trim()) {
+  const ranked = rankCelexHits(hits, options.subjectTerms ?? []);
+
+  let fallbackHits: EurLexHit[] = [];
+  if (ranked.length < 3 && englishFallbackQuery.trim()) {
     const fallback = await searchEurLexByFullText(englishFallbackQuery, {
       limit: 8,
       fetchImpl: options.fetchImpl,
     });
     if (fallback.error) errors.push(fallback.error);
-    for (const hit of fallback.hits) {
+    fallbackHits = fallback.hits;
+    for (const hit of fallbackHits) {
       const key = hit.celex ?? hit.url;
       if (seen.has(key)) continue;
       seen.add(key);
-      hits.push(hit);
+      ranked.push(hit);
     }
   }
 
+  const finalHits = rankCelexHits(ranked, options.subjectTerms ?? []).slice(0, 12);
+  const onlyFallbackFailed = ranked.length > 0 && errors.length > 0 && fallbackHits.length === 0;
+
   return {
-    hits: hits.slice(0, 12),
-    error: errors.length > 0 ? errors.join(' · ') : null,
+    hits: finalHits,
+    error: onlyFallbackFailed ? errors.join(' · ') : errors.length > 0 && finalHits.length === 0 ? errors.join(' · ') : null,
   };
 }
 

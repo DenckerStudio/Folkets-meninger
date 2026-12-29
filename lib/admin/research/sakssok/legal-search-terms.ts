@@ -1,48 +1,43 @@
-import { meaningfulQueryTerms } from '@/lib/admin/research/sakssok/query-terms';
+import { deterministicQueryExpansion } from '@/lib/admin/research/sakssok/local-ai';
+import { meaningfulQueryTerms, passesRelevanceThreshold } from '@/lib/admin/research/sakssok/query-terms';
+import { GENERIC_SEARCH_TERMS } from '@/lib/admin/research/sakssok/relevance-scoring';
 import {
   deterministicRelatedTerms,
-  expandedSearchTerms,
+  expandNorwegianToken,
 } from '@/lib/admin/research/sakssok/norwegian-query';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
 
 const LAW_STOP = new Set([
-  'norge',
-  'norsk',
-  'norske',
-  'regjeringen',
-  'departement',
+  ...GENERIC_SEARCH_TERMS,
+  'for',
+  'til',
+  'med',
+  'og',
+  'på',
+  'av',
+  'om',
+  'fra',
+  'ved',
+  'den',
+  'det',
+  'de',
+  'som',
+  'kan',
+  'skal',
+  'har',
+  'alle',
+  'nye',
+  'etter',
+  'uten',
   'problem',
   'sak',
   'saker',
+  'norge',
+  'norsk',
+  'norske',
 ]);
 
-const LAW_HINTS = new Set([
-  'bil',
-  'kjøretøy',
-  'vegtrafikk',
-  'trafikk',
-  'transport',
-  'typegodkjenning',
-  'godkjenning',
-  'forskrift',
-  'lov',
-  'sikkerhet',
-  'selvkjørende',
-  'automatisk',
-  'fører',
-  'kamera',
-  'datasenter',
-  'strøm',
-  'energi',
-  'medium',
-  'medier',
-  'aldersgrense',
-  'barn',
-  'personvern',
-  'marked',
-]);
-
-function tokenize(text: string): string[] {
+function legalTokens(text: string): string[] {
   return text
     .toLowerCase()
     .normalize('NFKC')
@@ -51,42 +46,63 @@ function tokenize(text: string): string[] {
     .filter((t) => t.length >= 3 && !LAW_STOP.has(t));
 }
 
-/** Terms suited for Lovdata / Meilisearch (subject + news context, not raw question words only). */
-export function deriveLegalSearchQuery(
+function rankedLegalTokens(
   problemStatement: string,
   newsHits: SakssokSourceHit[],
-): string {
+): string[] {
   const freq = new Map<string, number>();
-  const bump = (word: string, weight = 1) => {
+  const bump = (word: string, weight: number) => {
     if (word.length < 3 || LAW_STOP.has(word)) return;
     freq.set(word, (freq.get(word) ?? 0) + weight);
   };
-
-  for (const term of meaningfulQueryTerms(problemStatement)) bump(term, 1);
-  for (const related of deterministicRelatedTerms(meaningfulQueryTerms(problemStatement))) {
-    bump(related, 2);
+  const problemTokens = meaningfulQueryTerms(problemStatement);
+  for (const term of problemTokens) bump(term, 4);
+  for (const term of problemTokens) {
+    const related = deterministicRelatedTerms([term, ...expandNorwegianToken(term)]);
+    for (const word of related) bump(word, 3);
   }
-
-  for (const hit of newsHits.slice(0, 12)) {
+  for (const term of deterministicQueryExpansion(problemStatement)) {
+    if (term.length < 5 || GENERIC_SEARCH_TERMS.has(term) || LAW_STOP.has(term)) continue;
+    bump(term, 2);
+  }
+  for (const hit of newsHits.slice(0, 10)) {
     const hay = `${hit.title} ${hit.snippet} ${hit.bodyText ?? ''}`;
-    for (const word of tokenize(hay)) {
-      const boost = LAW_HINTS.has(word) ? 3 : 1;
-      bump(word, boost);
-    }
+    if (!passesRelevanceThreshold(hay, problemStatement)) continue;
+    for (const word of legalTokens(hay)) bump(word, 1);
   }
-
-  const ranked = [...freq.entries()]
+  return [...freq.entries()]
     .sort((a, b) => b[1] - a[1])
-  const picked: string[] = [];
-  for (const [word] of ranked) {
-    if (picked.length >= 8) break;
-    if (LAW_HINTS.has(word) || picked.length < 4) picked.push(word);
+    .map(([w]) => w);
+}
+
+/** Several short Meilisearch queries (2–3 words) instead of one long string. */
+export function deriveLegalSearchQueries(
+  problemStatement: string,
+  newsHits: SakssokSourceHit[],
+): string[] {
+  const ranked = rankedLegalTokens(problemStatement, newsHits);
+  const pool = ranked.filter(
+    (t) => t.length >= 4 && !GENERIC_SEARCH_TERMS.has(t) && !LAW_STOP.has(t),
+  );
+  if (pool.length === 0) {
+    return meaningfulQueryTerms(problemStatement)
+      .filter((t) => !LAW_STOP.has(t))
+      .slice(0, 2);
   }
 
-  if (picked.length === 0) {
-    return meaningfulQueryTerms(problemStatement).slice(0, 5).join(' ');
+  const queries: string[] = [];
+  if (pool.includes('typegodkjenning')) queries.push('godkjenning bil tilhenger');
+  if (pool.includes('selvkjørende')) {
+    queries.push('selvkjørende typegodkjenning', 'selvkjørende kjøretøy');
   }
-  return picked.join(' ');
+  for (let i = 0; i < pool.length && queries.length < 6; i += 1) {
+    const a = pool[i];
+    const b = pool[i + 1];
+    if (a && b) queries.push(`${a} ${b}`);
+    else if (a) queries.push(a);
+  }
+  if (pool[0] && pool[2]) queries.push(`${pool[0]} ${pool[2]}`);
+  return [...new Set(queries)].slice(0, 8);
 }
 
 export function rankLovdataByRelevance<T extends { title: string; excerpt: string; paragraph: string }>(
@@ -94,51 +110,66 @@ export function rankLovdataByRelevance<T extends { title: string; excerpt: strin
   problemStatement: string,
   newsHits: SakssokSourceHit[],
 ): T[] {
-  const legalQuery = deriveLegalSearchQuery(problemStatement, newsHits);
-  const terms = expandedSearchTerms(legalQuery);
+  const tokens = rankedLegalTokens(problemStatement, newsHits);
+  const weighted = tokens.map((t, index) => ({ t, w: Math.max(1, 6 - index) }));
   const scored = rows.map((row) => {
-    const hay = `${row.title} ${row.paragraph} ${row.excerpt}`;
-    const matched = terms.length
-      ? terms.reduce((acc, t) => (hay.toLowerCase().includes(t) ? acc + 1 : acc), 0)
-      : 0;
-    const density = matched / Math.max(terms.length, 1);
-    return { row, score: density * 10 + matched };
+    const hay = `${row.title} ${row.paragraph} ${row.excerpt}`.toLowerCase();
+    let score = 0;
+    for (const { t, w } of weighted) {
+      const variants = expandNorwegianToken(t);
+      if (variants.some((v) => hay.includes(v))) score += w;
+    }
+    if (hay.includes('bilforskriften') || hay.includes('godkjenning av bil')) score += 4;
+    return { row, score };
   });
   scored.sort((a, b) => b.score - a.score);
   return scored.map((s) => s.row);
 }
 
+const EN_MAP: Record<string, string> = {
+  selvkjørende: 'automated',
+  fsd: 'automated',
+  bil: 'vehicle',
+  kjøretøy: 'vehicle',
+  typegodkjenning: 'type-approval',
+  vegtrafikk: 'traffic',
+  datasenter: 'datacenter',
+  datasentre: 'datacenter',
+  strøm: 'electricity',
+  energi: 'energy',
+  aldersgrense: 'age',
+  sosiale: 'social',
+  medium: 'media',
+  medier: 'media',
+  barn: 'children',
+};
+
+export type EurLexFallbackPlan = { query: string } | { skip: true; reason: string };
+
+export function englishEurLexFallbackPlan(
+  problemStatement: string,
+  newsHits: SakssokSourceHit[],
+): EurLexFallbackPlan {
+  const ranked = rankedLegalTokens(problemStatement, newsHits);
+  const en: string[] = [];
+  for (const token of ranked) {
+    if (GENERIC_SEARCH_TERMS.has(token)) continue;
+    const mapped = EN_MAP[token];
+    if (mapped) en.push(mapped);
+    if (en.length >= 2) break;
+  }
+  const unique = [...new Set(en)];
+  if (unique.length === 0) {
+    return { skip: true, reason: 'Ingen distinkte engelske søkeord for EUR-Lex-fallback' };
+  }
+  return { query: unique.join(' ') };
+}
+
+/** @deprecated Bruk englishEurLexFallbackPlan */
 export function englishEurLexFallbackQuery(
   problemStatement: string,
   newsHits: SakssokSourceHit[],
 ): string {
-  const legal = deriveLegalSearchQuery(problemStatement, newsHits);
-  const tokens = tokenize(`${legal} ${problemStatement}`);
-  const map: Record<string, string> = {
-    bil: 'vehicle',
-    kjøretøy: 'vehicle',
-    vegtrafikk: 'road traffic',
-    selvkjørende: 'automated driving',
-    automatisk: 'automated',
-    godkjenning: 'approval',
-    typegodkjenning: 'type approval',
-    sikkerhet: 'safety',
-    datasenter: 'data centre',
-    datasentre: 'data centres',
-    strøm: 'electricity',
-    energi: 'energy',
-    medium: 'media',
-    medier: 'media',
-    aldersgrense: 'age limit',
-    barn: 'children',
-    sosiale: 'social',
-  };
-  const en: string[] = [];
-  for (const t of tokens) {
-    if (map[t]) en.push(map[t]);
-  }
-  if (en.length === 0) {
-    return 'automated driving safety approval';
-  }
-  return [...new Set(en)].slice(0, 6).join(' ');
+  const plan = englishEurLexFallbackPlan(problemStatement, newsHits);
+  return 'skip' in plan ? '' : plan.query;
 }

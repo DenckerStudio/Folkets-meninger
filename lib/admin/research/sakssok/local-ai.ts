@@ -3,7 +3,7 @@ import {
   SAKSSOK_SUB_SEARCH_IDS,
   type SakssokSubSearch,
 } from '@/lib/admin/research/sakssok/schema';
-import { deterministicRelatedTerms } from '@/lib/admin/research/sakssok/norwegian-query';
+import { expandNorwegianToken } from '@/lib/admin/research/sakssok/norwegian-query';
 import { meaningfulQueryTerms } from '@/lib/admin/research/sakssok/query-terms';
 
 let aiChain: Promise<void> = Promise.resolve();
@@ -116,24 +116,50 @@ Returner KUN gyldig JSON: en array med 3–8 norske søkeord eller korte fraser 
 }
 
 export function deterministicQueryExpansion(problemStatement: string): string[] {
-  const base = meaningfulQueryTerms(problemStatement);
-  return deterministicRelatedTerms(base);
+  const out = new Set<string>();
+  for (const token of meaningfulQueryTerms(problemStatement)) {
+    for (const v of expandNorwegianToken(token)) out.add(v);
+  }
+  return [...out].filter((t) => t.length >= 3).slice(0, 12);
 }
 
-export function validateStatusSummaryAgainstCounts(
-  summary: string,
-  verifiedCount: number,
-  sourceCount: number,
-): boolean {
-  const digits = summary.match(/\d+/g)?.map((d) => Number(d)) ?? [];
-  if (digits.length === 0) return summary.length >= 20;
-  return digits.some((d) => d === verifiedCount || d === sourceCount);
+export function validateStatusSummaryAgainstSources(input: {
+  summary: string;
+  verifiedCount: number;
+  sourceCount: number;
+  sourceHaystacks: string[];
+}): boolean {
+  const summary = input.summary.trim();
+  if (summary.length < 20) return false;
+  const hay = input.sourceHaystacks.join('\n').toLowerCase();
+  const numbers = summary.match(/\d+/g) ?? [];
+  for (const num of numbers) {
+    const n = Number(num);
+    if (n !== input.verifiedCount && n !== input.sourceCount && !hay.includes(num)) {
+      return false;
+    }
+  }
+  const dates = summary.match(/\d{4}-\d{2}-\d{2}/g) ?? [];
+  for (const date of dates) {
+    if (!hay.includes(date)) return false;
+  }
+  const names = summary.match(/\b([A-ZÆØÅ][a-zæøå]+(?:\s+[A-ZÆØÅ][a-zæøå]+)+)\b/g) ?? [];
+  for (const name of names) {
+    if (!hay.includes(name.toLowerCase())) return false;
+  }
+  const words = summary
+    .toLowerCase()
+    .split(/[^a-zæøå0-9]+/i)
+    .filter((w) => w.length >= 5);
+  const grounded = words.filter((w) => hay.includes(w));
+  return grounded.length >= Math.min(3, Math.ceil(words.length * 0.35));
 }
 
 export async function writeStatusSummaryWithLocalAi(input: {
   problemStatement: string;
   verifiedCount: number;
   sourceCount: number;
+  sourceHaystacks: string[];
 }): Promise<string | null> {
   if (!isAnswerLlmConfigured()) return null;
   return withSerializedAi(async () => {
@@ -145,11 +171,12 @@ Verifiserte påstander: ${input.verifiedCount}. Unike kilder: ${input.sourceCoun
       const text = (await generateWithAnswerLlm(prompt, { timeoutMs: 35_000 })).trim();
       if (text.length < 20) return null;
       const clipped = text.slice(0, 260);
-      return validateStatusSummaryAgainstCounts(
-        clipped,
-        input.verifiedCount,
-        input.sourceCount,
-      )
+      return validateStatusSummaryAgainstSources({
+        summary: clipped,
+        verifiedCount: input.verifiedCount,
+        sourceCount: input.sourceCount,
+        sourceHaystacks: input.sourceHaystacks,
+      })
         ? clipped
         : null;
     } catch {

@@ -1,7 +1,10 @@
 import {
-  expandedSearchTerms,
-  haystackMatchesExpandedTerms,
-} from '@/lib/admin/research/sakssok/norwegian-query';
+  buildSearchConcepts,
+  conceptDocumentFrequencies,
+  passesConceptRelevance,
+  scoreHaystackWithConcepts,
+  type SearchConcept,
+} from '@/lib/admin/research/sakssok/relevance-scoring';
 
 const STOPWORDS = new Set([
   'og',
@@ -44,6 +47,29 @@ const STOPWORDS = new Set([
   'eøs',
 ]);
 
+let activeCorpusHays: string[] = [];
+let activeConcepts: SearchConcept[] | null = null;
+let activeDocFreq: Map<string, number> | null = null;
+let activeSubjectConceptIds: Set<string> = new Set();
+
+export function setSakssokRelevanceCorpus(hays: string[], query: string, extraTerms: string[] = []): void {
+  activeCorpusHays = hays;
+  activeConcepts = buildSearchConcepts(query, extraTerms);
+  activeDocFreq = conceptDocumentFrequencies(activeCorpusHays, activeConcepts);
+  activeSubjectConceptIds = new Set(
+    buildSearchConcepts(query, [])
+      .filter((c) => c.distinctive)
+      .map((c) => c.id),
+  );
+}
+
+export function clearSakssokRelevanceCorpus(): void {
+  activeCorpusHays = [];
+  activeConcepts = null;
+  activeDocFreq = null;
+  activeSubjectConceptIds = new Set();
+}
+
 export function meaningfulQueryTerms(query: string): string[] {
   return query
     .toLowerCase()
@@ -58,15 +84,12 @@ export function textRelevanceScore(
   query: string,
   extraTerms: string[] = [],
 ): number {
-  const terms = expandedSearchTerms(query, extraTerms);
-  const baseTerms = meaningfulQueryTerms(query);
-  if (terms.length === 0) return 0;
-  const matched = haystackMatchesExpandedTerms(haystack, terms);
-  if (matched === 0) return 0;
-  const weight = Math.max(baseTerms.length, 1);
-  const coverage = matched / Math.max(terms.length * 0.35, weight);
-  const densityBonus = Math.min(0.25, (matched / Math.max(haystack.length / 400, 1)) * 0.06);
-  return Math.min(1.05, coverage + densityBonus);
+  const concepts = activeConcepts ?? buildSearchConcepts(query, extraTerms);
+  const docFreq =
+    activeDocFreq ??
+    conceptDocumentFrequencies(activeCorpusHays.length ? activeCorpusHays : [haystack], concepts);
+  const corpusSize = Math.max(activeCorpusHays.length, 1);
+  return scoreHaystackWithConcepts(haystack, concepts, docFreq, corpusSize).score;
 }
 
 export function passesRelevanceThreshold(
@@ -74,9 +97,16 @@ export function passesRelevanceThreshold(
   query: string,
   extraTerms: string[] = [],
 ): boolean {
-  const terms = meaningfulQueryTerms(query);
-  if (terms.length === 0) return true;
-  const score = textRelevanceScore(haystack, query, extraTerms);
-  if (terms.length === 1) return score >= 0.32;
-  return score >= 0.38;
+  const concepts = activeConcepts ?? buildSearchConcepts(query, extraTerms);
+  const docFreq =
+    activeDocFreq ??
+    conceptDocumentFrequencies(activeCorpusHays.length ? activeCorpusHays : [haystack], concepts);
+  const corpusSize = Math.max(activeCorpusHays.length, 1);
+  const subjectIds =
+    activeSubjectConceptIds.size > 0
+      ? activeSubjectConceptIds
+      : new Set(buildSearchConcepts(query, []).filter((c) => c.distinctive).map((c) => c.id));
+  return passesConceptRelevance(haystack, concepts, docFreq, corpusSize, {
+    subjectConceptIds: subjectIds,
+  });
 }

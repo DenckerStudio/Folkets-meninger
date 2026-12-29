@@ -252,6 +252,49 @@ export async function syncLovdataArchives(options: {
   return { ok: true, archives: results, totalParagraphs, sampleLinkChecked };
 }
 
+/** Full Meilisearch-reindeks uten Supabase `lovdata_index_state` (lokal verifikasjon). */
+export async function reindexLovdataArchivesToMeilisearch(options: {
+  fetchImpl?: typeof fetch;
+  archiveDir?: string;
+} = {}): Promise<{ totalParagraphs: number; archives: Array<{ name: string; documents: number }> }> {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const ensured = await ensureLovdataMeilisearchIndex();
+  if (!ensured.ok) throw new Error(ensured.error ?? 'Meilisearch');
+
+  const results: Array<{ name: string; documents: number }> = [];
+  let totalParagraphs = 0;
+
+  for (const archive of ARCHIVES) {
+    const workDir = await mkdtemp(join(tmpdir(), 'lovdata-reindex-'));
+    const archivePath = join(workDir, archive.name);
+    const extractDir = join(workDir, 'extract');
+    try {
+      const { mkdir } = await import('node:fs/promises');
+      await mkdir(extractDir, { recursive: true });
+      if (options.archiveDir) {
+        const { copyFile } = await import('node:fs/promises');
+        await copyFile(join(options.archiveDir, archive.name), archivePath);
+      } else {
+        await downloadArchive(archive.name, archivePath, fetchImpl);
+      }
+      await extractTarBz2ToDirectory(archivePath, extractDir);
+      const docFiles = await collectDocumentFiles(extractDir);
+      const indexed = await indexArchiveFiles({
+        docFiles,
+        archiveKind: archive.kind,
+        archiveName: archive.name,
+      });
+      totalParagraphs += indexed.upserted;
+      results.push({ name: archive.name, documents: indexed.upserted });
+    } finally {
+      await rm(workDir, { recursive: true, force: true });
+    }
+  }
+
+  if (totalParagraphs <= 0) throw new Error('Ingen Lovdata-dokumenter ble indeksert');
+  return { totalParagraphs, archives: results };
+}
+
 export function verifyLovdataSampleUrl(dokid: string): string {
   return lovdataPublicUrl(dokid);
 }

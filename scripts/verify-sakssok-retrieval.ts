@@ -6,7 +6,8 @@ import { readFile } from 'node:fs/promises';
 import type { FagmedierArticleRow } from '@/lib/admin/research/fagmedier/service';
 import { rankFagmedierForQuery } from '@/lib/admin/research/sakssok/search-sources';
 import { deterministicQueryExpansion } from '@/lib/admin/research/sakssok/local-ai';
-import { deriveLegalSearchQuery } from '@/lib/admin/research/sakssok/legal-search-terms';
+import { deriveLegalSearchQueries } from '@/lib/admin/research/sakssok/legal-search-terms';
+import { clearSakssokRelevanceCorpus, setSakssokRelevanceCorpus } from '@/lib/admin/research/sakssok/query-terms';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
 
 const QUERIES = [
@@ -52,9 +53,13 @@ async function main() {
   const articles = await loadArticles(snapshotPath);
   const report: Record<string, unknown> = { articleCount: articles.length, queries: {} };
 
+  const corpusHays = articles.map((row) => `${row.tittel} ${row.ingress} ${row.omrade}`);
+
   for (const query of QUERIES) {
     const extra = deterministicQueryExpansion(query);
+    setSakssokRelevanceCorpus(corpusHays, query, extra);
     const hits = rankFagmedierForQuery(articles, query, extra).slice(0, 8);
+    clearSakssokRelevanceCorpus();
     const newsContext: SakssokSourceHit[] = hits.map((h) => ({
       id: h.url,
       title: h.tittel,
@@ -65,9 +70,9 @@ async function main() {
       sourceType: 'media',
       outlet: h.kilde,
     }));
-    const legalQuery = deriveLegalSearchQuery(query, newsContext);
+    const legalQueries = deriveLegalSearchQueries(query, newsContext);
     (report.queries as Record<string, unknown>)[query] = {
-      legalSearchQuery: legalQuery,
+      legalSearchQueries: legalQueries,
       topFagmedier: hits.map((h) => ({
         kilde: h.kilde,
         score: Number(h.score.toFixed(3)),

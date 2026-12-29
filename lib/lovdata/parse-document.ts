@@ -166,12 +166,14 @@ export function extractLovdataParagraphs(
   const variantKey = lang || meta.dokid;
   const articles = findTopLevelLegalArticles(html);
   const docs: LovdataParagraphDoc[] = [];
+  let ordinal = 0;
   for (const { block, paragraph } of articles) {
     const excerpt = stripHtml(block).slice(0, 1200);
     if (!excerpt) continue;
+    ordinal += 1;
     docs.push({
       ...meta,
-      id: lovdataMeiliDocumentId(meta.dokid, paragraph, variantKey),
+      id: lovdataMeiliDocumentId(meta.dokid, paragraph, `${variantKey}#${ordinal}`),
       paragraph,
       excerpt,
     });
@@ -181,7 +183,7 @@ export function extractLovdataParagraphs(
     if (excerpt) {
       docs.push({
         ...meta,
-        id: lovdataMeiliDocumentId(meta.dokid, 'innledning', variantKey),
+        id: lovdataMeiliDocumentId(meta.dokid, 'innledning', `${variantKey}#0`),
         paragraph: 'innledning',
         excerpt,
       });

@@ -74,8 +74,26 @@ async function recoverStaleRunningDossiersOnce(): Promise<void> {
     .limit(10);
   for (const row of orphaned ?? []) {
     if (typeof row.id !== 'string') continue;
-    if (!isSakssokJobRunning(row.id)) queueSakssokJob(row.id);
+    if (isSakssokJobRunning(row.id)) continue;
+    await supabase
+      .from('research_sakssok_dossiers')
+      .update({
+        status: 'queued',
+        error: null,
+        progress: { phase: 'gjenopptar', message: 'Jobben startes på nytt etter omstart' },
+      })
+      .eq('id', row.id)
+      .eq('status', 'running');
+    queueSakssokJob(row.id);
   }
+}
+
+/** True when an in-flight queue worker already owns this dossier. */
+export function shouldSkipDossierJobBecauseActive(
+  status: SakssokDossierRow['status'],
+  dossierId: string,
+): boolean {
+  return status === 'running' && isSakssokJobRunning(dossierId);
 }
 
 export async function listSakssokDossiers(limit = 30): Promise<SakssokDossierRow[]> {
@@ -149,7 +167,7 @@ export async function runSakssokDossierJob(dossierId: string): Promise<void> {
     const row = await getSakssokDossierById(dossierId);
     if (!row) return;
     if (row.status === 'done') return;
-    if (row.status === 'running' && isSakssokJobRunning(dossierId)) {
+    if (shouldSkipDossierJobBecauseActive(row.status, dossierId)) {
       return;
     }
 

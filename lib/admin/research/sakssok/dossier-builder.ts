@@ -145,10 +145,14 @@ export async function buildDossierFromHits(input: {
   const verifiedCount =
     argumentsFor.length + argumentsAgainst.length + positions.length;
 
+  const sourceHaystacks = input.hits.map(
+    (h) => `${h.title}\n${h.bodyText ?? h.snippet}\n${h.outlet ?? ''}`,
+  );
   const statusFromAi = await writeStatusSummaryWithLocalAi({
     problemStatement: input.problemStatement,
     verifiedCount,
     sourceCount: input.hits.length,
+    sourceHaystacks,
   });
 
   return {

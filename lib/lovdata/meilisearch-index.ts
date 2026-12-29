@@ -102,3 +102,22 @@ export async function searchLovdataParagraphs(
     .map((hit) => hit as unknown as LovdataMeiliDocument)
     .filter((row) => row && typeof row.id === 'string');
 }
+
+export async function searchLovdataParagraphsMulti(
+  queries: string[],
+  limitPerQuery = 10,
+): Promise<LovdataMeiliDocument[]> {
+  const seen = new Set<string>();
+  const merged: LovdataMeiliDocument[] = [];
+  for (const query of queries) {
+    const trimmed = query.trim();
+    if (!trimmed) continue;
+    const rows = await searchLovdataParagraphs(trimmed, limitPerQuery);
+    for (const row of rows) {
+      if (seen.has(row.id)) continue;
+      seen.add(row.id);
+      merged.push(row);
+    }
+  }
+  return merged;
+}

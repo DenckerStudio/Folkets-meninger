@@ -1,17 +1,23 @@
 import { searchStortingetSources } from '@/lib/sources/stortinget-search';
 import { meilisearchMultiSearch } from '@/lib/meilisearch/client';
-import { searchLovdataParagraphs } from '@/lib/lovdata/meilisearch-index';
+import { searchLovdataParagraphsMulti } from '@/lib/lovdata/meilisearch-index';
 import { searchEurLexForEosReferences } from '@/lib/eurlex/cellar-search';
 import {
-  englishEurLexFallbackQuery,
-  deriveLegalSearchQuery,
+  englishEurLexFallbackPlan,
+  deriveLegalSearchQueries,
   rankLovdataByRelevance,
 } from '@/lib/admin/research/sakssok/legal-search-terms';
 import {
   deterministicQueryExpansion,
   proposeQueryExpansionWithLocalAi,
 } from '@/lib/admin/research/sakssok/local-ai';
-import { meaningfulQueryTerms, passesRelevanceThreshold, textRelevanceScore } from '@/lib/admin/research/sakssok/query-terms';
+import {
+  clearSakssokRelevanceCorpus,
+  meaningfulQueryTerms,
+  passesRelevanceThreshold,
+  setSakssokRelevanceCorpus,
+  textRelevanceScore,
+} from '@/lib/admin/research/sakssok/query-terms';
 import type { FagmedierArticleRow } from '@/lib/admin/research/fagmedier/service';
 import {
   loadAllFagmedierArticles,
@@ -130,11 +136,15 @@ export async function beginSakssokSearchJob(problemStatement: string): Promise<{
   } else {
     sakssokFagmedierCache = loaded.rows;
   }
-  sakssokNewsContext = fagmedierToHits(fagmedierArticlesForSearch(), problemStatement);
   const aiExtra = await proposeQueryExpansionWithLocalAi(problemStatement);
   sakssokQueryExtraTerms = [
     ...new Set([...(aiExtra ?? []), ...deterministicQueryExpansion(problemStatement)]),
   ];
+  const corpusHays = fagmedierArticlesForSearch().map(
+    (row) => `${row.tittel} ${row.ingress} ${row.omrade}`,
+  );
+  setSakssokRelevanceCorpus(corpusHays, problemStatement, sakssokQueryExtraTerms);
+  sakssokNewsContext = fagmedierToHits(fagmedierArticlesForSearch(), problemStatement);
   return {
     fagmedierCount: sakssokFagmedierCache.length,
     fagmedierTruncated: loaded.truncated,
@@ -147,6 +157,7 @@ export function endSakssokSearchJob(): void {
   sakssokNewsContext = [];
   sakssokQueryExtraTerms = [];
   sakssokBeginError = null;
+  clearSakssokRelevanceCorpus();
 }
 
 function fagmedierArticlesForSearch(): FagmedierArticleRow[] {
@@ -226,8 +237,8 @@ export async function runSubSearch(
     let hits: SakssokSourceHit[] = [];
     switch (sub.id as SakssokSubSearchId) {
       case 'gjeldende_rett': {
-        const legalQuery = deriveLegalSearchQuery(problemStatement, newsContext);
-        const lovRaw = await searchLovdataParagraphs(legalQuery, 16);
+        const legalQueries = deriveLegalSearchQueries(problemStatement, newsContext);
+        const lovRaw = await searchLovdataParagraphsMulti(legalQueries, 12);
         const lov = rankLovdataByRelevance(lovRaw, problemStatement, newsContext).slice(0, 8);
         hits = lov.map((row) => ({
           id: row.id,
@@ -278,8 +289,8 @@ export async function runSubSearch(
         hits = await searchStortingetBundle(query);
         break;
       case 'eu_eos': {
-        const legalQuery = deriveLegalSearchQuery(problemStatement, newsContext);
-        const lov = await searchLovdataParagraphs(legalQuery, 8);
+        const legalQueries = deriveLegalSearchQueries(problemStatement, newsContext);
+        const lov = await searchLovdataParagraphsMulti(legalQueries, 8);
         const eosRefs = [...new Set(lov.flatMap((row) => row.eos_references))];
         const eosHits = lov
           .filter((row) => row.eos_references.length > 0)
@@ -293,13 +304,15 @@ export async function runSubSearch(
             sourceType: 'lovdata' as const,
             bodyText: row.excerpt,
           }));
-        const englishQuery = englishEurLexFallbackQuery(problemStatement, newsContext);
-        const eur = await searchEurLexForEosReferences(eosRefs, englishQuery);
-        if (eur.error) {
-          return {
-            hits: dedupeHits(eosHits),
-            error: `EUR-Lex: ${eur.error}`,
-          };
+        const fallbackPlan = englishEurLexFallbackPlan(problemStatement, newsContext);
+        const fallbackQuery = 'skip' in fallbackPlan ? '' : fallbackPlan.query;
+        const eur = await searchEurLexForEosReferences(eosRefs, fallbackQuery, {
+          subjectTerms: meaningfulQueryTerms(problemStatement),
+        });
+        const eurErrors: string[] = [];
+        if (eur.error) eurErrors.push(eur.error);
+        if ('skip' in fallbackPlan && eosRefs.length > 0) {
+          eurErrors.push(fallbackPlan.reason);
         }
         hits = dedupeHits([
           ...eosHits,
@@ -313,6 +326,9 @@ export async function runSubSearch(
             sourceType: 'eurlex' as const,
           })),
         ]);
+        if (eurErrors.length > 0) {
+          return { hits, error: eurErrors.map((e) => `EUR-Lex: ${e}`).join(' · ') };
+        }
         break;
       }
       case 'argumenter': {
