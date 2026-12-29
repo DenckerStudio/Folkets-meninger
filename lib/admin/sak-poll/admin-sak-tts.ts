@@ -6,7 +6,6 @@ import { readCachedTtsAudio } from '@/lib/tts/read-cached-audio';
 import { normalizeNbForTts } from '@/lib/tts/normalize-nb';
 import { resolvePublishedTtsContent } from '@/lib/tts/resolve-published-content';
 import { synthesizeTts } from '@/lib/tts/synthesize';
-import { getServiceSupabase } from '@/lib/supabase';
 import type { CanoraVoice } from '@/lib/tts/voice';
 
 export type AdminSakTtsStatus =
@@ -55,18 +54,16 @@ export async function regenerateAdminSakTtsAudio(
   }
 
   const contentHash = ttsContentHash(speechText, synth.cacheVoiceKey);
-  if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    const service = getServiceSupabase();
-    await service.from('tts_synthesis_cache').delete().eq('content_hash', contentHash);
-  }
-
-  void writeTtsAudioToCache({
+  const cached = await writeTtsAudioToCache({
     contentHash,
     kind: 'sak',
     contentId: issueId,
     audio: synth.audio,
     cacheVoiceKey: synth.cacheVoiceKey,
   });
+  if (!cached.ok) {
+    return { ok: false, status: 500, error: 'Kunne ikke lagre opplesningen. Prøv igjen senere.' };
+  }
 
   return {
     ok: true,

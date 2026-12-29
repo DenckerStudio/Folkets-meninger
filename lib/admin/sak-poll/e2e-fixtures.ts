@@ -36,7 +36,9 @@ export function e2eThresholdCandidatesFixture(): AdminPollThresholdCandidateRow[
       pollDraftId: pollDraftCreated ? pollDraftId : null,
       alertedAt: null,
       updatedAt: now,
-      pollEditHref: pollDraftCreated ? routes.adminSakPoll(E2E_SAK_POLL_ISSUE_ID) : null,
+      pollGodkjenningHref: pollDraftCreated
+        ? '/dashboard/admin/godkjenning?type=avstemningsutkast'
+        : null,
       topicHref: routes.adminResearchTopic('e2e-research-topic-4a'),
     },
   ];
@@ -57,7 +59,7 @@ export function e2eCreateThresholdPollDraft(): {
     pollId: pollDraftId,
     issueId: E2E_SAK_POLL_ISSUE_ID,
     adminUrl: routes.adminSakPoll(E2E_SAK_POLL_ISSUE_ID),
-    godkjenningUrl: '/dashboard/admin/godkjenning?type=sak-utkast',
+    godkjenningUrl: '/dashboard/admin/godkjenning?type=avstemningsutkast',
     message: created
       ? 'Avstemningsutkast opprettet (E2E).'
       : 'Avstemningsutkastet finnes allerede (E2E).',

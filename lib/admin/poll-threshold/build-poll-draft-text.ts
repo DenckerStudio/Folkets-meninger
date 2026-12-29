@@ -16,29 +16,46 @@ export type PollDraftArgumentSide = {
   lines: string[];
   missingMessage: string | null;
   sourceLabels: string[];
+  lineSources: Array<{ text: string; label: string; href?: string | null }>;
 };
 
 export type PollThresholdDraftTextBuild = {
   title: string;
   neutralSummary: string;
+  ingressOnly: string;
   sourceUrls: PollSourceUrl[];
   forSide: PollDraftArgumentSide;
   againstSide: PollDraftArgumentSide;
   factSources: Array<{ label: string; url?: string | null }>;
 };
 
-const MAX_LINES_PER_SIDE = 5;
+const ARG_FOR_HEADING = 'Argumenter for:';
+const ARG_AGAINST_HEADING = 'Argumenter mot:';
+const MAX_MAP_LINES_PER_SIDE = 4;
+const MAX_DEBATE_LINES_PER_SIDE = 2;
+const INTRO_BUDGET_CHARS = 900;
 
-function formatArgumentLines(items: SakArgumentItem[]): { lines: string[]; labels: string[] } {
+function formatMapLines(items: SakArgumentItem[], maxLines: number): PollDraftArgumentSide {
   const lines: string[] = [];
   const labels = new Set<string>();
-  for (const item of items.slice(0, MAX_LINES_PER_SIDE)) {
+  const lineSources: PollDraftArgumentSide['lineSources'] = [];
+  for (const item of items.slice(0, maxLines)) {
     const text = item.text.trim();
     if (!text) continue;
     lines.push(text);
     if (item.source.label) labels.add(item.source.label);
+    lineSources.push({
+      text,
+      label: item.source.label,
+      href: item.source.href ?? null,
+    });
   }
-  return { lines, labels: [...labels] };
+  return {
+    lines,
+    missingMessage: null,
+    sourceLabels: [...labels],
+    lineSources,
+  };
 }
 
 type DebateStandpointRaw = {
@@ -47,22 +64,31 @@ type DebateStandpointRaw = {
   arguments_against?: Array<{ text?: string }>;
 };
 
-function debateArgumentLinesFromRaw(
+function debateLinesFromRaw(
   standpoints: DebateStandpointRaw[] | null | undefined,
   side: 'for' | 'against',
-): string[] {
+): PollDraftArgumentSide {
   const lines: string[] = [];
+  const lineSources: PollDraftArgumentSide['lineSources'] = [];
   for (const sp of standpoints ?? []) {
-    const label = typeof sp.label === 'string' ? sp.label.trim() : '';
     const args = side === 'for' ? sp.arguments_for : sp.arguments_against;
     if (!Array.isArray(args)) continue;
-    for (const arg of args.slice(0, 2)) {
+    for (const arg of args.slice(0, 1)) {
       const text = typeof arg.text === 'string' ? arg.text.trim() : '';
       if (!text) continue;
-      lines.push(label ? `${label}: ${text}` : text);
+      const line = `Oppsummert fra debatt på nett: ${text}`;
+      lines.push(line);
+      lineSources.push({ text: line, label: 'Oppsummert fra debatt på nett', href: null });
+      if (lines.length >= MAX_DEBATE_LINES_PER_SIDE) break;
     }
+    if (lines.length >= MAX_DEBATE_LINES_PER_SIDE) break;
   }
-  return lines.slice(0, MAX_LINES_PER_SIDE);
+  return {
+    lines,
+    missingMessage: null,
+    sourceLabels: lines.length > 0 ? ['Oppsummert fra debatt på nett'] : [],
+    lineSources,
+  };
 }
 
 async function loadDebateStandpointsRaw(
@@ -81,16 +107,51 @@ async function loadDebateStandpointsRaw(
   return data.standpoints as DebateStandpointRaw[];
 }
 
-function sideBlock(heading: string, side: PollDraftArgumentSide): string[] {
-  const out = [heading];
+function sideBlock(heading: string, side: PollDraftArgumentSide): string {
+  const parts = [heading];
   if (side.lines.length === 0) {
-    out.push(side.missingMessage ?? 'Ingen argumenter funnet for denne siden i tilgjengelige kilder.');
+    parts.push(
+      side.missingMessage ??
+        'Ingen argumenter funnet for denne siden i tilgjengelige kilder.',
+    );
   } else {
     for (const line of side.lines) {
-      out.push(`• ${line}`);
+      parts.push(`• ${line}`);
     }
   }
-  return out;
+  return parts.join('\n');
+}
+
+function trimToMax(text: string, max: number): string {
+  if (text.length <= max) return text;
+  return `${text.slice(0, max - 1).trimEnd()}…`;
+}
+
+function mergeSides(
+  mapSide: PollDraftArgumentSide,
+  debateSide: PollDraftArgumentSide,
+  missingMessage: string,
+): PollDraftArgumentSide {
+  const seen = new Set<string>();
+  const lines: string[] = [];
+  const lineSources: PollDraftArgumentSide['lineSources'] = [];
+  const pushUnique = (line: string, source: PollDraftArgumentSide['lineSources'][number]) => {
+    const key = line.trim().toLowerCase();
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    lines.push(line);
+    lineSources.push(source);
+  };
+  for (const src of mapSide.lineSources) pushUnique(src.text, src);
+  for (const src of debateSide.lineSources) pushUnique(src.text, src);
+
+  const limitedLines = lines.slice(0, MAX_MAP_LINES_PER_SIDE + MAX_DEBATE_LINES_PER_SIDE);
+  return {
+    lines: limitedLines,
+    missingMessage: limitedLines.length === 0 ? missingMessage : null,
+    sourceLabels: [...new Set([...mapSide.sourceLabels, ...debateSide.sourceLabels])],
+    lineSources: lineSources.filter((s) => limitedLines.includes(s.text)),
+  };
 }
 
 export async function buildPollThresholdOneClickDraftText(input: {
@@ -108,56 +169,40 @@ export async function buildPollThresholdOneClickDraftText(input: {
     emptyMessage: null,
   }));
 
-  const forFromMap = formatArgumentLines(sakArgs.for);
-  const againstFromMap = formatArgumentLines(sakArgs.mot);
-  const forFromDebate = debateArgumentLinesFromRaw(debateStandpoints, 'for');
-  const againstFromDebate = debateArgumentLinesFromRaw(debateStandpoints, 'against');
-
-  const forLines = [...new Set([...forFromDebate, ...forFromMap.lines])].slice(0, MAX_LINES_PER_SIDE);
-  const againstLines = [...new Set([...againstFromDebate, ...againstFromMap.lines])].slice(
-    0,
-    MAX_LINES_PER_SIDE,
+  const forSide = mergeSides(
+    formatMapLines(sakArgs.for, MAX_MAP_LINES_PER_SIDE),
+    debateLinesFromRaw(debateStandpoints, 'for'),
+    'Mangler dokumenterte argumenter for fra research, debattoppsummering og Stortinget (høringer, voteringer og komitémerknader).',
+  );
+  const againstSide = mergeSides(
+    formatMapLines(sakArgs.mot, MAX_MAP_LINES_PER_SIDE),
+    debateLinesFromRaw(debateStandpoints, 'against'),
+    'Mangler dokumenterte argumenter mot fra research, debattoppsummering og Stortinget (høringer, voteringer og komitémerknader).',
   );
 
-  const forSide: PollDraftArgumentSide = {
-    lines: forLines,
-    missingMessage:
-      forLines.length === 0
-        ? 'Mangler dokumenterte argumenter for fra research, debattoppsummering og Stortinget (høringer, voteringer og komitémerknader).'
-        : null,
-    sourceLabels: [
-      ...(forFromDebate.length > 0 ? ['Debattoppsummering'] : []),
-      ...forFromMap.labels,
-    ],
-  };
+  const forBlock = sideBlock(ARG_FOR_HEADING, forSide);
+  const againstBlock = sideBlock(ARG_AGAINST_HEADING, againstSide);
+  const argsBlocks = `${forBlock}\n\n${againstBlock}`;
 
-  const againstSide: PollDraftArgumentSide = {
-    lines: againstLines,
-    missingMessage:
-      againstLines.length === 0
-        ? 'Mangler dokumenterte argumenter mot fra research, debattoppsummering og Stortinget (høringer, voteringer og komitémerknader).'
-        : null,
-    sourceLabels: [
-      ...(againstFromDebate.length > 0 ? ['Debattoppsummering'] : []),
-      ...againstFromMap.labels,
-    ],
-  };
-
-  const chunks: string[] = [];
-  if (base.hasContent) {
-    chunks.push(base.text.trim());
-  }
-
-  chunks.push('', ...sideBlock('Argumenter for:', forSide), '', ...sideBlock('Argumenter mot:', againstSide));
-
-  chunks.push(
-    '',
-    'Utkastet er kun til redaksjonell godkjenning. Ingen avstemning er publisert automatisk.',
+  let ingressOnly = base.hasContent ? base.text.trim() : '';
+  const reservedForArgs = argsBlocks.length + 4;
+  const introMax = Math.max(
+    120,
+    Math.min(INTRO_BUDGET_CHARS, STORTINGET_POLL_NEUTRAL_SUMMARY_MAX - reservedForArgs),
   );
+  ingressOnly = trimToMax(ingressOnly, introMax);
 
-  let neutralSummary = chunks.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  let neutralSummary = [ingressOnly, '', forBlock, '', againstBlock]
+    .filter((chunk, index) => chunk.length > 0 || index === 0)
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
   if (neutralSummary.length > STORTINGET_POLL_NEUTRAL_SUMMARY_MAX) {
-    neutralSummary = `${neutralSummary.slice(0, STORTINGET_POLL_NEUTRAL_SUMMARY_MAX - 1).trimEnd()}…`;
+    const overflow = neutralSummary.length - STORTINGET_POLL_NEUTRAL_SUMMARY_MAX;
+    ingressOnly = trimToMax(ingressOnly, Math.max(80, ingressOnly.length - overflow));
+    neutralSummary = [ingressOnly, '', forBlock, '', againstBlock].join('\n').trim();
+    neutralSummary = trimToMax(neutralSummary, STORTINGET_POLL_NEUTRAL_SUMMARY_MAX);
   }
 
   const sourceUrls = buildResearchTopicPollSourceUrls(input.issueId, input.topic.output);
@@ -165,14 +210,19 @@ export async function buildPollThresholdOneClickDraftText(input: {
   const factSources: Array<{ label: string; url?: string | null }> = [
     { label: 'Research-tema', url: null },
     ...sourceUrls.map((s) => ({ label: s.label ?? 'Kilde', url: s.url })),
+    ...forSide.lineSources.map((s) => ({ label: `For: ${s.label}`, url: s.href ?? null })),
+    ...againstSide.lineSources.map((s) => ({ label: `Mot: ${s.label}`, url: s.href ?? null })),
   ];
 
   return {
     title: title || 'Avstemning om aktuelt tema',
     neutralSummary,
+    ingressOnly,
     sourceUrls,
     forSide,
     againstSide,
     factSources,
   };
 }
+
+export const POLL_DRAFT_ARGUMENT_FOR_MARKER = `\n\n${ARG_FOR_HEADING}`;

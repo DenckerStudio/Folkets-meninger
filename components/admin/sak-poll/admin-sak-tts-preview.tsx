@@ -44,48 +44,52 @@ export function AdminSakTtsPreview({
   const [message, setMessage] = useState('');
   const [pending, startTransition] = useTransition();
 
-  const loadStatus = useCallback(async () => {
-    setState({ kind: 'loading' });
-    try {
-      const res = await fetch(resolveTtsStatusUrl(sakId, voice, ttsApiVariant));
-      const data = (await res.json().catch(() => ({}))) as {
-        configured?: boolean;
-        cached?: boolean;
-        error?: string;
-        audioPath?: string;
-      };
-      if (!res.ok) {
-        setState({
-          kind: 'unavailable',
-          message: typeof data.error === 'string' ? data.error : 'Opplesning er ikke tilgjengelig.',
-        });
-        return;
-      }
-      if (!data.configured) {
-        setState({
-          kind: 'unavailable',
-          message: 'Opplesning er slått av i dette miljøet.',
-        });
-        return;
-      }
-      const audioPath =
-        typeof data.audioPath === 'string'
-          ? data.audioPath
-          : `/api/admin/sak-tts/audio?issueId=${encodeURIComponent(sakId)}&voice=${encodeURIComponent(voice)}`;
-      setState({
-        kind: 'ready',
-        src: audioPath,
-        cached: Boolean(data.cached),
-        configured: true,
-      });
-    } catch {
-      setState({ kind: 'unavailable', message: 'Kunne ikke laste forhåndsvisning av opplesning.' });
-    }
-  }, [sakId, ttsApiVariant, voice]);
-
   useEffect(() => {
-    void loadStatus();
-  }, [loadStatus]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(resolveTtsStatusUrl(sakId, voice, ttsApiVariant));
+        const data = (await res.json().catch(() => ({}))) as {
+          configured?: boolean;
+          cached?: boolean;
+          error?: string;
+          audioPath?: string;
+        };
+        if (cancelled) return;
+        if (!res.ok) {
+          setState({
+            kind: 'unavailable',
+            message: typeof data.error === 'string' ? data.error : 'Opplesning er ikke tilgjengelig.',
+          });
+          return;
+        }
+        if (!data.configured) {
+          setState({
+            kind: 'unavailable',
+            message: 'Opplesning er slått av i dette miljøet.',
+          });
+          return;
+        }
+        const audioPath =
+          typeof data.audioPath === 'string'
+            ? data.audioPath
+            : `/api/admin/sak-tts/audio?issueId=${encodeURIComponent(sakId)}&voice=${encodeURIComponent(voice)}`;
+        setState({
+          kind: 'ready',
+          src: audioPath,
+          cached: Boolean(data.cached),
+          configured: true,
+        });
+      } catch {
+        if (!cancelled) {
+          setState({ kind: 'unavailable', message: 'Kunne ikke laste forhåndsvisning av opplesning.' });
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [sakId, ttsApiVariant, voice]);
 
   const regenerate = useCallback(() => {
     startTransition(async () => {
@@ -96,18 +100,29 @@ export function AdminSakTtsPreview({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ issueId: sakId, voice }),
         });
-        const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          message?: string;
+          audioPath?: string;
+        };
         if (!res.ok) {
           setMessage(typeof data.error === 'string' ? data.error : 'Kunne ikke generere lyd på nytt.');
           return;
         }
         setMessage(typeof data.message === 'string' ? data.message : 'Ny opplesning er klar.');
-        await loadStatus();
+        if (typeof data.audioPath === 'string') {
+          setState({
+            kind: 'ready',
+            src: data.audioPath,
+            cached: true,
+            configured: true,
+          });
+        }
       } catch {
         setMessage('Kunne ikke generere lyd på nytt.');
       }
     });
-  }, [loadStatus, sakId, ttsApiVariant, voice]);
+  }, [sakId, ttsApiVariant, voice]);
 
   return (
     <section
@@ -132,6 +147,7 @@ export function AdminSakTtsPreview({
             const next = event.target.value as CanoraVoice;
             setVoice(next);
             storeTtsVoice(next);
+            setState({ kind: 'loading' });
           }}
         >
           {TTS_VOICE_OPTIONS.map((option) => (

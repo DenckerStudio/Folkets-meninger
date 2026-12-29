@@ -49,10 +49,12 @@ export async function writeTtsAudioToCache(args: {
   contentId: string;
   audio: Uint8Array;
   cacheVoiceKey: string;
-}): Promise<void> {
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return { ok: false, error: 'TTS-cache er ikke konfigurert.' };
+  }
   const service = getServiceSupabase();
-  await service.from('tts_synthesis_cache').upsert(
+  const { error } = await service.from('tts_synthesis_cache').upsert(
     {
       content_hash: args.contentHash,
       content_type: args.kind,
@@ -62,4 +64,8 @@ export async function writeTtsAudioToCache(args: {
     },
     { onConflict: 'content_hash' },
   );
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+  return { ok: true };
 }

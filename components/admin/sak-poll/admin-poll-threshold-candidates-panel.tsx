@@ -31,7 +31,7 @@ function breadthProgress(criteria: PollThresholdCriterionResult[]): {
   const target = config.minDistinctSources;
   return {
     label: `${count} av ${target} kilder/tråder`,
-    detail: `Bredde over ${config.breadthWindowDays} dager`,
+    detail: `Antall kilder eller tråder siste ${config.breadthWindowDays} dager`,
   };
 }
 
@@ -55,6 +55,9 @@ function CandidateCard({
 }) {
   const [draftState, setDraftState] = useState<DraftActionState>('idle');
   const [draftMessage, setDraftMessage] = useState('');
+  const [godkjenningHref, setGodkjenningHref] = useState<string | null>(
+    row.pollGodkjenningHref,
+  );
   const [pending, startTransition] = useTransition();
   const progress = breadthProgress(row.criteria);
 
@@ -71,6 +74,7 @@ function CandidateCard({
           message?: string;
           created?: boolean;
           adminUrl?: string;
+          godkjenningUrl?: string;
         };
         if (!res.ok) {
           setDraftState('error');
@@ -78,6 +82,11 @@ function CandidateCard({
           return;
         }
         setDraftState('done');
+        if (typeof data.godkjenningUrl === 'string' && data.godkjenningUrl.trim()) {
+          setGodkjenningHref(data.godkjenningUrl.trim());
+        } else if (row.pollGodkjenningHref) {
+          setGodkjenningHref(row.pollGodkjenningHref);
+        }
         setDraftMessage(
           typeof data.message === 'string'
             ? data.message
@@ -90,7 +99,7 @@ function CandidateCard({
         setDraftMessage('Kunne ikke opprette utkast.');
       }
     });
-  }, [pollDraftApiVariant, row.id]);
+  }, [pollDraftApiVariant, row.id, row.pollGodkjenningHref]);
 
   return (
     <li
@@ -106,7 +115,7 @@ function CandidateCard({
             {progress.label} · {progress.detail}
           </p>
           <p className="text-sm text-muted-foreground">
-            Score {row.weightedScore}
+            Poeng {row.weightedScore}
             {row.issueId ? (
               <>
                 {' '}
@@ -122,12 +131,12 @@ function CandidateCard({
           >
             Åpne tema
           </Link>
-          {row.pollEditHref ? (
+          {godkjenningHref ? (
             <Link
-              href={row.pollEditHref}
+              href={godkjenningHref}
               className="inline-flex min-h-11 min-w-[44px] items-center justify-center rounded-lg bg-brand px-4 text-sm font-medium text-brand-foreground hover:opacity-90"
             >
-              Gå til utkast
+              Gå til godkjenning
             </Link>
           ) : (
             <button

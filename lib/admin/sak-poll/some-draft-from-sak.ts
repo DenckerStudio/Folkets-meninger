@@ -4,7 +4,10 @@ import { godkjenningHref } from '@/lib/admin/hub-routes';
 import { buildPollThresholdFactReceipt } from '@/lib/admin/poll-threshold/internal-fact-receipt';
 import { composeSomeMotorPost } from '@/lib/admin/publishing-studio/some-motor/compose-post';
 import { buildSomeMotorIssueCorpus } from '@/lib/admin/publishing-studio/some-motor/issue-corpus';
-import { createAutoSomeDraftIfAbsent } from '@/lib/admin/publishing-studio/service';
+import {
+  createAutoSomeDraftIfAbsent,
+  findSomeDraftByGenerationFingerprint,
+} from '@/lib/admin/publishing-studio/service';
 import { publiseringsstudioSomeDraftHref } from '@/lib/admin/publishing-studio/navigation';
 import { editorialQueueItemKey } from '@/lib/admin/redaksjonspult/types';
 import { PUBLIC_APP_URL, routes } from '@/lib/routes';
@@ -29,6 +32,20 @@ export async function createSakSomeDraftForAdmin(args: {
   const issueId = args.issueId.trim();
   if (!issueId) {
     return { ok: false, status: 400, error: 'Mangler saks-id.' };
+  }
+
+  const fingerprint = `admin-sak-detail:${issueId}`;
+  const existing = await findSomeDraftByGenerationFingerprint('bluesky', fingerprint);
+  if (existing) {
+    const key = editorialQueueItemKey('some-utkast', existing.id);
+    return {
+      ok: true,
+      created: false,
+      draftId: existing.id,
+      godkjenningUrl: godkjenningHref('publisering', { item: key }),
+      adminUrl: publiseringsstudioSomeDraftHref(existing.id),
+      message: 'SoMe-utkastet finnes allerede i køen.',
+    };
   }
 
   const service = getServiceSupabase();
@@ -59,7 +76,6 @@ export async function createSakSomeDraftForAdmin(args: {
     llmFactsBlock: corpus.corpus,
   });
 
-  const fingerprint = `admin-sak-detail:${issueId}`;
   const nowIso = new Date().toISOString();
   const factReceipt = buildPollThresholdFactReceipt({
     candidateId: fingerprint,
@@ -77,11 +93,11 @@ export async function createSakSomeDraftForAdmin(args: {
       body_text: composed.bodyText,
       link_url: linkUrl,
       hashtags: composed.hashtags,
-      related_kind: 'stortinget_issue',
+      related_kind: 'sak',
       related_id: issueId,
       related_title: args.sakTitle,
       generation_fingerprint: fingerprint,
-      auto_source_kind: 'admin_sak_detail',
+      auto_source_kind: 'stortinget_activity',
       internal_fact_receipt: {
         schema: 'fm-admin-sak-some-draft-v1',
         text: factReceipt,
