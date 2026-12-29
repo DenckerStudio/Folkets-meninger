@@ -12,7 +12,6 @@ import {
   godkjenningQueueTypeFilterParam,
 } from '@/lib/admin/godkjenning/inbox-mapping';
 import {
-  adminHubRoutes,
   godkjenningHref,
   parseGodkjenningType,
   type GodkjenningInboxType,
@@ -88,7 +87,7 @@ export default function AdminGodkjenningClient({
         </p>
         <p className="mt-2">
           <Link
-            href={adminHubRoutes.innhold.vekkerklokkeRapporter}
+            href={godkjenningHref('vekkerklokke-rapport')}
             className="text-sm font-medium text-brand underline-offset-4 hover:underline"
             data-testid="godkjenning-link-vekkerklokke"
           >
