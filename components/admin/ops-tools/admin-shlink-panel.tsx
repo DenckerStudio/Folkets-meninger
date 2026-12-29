@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ExternalLink } from 'lucide-react';
 import type { AdminOpsToolConfig } from '@/lib/admin/ops-tools/admin-ops-tools-config';
+import { DEFAULT_SHLINK_BASE_URL } from '@/lib/admin/shlink/defaults';
 import { AdminResponsiveDataTable } from '@/components/admin/responsive-data-table';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { cn } from '@/lib/utils';
@@ -73,7 +74,7 @@ export function AdminShlinkPanel({ tool, apiBase = '/api/admin/shlink' }: AdminS
   const baseUrl =
     payload && 'baseUrl' in payload && payload.baseUrl
       ? payload.baseUrl
-      : tool.url ?? 'https://lenke.heyklever.app';
+      : tool.url ?? DEFAULT_SHLINK_BASE_URL;
 
   const copyShortUrl = async (row: ShortUrlRow) => {
     try {

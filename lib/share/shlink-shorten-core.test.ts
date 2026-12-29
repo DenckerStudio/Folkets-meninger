@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
+import {
+  DEFAULT_SHLINK_BASE_URL,
+  LEGACY_SHLINK_BASE_URL,
+} from '@/lib/admin/shlink/defaults';
 import { shortenShareUrlWithConfig } from '@/lib/share/shlink-shorten-core';
 
 const originalFetch = globalThis.fetch;
 
 async function run() {
   const missing = await shortenShareUrlWithConfig('https://www.folkets-meninger.no/', {
-    baseUrl: 'https://lenke.heyklever.app',
+    baseUrl: DEFAULT_SHLINK_BASE_URL,
     apiKey: null,
     configured: false,
   });
@@ -20,7 +24,7 @@ async function run() {
   const networkFail = await shortenShareUrlWithConfig(
     'https://www.folkets-meninger.no/avstemninger',
     {
-      baseUrl: 'https://lenke.heyklever.app',
+      baseUrl: DEFAULT_SHLINK_BASE_URL,
       apiKey: 'test-key',
       configured: true,
     },
@@ -28,20 +32,33 @@ async function run() {
   assert.equal(networkFail.shortened, false);
 
   globalThis.fetch = async () =>
-    new Response(JSON.stringify({ shortUrl: 'https://lenke.heyklever.app/abc' }), {
+    new Response(JSON.stringify({ shortUrl: `${DEFAULT_SHLINK_BASE_URL}/abc` }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
     });
   const success = await shortenShareUrlWithConfig(
     'https://www.folkets-meninger.no/dashboard/sak/1',
     {
-      baseUrl: 'https://lenke.heyklever.app',
+      baseUrl: DEFAULT_SHLINK_BASE_URL,
       apiKey: 'test-key',
       configured: true,
     },
   );
   assert.equal(success.shortened, true);
-  assert.equal(success.shortUrl, 'https://lenke.heyklever.app/abc');
+  assert.equal(success.shortUrl, `${DEFAULT_SHLINK_BASE_URL}/abc`);
+
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify({ shortUrl: `${LEGACY_SHLINK_BASE_URL}/legacy` }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  const legacy = await shortenShareUrlWithConfig('https://www.folkets-meninger.no/', {
+    baseUrl: DEFAULT_SHLINK_BASE_URL,
+    apiKey: 'test-key',
+    configured: true,
+  });
+  assert.equal(legacy.shortened, true);
+  assert.equal(legacy.shortUrl, `${LEGACY_SHLINK_BASE_URL}/legacy`);
 }
 
 run()

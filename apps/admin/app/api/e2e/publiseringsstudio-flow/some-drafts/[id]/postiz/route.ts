@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { assertPublishingStudioFlowE2eApi } from '@/lib/admin/publishing-studio/e2e-flow-guard';
+import { DEFAULT_SHLINK_BASE_URL } from '@/lib/admin/shlink/defaults';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +23,7 @@ export async function POST(
       channel: 'x',
       workflowStatus: 'godkjent',
       bodyText: 'E2E Postiz',
-      linkUrl: 'https://lenke.heyklever.app/e2e',
+      linkUrl: `${DEFAULT_SHLINK_BASE_URL}/e2e`,
       hashtags: [],
       relatedKind: null,
       relatedId: null,

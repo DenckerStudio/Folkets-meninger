@@ -1,6 +1,8 @@
 import 'server-only';
 
-const DEFAULT_SHLINK_BASE_URL = 'https://lenke.heyklever.app';
+import { DEFAULT_SHLINK_BASE_URL } from '@/lib/admin/shlink/defaults';
+
+export { DEFAULT_SHLINK_BASE_URL } from '@/lib/admin/shlink/defaults';
 
 export type ShlinkServerConfig = {
   baseUrl: string;

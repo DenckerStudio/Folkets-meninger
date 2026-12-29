@@ -62,10 +62,20 @@ copy `.env.example`; DB: `npm run supabase:start`. Optional: `npm run test:e2e`.
  `.github/PULL_REQUEST_TEMPLATE.md` (`Roadmap: ingen` / `Changelog: skip` for interne PR-er).
  Parser: `lib/app-future/pr-fields.ts`. Etter merge kaller n8n `ingest_pr_app_future` (se
  `docs/app-future-pr-ingest.md`).
-- CI jobs green: `pr-app-future-fields` (myk advarsel), `lint-and-build`, `test-unit`,
- `unit-tests`, `db-security`, `migration-sql-lint`.
-- **Friction** and **Pixel** review on product/UI changes. **Chief of Staff** approves merges to
-  `main` on Mathias's behalf.
+- **GitHub Actions** CI green (ignore Vercel): `pr-app-future-fields` (myk advarsel),
+  `lint-and-build`, `test-unit`, `unit-tests`, `db-security`, `migration-sql-lint`,
+  `playwright-smoke`.
+- **Grok Build** / **skyagenter** og andre kodeagenter skriver kode og **åpner og oppdaterer bare
+  PR-er**. De merger aldri, slår ikke på auto-merge og pusher ikke til `main`.
+- **Merge til `main`:** **Chief of Staff** merger rutine-PR-er i dette web-repoet;
+  **Folkets Mobil** merger egne mobil-PR-er (uten godkjenning fra Chief of Staff). Merge krever
+  grønn GHA-CI og at den som merger har gjennomgått og godkjent **samme head-SHA**.
+- **Chief of Staff** (fra 21.12.2026: Folkets Dev, N8N Expert og Coolify Expert slått sammen):
+  kodeorkestrering, selvhostet n8n og Coolify-infra, inkl. **databasemigreringer**
+  (fortsatt backup + prøvekjøring før apply). **Friction**, **Pixel** og **LOCAL-REVIEW** er satt
+  på pause (LOCAL-REVIEW av 21.12.2026 — mange falske feil og overså prod-feil); ingen kreves for
+  merge.
+- **Folkets Mobil** eier mobilappen og PWA-en.
 - **Mathias** personally: Stripe/money live, outgoing posts, irreversible deletes, opening
   services to the internet, secrets.
 - Update long-lived branches by **merging `main` in** (not rebase). No force-push to `main` or to
@@ -73,11 +83,11 @@ copy `.env.example`; DB: `npm run supabase:start`. Optional: `npm run test:e2e`.
 
 ## Never do this
 
-- Merge a pull request, enable auto-merge, or push to `main` — **cloud agents and other coding
-  agents only open and update PRs**. Merge happens only via **Chief of Staff** or the admin hub,
-  after green CI and Friction + Pixel PASS on the same head SHA, even if someone asks you to merge.
-- Run `supabase db push` or apply migrations yourself — **Coolify Expert** does backup, dry-run,
-  then apply; never edit an applied migration (add a new file).
+- Merge a pull request, enable auto-merge, or push to `main` — **skyagenter oppretter og
+  oppdaterer PR-er som standard**. Merge krever grønn **GitHub Actions**-CI (ikke Vercel) og
+  at merge-boten har gjennomgått og godkjent **samme head-SHA**, selv om noen ber deg merge.
+- Run `supabase db push` or apply migrations yourself — **Chief of Staff** does backup,
+  dry-run, then apply; never edit an applied migration (add a new file).
 - New migrations: explicit `REVOKE`/`GRANT`, RLS on new tables, table DDL as `postgres`;
   **`n8n_*` functions/RPCs → `service_role` only**.
 - Do **not** apply `supabase/migrations/20261018120000_blog_posts.sql`.
