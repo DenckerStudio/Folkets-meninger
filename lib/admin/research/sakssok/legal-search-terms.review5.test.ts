@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {
-  deriveLegalSearchQueries,
   rankLovdataByRelevance,
   scoreLovdataRowRelevance,
+  searchLovdataForSubSearch,
 } from '@/lib/admin/research/sakssok/legal-search-terms';
 import { fuzzyLawTitleMatchScore } from '@/lib/admin/research/sakssok/law-title-match';
 import { REVIEW5_LEGAL_HINTS } from '@/lib/admin/research/sakssok/review5-legal-hints';
@@ -10,7 +10,6 @@ import { buildCorpusVocabulary } from '@/lib/admin/research/sakssok/norwegian-qu
 import { createRelevanceProfile } from '@/lib/admin/research/sakssok/query-terms';
 import { profileForSubSearch } from '@/lib/admin/research/sakssok/search-context';
 import type { SakssokJobSearchContext } from '@/lib/admin/research/sakssok/search-context';
-import { searchLovdataParagraphsMulti } from '@/lib/lovdata/meilisearch-index';
 import { isMeilisearchConfigured } from '@/lib/meilisearch/config';
 
 function minimalCtx(problem: string, corpusHays: string[]): SakssokJobSearchContext {
@@ -59,8 +58,10 @@ assert.ok(teslaScore.score > 0.5);
 
 const folketrygdRow = {
   title: 'Lov om folketrygd (folketrygdloven)',
-  excerpt: 'Ytelser ved sykdom',
+  excerpt: 'Sykepenger ytes til medlemmer som er arbeidsufør på grunn av sykdom.',
+  chapter_heading: 'Kapittel 8. Sykepenger',
   paragraph: '§ 8-1',
+  paragraph_heading: 'Sykepenger',
 };
 const sykelonnHints = REVIEW5_LEGAL_HINTS.sykelønn!;
 const sykScore = scoreLovdataRowRelevance(
@@ -74,6 +75,21 @@ assert.ok(
   sykScore.keep,
   'folketrygdloven should pass with misspelled hint title and sykelønn query',
 );
+
+const emptyHints = { norwegianTerms: [], lawTitles: [], englishTerms: [] };
+const treslagRow = {
+  title: 'Forskrift om utsetting av utenlandske treslag',
+  excerpt: 'Dette forskrift gjelder i Norge for utsetting av utenlandske treslag.',
+  paragraph: '§ 1',
+};
+const treslagScore = scoreLovdataRowRelevance(
+  treslagRow,
+  teslaQuery,
+  [],
+  emptyHints,
+  profile,
+);
+assert.equal(treslagScore.keep, false, 'norge/norsk alone must not keep unrelated law without hints');
 
 async function meiliIntegration() {
   if (!isMeilisearchConfigured()) {
@@ -92,18 +108,17 @@ async function meiliIntegration() {
     const jobCtx = minimalCtx(subject, []);
     const subProfile = profileForSubSearch(jobCtx, subject);
     const hints = REVIEW5_LEGAL_HINTS[subject]!;
-    const queries = deriveLegalSearchQueries({
+    const raw = await searchLovdataForSubSearch({
       searchQuery: subject,
       newsHits: [],
       hints,
       relevanceProfile: subProfile,
-      corpusVocabulary: jobCtx.corpusVocabulary,
+      limitPerQuery: 12,
     });
-    const raw = await searchLovdataParagraphsMulti(queries, 12);
     const ranked = rankLovdataByRelevance(raw, subject, [], hints, subProfile);
     assert.ok(
       ranked.length > 0,
-      `expected law hits after filter for ${subject}, queries=${JSON.stringify(queries)} raw=${raw.length}`,
+      `expected law hits after filter for ${subject}, raw=${raw.length}`,
     );
     if (subject === teslaQuery) {
       const top = ranked[0]!.title.toLowerCase();

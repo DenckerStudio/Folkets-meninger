@@ -1,5 +1,5 @@
 import { extractEuCelexFromLovdataHtml } from '@/lib/eurlex/eea-celex';
-import { lovdataMeiliDocumentId, lovdataPublicUrl } from '@/lib/lovdata/meili-document-id';
+import { lovdataMeiliDocumentId, lovdataParagraphPublicUrl } from '@/lib/lovdata/meili-document-id';
 
 export type LovdataParagraphDoc = {
   id: string;
@@ -13,6 +13,9 @@ export type LovdataParagraphDoc = {
   eos_references: string[];
   paragraph: string;
   excerpt: string;
+  chapter_heading: string;
+  section_heading: string;
+  paragraph_heading: string;
   archive_kind: 'lov' | 'forskrift';
 };
 
@@ -31,6 +34,11 @@ function stripHtml(fragment: string): string {
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function readAttr(tag: string, name: string): string | null {
+  const re = new RegExp(`${name}=["']([^"']+)["']`, 'i');
+  return tag.match(re)?.[1]?.trim() ?? null;
 }
 
 function readRefId(html: string): string | null {
@@ -93,7 +101,10 @@ function readEosReferences(html: string, dokid: string | null): string[] {
 export function parseLovdataHtmlDocument(
   html: string,
   archiveKind: 'lov' | 'forskrift',
-): Omit<LovdataParagraphDoc, 'id' | 'paragraph' | 'excerpt'> | null {
+): Omit<
+  LovdataParagraphDoc,
+  'id' | 'paragraph' | 'excerpt' | 'chapter_heading' | 'section_heading' | 'paragraph_heading'
+> | null {
   const dokid = readDokid(html, archiveKind);
   const title =
     readDd(html, 'title') ??
@@ -104,7 +115,7 @@ export function parseLovdataHtmlDocument(
   return {
     dokid,
     document_id: dokid,
-    lovdata_url: lovdataPublicUrl(dokid),
+    lovdata_url: lovdataParagraphPublicUrl(dokid, ''),
     title,
     ministry: readDd(html, 'ministry'),
     date_in_force: readDd(html, 'dateInForce'),
@@ -114,8 +125,105 @@ export function parseLovdataHtmlDocument(
   };
 }
 
-function findTopLevelLegalArticles(html: string): Array<{ block: string; paragraph: string }> {
-  const results: Array<{ block: string; paragraph: string }> = [];
+export function normalizeParagraphLabel(raw: string): string {
+  return raw
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/\.$/, '')
+    .trim();
+}
+
+/** True when label looks like a document position (§87) rather than a real marker (§ 8-1). */
+export function isSuspectOrdinalParagraphLabel(label: string): boolean {
+  const trimmed = label.trim();
+  return /^§\d{2,4}$/.test(trimmed) && !trimmed.includes('-');
+}
+
+/** Read the official paragraph/article label from Lovdata XML — never invent from position. */
+export function extractLegalArticleLabel(openTag: string, block: string): string {
+  const dataName = readAttr(openTag, 'data-name');
+  if (dataName) return normalizeParagraphLabel(dataName);
+
+  const relativeUrl = readAttr(openTag, 'data-lovdata-URL');
+  if (relativeUrl) {
+    const slash = relativeUrl.lastIndexOf('/');
+    if (slash >= 0 && slash < relativeUrl.length - 1) {
+      return normalizeParagraphLabel(relativeUrl.slice(slash + 1));
+    }
+  }
+
+  const valueMatch = block.match(/class=["']legalArticleValue["'][^>]*>\s*([^<]+)/i);
+  if (valueMatch?.[1]) {
+    return normalizeParagraphLabel(valueMatch[1]);
+  }
+
+  const plainText = stripHtml(block);
+  const lead = plainText.match(
+    /^(§\s*[\dIVXLC]+(?:\s*[-–]\s*[\da-z]+)?(?:\s+[a-z])?|Art\.?\s*\d+[a-z]?|Bilag\s+\d+|Vedlegg\s+\d+)/i,
+  );
+  if (lead?.[1]) return normalizeParagraphLabel(lead[1]);
+
+  return '';
+}
+
+function extractParagraphHeading(block: string, paragraphLabel: string): string {
+  const headerMatch = block.match(
+    /class=["']legalArticleHeader["'][^>]*>([\s\S]*?)<\/h[1-6]>/i,
+  );
+  if (!headerMatch?.[1]) return '';
+  let text = stripHtml(headerMatch[1]);
+  if (paragraphLabel) {
+    const escaped = paragraphLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    text = text.replace(new RegExp(`^${escaped}\\s*\\.?\\s*`, 'i'), '');
+  }
+  text = text.replace(/^§\s*[\dIVXLC\-a-z.]+\s*\.?\s*/i, '').trim();
+  return text.slice(0, 240);
+}
+
+function headingBeforeIndex(html: string, startIndex: number, classMarker: string): string {
+  const slice = html.slice(Math.max(0, startIndex - 12_000), startIndex);
+  const re = new RegExp(
+    `<h[1-6][^>]*class=["'][^"']*${classMarker}[^"']*["'][^>]*>([\\s\\S]*?)<\\/h[1-6]>`,
+    'gi',
+  );
+  let last = '';
+  for (const match of slice.matchAll(re)) {
+    const text = stripHtml(match[1] ?? '');
+    if (text.length >= 3) last = text;
+  }
+  return last.slice(0, 320);
+}
+
+function chapterHeadingBefore(html: string, startIndex: number): string {
+  const fromClass = headingBeforeIndex(html, startIndex, 'legalChapterHeader');
+  if (fromClass) return fromClass;
+  const slice = html.slice(Math.max(0, startIndex - 12_000), startIndex);
+  const kap = [...slice.matchAll(/<h[1-6][^>]*>([^<]*Kapittel[^<]{0,200})/gi)];
+  return kap.length ? stripHtml(kap[kap.length - 1]![1] ?? '').slice(0, 320) : '';
+}
+
+function findTopLevelLegalArticles(
+  html: string,
+): Array<{
+  block: string;
+  openTag: string;
+  startIndex: number;
+  paragraph: string;
+  chapter_heading: string;
+  section_heading: string;
+  paragraph_heading: string;
+  paragraphUrlPath: string | null;
+}> {
+  const results: Array<{
+    block: string;
+    openTag: string;
+    startIndex: number;
+    paragraph: string;
+    chapter_heading: string;
+    section_heading: string;
+    paragraph_heading: string;
+    paragraphUrlPath: string | null;
+  }> = [];
   const openNeedle = '<article';
   const marker = 'legalArticle';
   let index = 0;
@@ -150,9 +258,21 @@ function findTopLevelLegalArticles(html: string): Array<{ block: string; paragra
     }
     if (end < 0) break;
     const block = html.slice(start, end);
-    const paragraphMatch = block.match(/legalArticleValue["']>\s*([^<]+)/i);
-    const paragraph = paragraphMatch?.[1]?.trim().replace(/\.$/, '') || `§${results.length + 1}`;
-    results.push({ block, paragraph });
+    const paragraph = extractLegalArticleLabel(openTag, block);
+  const chapter_heading = chapterHeadingBefore(html, start);
+  const section_heading = headingBeforeIndex(html, start, 'legalSectionHeader');
+    const paragraph_heading = paragraph ? extractParagraphHeading(block, paragraph) : '';
+    const paragraphUrlPath = readAttr(openTag, 'data-lovdata-URL');
+    results.push({
+      block,
+      openTag,
+      startIndex: start,
+      paragraph,
+      chapter_heading,
+      section_heading,
+      paragraph_heading,
+      paragraphUrlPath,
+    });
     index = end;
   }
   return results;
@@ -160,22 +280,44 @@ function findTopLevelLegalArticles(html: string): Array<{ block: string; paragra
 
 export function extractLovdataParagraphs(
   html: string,
-  meta: Omit<LovdataParagraphDoc, 'id' | 'paragraph' | 'excerpt'>,
+  meta: Omit<
+    LovdataParagraphDoc,
+    'id' | 'paragraph' | 'excerpt' | 'chapter_heading' | 'section_heading' | 'paragraph_heading'
+  >,
 ): LovdataParagraphDoc[] {
   const lang = readDocumentLanguage(html);
   const variantKey = lang || meta.dokid;
   const articles = findTopLevelLegalArticles(html);
   const docs: LovdataParagraphDoc[] = [];
   let ordinal = 0;
-  for (const { block, paragraph } of articles) {
+  for (const {
+    block,
+    paragraph,
+    chapter_heading,
+    section_heading,
+    paragraph_heading,
+    paragraphUrlPath,
+  } of articles) {
     const excerpt = stripHtml(block).slice(0, 1200);
     if (!excerpt) continue;
     ordinal += 1;
+    const paragraphLabel = paragraph;
+    const lovdata_url = paragraphLabel
+      ? lovdataParagraphPublicUrl(meta.dokid, paragraphLabel, paragraphUrlPath)
+      : lovdataParagraphPublicUrl(meta.dokid, '', paragraphUrlPath);
     docs.push({
       ...meta,
-      id: lovdataMeiliDocumentId(meta.dokid, paragraph, `${variantKey}#${ordinal}`),
-      paragraph,
+      id: lovdataMeiliDocumentId(
+        meta.dokid,
+        paragraphLabel || `body-${ordinal}`,
+        `${variantKey}#${ordinal}`,
+      ),
+      paragraph: paragraphLabel,
       excerpt,
+      chapter_heading,
+      section_heading,
+      paragraph_heading,
+      lovdata_url,
     });
   }
   if (docs.length === 0) {
@@ -186,8 +328,36 @@ export function extractLovdataParagraphs(
         id: lovdataMeiliDocumentId(meta.dokid, 'innledning', `${variantKey}#0`),
         paragraph: 'innledning',
         excerpt,
+        chapter_heading: '',
+        section_heading: '',
+        paragraph_heading: '',
+        lovdata_url: lovdataParagraphPublicUrl(meta.dokid, 'innledning'),
       });
     }
   }
   return docs;
+}
+
+export type LovdataParseLabelAudit = {
+  paragraphs: number;
+  emptyLabels: number;
+  suspectOrdinalLabels: number;
+};
+
+/** Audit labels after parsing both archives (no ordinal fallbacks). */
+export function auditLovdataParagraphLabels(docs: LovdataParagraphDoc[]): LovdataParseLabelAudit {
+  let emptyLabels = 0;
+  let suspectOrdinalLabels = 0;
+  for (const doc of docs) {
+    if (!doc.paragraph || doc.paragraph === 'innledning') {
+      if (doc.paragraph !== 'innledning') emptyLabels += 1;
+      continue;
+    }
+    if (isSuspectOrdinalParagraphLabel(doc.paragraph)) suspectOrdinalLabels += 1;
+  }
+  return {
+    paragraphs: docs.length,
+    emptyLabels,
+    suspectOrdinalLabels,
+  };
 }

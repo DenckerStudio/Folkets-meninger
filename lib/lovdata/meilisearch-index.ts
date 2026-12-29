@@ -21,6 +21,9 @@ export type LovdataMeiliDocument = {
   eos_references: string[];
   paragraph: string;
   excerpt: string;
+  chapter_heading: string;
+  section_heading: string;
+  paragraph_heading: string;
   archive_kind: 'lov' | 'forskrift';
 };
 
@@ -37,6 +40,9 @@ export function toLovdataMeiliDocument(row: LovdataParagraphDoc): LovdataMeiliDo
     eos_references: row.eos_references,
     paragraph: row.paragraph,
     excerpt: row.excerpt,
+    chapter_heading: row.chapter_heading,
+    section_heading: row.section_heading,
+    paragraph_heading: row.paragraph_heading,
     archive_kind: row.archive_kind,
   };
 }
@@ -45,7 +51,17 @@ export async function ensureLovdataMeilisearchIndex(): Promise<{ ok: boolean; er
   const ensured = await meilisearchEnsureIndex(LOVDATA_MEILI_INDEX_UID);
   if (!ensured.ok) return { ok: false, error: ensured.error };
   const settings = await meilisearchUpdateIndexSettings(LOVDATA_MEILI_INDEX_UID, {
-    searchableAttributes: ['title', 'document_id', 'excerpt', 'paragraph', 'ministry', 'eos_references'],
+    searchableAttributes: [
+      'title',
+      'paragraph_heading',
+      'chapter_heading',
+      'section_heading',
+      'excerpt',
+      'paragraph',
+      'document_id',
+      'ministry',
+      'eos_references',
+    ],
     displayedAttributes: [
       'id',
       'dokid',
@@ -58,6 +74,9 @@ export async function ensureLovdataMeilisearchIndex(): Promise<{ ok: boolean; er
       'eos_references',
       'paragraph',
       'excerpt',
+      'chapter_heading',
+      'section_heading',
+      'paragraph_heading',
       'archive_kind',
     ],
     filterableAttributes: ['archive_kind', 'document_id'],
@@ -92,15 +111,26 @@ export async function upsertLovdataDocuments(
 export async function searchLovdataParagraphs(
   query: string,
   limit = 8,
+  filter?: string,
 ): Promise<LovdataMeiliDocument[]> {
   const res = await meilisearchSearch(LOVDATA_MEILI_INDEX_UID, {
     q: query,
     limit,
+    filter,
   });
   if (!res.ok || !res.data?.hits) return [];
   return res.data.hits
     .map((hit) => hit as unknown as LovdataMeiliDocument)
     .filter((row) => row && typeof row.id === 'string');
+}
+
+export async function searchLovdataParagraphsInDocument(
+  documentId: string,
+  query: string,
+  limit = 24,
+): Promise<LovdataMeiliDocument[]> {
+  const escaped = documentId.replace(/"/g, '\\"');
+  return searchLovdataParagraphs(query, limit, `document_id = "${escaped}"`);
 }
 
 export async function searchLovdataParagraphsMulti(
@@ -117,6 +147,66 @@ export async function searchLovdataParagraphsMulti(
       if (seen.has(row.id)) continue;
       seen.add(row.id);
       merged.push(row);
+    }
+  }
+  return merged;
+}
+
+/** When a law title matches, pull subject/hint terms from inside that document. */
+export async function expandLovdataHitsWithinMatchedDocuments(input: {
+  seedRows: LovdataMeiliDocument[];
+  hints: { lawTitles: string[]; norwegianTerms: string[] };
+  searchQuery: string;
+  titleMatchScore: (hintTitle: string, documentTitle: string) => number;
+  inDocumentLimit?: number;
+}): Promise<LovdataMeiliDocument[]> {
+  const seen = new Set(input.seedRows.map((r) => r.id));
+  const merged = [...input.seedRows];
+  const docIds = new Set<string>();
+  for (const row of input.seedRows) {
+    for (const hintTitle of input.hints.lawTitles) {
+      if (input.titleMatchScore(hintTitle, row.title) >= 0.45) {
+        docIds.add(row.document_id);
+        break;
+      }
+    }
+  }
+  for (const hintTitle of input.hints.lawTitles) {
+    const trimmed = hintTitle.trim();
+    if (trimmed.length < 6) continue;
+    const titleHits = await searchLovdataParagraphs(trimmed, 6);
+    for (const row of titleHits) {
+      if (input.titleMatchScore(hintTitle, row.title) >= 0.45) {
+        docIds.add(row.document_id);
+      }
+    }
+  }
+  if (docIds.size === 0) return merged;
+
+  const innerQueries = [
+    ...input.hints.norwegianTerms.filter((t) => t.trim().length >= 4).slice(0, 6),
+    ...input.searchQuery
+      .toLowerCase()
+      .split(/[^a-zæøå0-9]+/i)
+      .filter((t) => t.length >= 5)
+      .slice(0, 4),
+  ];
+  const uniqueQueries = [...new Set(innerQueries.map((q) => q.trim().toLowerCase()))].filter(
+    (q) => q.length >= 4,
+  );
+
+  for (const documentId of docIds) {
+    for (const query of uniqueQueries) {
+      const rows = await searchLovdataParagraphsInDocument(
+        documentId,
+        query,
+        input.inDocumentLimit ?? 20,
+      );
+      for (const row of rows) {
+        if (seen.has(row.id)) continue;
+        seen.add(row.id);
+        merged.push(row);
+      }
     }
   }
   return merged;

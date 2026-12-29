@@ -128,7 +128,7 @@ export async function proposeLegalSearchHintsWithLocalAi(
   return withSerializedAi(async () => {
     const prompt = `Problem: «${problemStatement.slice(0, 320)}».
 Returner KUN gyldig JSON: {
-  "norwegianTerms": ["3-6 norske juridiske søkeord eller korte fraser. Inkluder offisielle begreper fra norsk lovgivning når problemstillingen bruker dagligspråk, merkenavn eller forkortelser (f.eks. sykepenger/folketrygd når brukeren skriver «sykelønn»)."],
+  "norwegianTerms": ["3-6 norske juridiske søkeord eller korte fraser. Når problemstillingen bruker dagligspråk, merkenavn eller forkortelser, inkluder offisielle begreper slik de står i norsk lovgivning (uten å gjette ett bestemt lovkapittel)."],
   "lawTitles": ["0-4 korrekte titler på norsk lov eller forskrift, f.eks. Lov om folketrygd (folketrygdloven) eller Forskrift om …"],
   "englishTerms": ["1-3 engelske ord for EU/EØS-rettsakter, f.eks. type approval"]
 }
@@ -151,6 +151,52 @@ Ingen forklaring.`;
         lawTitles: pick('lawTitles'),
         englishTerms: pick('englishTerms'),
       };
+    } catch {
+      return null;
+    }
+  });
+}
+
+export type SakssokRerankCandidate = {
+  id: string;
+  title: string;
+  excerpt: string;
+  sourceType: 'lovdata' | 'news';
+};
+
+/** Optional relevance rerank; deterministic order remains fallback. */
+export async function rerankSakssokCandidatesWithLocalAi(input: {
+  problemStatement: string;
+  candidates: SakssokRerankCandidate[];
+}): Promise<string[] | null> {
+  if (!isAnswerLlmConfigured() || input.candidates.length < 2) return null;
+  const slice = input.candidates.slice(0, 24);
+  return withSerializedAi(async () => {
+    const lines = slice.map(
+      (c, i) =>
+        `${i + 1}. [${c.sourceType}] ${c.title}\n   ${c.excerpt.replace(/\s+/g, ' ').slice(0, 220)}`,
+    );
+    const prompt = `Problem: «${input.problemStatement.slice(0, 280)}»
+Sorter kandidatene etter relevans for problemstillingen (mest relevant først). Ikke tolke eller forklare lovtekst.
+Svar KUN med JSON-array av tall fra listen (f.eks. [3,1,5]).
+${lines.join('\n')}`;
+    try {
+      const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 25_000 });
+      const jsonMatch = raw.match(/\[[\s\S]*?\]/);
+      if (!jsonMatch) return null;
+      const order = JSON.parse(jsonMatch[0]) as unknown;
+      if (!Array.isArray(order)) return null;
+      const ids: string[] = [];
+      for (const entry of order) {
+        const n = typeof entry === 'number' ? entry : Number(entry);
+        if (!Number.isFinite(n) || n < 1 || n > slice.length) continue;
+        const picked = slice[n - 1]!;
+        if (!ids.includes(picked.id)) ids.push(picked.id);
+      }
+      for (const candidate of slice) {
+        if (!ids.includes(candidate.id)) ids.push(candidate.id);
+      }
+      return ids.length > 0 ? ids : null;
     } catch {
       return null;
     }

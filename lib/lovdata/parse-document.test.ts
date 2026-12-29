@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  extractLegalArticleLabel,
   extractLovdataParagraphs,
+  isSuspectOrdinalParagraphLabel,
   parseLovdataHtmlDocument,
 } from '@/lib/lovdata/parse-document';
-import { lovdataPublicUrl } from '@/lib/lovdata/meili-document-id';
+import { lovdataParagraphPublicUrl, lovdataPublicUrl } from '@/lib/lovdata/meili-document-id';
 
 const fixturePath = join(
   import.meta.dirname,
@@ -24,6 +26,11 @@ const p1 = paragraphs.find((p) => p.paragraph.includes('1') || p.paragraph.inclu
 assert.ok(p1);
 assert.ok((p1?.excerpt.length ?? 0) > 40);
 assert.match(p1!.excerpt, /aldersgrenser|statsansatte/i);
+assert.equal(p1!.paragraph, '§1');
+assert.ok(
+  p1!.lovdata_url.includes('NL/lov/1956-12-21-1/'),
+  'paragraph link should target data-lovdata-URL path',
+);
 
 const inlineFixture = `<!DOCTYPE html><body><main class="documentBody" data-lovdata-URL="NL/lov/1956-12-21-1"><h1>Testlov</h1><article class="legalArticle"><h2><span class="legalArticleValue">§ 1</span></h2><article class="legalP">Første ledd.</article><article class="legalP">Andre ledd med mer tekst.</article></article></main></body>`;
 const inlineMeta = parseLovdataHtmlDocument(inlineFixture, 'lov');
@@ -32,5 +39,20 @@ const inlineParas = extractLovdataParagraphs(inlineFixture, inlineMeta!);
 assert.equal(inlineParas.length, 1);
 assert.match(inlineParas[0]!.excerpt, /Første ledd/);
 assert.match(inlineParas[0]!.excerpt, /Andre ledd/);
+assert.equal(inlineParas[0]!.paragraph, '§ 1');
+
+const attributedBlock = `<article class="legalArticle" data-name="§ 8-1"><h2 class="legalArticleHeader"><span class="legalArticleValue" data-legalArea="24.04.04">§ 8-1</span> Sykepenger</h2><article class="legalP">Sykepenger ytes når …</article></article>`;
+const attributedOpen = `<article class="legalArticle" data-name="§ 8-1" data-lovdata-URL="NL/lov/1997-02-28-19/§ 8-1">`;
+const label = extractLegalArticleLabel(attributedOpen, attributedBlock);
+assert.equal(label, '§ 8-1');
+assert.ok(!isSuspectOrdinalParagraphLabel('§ 8-1'));
+assert.ok(isSuspectOrdinalParagraphLabel('§87'));
+assert.ok(!isSuspectOrdinalParagraphLabel('§1'));
+assert.ok(!isSuspectOrdinalParagraphLabel('§ 1'));
+
+assert.equal(
+  lovdataParagraphPublicUrl('NL/lov/1997-02-28-19', '§ 8-1', 'NL/lov/1997-02-28-19/§ 8-1'),
+  'https://lovdata.no/dokument/NL/lov/1997-02-28-19/§ 8-1',
+);
 
 console.log('lib/lovdata/parse-document.test.ts: ok');

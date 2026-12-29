@@ -1,20 +1,25 @@
 /**
- * Fagmedier + Lovdata (lokal Meilisearch) — samme sti som prod (`profileForSubSearch` + REVIEW5-hint der tilgjengelig).
+ * Fagmedier + Lovdata (lokal Meilisearch) — samme sti som prod (`searchLovdataForSubSearch` + REVIEW5/6-hint).
  * npx tsx scripts/verify-sakssok-full-subjects.ts [/path/to/fagmedier.json]
  */
 import { readFile } from 'node:fs/promises';
 import type { FagmedierArticleRow } from '@/lib/admin/research/fagmedier/service';
-import { deriveLegalSearchQueries, rankLovdataByRelevance } from '@/lib/admin/research/sakssok/legal-search-terms';
+import type { LegalSearchHints } from '@/lib/admin/research/sakssok/local-ai';
+import {
+  deriveLegalSearchQueries,
+  rankLovdataByRelevance,
+  searchLovdataForSubSearch,
+} from '@/lib/admin/research/sakssok/legal-search-terms';
 import { rankFagmedierForQuery, fagmedierRowsToHits } from '@/lib/admin/research/sakssok/fagmedier-hits';
 import { deterministicQueryExpansion } from '@/lib/admin/research/sakssok/local-ai';
 import { buildCorpusVocabulary } from '@/lib/admin/research/sakssok/norwegian-query';
 import { REVIEW5_LEGAL_HINTS } from '@/lib/admin/research/sakssok/review5-legal-hints';
+import { REVIEW6_LEGAL_HINTS } from '@/lib/admin/research/sakssok/review6-legal-hints';
 import {
   profileForSubSearch,
   type SakssokJobSearchContext,
 } from '@/lib/admin/research/sakssok/search-context';
 import { createRelevanceProfile } from '@/lib/admin/research/sakssok/query-terms';
-import { searchLovdataParagraphsMulti } from '@/lib/lovdata/meilisearch-index';
 
 const SUBJECTS = [
   'Tesla FSD godkjenning i Norge',
@@ -59,6 +64,7 @@ function buildJobContext(
   problem: string,
   articles: FagmedierArticleRow[],
   corpusHays: string[],
+  legalHints: LegalSearchHints,
 ): SakssokJobSearchContext {
   const corpusVocabulary = buildCorpusVocabulary(corpusHays);
   const extra = deterministicQueryExpansion(problem, corpusVocabulary);
@@ -78,12 +84,11 @@ function buildJobContext(
     problemExtraTerms: extra,
     problemProfile,
     newsContext: [],
-    legalHints:
-      REVIEW5_LEGAL_HINTS[problem] ?? { norwegianTerms: [], lawTitles: [], englishTerms: [] },
+    legalHints,
   };
 }
 
-async function runSubject(query: string, jobCtx: SakssokJobSearchContext) {
+async function runSubject(query: string, jobCtx: SakssokJobSearchContext, hintLabel: string) {
   const profile = profileForSubSearch(jobCtx, query);
   const hints = jobCtx.legalHints;
   const fagTop = rankFagmedierForQuery(jobCtx.fagmedierArticles, profile).slice(0, 5);
@@ -101,16 +106,24 @@ async function runSubject(query: string, jobCtx: SakssokJobSearchContext) {
     relevanceProfile: profile,
     corpusVocabulary: jobCtx.corpusVocabulary,
   });
-  const lovRaw = await searchLovdataParagraphsMulti(legalQueries, 12);
+  const lovRaw = await searchLovdataForSubSearch({
+    searchQuery: query,
+    newsHits: news,
+    hints,
+    relevanceProfile: profile,
+    limitPerQuery: 12,
+  });
   const lawTop = rankLovdataByRelevance(lovRaw, query, news, hints, profile).slice(0, 5);
 
   return {
-    hintSource: REVIEW5_LEGAL_HINTS[query] ? 'review5' : 'empty',
+    hintSource: hintLabel,
     fagmedierTop5: fagTop.map((r) => ({ kilde: r.kilde, tittel: r.tittel.slice(0, 100) })),
     lawTop5: lawTop.map((r) => ({
       document_id: r.document_id,
       title: r.title.slice(0, 90),
       paragraph: r.paragraph,
+      paragraph_heading: (r.paragraph_heading ?? '').slice(0, 120),
+      chapter_heading: (r.chapter_heading ?? '').slice(0, 120),
     })),
     legalQueries,
     lawRawCount: lovRaw.length,
@@ -125,10 +138,20 @@ async function main() {
   const articles = await loadArticles(snapshotPath);
   const corpusHays = articles.map((r) => `${r.tittel} ${r.ingress} ${r.omrade}`);
 
-  const report: Record<string, unknown> = { at: new Date().toISOString(), headNote: 'review5-law-scoring' };
+  const report: Record<string, unknown> = { at: new Date().toISOString(), headNote: 'review6-law-parse' };
   for (const subject of SUBJECTS) {
-    const jobCtx = buildJobContext(subject, articles, corpusHays);
-    report[subject] = await runSubject(subject, jobCtx);
+    const review5Hints =
+      REVIEW5_LEGAL_HINTS[subject] ?? { norwegianTerms: [], lawTitles: [], englishTerms: [] };
+    const review6Hints =
+      REVIEW6_LEGAL_HINTS[subject] ?? { norwegianTerms: [], lawTitles: [], englishTerms: [] };
+    const base = { subject };
+    const review5Ctx = buildJobContext(subject, articles, corpusHays, review5Hints);
+    const review6Ctx = buildJobContext(subject, articles, corpusHays, review6Hints);
+    report[subject] = {
+      ...base,
+      review5: await runSubject(subject, review5Ctx, REVIEW5_LEGAL_HINTS[subject] ? 'review5' : 'empty'),
+      review6: await runSubject(subject, review6Ctx, REVIEW6_LEGAL_HINTS[subject] ? 'review6' : 'empty'),
+    };
   }
   console.log(JSON.stringify(report, null, 2));
 }

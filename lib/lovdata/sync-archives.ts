@@ -7,14 +7,17 @@ import { Readable } from 'node:stream';
 import { extractTarBz2ToDirectory } from '@/lib/lovdata/extract-tar-bz2';
 import { lovdataPublicUrl } from '@/lib/lovdata/meili-document-id';
 import {
+  auditLovdataParagraphLabels,
   extractLovdataParagraphs,
   parseLovdataHtmlDocument,
   type LovdataParagraphDoc,
 } from '@/lib/lovdata/parse-document';
 import {
   ensureLovdataMeilisearchIndex,
+  LOVDATA_MEILI_INDEX_UID,
   upsertLovdataDocuments,
 } from '@/lib/lovdata/meilisearch-index';
+import { meilisearchDeleteIndex } from '@/lib/meilisearch/client';
 import { getServiceSupabase } from '@/lib/supabase';
 import { patchLovdataSyncJob } from '@/lib/lovdata/sync-job-state';
 
@@ -258,6 +261,7 @@ export async function reindexLovdataArchivesToMeilisearch(options: {
   archiveDir?: string;
 } = {}): Promise<{ totalParagraphs: number; archives: Array<{ name: string; documents: number }> }> {
   const fetchImpl = options.fetchImpl ?? fetch;
+  await meilisearchDeleteIndex(LOVDATA_MEILI_INDEX_UID);
   const ensured = await ensureLovdataMeilisearchIndex();
   if (!ensured.ok) throw new Error(ensured.error ?? 'Meilisearch');
 
@@ -313,6 +317,7 @@ export async function parseAllLovdataArchivesForStats(options: {
   }>;
   peakHeapMb: number;
   bilforskriftParagraphs: LovdataParagraphDoc[];
+  labelAudit: { paragraphs: number; emptyLabels: number; suspectOrdinalLabels: number };
 }> {
   const fetchImpl = options.fetchImpl ?? fetch;
   let peakHeap = 0;
@@ -328,6 +333,7 @@ export async function parseAllLovdataArchivesForStats(options: {
     duplicateIds: number;
   }> = [];
   const bilforskriftParagraphs: LovdataParagraphDoc[] = [];
+  const allParagraphDocs: LovdataParagraphDoc[] = [];
 
   for (const archive of ARCHIVES) {
     const workDir = await mkdtemp(join(tmpdir(), 'lovdata-parse-'));
@@ -356,6 +362,7 @@ export async function parseAllLovdataArchivesForStats(options: {
           paragraphs += 1;
           if (idSet.has(doc.id)) duplicateIds += 1;
           else idSet.add(doc.id);
+          allParagraphDocs.push(doc);
         }
         if (filePath.includes('sf-20220628-1233')) {
           bilforskriftParagraphs.push(...extracted);
@@ -378,5 +385,6 @@ export async function parseAllLovdataArchivesForStats(options: {
     archives,
     peakHeapMb: Math.round(peakHeap / 1024 / 1024),
     bilforskriftParagraphs,
+    labelAudit: auditLovdataParagraphLabels(allParagraphDocs),
   };
 }

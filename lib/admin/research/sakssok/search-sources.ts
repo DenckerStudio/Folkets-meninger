@@ -1,6 +1,5 @@
 import { searchStortingetSources } from '@/lib/sources/stortinget-search';
 import { meilisearchMultiSearch } from '@/lib/meilisearch/client';
-import { searchLovdataParagraphsMulti } from '@/lib/lovdata/meilisearch-index';
 import {
   collectEosRefsWithContext,
   searchEurLexForEosReferences,
@@ -9,8 +8,12 @@ import {
   englishEurLexFallbackPlan,
   deriveLegalSearchQueries,
   rankLovdataByRelevance,
+  searchLovdataForSubSearch,
 } from '@/lib/admin/research/sakssok/legal-search-terms';
-import type { LegalSearchHints } from '@/lib/admin/research/sakssok/local-ai';
+import {
+  rerankSakssokCandidatesWithLocalAi,
+  type LegalSearchHints,
+} from '@/lib/admin/research/sakssok/local-ai';
 import { meaningfulQueryTerms } from '@/lib/admin/research/sakssok/query-terms';
 import { passesAuthorityRelevance, passesRelevanceThreshold } from '@/lib/admin/research/sakssok/query-terms';
 import type { SakssokRelevanceProfile } from '@/lib/admin/research/sakssok/query-terms';
@@ -177,6 +180,28 @@ export function rankFagmedierForQuery(
   return rankFagmedierRowsForProfile(articles, profile);
 }
 
+async function optionallyRerankHits(
+  problemStatement: string,
+  hits: SakssokSourceHit[],
+): Promise<SakssokSourceHit[]> {
+  const order = await rerankSakssokCandidatesWithLocalAi({
+    problemStatement,
+    candidates: hits.slice(0, 24).map((hit) => ({
+      id: hit.id,
+      title: hit.title,
+      excerpt: hit.snippet ?? hit.bodyText ?? '',
+      sourceType: hit.sourceType === 'lovdata' ? 'lovdata' : 'news',
+    })),
+  });
+  if (!order) return hits;
+  const byId = new Map(hits.map((hit) => [hit.id, hit]));
+  const reranked = order.map((id) => byId.get(id)).filter((hit): hit is SakssokSourceHit => Boolean(hit));
+  for (const hit of hits) {
+    if (!order.includes(hit.id)) reranked.push(hit);
+  }
+  return reranked;
+}
+
 function dedupeHits(hits: SakssokSourceHit[]): SakssokSourceHit[] {
   const seen = new Set<string>();
   const out: SakssokSourceHit[] = [];
@@ -210,18 +235,24 @@ export async function runSubSearch(
           relevanceProfile: profile,
           corpusVocabulary: ctx.corpusVocabulary,
         });
-        const lovRaw = await searchLovdataParagraphsMulti(legalQueries, 12);
-        const lov = rankLovdataByRelevance(
+        const lovRaw = await searchLovdataForSubSearch({
+          searchQuery,
+          newsHits: newsContext,
+          hints,
+          relevanceProfile: profile,
+          limitPerQuery: 12,
+        });
+        let lov = rankLovdataByRelevance(
           lovRaw,
           searchQuery,
           newsContext,
           hints,
           profile,
           ctx.corpusVocabulary,
-        ).slice(0, 8);
+        ).slice(0, 12);
         hits = lov.map((row) => ({
           id: row.id,
-          title: `${row.title} ${row.paragraph}`.trim(),
+          title: [row.title, row.paragraph, row.paragraph_heading].filter(Boolean).join(' · ').trim(),
           url: row.lovdata_url ?? `https://lovdata.no/dokument/${row.dokid ?? row.document_id}`,
           domain: 'lovdata.no',
           snippet: row.excerpt,
@@ -229,6 +260,8 @@ export async function runSubSearch(
           sourceType: 'lovdata',
           bodyText: row.excerpt,
         }));
+        hits = await optionallyRerankHits(ctx.problemStatement, hits);
+        hits = hits.slice(0, 8);
         break;
       }
       case 'myndighet': {
@@ -277,7 +310,13 @@ export async function runSubSearch(
           relevanceProfile: profile,
           corpusVocabulary: ctx.corpusVocabulary,
         });
-        const lov = await searchLovdataParagraphsMulti(legalQueries, 8);
+        const lov = await searchLovdataForSubSearch({
+          searchQuery,
+          newsHits: newsContext,
+          hints,
+          relevanceProfile: profile,
+          limitPerQuery: 8,
+        });
         const eosRefs = collectEosRefsWithContext(lov);
         const eosHits = lov
           .filter((row) => row.eos_references.length > 0)

@@ -48,6 +48,33 @@ export type SearchConcept = {
   distinctive: boolean;
 };
 
+function conceptVariantsOverlap(a: string[], b: string[]): boolean {
+  const left = new Set(a);
+  return b.some((variant) => left.has(variant));
+}
+
+function mergeSearchConcepts(concepts: SearchConcept[]): SearchConcept[] {
+  const merged: SearchConcept[] = [];
+  for (const concept of concepts) {
+    const existingIdx = merged.findIndex((m) => conceptVariantsOverlap(m.variants, concept.variants));
+    if (existingIdx < 0) {
+      merged.push({
+        id: concept.id,
+        variants: [...new Set(concept.variants)],
+        distinctive: concept.distinctive,
+      });
+      continue;
+    }
+    const target = merged[existingIdx]!;
+    target.variants = [...new Set([...target.variants, ...concept.variants])];
+    if (concept.distinctive) {
+      target.distinctive = true;
+      if (concept.id.length <= target.id.length) target.id = concept.id;
+    }
+  }
+  return merged;
+}
+
 export function buildSearchConcepts(
   query: string,
   extraTerms: string[] = [],
@@ -69,7 +96,7 @@ export function buildSearchConcepts(
       distinctive: !GENERIC_SEARCH_TERMS.has(base),
     });
   }
-  return concepts;
+  return mergeSearchConcepts(concepts);
 }
 
 export function conceptDocumentFrequencies(

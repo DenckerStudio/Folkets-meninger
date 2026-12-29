@@ -73,6 +73,14 @@ export async function meilisearchEnsureIndex(indexUid: string): Promise<Meilisea
   return created;
 }
 
+export async function meilisearchDeleteIndex(
+  indexUid: string,
+): Promise<MeilisearchRequestResult<unknown>> {
+  return meilisearchFetch(`/indexes/${encodeURIComponent(indexUid)}`, {
+    method: 'DELETE',
+  });
+}
+
 export async function meilisearchUpdateIndexSettings(
   indexUid: string,
   settings: Record<string, unknown>,
@@ -179,8 +187,13 @@ const DEFAULT_HIGHLIGHT_ATTRIBUTES = [
   'body_text',
 ];
 
-function baseSearchBody(args: { q: string; limit: number; attributesToHighlight?: string[] }) {
-  return {
+function baseSearchBody(args: {
+  q: string;
+  limit: number;
+  attributesToHighlight?: string[];
+  filter?: string;
+}) {
+  const body: Record<string, unknown> = {
     q: args.q,
     limit: args.limit,
     showRankingScore: true,
@@ -188,11 +201,13 @@ function baseSearchBody(args: { q: string; limit: number; attributesToHighlight?
     highlightPreTag: '',
     highlightPostTag: '',
   };
+  if (args.filter) body.filter = args.filter;
+  return body;
 }
 
 export async function meilisearchSearch(
   indexUid: string,
-  args: { q: string; limit: number; attributesToHighlight?: string[] },
+  args: { q: string; limit: number; attributesToHighlight?: string[]; filter?: string },
 ): Promise<
   MeilisearchRequestResult<{ hits?: MeilisearchSearchHit[]; processingTimeMs?: number }>
 > {
