@@ -23,7 +23,11 @@ import {
 import { someDraftProtectedFromAutoThreadOverwrite } from '@/lib/admin/publishing-studio/some-motor/some-draft-auto-guard';
 import { createSomeDraftQualityEnvironment } from '@/lib/admin/publishing-studio/some-motor/some-draft-source-loader';
 import { buildPublishChannelPlanFromDraft } from '@/lib/admin/publishing-studio/some-motor/thread-publish-sync';
-import { getSomeDraftForAdmin, listSomeDraftsForAdmin } from '@/lib/admin/publishing-studio/service';
+import {
+  getSomeDraftForAdmin,
+  listSomeDraftsForAdmin,
+  SOME_DRAFT_OPTIMISTIC_LOCK_CONFLICT,
+} from '@/lib/admin/publishing-studio/service';
 
 const publishJobPostSchema = z
   .object({
@@ -146,8 +150,9 @@ export async function handleSomeQualityRefreshPost(
             quality_gate: fields.quality_gate,
           },
       actorUserId,
-      { allowPostizInternalSync: true },
+      { allowPostizInternalSync: true, expectedUpdatedAt: draft.updatedAt },
     );
+    if (result.error === SOME_DRAFT_OPTIMISTIC_LOCK_CONFLICT) continue;
     if (result.draft) updated += 1;
   }
 

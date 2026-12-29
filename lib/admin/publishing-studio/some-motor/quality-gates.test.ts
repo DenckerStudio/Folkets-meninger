@@ -117,11 +117,34 @@ const decidedNoOutcome = runSomeQualityGates({
 });
 assert.equal(decidedNoOutcome.ok, false);
 
+const recentDecidedCorpus =
+  'Stortinget gjennomførte votering 20. desember 2026. Forslaget ble vedtatt med 72 stemmer for og 29 mot.';
 const decidedWithOutcomeInLaterPart = runSomeQualityGates({
   ...base,
   channel: 'x',
   linkUrl: 'https://www.folkets-meninger.no/blogg/vedtak',
-  sourceCorpus: decidedCorpus,
+  sourceCorpus: recentDecidedCorpus,
+  generationFingerprint: 'sak:200431:vote:2026-12-20:x',
+  threadParts: [
+    {
+      partIndex: 0,
+      bodyText: 'Regjeringen har fremmet et forslag om endring i tollreglene for netthandel.',
+    },
+    {
+      partIndex: 1,
+      bodyText:
+        'Stortinget vedtok endringene den 20. desember 2026 med 72 stemmer for og 29 stemmer mot.',
+    },
+  ],
+  bodyText: 'Regjeringen har fremmet et forslag om endring i tollreglene for netthandel.',
+});
+assert.equal(decidedWithOutcomeInLaterPart.ok, true);
+
+const staleDecidedVote = runSomeQualityGates({
+  ...base,
+  channel: 'x',
+  sourceCorpus:
+    'Stortinget gjennomførte votering 10. november 2026. Forslaget ble vedtatt med 72 stemmer for og 29 mot.',
   generationFingerprint: 'sak:200431:vote:2026-11-10:x',
   threadParts: [
     {
@@ -131,11 +154,23 @@ const decidedWithOutcomeInLaterPart = runSomeQualityGates({
     {
       partIndex: 1,
       bodyText:
-        'Stortinget vedtok endringene den 10. desember 2026 med 72 stemmer for og 29 stemmer mot.',
+        'Stortinget vedtok endringene den 10. november 2026 med 72 stemmer for og 29 stemmer mot.',
     },
   ],
   bodyText: 'Regjeringen har fremmet et forslag om endring i tollreglene for netthandel.',
 });
-assert.equal(decidedWithOutcomeInLaterPart.ok, true);
+assert.equal(staleDecidedVote.ok, false);
+
+const expiredFristPart = runSomeQualityGates({
+  ...base,
+  threadParts: [
+    { partIndex: 0, bodyText: part0 },
+    {
+      partIndex: 1,
+      bodyText: 'Skriftlige innspill sendes med høringsfrist 13. januar 2026.',
+    },
+  ],
+});
+assert.equal(expiredFristPart.ok, false);
 
 console.log('lib/admin/publishing-studio/some-motor/quality-gates.test.ts: ok');

@@ -76,8 +76,12 @@ export type NewsletterDraftRow = {
   createdAt: string;
 };
 
+export const SOME_DRAFT_OPTIMISTIC_LOCK_CONFLICT = 'SOME_DRAFT_OPTIMISTIC_LOCK_CONFLICT';
+
 export type PublishingDraftUpdateOptions = {
   allowPostizInternalSync?: boolean;
+  /** Når satt: oppdater bare hvis raden har samme updated_at (unngår overskriving under parallell jobb). */
+  expectedUpdatedAt?: string;
 };
 
 function isTableMissing(error: { code?: string; message?: string }): boolean {
@@ -342,6 +346,13 @@ export async function updateSomeDraftForAdmin(
   if (existing.tableMissing) return { draft: null, tableMissing: true };
   if (!existing.draft) return { draft: null, tableMissing: false };
 
+  if (
+    options?.expectedUpdatedAt &&
+    existing.draft.updatedAt !== options.expectedUpdatedAt
+  ) {
+    return { draft: null, tableMissing: false, error: SOME_DRAFT_OPTIMISTIC_LOCK_CONFLICT };
+  }
+
   const scheduleCheck = validatePublishingScheduledAtPatch({
     existingScheduledAt: existing.draft.scheduledAt,
     patchScheduledAt: patch.scheduled_at,
@@ -401,12 +412,11 @@ export async function updateSomeDraftForAdmin(
   }
 
   const service = getServiceSupabase();
-  const { data, error } = await service
-    .from('publishing_some_drafts')
-    .update(updatePayload)
-    .eq('id', id)
-    .select(SOME_SELECT)
-    .maybeSingle();
+  let updateQuery = service.from('publishing_some_drafts').update(updatePayload).eq('id', id);
+  if (options?.expectedUpdatedAt) {
+    updateQuery = updateQuery.eq('updated_at', options.expectedUpdatedAt);
+  }
+  const { data, error } = await updateQuery.select(SOME_SELECT).maybeSingle();
 
   if (error) {
     logPostgrestError('[admin/publishing-studio] update some', error);
@@ -416,6 +426,9 @@ export async function updateSomeDraftForAdmin(
     return { draft: null, tableMissing: false, error: publishingSomeDraftStorageErrorMessage(error) };
   }
   if (!data) {
+    if (options?.expectedUpdatedAt) {
+      return { draft: null, tableMissing: false, error: SOME_DRAFT_OPTIMISTIC_LOCK_CONFLICT };
+    }
     return { draft: null, tableMissing: false, error: 'SoMe-utkastet ble ikke funnet.' };
   }
   const draft = parseSomeRow(data as Record<string, unknown>);
@@ -573,8 +586,9 @@ export async function createAutoSomeDraftIfAbsent(
   return { status: 'created', draft, tableMissing: false };
 }
 
-export async function updateAutoSomeDraftContent(
+export async function updateAutoSomeDraftContentIfUnchanged(
   id: string,
+  expectedUpdatedAt: string,
   patch: {
     body_text?: string;
     link_url?: string | null;
@@ -583,14 +597,23 @@ export async function updateAutoSomeDraftContent(
     case_key?: string | null;
     internal_fact_receipt?: Record<string, unknown>;
   },
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; updated: boolean; error?: string }> {
   const service = getServiceSupabase();
-  const { error } = await service.from('publishing_some_drafts').update(patch).eq('id', id);
+  const { data, error } = await service
+    .from('publishing_some_drafts')
+    .update(patch)
+    .eq('id', id)
+    .eq('updated_at', expectedUpdatedAt)
+    .select('id')
+    .maybeSingle();
   if (error) {
     logPostgrestError('[admin/publishing-studio] auto update some', error);
-    return { ok: false, error: error.message };
+    return { ok: false, updated: false, error: error.message };
   }
-  return { ok: true };
+  if (!data) {
+    return { ok: true, updated: false };
+  }
+  return { ok: true, updated: true };
 }
 
 export async function listNewsletterDraftsForAdmin(): Promise<{

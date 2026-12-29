@@ -3,6 +3,7 @@ import {
   mergeBlogComposeReceipt,
   resolveBlogIngestComposeDisposition,
   someDraftAllowsBlogBackgroundCompose,
+  someDraftAllowsQualityRefreshThreadRegen,
   someDraftProtectedFromAutoThreadOverwrite,
 } from '@/lib/admin/publishing-studio/some-motor/some-draft-auto-guard';
 import type { SomeDraftRow } from '@/lib/admin/publishing-studio/service';
@@ -38,6 +39,7 @@ assert.equal(resolveBlogIngestComposeDisposition({ blogComposeStatus: 'pending' 
 assert.equal(resolveBlogIngestComposeDisposition({ blogComposeStatus: 'failed' }), 'retry');
 
 assert.equal(someDraftProtectedFromAutoThreadOverwrite(draftRow({ workflowStatus: 'godkjent' })), true);
+assert.equal(someDraftProtectedFromAutoThreadOverwrite(draftRow({ workflowStatus: 'avvist' })), true);
 assert.equal(
   someDraftProtectedFromAutoThreadOverwrite(
     draftRow({ workflowStatus: 'draft', internalFactReceipt: { threadManuallyEdited: true } }),
@@ -61,6 +63,13 @@ assert.equal(
 assert.equal(
   someDraftAllowsBlogBackgroundCompose(
     draftRow({ workflowStatus: 'godkjent', internalFactReceipt: { blogComposeStatus: 'pending' } }),
+  ),
+  false,
+);
+
+assert.equal(
+  someDraftAllowsQualityRefreshThreadRegen(
+    draftRow({ internalFactReceipt: { blogComposeStatus: 'pending' } }),
   ),
   false,
 );

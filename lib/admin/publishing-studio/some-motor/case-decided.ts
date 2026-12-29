@@ -1,3 +1,7 @@
+import {
+  NB_DATE_RE,
+  parseNorwegianDate,
+} from '@/lib/admin/publishing-studio/some-motor/norwegian-date';
 import { milestoneFromGenerationFingerprint, parseSakMilestone } from '@/lib/admin/publishing-studio/some-motor/sak-milestone';
 
 /** Endelig utfall — ikke komiteens tilråding før votering. */
@@ -12,31 +16,93 @@ const PROPOSAL_FRAMING_RE = /\b(foreslår|har fremmet|fremmet forslag|legger fra
 
 const COMMITTEE_RECOMMENDS_NO_RE = /\btilrår at forslaget ikke vedtas\b/i;
 
-const NB_MONTHS =
-  'januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember';
-const NB_DATE_RE = new RegExp(
-  `\\b(\\d{1,2})\\.\\s*(${NB_MONTHS})\\s+(\\d{4})\\b`,
-  'gi',
-);
+const DECISION_DATE_WINDOW_RE =
+  /\b(vedtak|vedtatt|votering|stemte|stemmer|ble vedtatt|vedtok|gjennomførte votering)\b/i;
 
-function parseNorwegianDate(day: string, monthName: string, year: string): Date | null {
-  const months: Record<string, number> = {
-    januar: 0,
-    februar: 1,
-    mars: 2,
-    april: 3,
-    mai: 4,
-    juni: 5,
-    juli: 6,
-    august: 7,
-    september: 8,
-    oktober: 9,
-    november: 10,
-    desember: 11,
-  };
-  const m = months[monthName.toLowerCase()];
-  if (m === undefined) return null;
-  return new Date(Date.UTC(Number(year), m, Number(day), 12, 0, 0));
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function someDecidedMaxAgeDays(): number {
+  const raw = process.env.SOME_DECIDED_MAX_AGE_DAYS?.trim();
+  if (!raw) return 14;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 14;
+}
+
+function latestDecisionDateInText(text: string): Date | null {
+  let latest: Date | null = null;
+  for (const match of text.matchAll(NB_DATE_RE)) {
+    const d = parseNorwegianDate(match[1] ?? '', match[2] ?? '', match[3] ?? '');
+    if (!d) continue;
+    const window = text
+      .slice(Math.max(0, (match.index ?? 0) - 80), (match.index ?? 0) + match[0].length + 80)
+      .toLowerCase();
+    if (!DECISION_DATE_WINDOW_RE.test(window)) continue;
+    if (!latest || d.getTime() > latest.getTime()) latest = d;
+  }
+  return latest;
+}
+
+export function decidedCaseDecisionDate(input: {
+  generationFingerprint?: string | null;
+  internalFactReceipt?: Record<string, unknown>;
+  bodyText?: string;
+  threadParts?: Array<{ bodyText: string }>;
+  sourceCorpus?: string;
+}): Date | null {
+  const milestone = milestoneFromGenerationFingerprint(input.generationFingerprint);
+  const parsed = milestone ? parseSakMilestone(milestone) : null;
+  if (parsed?.kind === 'vote' && parsed.date) {
+    return new Date(`${parsed.date}T12:00:00Z`);
+  }
+
+  const receiptMilestone =
+    typeof input.internalFactReceipt?.sakMilestone === 'string'
+      ? input.internalFactReceipt.sakMilestone
+      : typeof input.internalFactReceipt?.generationMilestone === 'string'
+        ? input.internalFactReceipt.generationMilestone
+        : '';
+  const receiptParsed = receiptMilestone ? parseSakMilestone(receiptMilestone) : null;
+  if (receiptParsed?.kind === 'vote' && receiptParsed.date) {
+    return new Date(`${receiptParsed.date}T12:00:00Z`);
+  }
+
+  const combined = [
+    input.sourceCorpus ?? '',
+    input.bodyText ?? '',
+    ...(input.threadParts?.map((p) => p.bodyText) ?? []),
+  ].join('\n');
+
+  return latestDecisionDateInText(combined);
+}
+
+export function rejectStaleDecidedCaseForSomePost(
+  input: {
+    generationFingerprint?: string | null;
+    internalFactReceipt?: Record<string, unknown>;
+    bodyText?: string;
+    threadParts?: Array<{ bodyText: string }>;
+    sourceCorpus?: string;
+    now?: Date;
+  },
+  options?: { maxAgeDays?: number },
+): string | null {
+  const now = input.now ?? new Date();
+  if (
+    !draftIndicatesDecidedCase({
+      ...input,
+      now,
+    })
+  ) {
+    return null;
+  }
+  const decisionDate = decidedCaseDecisionDate(input);
+  if (!decisionDate) return null;
+  const maxAgeDays = options?.maxAgeDays ?? someDecidedMaxAgeDays();
+  const ageMs = now.getTime() - decisionDate.getTime();
+  if (ageMs > maxAgeDays * DAY_MS) {
+    return `Saken ble avgjort for mer enn ${maxAgeDays} dager siden — egner seg ikke for ny SoMe-tråd.`;
+  }
+  return null;
 }
 
 function corpusHasFutureScheduledVote(corpus: string, now: Date): boolean {

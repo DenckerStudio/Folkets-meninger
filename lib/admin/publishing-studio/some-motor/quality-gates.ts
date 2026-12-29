@@ -10,7 +10,9 @@ import {
   draftIndicatesDecidedCase,
   postTextUsesPresentProposalAboutDecidedCase,
   decidedCaseThreadMissingVoteOutcome,
+  rejectStaleDecidedCaseForSomePost,
 } from '@/lib/admin/publishing-studio/some-motor/case-decided';
+import { textPresentsExpiredDeadline } from '@/lib/admin/publishing-studio/some-motor/expired-deadline-guard';
 import { runSomeMotorEditorialGuard } from '@/lib/admin/publishing-studio/some-motor/editorial-guard';
 import { textContainsRedaksjonsmerknad } from '@/lib/admin/publishing-studio/some-motor/redaksjonsmerknad';
 import { textUsesInexactDeadlineDates } from '@/lib/admin/publishing-studio/some-motor/inexact-date-guard';
@@ -96,6 +98,8 @@ function scanTextForMeta(text: string, reasons: string[]): void {
   }
   const inexact = textUsesInexactDeadlineDates(text);
   if (inexact) pushReason(reasons, inexact);
+  const expiredDeadline = textPresentsExpiredDeadline(text);
+  if (expiredDeadline) pushReason(reasons, expiredDeadline);
 }
 
 function groundTextAgainstSource(
@@ -184,6 +188,15 @@ export function runSomeQualityGates(input: SomeQualityGateContext): SomeQualityG
     threadParts: parts,
     sourceCorpus: input.sourceCorpus,
   });
+
+  const staleDecided = rejectStaleDecidedCaseForSomePost({
+    generationFingerprint: input.generationFingerprint,
+    internalFactReceipt: input.internalFactReceipt,
+    bodyText: text,
+    threadParts: parts,
+    sourceCorpus: input.sourceCorpus,
+  });
+  if (staleDecided) pushReason(reasons, staleDecided);
 
   const combinedThread = parts
     .map((p) => p.bodyText.replace(/\s+/g, ' ').trim())

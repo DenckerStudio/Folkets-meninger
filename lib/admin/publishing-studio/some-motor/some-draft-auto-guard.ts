@@ -20,6 +20,7 @@ export function someDraftProtectedFromAutoThreadOverwrite(draft: {
   internalFactReceipt?: Record<string, unknown> | null;
 }): boolean {
   if (isThreadManuallyEdited(draft.internalFactReceipt)) return true;
+  if (draft.workflowStatus === 'avvist') return true;
   if (draft.workflowStatus === 'godkjent') return true;
   if (draft.workflowStatus === 'scheduled') return true;
   if (draft.scheduledAt?.trim()) return true;
@@ -51,5 +52,7 @@ export function someDraftAllowsBlogBackgroundCompose(draft: SomeDraftRow): boole
 }
 
 export function someDraftAllowsQualityRefreshThreadRegen(draft: SomeDraftRow): boolean {
-  return !someDraftProtectedFromAutoThreadOverwrite(draft);
+  if (someDraftProtectedFromAutoThreadOverwrite(draft)) return false;
+  if (blogComposeStatusFromReceipt(draft.internalFactReceipt ?? {}) === 'pending') return false;
+  return true;
 }

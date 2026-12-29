@@ -16,7 +16,7 @@ import {
 import {
   findSomeDraftByGenerationFingerprint,
   getSomeDraftForAdmin,
-  updateAutoSomeDraftContent,
+  updateAutoSomeDraftContentIfUnchanged,
   type SomeDraftRow,
 } from '@/lib/admin/publishing-studio/service';
 import { buildSomeDraftStorageQualityFields } from '@/lib/admin/publishing-studio/some-quality-storage';
@@ -224,15 +224,44 @@ export function blogSomeStubThreadParts(lead: string): Array<{ partIndex: number
   return [{ partIndex: 0, bodyText: text }];
 }
 
+async function tryPersistBlogComposePatch(
+  draftId: string,
+  buildPatch: (draft: SomeDraftRow) => {
+    body_text?: string;
+    link_url?: string | null;
+    thread_parts?: unknown;
+    quality_gate?: unknown;
+    case_key?: string | null;
+    internal_fact_receipt?: Record<string, unknown>;
+  } | null,
+): Promise<boolean> {
+  const loaded = await getSomeDraftForAdmin(draftId);
+  if (!loaded.draft || !someDraftAllowsBlogBackgroundCompose(loaded.draft)) return false;
+  const patch = buildPatch(loaded.draft);
+  if (!patch) return false;
+  const result = await updateAutoSomeDraftContentIfUnchanged(
+    loaded.draft.id,
+    loaded.draft.updatedAt,
+    patch,
+  );
+  if (!result.ok) {
+    console.error('[blog-some-ingest] could not persist compose patch', result.error);
+    return false;
+  }
+  if (!result.updated) {
+    console.info('[blog-some-ingest] skipped compose write — draft changed concurrently');
+  }
+  return result.updated;
+}
+
 async function applyBlogComposeFailure(
-  draft: SomeDraftRow,
+  draftId: string,
   ctx: BlogSomePreparedContext,
   message: string,
   extraReasons: string[] = [],
 ): Promise<void> {
-  if (!someDraftAllowsBlogBackgroundCompose(draft)) return;
   const reasons = [message, ...extraReasons].filter(Boolean);
-  const result = await updateAutoSomeDraftContent(draft.id, {
+  await tryPersistBlogComposePatch(draftId, (draft) => ({
     quality_gate: {
       ok: false,
       reasons,
@@ -243,24 +272,19 @@ async function applyBlogComposeFailure(
       blogComposeStatus: 'failed',
       blogComposeError: message,
     }),
-  });
-  if (!result.ok) {
-    console.error('[blog-some-ingest] could not persist compose failure', result.error);
-  }
+  }));
 }
 
 export async function completeBlogSomeDraftCompose(draftId: string, ctx: BlogSomePreparedContext): Promise<void> {
-  let draft: SomeDraftRow | null = null;
   try {
     const loaded = await getSomeDraftForAdmin(draftId);
     if (loaded.tableMissing || !loaded.draft) return;
-    draft = loaded.draft;
-    if (!someDraftAllowsBlogBackgroundCompose(draft)) return;
+    if (!someDraftAllowsBlogBackgroundCompose(loaded.draft)) return;
 
     const composed = await composeBlogSomeThreadFromPrepared(ctx);
     if (!composed.ok) {
       await applyBlogComposeFailure(
-        draft,
+        draftId,
         ctx,
         composed.error,
         composed.qualityGate?.reasons ?? [],
@@ -281,31 +305,23 @@ export async function completeBlogSomeDraftCompose(draftId: string, ctx: BlogSom
       sourceCorpus: ctx.corpus,
     });
 
-    const refreshed = await getSomeDraftForAdmin(draftId);
-    if (!refreshed.draft || !someDraftAllowsBlogBackgroundCompose(refreshed.draft)) return;
-
-    const result = await updateAutoSomeDraftContent(draftId, {
+    await tryPersistBlogComposePatch(draftId, (draft) => ({
       body_text: composed.bodyText,
       link_url: composed.linkUrl,
       thread_parts: composed.threadParts,
       case_key: storage.case_key,
       quality_gate: composed.qualityGate,
-      internal_fact_receipt: mergeBlogComposeReceipt(refreshed.draft.internalFactReceipt, {
+      internal_fact_receipt: mergeBlogComposeReceipt(draft.internalFactReceipt, {
         cmsId: ctx.cmsId,
         blogComposeStatus: 'ready',
         blogComposeError: null,
         sources: [{ url: ctx.publicUrl, label: 'Blogg' }],
       }),
-    });
-    if (!result.ok) {
-      console.error('[blog-some-ingest] could not persist composed thread', result.error);
-    }
+    }));
   } catch (error) {
     const message =
       error instanceof Error ? error.message : 'Uventet feil under trådgenerering.';
     console.error('[blog-some-ingest] background compose failed', error);
-    if (draft) {
-      await applyBlogComposeFailure(draft, ctx, message);
-    }
+    await applyBlogComposeFailure(draftId, ctx, message);
   }
 }
