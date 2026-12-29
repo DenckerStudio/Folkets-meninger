@@ -46,7 +46,8 @@ const attributedOpen = `<article class="legalArticle" data-name="§ 8-1" data-lo
 const label = extractLegalArticleLabel(attributedOpen, attributedBlock);
 assert.equal(label, '§ 8-1');
 assert.ok(!isSuspectOrdinalParagraphLabel('§ 8-1'));
-assert.ok(isSuspectOrdinalParagraphLabel('§87'));
+assert.ok(isSuspectOrdinalParagraphLabel('§519'));
+assert.ok(!isSuspectOrdinalParagraphLabel('§87'));
 assert.ok(!isSuspectOrdinalParagraphLabel('§1'));
 assert.ok(!isSuspectOrdinalParagraphLabel('§ 1'));
 
