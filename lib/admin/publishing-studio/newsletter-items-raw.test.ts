@@ -14,16 +14,24 @@ assert.equal(
 
 assert.equal(
   newsletterItemsShareBlogIdentity(
-    { id: 'blog:skatt', url: 'https://www.folkets-meninger.no/blogg/skatt' },
-    { id: 'blog:skatt-2027', url: 'https://www.folkets-meninger.no/blogg/skatt-2027' },
+    { id: 'blog:1001', url: 'https://www.folkets-meninger.no/blogg/skatt' },
+    { id: 'blog:1002', url: 'https://www.folkets-meninger.no/blogg/skatt-2027' },
   ),
   false,
 );
 
 assert.equal(
   newsletterItemsShareBlogIdentity(
-    { id: 'blog:skatt', url: 'https://www.folkets-meninger.no/blogg/skatt/' },
-    { id: 'blog:skatt', url: 'https://www.folkets-meninger.no/blogg/skatt' },
+    { id: 'blog:1001', url: 'https://www.folkets-meninger.no/blogg/skatt/' },
+    { id: 'blog:1001', url: 'https://www.folkets-meninger.no/blogg/skatt' },
+  ),
+  true,
+);
+
+assert.equal(
+  newsletterItemsShareBlogIdentity(
+    { id: 'blog:1001', url: 'https://www.folkets-meninger.no/blogg/skatt' },
+    { id: 'blog:1002', url: 'https://www.folkets-meninger.no/blogg/skatt' },
   ),
   true,
 );
@@ -32,7 +40,7 @@ assert.equal(newsletterBodyHtmlContainsBlogSlug('<a href="/blogg/skatt">x</a>', 
 assert.equal(newsletterBodyHtmlContainsBlogSlug('<a href="/blogg/skatt-2027">x</a>', 'skatt'), false);
 
 const item = {
-  id: 'blog:slug-a',
+  id: 'blog:900010',
   kind: 'blog' as const,
   title: 'Tittel',
   url: 'https://www.folkets-meninger.no/blogg/slug-a',
@@ -59,6 +67,16 @@ assert.equal(rows[0]?.customMeta && (rows[0].customMeta as { editorNote: string 
 const again = mergeRawNewsletterItems(merged.items, item);
 assert.equal(again.added, false);
 
-assert.equal(blogSlugFromNewsletterItem({ id: 'blog:foo', url: 'https://example.com' }), 'foo');
+assert.equal(
+  blogSlugFromNewsletterItem({
+    id: 'blog:900042',
+    url: 'https://www.folkets-meninger.no/blogg/min-slug',
+  }),
+  'min-slug',
+);
+assert.equal(
+  blogSlugFromNewsletterItem({ id: 'blog:900042', url: 'https://example.com/annet' }),
+  null,
+);
 
 console.log('lib/admin/publishing-studio/newsletter-items-raw.test.ts: ok');

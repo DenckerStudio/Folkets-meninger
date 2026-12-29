@@ -4,6 +4,8 @@ import { notFound } from 'next/navigation';
 import { requireAdminPage } from '@/lib/admin/gate';
 import { getSakPageBundle } from '@/lib/stortinget-page-bundle.server';
 import { SakPageActions } from '@/components/sak/sak-page-actions';
+import { AdminSakTtsPreview } from '@/components/admin/sak-poll/admin-sak-tts-preview';
+import { AdminSakSomeDraftButton } from '@/components/admin/sak-poll/admin-sak-some-draft-button';
 import { StortingetPollAdminSection } from '@/components/sak/stortinget-poll-admin-section';
 import { publicSakSummaryLead } from '@/lib/ai-summary/sak-summary-fetch';
 import { readAiSummaryFromDb } from '@/lib/ai-summary/service';
@@ -71,6 +73,9 @@ export default async function AdminSakPollPage({ params }: PageProps) {
         stortingetPageUrl={isDedicatedResearchSak ? null : getStortingetSakUrl(sak.id)}
         adminState={adminState}
       />
+
+      <AdminSakTtsPreview sakId={sak.id} />
+      <AdminSakSomeDraftButton sakId={sak.id} sakTitle={officialTitle} />
 
       <SakPageActions
         sakId={sak.id}

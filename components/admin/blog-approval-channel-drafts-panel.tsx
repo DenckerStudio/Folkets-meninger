@@ -239,7 +239,7 @@ export function BlogApprovalChannelDraftsPanel({
             'blog-approval-channel-newsletter',
             newsletterState,
             () => runAction('newsletter'),
-            newsletterDeferred ? 'Notert' : 'Nyhetsbrev oppdatert',
+            newsletterDeferred ? 'Ikke lagt til' : 'Nyhetsbrev oppdatert',
           )}
           {newsletterMessage ? (
             <p className="text-xs text-muted-foreground" role="status">

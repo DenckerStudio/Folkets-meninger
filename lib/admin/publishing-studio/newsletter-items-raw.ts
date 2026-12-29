@@ -11,11 +11,6 @@ export function normalizeNewsletterItemUrl(url: string): string {
 }
 
 export function blogSlugFromNewsletterItem(item: { id: string; url: string }): string | null {
-  const id = item.id.trim();
-  if (id.startsWith('blog:')) {
-    const slug = id.slice('blog:'.length).trim();
-    return slug || null;
-  }
   try {
     const path = new URL(item.url.trim()).pathname.replace(/\/+$/, '');
     const match = path.match(/\/blogg\/([^/]+)$/);
@@ -34,6 +29,9 @@ export function newsletterItemsShareBlogIdentity(
   a: { id: string; url: string },
   b: { id: string; url: string },
 ): boolean {
+  const idA = a.id.trim();
+  const idB = b.id.trim();
+  if (idA && idB && idA === idB) return true;
   const slugA = blogSlugFromNewsletterItem(a);
   const slugB = blogSlugFromNewsletterItem(b);
   if (slugA && slugB && slugBoundariesMatch(slugA, slugB)) return true;

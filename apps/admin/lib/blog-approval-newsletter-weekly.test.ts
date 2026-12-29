@@ -107,6 +107,48 @@ assert.equal(
   true,
 );
 
+const cmsSlugItem = buildBlogApprovalNewsletterItem({
+  postId: '900042',
+  title: 'CMS-tittel',
+  url: 'https://www.folkets-meninger.no/blogg/slug-a',
+  excerpt: null,
+});
+assert.equal(cmsSlugItem.ok, true);
+if (!cmsSlugItem.ok) throw new Error('expected cms item');
+assert.equal(cmsSlugItem.item.id, 'blog:900042');
+
+assert.equal(
+  blogPostAlreadyInOpenWeeklyDraft({
+    item: cmsSlugItem.item,
+    itemsRaw: [],
+    weeklySourcesRaw: null,
+    bodyHtml: '<a href="https://www.folkets-meninger.no/blogg/slug-a">Les mer</a>',
+  }),
+  true,
+);
+
+assert.equal(
+  blogPostAlreadyInOpenWeeklyDraft({
+    item: cmsSlugItem.item,
+    itemsRaw: [],
+    weeklySourcesRaw: {
+      blog_urls: ['https://www.folkets-meninger.no/blogg/slug-a'],
+    },
+    bodyHtml: '',
+  }),
+  true,
+);
+
+assert.equal(
+  blogPostAlreadyInOpenWeeklyDraft({
+    item: cmsSlugItem.item,
+    itemsRaw: [],
+    weeklySourcesRaw: null,
+    bodyHtml: '<p>Ingen blogglenke ennå</p>',
+  }),
+  false,
+);
+
 const built = buildNewsletterBodyWhenAddingBlogItem({
   bodyHtml: '',
   introText: 'Intro',

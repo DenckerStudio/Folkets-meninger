@@ -46,6 +46,16 @@ assert.equal(
   resolveAdminLegacyRedirect('/dashboard/admin/sak/abc-123', ''),
   '/dashboard/admin/innhold/sak-avstemninger/abc-123',
 );
+const terskelRedirect = resolveAdminLegacyRedirect(
+  '/dashboard/admin/innhold/terskel-kandidater',
+  '?topic=abc',
+);
+assert.ok(terskelRedirect?.startsWith(`${adminHubRoutes.innhold.sak}?`));
+if (terskelRedirect) {
+  const params = new URLSearchParams(terskelRedirect.split('?')[1] ?? '');
+  assert.equal(params.get('fane'), 'kandidater');
+  assert.equal(params.get('topic'), 'abc');
+}
 assert.equal(
   resolveAdminLegacyRedirect('/dashboard/admin/research/cluster-1', ''),
   `${adminHubRoutes.data.research}/cluster-1`,

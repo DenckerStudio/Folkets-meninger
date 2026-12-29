@@ -1,5 +1,6 @@
 import { getServiceSupabase } from '@/lib/supabase';
 import type { PollThresholdCriterionResult } from '@/lib/polls/threshold/types';
+import { godkjenningHref } from '@/lib/admin/hub-routes';
 import { routes } from '@/lib/routes';
 
 export type AdminPollThresholdCandidateRow = {
@@ -14,7 +15,7 @@ export type AdminPollThresholdCandidateRow = {
   pollDraftId: string | null;
   alertedAt: string | null;
   updatedAt: string;
-  pollEditHref: string | null;
+  pollGodkjenningHref: string | null;
   topicHref: string;
 };
 
@@ -51,12 +52,9 @@ export async function listAdminPollThresholdCandidates(): Promise<AdminPollThres
       pollDraftId,
       alertedAt: typeof row.alerted_at === 'string' ? row.alerted_at : null,
       updatedAt: String(row.updated_at),
-      pollEditHref:
-        pollDraftId && typeof row.stortinget_issue_id === 'string'
-          ? routes.adminSakPoll(row.stortinget_issue_id)
-          : pollDraftId
-            ? `${routes.adminGodkjenning}?type=sak-utkast&pollId=${encodeURIComponent(pollDraftId)}`
-            : null,
+      pollGodkjenningHref: pollDraftId
+        ? godkjenningHref('avstemningsutkast', { pollId: pollDraftId })
+        : null,
       topicHref: routes.adminResearchTopic(String(row.research_topic_id)),
     };
   });
