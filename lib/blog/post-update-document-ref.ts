@@ -149,8 +149,16 @@ export function isInnstDocumentRef(raw: string): boolean {
   return parsed?.kind === 'innst';
 }
 
+const SESSION_YEAR =
+  '\\(\\s*\\d{4}\\s*[-\u2010-\u2015\u2212‐‑‒–—―]\\s*\\d{4}\\s*\\)';
+const DOC_SUFFIX = '(?:[A-ZÅÆØ]{1,2}\\s*)?';
 const DOC_REF_SCAN =
-  /\b(?:Prop\.|Innst\.|Meld\.\s*St\.)\s*[^,.;(\n]{0,80}?\(\s*\d{4}\s*[-\u2010-\u2015\u2212‐‑‒–—―]\s*\d{4}\s*\)|\bDokument\s*8\s*:?\s*\d+\s*[A-ZÅÆØ]{1,2}?\s*(?:\(\s*\d{4}\s*[-\u2010-\u2015\u2212‐‑‒–—―]\s*\d{4}\s*\))?/giu;
+  new RegExp(
+    `\\b(?:Prop\\.\\s*\\d+\\s*${DOC_SUFFIX}${SESSION_YEAR}|Innst\\.\\s*\\d+\\s*${DOC_SUFFIX}${SESSION_YEAR}|Meld\\.\\s*St\\.\\s*\\d+\\s*${SESSION_YEAR}|Dokument\\s*8\\s*:?\\s*\\d+\\s*${DOC_SUFFIX}(?:${SESSION_YEAR})?)`,
+    'giu',
+  );
+
+const STRICT_DOC_REF_FOR_NUMBER_STRIP = DOC_REF_SCAN;
 
 export function extractDocumentReferenceTokens(text: string): string[] {
   const normalized = normalizeDocumentRefSourceText(text);
@@ -161,6 +169,13 @@ export function extractDocumentReferenceTokens(text: string): string[] {
     if (token && token.length >= 6) hits.add(token);
   }
   return [...hits];
+}
+
+/** Fjern strengt parsbare dokumentreferanser før talltreff (ikke tekst mellom prefiks og sesjon). */
+export function stripDocumentReferencesForNumberCheck(text: string): string {
+  const normalized = normalizeDocumentRefSourceText(text);
+  STRICT_DOC_REF_FOR_NUMBER_STRIP.lastIndex = 0;
+  return normalized.replace(STRICT_DOC_REF_FOR_NUMBER_STRIP, ' ');
 }
 
 export function findTrustedDocumentRefsInText(text: string, trusted: string[]): string[] {
