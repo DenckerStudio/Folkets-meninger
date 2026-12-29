@@ -69,7 +69,7 @@ export function AnimatedBackground({
     return cloneElement(
       child as ReactElement<Record<string, unknown>>,
       {
-        key: index,
+        key: id ?? index,
         className: cn('relative inline-flex', childClassName),
         'data-checked': activeId === id ? 'true' : 'false',
         ...interactionProps,

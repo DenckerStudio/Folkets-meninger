@@ -34,14 +34,16 @@ export function AdminInView({
   'data-testid': dataTestId,
 }: AdminInViewProps) {
   const MotionComponent = motion[as];
-  const { ref, revealed, reducedMotion } = useRevealInView({
+  const { ref, revealed, reducedMotion, hydrated } = useRevealInView({
     once,
     amount: 0.08,
     fallbackMs,
   });
 
   const transition: Transition = reducedMotion ? { duration: 0 } : ADMIN_MOTION_TRANSITION;
-  const y = reducedMotion ? 0 : revealed ? 0 : 6;
+  const showMount = hydrated && !reducedMotion;
+  const y = reducedMotion ? 0 : revealed ? 0 : 8;
+  const opacity = reducedMotion ? 1 : revealed ? 1 : 0.82;
 
   return (
     <MotionComponent
@@ -50,8 +52,8 @@ export function AdminInView({
       aria-labelledby={ariaLabelledby}
       data-testid={dataTestId}
       className={cn(className)}
-      initial={false}
-      animate={{ opacity: 1, y }}
+      initial={showMount ? { opacity: 0.76, y: 10 } : false}
+      animate={{ opacity, y }}
       transition={transition}
     >
       {children}

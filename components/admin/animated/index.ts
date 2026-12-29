@@ -9,3 +9,4 @@ export { AdminStackedEmptyState } from '@/components/admin/animated/stacked-empt
 export { AdminEmptyState } from '@/components/admin/animated/admin-empty-state';
 export { AdminSkeleton, AdminOversiktLoadingSkeleton } from '@/components/admin/animated/admin-skeleton';
 export { AdminTabPanel } from '@/components/admin/animated/admin-tab-panel';
+export { AdminInsightCards, type AdminInsight } from '@/components/admin/animated/admin-insight-cards';

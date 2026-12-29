@@ -311,9 +311,9 @@ export default function AdminStatistikkClient({
         onSelect={(id) => setTab(id as AdminStatistikkTabId)}
         ariaLabel="Statistikkfaner"
         idPrefix={tablistId}
-        className="grid grid-cols-2 gap-1 rounded-xl bg-muted/50 p-1 sm:flex sm:flex-wrap"
+        className="flex min-w-0 gap-1 overflow-x-auto rounded-xl bg-muted/50 p-1 snap-x snap-mandatory scroll-px-1 [-webkit-overflow-scrolling:touch] sm:flex-wrap sm:overflow-visible"
         tabClassName={cn(
-          'text-xs leading-tight sm:min-w-[6.5rem] sm:flex-1 sm:text-sm',
+          'min-w-[7.25rem] shrink-0 snap-start text-xs leading-tight sm:min-w-[6.5rem] sm:flex-1 sm:text-sm',
           VURDER_FOCUS_RING,
         )}
       />

@@ -630,7 +630,7 @@ export function AdminUsersTable(props: AdminUsersTableProps = {}) {
 
   return (
     <div className="space-y-4" data-admin-users-table>
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         <div className="relative min-w-0 flex-1 sm:max-w-md">
           <Search
             className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -647,8 +647,9 @@ export function AdminUsersTable(props: AdminUsersTableProps = {}) {
             aria-label="Søk brukere"
           />
         </div>
-        <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <Select
+            className="min-h-11 w-full sm:w-44"
             value={roleFilter}
             onChange={(e) => {
               setRoleFilter(e.target.value as RoleFilter);
@@ -661,6 +662,7 @@ export function AdminUsersTable(props: AdminUsersTableProps = {}) {
             <option value="member">Medlem</option>
           </Select>
           <Select
+            className="min-h-11 w-full sm:w-44"
             value={tierFilter}
             onChange={(e) => {
               setTierFilter(e.target.value as TierFilter);
@@ -673,6 +675,7 @@ export function AdminUsersTable(props: AdminUsersTableProps = {}) {
             <option value="free">Gratis</option>
           </Select>
           <Select
+            className="min-h-11 w-full sm:w-44"
             value={statusFilter}
             onChange={(e) => {
               setStatusFilter(e.target.value as StatusFilter);

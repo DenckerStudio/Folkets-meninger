@@ -339,7 +339,7 @@ export function AdminHenvendelserClient({
       </div>
 
       <AdminAnimatedTabs
-        tabs={TAB_DEFS.map(({ id, label }) => ({ id, label }))}
+        tabs={TAB_DEFS.map(({ id, label, icon }) => ({ id, label, icon }))}
         activeId={tab}
         onSelect={(id) => {
           setTab(id as HenvendelseTab);
@@ -352,6 +352,12 @@ export function AdminHenvendelserClient({
         className="max-w-md"
       />
 
+      <div
+        id={`henvendelser-${tab}-panel`}
+        role="tabpanel"
+        aria-labelledby={`henvendelser-${tab}`}
+        className="space-y-6"
+      >
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         <label className="flex min-h-11 flex-col gap-1 text-sm text-muted-foreground sm:flex-row sm:items-center sm:gap-2">
           Status
@@ -537,6 +543,7 @@ export function AdminHenvendelserClient({
           </Button>
         </div>
       ) : null}
+      </div>
     </div>
   );
 }

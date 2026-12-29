@@ -11,10 +11,10 @@ import {
   useMotionTemplate,
   useMotionValue,
   useReducedMotion,
-  useSpring,
   type HTMLMotionProps,
   type MotionStyle,
 } from 'motion/react';
+import { ADMIN_THEME_COLOR } from '@/components/admin/animated/admin-theme-colors';
 import { cn } from '@/lib/utils';
 
 interface MagicCardBaseProps extends Omit<HTMLMotionProps<'div'>, 'children'> {
@@ -46,10 +46,10 @@ export function AdminMagicCard(props: MagicCardProps) {
     children,
     className,
     gradientSize = 160,
-    gradientColor = 'hsl(var(--muted-foreground) / 0.08)',
+    gradientColor = ADMIN_THEME_COLOR.mutedFgMix8,
     gradientOpacity = 0.35,
-    gradientFrom = 'hsl(var(--brand) / 0.35)',
-    gradientTo = 'hsl(var(--muted-foreground) / 0.2)',
+    gradientFrom = ADMIN_THEME_COLOR.brandMix35,
+    gradientTo = ADMIN_THEME_COLOR.mutedFgMix20,
     mode = 'gradient',
     style,
     onPointerMove,
@@ -64,11 +64,11 @@ export function AdminMagicCard(props: MagicCardProps) {
   const mouseY = useMotionValue(-gradientSize);
 
   const borderBackground = useMotionTemplate`
-    linear-gradient(hsl(var(--background)) 0 0) padding-box,
+    linear-gradient(${ADMIN_THEME_COLOR.background} 0 0) padding-box,
     radial-gradient(${gradientSize}px circle at ${mouseX}px ${mouseY}px,
       ${gradientFrom},
       ${gradientTo},
-      hsl(var(--border)) 100%
+      ${ADMIN_THEME_COLOR.border} 100%
     ) border-box
   `;
 
@@ -178,7 +178,7 @@ export function AdminMagicCard(props: MagicCardProps) {
     <motion.div
       {...rest}
       className={cn(
-        'group focus-visible:ring-ring relative isolate overflow-hidden rounded-[inherit] border border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset',
+        'group focus-visible:ring-ring relative isolate overflow-hidden rounded-[inherit] border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset',
         className,
       )}
       onPointerMove={handlePointerMove}

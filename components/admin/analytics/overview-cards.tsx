@@ -1,6 +1,6 @@
 'use client';
 
-import { AdminNumberTicker } from '@/components/admin/animated/number-ticker';
+import { AdminMagicCard, AdminNumberTicker } from '@/components/admin/animated';
 import type { AdminAnalyticsOverview } from '@/lib/admin/analytics/overview';
 import type { AdminStatsPeriodDays } from '@/lib/admin/analytics/period-trend';
 
@@ -18,18 +18,20 @@ type StatCardProps = {
 
 function StatCard({ label, value, caption }: StatCardProps) {
   return (
-    <div className="min-w-0 rounded-xl border border-border bg-card p-3 shadow-sm sm:p-4">
-      <p className="text-xs text-muted-foreground sm:text-sm">{label}</p>
-      <p className="mt-1 text-xl font-semibold tabular-nums text-foreground break-all sm:text-2xl">
-        <AdminNumberTicker value={value} className="text-xl font-semibold sm:text-2xl" />
-      </p>
-      {caption ? <p className="mt-2 text-xs text-muted-foreground">{caption}</p> : null}
-      {value === 0 ? (
-        <p className="mt-2 text-xs text-muted-foreground" role="status">
-          Ingen registrert ennå.
+    <AdminMagicCard className="min-w-0 rounded-xl shadow-sm">
+      <div className="p-3 sm:p-4">
+        <p className="text-xs text-muted-foreground sm:text-sm">{label}</p>
+        <p className="mt-1 text-xl font-semibold tabular-nums text-foreground break-all sm:text-2xl">
+          <AdminNumberTicker value={value} className="text-xl font-semibold sm:text-2xl" />
         </p>
-      ) : null}
-    </div>
+        {caption ? <p className="mt-2 text-xs text-muted-foreground">{caption}</p> : null}
+        {value === 0 ? (
+          <p className="mt-2 text-xs text-muted-foreground" role="status">
+            Ingen registrert ennå.
+          </p>
+        ) : null}
+      </div>
+    </AdminMagicCard>
   );
 }
 

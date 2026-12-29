@@ -374,7 +374,7 @@ export function EditorialQueueSection({
       <AdminAnimatedGroup
         list
         className="space-y-3"
-        preset="fade"
+        preset="slide"
         aria-busy={pending}
         data-testid="godkjenning-queue-list"
       >

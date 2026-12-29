@@ -8,11 +8,7 @@ const src = readFileSync(
 );
 
 assert.match(src, /\{formattedFinal\}/, 'ticker skal rendre sluttverdi i markup (SSR/hydration)');
-assert.match(
-  src,
-  /startValue === undefined/,
-  'count-up kun når startValue er eksplisitt satt',
-);
+assert.match(src, /animateOnMount/, 'kort count-up på mount når ikke redusert bevegelse');
 assert.doesNotMatch(
   src,
   /startValue = 0/,

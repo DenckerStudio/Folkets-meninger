@@ -30,17 +30,24 @@ export type AdminAnimatedGroupProps = {
   'data-testid'?: string;
 };
 
-/** Reveal bruker aldri opacity 0 — innhold skal være lesbart under/uten animasjon (inkl. mobil/SSR). */
+/** Delvis synlig start — aldri opacity 0 (mobil/SSR). */
 const itemVariants: Record<AdminAnimatedGroupPreset, Variants> = {
   fade: {
-    hidden: { opacity: 1 },
-    visible: { opacity: 1 },
+    hidden: { opacity: 0.72, y: 6 },
+    visible: { opacity: 1, y: 0, transition: ADMIN_MOTION_TRANSITION },
   },
   slide: {
-    hidden: { opacity: 1, y: 8 },
+    hidden: { opacity: 0.82, y: 10 },
     visible: { opacity: 1, y: 0, transition: ADMIN_MOTION_TRANSITION },
   },
 };
+
+function motionChildKey(child: React.ReactNode, index: number): string {
+  if (React.isValidElement(child) && child.key != null && child.key !== '') {
+    return String(child.key);
+  }
+  return `admin-animated-item-${index}`;
+}
 
 function renderItems(
   children: ReactNode,
@@ -55,9 +62,10 @@ function renderItems(
   return childArray.map((child, index) => {
     const animate = !reducedMotion && index < maxAnimatedItems;
     const MotionItem = asList ? motion.li : motion.div;
+    const key = motionChildKey(child, index);
     return (
       <MotionItem
-        key={index}
+        key={key}
         variants={animate ? variants : undefined}
         initial={animate ? 'hidden' : false}
         animate={animate ? 'visible' : undefined}
@@ -81,6 +89,7 @@ export function AdminAnimatedGroup({
   const stagger = reducedMotion ? 0 : ADMIN_LIST_STAGGER_SECONDS;
 
   const containerVariants: Variants = {
+    hidden: {},
     visible: {
       transition: { staggerChildren: stagger },
     },
@@ -90,7 +99,7 @@ export function AdminAnimatedGroup({
     return (
       <motion.ul
         className={cn(className)}
-        initial={reducedMotion ? false : 'visible'}
+        initial={reducedMotion ? false : 'hidden'}
         animate="visible"
         variants={containerVariants}
         aria-busy={ariaBusy}
@@ -104,7 +113,7 @@ export function AdminAnimatedGroup({
   return (
     <motion.div
       className={cn(className)}
-      initial={reducedMotion ? false : 'visible'}
+      initial={reducedMotion ? false : 'hidden'}
       animate="visible"
       variants={containerVariants}
       aria-busy={ariaBusy}
