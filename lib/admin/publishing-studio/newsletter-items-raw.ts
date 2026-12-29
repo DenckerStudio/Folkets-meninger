@@ -70,6 +70,7 @@ export function mergeRawNewsletterItems(
   }
 
   const payload: Record<string, unknown> = {
+    ...(typeof item === 'object' && item !== null ? (item as Record<string, unknown>) : {}),
     id: item.id,
     kind: item.kind,
     title: item.title,

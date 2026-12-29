@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { PUBLISHING_SOME_CHANNELS, normalizeHashtags } from '@/lib/admin/publishing-studio/channels';
 import { PUBLISHING_WORKFLOW_STATUSES } from '@/lib/admin/publishing-studio/draft-state';
 import { PUBLISHING_WORKFLOW_STATUSES_CLIENT } from '@/lib/admin/publishing-studio/workflow-patch';
+import { validateWeeklySourcesBlogUrls } from '@/lib/admin/publishing-studio/newsletter-ingest-dedupe';
 
 const clientWorkflowStatusSchema = z.enum(PUBLISHING_WORKFLOW_STATUSES_CLIENT);
 
@@ -118,7 +119,17 @@ export const weeklyNewsletterOpsIngestSchema = z
     internal_fact_receipt: z.record(z.string(), z.unknown()).optional().default({}),
     week_key: z.string().trim().min(4).max(120),
   })
-  .strict();
+  .strict()
+  .superRefine((value, ctx) => {
+    const blogUrlsError = validateWeeklySourcesBlogUrls(value.weekly_sources ?? null);
+    if (blogUrlsError) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: blogUrlsError,
+        path: ['weekly_sources', 'blog_urls'],
+      });
+    }
+  });
 
 export function sanitizeSomeHashtagsInput(raw: string[] | undefined): string[] {
   return normalizeHashtags(raw ?? []);

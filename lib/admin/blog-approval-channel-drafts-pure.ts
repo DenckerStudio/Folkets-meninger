@@ -59,6 +59,24 @@ export {
   weeklyNewsletterFingerprintForWeek,
 } from '@/lib/admin/publishing-studio/newsletter-week';
 
+export {
+  isPastWeeklyNewsletterBlogHoldingCutoffOslo,
+  nextIsoWeekKeyAfter,
+  shouldRouteBlogApprovalToNextWeekHolding,
+} from '@/lib/admin/publishing-studio/newsletter-holding-week-routing';
+
+export {
+  buildInitialHoldingNewsletterBody,
+  buildNewsletterBodyWhenAddingBlogItem,
+} from '@/lib/admin/publishing-studio/newsletter-blog-append';
+
+export {
+  extractIngestBlogUrls,
+  holdingBlogItemAlreadyInWeeklyBody,
+  validateWeeklySourcesBlogUrls,
+  WEEKLY_INGEST_BLOG_URLS_MAX,
+} from '@/lib/admin/publishing-studio/newsletter-ingest-dedupe';
+
 export function blogApprovalSomeFingerprint(
   slug: string,
   channel: PublishingStudioUiSomeChannel,

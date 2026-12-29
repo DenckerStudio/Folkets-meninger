@@ -11,15 +11,15 @@ import {
   blogApprovalNewsletterItemId,
   blogApprovalSomeBodyFromTitleFallback,
   blogApprovalSomeFingerprint,
+  buildInitialHoldingNewsletterBody,
+  buildNewsletterBodyWhenAddingBlogItem,
   currentOsloIsoWeekKey,
-  ensureNewsletterBodyHtmlFromStudioFields,
-  insertNewsletterHtmlBlock,
   isOpenBlogApprovalHoldingTarget,
   isOpenWeeklyNewsletterTarget,
   mergeRawNewsletterItems,
   newsletterBodyHtmlContainsBlogSlug,
-  newsletterItemsForHtmlFromRaw,
-  renderNewsletterBlogItemBlock,
+  nextIsoWeekKeyAfter,
+  shouldRouteBlogApprovalToNextWeekHolding,
   weeklyNewsletterFingerprintForWeek,
 } from '@/lib/admin/blog-approval-channel-drafts-pure';
 export {
@@ -335,16 +335,56 @@ export async function addBlogPostToNewsletterDraft(args: {
   }
 
   const weeklyFp = weeklyNewsletterFingerprintForWeek(weekKey);
-  const holdingFp = blogApprovalHoldingWeekFingerprint(weekKey);
+  const now = new Date();
 
   const weeklyLoaded = await getNewsletterDraftByFingerprint(weeklyFp);
   if (weeklyLoaded.tableMissing) {
     return { ok: false, status: 503, error: 'Nyhetsbrev-utkast kan ikke lagres (tabell mangler).' };
   }
+  if (weeklyLoaded.readError) {
+    return {
+      ok: false,
+      status: 503,
+      error: 'Kunne ikke lese ukentlig nyhetsbrevutkast.',
+    };
+  }
+
+  let holdingWeekKey = weekKey;
+  if (
+    shouldRouteBlogApprovalToNextWeekHolding({
+      weeklyDraftExists: Boolean(weeklyLoaded.draft),
+      weeklyDraftOpen: weeklyLoaded.draft
+        ? isOpenWeeklyNewsletterTarget(weeklyLoaded.draft)
+        : false,
+      now,
+    })
+  ) {
+    holdingWeekKey = nextIsoWeekKeyAfter(weekKey);
+  }
+  if (!holdingWeekKey) {
+    return { ok: false, status: 500, error: 'Kunne ikke bestemme holding-uke for nyhetsbrev.' };
+  }
+
+  const holdingFp = blogApprovalHoldingWeekFingerprint(holdingWeekKey);
 
   const holdingLoaded = holdingFp
     ? await getNewsletterDraftByFingerprint(holdingFp)
-    : { draft: null, itemsRaw: [], tableMissing: false };
+    : { draft: null, itemsRaw: null, tableMissing: false, readError: null };
+
+  if (holdingLoaded.readError) {
+    return {
+      ok: false,
+      status: 503,
+      error: 'Kunne ikke lese ukens nyhetsbrevholding.',
+    };
+  }
+  if (holdingLoaded.draft && holdingLoaded.itemsRaw === null) {
+    return {
+      ok: false,
+      status: 503,
+      error: 'Nyhetsbrevholding mangler items i databasen.',
+    };
+  }
 
   const blogMeta = {
     postId: args.draft.id,
@@ -356,7 +396,7 @@ export async function addBlogPostToNewsletterDraft(args: {
     weeklyLoaded.draft && isOpenWeeklyNewsletterTarget(weeklyLoaded.draft)
       ? {
           row: weeklyLoaded.draft,
-          itemsRaw: weeklyLoaded.itemsRaw,
+          itemsRaw: weeklyLoaded.itemsRaw ?? [],
           created: false,
         }
       : null;
@@ -365,7 +405,7 @@ export async function addBlogPostToNewsletterDraft(args: {
     !targetWeekly && holdingLoaded.draft && isOpenBlogApprovalHoldingTarget(holdingLoaded.draft)
       ? {
           row: holdingLoaded.draft,
-          itemsRaw: holdingLoaded.itemsRaw,
+          itemsRaw: holdingLoaded.itemsRaw ?? [],
           created: false,
         }
       : null;
@@ -398,27 +438,18 @@ export async function addBlogPostToNewsletterDraft(args: {
       actorUserId: args.adminUserId,
       idempotentNoOp: true,
       buildPatch: (fresh) => {
-        const merged = mergeRawNewsletterItems(fresh.itemsRaw, item);
-        const slugNow = slugForDedupe;
-        const alreadyHtml = newsletterBodyHtmlContainsBlogSlug(fresh.bodyHtml, slugNow);
-        if (!merged.added && alreadyHtml) {
-          return null;
-        }
-
-        const itemsForHtml = newsletterItemsForHtmlFromRaw(merged.items);
-        let bodyHtml = ensureNewsletterBodyHtmlFromStudioFields({
+        const built = buildNewsletterBodyWhenAddingBlogItem({
           bodyHtml: fresh.bodyHtml,
           introText: fresh.introText,
-          items: itemsForHtml,
+          itemsRaw: fresh.itemsRaw,
+          newItem: item,
         });
-
-        if (merged.added || !alreadyHtml) {
-          bodyHtml = insertNewsletterHtmlBlock(bodyHtml, renderNewsletterBlogItemBlock(item));
+        if (!built.added && built.alreadyInHtml) {
+          return null;
         }
-
         return {
-          items: merged.items,
-          body_html: bodyHtml,
+          items: built.items,
+          body_html: built.bodyHtml,
           internal_fact_receipt: appendBlogApprovalFactReceipt(
             fresh.internalFactReceipt,
             blogMeta,
@@ -452,22 +483,20 @@ export async function addBlogPostToNewsletterDraft(args: {
     return { ok: false, status: 500, error: 'Kunne ikke opprette ukeholding for nyhetsbrev.' };
   }
 
-  const initialItems = mergeRawNewsletterItems([], item).items;
-  const initialBody = ensureNewsletterBodyHtmlFromStudioFields({
-    bodyHtml: '',
+  const initial = buildInitialHoldingNewsletterBody({
     introText: teaser ?? '',
-    items: [item],
+    newItem: item,
   });
 
   const created = await createNewsletterDraftForAdmin(
     {
-      draft_name: `Blogg — uke ${weekKey}`,
-      subject: `Blogginnlegg — uke ${weekKey}`,
+      draft_name: `Blogg — uke ${holdingWeekKey}`,
+      subject: `Blogginnlegg — uke ${holdingWeekKey}`,
       preheader: teaser ?? '',
       intro_text: teaser ?? '',
-      body_html: initialBody,
+      body_html: initial.bodyHtml,
       weekly_sources: {},
-      items: initialItems,
+      items: initial.items,
       workflow_status: 'til_godkjenning',
       generation_fingerprint: holdingFp,
       internal_fact_receipt: appendBlogApprovalFactReceipt({}, blogMeta),
@@ -494,7 +523,7 @@ export async function addBlogPostToNewsletterDraft(args: {
     draftId: created.draft.id,
     godkjenningUrl: links.godkjenningUrl,
     adminUrl: links.adminUrl,
-    message: 'Blogginnlegg lagt i ukens nyhetsbrevholding.',
+    message: `Blogginnlegg lagt i nyhetsbrevholding for uke ${holdingWeekKey}.`,
   };
 }
 
