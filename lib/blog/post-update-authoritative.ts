@@ -5,14 +5,12 @@ import { formatLongDate } from '@/lib/format/date';
 import {
   findTrustedDocumentRefsInText,
   parseCanonicalDocumentRef,
+  stripDocumentReferencesForNumberCheck,
 } from '@/lib/blog/post-update-document-ref';
 import { corpusContainsExactToken } from '@/lib/blog/post-update-text-match';
 import { sakVoteringTimeMs } from '@/lib/stortinget-voteringer';
 import { stripMarkdownForWordCount } from '@/lib/blog/validate-editorial-blog-draft';
 import { trustedDocumentIdentifiersFromHearing, trustedDocumentIdentifiersFromSakDetail } from '@/lib/blog/post-update-public-identifiers';
-
-const DOC_REF_STRIP =
-  /\b(?:Prop\.|Innst\.|Meld\.\s*St\.|Dokument\s*8)\s*[\dA-Za-zÅÆØåæø./\-–(): ]+/giu;
 
 const NB_MONTHS =
   '(?:januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember)';
@@ -96,11 +94,12 @@ function bodyMatchesDistinctiveTitle(bodyMarkdown: string, titleWords: string[])
 }
 
 function numbersMentionedInText(text: string): string[] {
-  const plain = stripMarkdownForWordCount(text)
-    .replace(/\b20\d{2}-\d{2}-\d{2}\b/g, ' ')
-    .replace(new RegExp(`\\b\\d{1,2}\\.\\s*${NB_MONTHS}\\s+(?:19|20)\\d{2}\\b`, 'gi'), ' ')
-    .replace(new RegExp(`\\b\\d{1,2}\\.\\s*${NB_MONTHS}\\b`, 'gi'), ' ')
-    .replace(DOC_REF_STRIP, ' ');
+  const plain = stripDocumentReferencesForNumberCheck(
+    stripMarkdownForWordCount(text)
+      .replace(/\b20\d{2}-\d{2}-\d{2}\b/g, ' ')
+      .replace(new RegExp(`\\b\\d{1,2}\\.\\s*${NB_MONTHS}\\s+(?:19|20)\\d{2}\\b`, 'gi'), ' ')
+      .replace(new RegExp(`\\b\\d{1,2}\\.\\s*${NB_MONTHS}\\b`, 'gi'), ' '),
+  );
   return [...plain.matchAll(/\b\d+\b/g)]
     .map((m) => m[0])
     .filter((value) => !(value.length === 4 && value >= '1900' && value <= '2099'));
@@ -164,6 +163,11 @@ export function buildSakAuthoritativeCorpus(detail: StortingetSakDetail): string
     .join('\n');
 }
 
+/** Offisielt vedtakstekst fra Stortinget — brukes kun server-side til tallkontroll ved votering. */
+export function buildSakOfficialDecisionCorpus(detail: StortingetSakDetail): string {
+  return [detail.kortvedtak ?? '', detail.vedtakstekst ?? ''].filter(Boolean).join('\n\n');
+}
+
 export type AuthorityAnchor = {
   token: string;
   /** Internal Stortinget IDs stay out of public body text. */
@@ -218,10 +222,13 @@ export function validatePublishedTextAgainstAuthority(args: {
   bodyMarkdown: string;
   userSourceCorpus: string;
   authoritativeCorpus: string;
+  /** Server-hentet kortvedtak/vedtakstekst for samme sak (tallkontroll; ignorerer klient-corpus). */
+  sakOfficialDecisionCorpus?: string;
   anchors: AuthorityAnchor[];
   publicSubject?: PublicEventSubjectHints;
 }): { ok: true } | { ok: false; reason: string } {
   const { bodyMarkdown, userSourceCorpus, authoritativeCorpus, anchors } = args;
+  const decisionCorpus = args.sakOfficialDecisionCorpus?.trim() ?? '';
   const userCorpus = userSourceCorpus.trim();
   if (!userCorpus) {
     return { ok: false, reason: 'Mangler source_corpus.' };
@@ -303,7 +310,10 @@ export function validatePublishedTextAgainstAuthority(args: {
   }
 
   for (const number of numbersMentionedInText(bodyMarkdown)) {
-    const inAuthority = corpusContainsExactToken(authoritativeCorpus, number);
+    const inVoteAuthority = corpusContainsExactToken(authoritativeCorpus, number);
+    const inOfficialDecision =
+      decisionCorpus.length > 0 && corpusContainsExactToken(decisionCorpus, number);
+    const inAuthority = inVoteAuthority || inOfficialDecision;
     const inUser = corpusContainsExactToken(userCorpus, number);
     if (!inAuthority && !inUser) {
       return {

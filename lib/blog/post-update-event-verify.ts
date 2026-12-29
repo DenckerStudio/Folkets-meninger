@@ -15,6 +15,7 @@ import { parseStortingetDotNetDateToISO } from '@/lib/stortinget-utils';
 import {
   buildHoringAuthoritativeCorpus,
   buildSakAuthoritativeCorpus,
+  buildSakOfficialDecisionCorpus,
   buildVoteringAuthoritativeCorpus,
   publicSubjectHintsFromHearing,
   publicSubjectHintsFromSakDetail,
@@ -106,6 +107,7 @@ function validateAgainstAuthority(args: {
   bodyMarkdown: string;
   userSourceCorpus: string;
   authoritativeCorpus: string;
+  sakOfficialDecisionCorpus?: string;
   anchors: AuthorityAnchor[];
   publicSubject?: PublicEventSubjectHints;
 }): PostUpdateEventVerifyResult | null {
@@ -182,10 +184,14 @@ export async function verifyPostUpdateEventReference(args: {
       }
       const sakDetail = await fetchSak(sakId);
       const authoritativeCorpus = buildVoteringAuthoritativeCorpus({ sakId, votering: row });
+      const sakOfficialDecisionCorpus = sakDetail
+        ? buildSakOfficialDecisionCorpus(sakDetail)
+        : '';
       const textCheck = validateAgainstAuthority({
         bodyMarkdown,
         userSourceCorpus: corpus,
         authoritativeCorpus,
+        sakOfficialDecisionCorpus,
         anchors: [
           { token: sakId, requireInPublicText: false },
           { token: voteringId, requireInPublicText: false },

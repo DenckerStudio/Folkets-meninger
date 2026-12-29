@@ -163,6 +163,13 @@ export function extractDocumentReferenceTokens(text: string): string[] {
   return [...hits];
 }
 
+/** Fjern alle kanoniske dokumentreferanser før talltreff i auto-publisering (inkl. kommaliste). */
+export function stripDocumentReferencesForNumberCheck(text: string): string {
+  const normalized = normalizeDocumentRefSourceText(text);
+  DOC_REF_SCAN.lastIndex = 0;
+  return normalized.replace(DOC_REF_SCAN, ' ');
+}
+
 export function findTrustedDocumentRefsInText(text: string, trusted: string[]): string[] {
   const found: string[] = [];
   const corpusRefs = extractDocumentReferenceTokens(text);
