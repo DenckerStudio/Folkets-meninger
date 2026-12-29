@@ -2,6 +2,15 @@ import { searchStortingetSources } from '@/lib/sources/stortinget-search';
 import { meilisearchMultiSearch } from '@/lib/meilisearch/client';
 import { searchLovdataParagraphs } from '@/lib/lovdata/meilisearch-index';
 import { searchEurLexForEosReferences } from '@/lib/eurlex/cellar-search';
+import {
+  englishEurLexFallbackQuery,
+  deriveLegalSearchQuery,
+  rankLovdataByRelevance,
+} from '@/lib/admin/research/sakssok/legal-search-terms';
+import {
+  deterministicQueryExpansion,
+  proposeQueryExpansionWithLocalAi,
+} from '@/lib/admin/research/sakssok/local-ai';
 import { meaningfulQueryTerms, passesRelevanceThreshold, textRelevanceScore } from '@/lib/admin/research/sakssok/query-terms';
 import type { FagmedierArticleRow } from '@/lib/admin/research/fagmedier/service';
 import {
@@ -104,38 +113,78 @@ async function searchRegjeringenSignals(query: string): Promise<SakssokSourceHit
 }
 
 let sakssokFagmedierCache: FagmedierArticleRow[] | null = null;
+let sakssokNewsContext: SakssokSourceHit[] = [];
+let sakssokQueryExtraTerms: string[] = [];
+let sakssokBeginError: string | null = null;
 
-export async function beginSakssokSearchJob(): Promise<{
+export async function beginSakssokSearchJob(problemStatement: string): Promise<{
   fagmedierCount: number;
   fagmedierTruncated: boolean;
+  fagmedierError: string | null;
 }> {
+  sakssokBeginError = null;
   const loaded = await loadAllFagmedierArticles({ forceRefresh: true });
-  sakssokFagmedierCache = loaded.tableMissing ? [] : loaded.rows;
+  if (loaded.tableMissing) {
+    sakssokFagmedierCache = [];
+    sakssokBeginError = 'Fagmedier-tabellen (folkets_fagmedier) kunne ikke lastes';
+  } else {
+    sakssokFagmedierCache = loaded.rows;
+  }
+  sakssokNewsContext = fagmedierToHits(fagmedierArticlesForSearch(), problemStatement);
+  const aiExtra = await proposeQueryExpansionWithLocalAi(problemStatement);
+  sakssokQueryExtraTerms = [
+    ...new Set([...(aiExtra ?? []), ...deterministicQueryExpansion(problemStatement)]),
+  ];
   return {
     fagmedierCount: sakssokFagmedierCache.length,
     fagmedierTruncated: loaded.truncated,
+    fagmedierError: sakssokBeginError,
   };
 }
 
 export function endSakssokSearchJob(): void {
   sakssokFagmedierCache = null;
+  sakssokNewsContext = [];
+  sakssokQueryExtraTerms = [];
+  sakssokBeginError = null;
 }
 
 function fagmedierArticlesForSearch(): FagmedierArticleRow[] {
   return sakssokFagmedierCache ?? [];
 }
 
+export function rankFagmedierForQuery(
+  articles: FagmedierArticleRow[],
+  query: string,
+  extraTerms: string[] = [],
+): Array<{ tittel: string; kilde: string; url: string; score: number }> {
+  const scored: Array<{ tittel: string; kilde: string; url: string; score: number }> = [];
+  for (const row of articles) {
+    const hay = `${row.tittel} ${row.ingress} ${row.omrade}`;
+    if (!passesRelevanceThreshold(hay, query, extraTerms)) continue;
+    scored.push({
+      tittel: row.tittel,
+      kilde: row.kilde,
+      url: row.url,
+      score: textRelevanceScore(hay, query, extraTerms),
+    });
+  }
+  scored.sort((a, b) => b.score - a.score);
+  return scored;
+}
+
 function fagmedierToHits(
   articles: FagmedierArticleRow[],
   query: string,
 ): SakssokSourceHit[] {
+  const extra = sakssokQueryExtraTerms;
   const scored: Array<{ hit: SakssokSourceHit; score: number }> = [];
   for (const row of articles) {
     const hay = `${row.tittel} ${row.ingress} ${row.omrade}`;
-    if (!passesRelevanceThreshold(hay, query)) continue;
+    if (!passesRelevanceThreshold(hay, query, extra)) continue;
     const ingress = row.ingress || row.tittel;
     scored.push({
-      score: textRelevanceScore(hay, query),
+      score: textRelevanceScore(hay, query, extra),
       hit: {
       id: `fag:${row.url}`,
       title: row.tittel,
@@ -172,11 +221,14 @@ export async function runSubSearch(
 ): Promise<{ hits: SakssokSourceHit[]; error?: string }> {
   if (!sub.enabled) return { hits: [] };
   const query = sub.query.trim() || problemStatement.trim();
+  const newsContext = sakssokNewsContext;
   try {
     let hits: SakssokSourceHit[] = [];
     switch (sub.id as SakssokSubSearchId) {
       case 'gjeldende_rett': {
-        const lov = await searchLovdataParagraphs(query, 8);
+        const legalQuery = deriveLegalSearchQuery(problemStatement, newsContext);
+        const lovRaw = await searchLovdataParagraphs(legalQuery, 16);
+        const lov = rankLovdataByRelevance(lovRaw, problemStatement, newsContext).slice(0, 8);
         hits = lov.map((row) => ({
           id: row.id,
           title: `${row.title} ${row.paragraph}`.trim(),
@@ -190,10 +242,13 @@ export async function runSubSearch(
         break;
       }
       case 'myndighet': {
-        const [regjeringen, rss] = await Promise.all([
+        const [regjeringen, rssResult] = await Promise.all([
           searchRegjeringenSignals(query),
           loadRssHeadlinesForSakssok(query),
         ]);
+        const rssErrors: string[] = [];
+        if (rssResult.error) rssErrors.push(rssResult.error);
+        const rss = rssResult.rows;
         const etatHits = fagmedierToHits(
           fagmedierArticlesForSearch().filter(
             (r) => r.kildetype === 'etat' || r.kildetype === 'interesseorganisasjon',
@@ -214,13 +269,17 @@ export async function runSubSearch(
             outlet: row.source ?? undefined,
           })),
         ]);
+        if (rssErrors.length > 0) {
+          return { hits, error: rssErrors.join(' · ') };
+        }
         break;
       }
       case 'stortinget':
         hits = await searchStortingetBundle(query);
         break;
       case 'eu_eos': {
-        const lov = await searchLovdataParagraphs(query, 6);
+        const legalQuery = deriveLegalSearchQuery(problemStatement, newsContext);
+        const lov = await searchLovdataParagraphs(legalQuery, 8);
         const eosRefs = [...new Set(lov.flatMap((row) => row.eos_references))];
         const eosHits = lov
           .filter((row) => row.eos_references.length > 0)
@@ -234,10 +293,7 @@ export async function runSubSearch(
             sourceType: 'lovdata' as const,
             bodyText: row.excerpt,
           }));
-        const englishQuery = query
-          .replace(/[æÆ]/g, 'ae')
-          .replace(/[øØ]/g, 'o')
-          .replace(/[åÅ]/g, 'a');
+        const englishQuery = englishEurLexFallbackQuery(problemStatement, newsContext);
         const eur = await searchEurLexForEosReferences(eosRefs, englishQuery);
         if (eur.error) {
           return {

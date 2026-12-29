@@ -51,31 +51,16 @@ export async function lookupEurLexByCelex(
   const fetchImpl = options.fetchImpl ?? fetch;
   const normalized = celex.trim().toUpperCase();
   const sparql = `
-PREFIX bif: <bif:>
 PREFIX cdm: <http://publications.europa.eu/ontology/cdm#>
-PREFIX dc: <http://purl.org/dc/elements/1.0#>
 SELECT ?title ?celex WHERE {
-  ?work cdm:resource_legal_id_celex ?celex .
-  FILTER(STR(?celex) = "${normalized}")
+  ?work cdm:resource_legal_id_celex "${normalized}"^^<http://www.w3.org/2001/XMLSchema#string> .
   ?exp cdm:expression_belongs_to_work ?work .
-  ?exp dc:title ?title .
+  ?exp cdm:expression_title ?title .
+  FILTER(lang(?title) = "en")
 } LIMIT 1`;
 
   const result = await runSparql(sparql, fetchImpl);
   if (!result.ok || result.bindings.length === 0) {
-    const head = await fetchImpl(eurLexCelexUrl(normalized), {
-      method: 'HEAD',
-      redirect: 'follow',
-    });
-    if (head.status === 200 || head.status === 202) {
-      return {
-        title: `CELEX ${normalized}`,
-        url: eurLexCelexUrl(normalized),
-        date: null,
-        celex: normalized,
-        snippet: `CELEX ${normalized}`,
-      };
-    }
     return null;
   }
   const row = result.bindings[0];
@@ -97,34 +82,25 @@ export async function searchEurLexByFullText(
   if (!needle) return { hits: [], error: null };
   const limit = options.limit ?? 8;
   const fetchImpl = options.fetchImpl ?? fetch;
-  const escaped = needle.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  const stripped = needle.replace(/^['"]|['"]$/g, '').trim();
+  const words = stripped.split(/\s+/).filter(Boolean);
+  const bifInner =
+    words.length >= 2
+      ? words.map((w) => `'${w.replace(/'/g, "\\'")}'`).join(' and ')
+      : `'${(words[0] ?? stripped).replace(/'/g, "\\'")}'`;
 
   const sparql = `
-PREFIX bif: <bif:>
 PREFIX cdm: <http://publications.europa.eu/ontology/cdm#>
-PREFIX dc: <http://purl.org/dc/elements/1.0#>
-SELECT ?title ?celex WHERE {
+PREFIX bif: <bif:>
+SELECT DISTINCT ?celex ?title WHERE {
+  ?exp cdm:expression_title ?title .
+  ?title bif:contains "${bifInner}" .
+  ?exp cdm:expression_belongs_to_work ?work .
   ?work a cdm:resource_legal .
   ?work cdm:resource_legal_id_celex ?celex .
-  ?exp cdm:expression_belongs_to_work ?work .
-  ?exp dc:title ?title .
-  ?title bif:contains "${escaped}"@en .
 } LIMIT ${limit}`;
 
-  let result = await runSparql(sparql, fetchImpl);
-  if (result.ok && result.bindings.length === 0) {
-    const fallback = `
-PREFIX cdm: <http://publications.europa.eu/ontology/cdm#>
-PREFIX dc: <http://purl.org/dc/elements/1.0#>
-SELECT ?title ?celex WHERE {
-  ?work a cdm:resource_legal .
-  ?work cdm:resource_legal_id_celex ?celex .
-  ?exp cdm:expression_belongs_to_work ?work .
-  ?exp dc:title ?title .
-  FILTER(CONTAINS(LCASE(STR(?title)), LCASE("${escaped.toLowerCase()}")))
-} LIMIT ${limit}`;
-    result = await runSparql(fallback, fetchImpl);
-  }
+  const result = await runSparql(sparql, fetchImpl);
   if (!result.ok) {
     return { hits: [], error: result.error ?? 'EUR-Lex søk feilet' };
   }

@@ -10,7 +10,7 @@ import {
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
 import type { SakssokClaim, SakssokDossier } from '@/lib/admin/research/sakssok/schema';
 
-const UNKNOWN_DATE = 'ukjent';
+export const SAKSSOK_UNKNOWN_DATE_LABEL = 'Dato ukjent';
 
 function isoDateFromHit(hit: SakssokSourceHit): string {
   if (hit.publishedAt) {
@@ -18,7 +18,15 @@ function isoDateFromHit(hit: SakssokSourceHit): string {
     if (!Number.isNaN(parsed.getTime())) return parsed.toISOString().slice(0, 10);
     if (/^\d{4}-\d{2}-\d{2}$/.test(hit.publishedAt)) return hit.publishedAt;
   }
-  return UNKNOWN_DATE;
+  return SAKSSOK_UNKNOWN_DATE_LABEL;
+}
+
+function sourceLabelForHit(hit: SakssokSourceHit): string {
+  return hit.outlet?.trim() || hit.domain || 'Kilde';
+}
+
+function isKnownDate(date: string): boolean {
+  return date !== SAKSSOK_UNKNOWN_DATE_LABEL && /^\d{4}-\d{2}-\d{2}$/.test(date);
 }
 
 const AGAINST_RE = /\bmot\b|kritiser|kritikk|bekymr|risiko|farlig|\bnei\b/i;
@@ -51,6 +59,7 @@ function claimFromHit(hit: SakssokSourceHit, text: string): SakssokClaim {
     text: text.trim(),
     url: hit.url,
     date: isoDateFromHit(hit),
+    source_label: sourceLabelForHit(hit),
     holder_kind:
       hit.sourceType === 'interesseorganisasjon'
         ? ('organisasjon' as const)
@@ -87,11 +96,14 @@ export async function buildDossierFromHits(input: {
     else neutralHits.push(hit);
   }
 
-  const argumentsFor = verifiedClaims(
-    forHits.slice(0, 6).map((hit) => claimFromHit(hit, groundedExcerptFromHit(hit))),
-  );
-  const argumentsAgainst = verifiedClaims(
-    againstHits.slice(0, 6).map((hit) => claimFromHit(hit, groundedExcerptFromHit(hit))),
+  const rawFor = forHits.slice(0, 6).map((hit) => claimFromHit(hit, groundedExcerptFromHit(hit)));
+  const rawAgainst = againstHits
+    .slice(0, 6)
+    .map((hit) => claimFromHit(hit, groundedExcerptFromHit(hit)));
+  const argumentsFor = verifiedClaims(rawFor.filter((c) => isKnownDate(c.date)));
+  const argumentsAgainst = verifiedClaims(rawAgainst.filter((c) => isKnownDate(c.date)));
+  const claimsWithoutDate = verifiedClaims(
+    [...rawFor, ...rawAgainst].filter((c) => !isKnownDate(c.date)),
   );
 
   const positions = verifiedClaims(
@@ -104,14 +116,15 @@ export async function buildDossierFromHits(input: {
   );
 
   const timeline = input.hits
-    .filter((h) => h.publishedAt && isoDateFromHit(h) !== UNKNOWN_DATE)
-    .slice(0, 12)
+    .filter((h) => isKnownDate(isoDateFromHit(h)))
     .map((hit) => ({
       date: isoDateFromHit(hit),
       label: hit.title,
       url: hit.url,
+      source_label: sourceLabelForHit(hit),
     }))
-    .sort((a, b) => a.date.localeCompare(b.date));
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, 16);
 
   const missingCounterpart =
     argumentsFor.length === 0 || argumentsAgainst.length === 0
@@ -156,6 +169,7 @@ export async function buildDossierFromHits(input: {
     arguments_against: argumentsAgainst,
     positions,
     timeline,
+    ...(claimsWithoutDate.length > 0 ? { claims_without_date: claimsWithoutDate } : {}),
     gaps,
     missing_counterpart: missingCounterpart,
     generated_at: new Date().toISOString(),

@@ -90,6 +90,7 @@
     "stripe": "^23.0.0",
     "swiper": "^14.2.0",
     "tailwind-merge": "^3.6.0",
+    "tar-stream": "^3.3.0",
     "unbzip2-stream": "^1.4.3",
     "undici": "^8.12.3",
     "zod": "^4.6.7"

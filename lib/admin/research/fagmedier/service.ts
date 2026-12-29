@@ -96,14 +96,22 @@ export async function loadFagmedierFeedStatusForAdmin(): Promise<{
   return { rows, tableMissing: false };
 }
 
-export async function loadRssHeadlinesForSakssok(query: string): Promise<RssHeadlineRow[]> {
+export async function loadRssHeadlinesForSakssok(query: string): Promise<{
+  rows: RssHeadlineRow[];
+  error: string | null;
+}> {
   const fetched = await fetchN8nDataTableRows('rss_headline', {
     tableId: RSS_HEADLINES_TABLE_ID,
     limit: 100,
     maxPages: 40,
-    sortBy: '-published_at',
+    sortBy: 'published_at:desc',
   });
-  if (!fetched.ok) return [];
+  if (!fetched.ok) {
+    return {
+      rows: [],
+      error: `Kunne ikke laste nyhetsoverskrifter (rss_headline): ${fetched.reason}`,
+    };
+  }
   const parsed: Array<RssHeadlineRow & { score: number }> = [];
   for (const raw of fetched.rows) {
     if (!raw || typeof raw !== 'object') continue;
@@ -123,7 +131,10 @@ export async function loadRssHeadlinesForSakssok(query: string): Promise<RssHead
     });
   }
   parsed.sort((a, b) => b.score - a.score);
-  return parsed.slice(0, 12).map(({ score: _score, ...row }) => row);
+  return {
+    rows: parsed.slice(0, 12).map(({ score: _score, ...row }) => row),
+    error: null,
+  };
 }
 
 export { fagmedierKildetypeLabel, loadAllFagmedierArticles };

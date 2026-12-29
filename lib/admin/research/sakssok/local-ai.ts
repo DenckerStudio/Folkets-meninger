@@ -1,5 +1,10 @@
 import { generateWithAnswerLlm, isAnswerLlmConfigured } from '@/lib/blog/answer-llm';
-import type { SakssokSubSearch } from '@/lib/admin/research/sakssok/schema';
+import {
+  SAKSSOK_SUB_SEARCH_IDS,
+  type SakssokSubSearch,
+} from '@/lib/admin/research/sakssok/schema';
+import { deterministicRelatedTerms } from '@/lib/admin/research/sakssok/norwegian-query';
+import { meaningfulQueryTerms } from '@/lib/admin/research/sakssok/query-terms';
 
 let aiChain: Promise<void> = Promise.resolve();
 
@@ -34,8 +39,14 @@ Hver query skal være kort (maks 12 ord) og fokusere på problemet — ikke legg
       }>;
       const ids = new Set(['gjeldende_rett', 'myndighet', 'stortinget', 'eu_eos', 'argumenter']);
       const rows = parsed.filter((row) => row.id && ids.has(row.id) && row.query?.trim());
-      if (rows.length < 3) return null;
-      return rows.map((row) => ({
+      if (rows.length < 5) return null;
+      const merged = SAKSSOK_SUB_SEARCH_IDS.map((id) => {
+        const found = rows.find((r) => r.id === id);
+        if (!found?.query?.trim()) return null;
+        return found;
+      });
+      if (merged.some((r) => r === null)) return null;
+      return (merged as NonNullable<(typeof merged)[number]>[]).map((row) => ({
         id: row.id as SakssokSubSearch['id'],
         label:
           row.id === 'gjeldende_rett'
@@ -70,7 +81,8 @@ Tittel: ${input.title.slice(0, 200)}
 Utdrag: ${input.excerpt.slice(0, 500)}`;
     try {
       const raw = (await generateWithAnswerLlm(prompt, { timeoutMs: 25_000 })).trim().toLowerCase();
-      if (raw.startsWith('for')) return 'for';
+      const head = raw.split(/\s+/)[0] ?? '';
+      if (head === 'for') return 'for';
       if (raw.startsWith('against') || raw.startsWith('mot')) return 'against';
       if (raw.startsWith('neutral')) return 'neutral';
       return null;
@@ -78,6 +90,44 @@ Utdrag: ${input.excerpt.slice(0, 500)}`;
       return null;
     }
   });
+}
+
+export async function proposeQueryExpansionWithLocalAi(
+  problemStatement: string,
+): Promise<string[] | null> {
+  if (!isAnswerLlmConfigured()) return null;
+  return withSerializedAi(async () => {
+    const prompt = `Problem: «${problemStatement.slice(0, 300)}».
+Returner KUN gyldig JSON: en array med 3–8 norske søkeord eller korte fraser (synonymer, bøyningsformer, beslektede termer). Ingen forklaring.`;
+    try {
+      const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 20_000 });
+      const jsonMatch = raw.match(/\[[\s\S]*\]/);
+      if (!jsonMatch) return null;
+      const parsed = JSON.parse(jsonMatch[0]) as unknown;
+      if (!Array.isArray(parsed)) return null;
+      const terms = parsed
+        .map((v) => (typeof v === 'string' ? v.trim().toLowerCase() : ''))
+        .filter((t) => t.length >= 3 && t.length <= 40);
+      return terms.length >= 2 ? terms.slice(0, 10) : null;
+    } catch {
+      return null;
+    }
+  });
+}
+
+export function deterministicQueryExpansion(problemStatement: string): string[] {
+  const base = meaningfulQueryTerms(problemStatement);
+  return deterministicRelatedTerms(base);
+}
+
+export function validateStatusSummaryAgainstCounts(
+  summary: string,
+  verifiedCount: number,
+  sourceCount: number,
+): boolean {
+  const digits = summary.match(/\d+/g)?.map((d) => Number(d)) ?? [];
+  if (digits.length === 0) return summary.length >= 20;
+  return digits.some((d) => d === verifiedCount || d === sourceCount);
 }
 
 export async function writeStatusSummaryWithLocalAi(input: {
@@ -93,7 +143,15 @@ Problem: ${input.problemStatement.slice(0, 200)}
 Verifiserte påstander: ${input.verifiedCount}. Unike kilder: ${input.sourceCount}.`;
     try {
       const text = (await generateWithAnswerLlm(prompt, { timeoutMs: 35_000 })).trim();
-      return text.length >= 20 ? text.slice(0, 260) : null;
+      if (text.length < 20) return null;
+      const clipped = text.slice(0, 260);
+      return validateStatusSummaryAgainstCounts(
+        clipped,
+        input.verifiedCount,
+        input.sourceCount,
+      )
+        ? clipped
+        : null;
     } catch {
       return null;
     }

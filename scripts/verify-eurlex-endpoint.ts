@@ -1,8 +1,8 @@
 import { lookupEurLexByCelex, searchEurLexByFullText } from '@/lib/eurlex/cellar-search';
 
 async function main(): Promise<void> {
-  const celexHit = await lookupEurLexByCelex('32016R0679');
-  const fulltext = await searchEurLexByFullText('motor vehicle type approval', { limit: 5 });
+  const celexHit = await lookupEurLexByCelex('32019R2144');
+  const fulltext = await searchEurLexByFullText('automated driving', { limit: 8 });
 
   console.log(
     JSON.stringify(

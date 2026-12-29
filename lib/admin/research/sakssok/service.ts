@@ -36,6 +36,7 @@ export type SakssokDossierRow = {
   poll_draft_id: string | null;
   created_at: string;
   updated_at: string;
+  started_at?: string | null;
 };
 
 let recoveredStale = false;
@@ -54,6 +55,27 @@ async function recoverStaleRunningDossiersOnce(): Promise<void> {
     })
     .eq('status', 'running')
     .lt('started_at', staleRunningCutoffIso());
+
+  const { data: queued } = await supabase
+    .from('research_sakssok_dossiers')
+    .select('id')
+    .eq('status', 'queued')
+    .order('created_at', { ascending: true })
+    .limit(30);
+  for (const row of queued ?? []) {
+    if (typeof row.id === 'string') queueSakssokJob(row.id);
+  }
+
+  const { data: orphaned } = await supabase
+    .from('research_sakssok_dossiers')
+    .select('id')
+    .eq('status', 'running')
+    .gte('started_at', staleRunningCutoffIso())
+    .limit(10);
+  for (const row of orphaned ?? []) {
+    if (typeof row.id !== 'string') continue;
+    if (!isSakssokJobRunning(row.id)) queueSakssokJob(row.id);
+  }
 }
 
 export async function listSakssokDossiers(limit = 30): Promise<SakssokDossierRow[]> {
@@ -62,7 +84,7 @@ export async function listSakssokDossiers(limit = 30): Promise<SakssokDossierRow
   const { data, error } = await supabase
     .from('research_sakssok_dossiers')
     .select(
-      'id, problem_statement, status, progress, sub_searches, dossier, fact_receipt, error, blog_draft_slug, poll_draft_id, created_at, updated_at',
+      'id, problem_statement, status, progress, sub_searches, dossier, fact_receipt, error, blog_draft_slug, poll_draft_id, created_at, updated_at, started_at',
     )
     .order('created_at', { ascending: false })
     .limit(limit);
@@ -76,7 +98,7 @@ export async function getSakssokDossierById(id: string): Promise<SakssokDossierR
   const { data, error } = await supabase
     .from('research_sakssok_dossiers')
     .select(
-      'id, problem_statement, status, progress, sub_searches, dossier, fact_receipt, error, blog_draft_slug, poll_draft_id, created_at, updated_at',
+      'id, problem_statement, status, progress, sub_searches, dossier, fact_receipt, error, blog_draft_slug, poll_draft_id, created_at, updated_at, started_at',
     )
     .eq('id', id.trim())
     .maybeSingle();
@@ -90,11 +112,10 @@ export async function createSakssokDossier(input: {
   createdBy?: string | null;
 }): Promise<SakssokDossierRow> {
   const statement = input.problemStatement.trim();
+  const defaults = buildDefaultSubSearches(statement);
   const aiSubs = await proposeSubSearchesWithLocalAi(statement);
-  const subSearches = mergeSubSearchOverrides(
-    aiSubs ?? buildDefaultSubSearches(statement),
-    input.subSearches,
-  );
+  const withAi = aiSubs ? mergeSubSearchOverrides(defaults, aiSubs) : defaults;
+  const subSearches = mergeSubSearchOverrides(withAi, input.subSearches);
   const supabase = getServiceSupabase();
   const { data, error } = await supabase
     .from('research_sakssok_dossiers')
@@ -106,7 +127,7 @@ export async function createSakssokDossier(input: {
       progress: { phase: 'queued', total_sub_searches: subSearches.filter((s) => s.enabled).length },
     })
     .select(
-      'id, problem_statement, status, progress, sub_searches, dossier, fact_receipt, error, blog_draft_slug, poll_draft_id, created_at, updated_at',
+      'id, problem_statement, status, progress, sub_searches, dossier, fact_receipt, error, blog_draft_slug, poll_draft_id, created_at, updated_at, started_at',
     )
     .single();
   if (error) throw error;
@@ -128,12 +149,7 @@ export async function runSakssokDossierJob(dossierId: string): Promise<void> {
     const row = await getSakssokDossierById(dossierId);
     if (!row) return;
     if (row.status === 'done') return;
-    if (row.status === 'running' && !isSakssokJobRunning(dossierId)) {
-      await patchDossier(dossierId, {
-        status: 'failed',
-        error: 'Forrige kjøring hang — start på nytt',
-        finished_at: new Date().toISOString(),
-      });
+    if (row.status === 'running' && isSakssokJobRunning(dossierId)) {
       return;
     }
 
@@ -153,7 +169,8 @@ export async function runSakssokDossierJob(dossierId: string): Promise<void> {
     let completed = 0;
     const loadNotes: string[] = [];
 
-    const fagLoad = await beginSakssokSearchJob();
+    const fagLoad = await beginSakssokSearchJob(row.problem_statement);
+    if (fagLoad.fagmedierError) loadNotes.push(fagLoad.fagmedierError);
     if (fagLoad.fagmedierTruncated) {
       loadNotes.push(
         'Fagmedier-tabellen ble kuttet ved sidegrense — ikke alle rader ble søkt gjennom.',
@@ -226,13 +243,17 @@ export async function runSakssokDossierJob(dossierId: string): Promise<void> {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Ukjent feil';
-    await patchDossier(dossierId, {
-      status: 'failed',
-      error: message,
-      finished_at: new Date().toISOString(),
-      progress: { phase: 'feilet', message },
-      sub_searches: subSearches,
-    });
+    try {
+      await patchDossier(dossierId, {
+        status: 'failed',
+        error: message,
+        finished_at: new Date().toISOString(),
+        progress: { phase: 'feilet', message },
+        sub_searches: subSearches,
+      });
+    } catch {
+      // Unngå at køen stopper ved DB-feil ved statusoppdatering.
+    }
   } finally {
     endSakssokSearchJob();
   }
@@ -260,8 +281,14 @@ export async function updateSakssokSubSearches(
 ): Promise<SakssokDossierRow | null> {
   const row = await getSakssokDossierById(dossierId);
   if (!row) return null;
-  if (row.status === 'running' || getActiveSakssokDossierId() === dossierId) {
+  if (getActiveSakssokDossierId() === dossierId) {
     throw new Error('Dossier kjører allerede');
+  }
+  if (row.status === 'running') {
+    const started = row.started_at ?? row.updated_at;
+    if (started && Date.parse(started) > Date.parse(staleRunningCutoffIso())) {
+      throw new Error('Dossier kjører allerede');
+    }
   }
   const merged = mergeSubSearchOverrides(
     row.sub_searches.map((s) => sakssokSubSearchSchema.parse(s)),

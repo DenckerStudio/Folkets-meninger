@@ -1,5 +1,6 @@
 import { ResearchSakssokClient } from '@/components/admin/research-sakssok-client';
 import { isSakssokE2eMode } from '@/lib/admin/research/sakssok/e2e-mode';
+import { buildDefaultSubSearches } from '@/lib/admin/research/sakssok/sub-searches';
 import {
   sakssokE2eDossier,
   sakssokE2eFactReceipt,
@@ -21,7 +22,7 @@ export default function SakssokE2ePage() {
           problem_statement: SAKSSOK_E2E_PROBLEM,
           status: 'done',
           progress: { phase: 'ferdig' },
-          sub_searches: [],
+          sub_searches: buildDefaultSubSearches(SAKSSOK_E2E_PROBLEM),
           dossier: sakssokE2eDossier,
           fact_receipt: sakssokE2eFactReceipt,
           error: null,

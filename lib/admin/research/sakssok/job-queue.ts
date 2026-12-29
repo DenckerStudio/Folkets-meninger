@@ -1,4 +1,4 @@
-const STALE_RUNNING_MS = 2 * 3_600_000;
+const STALE_RUNNING_MS = 30 * 60_000;
 
 let chain: Promise<void> = Promise.resolve();
 let activeDossierId: string | null = null;

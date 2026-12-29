@@ -11,15 +11,47 @@ export type LovdataSyncJobSnapshot = {
   result: Record<string, unknown> | null;
 };
 
+const LOCK_STALE_MS = 4 * 3_600_000;
+
 let memoryRunning = false;
+let memoryStartedAt: string | null = null;
+
+function isTableMissingError(code: string | undefined): boolean {
+  return code === '42P01' || code === 'PGRST205';
+}
+
+async function clearStaleRunningLock(): Promise<void> {
+  const supabase = getServiceSupabase();
+  const cutoff = new Date(Date.now() - LOCK_STALE_MS).toISOString();
+  await supabase
+    .from('lovdata_sync_job')
+    .update({
+      status: 'failed',
+      finished_at: new Date().toISOString(),
+      error: 'Synk hang og ble avbrutt etter utløpt lås',
+    })
+    .eq('id', 1)
+    .eq('status', 'running')
+    .lt('started_at', cutoff);
+}
 
 export async function readLovdataSyncJob(): Promise<LovdataSyncJobSnapshot> {
   const supabase = getServiceSupabase();
-  const { data } = await supabase.from('lovdata_sync_job').select('*').eq('id', 1).maybeSingle();
+  const { data, error } = await supabase.from('lovdata_sync_job').select('*').eq('id', 1).maybeSingle();
+  if (error && isTableMissingError(error.code)) {
+    return {
+      status: memoryRunning ? 'running' : 'idle',
+      startedAt: memoryStartedAt,
+      finishedAt: null,
+      error: null,
+      progress: {},
+      result: null,
+    };
+  }
   if (!data) {
     return {
       status: memoryRunning ? 'running' : 'idle',
-      startedAt: null,
+      startedAt: memoryStartedAt,
       finishedAt: null,
       error: null,
       progress: {},
@@ -37,6 +69,7 @@ export async function readLovdataSyncJob(): Promise<LovdataSyncJobSnapshot> {
 }
 
 export async function tryAcquireLovdataSyncLock(): Promise<boolean> {
+  await clearStaleRunningLock();
   const supabase = getServiceSupabase();
   const now = new Date().toISOString();
   const { data, error } = await supabase
@@ -54,13 +87,23 @@ export async function tryAcquireLovdataSyncLock(): Promise<boolean> {
     .select('id')
     .maybeSingle();
 
-  if (error && error.code === '42P01') {
-    if (memoryRunning) return false;
+  if (error && isTableMissingError(error.code)) {
+    if (memoryRunning) {
+      if (memoryStartedAt && Date.now() - Date.parse(memoryStartedAt) > LOCK_STALE_MS) {
+        memoryRunning = false;
+        memoryStartedAt = null;
+      } else {
+        return false;
+      }
+    }
     memoryRunning = true;
+    memoryStartedAt = now;
     return true;
   }
+  if (error) return false;
   if (data) {
     memoryRunning = true;
+    memoryStartedAt = now;
     return true;
   }
   return false;
@@ -70,10 +113,11 @@ export async function patchLovdataSyncJob(patch: {
   progress?: Record<string, unknown>;
 }): Promise<void> {
   const supabase = getServiceSupabase();
-  await supabase
+  const { error } = await supabase
     .from('lovdata_sync_job')
     .update({ progress: patch.progress ?? {} })
     .eq('id', 1);
+  if (error && isTableMissingError(error.code)) return;
 }
 
 export async function finishLovdataSyncJob(input: {
@@ -82,8 +126,9 @@ export async function finishLovdataSyncJob(input: {
   result?: Record<string, unknown> | null;
 }): Promise<void> {
   memoryRunning = false;
+  memoryStartedAt = null;
   const supabase = getServiceSupabase();
-  await supabase
+  const { error } = await supabase
     .from('lovdata_sync_job')
     .update({
       status: input.status,
@@ -92,6 +137,7 @@ export async function finishLovdataSyncJob(input: {
       result: input.result ?? null,
     })
     .eq('id', 1);
+  if (error && isTableMissingError(error.code)) return;
 }
 
 export function isLovdataSyncMemoryRunning(): boolean {

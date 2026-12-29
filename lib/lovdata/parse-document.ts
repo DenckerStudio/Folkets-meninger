@@ -1,3 +1,4 @@
+import { extractEuCelexFromLovdataHtml } from '@/lib/eurlex/eea-celex';
 import { lovdataMeiliDocumentId, lovdataPublicUrl } from '@/lib/lovdata/meili-document-id';
 
 export type LovdataParagraphDoc = {
@@ -45,12 +46,16 @@ function normalizeDokid(
 ): string | null {
   if (!raw?.trim()) return null;
   const value = raw.trim().replace(/^\/+/, '');
-  if (/^(NL|SF)\//i.test(value)) return value;
-  if (value.startsWith('lov/') || value.startsWith('forskrift/')) {
-    const prefix = archiveKind === 'lov' ? 'NL' : 'SF';
-    return `${prefix}/${value}`;
+  if (/^(NL|SF|DEL|INS|STV)\//i.test(value)) return value;
+  if (/^(lov|forskrift|del|ins|stv)\//i.test(value)) {
+    const head = value.split('/')[0]?.toLowerCase();
+    if (head === 'lov') return `NL/${value}`;
+    if (head === 'forskrift') return `SF/${value}`;
+    if (head === 'del') return `DEL/${value.slice('del/'.length)}`;
+    if (head === 'ins') return `INS/${value.slice('ins/'.length)}`;
+    if (head === 'stv') return `STV/${value.slice('stv/'.length)}`;
   }
-  return `${archiveKind === 'lov' ? 'NL' : 'SF'}/${value}`;
+  return archiveKind === 'lov' ? `NL/${value}` : `SF/${value}`;
 }
 
 function readDokid(html: string, archiveKind: 'lov' | 'forskrift'): string | null {
@@ -61,17 +66,26 @@ function readDokid(html: string, archiveKind: 'lov' | 'forskrift'): string | nul
   return normalizeDokid(readRefId(html), archiveKind);
 }
 
-function readEosReferences(html: string): string[] {
-  const eli = readDd(html, 'eli');
+function readDocumentLanguage(html: string): string {
+  const lang =
+    html.match(/<html[^>]*\slang=["']([^"']+)["']/i)?.[1] ??
+    html.match(/<html[^>]*\sxml:lang=["']([^"']+)["']/i)?.[1] ??
+    '';
+  return lang.trim().toLowerCase();
+}
+
+function readEosReferences(html: string, dokid: string | null): string[] {
   const refs: string[] = [];
-  if (eli) refs.push(eli);
   const eeaMatches = html.matchAll(/\bEØS[\s\S]{0,120}?\b(20\d{2}\/\d+)\b/gi);
   for (const m of eeaMatches) {
     if (m[0]) refs.push(stripHtml(m[0]));
   }
-  const celexMatches = html.matchAll(/\b3\d{4}[RL]\d{4}\b/g);
-  for (const m of celexMatches) {
-    if (m[0]) refs.push(m[0]);
+  for (const celex of extractEuCelexFromLovdataHtml(html)) {
+    refs.push(celex);
+  }
+  const eli = readDd(html, 'eli');
+  if (eli && dokid && eli.replace(/^\/+/, '') !== dokid.replace(/^\/+/, '')) {
+    refs.push(eli);
   }
   return [...new Set(refs)];
 }
@@ -95,7 +109,7 @@ export function parseLovdataHtmlDocument(
     ministry: readDd(html, 'ministry'),
     date_in_force: readDd(html, 'dateInForce'),
     last_change_in_force: readDd(html, 'lastChangeInForce'),
-    eos_references: readEosReferences(html),
+    eos_references: readEosReferences(html, dokid),
     archive_kind: archiveKind,
   };
 }
@@ -148,6 +162,8 @@ export function extractLovdataParagraphs(
   html: string,
   meta: Omit<LovdataParagraphDoc, 'id' | 'paragraph' | 'excerpt'>,
 ): LovdataParagraphDoc[] {
+  const lang = readDocumentLanguage(html);
+  const variantKey = lang || meta.dokid;
   const articles = findTopLevelLegalArticles(html);
   const docs: LovdataParagraphDoc[] = [];
   for (const { block, paragraph } of articles) {
@@ -155,7 +171,7 @@ export function extractLovdataParagraphs(
     if (!excerpt) continue;
     docs.push({
       ...meta,
-      id: lovdataMeiliDocumentId(meta.dokid, paragraph),
+      id: lovdataMeiliDocumentId(meta.dokid, paragraph, variantKey),
       paragraph,
       excerpt,
     });
@@ -165,7 +181,7 @@ export function extractLovdataParagraphs(
     if (excerpt) {
       docs.push({
         ...meta,
-        id: lovdataMeiliDocumentId(meta.dokid, 'innledning'),
+        id: lovdataMeiliDocumentId(meta.dokid, 'innledning', variantKey),
         paragraph: 'innledning',
         excerpt,
       });

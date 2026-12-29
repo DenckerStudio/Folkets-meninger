@@ -38,3 +38,22 @@ export function buildSakssokFactReceipt(input: {
 export function formatSakssokFactReceipt(receipt: SakssokFactReceipt): string {
   return JSON.stringify(receipt, null, 2);
 }
+
+export function formatSakssokFactReceiptSummary(receipt: SakssokFactReceipt): string {
+  const lines: string[] = [
+    `Faktakvittering: ${receipt.verified_claims} verifiserte påstander, ${receipt.flagged_claims} flagget.`,
+    `${receipt.sources_used.length} kilder ble brukt i mappen.`,
+  ];
+  if (receipt.missing_counterpart) {
+    lines.push('Mangler tydelig motpart i kildene.');
+  }
+  if (receipt.notes.length > 0) {
+    lines.push(`Merknader: ${receipt.notes.slice(0, 4).join(' · ')}`);
+  }
+  const sourceSample = receipt.sources_used
+    .slice(0, 6)
+    .map((s) => s.title || s.domain || s.url)
+    .join('; ');
+  if (sourceSample) lines.push(`Eksempler: ${sourceSample}`);
+  return lines.join('\n');
+}

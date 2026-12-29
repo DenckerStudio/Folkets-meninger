@@ -8,7 +8,10 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { ResearchViewTabs } from '@/components/admin/research-view-tabs';
 import { cn } from '@/lib/utils';
+import { buildDefaultSubSearches } from '@/lib/admin/research/sakssok/sub-searches';
 import type { SakssokSubSearch } from '@/lib/admin/research/sakssok/schema';
+import { formatSakssokFactReceiptSummary } from '@/lib/admin/research/sakssok/fact-receipt';
+import { sakssokFactReceiptSchema } from '@/lib/admin/research/sakssok/schema';
 
 type DossierRow = {
   id: string;
@@ -52,6 +55,12 @@ export function ResearchSakssokClient({ initialRows, feedStatus, fagmedierMissin
     () => rows.find((row) => row.id === activeId) ?? null,
     [rows, activeId],
   );
+
+  const displaySubSearches = useMemo(() => {
+    if (!active) return [];
+    if (active.sub_searches.length > 0) return active.sub_searches;
+    return buildDefaultSubSearches(active.problem_statement);
+  }, [active]);
 
   const refreshDossier = useCallback(async (id: string) => {
     const res = await fetch(`/api/admin/research/sakssok/${encodeURIComponent(id)}`, {
@@ -130,9 +139,11 @@ export function ResearchSakssokClient({ initialRows, feedStatus, fagmedierMissin
 
   function updateSubSearch(id: SakssokSubSearch['id'], patch: Partial<SakssokSubSearch>) {
     if (!active) return;
-    const sub_searches = active.sub_searches.map((row) =>
-      row.id === id ? { ...row, ...patch } : row,
-    );
+    const base =
+      active.sub_searches.length > 0
+        ? active.sub_searches
+        : buildDefaultSubSearches(active.problem_statement);
+    const sub_searches = base.map((row) => (row.id === id ? { ...row, ...patch } : row));
     setRows((prev) =>
       prev.map((row) => (row.id === active.id ? { ...row, sub_searches } : row)),
     );
@@ -150,7 +161,7 @@ export function ResearchSakssokClient({ initialRows, feedStatus, fagmedierMissin
         <h1 className="text-2xl font-semibold tracking-tight">Sakssøk</h1>
         <p className="text-muted-foreground max-w-3xl text-sm">
           Skriv et problem og få en lagret saksmappe med kilder fra Stortinget, Lovdata, EU/EØS,
-          regjeringen, nyhetsheadlines og fagmedier. Lokale modeller tolker ikke retten — vurder
+          regjeringen, nyhetsoverskrifter og fagmedier. Lokale modeller tolker ikke retten — vurder
           lovutdrag selv.
         </p>
       </header>
@@ -196,7 +207,9 @@ export function ResearchSakssokClient({ initialRows, feedStatus, fagmedierMissin
                   onClick={() => setActiveId(row.id)}
                 >
                   <span className="line-clamp-2 font-medium">{row.problem_statement}</span>
-                  <span className="text-muted-foreground text-xs">{row.status}</span>
+                  <span className="text-muted-foreground text-xs">
+                    {sakssokStatusLabel(row.status)}
+                  </span>
                 </button>
               </li>
             ))}
@@ -210,7 +223,7 @@ export function ResearchSakssokClient({ initialRows, feedStatus, fagmedierMissin
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-lg font-semibold">{active.problem_statement}</h2>
                   <span className="text-muted-foreground text-sm" data-testid="sakssok-status">
-                    {active.status}
+                    {sakssokStatusLabel(active.status)}
                   </span>
                 </div>
                 {active.error ? (
@@ -236,7 +249,7 @@ export function ResearchSakssokClient({ initialRows, feedStatus, fagmedierMissin
                   </Button>
                 </div>
                 <ul className="space-y-3">
-                  {active.sub_searches.map((sub) => (
+                  {displaySubSearches.map((sub) => (
                     <li key={sub.id} className="rounded-lg border border-border p-3">
                       <div className="flex flex-wrap items-center gap-2">
                         <label className="flex items-center gap-2 text-sm font-medium">
@@ -249,7 +262,9 @@ export function ResearchSakssokClient({ initialRows, feedStatus, fagmedierMissin
                           />
                           {sub.label}
                         </label>
-                        <span className="text-muted-foreground text-xs">{sub.status}</span>
+                        <span className="text-muted-foreground text-xs">
+                          {subSearchStatusLabel(sub.status)}
+                        </span>
                       </div>
                       <Textarea
                         className="mt-2 min-h-11"
@@ -395,6 +410,20 @@ function SakssokDossierSections({
       <Section title="Hvem mener hva" testId="sakssok-section-positions">
         <ClaimList claims={claims('positions')} />
       </Section>
+      {Array.isArray(dossier.claims_without_date) && dossier.claims_without_date.length > 0 ? (
+        <Section title="Påstander uten dato" testId="sakssok-section-undated">
+          <ClaimList
+            claims={
+              dossier.claims_without_date as Array<{
+                text: string;
+                url: string;
+                date: string;
+                source_label?: string;
+              }>
+            }
+          />
+        </Section>
+      ) : null}
       <Section title="Tidslinje" testId="sakssok-section-timeline">
         <Timeline
           items={
@@ -402,6 +431,7 @@ function SakssokDossierSections({
               label: string;
               url: string;
               date: string;
+              source_label?: string;
             }>
           }
         />
@@ -423,9 +453,7 @@ function SakssokDossierSections({
         )}
       </Section>
       {factReceipt ? (
-        <Section title="Faktakvittering (admin)" testId="sakssok-section-receipt">
-          <pre className="text-xs whitespace-pre-wrap">{factReceipt}</pre>
-        </Section>
+        <FactReceiptSection receiptRaw={factReceipt} />
       ) : null}
     </div>
   );
@@ -448,10 +476,62 @@ function Section({
   );
 }
 
+function sakssokStatusLabel(status: DossierRow['status']): string {
+  switch (status) {
+    case 'queued':
+      return 'I kø';
+    case 'running':
+      return 'Søker';
+    case 'done':
+      return 'Ferdig';
+    case 'failed':
+      return 'Feilet';
+    default: {
+      const _never: never = status;
+      return _never;
+    }
+  }
+}
+
+function subSearchStatusLabel(status: SakssokSubSearch['status'] | undefined): string {
+  switch (status) {
+    case 'running':
+      return 'Søker';
+    case 'done':
+      return 'Ferdig';
+    case 'failed':
+      return 'Feilet';
+    case 'skipped':
+      return 'Hoppet over';
+    case 'pending':
+    default:
+      return 'Venter';
+  }
+}
+
+function FactReceiptSection({ receiptRaw }: { receiptRaw: string }) {
+  let summary = receiptRaw;
+  try {
+    const parsed = sakssokFactReceiptSchema.parse(JSON.parse(receiptRaw));
+    summary = formatSakssokFactReceiptSummary(parsed);
+  } catch {
+    // behold råtekst som fallback
+  }
+  return (
+    <details
+      className="rounded-xl border border-border bg-card p-4"
+      data-testid="sakssok-section-receipt"
+    >
+      <summary className="cursor-pointer font-medium">Faktakvittering (admin)</summary>
+      <p className="text-muted-foreground mt-3 whitespace-pre-wrap text-sm">{summary}</p>
+    </details>
+  );
+}
+
 function ClaimList({
   claims,
 }: {
-  claims: Array<{ text: string; url: string; date: string }>;
+  claims: Array<{ text: string; url: string; date: string; source_label?: string }>;
 }) {
   if (claims.length === 0) {
     return <p className="text-muted-foreground text-sm">Ingen funnet.</p>;
@@ -467,9 +547,12 @@ function ClaimList({
             target="_blank"
             rel="noopener noreferrer"
           >
-            Kilde
+            {claim.source_label?.trim() || 'Kilde'}
           </Link>
-          <span className="text-muted-foreground"> · {claim.date}</span>
+          <span className="text-muted-foreground">
+            {' '}
+            · {claim.date === 'Dato ukjent' ? 'Dato ukjent' : claim.date}
+          </span>
         </li>
       ))}
     </ul>
@@ -479,16 +562,17 @@ function ClaimList({
 function Timeline({
   items,
 }: {
-  items: Array<{ label?: string; text?: string; url: string; date: string }>;
+  items: Array<{ label?: string; text?: string; url: string; date: string; source_label?: string }>;
 }) {
   if (items.length === 0) return <p className="text-muted-foreground text-sm">Ingen funnet.</p>;
+  const sorted = [...items].sort((a, b) => a.date.localeCompare(b.date));
   return (
     <ul className="space-y-2 text-sm">
-      {items.map((item) => (
+      {sorted.map((item) => (
         <li key={`${item.date}-${item.url}`}>
           <span className="font-medium">{item.date}</span> — {item.label ?? item.text}{' '}
           <Link href={item.url} className="text-brand hover:underline" target="_blank" rel="noreferrer">
-            lenke
+            {item.source_label?.trim() || 'Kilde'}
           </Link>
         </li>
       ))}

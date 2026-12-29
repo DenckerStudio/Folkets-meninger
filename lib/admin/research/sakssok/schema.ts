@@ -26,6 +26,7 @@ export const sakssokClaimSchema = z.object({
   url: z.string().url(),
   date: z.string().min(4),
   verified: z.boolean(),
+  source_label: z.string().min(1).optional(),
   flag: z.string().optional(),
   holder_kind: z
     .enum(['politiker', 'parti', 'etat', 'regjering', 'organisasjon', 'media', 'annet'])
@@ -47,6 +48,7 @@ export const sakssokTimelineItemSchema = z.object({
   date: z.string().min(4),
   label: z.string().min(1),
   url: z.string().url(),
+  source_label: z.string().optional(),
 });
 
 export const sakssokDossierSchema = z.object({
@@ -56,6 +58,7 @@ export const sakssokDossierSchema = z.object({
   arguments_against: z.array(sakssokClaimSchema),
   positions: z.array(sakssokClaimSchema),
   timeline: z.array(sakssokTimelineItemSchema),
+  claims_without_date: z.array(sakssokClaimSchema).optional(),
   gaps: z.array(z.string()),
   missing_counterpart: z.string().nullable(),
   generated_at: z.string(),

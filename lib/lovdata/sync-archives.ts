@@ -20,6 +20,7 @@ import { patchLovdataSyncJob } from '@/lib/lovdata/sync-job-state';
 
 const LOVDATA_LIST_URL = 'https://api.lovdata.no/v1/publicData/list';
 const LOVDATA_GET_URL = 'https://api.lovdata.no/v1/publicData/get';
+const UPSERT_BATCH = 400;
 
 const ARCHIVES = [
   { name: 'gjeldende-lover.tar.bz2', kind: 'lov' as const },
@@ -31,6 +32,12 @@ export type LovdataArchiveMeta = {
   lastModified: string;
   sizeBytes: string;
 };
+
+export function normalizeLovdataApiTimestamp(value: string): string {
+  const t = Date.parse(value);
+  if (Number.isNaN(t)) return value.trim();
+  return new Date(t).toISOString();
+}
 
 export async function fetchLovdataArchiveList(
   fetchImpl: typeof fetch = fetch,
@@ -55,7 +62,8 @@ async function readStoredArchiveModified(archiveName: string): Promise<string | 
     .eq('archive_name', archiveName)
     .maybeSingle();
   const raw = data?.last_modified;
-  return typeof raw === 'string' ? raw : null;
+  if (typeof raw !== 'string') return null;
+  return normalizeLovdataApiTimestamp(raw);
 }
 
 async function storeArchiveSyncState(input: {
@@ -69,7 +77,7 @@ async function storeArchiveSyncState(input: {
   const supabase = getServiceSupabase();
   const { error } = await supabase.from('lovdata_index_state').upsert({
     archive_name: input.archiveName,
-    last_modified: input.lastModified,
+    last_modified: normalizeLovdataApiTimestamp(input.lastModified),
     document_count: input.documentCount,
     synced_at: new Date().toISOString(),
   });
@@ -90,7 +98,7 @@ async function downloadArchive(
   await pipeline(Readable.fromWeb(body as never), createWriteStream(destPath));
 }
 
-async function collectDocumentFiles(root: string): Promise<string[]> {
+export async function collectDocumentFiles(root: string): Promise<string[]> {
   const { readdir } = await import('node:fs/promises');
   const files: string[] = [];
   async function walk(dir: string): Promise<void> {
@@ -117,6 +125,57 @@ export type LovdataSyncResult = {
   sampleLinkChecked: string | null;
 };
 
+async function indexArchiveFiles(input: {
+  docFiles: string[];
+  archiveKind: 'lov' | 'forskrift';
+  archiveName: string;
+}): Promise<{
+  upserted: number;
+  sampleUrl: string | null;
+}> {
+  let batch: LovdataParagraphDoc[] = [];
+  let upserted = 0;
+  let sampleUrl: string | null = null;
+
+  const flush = async () => {
+    if (batch.length === 0) return;
+    const res = await upsertLovdataDocuments(batch);
+    if (!res.ok || res.count <= 0) {
+      throw new Error(res.error ?? `${input.archiveName}: Meilisearch-upsert feilet`);
+    }
+    upserted += res.count;
+    batch = [];
+    if (global.gc) global.gc();
+  };
+
+  for (let i = 0; i < input.docFiles.length; i += 1) {
+    const filePath = input.docFiles[i]!;
+    const html = await readFile(filePath, 'utf8');
+    const parsed = parseLovdataHtmlDocument(html, input.archiveKind);
+    if (!parsed) continue;
+    const paragraphs = extractLovdataParagraphs(html, parsed);
+    batch.push(...paragraphs);
+    if (!sampleUrl && paragraphs[0]?.lovdata_url) sampleUrl = paragraphs[0].lovdata_url;
+    if (batch.length >= UPSERT_BATCH) await flush();
+    if (i > 0 && i % 250 === 0) {
+      await patchLovdataSyncJob({
+        progress: {
+          phase: 'archive',
+          archive: input.archiveName,
+          filesProcessed: i + 1,
+          filesTotal: input.docFiles.length,
+          paragraphsIndexed: upserted + batch.length,
+        },
+      });
+    }
+  }
+  await flush();
+  if (upserted <= 0) {
+    throw new Error(`${input.archiveName}: ingen paragrafer indeksert`);
+  }
+  return { upserted, sampleUrl };
+}
+
 export async function syncLovdataArchives(options: {
   force?: boolean;
   fetchImpl?: typeof fetch;
@@ -137,8 +196,9 @@ export async function syncLovdataArchives(options: {
       results.push({ name: archive.name, skipped: true, documents: 0 });
       continue;
     }
+    const apiModified = normalizeLovdataApiTimestamp(meta.lastModified);
     const stored = await readStoredArchiveModified(archive.name);
-    if (!options.force && stored && stored === meta.lastModified) {
+    if (!options.force && stored && stored === apiModified) {
       results.push({ name: archive.name, skipped: true, documents: 0 });
       continue;
     }
@@ -153,36 +213,29 @@ export async function syncLovdataArchives(options: {
       await mkdir(extractDir, { recursive: true });
       await downloadArchive(archive.name, archivePath, fetchImpl);
       await extractTarBz2ToDirectory(archivePath, extractDir);
-      const docFiles = await collectDocumentFiles(extractDir);
-      const cap = options.maxFilesPerArchive ?? docFiles.length;
-      const docs: LovdataParagraphDoc[] = [];
-      for (const filePath of docFiles.slice(0, cap)) {
-        const html = await readFile(filePath, 'utf8');
-        const parsed = parseLovdataHtmlDocument(html, archive.kind);
-        if (!parsed) continue;
-        docs.push(...extractLovdataParagraphs(html, parsed));
-        if (docs.length >= 50_000) break;
-      }
-      if (docs.length === 0) {
-        throw new Error(`${archive.name}: ingen paragrafer indeksert`);
-      }
-      const upserted = await upsertLovdataDocuments(docs);
-      if (!upserted.ok || upserted.count <= 0) {
-        throw new Error(upserted.error ?? `${archive.name}: Meilisearch-upsert feilet`);
-      }
+      let docFiles = await collectDocumentFiles(extractDir);
+      const cap = options.maxFilesPerArchive;
+      if (typeof cap === 'number' && cap > 0) docFiles = docFiles.slice(0, cap);
+
+      const indexed = await indexArchiveFiles({
+        docFiles,
+        archiveKind: archive.kind,
+        archiveName: archive.name,
+      });
+
       await storeArchiveSyncState({
         archiveName: archive.name,
         lastModified: meta.lastModified,
-        documentCount: upserted.count,
+        documentCount: indexed.upserted,
       });
-      totalParagraphs += upserted.count;
-      results.push({ name: archive.name, skipped: false, documents: upserted.count });
-      if (!sampleLinkChecked && docs[0]?.lovdata_url) {
-        const head = await fetchImpl(docs[0].lovdata_url, { method: 'HEAD', cache: 'no-store' });
+      totalParagraphs += indexed.upserted;
+      results.push({ name: archive.name, skipped: false, documents: indexed.upserted });
+      if (!sampleLinkChecked && indexed.sampleUrl) {
+        const head = await fetchImpl(indexed.sampleUrl, { method: 'HEAD', cache: 'no-store' });
         if (!head.ok) {
-          throw new Error(`Lovdata-lenke ga HTTP ${head.status}: ${docs[0].lovdata_url}`);
+          throw new Error(`Lovdata-lenke ga HTTP ${head.status}: ${indexed.sampleUrl}`);
         }
-        sampleLinkChecked = docs[0].lovdata_url;
+        sampleLinkChecked = indexed.sampleUrl;
       }
     } finally {
       await rm(workDir, { recursive: true, force: true });
@@ -201,4 +254,86 @@ export async function syncLovdataArchives(options: {
 
 export function verifyLovdataSampleUrl(dokid: string): string {
   return lovdataPublicUrl(dokid);
+}
+
+/** Parse both archives locally and report stats (no Meilisearch). */
+export async function parseAllLovdataArchivesForStats(options: {
+  archiveDir?: string;
+  fetchImpl?: typeof fetch;
+} = {}): Promise<{
+  archives: Array<{
+    name: string;
+    files: number;
+    paragraphs: number;
+    uniqueIds: number;
+    duplicateIds: number;
+  }>;
+  peakHeapMb: number;
+  bilforskriftParagraphs: LovdataParagraphDoc[];
+}> {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  let peakHeap = 0;
+  const track = () => {
+    peakHeap = Math.max(peakHeap, process.memoryUsage().heapUsed);
+  };
+
+  const archives: Array<{
+    name: string;
+    files: number;
+    paragraphs: number;
+    uniqueIds: number;
+    duplicateIds: number;
+  }> = [];
+  const bilforskriftParagraphs: LovdataParagraphDoc[] = [];
+
+  for (const archive of ARCHIVES) {
+    const workDir = await mkdtemp(join(tmpdir(), 'lovdata-parse-'));
+    const archivePath = join(workDir, archive.name);
+    const extractDir = join(workDir, 'extract');
+    try {
+      const { mkdir } = await import('node:fs/promises');
+      await mkdir(extractDir, { recursive: true });
+      if (options.archiveDir) {
+        const { copyFile } = await import('node:fs/promises');
+        await copyFile(join(options.archiveDir, archive.name), archivePath);
+      } else {
+        await downloadArchive(archive.name, archivePath, fetchImpl);
+      }
+      await extractTarBz2ToDirectory(archivePath, extractDir);
+      const docFiles = await collectDocumentFiles(extractDir);
+      const idSet = new Set<string>();
+      let paragraphs = 0;
+      let duplicateIds = 0;
+      for (const filePath of docFiles) {
+        const html = await readFile(filePath, 'utf8');
+        const parsed = parseLovdataHtmlDocument(html, archive.kind);
+        if (!parsed) continue;
+        const extracted = extractLovdataParagraphs(html, parsed);
+        for (const doc of extracted) {
+          paragraphs += 1;
+          if (idSet.has(doc.id)) duplicateIds += 1;
+          else idSet.add(doc.id);
+        }
+        if (filePath.includes('sf-20220628-1233')) {
+          bilforskriftParagraphs.push(...extracted);
+        }
+        track();
+      }
+      archives.push({
+        name: archive.name,
+        files: docFiles.length,
+        paragraphs,
+        uniqueIds: idSet.size,
+        duplicateIds,
+      });
+    } finally {
+      await rm(workDir, { recursive: true, force: true });
+    }
+  }
+
+  return {
+    archives,
+    peakHeapMb: Math.round(peakHeap / 1024 / 1024),
+    bilforskriftParagraphs,
+  };
 }
