@@ -218,9 +218,13 @@ jobs:
           kill "$START_PID" 2>/dev/null || true
           wait "$START_PID" 2>/dev/null || true
           for _ in $(seq 1 45); do
-            lsof -i:3000 >/dev/null 2>&1 || break
+            PIDS=$(lsof -t -i:3000 2>/dev/null || true)
+            if [ -z "$PIDS" ]; then break; fi
+            kill $PIDS 2>/dev/null || true
             sleep 1
           done
+          PIDS=$(lsof -t -i:3000 2>/dev/null || true)
+          if [ -n "$PIDS" ]; then kill -9 $PIDS 2>/dev/null || true; fi
           export FM_PUBLIC_DONATIONS_ENABLED=1
           npm run start &
           START_PID=$!
