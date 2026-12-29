@@ -21,14 +21,23 @@ export function enqueueSakssokJob(
   dossierId: string,
   runner: (id: string) => Promise<void>,
 ): void {
-  chain = chain.then(async () => {
-    activeDossierId = dossierId;
-    try {
-      await runner(dossierId);
-    } finally {
-      if (activeDossierId === dossierId) activeDossierId = null;
-    }
-  });
+  chain = chain
+    .then(async () => {
+      activeDossierId = dossierId;
+      try {
+        await runner(dossierId);
+      } finally {
+        if (activeDossierId === dossierId) activeDossierId = null;
+      }
+    })
+    .catch(() => {
+      // Hold køen i gang selv om én jobb feiler eller får tidsavbrudd.
+    });
+}
+
+/** Tester / drain: vent til alle påkøede jobber er ferdig. */
+export function flushSakssokJobQueue(): Promise<void> {
+  return chain;
 }
 
 export function isSakssokJobRunning(dossierId: string): boolean {

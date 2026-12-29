@@ -451,12 +451,26 @@ export function buildExtractedArgumentsFromLlmRows(
   return out.slice(0, 6);
 }
 
+function propositionTopicHay(problemStatement: string, sourceTitles: string[]): string {
+  return `${problemStatement} ${sourceTitles.join(' ')}`.toLowerCase();
+}
+
+function termAppearsInProposition(proposition: string, term: string): boolean {
+  const prop = proposition.toLowerCase();
+  const t = term.toLowerCase();
+  if (prop.includes(t)) return true;
+  if (t.length >= 6 && prop.includes(t.slice(0, t.length - 1))) return true;
+  return false;
+}
+
 export function fallbackArgumentProposition(problemStatement: string): string {
   const core = problemStatement.trim().replace(/[.?!]+$/u, '');
   if (!core) return 'Hva bør politikerne gjøre?';
-  if (/^bør\s/i.test(core)) return `${core}?`;
-  const lower = core.charAt(0).toLowerCase() + core.slice(1);
-  return `Bør ${lower}?`;
+  const topic = core.charAt(0).toLowerCase() + core.slice(1);
+  if (core.length <= 72) {
+    return `Er du for eller mot ${topic}?`;
+  }
+  return `For eller mot: ${core}?`;
 }
 
 export function propositionAnchoredInSearch(
@@ -464,19 +478,33 @@ export function propositionAnchoredInSearch(
   problemStatement: string,
   sourceTitles: string[] = [],
 ): boolean {
-  const prop = proposition.toLowerCase();
-  const anchorHay = `${problemStatement} ${sourceTitles.join(' ')}`.toLowerCase();
+  const trimmed = proposition.trim();
+  if (trimmed.length < 10) return false;
+  const anchorHay = propositionTopicHay(problemStatement, sourceTitles);
   const terms = meaningfulQueryTerms(problemStatement).filter((t) => t.length >= 4);
-  if (terms.length === 0) return proposition.length >= 12;
-  const hits = terms.filter((t) => prop.includes(t));
-  const need = Math.min(2, terms.length);
-  if (hits.length < need) return false;
-  const extraWords = prop
+  if (terms.length === 0) return trimmed.length >= 12;
+  const hits = terms.filter((t) => termAppearsInProposition(trimmed, t));
+  if (hits.length < 1) return false;
+  const stop = new Set([
+    'bør',
+    'skal',
+    'burde',
+    'for',
+    'eller',
+    'mot',
+    'være',
+    'skulle',
+    'eller',
+  ]);
+  const extraWords = trimmed
+    .toLowerCase()
     .replace(/[?!.:,«»"']/g, ' ')
     .split(/\s+/)
-    .filter((w) => w.length >= 6 && !['bør', 'skal', 'burde'].includes(w));
-  const foreign = extraWords.filter((w) => !anchorHay.includes(w));
-  return foreign.length <= 1;
+    .filter((w) => w.length >= 6 && !stop.has(w));
+  const foreign = extraWords.filter(
+    (w) => !anchorHay.includes(w) && !anchorHay.includes(w.slice(0, Math.max(5, w.length - 2))),
+  );
+  return foreign.length <= 3;
 }
 
 export async function proposeArgumentPropositionWithLocalAi(input: {

@@ -23,6 +23,14 @@ import {
 } from '@/lib/admin/research/sakssok/local-ai';
 import { sakssokLog, sakssokLogTiming } from '@/lib/admin/research/sakssok/run-log';
 import {
+  assertSakssokJobActive,
+  createSakssokDossierJobControl,
+  isSakssokJobTimeoutError,
+  sakssokJobTimeoutError,
+  withSakssokJobTimeout,
+  type SakssokDossierJobControl,
+} from '@/lib/admin/research/sakssok/dossier-job-guard';
+import {
   enqueueSakssokJob,
   getActiveSakssokDossierId,
   isSakssokJobRunning,
@@ -173,29 +181,42 @@ async function patchDossier(
   if (error) throw error;
 }
 
-function withSakssokJobTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(
-        new Error(
-          `Sakssøk-jobben avbrøt etter ${Math.round(timeoutMs / 60_000)} minutter (tidsfrist).`,
-        ),
-      );
-    }, timeoutMs);
-    promise.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      (error) => {
-        clearTimeout(timer);
-        reject(error);
-      },
-    );
-  });
+async function patchDossierForJob(
+  id: string,
+  patch: Record<string, unknown>,
+  control: SakssokDossierJobControl,
+): Promise<void> {
+  assertSakssokJobActive(control);
+  await patchDossier(id, patch);
 }
 
-async function runSakssokDossierJobBody(dossierId: string): Promise<void> {
+async function failSakssokDossierJob(
+  dossierId: string,
+  message: string,
+  subSearches: SakssokSubSearch[],
+): Promise<void> {
+  try {
+    await patchDossier(dossierId, {
+      status: 'failed',
+      error: message,
+      finished_at: new Date().toISOString(),
+      progress: { phase: 'feilet', message },
+      sub_searches: subSearches,
+    });
+  } catch {
+    // Unngå at køen stopper ved DB-feil ved statusoppdatering.
+  }
+}
+
+type SakssokJobRuntimeState = {
+  subSearches: SakssokSubSearch[];
+};
+
+async function runSakssokDossierJobBody(
+  dossierId: string,
+  control: SakssokDossierJobControl,
+  runtime: SakssokJobRuntimeState,
+): Promise<void> {
   let subSearches: SakssokSubSearch[] = [];
   try {
     const row = await getSakssokDossierById(dossierId);
@@ -205,7 +226,7 @@ async function runSakssokDossierJobBody(dossierId: string): Promise<void> {
       return;
     }
 
-    await patchDossier(dossierId, {
+    await patchDossierForJob(dossierId, {
       status: 'running',
       started_at: new Date().toISOString(),
       error: null,
@@ -214,9 +235,10 @@ async function runSakssokDossierJobBody(dossierId: string): Promise<void> {
         completed_sub_searches: 0,
         total_sub_searches: row.sub_searches.filter((s) => s.enabled).length,
       },
-    });
+    }, control);
 
     subSearches = row.sub_searches.map((s) => sakssokSubSearchSchema.parse(s));
+    runtime.subSearches = subSearches;
     const allHits: SakssokSourceHit[] = [];
     let completed = 0;
     const loadNotes: string[] = [];
@@ -244,17 +266,21 @@ async function runSakssokDossierJobBody(dossierId: string): Promise<void> {
 
     for (const sub of subSearches) {
       if (!sub.enabled) continue;
-      await patchDossier(dossierId, {
-        progress: {
-          phase: `sub:${sub.id}`,
-          completed_sub_searches: completed,
-          total_sub_searches: subSearches.filter((s) => s.enabled).length,
-          message: sub.label,
+      await patchDossierForJob(
+        dossierId,
+        {
+          progress: {
+            phase: `sub:${sub.id}`,
+            completed_sub_searches: completed,
+            total_sub_searches: subSearches.filter((s) => s.enabled).length,
+            message: sub.label,
+          },
+          sub_searches: subSearches.map((item) =>
+            item.id === sub.id ? { ...item, status: 'running' } : item,
+          ),
         },
-        sub_searches: subSearches.map((item) =>
-          item.id === sub.id ? { ...item, status: 'running' } : item,
-        ),
-      });
+        control,
+      );
       const subStart = Date.now();
       const result = await runSubSearch(sub, searchCtx);
       sakssokLogTiming(`sub_${sub.id}`, subStart, {
@@ -277,14 +303,18 @@ async function runSakssokDossierJobBody(dossierId: string): Promise<void> {
           item.hit_count = enriched.length;
         }
       }
-      await patchDossier(dossierId, {
-        progress: {
-          phase: 'søker',
-          completed_sub_searches: completed,
-          total_sub_searches: subSearches.filter((s) => s.enabled).length,
+      await patchDossierForJob(
+        dossierId,
+        {
+          progress: {
+            phase: 'søker',
+            completed_sub_searches: completed,
+            total_sub_searches: subSearches.filter((s) => s.enabled).length,
+          },
+          sub_searches: subSearches,
         },
-        sub_searches: subSearches,
-      });
+        control,
+      );
     }
 
     const mergedHits = dedupeHitsByNormalizedTitle(dedupeHits(allHits));
@@ -347,37 +377,33 @@ async function runSakssokDossierJobBody(dossierId: string): Promise<void> {
 
     sakssokLogTiming('job_done', jobStart, { dossier_id: dossierId });
 
-    await patchDossier(dossierId, {
-      status: 'done',
-      dossier,
-      fact_receipt: receipt,
-      finished_at: new Date().toISOString(),
-      progress: {
-        phase: 'ferdig',
-        completed_sub_searches: completed,
-        total_sub_searches: subSearches.filter((s) => s.enabled).length,
+    await patchDossierForJob(
+      dossierId,
+      {
+        status: 'done',
+        dossier,
+        fact_receipt: receipt,
+        finished_at: new Date().toISOString(),
+        progress: {
+          phase: 'ferdig',
+          completed_sub_searches: completed,
+          total_sub_searches: subSearches.filter((s) => s.enabled).length,
+        },
+        sub_searches: subSearches,
       },
-      sub_searches: subSearches,
-    });
+      control,
+    );
 
+    assertSakssokJobActive(control);
     const supabase = getServiceSupabase();
     await supabase.from('research_sakssok_draft_receipts').upsert({
       dossier_id: dossierId,
       receipt,
     });
   } catch (error) {
+    if (control.signal.aborted) return;
     const message = error instanceof Error ? error.message : 'Ukjent feil';
-    try {
-      await patchDossier(dossierId, {
-        status: 'failed',
-        error: message,
-        finished_at: new Date().toISOString(),
-        progress: { phase: 'feilet', message },
-        sub_searches: subSearches,
-      });
-    } catch {
-      // Unngå at køen stopper ved DB-feil ved statusoppdatering.
-    }
+    await failSakssokDossierJob(dossierId, message, subSearches);
   } finally {
     endSakssokSearchJob();
   }
@@ -385,7 +411,22 @@ async function runSakssokDossierJobBody(dossierId: string): Promise<void> {
 
 export async function runSakssokDossierJob(dossierId: string): Promise<void> {
   const timeoutMs = resolveSakssokDossierJobTimeoutMs();
-  await withSakssokJobTimeout(runSakssokDossierJobBody(dossierId), timeoutMs);
+  const { control, abort } = createSakssokDossierJobControl();
+  const runtime: SakssokJobRuntimeState = { subSearches: [] };
+  try {
+    await withSakssokJobTimeout(
+      runSakssokDossierJobBody(dossierId, control, runtime),
+      timeoutMs,
+      () => abort(sakssokJobTimeoutError(timeoutMs)),
+    );
+  } catch (error) {
+    if (!isSakssokJobTimeoutError(error) && !control.signal.aborted) {
+      throw error;
+    }
+    const message =
+      error instanceof Error ? error.message : 'Sakssøk-jobben avbrøt (tidsfrist).';
+    await failSakssokDossierJob(dossierId, message, runtime.subSearches);
+  }
 }
 
 function dedupeHits(hits: SakssokSourceHit[]): SakssokSourceHit[] {

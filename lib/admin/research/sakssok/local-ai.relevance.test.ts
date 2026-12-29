@@ -26,12 +26,22 @@ async function run() {
 
   const prop = fallbackArgumentProposition('Bompenger på riksvei');
   assert.match(prop, /bompenger/i);
+  assert.match(prop, /for eller mot/i);
   assert.ok(prop.endsWith('?'));
+
+  assert.match(fallbackArgumentProposition('bompenger'), /for eller mot bompenger/i);
 
   assert.ok(
     propositionAnchoredInSearch(
       'Bør bompenger på riksvei økes?',
       'bompenger på riksvei',
+    ),
+  );
+  assert.ok(
+    propositionAnchoredInSearch(
+      'Bør Tesla FSD godkjennes i Norge?',
+      'Tesla FSD godkjenning i Norge',
+      ['Grønt lys for delvis selvkjørende Teslaer i EU'],
     ),
   );
   assert.equal(
