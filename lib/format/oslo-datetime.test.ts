@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   defaultNextOsloMorningUtc,
+  defaultOsloPublishScheduleLocalInput,
   isInstantInOsloCalendarDay,
   osloLocalDateTimeToUtcDate,
   utcIsoToOsloLocalInput,
@@ -37,6 +38,20 @@ assert.equal(
 assert.equal(
   isInstantInOsloCalendarDay('2026-12-07T22:00:00Z', new Date('2026-12-08T10:00:00Z')),
   false,
+);
+
+const afterMidnightOslo = new Date('2026-12-29T23:30:00.000Z');
+assert.equal(
+  defaultOsloPublishScheduleLocalInput(afterMidnightOslo),
+  '2026-12-30T10:00',
+  'ikke midnatt etter 00:30 Oslo',
+);
+
+const afternoonOslo = new Date('2026-12-29T13:00:00.000Z');
+assert.equal(
+  defaultOsloPublishScheduleLocalInput(afternoonOslo),
+  '2026-12-29T16:00',
+  '+2 timer innenfor dagtid',
 );
 
 console.log('lib/format/oslo-datetime.test.ts: ok');

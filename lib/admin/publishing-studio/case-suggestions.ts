@@ -3,6 +3,7 @@ import { resolveCanonicalCaseKey } from '@/lib/admin/publishing-studio/some-moto
 import { isSomeQualityGatePassed, qualityGateReasons } from '@/lib/admin/publishing-studio/some-motor/quality-gate-pass';
 import type { PublishingStudioUiSomeChannel } from '@/lib/admin/publishing-studio/channels';
 import { isPublishingStudioUiSomeChannel } from '@/lib/admin/publishing-studio/channels';
+import { mirrorBodyTextFromThreadParts } from '@/lib/admin/publishing-studio/some-motor/thread-publish-sync';
 
 export type SomeCaseSuggestion = {
   caseKey: string;
@@ -15,6 +16,41 @@ export type SomeCaseSuggestion = {
   threadPartsCount: number;
   updatedAt: string;
 };
+
+const PLACEHOLDER_BODY_RE = /^Trådtekst genereres/i;
+
+export function draftHasSubstantivePublishText(row: SomeDraftRow): boolean {
+  const combined =
+    mirrorBodyTextFromThreadParts(row.threadParts ?? []) || row.bodyText.replace(/\s+/g, ' ').trim();
+  if (!combined || PLACEHOLDER_BODY_RE.test(combined)) return false;
+  return combined.length >= 12;
+}
+
+export function someCaseSuggestionIsEmpty(suggestion: SomeCaseSuggestion): boolean {
+  const drafts = Object.values(suggestion.draftsByChannel).filter(
+    (d): d is SomeDraftRow => Boolean(d),
+  );
+  if (drafts.length === 0) return true;
+  const hasTitle = Boolean(suggestion.relatedTitle?.trim());
+  const hasSubstance = drafts.some(draftHasSubstantivePublishText);
+  return !hasTitle && !hasSubstance;
+}
+
+/** Lesbar tittel for admin — aldri vis interne `draft:<uuid>`-nøkler. */
+export function someCaseSuggestionDisplayTitle(suggestion: SomeCaseSuggestion): string {
+  const title = suggestion.relatedTitle?.trim();
+  if (title) return title;
+  if (suggestion.relatedKind === 'sak' && suggestion.relatedId?.trim()) {
+    return `Stortingssak ${suggestion.relatedId.trim()}`;
+  }
+  if (suggestion.relatedKind === 'blog' && suggestion.relatedId?.trim()) {
+    return `Blogg: ${suggestion.relatedId.trim()}`;
+  }
+  if (suggestion.relatedKind === 'ord_vs_handling' && suggestion.relatedId?.trim()) {
+    return `Ord vs. handling: ${suggestion.relatedId.trim()}`;
+  }
+  return 'SoMe-utkast uten tittel';
+}
 
 export function groupSomeDraftsIntoCaseSuggestions(drafts: SomeDraftRow[]): SomeCaseSuggestion[] {
   const groups = new Map<string, SomeDraftRow[]>();
@@ -56,7 +92,10 @@ export function groupSomeDraftsIntoCaseSuggestions(drafts: SomeDraftRow[]): Some
     });
   }
 
-  return suggestions.sort(
-    (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
-  );
+  return suggestions
+    .filter((s) => !someCaseSuggestionIsEmpty(s))
+    .sort((a, b) => {
+      if (a.qualityOk !== b.qualityOk) return a.qualityOk ? -1 : 1;
+      return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+    });
 }

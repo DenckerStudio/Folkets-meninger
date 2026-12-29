@@ -79,6 +79,27 @@ function addOsloCalendarDaysFromDatePart(datePart: string, days: number): string
   return osloDatePartFromInstant(shifted);
 }
 
+/** Forhåndsutfylt planlegging i admin: dagtid i Europe/Oslo, ikke midnatt. */
+export function defaultOsloPublishScheduleLocalInput(now: Date = new Date()): string {
+  const localNow = utcIsoToOsloLocalInput(now.toISOString());
+  const [datePart, timePart] = localNow.split('T');
+  if (!datePart || !timePart) {
+    return utcIsoToOsloLocalInput(defaultNextOsloMorningUtc(now, 10, 0).toISOString());
+  }
+  const hour = Number(timePart.slice(0, 2));
+  const morning = 10;
+  const evening = 18;
+  if (hour < morning) {
+    return `${datePart}T${String(morning).padStart(2, '0')}:00`;
+  }
+  if (hour < evening) {
+    const slotHour = Math.min(hour + 2, evening);
+    return `${datePart}T${String(slotHour).padStart(2, '0')}:00`;
+  }
+  const tomorrow = addOsloCalendarDaysFromDatePart(datePart, 1);
+  return `${tomorrow}T${String(morning).padStart(2, '0')}:00`;
+}
+
 /** Neste kalenderdag kl. 08:00 i Europe/Oslo (standard planlegging). */
 export function defaultNextOsloMorningUtc(
   now: Date = new Date(),

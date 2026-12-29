@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import type { SomeCaseSuggestion } from '@/lib/admin/publishing-studio/case-suggestions';
+import {
+  someCaseSuggestionDisplayTitle,
+  type SomeCaseSuggestion,
+} from '@/lib/admin/publishing-studio/case-suggestions';
 import type { SomeDraftRow } from '@/lib/admin/publishing-studio/service';
 import type { PublishingStudioUiSomeChannel } from '@/lib/admin/publishing-studio/channels';
 import {
@@ -17,8 +20,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import {
+  defaultOsloPublishScheduleLocalInput,
   osloLocalDateTimeToUtcDate,
-  utcIsoToOsloLocalInput,
 } from '@/lib/format/oslo-datetime';
 import { cn } from '@/lib/utils';
 
@@ -42,8 +45,7 @@ function initialThreadParts(draft: SomeDraftRow): ThreadPart[] {
 }
 
 function defaultScheduleLocal(): string {
-  const d = new Date(Date.now() + 2 * 60 * 60 * 1000);
-  return utcIsoToOsloLocalInput(d.toISOString());
+  return defaultOsloPublishScheduleLocalInput();
 }
 
 export function SomePublishModal({ open, suggestion, onClose, onPublished }: SomePublishModalProps) {
@@ -236,18 +238,20 @@ export function SomePublishModal({ open, suggestion, onClose, onPublished }: Som
       aria-labelledby="some-publish-modal-title"
       data-testid="some-publish-modal"
     >
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border bg-card p-4 shadow-lg">
-        <div className="flex items-start justify-between gap-3">
+      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-xl border border-border bg-card shadow-lg">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border p-4">
           <div>
             <h2 id="some-publish-modal-title" className="text-lg font-semibold text-foreground">
               Publiser sak
             </h2>
-            <p className="text-sm text-muted-foreground">{suggestion.relatedTitle ?? suggestion.caseKey}</p>
+            <p className="text-sm text-muted-foreground">{someCaseSuggestionDisplayTitle(suggestion)}</p>
           </div>
           <Button type="button" variant="ghost" className="min-h-11" onClick={onClose}>
             Lukk
           </Button>
         </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
 
         {!suggestion.qualityOk ? (
           <p className="mt-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
@@ -317,16 +321,20 @@ export function SomePublishModal({ open, suggestion, onClose, onPublished }: Som
                             : `publish-preview-${ch}-part-${index}`
                         }
                       />
-                      {isLast ? (
-                        <p
-                          className={cn(
-                            'text-xs',
-                            len.status === 'over' ? 'text-destructive' : 'text-muted-foreground',
-                          )}
-                        >
-                          {len.length}/{len.limit} tegn (inkl. lenke på siste del)
-                        </p>
-                      ) : null}
+                      <p
+                        className={cn(
+                          'text-xs',
+                          len.status === 'over' ? 'text-destructive' : 'text-muted-foreground',
+                        )}
+                        data-testid={
+                          isLast
+                            ? `publish-length-${ch}-last`
+                            : `publish-length-${ch}-part-${index}`
+                        }
+                      >
+                        {len.length}/{len.limit} tegn
+                        {isLast ? ' (inkl. lenke og emneord på siste del)' : ''}
+                      </p>
                     </div>
                   );
                 })}
@@ -352,38 +360,41 @@ export function SomePublishModal({ open, suggestion, onClose, onPublished }: Som
           })}
         </div>
 
-        {error ? (
-          <p className="mt-3 text-sm text-destructive" role="alert">
-            {error}
-          </p>
-        ) : null}
-        {status ? (
-          <p className="mt-3 text-sm text-muted-foreground" role="status" data-testid="publish-modal-status">
-            {status}
-          </p>
-        ) : null}
+        </div>
 
-        <div className="mt-6 flex flex-wrap gap-2">
-          <Button
-            type="button"
-            className="min-h-11"
-            disabled={busy || !suggestion.qualityOk || activeChannels.length === 0}
-            onClick={() => void submit(true)}
-            data-testid="publish-now-button"
-          >
-            {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            Publiser nå
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            className="min-h-11"
-            disabled={busy || !suggestion.qualityOk || activeChannels.length === 0}
-            onClick={() => void submit(false)}
-            data-testid="publish-schedule-button"
-          >
-            Planlegg
-          </Button>
+        <div className="shrink-0 space-y-2 border-t border-border bg-card p-4">
+          {error ? (
+            <p className="text-sm text-destructive" role="alert">
+              {error}
+            </p>
+          ) : null}
+          {status ? (
+            <p className="text-sm text-muted-foreground" role="status" data-testid="publish-modal-status">
+              {status}
+            </p>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              className="min-h-11"
+              disabled={busy || !suggestion.qualityOk || activeChannels.length === 0}
+              onClick={() => void submit(true)}
+              data-testid="publish-now-button"
+            >
+              {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Publiser nå
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              className="min-h-11"
+              disabled={busy || !suggestion.qualityOk || activeChannels.length === 0}
+              onClick={() => void submit(false)}
+              data-testid="publish-schedule-button"
+            >
+              Planlegg
+            </Button>
+          </div>
         </div>
       </div>
     </div>

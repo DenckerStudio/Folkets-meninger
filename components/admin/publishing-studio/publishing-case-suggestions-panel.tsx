@@ -1,12 +1,20 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import {
   osloLocalDateTimeToUtcDate,
   utcIsoToOsloLocalInput,
 } from '@/lib/format/oslo-datetime';
-import type { SomeCaseSuggestion } from '@/lib/admin/publishing-studio/case-suggestions';
+import {
+  someCaseSuggestionDisplayTitle,
+  type SomeCaseSuggestion,
+} from '@/lib/admin/publishing-studio/case-suggestions';
+import {
+  expandStoredTrialPicksForDisplay,
+  readableTitleForPublishJobCaseKey,
+  type StoredTrialPickRow,
+} from '@/lib/admin/publishing-studio/trial-picks-display';
 import { SomePublishModal } from '@/components/admin/publishing-studio/some-publish-modal';
 import { Button } from '@/components/ui/button';
 
@@ -22,9 +30,12 @@ export function PublishingCaseSuggestionsPanel() {
   const [jobs, setJobs] = useState<ScheduledJob[]>([]);
   const [modalSuggestion, setModalSuggestion] = useState<SomeCaseSuggestion | null>(null);
   const [message, setMessage] = useState('');
-  const [trialPicks, setTrialPicks] = useState<
-    Array<{ pick_date: string; reason: string; case_key: string | null }>
-  >([]);
+  const [trialPickRows, setTrialPickRows] = useState<StoredTrialPickRow[]>([]);
+
+  const trialPickItems = useMemo(
+    () => expandStoredTrialPicksForDisplay(trialPickRows, suggestions),
+    [trialPickRows, suggestions],
+  );
 
   const load = useCallback(async () => {
     const [sRes, jRes] = await Promise.all([
@@ -48,12 +59,10 @@ export function PublishingCaseSuggestionsPanel() {
       if (!active) return;
       const sJson = (await sRes.json()) as { suggestions?: SomeCaseSuggestion[] };
       const jJson = (await jRes.json()) as { jobs?: ScheduledJob[] };
-      const tJson = (await tRes.json()) as {
-        picks?: Array<{ pick_date: string; reason: string; case_key: string | null }>;
-      };
+      const tJson = (await tRes.json()) as { picks?: StoredTrialPickRow[] };
       setSuggestions(sJson.suggestions ?? []);
       setJobs(jJson.jobs ?? []);
-      setTrialPicks(tJson.picks ?? []);
+      setTrialPickRows(tJson.picks ?? []);
     })();
     return () => {
       active = false;
@@ -136,7 +145,7 @@ export function PublishingCaseSuggestionsPanel() {
               className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3"
             >
               <div>
-                <p className="font-medium text-foreground">{s.relatedTitle ?? s.caseKey}</p>
+                <p className="font-medium text-foreground">{someCaseSuggestionDisplayTitle(s)}</p>
                 <p className="text-xs text-muted-foreground">
                   {s.threadPartsCount > 1 ? `${s.threadPartsCount} tråddeler · ` : ''}
                   {s.qualityOk ? 'Klar etter sperrer' : `Sperret: ${s.qualityReasons[0] ?? 'ukjent'}`}
@@ -155,19 +164,47 @@ export function PublishingCaseSuggestionsPanel() {
         </ul>
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-3" data-testid="publishing-trial-picks">
         <h3 className="text-base font-semibold text-foreground">Foreslått for autopublisering (prøve)</h3>
-        {trialPicks.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Daglige utvalg fra <code className="text-xs">publishing_some_trial_picks</code> (autopublisering
+          er av; kun synlighet for admin).
+        </p>
+        {trialPickItems.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             Ingen prøveutvalg ennå. n8n kan kjøre daglig utvelgelse mot{' '}
             <code className="text-xs">/api/ops/publishing-studio/trial-selection</code>.
           </p>
         ) : (
           <ul className="space-y-2 text-sm text-muted-foreground">
-            {trialPicks.map((pick) => (
-              <li key={pick.pick_date} className="rounded-lg border border-border p-3">
-                <p className="font-medium text-foreground">{pick.pick_date}</p>
-                <p>{pick.reason || 'Ingen begrunnelse logget.'}</p>
+            {trialPickItems.map((item, index) => (
+              <li
+                key={`${item.pickDate}-${item.pickCaseKey ?? 'none'}-${index}`}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3"
+                data-testid={`trial-pick-row-${item.pickDate}-${index}`}
+              >
+                <div>
+                  <p className="font-medium text-foreground">
+                    {item.title}
+                    <span className="ml-2 font-normal text-muted-foreground">({item.pickDate})</span>
+                  </p>
+                  <p>
+                    {item.channels.length > 0 ? `Kanaler: ${item.channels.join(', ')}. ` : ''}
+                    {item.reasonText}
+                    {item.selectedCountLabel ? ` · ${item.selectedCountLabel}` : ''}
+                  </p>
+                </div>
+                {item.suggestion ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-11"
+                    onClick={() => setModalSuggestion(item.suggestion ?? null)}
+                    data-testid={`trial-pick-open-${item.pickDate}-${index}`}
+                  >
+                    Åpne publisering
+                  </Button>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -186,7 +223,7 @@ export function PublishingCaseSuggestionsPanel() {
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3 text-sm"
               >
                 <span>
-                  {job.caseKey} — {job.workflowStatus}
+                  {readableTitleForPublishJobCaseKey(job.caseKey, suggestions)} — {job.workflowStatus}
                   {job.scheduledAt ? ` · ${job.scheduledAt}` : ''}
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
