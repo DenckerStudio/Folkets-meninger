@@ -8,6 +8,9 @@ import {
   deriveLegalSearchQueries,
   rankLovdataByRelevance,
 } from '@/lib/admin/research/sakssok/legal-search-terms';
+import { deterministicQueryExpansion } from '@/lib/admin/research/sakssok/local-ai';
+import { buildCorpusVocabulary } from '@/lib/admin/research/sakssok/norwegian-query';
+import { createRelevanceProfile } from '@/lib/admin/research/sakssok/query-terms';
 import { searchLovdataParagraphsMulti } from '@/lib/lovdata/meilisearch-index';
 
 const TUNED = [
@@ -49,11 +52,25 @@ function loadNewsContext(problem: string): import('@/lib/admin/research/sakssok/
     }));
 }
 
-async function runSubject(problem: string) {
+async function runSubject(problem: string, corpusVocabulary: Set<string>, corpusHays: string[]) {
   const news = loadNewsContext(problem);
-  const queries = deriveLegalSearchQueries(problem, news);
+  const extra = deterministicQueryExpansion(problem, corpusVocabulary);
+  const profile = createRelevanceProfile({
+    corpusHays,
+    query: problem,
+    extraTerms: extra,
+    corpusVocabulary,
+  });
+  const hints = { norwegianTerms: extra, lawTitles: [], englishTerms: [] };
+  const queries = deriveLegalSearchQueries({
+    searchQuery: problem,
+    newsHits: news,
+    hints,
+    relevanceProfile: profile,
+    corpusVocabulary,
+  });
   const raw = await searchLovdataParagraphsMulti(queries, 12);
-  const ranked = rankLovdataByRelevance(raw, problem, news);
+  const ranked = rankLovdataByRelevance(raw, problem, news, hints, profile, corpusVocabulary);
   return {
     queries,
     top: ranked.slice(0, 8).map((r) => ({
@@ -67,9 +84,15 @@ async function runSubject(problem: string) {
 
 async function main() {
   const report: Record<string, unknown> = { at: new Date().toISOString() };
+  const corpusHays = fs.existsSync(SNAPSHOT)
+    ? (JSON.parse(fs.readFileSync(SNAPSHOT, 'utf8')) as FagRow[]).map(
+        (r) => `${r.tittel} ${r.ingress} ${r.omrade}`,
+      )
+    : [];
+  const corpusVocabulary = buildCorpusVocabulary(corpusHays);
 
   for (const subject of [...TUNED, ...UNTUNED]) {
-    report[subject] = await runSubject(subject);
+    report[subject] = await runSubject(subject, corpusVocabulary, corpusHays);
   }
 
   const outPath = path.join(process.cwd(), 'tmp', 'sakssok-meilisearch-law.json');

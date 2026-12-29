@@ -47,27 +47,38 @@ const STOPWORDS = new Set([
   'eøs',
 ]);
 
-let activeCorpusHays: string[] = [];
-let activeConcepts: SearchConcept[] | null = null;
-let activeDocFreq: Map<string, number> | null = null;
-let activeSubjectConceptIds: Set<string> = new Set();
+export type SakssokRelevanceProfile = {
+  query: string;
+  corpusHays: string[];
+  concepts: SearchConcept[];
+  documentFrequencies: Map<string, number>;
+  corpusSize: number;
+  subjectConceptIds: Set<string>;
+};
 
-export function setSakssokRelevanceCorpus(hays: string[], query: string, extraTerms: string[] = []): void {
-  activeCorpusHays = hays;
-  activeConcepts = buildSearchConcepts(query, extraTerms);
-  activeDocFreq = conceptDocumentFrequencies(activeCorpusHays, activeConcepts);
-  activeSubjectConceptIds = new Set(
-    buildSearchConcepts(query, [])
+export function createRelevanceProfile(input: {
+  corpusHays: string[];
+  query: string;
+  extraTerms?: string[];
+  corpusVocabulary?: Set<string>;
+}): SakssokRelevanceProfile {
+  const extraTerms = input.extraTerms ?? [];
+  const concepts = buildSearchConcepts(input.query, extraTerms, input.corpusVocabulary);
+  const documentFrequencies = conceptDocumentFrequencies(input.corpusHays, concepts);
+  const corpusSize = Math.max(input.corpusHays.length, 1);
+  const subjectConceptIds = new Set(
+    buildSearchConcepts(input.query, [], input.corpusVocabulary)
       .filter((c) => c.distinctive)
       .map((c) => c.id),
   );
-}
-
-export function clearSakssokRelevanceCorpus(): void {
-  activeCorpusHays = [];
-  activeConcepts = null;
-  activeDocFreq = null;
-  activeSubjectConceptIds = new Set();
+  return {
+    query: input.query,
+    corpusHays: input.corpusHays,
+    concepts,
+    documentFrequencies,
+    corpusSize,
+    subjectConceptIds,
+  };
 }
 
 export function meaningfulQueryTerms(query: string): string[] {
@@ -79,34 +90,34 @@ export function meaningfulQueryTerms(query: string): string[] {
     .filter((t) => t.length >= 3 && !STOPWORDS.has(t));
 }
 
-export function textRelevanceScore(
-  haystack: string,
-  query: string,
-  extraTerms: string[] = [],
-): number {
-  const concepts = activeConcepts ?? buildSearchConcepts(query, extraTerms);
-  const docFreq =
-    activeDocFreq ??
-    conceptDocumentFrequencies(activeCorpusHays.length ? activeCorpusHays : [haystack], concepts);
-  const corpusSize = Math.max(activeCorpusHays.length, 1);
-  return scoreHaystackWithConcepts(haystack, concepts, docFreq, corpusSize).score;
+export function textRelevanceScore(haystack: string, profile: SakssokRelevanceProfile): number {
+  return scoreHaystackWithConcepts(
+    haystack,
+    profile.concepts,
+    profile.documentFrequencies,
+    profile.corpusSize,
+  ).score;
 }
 
 export function passesRelevanceThreshold(
   haystack: string,
-  query: string,
-  extraTerms: string[] = [],
+  profile: SakssokRelevanceProfile,
 ): boolean {
-  const concepts = activeConcepts ?? buildSearchConcepts(query, extraTerms);
-  const docFreq =
-    activeDocFreq ??
-    conceptDocumentFrequencies(activeCorpusHays.length ? activeCorpusHays : [haystack], concepts);
-  const corpusSize = Math.max(activeCorpusHays.length, 1);
-  const subjectIds =
-    activeSubjectConceptIds.size > 0
-      ? activeSubjectConceptIds
-      : new Set(buildSearchConcepts(query, []).filter((c) => c.distinctive).map((c) => c.id));
-  return passesConceptRelevance(haystack, concepts, docFreq, corpusSize, {
-    subjectConceptIds: subjectIds,
-  });
+  return passesConceptRelevance(
+    haystack,
+    profile.concepts,
+    profile.documentFrequencies,
+    profile.corpusSize,
+    { subjectConceptIds: profile.subjectConceptIds },
+  );
+}
+
+/** @deprecated Bruk createRelevanceProfile på jobbkontekst. */
+export function setSakssokRelevanceCorpus(): void {
+  /* fjernet global tilstand */
+}
+
+/** @deprecated Bruk createRelevanceProfile på jobbkontekst. */
+export function clearSakssokRelevanceCorpus(): void {
+  /* fjernet global tilstand */
 }

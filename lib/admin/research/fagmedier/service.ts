@@ -9,8 +9,10 @@ import {
 import { loadAllFagmedierArticles } from '@/lib/admin/research/fagmedier/article-cache';
 import { fetchN8nDataTableRows } from '@/lib/admin/research/fagmedier/n8n-data-table';
 import {
+  createRelevanceProfile,
   passesRelevanceThreshold,
   textRelevanceScore,
+  type SakssokRelevanceProfile,
 } from '@/lib/admin/research/sakssok/query-terms';
 
 export type FagmedierArticleRow = {
@@ -96,7 +98,10 @@ export async function loadFagmedierFeedStatusForAdmin(): Promise<{
   return { rows, tableMissing: false };
 }
 
-export async function loadRssHeadlinesForSakssok(query: string): Promise<{
+export async function loadRssHeadlinesForSakssok(
+  query: string,
+  profile?: SakssokRelevanceProfile,
+): Promise<{
   rows: RssHeadlineRow[];
   error: string | null;
 }> {
@@ -112,6 +117,14 @@ export async function loadRssHeadlinesForSakssok(query: string): Promise<{
       error: `Kunne ikke laste nyhetsoverskrifter (rss_headline): ${fetched.reason}`,
     };
   }
+  const relevanceProfile =
+    profile ??
+    createRelevanceProfile({
+      corpusHays: [],
+      query,
+      extraTerms: [],
+    });
+
   const parsed: Array<RssHeadlineRow & { score: number }> = [];
   for (const raw of fetched.rows) {
     if (!raw || typeof raw !== 'object') continue;
@@ -120,14 +133,14 @@ export async function loadRssHeadlinesForSakssok(query: string): Promise<{
     const url = cell(row, 'url');
     if (!title || !url) continue;
     const hay = `${title} ${cell(row, 'ingress')}`;
-    if (!passesRelevanceThreshold(hay, query)) continue;
+    if (!passesRelevanceThreshold(hay, relevanceProfile)) continue;
     parsed.push({
       url,
       title,
       ingress: cell(row, 'ingress') || null,
       published_at: cell(row, 'published_at') || cell(row, 'publisert') || null,
       source: cell(row, 'source') || cell(row, 'kilde') || null,
-      score: textRelevanceScore(hay, query),
+      score: textRelevanceScore(hay, relevanceProfile),
     });
   }
   parsed.sort((a, b) => b.score - a.score);

@@ -1,25 +1,48 @@
 /**
- * Norwegian-oriented query expansion for relevance scoring (not Tesla-specific).
+ * Norwegian query token expansion with word-boundary matching (no short fragments).
  */
 
 const GEO_VARIANTS: Record<string, string[]> = {
-  norge: ['norge', 'norsk', 'norske', 'norges', 'norskregjering'],
+  norge: ['norge', 'norsk', 'norske', 'norges'],
   norsk: ['norsk', 'norske', 'norge', 'norges'],
   norske: ['norske', 'norsk', 'norge'],
   eu: ['eu', 'euens', 'eus'],
   sverige: ['sverige', 'svensk', 'svenske', 'sveriges'],
 };
 
+const MIN_STEM_LENGTH = 5;
+const MIN_VARIANT_LENGTH = 5;
+
 function trimSuffix(word: string, suffix: string): string | null {
-  if (word.length <= suffix.length + 2) return null;
+  if (word.length <= suffix.length + MIN_STEM_LENGTH - 1) return null;
   if (word.endsWith(suffix)) return word.slice(0, -suffix.length);
   return null;
 }
 
-/** Generate inflection/compound variants for a single token. */
-export function expandNorwegianToken(token: string): string[] {
+export function buildCorpusVocabulary(corpusHays: string[]): Set<string> {
+  const vocab = new Set<string>();
+  for (const hay of corpusHays) {
+    for (const token of hay
+      .toLowerCase()
+      .normalize('NFKC')
+      .split(/[^a-zæøå]+/i)) {
+      const t = token.trim();
+      if (t.length >= 4) vocab.add(t);
+    }
+  }
+  return vocab;
+}
+
+export type ExpandTokenOptions = {
+  corpusVocabulary?: Set<string>;
+};
+
+/** Generate safe inflection variants (no arbitrary compound fragments). */
+export function expandNorwegianToken(token: string, options: ExpandTokenOptions = {}): string[] {
   const base = token.toLowerCase();
+  const vocab = options.corpusVocabulary;
   const out = new Set<string>([base]);
+
   if (GEO_VARIANTS[base]) {
     for (const v of GEO_VARIANTS[base]) out.add(v);
   }
@@ -31,7 +54,6 @@ export function expandNorwegianToken(token: string): string[] {
     'dom',
     'skap',
     'verk',
-    'ende',
     'ende',
     'sjon',
     'jon',
@@ -48,103 +70,80 @@ export function expandNorwegianToken(token: string): string[] {
   ];
   for (const suf of suffixes) {
     const stem = trimSuffix(base, suf);
-    if (stem && stem.length >= 4) {
-      out.add(stem);
-      out.add(`${stem}e`);
-      out.add(`${stem}er`);
-      out.add(`${stem}et`);
-      out.add(`${stem}te`);
-      out.add(`${stem}de`);
-      out.add(`${stem}ning`);
-      out.add(`${stem}else`);
-    }
+    if (!stem || stem.length < MIN_STEM_LENGTH) continue;
+    const stemInCorpus = Boolean(vocab?.has(stem));
+    if (!stemInCorpus) continue;
+    out.add(stem);
+    if (`${stem}e`.length >= MIN_VARIANT_LENGTH) out.add(`${stem}e`);
+    if (`${stem}er`.length >= MIN_VARIANT_LENGTH) out.add(`${stem}er`);
+    if (`${stem}et`.length >= MIN_VARIANT_LENGTH) out.add(`${stem}et`);
+    if (`${stem}te`.length >= MIN_VARIANT_LENGTH) out.add(`${stem}te`);
+    if (`${stem}de`.length >= MIN_VARIANT_LENGTH) out.add(`${stem}de`);
+    if (`${stem}ning`.length >= MIN_VARIANT_LENGTH) out.add(`${stem}ning`);
+    if (`${stem}else`.length >= MIN_VARIANT_LENGTH) out.add(`${stem}else`);
   }
 
   if (base.endsWith('kjørende') || base.includes('kjørende')) {
     out.add('selvkjørende');
     out.add('selvkorende');
-    out.add('autonom');
-  }
-  if (base.includes('selv') && base.length >= 6) {
-    out.add('selvkjørende');
   }
 
-  // Simple compound splits (long tokens only).
-  if (base.length >= 10) {
+  if (base.endsWith('ning') && base.length >= 8) {
+    const stem = base.slice(0, -4);
+    if (stem.length >= MIN_STEM_LENGTH) {
+      for (const suf of ['er', 'ent', 'ende', 'ne', 'e', 'te', 'de']) {
+        const w = `${stem}${suf}`;
+        if (w.length >= MIN_VARIANT_LENGTH) out.add(w);
+      }
+    }
+  }
+
+  if (base.length >= 10 && vocab && vocab.size > 0) {
     for (let i = 4; i <= base.length - 4; i += 1) {
-      out.add(base.slice(0, i));
-      out.add(base.slice(i));
+      const left = base.slice(0, i);
+      const right = base.slice(i);
+      if (left.length >= 4 && right.length >= 4 && vocab.has(left) && vocab.has(right)) {
+        out.add(left);
+        out.add(right);
+      }
     }
   }
 
-  return [...out].filter((w) => w.length >= 3);
+  return [...out].filter((w) => {
+    if (w === base) return w.length >= 3;
+    return w.length >= MIN_VARIANT_LENGTH;
+  });
 }
 
-const RELATED_LEXICON: Array<{ triggers: string[]; adds: string[] }> = [
-  {
-    triggers: ['godkjen', 'godkjenn', 'typegodkjen', 'tillat'],
-    adds: ['godkjenning', 'godkjenner', 'godkjent', 'godkjenne', 'tillatelse', 'typegodkjenning'],
-  },
-  {
-    triggers: ['selvkjør', 'kjørende', 'autonom', 'fsd', 'adp'],
-    adds: ['selvkjørende', 'automatisk', 'kjøretøy', 'førerassistanse', 'typegodkjenning'],
-  },
-  {
-    triggers: ['bil', 'kjøretøy', 'vegtrafikk', 'motor'],
-    adds: ['bil', 'kjøretøy', 'vegtrafikk', 'trafikk', 'transport'],
-  },
-  {
-    triggers: ['sosiale', 'sosial', 'medium', 'medier'],
-    adds: ['sosiale', 'medier', 'barn', 'aldersgrense', 'mindreårige'],
-  },
-  {
-    triggers: ['aldersgrense', 'alder'],
-    adds: ['aldersgrense', 'mindreårige', 'barn', 'ungdom'],
-  },
-  {
-    triggers: ['datasenter', 'datasentre', 'server'],
-    adds: ['datasenter', 'datasentre', 'strøm', 'energi', 'kraft', 'forbruk'],
-  },
-  {
-    triggers: ['strøm', 'energi', 'kraft'],
-    adds: ['strøm', 'energi', 'kraft', 'forbruk', 'elektrisitet'],
-  },
-];
-
-export function deterministicRelatedTerms(tokens: string[]): string[] {
-  const hay = tokens.join(' ');
-  const extra = new Set<string>();
-  for (const row of RELATED_LEXICON) {
-    if (row.triggers.some((t) => hay.includes(t))) {
-      for (const a of row.adds) extra.add(a);
-    }
-  }
-  return [...extra];
+export function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-export function expandedSearchTerms(query: string, extra: string[] = []): string[] {
-  const tokens = query
-    .toLowerCase()
-    .normalize('NFKC')
-    .split(/[^a-zæøå0-9]+/i)
-    .map((t) => t.trim())
-    .filter((t) => t.length >= 2);
-  const expanded = new Set<string>();
-  for (const token of [...tokens, ...extra.map((e) => e.toLowerCase())]) {
-    for (const v of expandNorwegianToken(token)) expanded.add(v);
+/** Match variant as whole word (long tokens) or at word start only (short tokens). */
+export function haystackContainsVariant(haystack: string, variant: string): boolean {
+  const v = variant.toLowerCase();
+  if (!v) return false;
+  const lower = haystack.toLowerCase();
+  if (v.length >= MIN_VARIANT_LENGTH) {
+    const re = new RegExp(`(?:^|[^a-zæøå])${escapeRegExp(v)}`, 'i');
+    return re.test(lower);
   }
-  for (const related of deterministicRelatedTerms([...expanded])) {
-    for (const v of expandNorwegianToken(related)) expanded.add(v);
+  if (v.length === 4) {
+    const re = new RegExp(`(?:^|[^a-zæøå])${escapeRegExp(v)}(?:[^a-zæøå]|$)`, 'i');
+    return re.test(lower);
   }
-  return [...expanded].filter((t) => t.length >= 3);
+  if (v.length === 3) {
+    const re = new RegExp(`(?:^|[^a-zæøå])${escapeRegExp(v)}`, 'i');
+    return re.test(lower);
+  }
+  return false;
 }
 
 export function haystackMatchesExpandedTerms(haystack: string, terms: string[]): number {
-  const hay = haystack.toLowerCase();
   if (terms.length === 0) return 0;
   let matched = 0;
   for (const term of terms) {
-    if (hay.includes(term)) matched += 1;
+    if (haystackContainsVariant(haystack, term)) matched += 1;
   }
   return matched;
 }

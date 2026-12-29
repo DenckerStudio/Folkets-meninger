@@ -1,20 +1,40 @@
 import assert from 'node:assert/strict';
-import { textRelevanceScore } from '@/lib/admin/research/sakssok/query-terms';
+import {
+  createRelevanceProfile,
+  textRelevanceScore,
+  passesRelevanceThreshold,
+} from '@/lib/admin/research/sakssok/query-terms';
+import { buildCorpusVocabulary } from '@/lib/admin/research/sakssok/norwegian-query';
 
+const corpusHays = [
+  'Grønt lys for delvis selv-kjørende Teslaer i EU etter godkjenning',
+  'Ny studie om potter og planter i hagen',
+  'Kontakt oss for mer informasjon',
+];
+const vocab = buildCorpusVocabulary(corpusHays);
 const query = 'Tesla FSD godkjenning i Norge';
+const profile = createRelevanceProfile({
+  corpusHays,
+  query,
+  extraTerms: [],
+  corpusVocabulary: vocab,
+});
+
 const approvalHeadline =
   'Grønt lys for delvis selv-kjørende Teslaer i EU etter at EU godkjenner Teslas system';
 
-const scoreOldStem = textRelevanceScore(approvalHeadline, query, []);
 assert.ok(
-  scoreOldStem >= 0.35,
-  `expected inflected headline to match (score=${scoreOldStem})`,
+  textRelevanceScore(approvalHeadline, profile) >= 0.35,
+  'expected relevant Tesla headline to score high',
 );
 
-const unrelated = 'Ny studie om potter og planter i hagen';
-assert.ok(
-  textRelevanceScore(unrelated, query, []) < 0.2,
-  'unrelated headline should score low',
-);
+assert.ok(!passesRelevanceThreshold('Ta kontakt med oss om gulvbelegg', profile));
+
+const ulvProfile = createRelevanceProfile({
+  corpusHays: ['Ulvejakt og lisensfelling', 'Gulvbelegg i skolen'],
+  query: 'ulvejakt lisensfelling',
+  corpusVocabulary: buildCorpusVocabulary(['Ulvejakt og lisensfelling', 'Gulvbelegg i skolen']),
+});
+assert.ok(!passesRelevanceThreshold('Gulvbelegg i skolen', ulvProfile));
 
 console.log('query-terms.test.ts: ok');

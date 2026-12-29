@@ -1,5 +1,5 @@
 import { meaningfulQueryTerms } from '@/lib/admin/research/sakssok/query-terms';
-import { expandNorwegianToken } from '@/lib/admin/research/sakssok/norwegian-query';
+import { expandNorwegianToken, haystackContainsVariant } from '@/lib/admin/research/sakssok/norwegian-query';
 
 /** Terms that must not alone justify a match. */
 export const GENERIC_SEARCH_TERMS = new Set([
@@ -48,7 +48,11 @@ export type SearchConcept = {
   distinctive: boolean;
 };
 
-export function buildSearchConcepts(query: string, extraTerms: string[] = []): SearchConcept[] {
+export function buildSearchConcepts(
+  query: string,
+  extraTerms: string[] = [],
+  corpusVocabulary?: Set<string>,
+): SearchConcept[] {
   const raw = [...meaningfulQueryTerms(query), ...extraTerms.map((t) => t.toLowerCase())];
   const seen = new Set<string>();
   const concepts: SearchConcept[] = [];
@@ -56,10 +60,12 @@ export function buildSearchConcepts(query: string, extraTerms: string[] = []): S
     const base = token.toLowerCase();
     if (base.length < 3 || seen.has(base)) continue;
     seen.add(base);
-    const variants = [...new Set(expandNorwegianToken(base))].filter((v) => v.length >= 3);
+    const variants = [
+      ...new Set(expandNorwegianToken(base, { corpusVocabulary })),
+    ].filter((v) => v === base || v.length >= 5);
     concepts.push({
       id: base,
-      variants,
+      variants: variants.length > 0 ? variants : [base],
       distinctive: !GENERIC_SEARCH_TERMS.has(base),
     });
   }
@@ -74,8 +80,7 @@ export function conceptDocumentFrequencies(
   for (const concept of concepts) {
     let count = 0;
     for (const hay of corpusHays) {
-      const lower = hay.toLowerCase();
-      if (concept.variants.some((v) => lower.includes(v))) count += 1;
+      if (concept.variants.some((v) => haystackContainsVariant(hay, v))) count += 1;
     }
     df.set(concept.id, count);
   }
@@ -99,12 +104,11 @@ export function scoreHaystackWithConcepts(
   documentFrequencies: Map<string, number>,
   corpusSize: number,
 ): RelevanceScoreResult {
-  const hay = haystack.toLowerCase();
   let score = 0;
   let matchedDistinctive = 0;
   let matchedConcepts = 0;
   for (const concept of concepts) {
-    const hit = concept.variants.some((v) => hay.includes(v));
+    const hit = concept.variants.some((v) => haystackContainsVariant(haystack, v));
     if (!hit) continue;
     matchedConcepts += 1;
     const df = documentFrequencies.get(concept.id) ?? 0;
@@ -123,12 +127,13 @@ export function passesConceptRelevance(
   corpusSize: number,
   options: { subjectConceptIds?: Set<string> } = {},
 ): boolean {
-  const hay = haystack.toLowerCase();
   const subjectIds = options.subjectConceptIds;
   if (subjectIds && subjectIds.size > 0) {
     const subjectDistinctive = concepts.filter((c) => c.distinctive && subjectIds.has(c.id));
     if (subjectDistinctive.length > 0) {
-      const subjectHit = subjectDistinctive.some((c) => c.variants.some((v) => hay.includes(v)));
+      const subjectHit = subjectDistinctive.some((c) =>
+        c.variants.some((v) => haystackContainsVariant(haystack, v)),
+      );
       if (!subjectHit) return false;
     }
   }

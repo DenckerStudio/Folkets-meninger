@@ -4,10 +4,12 @@
  */
 import { readFile } from 'node:fs/promises';
 import type { FagmedierArticleRow } from '@/lib/admin/research/fagmedier/service';
-import { rankFagmedierForQuery } from '@/lib/admin/research/sakssok/search-sources';
+import { rankFagmedierForQuery } from '@/lib/admin/research/sakssok/fagmedier-hits';
 import { deterministicQueryExpansion } from '@/lib/admin/research/sakssok/local-ai';
 import { deriveLegalSearchQueries } from '@/lib/admin/research/sakssok/legal-search-terms';
-import { clearSakssokRelevanceCorpus, setSakssokRelevanceCorpus } from '@/lib/admin/research/sakssok/query-terms';
+import { buildCorpusVocabulary } from '@/lib/admin/research/sakssok/norwegian-query';
+import { createRelevanceProfile } from '@/lib/admin/research/sakssok/query-terms';
+import { fagmedierRowsToHits } from '@/lib/admin/research/sakssok/fagmedier-hits';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
 
 const QUERIES = [
@@ -51,26 +53,33 @@ async function main() {
   }
 
   const articles = await loadArticles(snapshotPath);
+  const corpusHays = articles.map((row) => `${row.tittel} ${row.ingress} ${row.omrade}`);
+  const corpusVocabulary = buildCorpusVocabulary(corpusHays);
   const report: Record<string, unknown> = { articleCount: articles.length, queries: {} };
 
-  const corpusHays = articles.map((row) => `${row.tittel} ${row.ingress} ${row.omrade}`);
-
   for (const query of QUERIES) {
-    const extra = deterministicQueryExpansion(query);
-    setSakssokRelevanceCorpus(corpusHays, query, extra);
-    const hits = rankFagmedierForQuery(articles, query, extra).slice(0, 8);
-    clearSakssokRelevanceCorpus();
-    const newsContext: SakssokSourceHit[] = hits.map((h) => ({
-      id: h.url,
-      title: h.tittel,
-      url: h.url,
-      domain: '',
-      snippet: h.tittel,
-      publishedAt: null,
-      sourceType: 'media',
-      outlet: h.kilde,
-    }));
-    const legalQueries = deriveLegalSearchQueries(query, newsContext);
+    const extra = deterministicQueryExpansion(query, corpusVocabulary);
+    const profile = createRelevanceProfile({
+      corpusHays,
+      query,
+      extraTerms: extra,
+      corpusVocabulary,
+    });
+    const hits = rankFagmedierForQuery(articles, profile).slice(0, 8);
+    const newsContext: SakssokSourceHit[] = fagmedierRowsToHits({
+      articles,
+      query,
+      extraTerms: extra,
+      profile,
+      limit: 12,
+    });
+    const legalQueries = deriveLegalSearchQueries({
+      searchQuery: query,
+      newsHits: newsContext,
+      hints: { norwegianTerms: extra, lawTitles: [], englishTerms: [] },
+      relevanceProfile: profile,
+      corpusVocabulary,
+    });
     (report.queries as Record<string, unknown>)[query] = {
       legalSearchQueries: legalQueries,
       topFagmedier: hits.map((h) => ({

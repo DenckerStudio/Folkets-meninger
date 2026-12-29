@@ -188,6 +188,7 @@ export async function runSakssokDossierJob(dossierId: string): Promise<void> {
     const loadNotes: string[] = [];
 
     const fagLoad = await beginSakssokSearchJob(row.problem_statement);
+    const searchCtx = fagLoad.context;
     if (fagLoad.fagmedierError) loadNotes.push(fagLoad.fagmedierError);
     if (fagLoad.fagmedierTruncated) {
       loadNotes.push(
@@ -208,7 +209,7 @@ export async function runSakssokDossierJob(dossierId: string): Promise<void> {
           item.id === sub.id ? { ...item, status: 'running' } : item,
         ),
       });
-      const result = await runSubSearch(sub, row.problem_statement);
+      const result = await runSubSearch(sub, searchCtx);
       if (result.error) loadNotes.push(result.error);
       const enriched = await enrichHitsWithPageText(result.hits, { maxFetches: 4 });
       allHits.push(...enriched);

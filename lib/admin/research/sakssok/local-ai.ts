@@ -115,12 +115,59 @@ Returner KUN gyldig JSON: en array med 3–8 norske søkeord eller korte fraser 
   });
 }
 
-export function deterministicQueryExpansion(problemStatement: string): string[] {
+export type LegalSearchHints = {
+  norwegianTerms: string[];
+  lawTitles: string[];
+  englishTerms: string[];
+};
+
+export async function proposeLegalSearchHintsWithLocalAi(
+  problemStatement: string,
+): Promise<LegalSearchHints | null> {
+  if (!isAnswerLlmConfigured()) return null;
+  return withSerializedAi(async () => {
+    const prompt = `Problem: «${problemStatement.slice(0, 320)}».
+Returner KUN gyldig JSON: {
+  "norwegianTerms": ["3-6 norske juridiske søkeord eller korte fraser"],
+  "lawTitles": ["0-4 sannsynlige titler på norsk lov eller forskrift, f.eks. Lov om … eller …loven"],
+  "englishTerms": ["1-3 engelske ord for EU/EØS-rettsakter, f.eks. type approval"]
+}
+Ingen forklaring.`;
+    try {
+      const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 25_000 });
+      const jsonMatch = raw.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) return null;
+      const parsed = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
+      const pick = (key: string): string[] => {
+        const val = parsed[key];
+        if (!Array.isArray(val)) return [];
+        return val
+          .map((v) => (typeof v === 'string' ? v.trim().toLowerCase() : ''))
+          .filter((t) => t.length >= 3 && t.length <= 100)
+          .slice(0, 8);
+      };
+      return {
+        norwegianTerms: pick('norwegianTerms'),
+        lawTitles: pick('lawTitles'),
+        englishTerms: pick('englishTerms'),
+      };
+    } catch {
+      return null;
+    }
+  });
+}
+
+export function deterministicQueryExpansion(
+  problemStatement: string,
+  corpusVocabulary?: Set<string>,
+): string[] {
   const out = new Set<string>();
   for (const token of meaningfulQueryTerms(problemStatement)) {
-    for (const v of expandNorwegianToken(token)) out.add(v);
+    for (const v of expandNorwegianToken(token, { corpusVocabulary })) {
+      if (v.length >= 5 || v === token.toLowerCase()) out.add(v);
+    }
   }
-  return [...out].filter((t) => t.length >= 3).slice(0, 12);
+  return [...out].slice(0, 12);
 }
 
 export function validateStatusSummaryAgainstSources(input: {
