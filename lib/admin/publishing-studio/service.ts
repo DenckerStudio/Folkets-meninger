@@ -431,6 +431,24 @@ export async function hasActiveSomeDraftFingerprint(
   return { exists: Boolean(data), tableMissing: false };
 }
 
+export async function findSomeDraftByGenerationFingerprint(
+  channel: string,
+  fingerprint: string,
+): Promise<SomeDraftRow | null> {
+  const service = getServiceSupabase();
+  const { data, error } = await service
+    .from('publishing_some_drafts')
+    .select(SOME_SELECT)
+    .eq('channel', channel)
+    .eq('generation_fingerprint', fingerprint)
+    .neq('workflow_status', 'avvist')
+    .order('updated_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error || !data) return null;
+  return parseSomeRow(data as Record<string, unknown>);
+}
+
 export async function createAutoSomeDraftIfAbsent(
   input: Record<string, unknown>,
   actorUserId: string | null,
@@ -441,6 +459,9 @@ export async function createAutoSomeDraftIfAbsent(
   error?: string;
 }> {
   const service = getServiceSupabase();
+  const channel = String(input.channel ?? '');
+  const fingerprint =
+    typeof input.generation_fingerprint === 'string' ? input.generation_fingerprint : null;
   const insertPayload = {
     channel: input.channel,
     body_text: input.body_text ?? '',
@@ -466,7 +487,11 @@ export async function createAutoSomeDraftIfAbsent(
 
   if (error) {
     if (error.code === '23505') {
-      return { status: 'duplicate', draft: null, tableMissing: false };
+      const existing =
+        channel && fingerprint
+          ? await findSomeDraftByGenerationFingerprint(channel, fingerprint)
+          : null;
+      return { status: 'duplicate', draft: existing, tableMissing: false };
     }
     logPostgrestError('[admin/publishing-studio] auto create some', error);
     return {

@@ -15,7 +15,7 @@ export const adminHubRoutes = {
   kalender: `${routes.admin}/kalender`,
   innhold: {
     sak: `${routes.admin}/innhold/sak-avstemninger`,
-    terskelKandidater: `${routes.admin}/innhold/terskel-kandidater`,
+    terskelKandidater: `${routes.adminSak}?fane=kandidater`,
     vekkerklokkeRapporter: `${routes.admin}/innhold/vekkerklokke-rapport`,
     redaksjonspult: `${routes.admin}/innhold/redaksjonspult`,
     blogg: `${routes.admin}/innhold/blogg`,
@@ -279,6 +279,17 @@ export const ADMIN_LEGACY_PATH_REDIRECTS: readonly AdminLegacyRedirect[] = [
   {
     sourcePath: '/dashboard/admin/innhold/blogg',
     destinationPath: `${adminHubRoutes.innhold.publiseringsstudio}?fane=blogg`,
+  },
+  {
+    sourcePath: '/dashboard/admin/innhold/terskel-kandidater',
+    destinationPath: adminHubRoutes.innhold.terskelKandidater,
+    preserveQuery: true,
+    remapSearch: (search) => {
+      const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+      params.set('fane', 'kandidater');
+      const qs = params.toString();
+      return qs ? `${adminHubRoutes.innhold.sak}?${qs}` : adminHubRoutes.innhold.terskelKandidater;
+    },
   },
   {
     sourcePath: '/dashboard/admin/innhold/redaksjonspult/gjennomgang',

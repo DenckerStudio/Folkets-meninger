@@ -99,7 +99,7 @@ export const routes = {
   adminEmbeddings: `${DASHBOARD_PREFIX}/admin/data/embeddings`,
   adminValgomatPartistandpunkt: `${DASHBOARD_PREFIX}/admin/data/valgomat-partistandpunkt`,
   adminSak: `${DASHBOARD_PREFIX}/admin/innhold/sak-avstemninger`,
-  adminPollThresholdCandidates: `${DASHBOARD_PREFIX}/admin/innhold/terskel-kandidater`,
+  adminPollThresholdCandidates: `${DASHBOARD_PREFIX}/admin/innhold/sak-avstemninger?fane=kandidater`,
   adminWakeupReports: `${DASHBOARD_PREFIX}/admin/innhold/vekkerklokke-rapport`,
   adminPubliseringsstudio: `${DASHBOARD_PREFIX}/admin/innhold/publiseringsstudio`,
   adminOrdVsHandling: `${DASHBOARD_PREFIX}/admin/innhold/ord-vs-handling`,

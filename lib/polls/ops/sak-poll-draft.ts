@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { resolveResearchTopicSuggestedIssueId } from '@/lib/admin/research/topic-sak-poll';
-import { buildResearchTopicPollSourceUrls } from '@/lib/admin/research/topic-sak-poll';
+import {
+  buildResearchTopicNeutralSummary,
+  buildResearchTopicPollSourceUrls,
+  buildResearchTopicPublicTitle,
+} from '@/lib/admin/research/topic-sak-poll';
 import { getResearchTopicByIdResult } from '@/lib/admin/research/topic-service';
 import { validateResearchTopicSakPollIngress } from '@/lib/admin/research/topic-sak-poll-client';
 import { validateResearchTopicPublicString } from '@/lib/research-topics/public-strings';
@@ -217,15 +221,32 @@ export async function createOpsSakPollDraft(
     return mapOpsFailure('poll_exists', pollId);
   }
 
-  const { error: issueError } = await service.from('stortinget_issues').upsert({
-    id: issueId,
-    title: input.title,
-    summary: input.neutral_summary,
-    last_synced_at: new Date().toISOString(),
-  });
-  if (issueError) {
-    logPostgrestError('[ops/sak-poll-draft] upsert issue', issueError);
+  const { data: existingIssue, error: existingIssueError } = await service
+    .from('stortinget_issues')
+    .select('id')
+    .eq('id', issueId)
+    .maybeSingle();
+  if (existingIssueError) {
+    logPostgrestError('[ops/sak-poll-draft] load issue', existingIssueError);
     return mapOpsFailure('db_error');
+  }
+  if (!existingIssue) {
+    const sourceTitle =
+      buildResearchTopicPublicTitle(topic.output)?.trim() ||
+      issueId;
+    const sourceSummary = buildResearchTopicNeutralSummary(topic.output);
+    const { error: issueError } = await service.from('stortinget_issues').insert({
+      id: issueId,
+      title: sourceTitle.slice(0, STORTINGET_POLL_TITLE_MAX),
+      summary: sourceSummary.hasContent
+        ? sourceSummary.text.trim().slice(0, STORTINGET_POLL_NEUTRAL_SUMMARY_MAX)
+        : null,
+      last_synced_at: new Date().toISOString(),
+    });
+    if (issueError) {
+      logPostgrestError('[ops/sak-poll-draft] insert issue', issueError);
+      return mapOpsFailure('db_error');
+    }
   }
 
   const generation_metadata: Record<string, unknown> = {
