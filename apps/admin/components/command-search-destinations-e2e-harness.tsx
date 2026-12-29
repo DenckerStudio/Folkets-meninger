@@ -6,6 +6,7 @@ import { AdminUsersTable } from '@/components/admin/admin-users-table';
 import { AdminHindsightPanel } from '@/components/admin/ops-tools/admin-hindsight-panel';
 import { AdminShlinkPanel } from '@/components/admin/ops-tools/admin-shlink-panel';
 import type { AdminOpsToolConfig } from '@/lib/admin/ops-tools/admin-ops-tools-config';
+import { DEFAULT_SHLINK_BASE_URL } from '@/lib/admin/shlink/defaults';
 import { parseBrukereOpenUserId } from '@/lib/admin/users/parse-brukere-open-query';
 
 const E2E_SHLINK_API = '/api/e2e/command-search/shlink';
@@ -19,7 +20,7 @@ const SHLINK_TOOL: AdminOpsToolConfig = {
   description: 'E2E — samme panel som i Publiseringsstudio.',
   envVar: 'SHLINK_API_URL',
   panelKind: 'shlink',
-  url: 'https://lenke.heyklever.app',
+  url: DEFAULT_SHLINK_BASE_URL,
 };
 
 const HINDSIGHT_TOOL: AdminOpsToolConfig = {
