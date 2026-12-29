@@ -1,7 +1,8 @@
 import 'server-only';
 
-import { validateAdminToolUrl } from '@/lib/admin/ops-tools/validate-admin-tool-url';
-import { fetchJsonWithTimeout, type FetchFn } from '@/lib/admin/system-health/fetch-json';
+import { validateAdminToolUrl, validatePublicAdminBrowserUrl } from '@/lib/admin/ops-tools/validate-admin-tool-url';
+import { responseBodyLooksLikeHtml, type FetchFn } from '@/lib/admin/system-health/fetch-json';
+import { SYSTEM_HEALTH_FETCH_TIMEOUT_MS } from '@/lib/admin/system-health/types';
 
 import type {
   AdminUnlighthouseCategoryScores,
@@ -14,6 +15,9 @@ export type {
   AdminUnlighthousePageScore,
   AdminUnlighthouseSummaryResult,
 } from '@/lib/admin/analytics/unlighthouse-summary.shared';
+
+const LOW_SCORE_THRESHOLD = 50;
+const MAX_PAGES = 12;
 
 function readUnlighthouseAdminUrl(): string | null {
   return validateAdminToolUrl(process.env.UNLIGHTHOUSE_ADMIN_URL?.trim());
@@ -108,6 +112,26 @@ function generatedAtFromPayload(json: unknown): string | null {
   return null;
 }
 
+function pageHasLowScore(scores: AdminUnlighthouseCategoryScores): boolean {
+  return (
+    (scores.performance != null && scores.performance < LOW_SCORE_THRESHOLD) ||
+    (scores.accessibility != null && scores.accessibility < LOW_SCORE_THRESHOLD) ||
+    (scores.seo != null && scores.seo < LOW_SCORE_THRESHOLD) ||
+    (scores.bestPractices != null && scores.bestPractices < LOW_SCORE_THRESHOLD)
+  );
+}
+
+function worstPageScore(scores: AdminUnlighthouseCategoryScores): number {
+  const values = [
+    scores.performance,
+    scores.accessibility,
+    scores.seo,
+    scores.bestPractices,
+  ].filter((value): value is number => value != null);
+  if (values.length === 0) return 101;
+  return Math.min(...values);
+}
+
 function parseUnlighthousePayload(
   json: unknown,
 ): { generatedAt: string | null; pages: AdminUnlighthousePageScore[] } | null {
@@ -125,18 +149,22 @@ function parseUnlighthousePayload(
       report && typeof report === 'object'
         ? (report as Record<string, unknown>).categories ?? report
         : row.categories;
+    const scores = scoresFromCategories(categories);
     pages.push({
       path,
-      scores: scoresFromCategories(categories),
+      scores,
+      belowThreshold: pageHasLowScore(scores),
     });
   }
 
   if (pages.length === 0 && json && typeof json === 'object' && !Array.isArray(json)) {
     const root = json as Record<string, unknown>;
     if (root.categories) {
+      const scores = scoresFromCategories(root.categories);
       pages.push({
         path: '/',
-        scores: scoresFromCategories(root.categories),
+        scores,
+        belowThreshold: pageHasLowScore(scores),
       });
     }
   }
@@ -161,41 +189,90 @@ function averageScores(pages: AdminUnlighthousePageScore[]): AdminUnlighthouseCa
   return aggregate;
 }
 
+function sortPagesByLowestScore(pages: AdminUnlighthousePageScore[]): AdminUnlighthousePageScore[] {
+  return [...pages].sort((a, b) => worstPageScore(a.scores) - worstPageScore(b.scores));
+}
+
+async function fetchUnlighthouseReportJson(
+  reportUrl: string,
+  fetchImpl: FetchFn,
+): Promise<{ ok: true; data: unknown } | { ok: false; reason: 'timeout' | 'network' | 'http' | 'invalid_response'; status?: number }> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), SYSTEM_HEALTH_FETCH_TIMEOUT_MS);
+  try {
+    const response = await fetchImpl(reportUrl, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      return { ok: false, reason: 'http', status: response.status };
+    }
+    const contentType = response.headers.get('content-type');
+    const text = await response.text();
+    if (responseBodyLooksLikeHtml(contentType, text)) {
+      return { ok: false, reason: 'invalid_response' };
+    }
+    const trimmed = text.trim();
+    if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) {
+      return { ok: false, reason: 'invalid_response' };
+    }
+    try {
+      return { ok: true, data: JSON.parse(text) as unknown };
+    } catch {
+      return { ok: false, reason: 'invalid_response' };
+    }
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      return { ok: false, reason: 'timeout' };
+    }
+    return { ok: false, reason: 'network' };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 export async function loadAdminUnlighthouseSummary(
   fetchImpl: FetchFn = fetch,
 ): Promise<AdminUnlighthouseSummaryResult> {
   const { adminUrl, reportUrl } = resolveUnlighthouseReportUrl();
+  const browserAdminUrl =
+    validatePublicAdminBrowserUrl(adminUrl) ??
+    validatePublicAdminBrowserUrl(process.env.UNLIGHTHOUSE_ADMIN_URL?.trim());
+
   if (!reportUrl) {
     return { status: 'not_configured' };
   }
 
-  const result = await fetchJsonWithTimeout<unknown>(
-    reportUrl,
-    {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-    },
-    fetchImpl,
-  );
+  const result = await fetchUnlighthouseReportJson(reportUrl, fetchImpl);
 
   if (!result.ok) {
-    return adminUrl
-      ? { status: 'unavailable', adminUrl }
-      : { status: 'unavailable' };
+    return {
+      status: 'unavailable',
+      ...(browserAdminUrl ? { browserAdminUrl } : {}),
+      message:
+        result.reason === 'invalid_response'
+          ? 'Unlighthouse-rapporten var ikke gyldig JSON (sjekk tilgang og URL).'
+          : undefined,
+    };
   }
 
   const parsed = parseUnlighthousePayload(result.data);
   if (!parsed) {
-    return adminUrl
-      ? { status: 'unavailable', adminUrl }
-      : { status: 'unavailable' };
+    return {
+      status: 'unavailable',
+      ...(browserAdminUrl ? { browserAdminUrl } : {}),
+      message: 'Unlighthouse-rapporten inneholdt ingen sider.',
+    };
   }
+
+  const sortedPages = sortPagesByLowestScore(parsed.pages).slice(0, MAX_PAGES);
 
   return {
     status: 'ready',
-    adminUrl: adminUrl ?? reportUrl,
+    browserAdminUrl,
     generatedAt: parsed.generatedAt,
     aggregate: averageScores(parsed.pages),
-    pages: parsed.pages.slice(0, 8),
+    pages: sortedPages,
   };
 }

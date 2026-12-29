@@ -290,7 +290,7 @@ export default function AdminStatistikkClient({
       <p className="text-sm text-muted-foreground">
         Fire faner med native tall fra Rybbit (primær), Umami (sammenligning), plattform og
         Unlighthouse. Periodefilteret styrer førsteparts telling, oversiktskort og delingslenker;
-        Shlink viser livstidstal. Drift og overvåkning finner du under «Drift og helse» i menyen.
+        Shlink viser livstidstal.
       </p>
 
       <AdminStatistikkPeriodToolbar

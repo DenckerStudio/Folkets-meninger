@@ -130,7 +130,7 @@ export default function AdminEmbeddingsClient({
               <h4 className="font-semibold text-foreground">Embedding-tjeneste</h4>
               {pipelinePending !== null ? (
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Kø for tekstvektorer:{' '}
+                  Pipeline-kø (ventende tekstbiter):{' '}
                   <span className="font-semibold tabular-nums text-foreground">
                     {formatInt(pipelinePending)}
                   </span>
@@ -157,7 +157,9 @@ export default function AdminEmbeddingsClient({
                     <p>Uten v2-vektor: {formatInt(initialData.v2.missingVector)}</p>
                     <p>Siste v2-kjøring: {formatNbDate(initialData.v2.lastRunAt)}</p>
                     {pendingV2Total !== null ? (
-                      <p>Kø for tekstvektorer: {formatInt(pendingV2Total)} ventende</p>
+                      <p>
+                        Backlog (pending_v2_total): {formatInt(pendingV2Total)} ventende i databasen
+                      </p>
                     ) : null}
                   </div>
                 }

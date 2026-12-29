@@ -8,14 +8,21 @@ export type AdminUnlighthouseCategoryScores = {
 export type AdminUnlighthousePageScore = {
   path: string;
   scores: AdminUnlighthouseCategoryScores;
+  /** Minst én kategori under 50 */
+  belowThreshold?: boolean;
 };
 
 export type AdminUnlighthouseSummaryResult =
   | { status: 'not_configured' }
-  | { status: 'unavailable'; adminUrl?: string }
+  | {
+      status: 'unavailable';
+      /** Kun offentlige URL-er — aldri interne/LAN-adresser i nettleserlenker */
+      browserAdminUrl?: string;
+      message?: string;
+    }
   | {
       status: 'ready';
-      adminUrl: string;
+      browserAdminUrl: string | null;
       generatedAt: string | null;
       aggregate: AdminUnlighthouseCategoryScores;
       pages: AdminUnlighthousePageScore[];

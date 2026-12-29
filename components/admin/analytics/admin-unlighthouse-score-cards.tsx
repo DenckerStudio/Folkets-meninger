@@ -60,11 +60,11 @@ export function AdminUnlighthouseScoreCards({ state }: Props) {
     );
   }
   if (data.status === 'unavailable') {
-    const openHref = 'adminUrl' in data ? data.adminUrl : undefined;
+    const openHref = data.browserAdminUrl;
     return (
       <div className="space-y-2">
         <p className="text-sm text-muted-foreground" role="status">
-          Ingen Unlighthouse-rapport er tilgjengelig akkurat nå.
+          {data.message ?? 'Ingen Unlighthouse-rapport er tilgjengelig akkurat nå.'}
         </p>
         {openHref ? (
           <a
@@ -101,18 +101,20 @@ export function AdminUnlighthouseScoreCards({ state }: Props) {
             {generated ? `Siste kjøring: ${generated}` : 'Siste kjøringstidspunkt er ukjent'}
           </p>
         </div>
-        <a
-          href={data.adminUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={cn(
-            'inline-flex min-h-11 shrink-0 items-center rounded-lg border border-border px-4 text-sm font-medium text-foreground hover:bg-muted/50',
-            VURDER_FOCUS_RING,
-          )}
-        >
-          Full rapport
-          <span aria-hidden="true"> ↗</span>
-        </a>
+        {data.browserAdminUrl ? (
+          <a
+            href={data.browserAdminUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(
+              'inline-flex min-h-11 shrink-0 items-center rounded-lg border border-border px-4 text-sm font-medium text-foreground hover:bg-muted/50',
+              VURDER_FOCUS_RING,
+            )}
+          >
+            Full rapport
+            <span aria-hidden="true"> ↗</span>
+          </a>
+        ) : null}
       </div>
       <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
         {cards.map((card) => (
@@ -131,8 +133,21 @@ export function AdminUnlighthouseScoreCards({ state }: Props) {
         <>
           <ul className="divide-y divide-border rounded-xl border border-border md:hidden" data-testid="admin-unlighthouse-pages-cards">
             {data.pages.map((page) => (
-              <li key={page.path} className="space-y-1 px-3 py-3">
-                <p className="font-mono text-xs text-foreground break-all">{page.path}</p>
+              <li
+                key={page.path}
+                className={cn(
+                  'space-y-1 px-3 py-3',
+                  page.belowThreshold ? 'bg-destructive/5' : undefined,
+                )}
+              >
+                <p className="font-mono text-xs text-foreground break-all">
+                  {page.path}
+                  {page.belowThreshold ? (
+                    <span className="ml-2 font-sans text-xs font-medium text-destructive">
+                      Lav score
+                    </span>
+                  ) : null}
+                </p>
                 <p className="text-sm text-muted-foreground">
                   Ytelse: <span className="tabular-nums text-foreground">{scoreLabel(page.scores.performance)}</span>
                   {' · '}
@@ -153,9 +168,20 @@ export function AdminUnlighthouseScoreCards({ state }: Props) {
               </thead>
               <tbody>
                 {data.pages.map((page) => (
-                  <tr key={page.path} className="border-b border-border/60 last:border-0">
+                  <tr
+                    key={page.path}
+                    className={cn(
+                      'border-b border-border/60 last:border-0',
+                      page.belowThreshold ? 'bg-destructive/5' : undefined,
+                    )}
+                  >
                     <td className="max-w-[14rem] truncate px-3 py-2 font-mono text-xs lg:max-w-none">
                       {page.path}
+                      {page.belowThreshold ? (
+                        <span className="ml-2 font-sans text-xs font-medium text-destructive">
+                          Lav
+                        </span>
+                      ) : null}
                     </td>
                     <td className="px-3 py-2 tabular-nums">{scoreLabel(page.scores.performance)}</td>
                     <td className="px-3 py-2 tabular-nums">{scoreLabel(page.scores.seo)}</td>

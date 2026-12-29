@@ -143,7 +143,14 @@ const errorLike = mapRecommendationActions(
     links: [{ label: 'Feil', path: '/blogg' }],
   }),
 );
-assert.ok(errorLike.some((a) => a.type === 'stat_tab' && a.tab === 'ytelse-seo'));
+assert.ok(
+  errorLike.some(
+    (a) =>
+      a.type === 'link' &&
+      a.label === 'Se feil' &&
+      a.href.includes('#admin-drift-glitchtip'),
+  ),
+);
 
 const notErrorItem = baseItem({
   kind: 'issue',

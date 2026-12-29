@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { AdminStatistikkE2eHarness } from '@/admin-components/admin-statistikk-e2e-harness';
 
 export const dynamic = 'force-dynamic';
@@ -13,6 +13,10 @@ export default async function AdminStatistikkE2ePage({
   }
   const resolved = await searchParams;
   const faneRaw = Array.isArray(resolved.fane) ? resolved.fane[0] : resolved.fane;
+
+  if (faneRaw?.trim() === 'feil') {
+    redirect('/e2e/admin-drift#admin-drift-glitchtip');
+  }
 
   return <AdminStatistikkE2eHarness initialLegacyFane={faneRaw ?? null} />;
 }
