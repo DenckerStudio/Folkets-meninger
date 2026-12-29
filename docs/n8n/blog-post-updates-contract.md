@@ -93,7 +93,7 @@ autoritativ sannhet når teksten valideres.
 
 | provider | kind | Felter | Verifisering |
 |----------|------|--------|--------------|
-| `stortinget` | `votering` | `sak_id`, `votering_id` | Henter voteringer og sak fra `data.stortinget.no` uten cache; `sak_id`/`votering_id` i `source_corpus`; `body_markdown` må nevne sakens offentlige Prop./Innst./Dokument 8 eller **minst to** ikke-generelle ord fra sakstittel (hele ord), og stemmetal som matcher Stortinget (inkl. enstemmig `-1`). Tall i teksten må finnes i stemmedata **eller** i server-hentet `kortvedtak`/`vedtakstekst` for samme sak (f.eks. rammeområde/kr i statsbudsjett); kun i `source_corpus` → `422`. Dokumentreferanser (inkl. kommaliste som «Prop. …, Innst. …») fjernes før tallkontroll. |
+| `stortinget` | `votering` | `sak_id`, `votering_id` | Henter voteringer og sak fra `data.stortinget.no` uten cache; `sak_id` må matche `sak.id` fra API; `sak_id`/`votering_id` i `source_corpus`; `body_markdown` må nevne sakens offentlige Prop./Innst./Dokument 8 eller **minst to** ikke-generelle ord fra sakstittel (hele ord), og stemmetal som matcher **valgt** votering (inkl. enstemmig `-1`). Tall må finnes i valgt votering, **andre voteringer samme kalenderdag (Europe/Oslo)** på samme sak (tema/stemmetal), og/eller server-hentet `kortvedtak`/`vedtakstekst`; kun i `source_corpus` → `422`. Grupperte beløp med mellomrom må stemme ordrett (permisjon av chunk feiler). Strengt parsede dokumentreferanser (inkl. `Dokument 8:316 (2025-2026)` uten bokstav) fjernes før tallkontroll — tekst mellom prefiks og sesjon tas ikke med. |
 | `stortinget` | `horing` | `horing_id` | Henter høring fra Stortinget; høring/sak må matche innleggets `relatedHoringIds` / `relatedSakIds`; `body_markdown` må nevne offentlig dokumentref./tittel og `horing_id` kan stå kun i `source_corpus`. |
 | `stortinget` | `sak` | `sak_id` | Henter sak fra Stortinget; `sak_id` i `source_corpus` (ikke påkrevd i offentlig tekst); hendelsesdato fra siste reelle dato i **saksgang** (ekskl. `01.01.0001`). |
 | `external` | — | `primary_source_url`, `subject_identifiers[]` (valgfritt, kun hint) | `primary_source_url` må være i `sources`. Server henter HTML, leser `href` (Stortinget `Sak/?p=`, `Horing/?p=`, `/id/PRP/{nr}/{sesjon}/…` med sesjon `20262027`→2026–2027) og primær artikkeltekst inkl. `article-header`/ingress (uten nettsted-nav og «les også»). Dokumentreferanser normaliseres (HTML-entiteter, bindestrek-varianter); Dokument 8 krever bokstav og sesjon. **Kun** treff mot Prop./Innst./Meld. St./Dokument 8 fra innleggets saker/høringer i primærteksten, eller bekreftende sak/PRP-lenke (PRP følges til `Sak/?p=` og må treffe innleggets `sak_id`). `jf.` andre Prop.-nr. avvises ikke. Feil **hovedtema** → `422`. Unikhet bygges fra Stortingets `/eksport/saker` per **`sesjonid`** (nyeste sesjon `2026-2027` + aktiv env + foregående + sesjoner i tekst), parallelt med tak, uten HTTP-cache. For mange påkrevde sesjoner eller hentefeil → partial indeks → **utkast** uten sakslenke. Dokument 8 uten sesjon → **utkast**. Publiseringsdato fra `article:published_time` (ikke `modified`). |
@@ -122,10 +122,10 @@ beskriver stemme mot eller partiet hadde alternativt forslag.
 - `update_date`: gyldig kalenderdato `YYYY-MM-DD` i **Europe/Oslo**, ikke i fremtiden, må være **samme
   kalenderdag** som verifisert hendelsesdato fra Stortinget/primærkilde, og må være **etter**
   innleggets `publishedAt`.
-- Tall i `body_markdown` må finnes i server-verifisert materiale: stemmedata og/eller offisiell
-  `kortvedtak`/`vedtakstekst` for samme sak (hentet av serveren), eller i hentet primærkilde ved
-  `external`. `source_corpus` alene er ikke nok for tall som ikke også finnes i det autoritative
-  materialet.
+- Tall i `body_markdown` må finnes i server-verifisert materiale: stemmedata (valgt votering +
+  øvrige voteringer samme behandlingsdag), offisiell `kortvedtak`/`vedtakstekst`, eller hentet
+  primærkilde ved `external`. Enkeltcifre (f.eks. forslagsnummer) og beløp med tusenskille
+  valideres med egne regler. `source_corpus` alene er ikke nok.
 - Ved motstand/mot-parti: `missing_counterpart` eller `both_sides_covered: true` (se over).
 - Alle http(s)-lenker i `body_markdown` må være blant `sources`.
 

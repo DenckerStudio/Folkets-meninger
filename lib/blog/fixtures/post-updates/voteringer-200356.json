@@ -1,0 +1,38 @@
+{
+  "sak_id": 200356,
+  "sak_votering_liste": [
+    {
+      "votering_id": 28742,
+      "antall_for": 22,
+      "antall_mot": 77,
+      "antall_ikke_tilstede": 70,
+      "vedtatt": false,
+      "votering_tema": "Forslag nr. 1 på vegne av H og Sp.",
+      "votering_tid": "/Date(1796135414090+0100)/",
+      "alternativ_votering_id": -1,
+      "sak_id": 200356
+    },
+    {
+      "votering_id": 28743,
+      "antall_for": 23,
+      "antall_mot": 77,
+      "antall_ikke_tilstede": 69,
+      "vedtatt": false,
+      "votering_tema": "Forslag nr. 2 på vegne av H og Sp.",
+      "votering_tid": "/Date(1796135437757+0100)/",
+      "alternativ_votering_id": -1,
+      "sak_id": 200356
+    },
+    {
+      "votering_id": 28744,
+      "antall_for": 80,
+      "antall_mot": 19,
+      "antall_ikke_tilstede": 70,
+      "vedtatt": true,
+      "votering_tema": "Innstillingens tilråding",
+      "votering_tid": "/Date(1796135471330+0100)/",
+      "alternativ_votering_id": -1,
+      "sak_id": 200356
+    }
+  ]
+}

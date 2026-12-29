@@ -7,7 +7,12 @@ import {
   parseCanonicalDocumentRef,
   stripDocumentReferencesForNumberCheck,
 } from '@/lib/blog/post-update-document-ref';
-import { corpusContainsExactToken } from '@/lib/blog/post-update-text-match';
+import { isoCalendarDateInOsloFromInstant } from '@/lib/blog/post-update-date';
+import {
+  corpusContainsExactNumericToken,
+  corpusContainsExactToken,
+  numbersMentionedForAuthorityCheck,
+} from '@/lib/blog/post-update-text-match';
 import { sakVoteringTimeMs } from '@/lib/stortinget-voteringer';
 import { stripMarkdownForWordCount } from '@/lib/blog/validate-editorial-blog-draft';
 import { trustedDocumentIdentifiersFromHearing, trustedDocumentIdentifiersFromSakDetail } from '@/lib/blog/post-update-public-identifiers';
@@ -93,16 +98,37 @@ function bodyMatchesDistinctiveTitle(bodyMarkdown: string, titleWords: string[])
   return false;
 }
 
-function numbersMentionedInText(text: string): string[] {
-  const plain = stripDocumentReferencesForNumberCheck(
+function plainTextForNumberExtraction(text: string): string {
+  return stripDocumentReferencesForNumberCheck(
     stripMarkdownForWordCount(text)
       .replace(/\b20\d{2}-\d{2}-\d{2}\b/g, ' ')
       .replace(new RegExp(`\\b\\d{1,2}\\.\\s*${NB_MONTHS}\\s+(?:19|20)\\d{2}\\b`, 'gi'), ' ')
       .replace(new RegExp(`\\b\\d{1,2}\\.\\s*${NB_MONTHS}\\b`, 'gi'), ' '),
   );
-  return [...plain.matchAll(/\b\d+\b/g)]
-    .map((m) => m[0])
-    .filter((value) => !(value.length === 4 && value >= '1900' && value <= '2099'));
+}
+
+function numbersMentionedInText(text: string): string[] {
+  return numbersMentionedForAuthorityCheck(plainTextForNumberExtraction(text));
+}
+
+export function buildSameDayVoteringAuthorityCorpus(args: {
+  sakId: string;
+  selected: SakVotering;
+  allOnSak: SakVotering[];
+}): string {
+  const selectedMs = sakVoteringTimeMs(args.selected);
+  const selectedIso = selectedMs ? new Date(selectedMs).toISOString() : null;
+  const selectedDay = isoCalendarDateInOsloFromInstant(selectedIso);
+  if (!selectedDay) return '';
+  const parts: string[] = [];
+  for (const votering of args.allOnSak) {
+    const ms = sakVoteringTimeMs(votering);
+    const iso = ms ? new Date(ms).toISOString() : null;
+    const day = isoCalendarDateInOsloFromInstant(iso);
+    if (day !== selectedDay) continue;
+    parts.push(buildVoteringAuthoritativeCorpus({ sakId: args.sakId, votering }));
+  }
+  return parts.join('\n---\n');
 }
 
 export function buildVoteringAuthoritativeCorpus(args: {
@@ -224,11 +250,17 @@ export function validatePublishedTextAgainstAuthority(args: {
   authoritativeCorpus: string;
   /** Server-hentet kortvedtak/vedtakstekst for samme sak (tallkontroll; ignorerer klient-corpus). */
   sakOfficialDecisionCorpus?: string;
+  /** Andre voteringer samme kalenderdag (Europe/Oslo) — tema og stemmetal for tallkontroll. */
+  sameDayVoteringCorpus?: string;
   anchors: AuthorityAnchor[];
   publicSubject?: PublicEventSubjectHints;
 }): { ok: true } | { ok: false; reason: string } {
   const { bodyMarkdown, userSourceCorpus, authoritativeCorpus, anchors } = args;
   const decisionCorpus = args.sakOfficialDecisionCorpus?.trim() ?? '';
+  const sameDayCorpus = args.sameDayVoteringCorpus?.trim() ?? '';
+  const numberAuthorityCorpus = [authoritativeCorpus, sameDayCorpus, decisionCorpus]
+    .filter(Boolean)
+    .join('\n');
   const userCorpus = userSourceCorpus.trim();
   if (!userCorpus) {
     return { ok: false, reason: 'Mangler source_corpus.' };
@@ -310,11 +342,8 @@ export function validatePublishedTextAgainstAuthority(args: {
   }
 
   for (const number of numbersMentionedInText(bodyMarkdown)) {
-    const inVoteAuthority = corpusContainsExactToken(authoritativeCorpus, number);
-    const inOfficialDecision =
-      decisionCorpus.length > 0 && corpusContainsExactToken(decisionCorpus, number);
-    const inAuthority = inVoteAuthority || inOfficialDecision;
-    const inUser = corpusContainsExactToken(userCorpus, number);
+    const inAuthority = corpusContainsExactNumericToken(numberAuthorityCorpus, number);
+    const inUser = corpusContainsExactNumericToken(userCorpus, number);
     if (!inAuthority && !inUser) {
       return {
         ok: false,

@@ -16,6 +16,7 @@ import {
   buildHoringAuthoritativeCorpus,
   buildSakAuthoritativeCorpus,
   buildSakOfficialDecisionCorpus,
+  buildSameDayVoteringAuthorityCorpus,
   buildVoteringAuthoritativeCorpus,
   publicSubjectHintsFromHearing,
   publicSubjectHintsFromSakDetail,
@@ -108,6 +109,7 @@ function validateAgainstAuthority(args: {
   userSourceCorpus: string;
   authoritativeCorpus: string;
   sakOfficialDecisionCorpus?: string;
+  sameDayVoteringCorpus?: string;
   anchors: AuthorityAnchor[];
   publicSubject?: PublicEventSubjectHints;
 }): PostUpdateEventVerifyResult | null {
@@ -183,15 +185,29 @@ export async function verifyPostUpdateEventReference(args: {
         };
       }
       const sakDetail = await fetchSak(sakId);
+      if (!sakDetail) {
+        return upstreamUncertain('sak');
+      }
+      if (String(sakDetail.id) !== sakId) {
+        return {
+          ok: false,
+          certainty: 'mismatch',
+          reason: 'Saken fra Stortinget samsvarer ikke med event_reference.sak_id.',
+        };
+      }
       const authoritativeCorpus = buildVoteringAuthoritativeCorpus({ sakId, votering: row });
-      const sakOfficialDecisionCorpus = sakDetail
-        ? buildSakOfficialDecisionCorpus(sakDetail)
-        : '';
+      const sameDayVoteringCorpus = buildSameDayVoteringAuthorityCorpus({
+        sakId,
+        selected: row,
+        allOnSak: fetched.data,
+      });
+      const sakOfficialDecisionCorpus = buildSakOfficialDecisionCorpus(sakDetail);
       const textCheck = validateAgainstAuthority({
         bodyMarkdown,
         userSourceCorpus: corpus,
         authoritativeCorpus,
         sakOfficialDecisionCorpus,
+        sameDayVoteringCorpus,
         anchors: [
           { token: sakId, requireInPublicText: false },
           { token: voteringId, requireInPublicText: false },
