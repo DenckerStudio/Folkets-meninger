@@ -48,10 +48,7 @@ export async function middleware(request: NextRequest) {
     return refreshSessionCookies(request);
   }
 
-  if (
-    process.env.FM_ADMIN_NAV_E2E === '1' ||
-    process.env.FM_ADMIN_MODERNIZATION_4C_E2E === '1'
-  ) {
+  if (process.env.FM_ADMIN_MODERNIZATION_4C_E2E === '1') {
     const legacyE2e = legacyAdminRedirectResponse(request);
     if (legacyE2e) return legacyE2e;
   }
