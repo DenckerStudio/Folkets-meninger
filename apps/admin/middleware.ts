@@ -4,6 +4,7 @@ import {
   adminLegacyRedirectNeedsMiddleware,
 } from '@/lib/admin/legacy-redirects-next';
 import { resolveAdminLegacyRedirect } from '@/lib/admin/hub-routes';
+import { isAdminModernization4cE2eMode } from '@/lib/admin/modernization-4c/e2e-mode';
 import { isFmAdminMiddlewarePublicPath } from '@/lib/admin/middleware-public-paths';
 import { routes } from '@/lib/routes';
 import {
@@ -45,6 +46,13 @@ function legacyAdminRedirectResponse(request: NextRequest): NextResponse | null 
   return NextResponse.redirect(url, 308);
 }
 
+function mergeResponseCookies(from: NextResponse, onto: NextResponse): NextResponse {
+  for (const cookie of from.cookies.getAll()) {
+    onto.cookies.set(cookie);
+  }
+  return onto;
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -52,7 +60,10 @@ export async function middleware(request: NextRequest) {
     return refreshSessionCookies(request);
   }
 
-  if (request.headers.get(FM_ADMIN_LEGACY_PROBE_HEADER) === '1') {
+  if (
+    isAdminModernization4cE2eMode() &&
+    request.headers.get(FM_ADMIN_LEGACY_PROBE_HEADER) === '1'
+  ) {
     const legacyE2e = legacyAdminRedirectResponse(request);
     if (legacyE2e) return legacyE2e;
   }
@@ -78,7 +89,7 @@ export async function middleware(request: NextRequest) {
   }
 
   const legacyRedirect = legacyAdminRedirectResponse(request);
-  if (legacyRedirect) return legacyRedirect;
+  if (legacyRedirect) return mergeResponseCookies(response, legacyRedirect);
 
   return response;
 }

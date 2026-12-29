@@ -162,6 +162,8 @@ export type AdminLegacyRedirect = {
   preserveQuery?: boolean;
   /** Remap query string (e.g. vurder ?fane=). */
   remapSearch?: (search: string) => string;
+  /** Tillat /kilde/understi → /mål/understi (kun der det fantes som videresending før). */
+  allowSubpathRedirect?: boolean;
 };
 
 /** Legacy path → ny rute (uten query). Brukes i next.config og enhetstester. */
@@ -178,7 +180,11 @@ export const ADMIN_LEGACY_PATH_REDIRECTS: readonly AdminLegacyRedirect[] = [
     preserveQuery: true,
     remapSearch: () => adminHubRoutes.godkjenning,
   },
-  { sourcePath: '/dashboard/admin/sak', destinationPath: adminHubRoutes.innhold.sak },
+  {
+    sourcePath: '/dashboard/admin/sak',
+    destinationPath: adminHubRoutes.innhold.sak,
+    allowSubpathRedirect: true,
+  },
   {
     sourcePath: '/dashboard/admin/blogg',
     destinationPath: `${adminHubRoutes.innhold.publiseringsstudio}?fane=blogg`,
@@ -215,7 +221,11 @@ export const ADMIN_LEGACY_PATH_REDIRECTS: readonly AdminLegacyRedirect[] = [
     sourcePath: '/dashboard/admin/stemme-plus',
     destinationPath: adminHubRoutes.brukere.stemmePlus,
   },
-  { sourcePath: '/dashboard/admin/research', destinationPath: adminHubRoutes.data.research },
+  {
+    sourcePath: '/dashboard/admin/research',
+    destinationPath: adminHubRoutes.data.research,
+    allowSubpathRedirect: true,
+  },
   {
     sourcePath: '/dashboard/admin/kilder',
     destinationPath: adminHubRoutes.data.datakilderIndeks,
@@ -352,23 +362,12 @@ export function resolveAdminLegacyRedirect(
 ): string | null {
   const normalized = pathname.replace(/\/+$/, '') || '/';
 
-  const vekkerklokkePrefix = '/dashboard/admin/innhold/vekkerklokke-rapport/';
-  if (normalized.startsWith(vekkerklokkePrefix)) {
-    const id = decodeURIComponent(
-      normalized.slice(vekkerklokkePrefix.length).split('/')[0] ?? '',
-    ).trim();
-    if (id) {
-      return godkjenningHref('vekkerklokke-rapport', {
-        item: `vekkerklokke-rapport:${id}`,
-      });
-    }
-  }
-
   const exact = ADMIN_LEGACY_PATH_REDIRECTS.find((row) => row.sourcePath === normalized);
   const match =
     exact ??
     ADMIN_LEGACY_PATH_REDIRECTS.find((row) => {
       if (row.sourcePath === '/dashboard/admin') return false;
+      if (!row.allowSubpathRedirect) return false;
       return normalized.startsWith(`${row.sourcePath}/`);
     });
 

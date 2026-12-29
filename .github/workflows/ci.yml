@@ -235,6 +235,7 @@ jobs:
           FM_ADMIN_DATAKILDER_INDEKS_E2E: '1'
           FM_ADMIN_MOBILE_PHASE1_E2E: '1'
           FM_ADMIN_MODERNIZATION_4A_E2E: '1'
+          FM_ADMIN_MODERNIZATION_4C_E2E: '1'
         run: |
           set -a
           source .env.test
@@ -256,6 +257,7 @@ jobs:
           export FM_ADMIN_DATAKILDER_INDEKS_E2E=1
           export FM_ADMIN_MOBILE_PHASE1_E2E=1
           export FM_ADMIN_MODERNIZATION_4A_E2E=1
+          export FM_ADMIN_MODERNIZATION_4C_E2E=1
           cd apps/admin && npm run build
           export PORT=3002
           npm run start &

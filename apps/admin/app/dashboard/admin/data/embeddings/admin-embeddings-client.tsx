@@ -103,7 +103,7 @@ export default function AdminEmbeddingsClient({
           <Layers className="mt-1 h-6 w-6 shrink-0 text-brand" aria-hidden />
           <PageHeader
             as="h2"
-            title="Embeddings"
+            title="Tekstvektorer"
             description="Dekning og køstatus for tekstvektorer i document_chunks."
           />
         </div>
@@ -127,7 +127,7 @@ export default function AdminEmbeddingsClient({
               className="rounded-xl border border-border bg-card p-4"
               data-testid="admin-embeddings-ollama-queue"
             >
-              <h4 className="font-semibold text-foreground">Embedding-tjeneste</h4>
+              <h4 className="font-semibold text-foreground">Tjeneste for tekstvektorer</h4>
               {pipelinePending !== null ? (
                 <p className="mt-1 text-sm text-muted-foreground">
                   Kø for tekstvektorer (ventende tekstbiter):{' '}

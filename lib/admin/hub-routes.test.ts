@@ -89,7 +89,19 @@ assert.equal(
     '/dashboard/admin/innhold/vekkerklokke-rapport/rapport-uuid',
     '',
   ),
-  `${adminHubRoutes.godkjenning}?type=vekkerklokke-rapport&item=vekkerklokke-rapport%3Arapport-uuid`,
+  null,
+);
+assert.equal(
+  resolveAdminLegacyRedirect('/dashboard/admin/oppgaver/under', ''),
+  null,
+);
+assert.equal(
+  resolveAdminLegacyRedirect('/dashboard/admin/forslag/under', ''),
+  null,
+);
+assert.equal(
+  resolveAdminLegacyRedirect('/dashboard/admin/research/topics/topic-1', ''),
+  `${adminHubRoutes.data.research}/topics/topic-1`,
 );
 assert.equal(
   resolveAdminLegacyRedirect('/dashboard/admin/innhold/innspill', ''),

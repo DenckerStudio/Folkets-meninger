@@ -29,4 +29,13 @@ for (const row of ADMIN_LEGACY_PATH_REDIRECTS) {
   }
 }
 
+assert.equal(
+  adminLegacyRedirectNeedsMiddleware('/dashboard/admin/innhold/vekkerklokke-rapport/detalj-id'),
+  false,
+);
+
+const middlewareSrc = readFileSync(join(repoRoot, 'apps/admin/middleware.ts'), 'utf8');
+assert.match(middlewareSrc, /isAdminModernization4cE2eMode/);
+assert.match(middlewareSrc, /FM_ADMIN_LEGACY_PROBE_HEADER/);
+
 console.log('lib/admin/legacy-redirects-next.test.ts: ok');
