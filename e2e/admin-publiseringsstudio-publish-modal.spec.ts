@@ -195,7 +195,12 @@ test.describe('Publiseringsstudio publiseringsmodal', () => {
     await expect(page.getByTestId('publish-status-x')).toContainText('Feilet');
 
     await page.getByTestId('publish-retry-x').click();
-    expect(publishCalls.some((c) => c.method === 'PATCH' && c.url.includes('job-now'))).toBe(true);
+    expect(publishCalls.some((c) => c.method === 'PATCH' && c.url.includes('job-now'))).toBe(
+      true,
+    );
+
+    await page.getByRole('button', { name: 'Lukk' }).click();
+    await expect(page.getByTestId('some-publish-modal')).toHaveCount(0);
 
     await page.getByTestId('cancel-publish-job-job-1').click();
     expect(publishCalls.some((c) => (c.body as { action?: string })?.action === 'cancel')).toBe(
