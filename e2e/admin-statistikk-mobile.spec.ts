@@ -197,13 +197,18 @@ test.describe('Admin statistikk (4 faner)', () => {
     await openStatistikkE2e(page);
     await page.setViewportSize({ width: 390, height: 844 });
 
+    const tablist = page.getByRole('tablist', { name: 'Statistikkfaner' });
     for (const label of [
       'Trafikk og innhold',
       'Engasjement og deling',
       'Ytelse og SEO',
       'Eksport',
     ]) {
-      await expect(page.getByRole('tab', { name: label })).toBeVisible();
+      const tab = tablist.getByRole('tab', { name: label });
+      if (!(await tab.isVisible())) {
+        await tab.scrollIntoViewIfNeeded();
+      }
+      await expect(tab).toBeVisible();
     }
 
     await page.getByRole('tab', { name: 'Engasjement og deling' }).click();
@@ -230,6 +235,15 @@ test.describe('Admin statistikk (4 faner)', () => {
     }
 
     await assertNoHorizontalOverflow(page);
+    await page.locator('body').evaluate(() => {
+      const root = document.documentElement;
+      const overflowing = root.scrollWidth > root.clientWidth + 1;
+      if (overflowing) {
+        throw new Error(
+          `body overflows viewport: scrollWidth=${root.scrollWidth} clientWidth=${root.clientWidth}`,
+        );
+      }
+    });
     await page.screenshot({
       path: path.join(ARTIFACT_DIR, 'admin-statistikk-mobile-390.png'),
       fullPage: true,

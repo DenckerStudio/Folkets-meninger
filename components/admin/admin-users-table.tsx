@@ -647,46 +647,55 @@ export function AdminUsersTable(props: AdminUsersTableProps = {}) {
             aria-label="Søk brukere"
           />
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <Select
-            className="min-h-11 w-full sm:w-44"
-            value={roleFilter}
-            onChange={(e) => {
-              setRoleFilter(e.target.value as RoleFilter);
-              setPagination((p) => ({ ...p, pageIndex: 0 }));
-            }}
-            aria-label="Filter rolle"
-          >
-            <option value="all">Alle roller</option>
-            <option value="admin">Administrator</option>
-            <option value="member">Medlem</option>
-          </Select>
-          <Select
-            className="min-h-11 w-full sm:w-44"
-            value={tierFilter}
-            onChange={(e) => {
-              setTierFilter(e.target.value as TierFilter);
-              setPagination((p) => ({ ...p, pageIndex: 0 }));
-            }}
-            aria-label="Filter Stemme+"
-          >
-            <option value="all">Alle nivåer</option>
-            <option value="stemme_plus">Stemme+</option>
-            <option value="free">Gratis</option>
-          </Select>
-          <Select
-            className="min-h-11 w-full sm:w-44"
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value as StatusFilter);
-              setPagination((p) => ({ ...p, pageIndex: 0 }));
-            }}
-            aria-label="Filter status"
-          >
-            <option value="all">Alle statuser</option>
-            <option value="active">Aktiv</option>
-            <option value="deactivated">Deaktivert</option>
-          </Select>
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <label className="flex min-h-11 w-full flex-col gap-1 text-sm text-muted-foreground sm:w-auto sm:flex-row sm:items-center sm:gap-2">
+            <span className="shrink-0">Rolle</span>
+            <Select
+              className="min-h-11 w-full sm:w-44"
+              value={roleFilter}
+              onChange={(e) => {
+                setRoleFilter(e.target.value as RoleFilter);
+                setPagination((p) => ({ ...p, pageIndex: 0 }));
+              }}
+              aria-label="Filter rolle"
+            >
+              <option value="all">Alle roller</option>
+              <option value="admin">Administrator</option>
+              <option value="member">Medlem</option>
+            </Select>
+          </label>
+          <label className="flex min-h-11 w-full flex-col gap-1 text-sm text-muted-foreground sm:w-auto sm:flex-row sm:items-center sm:gap-2">
+            <span className="shrink-0">Stemme+</span>
+            <Select
+              className="min-h-11 w-full sm:w-44"
+              value={tierFilter}
+              onChange={(e) => {
+                setTierFilter(e.target.value as TierFilter);
+                setPagination((p) => ({ ...p, pageIndex: 0 }));
+              }}
+              aria-label="Filter Stemme+"
+            >
+              <option value="all">Alle nivåer</option>
+              <option value="stemme_plus">Stemme+</option>
+              <option value="free">Gratis</option>
+            </Select>
+          </label>
+          <label className="flex min-h-11 w-full flex-col gap-1 text-sm text-muted-foreground sm:w-auto sm:flex-row sm:items-center sm:gap-2">
+            <span className="shrink-0">Status</span>
+            <Select
+              className="min-h-11 w-full sm:w-44"
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value as StatusFilter);
+                setPagination((p) => ({ ...p, pageIndex: 0 }));
+              }}
+              aria-label="Filter status"
+            >
+              <option value="all">Alle statuser</option>
+              <option value="active">Aktiv</option>
+              <option value="deactivated">Deaktivert</option>
+            </Select>
+          </label>
         </div>
       </div>
 

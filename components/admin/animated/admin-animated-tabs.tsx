@@ -27,6 +27,8 @@ type AdminAnimatedTabsProps = {
   tabClassName?: string;
   /** Standard: `${idPrefix}-${tabId}-panel` */
   getPanelId?: (tabId: string) => string;
+  /** Når false: faner scroller horisontalt (Statistikk mobil) i stedet for å dele bredde. */
+  stretchTabs?: boolean;
 };
 
 export function AdminAnimatedTabs({
@@ -38,28 +40,12 @@ export function AdminAnimatedTabs({
   className,
   tabClassName,
   getPanelId,
+  stretchTabs = true,
 }: AdminAnimatedTabsProps) {
   const panelIdFor = (tabId: string) =>
     getPanelId ? getPanelId(tabId) : `${idPrefix}-${tabId}-panel`;
 
-  return (
-    <div
-      role="tablist"
-      aria-label={ariaLabel}
-      className={cn(
-        'flex gap-1 rounded-2xl border border-border bg-muted/40 p-1',
-        className,
-      )}
-    >
-      <AnimatedBackground
-        defaultValue={activeId}
-        onValueChange={(id) => {
-          if (id) onSelect(id);
-        }}
-        className="rounded-xl bg-card shadow-sm"
-        transition={ADMIN_TAB_SPRING}
-      >
-        {tabs.map((tab) => {
+  const tabButtons = tabs.map((tab) => {
           const active = tab.id === activeId;
           const Icon = tab.icon;
           return (
@@ -73,7 +59,8 @@ export function AdminAnimatedTabs({
               aria-selected={active}
               aria-controls={panelIdFor(tab.id)}
               className={cn(
-                'inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 text-sm font-medium transition-colors',
+                'inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 text-sm font-medium transition-colors',
+                stretchTabs ? 'min-w-0 flex-1' : 'max-w-[10.5rem] shrink-0 flex-none px-2.5',
                 active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
                 tabClassName,
               )}
@@ -82,7 +69,29 @@ export function AdminAnimatedTabs({
               <span className="truncate">{tab.label}</span>
             </button>
           );
-        })}
+  });
+
+  return (
+    <div
+      role="tablist"
+      aria-label={ariaLabel}
+      className={cn(
+        'min-w-0 max-w-full gap-1 rounded-2xl border border-border bg-muted/40 p-1',
+        stretchTabs
+          ? 'flex'
+          : 'flex w-full flex-nowrap overflow-x-auto [-webkit-overflow-scrolling:touch]',
+        className,
+      )}
+    >
+      <AnimatedBackground
+        defaultValue={activeId}
+        onValueChange={(id) => {
+          if (id) onSelect(id);
+        }}
+        className="rounded-xl bg-card shadow-sm"
+        transition={ADMIN_TAB_SPRING}
+      >
+        {tabButtons}
       </AnimatedBackground>
     </div>
   );

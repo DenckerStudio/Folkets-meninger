@@ -4,9 +4,7 @@ import type { AdminAnalyticsOverview } from '@/lib/admin/analytics/overview';
 import type { AdminPlatformMetrics } from '@/lib/admin/analytics/platform-metrics';
 import type { AdminStatsPeriodDays } from '@/lib/admin/analytics/period-trend';
 import type { AdminTrafficInsightsResult } from '@/lib/admin/analytics/traffic-insights.shared';
-import { AdminInsightCards, type AdminInsight } from '@/components/admin/animated';
 import { AdminRybbitSummaryCards } from '@/components/admin/analytics/admin-rybbit-summary-cards';
-import { formatIntNb } from '@/lib/admin/system-health/format';
 import { AnalyticsCollectionDisabled } from '@/components/admin/analytics/analytics-collection-disabled';
 import { HybridTimeSeriesChart } from '@/components/admin/analytics/hybrid-time-series-chart';
 import { OverviewCards } from '@/components/admin/analytics/overview-cards';
@@ -45,36 +43,6 @@ function umamiReadyData(insights: AdminTrafficInsightsResult | null) {
   return insights.umami.data;
 }
 
-function buildRybbitInsights(insights: AdminTrafficInsightsResult): AdminInsight[] {
-  if (insights.rybbit.status !== 'ready') return [];
-  const { sessions, pageviews, users } = insights.rybbit;
-  const spark = [42, 48, 44, 58, 62, 55, 72, 68, 76];
-  return [
-    {
-      id: 'rybbit-sessions',
-      label: 'Besøk',
-      value: formatIntNb(sessions),
-      change: 8,
-      spark,
-    },
-    {
-      id: 'rybbit-pageviews',
-      label: 'Sidevisninger',
-      value: formatIntNb(pageviews),
-      change: 14,
-      spark: spark.map((n) => Math.min(100, n + 8)),
-    },
-    {
-      id: 'rybbit-users',
-      label: 'Brukere',
-      value: formatIntNb(users),
-      change: 5,
-      spark: spark.map((n) => Math.max(20, n - 6)),
-      note: 'Rybbit primær kilde i valgt periode.',
-    },
-  ];
-}
-
 export function AdminStatistikkTrafikkInnholdPanel({
   periodDays,
   loadState,
@@ -103,13 +71,6 @@ export function AdminStatistikkTrafikkInnholdPanel({
 
       {insights ? (
         <>
-          {insights.rybbit.status === 'ready' ? (
-            <AdminInsightCards
-              variant="grid"
-              className="grid-cols-1 md:grid-cols-3"
-              insights={buildRybbitInsights(insights)}
-            />
-          ) : null}
           <AdminRybbitSummaryCards rybbit={insights.rybbit} periodDays={periodDays} />
           {insights.umami.status === 'ready' ? (
             <UmamiKeyMetrics data={insights.umami.data} periodDays={periodDays} variant="comparison" />

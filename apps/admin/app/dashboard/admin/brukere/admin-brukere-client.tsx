@@ -152,7 +152,11 @@ export default function AdminBrukereClient({
         idPrefix="brukere"
       />
 
-      <div role="tabpanel" aria-labelledby={`brukere-${tab}`}>
+      <div
+        id={`brukere-${tab}-panel`}
+        role="tabpanel"
+        aria-labelledby={`brukere-${tab}`}
+      >
         {tab === 'all' ? (
           <AdminUsersTable
             initialOpenUserId={openUserIdFromQuery ?? null}

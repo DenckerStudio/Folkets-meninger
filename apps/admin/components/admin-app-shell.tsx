@@ -50,7 +50,7 @@ export function AdminAppShell({
         }
       >
         <AppSidebar variant="inset" navBadgeCounts={navBadgeCounts} cmsLink={cmsLink} />
-        <SidebarInset className="min-w-0 bg-background">
+        <SidebarInset className="min-w-0 w-full max-w-full overflow-x-hidden bg-background">
           <AdminSiteHeader
             trailing={
               trailing ?? (
@@ -64,10 +64,10 @@ export function AdminAppShell({
             }
           />
           <div className="flex flex-1 flex-col">
-            <div className="@container/main flex flex-1 flex-col gap-2">
+            <div className="@container/main flex min-w-0 flex-1 flex-col gap-2">
               <div
                 className={cn(
-                  'mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6',
+                  'mx-auto min-w-0 w-full max-w-6xl space-y-6 overflow-x-hidden px-4 py-6 sm:px-6',
                   'max-md:pb-[calc(var(--admin-mobile-bottom-nav-height)+env(safe-area-inset-bottom))] md:pb-6',
                   'text-[0.9375rem] leading-relaxed text-foreground sm:text-base',
                 )}

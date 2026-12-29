@@ -87,7 +87,9 @@ export function AnimatedBackground({
             />
           ) : null}
         </AnimatePresence>
-        <div className="z-10">{childContent}</div>
+        <div className="relative z-10 inline-flex min-w-0 items-center justify-center gap-2">
+          {childContent}
+        </div>
       </>,
     );
   });
