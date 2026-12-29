@@ -1,4 +1,14 @@
 const STALE_RUNNING_MS = 30 * 60_000;
+const DEFAULT_DOSSIER_JOB_TIMEOUT_MS = 25 * 60_000;
+
+export function resolveSakssokDossierJobTimeoutMs(): number {
+  const raw = process.env.SAKSSOK_JOB_TIMEOUT_MS;
+  const fromEnv = raw ? Number(raw) : Number.NaN;
+  if (Number.isFinite(fromEnv) && fromEnv > 60_000) {
+    return Math.min(fromEnv, STALE_RUNNING_MS);
+  }
+  return DEFAULT_DOSSIER_JOB_TIMEOUT_MS;
+}
 
 let chain: Promise<void> = Promise.resolve();
 let activeDossierId: string | null = null;
@@ -11,14 +21,23 @@ export function enqueueSakssokJob(
   dossierId: string,
   runner: (id: string) => Promise<void>,
 ): void {
-  chain = chain.then(async () => {
-    activeDossierId = dossierId;
-    try {
-      await runner(dossierId);
-    } finally {
-      if (activeDossierId === dossierId) activeDossierId = null;
-    }
-  });
+  chain = chain
+    .then(async () => {
+      activeDossierId = dossierId;
+      try {
+        await runner(dossierId);
+      } finally {
+        if (activeDossierId === dossierId) activeDossierId = null;
+      }
+    })
+    .catch(() => {
+      // Hold køen i gang selv om én jobb feiler eller får tidsavbrudd.
+    });
+}
+
+/** Tester / drain: vent til alle påkøede jobber er ferdig. */
+export function flushSakssokJobQueue(): Promise<void> {
+  return chain;
 }
 
 export function isSakssokJobRunning(dossierId: string): boolean {

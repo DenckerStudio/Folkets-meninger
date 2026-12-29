@@ -389,6 +389,19 @@ export function scoreLovdataRowRelevance(
     keep = hintDriven || subjectDriven;
   }
 
+  if (/erstatningsansvar/i.test(row.paragraph_heading ?? '') && paragraphConceptScore.matchedDistinctive < 1) {
+    keep = false;
+    score *= 0.08;
+  }
+  if (
+    /\(eøs-referanser\)/i.test(documentHay) &&
+    paragraphConceptScore.matchedDistinctive < 1 &&
+    hintTitleBest < 0.45
+  ) {
+    keep = false;
+    score *= 0.05;
+  }
+
   return {
     score: keep ? score : 0,
     hintTitleBest,

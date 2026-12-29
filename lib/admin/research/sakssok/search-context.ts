@@ -22,6 +22,8 @@ export type SakssokJobSearchContext = {
   problemProfile: SakssokRelevanceProfile;
   newsContext: SakssokSourceHit[];
   legalHints: LegalSearchHints;
+  /** Engelske fulltekstspørringer brukt mot EUR-Lex (til dossier-filter). */
+  eurLexEnglishQueries: string[];
 };
 
 export function profileForSubSearch(
@@ -90,5 +92,6 @@ export async function createSakssokJobSearchContext(
     problemProfile,
     newsContext,
     legalHints,
+    eurLexEnglishQueries: [],
   };
 }

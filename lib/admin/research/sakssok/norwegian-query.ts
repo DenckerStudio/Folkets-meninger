@@ -91,9 +91,13 @@ export function expandNorwegianToken(token: string, options: ExpandTokenOptions 
   if (base.endsWith('ning') && base.length >= 8) {
     const stem = base.slice(0, -4);
     if (stem.length >= MIN_STEM_LENGTH) {
-      for (const suf of ['er', 'ent', 'ende', 'ne', 'e', 'te', 'de']) {
-        const w = `${stem}${suf}`;
-        if (w.length >= MIN_VARIANT_LENGTH) out.add(w);
+      const stems = new Set<string>([stem]);
+      if (!stem.endsWith('n')) stems.add(`${stem}n`);
+      for (const s of stems) {
+        for (const suf of ['er', 'et', 'ent', 'ende', 'ne', 'e', 'te', 'de', 't']) {
+          const w = `${s}${suf}`;
+          if (w.length >= MIN_VARIANT_LENGTH) out.add(w);
+        }
       }
     }
   }

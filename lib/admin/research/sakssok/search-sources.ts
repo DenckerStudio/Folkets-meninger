@@ -11,12 +11,17 @@ import {
   searchLovdataForSubSearch,
 } from '@/lib/admin/research/sakssok/legal-search-terms';
 import {
+  proposeEurLexSearchQueryWithLocalAi,
   rerankSakssokCandidatesWithLocalAi,
   type LegalSearchHints,
 } from '@/lib/admin/research/sakssok/local-ai';
-import { meaningfulQueryTerms } from '@/lib/admin/research/sakssok/query-terms';
-import { passesAuthorityRelevance, passesRelevanceThreshold } from '@/lib/admin/research/sakssok/query-terms';
-import type { SakssokRelevanceProfile } from '@/lib/admin/research/sakssok/query-terms';
+import {
+  meaningfulQueryTerms,
+  passesAuthorityRelevance,
+  type SakssokRelevanceProfile,
+} from '@/lib/admin/research/sakssok/query-terms';
+import { filterSourceHits } from '@/lib/admin/research/sakssok/hit-relevance';
+import { sakssokLog, sakssokLogTiming } from '@/lib/admin/research/sakssok/run-log';
 import {
   fagmedierRowsToHits,
   rankFagmedierForQuery as rankFagmedierRowsForProfile,
@@ -43,7 +48,10 @@ function headlineDate(raw: string | null): string | null {
   return parsed.toISOString().slice(0, 10);
 }
 
-async function searchStortingetBundle(query: string): Promise<SakssokSourceHit[]> {
+async function searchStortingetBundle(
+  query: string,
+  profile: SakssokRelevanceProfile,
+): Promise<SakssokSourceHit[]> {
   const hybrid = await searchStortingetSources(query, { limit: 10 });
   const meili = await meilisearchMultiSearch([
     { indexUid: 'stortinget_issues', q: query, limit: 8 },
@@ -85,7 +93,7 @@ async function searchStortingetBundle(query: string): Promise<SakssokSourceHit[]
       }
     }
   }
-  return dedupeHits(hits).slice(0, 16);
+  return filterSourceHits(dedupeHits(hits), profile, { dossierMode: true }).slice(0, 12);
 }
 
 function escapeIlikePattern(value: string): string {
@@ -304,7 +312,7 @@ export async function runSubSearch(
         break;
       }
       case 'stortinget':
-        hits = await searchStortingetBundle(searchQuery);
+        hits = await searchStortingetBundle(searchQuery, ctx.problemProfile);
         break;
       case 'eu_eos': {
         const legalQueries = deriveLegalSearchQueries({
@@ -314,13 +322,22 @@ export async function runSubSearch(
           relevanceProfile: profile,
           corpusVocabulary: ctx.corpusVocabulary,
         });
-        const lov = await searchLovdataForSubSearch({
+        const lovRaw = await searchLovdataForSubSearch({
           searchQuery,
           newsHits: newsContext,
           hints,
           relevanceProfile: profile,
           limitPerQuery: 8,
         });
+        const lov = rankLovdataByRelevance(
+          lovRaw,
+          searchQuery,
+          newsContext,
+          hints,
+          profile,
+          ctx.corpusVocabulary,
+          { resultLimit: 16, maxPerDocument: 1 },
+        );
         const eosRefs = collectEosRefsWithContext(lov);
         const eosHits = lov
           .filter((row) => row.eos_references.length > 0)
@@ -335,14 +352,23 @@ export async function runSubSearch(
             bodyText: row.excerpt,
           }));
         const fallbackPlan = englishEurLexFallbackPlan(hints);
-        const fallbackQuery = 'skip' in fallbackPlan ? '' : fallbackPlan.query;
+        let fallbackQuery = 'skip' in fallbackPlan ? '' : fallbackPlan.query;
+        if (!fallbackQuery.trim()) {
+          fallbackQuery = (await proposeEurLexSearchQueryWithLocalAi(ctx.problemStatement)) ?? '';
+          if (fallbackQuery) {
+            sakssokLog('eurlex_ai_query', { query_len: fallbackQuery.length });
+          }
+        }
+        if (fallbackQuery.trim()) {
+          ctx.eurLexEnglishQueries.push(fallbackQuery.trim());
+        }
         const eur = await searchEurLexForEosReferences(eosRefs, fallbackQuery, {
           norwegianRankTerms: meaningfulQueryTerms(searchQuery),
           englishRankTerms: hints.englishTerms,
         });
         const eurErrors: string[] = [];
         if (eur.error) eurErrors.push(eur.error);
-        if ('skip' in fallbackPlan && eosRefs.length > 0) {
+        if ('skip' in fallbackPlan && !fallbackQuery.trim() && eosRefs.length > 0) {
           eurErrors.push(fallbackPlan.reason);
         }
         hits = dedupeHits([
@@ -363,7 +389,7 @@ export async function runSubSearch(
         break;
       }
       case 'argumenter': {
-        const st = await searchStortingetBundle(searchQuery);
+        const st = await searchStortingetBundle(searchQuery, ctx.problemProfile);
         const mediaHits = fagmedierRowsToHits({
           articles: ctx.fagmedierArticles,
           query: searchQuery,
@@ -394,23 +420,36 @@ export async function runSubSearch(
 
 export async function enrichHitsWithPageText(
   hits: SakssokSourceHit[],
-  options: { maxFetches?: number } = {},
+  options: {
+    maxFetches?: number;
+    problemProfile?: SakssokRelevanceProfile;
+  } = {},
 ): Promise<SakssokSourceHit[]> {
   const cap = options.maxFetches ?? 6;
+  const sorted = [...hits].sort((a, b) => {
+    const score = (hit: SakssokSourceHit) => {
+      let s = 0;
+      if (!hit.bodyText && !hit.unreadable) s += 2;
+      if (hit.sourceType === 'stortinget' || hit.sourceType === 'etat') s += 1;
+      return s;
+    };
+    return score(b) - score(a);
+  });
   const out: SakssokSourceHit[] = [];
   let fetched = 0;
-  for (const hit of hits) {
+  const byUrl = new Map<string, SakssokSourceHit>();
+  for (const hit of sorted) {
     if (hit.bodyText || hit.sourceType === 'lovdata') {
-      out.push(hit);
+      byUrl.set(hit.url, hit);
       continue;
     }
     if (fetched >= cap) {
-      out.push(hit);
+      byUrl.set(hit.url, hit);
       continue;
     }
     fetched += 1;
     const page = await fetchPageText(hit.url);
-    out.push({
+    byUrl.set(hit.url, {
       ...hit,
       bodyText: page.unreadable ? hit.snippet : page.text || hit.snippet,
       unreadable: page.unreadable,
@@ -419,5 +458,33 @@ export async function enrichHitsWithPageText(
         : hit.snippet,
     });
   }
+  for (const hit of hits) {
+    out.push(byUrl.get(hit.url) ?? hit);
+  }
   return out;
+}
+
+export function hitNeedsFullTextForArguments(hit: SakssokSourceHit): boolean {
+  if (hit.sourceType !== 'fagmedium') return false;
+  if (hit.unreadable) return false;
+  const body = (hit.bodyText ?? hit.snippet).trim();
+  if (body.length >= 1_400) return false;
+  const title = hit.title.trim();
+  if (!title) return body.length < 900;
+  return body.length < Math.max(500, title.length + 80);
+}
+
+export async function enrichHitForArgumentExtraction(
+  hit: SakssokSourceHit,
+): Promise<SakssokSourceHit> {
+  if (!hitNeedsFullTextForArguments(hit)) return hit;
+  const page = await fetchPageText(hit.url);
+  if (page.unreadable || !page.text?.trim()) {
+    return { ...hit, unreadable: page.unreadable };
+  }
+  return {
+    ...hit,
+    bodyText: page.text,
+    unreadable: false,
+  };
 }
