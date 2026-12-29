@@ -1,0 +1,93 @@
+import { z } from 'zod';
+
+export const SAKSSOK_SUB_SEARCH_IDS = [
+  'gjeldende_rett',
+  'myndighet',
+  'stortinget',
+  'eu_eos',
+  'argumenter',
+] as const;
+
+export type SakssokSubSearchId = (typeof SAKSSOK_SUB_SEARCH_IDS)[number];
+
+export const sakssokSubSearchSchema = z.object({
+  id: z.enum(SAKSSOK_SUB_SEARCH_IDS),
+  label: z.string().min(1),
+  query: z.string().min(1).max(200),
+  enabled: z.boolean(),
+  status: z.enum(['pending', 'running', 'done', 'skipped', 'failed']).optional(),
+  hit_count: z.number().int().nonnegative().optional(),
+});
+
+export type SakssokSubSearch = z.infer<typeof sakssokSubSearchSchema>;
+
+export const sakssokClaimSchema = z.object({
+  text: z.string().min(1),
+  url: z.string().url(),
+  date: z.string().min(4),
+  verified: z.boolean(),
+  flag: z.string().optional(),
+  holder_kind: z
+    .enum(['politiker', 'parti', 'etat', 'regjering', 'organisasjon', 'media', 'annet'])
+    .optional(),
+});
+
+export type SakssokClaim = z.infer<typeof sakssokClaimSchema>;
+
+export const sakssokRegulationSchema = z.object({
+  reference: z.string().min(1),
+  excerpt: z.string().min(1),
+  url: z.string().url(),
+  date: z.string().min(4),
+  attribution: z.literal('Lovdata (NLOD 2.0)').optional(),
+  unreadable: z.boolean().optional(),
+});
+
+export const sakssokTimelineItemSchema = z.object({
+  date: z.string().min(4),
+  label: z.string().min(1),
+  url: z.string().url(),
+});
+
+export const sakssokDossierSchema = z.object({
+  status_summary: z.string().min(1),
+  regulation: sakssokRegulationSchema.nullable(),
+  arguments_for: z.array(sakssokClaimSchema),
+  arguments_against: z.array(sakssokClaimSchema),
+  positions: z.array(sakssokClaimSchema),
+  timeline: z.array(sakssokTimelineItemSchema),
+  gaps: z.array(z.string()),
+  missing_counterpart: z.string().nullable(),
+  generated_at: z.string(),
+});
+
+export type SakssokDossier = z.infer<typeof sakssokDossierSchema>;
+
+export const sakssokProgressSchema = z.object({
+  phase: z.string().optional(),
+  completed_sub_searches: z.number().int().nonnegative().optional(),
+  total_sub_searches: z.number().int().nonnegative().optional(),
+  message: z.string().optional(),
+});
+
+export type SakssokProgress = z.infer<typeof sakssokProgressSchema>;
+
+export const sakssokFactReceiptSchema = z.object({
+  schema: z.literal('fm-admin-sakssok-fact-receipt-v1'),
+  sources_used: z.array(
+    z.object({
+      title: z.string(),
+      url: z.string(),
+      domain: z.string().optional(),
+      source_type: z.string().optional(),
+      fetched_at: z.string().optional(),
+      unreadable: z.boolean().optional(),
+    }),
+  ),
+  verified_claims: z.number().int().nonnegative(),
+  flagged_claims: z.number().int().nonnegative(),
+  missing_counterpart: z.boolean(),
+  notes: z.array(z.string()),
+});
+
+export type SakssokFactReceipt = z.infer<typeof sakssokFactReceiptSchema>;

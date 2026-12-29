@@ -1,4 +1,12 @@
-export type InteresseAggregatKind = 'topic' | 'ai_group' | 'run_empty';
+export type InteresseAggregatKind = 'topic' | 'ai_group' | 'run_empty' | 'fag_sak';
+
+export type InteresseFagSakArticle = {
+  tittel: string;
+  url: string;
+  kilde: string;
+  dato: string;
+  kildetype: string | null;
+};
 
 export type InteresseAggregatRow = {
   n8nId: string | null;
@@ -12,12 +20,38 @@ export type InteresseAggregatRow = {
   blueskyEngagement: number;
   newsItems: number;
   newsSources: number;
+  fagmedierItems: number | null;
+  etatItems: number | null;
+  interesseorganisasjonItems: number | null;
+  omrade: string | null;
+  kildetype: string | null;
   interestScore: number;
   aiGroup: string | null;
   aiOk: boolean;
   rank: number | null;
   windowHours: number;
   signalNote: string;
+  sakerArticles: InteresseFagSakArticle[];
+};
+
+export type InteresseFagSakView = {
+  issueName: string;
+  rank: number;
+  interestScore: number;
+  newsItems: number;
+  newsSources: number;
+  fagmedierItems: number | null;
+  etatItems: number | null;
+  interesseorganisasjonItems: number | null;
+  outlets: string[];
+  dateFrom: string | null;
+  dateTo: string | null;
+  topicCategory: string | null;
+  articles: InteresseFagSakArticle[];
+  trend: {
+    interestScoreDelta: number | null;
+    newsItemsDelta: number | null;
+  };
 };
 
 export type InteresseTopicView = {
@@ -28,6 +62,11 @@ export type InteresseTopicView = {
   blueskyEngagement: number;
   newsItems: number;
   newsSources: number;
+  fagmedierItems: number | null;
+  etatItems: number | null;
+  interesseorganisasjonItems: number | null;
+  omrade: string | null;
+  kildetype: string | null;
   aiGroup: string | null;
   trend: {
     interestScoreDelta: number | null;
@@ -57,6 +96,7 @@ export type InteresseRunView = {
   empty: boolean;
   topics: InteresseTopicView[];
   groups: InteresseGroupView[];
+  fagSaker: InteresseFagSakView[];
 };
 
 export type InteresseSignalerPayload = {

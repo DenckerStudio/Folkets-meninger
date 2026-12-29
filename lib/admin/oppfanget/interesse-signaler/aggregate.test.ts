@@ -22,12 +22,18 @@ function topicRow(overrides: Partial<InteresseAggregatRow>): InteresseAggregatRo
     blueskyEngagement: 444,
     newsItems: 2,
     newsSources: 2,
+    fagmedierItems: null,
+    etatItems: null,
+    interesseorganisasjonItems: null,
+    omrade: null,
+    kildetype: null,
     interestScore: 60,
     aiGroup: 'Politikk/partier/valg',
     aiOk: true,
     rank: 1,
     windowHours: 48,
     signalNote: 'Interessesignal, ikke offentlig mening',
+    sakerArticles: [],
     ...overrides,
   };
 }
@@ -56,6 +62,38 @@ const payload = aggregateInteresseSignaler([...latestRows, ...priorRows], {
 
 assert.equal(payload.latestRun?.topics[0]?.trend.interestScoreDelta, 10);
 assert.equal(payload.trendRunAtIso, priorRunAt);
+
+const fagSakPayload = aggregateInteresseSignaler(
+  [
+    topicRow({ topic: 'Bluesky-tema', rank: 1 }),
+    topicRow({
+      kind: 'fag_sak',
+      topic: 'Selvkjørende biler i EU',
+      windowHours: 720,
+      newsItems: 14,
+      newsSources: 5,
+      interestScore: 72,
+      rank: 1,
+      aiGroup: 'TU, Digi | 2025-11-01–2025-12-01 | Teknologi/digitalisering',
+      sakerArticles: [
+        {
+          tittel: 'Testartikkel',
+          url: 'https://www.digi.no/test',
+          kilde: 'Digi',
+          dato: '2025-12-01',
+          kildetype: 'fagmedium',
+        },
+      ],
+    }),
+  ],
+  { rowCount: 2, limit: 250, hasNextCursor: false },
+  { formatOslo },
+);
+assert.equal(fagSakPayload.latestRun?.topics.length, 1);
+assert.equal(fagSakPayload.latestRun?.fagSaker.length, 1);
+assert.equal(fagSakPayload.latestRun?.fagSaker[0]?.issueName, 'Selvkjørende biler i EU');
+assert.equal(fagSakPayload.latestRun?.fagSaker[0]?.topicCategory, 'Teknologi/digitalisering');
+assert.equal(fagSakPayload.latestRun?.fagSaker[0]?.articles.length, 1);
 
 const noTrendPayload = aggregateInteresseSignaler(
   [

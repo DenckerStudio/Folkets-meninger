@@ -1,0 +1,296 @@
+import { searchStortingetSources } from '@/lib/sources/stortinget-search';
+import { meilisearchMultiSearch } from '@/lib/meilisearch/client';
+import { searchLovdataParagraphs } from '@/lib/lovdata/meilisearch-index';
+import { searchEurLexActs } from '@/lib/eurlex/cellar-search';
+import type { FagmedierArticleRow } from '@/lib/admin/research/fagmedier/service';
+import {
+  loadAllFagmedierArticles,
+  loadRssHeadlinesForSakssok,
+} from '@/lib/admin/research/fagmedier/service';
+import { fetchPageText } from '@/lib/admin/crawl4ai/fetch-page';
+import { searchAgencyPagesViaSearxng } from '@/lib/admin/research/sakssok/searxng-supplement';
+import type { SakssokSubSearch, SakssokSubSearchId } from '@/lib/admin/research/sakssok/schema';
+import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
+import { publicAppPathHref } from '@/lib/admin/public-app-link-urls';
+import { routes } from '@/lib/routes';
+import { getServiceSupabase } from '@/lib/supabase';
+
+function headlineDate(raw: string | null): string | null {
+  if (!raw) return null;
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toISOString().slice(0, 10);
+}
+
+async function searchStortingetBundle(query: string): Promise<SakssokSourceHit[]> {
+  const hybrid = await searchStortingetSources(query, { limit: 10 });
+  const meili = await meilisearchMultiSearch([
+    { indexUid: 'stortinget_issues', q: query, limit: 8 },
+    { indexUid: 'stortinget_hearings', q: query, limit: 6 },
+  ]);
+  const hits: SakssokSourceHit[] = hybrid.map((row, index) => ({
+    id: `st:${row.url}:${index}`,
+    title: row.title,
+    url: row.url,
+    domain: row.domain,
+    snippet: row.snippet,
+    publishedAt: row.publishedAt ?? null,
+    sourceType: 'stortinget',
+  }));
+  if (meili.ok && Array.isArray(meili.data?.results)) {
+    for (const result of meili.data.results ?? []) {
+      for (const hit of result.hits ?? []) {
+        const row = hit as Record<string, unknown>;
+        const title = typeof row.title === 'string' ? row.title : '';
+        const href = typeof row.href === 'string' ? row.href : '';
+        const id = typeof row.id === 'string' ? row.id : href;
+        if (!title || !href) continue;
+        hits.push({
+          id: `meili:${id}`,
+          title,
+          url: href.startsWith('http')
+            ? href
+            : href.startsWith('/dashboard')
+              ? publicAppPathHref(href)
+              : publicAppPathHref(routes.sak(String(row.id ?? id))),
+          domain: 'stortinget.no',
+          snippet:
+            (typeof row.summary === 'string' && row.summary.slice(0, 320)) ||
+            (typeof row.short_title === 'string' && row.short_title) ||
+            title,
+          publishedAt: null,
+          sourceType: 'stortinget',
+        });
+      }
+    }
+  }
+  return dedupeHits(hits).slice(0, 16);
+}
+
+async function searchRegjeringenSignals(query: string): Promise<SakssokSourceHit[]> {
+  const supabase = getServiceSupabase();
+  const { data } = await supabase
+    .from('topic_external_signals')
+    .select('title, canonical_url, published_at, summary, kind')
+    .in('kind', ['regjeringen_horing'])
+    .ilike('title', `%${query.split(' ')[0] ?? query}%`)
+    .order('published_at', { ascending: false })
+    .limit(8);
+  const hits: SakssokSourceHit[] = [];
+  for (const row of data ?? []) {
+    const title = typeof row.title === 'string' ? row.title : '';
+    const url = typeof row.canonical_url === 'string' ? row.canonical_url : '';
+    if (!title || !url) continue;
+    hits.push({
+      id: `reg:${url}`,
+      title,
+      url,
+      domain: 'regjeringen.no',
+      snippet: typeof row.summary === 'string' ? row.summary.slice(0, 320) : title,
+      publishedAt: headlineDate(typeof row.published_at === 'string' ? row.published_at : null),
+      sourceType: 'regjeringen',
+    });
+  }
+  return hits;
+}
+
+let sakssokFagmedierCache: FagmedierArticleRow[] | null = null;
+
+export async function beginSakssokSearchJob(): Promise<{
+  fagmedierCount: number;
+  fagmedierTruncated: boolean;
+}> {
+  const loaded = await loadAllFagmedierArticles({ forceRefresh: true });
+  sakssokFagmedierCache = loaded.tableMissing ? [] : loaded.rows;
+  return {
+    fagmedierCount: sakssokFagmedierCache.length,
+    fagmedierTruncated: loaded.truncated,
+  };
+}
+
+export function endSakssokSearchJob(): void {
+  sakssokFagmedierCache = null;
+}
+
+function fagmedierArticlesForSearch(): FagmedierArticleRow[] {
+  return sakssokFagmedierCache ?? [];
+}
+
+function fagmedierToHits(
+  articles: FagmedierArticleRow[],
+  query: string,
+): SakssokSourceHit[] {
+  const needle = query.toLowerCase();
+  const tokens = needle.split(/\s+/).filter((t) => t.length >= 3);
+  const hits: SakssokSourceHit[] = [];
+  for (const row of articles) {
+    const hay = `${row.tittel} ${row.ingress} ${row.omrade}`.toLowerCase();
+    if (tokens.length > 0 && !tokens.some((t) => hay.includes(t))) continue;
+    const ingress = row.ingress || row.tittel;
+    hits.push({
+      id: `fag:${row.url}`,
+      title: row.tittel,
+      url: row.url,
+      domain: new URL(row.url).hostname.replace(/^www\./, ''),
+      snippet: ingress,
+      publishedAt: headlineDate(row.publisert),
+      sourceType: row.kildetype,
+      kildetype: row.kildetype,
+      outlet: row.kilde,
+      bodyText: `${row.tittel}. ${row.ingress}`.trim(),
+    });
+    if (hits.length >= 12) break;
+  }
+  return hits;
+}
+
+function dedupeHits(hits: SakssokSourceHit[]): SakssokSourceHit[] {
+  const seen = new Set<string>();
+  const out: SakssokSourceHit[] = [];
+  for (const hit of hits) {
+    const key = hit.url.trim().toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(hit);
+  }
+  return out;
+}
+
+export async function runSubSearch(
+  sub: SakssokSubSearch,
+  problemStatement: string,
+): Promise<{ hits: SakssokSourceHit[]; error?: string }> {
+  if (!sub.enabled) return { hits: [] };
+  const query = sub.query.trim() || problemStatement.trim();
+  try {
+    let hits: SakssokSourceHit[] = [];
+    switch (sub.id as SakssokSubSearchId) {
+      case 'gjeldende_rett': {
+        const lov = await searchLovdataParagraphs(query, 8);
+        hits = lov.map((row) => ({
+          id: row.id,
+          title: `${row.title} ${row.paragraph}`.trim(),
+          url: `https://lovdata.no/dokument/${row.document_id}`,
+          domain: 'lovdata.no',
+          snippet: row.excerpt,
+          publishedAt: row.last_change_in_force ?? row.date_in_force,
+          sourceType: 'lovdata',
+          bodyText: row.excerpt,
+        }));
+        break;
+      }
+      case 'myndighet': {
+        const [regjeringen, rss] = await Promise.all([
+          searchRegjeringenSignals(query),
+          loadRssHeadlinesForSakssok(query),
+        ]);
+        const etatHits = fagmedierToHits(
+          fagmedierArticlesForSearch().filter(
+            (r) => r.kildetype === 'etat' || r.kildetype === 'interesseorganisasjon',
+          ),
+          query,
+        );
+        hits = dedupeHits([
+          ...regjeringen,
+          ...etatHits,
+          ...rss.map((row) => ({
+            id: `rss:${row.url}`,
+            title: row.title,
+            url: row.url,
+            domain: new URL(row.url).hostname.replace(/^www\./, ''),
+            snippet: row.ingress ?? row.title,
+            publishedAt: headlineDate(row.published_at),
+            sourceType: 'media' as const,
+            outlet: row.source ?? undefined,
+          })),
+        ]);
+        break;
+      }
+      case 'stortinget':
+        hits = await searchStortingetBundle(query);
+        break;
+      case 'eu_eos': {
+        const lov = await searchLovdataParagraphs(query, 4);
+        const eosHits = lov
+          .filter((row) => row.eos_references.length > 0)
+          .map((row) => ({
+            id: `eos:${row.id}`,
+            title: `${row.title} (EØS-referanser)`,
+            url: `https://lovdata.no/dokument/${row.document_id}`,
+            domain: 'lovdata.no',
+            snippet: row.eos_references.join('; ').slice(0, 320),
+            publishedAt: row.last_change_in_force,
+            sourceType: 'lovdata' as const,
+            bodyText: row.excerpt,
+          }));
+        const eur = await searchEurLexActs(query, { limit: 8 });
+        hits = dedupeHits([
+          ...eosHits,
+          ...eur.map((row) => ({
+            id: `eur:${row.celex ?? row.url}`,
+            title: row.title,
+            url: row.url,
+            domain: 'eur-lex.europa.eu',
+            snippet: row.snippet,
+            publishedAt: row.date,
+            sourceType: 'eurlex' as const,
+          })),
+        ]);
+        break;
+      }
+      case 'argumenter': {
+        const st = await searchStortingetBundle(query);
+        const mediaHits = fagmedierToHits(
+          fagmedierArticlesForSearch().filter((r) => r.kildetype !== 'etat'),
+          query,
+        );
+        hits = dedupeHits([...mediaHits, ...st]);
+        break;
+      }
+      default: {
+        const _never: never = sub.id as never;
+        return _never;
+      }
+    }
+
+    if (hits.length < 3 && sub.id !== 'gjeldende_rett') {
+      const extra = await searchAgencyPagesViaSearxng(query, { limit: 6 });
+      hits = dedupeHits([...hits, ...extra]);
+    }
+
+    return { hits: hits.slice(0, 20) };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Søket feilet';
+    return { hits: [], error: message };
+  }
+}
+
+export async function enrichHitsWithPageText(
+  hits: SakssokSourceHit[],
+  options: { maxFetches?: number } = {},
+): Promise<SakssokSourceHit[]> {
+  const cap = options.maxFetches ?? 6;
+  const out: SakssokSourceHit[] = [];
+  let fetched = 0;
+  for (const hit of hits) {
+    if (hit.bodyText || hit.sourceType === 'lovdata') {
+      out.push(hit);
+      continue;
+    }
+    if (fetched >= cap) {
+      out.push(hit);
+      continue;
+    }
+    fetched += 1;
+    const page = await fetchPageText(hit.url);
+    out.push({
+      ...hit,
+      bodyText: page.unreadable ? hit.snippet : page.text || hit.snippet,
+      unreadable: page.unreadable,
+      snippet: page.unreadable
+        ? `${hit.snippet} (Teksten kunne ikke leses${page.note ? `: ${page.note}` : ''})`
+        : hit.snippet,
+    });
+  }
+  return out;
+}

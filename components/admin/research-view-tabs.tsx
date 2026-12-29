@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 const tabClass =
   'inline-flex min-h-11 items-center justify-center rounded-lg border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
-export type ResearchHubTab = 'oppfanget' | 'temaer' | 'debatt' | 'ai-minne';
+export type ResearchHubTab = 'oppfanget' | 'temaer' | 'debatt' | 'ai-minne' | 'sakssok';
 
 export function ResearchViewTabs({
   active,
@@ -27,9 +27,26 @@ export function ResearchViewTabs({
     devPreview,
   );
   const argumentkartHref = adminHubRoutes.data.researchArgumentkart;
+  const sakssokHref = appendResearchFixturePreview(
+    `${adminHubRoutes.data.research}?view=sakssok`,
+    devPreview,
+  );
 
   return (
     <nav className="flex flex-wrap gap-2" aria-label="Research-visninger">
+      <Link
+        href={sakssokHref}
+        className={cn(
+          tabClass,
+          active === 'sakssok'
+            ? 'border-brand bg-brand/10 text-brand'
+            : 'border-border bg-card text-foreground hover:bg-muted',
+        )}
+        aria-current={active === 'sakssok' ? 'page' : undefined}
+        data-testid="research-link-sakssok"
+      >
+        Sakssøk
+      </Link>
       <Link
         href={temaerHref}
         className={cn(
