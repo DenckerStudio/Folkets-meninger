@@ -42,12 +42,13 @@ import {
   OppfangetDesktopTable,
   OppfangetMobileCards,
 } from '@/components/admin/oppfanget-row-views';
+import { OppfangetInteresseSignalerPanel } from '@/components/admin/oppfanget-interesse-signaler-panel';
+import { OppfangetRedditArkivPanel } from '@/components/admin/oppfanget-reddit-arkiv-panel';
 import { cn } from '@/lib/utils';
 
 const TYPE_OPTIONS: { value: '' | OppfangetDisplayType; label: string }[] = [
   { value: '', label: 'Alle typer' },
   { value: 'melding', label: OPPFANGET_DISPLAY_TYPE_LABELS.melding },
-  { value: 'reddit', label: OPPFANGET_DISPLAY_TYPE_LABELS.reddit },
 ];
 
 /** Skjul type-filter når bare én konkret type finnes (behold logikk for flere typer senere). */
@@ -321,6 +322,8 @@ export default function AdminOppfangetClient({
         />
       ) : null}
 
+      {!mockMode ? <OppfangetInteresseSignalerPanel /> : null}
+
       {data ? <StatusPills counts={data.counts} filteredTotal={rows.length} /> : null}
 
       <div
@@ -436,6 +439,16 @@ export default function AdminOppfangetClient({
         <EmptyState
           title={OPPFANGET_PIPELINE_EMPTY_TITLE}
           description={OPPFANGET_PIPELINE_EMPTY_DESCRIPTION}
+        />
+      ) : null}
+
+      {!mockMode && data ? (
+        <OppfangetRedditArkivPanel
+          redditSignalTotal={data.redditSignalTotal}
+          adminUserId={adminUserId}
+          researchBriefsByCluster={initialResearchBriefsByCluster}
+          researchTopicsByRedditId={initialResearchTopicsByRedditId}
+          devPreview={devPreview}
         />
       ) : null}
 

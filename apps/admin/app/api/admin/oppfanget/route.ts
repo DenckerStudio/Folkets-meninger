@@ -15,11 +15,11 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   try {
     const params = Object.fromEntries(url.searchParams.entries());
-    const list = await listOppfangetForAdmin(
-      parseOppfangetFilters(params),
-      url.searchParams.get('preview'),
-    );
-    const payload = await enrichOppfangetListResponse(list);
+    const filters = parseOppfangetFilters(params);
+    const list = await listOppfangetForAdmin(filters, url.searchParams.get('preview'));
+    const payload = await enrichOppfangetListResponse(list, {
+      skipFreshnessFilter: filters.type === 'reddit',
+    });
     return NextResponse.json(payload);
   } catch (error) {
     console.error('research list failed', error);

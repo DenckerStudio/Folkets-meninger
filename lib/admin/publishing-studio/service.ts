@@ -8,10 +8,20 @@ import {
   resolveWorkflowStatus,
   type PublishingWorkflowStatus,
 } from '@/lib/admin/publishing-studio/draft-state';
+import { insertNewsletterHtmlBlock, renderNewsletterBlogItemBlock } from '@/lib/admin/publishing-studio/newsletter-draft-html';
 import {
-  canMergeWeeklyNewsletterIngestIntoDraft,
-  mergeWeeklyNewsletterIngestBodyHtml,
-} from '@/lib/admin/blog-approval-channel-drafts-pure';
+  blogSlugFromNewsletterItem,
+  dedupeRawNewsletterItems,
+  newsletterBodyHtmlContainsBlogSlug,
+} from '@/lib/admin/publishing-studio/newsletter-items-raw';
+import {
+  canFoldBlogHoldingIntoWeeklyIngest,
+  draftHasIngestedWeeklyContent,
+} from '@/lib/admin/publishing-studio/newsletter-draft-target';
+import {
+  blogApprovalHoldingWeekFingerprint,
+  normalizeWeeklyNewsletterWeekFingerprint,
+} from '@/lib/admin/publishing-studio/newsletter-week';
 import { parseWeeklySourcesFromStorage } from '@/lib/admin/publishing-studio/weekly-newsletter/normalize-weekly-sources';
 import type { WeeklyNewsletterSources } from '@/lib/admin/publishing-studio/weekly-newsletter/types';
 import {
@@ -645,10 +655,89 @@ export async function updateNewsletterDraftForAdmin(
   return { draft: parseNewsletterRow(data as Record<string, unknown>), tableMissing: false };
 }
 
-export function normalizeWeeklyNewsletterWeekFingerprint(weekKey: string): string {
-  const trimmed = weekKey.trim();
-  if (!trimmed) return '';
-  return trimmed.startsWith('weekly_newsletter:') ? trimmed : `weekly_newsletter:${trimmed}`;
+export { normalizeWeeklyNewsletterWeekFingerprint } from '@/lib/admin/publishing-studio/newsletter-week';
+
+function appendHoldingBlogBlocksToWeeklyBody(bodyHtml: string, holdingItemsRaw: unknown): string {
+  let out = bodyHtml;
+  if (!Array.isArray(holdingItemsRaw)) return out;
+  for (const entry of holdingItemsRaw) {
+    if (!entry || typeof entry !== 'object') continue;
+    const row = entry as { id: string; title: string; url: string; kind: string; teaser?: string };
+    if (row.kind !== 'blog') continue;
+    const slug = blogSlugFromNewsletterItem(row);
+    if (slug && newsletterBodyHtmlContainsBlogSlug(out, slug)) continue;
+    const block = renderNewsletterBlogItemBlock({
+      id: row.id,
+      kind: 'blog',
+      title: row.title,
+      url: row.url,
+      teaser: row.teaser ?? null,
+      eventDate: null,
+    });
+    out = insertNewsletterHtmlBlock(out, block);
+  }
+  return out;
+}
+
+async function loadFoldableBlogApprovalHolding(weekKey: string): Promise<{
+  holdingItemsRaw: unknown;
+  holdingRowSnapshot: NewsletterDraftRow | null;
+}> {
+  const service = getServiceSupabase();
+  let holdingItemsRaw: unknown = [];
+  let holdingRowSnapshot: NewsletterDraftRow | null = null;
+
+  const holdingFingerprint = blogApprovalHoldingWeekFingerprint(weekKey);
+  if (!holdingFingerprint) {
+    return { holdingItemsRaw, holdingRowSnapshot };
+  }
+
+  const { data: holdingRow } = await service
+    .from('publishing_newsletter_drafts')
+    .select(NEWSLETTER_SELECT)
+    .eq('generation_fingerprint', holdingFingerprint)
+    .neq('workflow_status', 'avvist')
+    .maybeSingle();
+
+  if (holdingRow) {
+    const holding = parseNewsletterRow(holdingRow as Record<string, unknown>);
+    if (canFoldBlogHoldingIntoWeeklyIngest(holding)) {
+      holdingItemsRaw = dedupeRawNewsletterItems((holdingRow as { items?: unknown }).items);
+      holdingRowSnapshot = holding;
+    }
+  }
+
+  return { holdingItemsRaw, holdingRowSnapshot };
+}
+
+async function archiveConsumedBlogApprovalHolding(
+  holdingRowSnapshot: NewsletterDraftRow | null,
+  weeklyDraftId: string,
+): Promise<void> {
+  if (!holdingRowSnapshot) return;
+  const { patchNewsletterDraftOptimistic } = await import(
+    '@/lib/admin/publishing-studio/newsletter-concurrency'
+  );
+  await patchNewsletterDraftOptimistic({
+    target: {
+      id: holdingRowSnapshot.id,
+      updatedAt: holdingRowSnapshot.updatedAt,
+      workflowStatus: holdingRowSnapshot.workflowStatus,
+    },
+    actorUserId: '',
+    allowCloseToStatus: 'avvist',
+    buildPatch: (fresh) => {
+      if (!canFoldBlogHoldingIntoWeeklyIngest(fresh)) return null;
+      return {
+        workflow_status: 'avvist',
+        internal_fact_receipt: {
+          ...fresh.internalFactReceipt,
+          consumedByWeeklyIngest: weeklyDraftId,
+          consumedAt: new Date().toISOString(),
+        },
+      };
+    },
+  });
 }
 
 export async function ingestWeeklyNewsletterFromOps(input: {
@@ -687,52 +776,70 @@ export async function ingestWeeklyNewsletterFromOps(input: {
       error: lookupError.message,
     };
   }
+  const { holdingItemsRaw, holdingRowSnapshot } = await loadFoldableBlogApprovalHolding(input.weekKey);
+  const bodyHtml = appendHoldingBlogBlocksToWeeklyBody(input.bodyHtml, holdingItemsRaw);
+  const mergedItems = dedupeRawNewsletterItems(holdingItemsRaw);
+
   if (existingRow) {
     const existing = parseNewsletterRow(existingRow as Record<string, unknown>);
-    if (canMergeWeeklyNewsletterIngestIntoDraft(existing)) {
-      const bodyHtml = mergeWeeklyNewsletterIngestBodyHtml(input.bodyHtml, existing.items);
-      const mergedReceipt = {
-        ...existing.internalFactReceipt,
-        ...input.internalFactReceipt,
-        weeklyIngestMergedAt: new Date().toISOString(),
+    if (draftHasIngestedWeeklyContent(existing)) {
+      return {
+        status: 'duplicate',
+        draft: existing,
+        tableMissing: false,
       };
-      const { data: updated, error: updateError } = await service
-        .from('publishing_newsletter_drafts')
-        .update({
-          body_html: bodyHtml,
-          weekly_sources: input.weeklySources ?? existing.weeklySources ?? {},
-          intro_text: input.preheader.trim() || existing.introText,
-          preheader: input.preheader.trim() || existing.preheader,
-          subject: existing.subject.trim() ? existing.subject : input.subject.trim(),
-          draft_name: existing.draftName.trim() ? existing.draftName : input.name.trim(),
-          workflow_status: 'til_godkjenning',
-          internal_fact_receipt: mergedReceipt,
-        })
-        .eq('id', existing.id)
-        .select(NEWSLETTER_SELECT)
-        .maybeSingle();
-
-      if (updateError) {
-        logPostgrestError('[ops/publishing-studio] weekly newsletter merge', updateError);
-        return {
-          status: 'error',
-          draft: null,
-          tableMissing: isTableMissing(updateError),
-          error: updateError.message,
-        };
-      }
-      if (updated) {
-        return {
-          status: 'created',
-          draft: parseNewsletterRow(updated as Record<string, unknown>),
-          tableMissing: false,
-        };
-      }
     }
 
+    const { patchNewsletterDraftOptimistic } = await import(
+      '@/lib/admin/publishing-studio/newsletter-concurrency'
+    );
+    const patched = await patchNewsletterDraftOptimistic({
+      target: {
+        id: existing.id,
+        updatedAt: existing.updatedAt,
+        workflowStatus: existing.workflowStatus,
+      },
+      actorUserId: '',
+      buildPatch: (fresh) => {
+        if (draftHasIngestedWeeklyContent(fresh)) return null;
+        return {
+          draft_name: input.name.trim(),
+          subject: input.subject.trim(),
+          preheader: input.preheader.trim(),
+          intro_text: input.preheader.trim(),
+          body_html: bodyHtml,
+          weekly_sources: input.weeklySources ?? {},
+          items: mergedItems,
+          internal_fact_receipt: input.internalFactReceipt,
+        };
+      },
+    });
+
+    if (!patched.ok) {
+      const { data: raced } = await service
+        .from('publishing_newsletter_drafts')
+        .select(NEWSLETTER_SELECT)
+        .eq('generation_fingerprint', fingerprint)
+        .neq('workflow_status', 'avvist')
+        .maybeSingle();
+      if (raced) {
+        const racedDraft = parseNewsletterRow(raced as Record<string, unknown>);
+        if (draftHasIngestedWeeklyContent(racedDraft)) {
+          return { status: 'duplicate', draft: racedDraft, tableMissing: false };
+        }
+      }
+      return {
+        status: 'error',
+        draft: null,
+        tableMissing: false,
+        error: patched.error,
+      };
+    }
+
+    await archiveConsumedBlogApprovalHolding(holdingRowSnapshot, patched.draft.id);
     return {
-      status: 'duplicate',
-      draft: existing,
+      status: 'created',
+      draft: patched.draft,
       tableMissing: false,
     };
   }
@@ -742,9 +849,9 @@ export async function ingestWeeklyNewsletterFromOps(input: {
     subject: input.subject.trim(),
     preheader: input.preheader.trim(),
     intro_text: input.preheader.trim(),
-    body_html: input.bodyHtml,
+    body_html: bodyHtml,
     weekly_sources: input.weeklySources ?? {},
-    items: [],
+    items: mergedItems,
     workflow_status: 'til_godkjenning',
     generation_fingerprint: fingerprint,
     internal_fact_receipt: input.internalFactReceipt,
@@ -768,11 +875,14 @@ export async function ingestWeeklyNewsletterFromOps(input: {
         .neq('workflow_status', 'avvist')
         .maybeSingle();
       if (raced) {
-        return {
-          status: 'duplicate',
-          draft: parseNewsletterRow(raced as Record<string, unknown>),
-          tableMissing: false,
-        };
+        const racedDraft = parseNewsletterRow(raced as Record<string, unknown>);
+        if (draftHasIngestedWeeklyContent(racedDraft)) {
+          return {
+            status: 'duplicate',
+            draft: racedDraft,
+            tableMissing: false,
+          };
+        }
       }
     }
     logPostgrestError('[ops/publishing-studio] weekly newsletter ingest', error);
@@ -784,9 +894,38 @@ export async function ingestWeeklyNewsletterFromOps(input: {
     };
   }
 
+  const created = parseNewsletterRow(data as Record<string, unknown>);
+
+  await archiveConsumedBlogApprovalHolding(holdingRowSnapshot, created.id);
+
   return {
     status: 'created',
+    draft: created,
+    tableMissing: false,
+  };
+}
+
+export async function getNewsletterDraftByFingerprint(fingerprint: string): Promise<{
+  draft: NewsletterDraftRow | null;
+  itemsRaw: unknown;
+  tableMissing: boolean;
+}> {
+  const service = getServiceSupabase();
+  const { data, error } = await service
+    .from('publishing_newsletter_drafts')
+    .select(NEWSLETTER_SELECT)
+    .eq('generation_fingerprint', fingerprint)
+    .neq('workflow_status', 'avvist')
+    .maybeSingle();
+
+  if (error) {
+    logPostgrestError('[admin/publishing-studio] get newsletter by fingerprint', error);
+    return { draft: null, itemsRaw: [], tableMissing: isTableMissing(error) };
+  }
+  if (!data) return { draft: null, itemsRaw: [], tableMissing: false };
+  return {
     draft: parseNewsletterRow(data as Record<string, unknown>),
+    itemsRaw: (data as { items?: unknown }).items ?? [],
     tableMissing: false,
   };
 }

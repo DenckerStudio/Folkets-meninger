@@ -7,27 +7,32 @@ import type {
 export type { BlogApprovalChannelAction, BlogApprovalDraftSource } from '@/lib/admin/blog-approval-channel-draft-source';
 import { loadApprovedBlogForChannelDrafts } from '@/lib/admin/blog-approval-channel-draft-load';
 import {
-  appendBlogApprovalFactReceipt,
-  appendBlogItemToNewsletterBodyHtml,
+  blogApprovalHoldingWeekFingerprint,
   blogApprovalNewsletterItemId,
+  blogApprovalSomeBodyFromTitleFallback,
   blogApprovalSomeFingerprint,
-  blogApprovalStandaloneNewsletterFingerprint,
-  mergeNewsletterBlogItem,
-  pickOpenNewsletterDraft,
+  currentOsloIsoWeekKey,
+  ensureNewsletterBodyHtmlFromStudioFields,
+  insertNewsletterHtmlBlock,
+  isOpenBlogApprovalHoldingTarget,
+  isOpenWeeklyNewsletterTarget,
+  mergeRawNewsletterItems,
+  newsletterBodyHtmlContainsBlogSlug,
+  newsletterItemsForHtmlFromRaw,
   renderNewsletterBlogItemBlock,
+  weeklyNewsletterFingerprintForWeek,
 } from '@/lib/admin/blog-approval-channel-drafts-pure';
 export {
   blogApprovalNewsletterItemId,
   blogApprovalSomeFingerprint,
-  blogApprovalStandaloneNewsletterFingerprint,
-  mergeNewsletterBlogItem,
 } from '@/lib/admin/blog-approval-channel-drafts-pure';
-import { logPostgrestError } from '@/lib/admin/postgrest-error';
+import { appendBlogApprovalFactReceipt } from '@/lib/admin/blog-approval-fact-receipt';
 import { godkjenningHref } from '@/lib/admin/hub-routes';
 import {
   PUBLISHING_STUDIO_UI_SOME_CHANNELS,
   type PublishingStudioUiSomeChannel,
 } from '@/lib/admin/publishing-studio/channels';
+import { patchNewsletterDraftOptimistic } from '@/lib/admin/publishing-studio/newsletter-concurrency';
 import { composeSomeMotorPost } from '@/lib/admin/publishing-studio/some-motor/compose-post';
 import { buildBlogSomeBundle } from '@/lib/admin/publishing-studio/some-motor/blog-some-corpus';
 import {
@@ -38,9 +43,9 @@ import type { NewsletterDraftItem } from '@/lib/admin/publishing-studio/newslett
 import {
   createAutoSomeDraftIfAbsent,
   createNewsletterDraftForAdmin,
+  getNewsletterDraftByFingerprint,
   getNewsletterDraftForAdmin,
   hasActiveSomeDraftFingerprint,
-  listNewsletterDraftsForAdmin,
   type NewsletterDraftRow,
   type SomeDraftRow,
 } from '@/lib/admin/publishing-studio/service';
@@ -49,7 +54,6 @@ import { publicBlogPostHref } from '@/lib/admin/public-app-link-urls';
 import { createShlinkShortUrlSequential } from '@/lib/admin/publishing-studio/some-motor/short-link';
 import { isPublishingReadySomeBody } from '@/lib/admin/publishing-studio/some-motor/text-complete';
 import type { BlogPostPublic } from '@/lib/blog/types';
-import { getServiceSupabase } from '@/lib/supabase';
 
 function draftToBlogPostPublic(draft: BlogApprovalDraftSource): BlogPostPublic {
   return {
@@ -135,50 +139,6 @@ export type BlogApprovalChannelResult =
     }
   | { ok: false; status: number; error: string };
 
-async function patchNewsletterDraftForBlogApproval(args: {
-  target: NewsletterDraftRow;
-  patch: Record<string, unknown>;
-  adminUserId: string;
-}): Promise<{ draft: NewsletterDraftRow | null; conflict: boolean }> {
-  const attempt = async (row: NewsletterDraftRow) => {
-    const service = getServiceSupabase();
-    const { data, error } = await service
-      .from('publishing_newsletter_drafts')
-      .update({
-        ...args.patch,
-        updated_by: args.adminUserId,
-      })
-      .eq('id', row.id)
-      .eq('updated_at', row.updatedAt)
-      .eq('workflow_status', row.workflowStatus)
-      .select(
-        'id, workflow_status, draft_name, subject, preheader, intro_text, body_html, weekly_sources, items, scheduled_at, listmonk_campaign_ref, generation_fingerprint, internal_fact_receipt, created_at, updated_at',
-      )
-      .maybeSingle();
-    if (error) {
-      logPostgrestError('[admin/blog-approval] newsletter patch', error);
-      return { draft: null as NewsletterDraftRow | null, conflict: false };
-    }
-    if (!data) {
-      return { draft: null, conflict: true };
-    }
-    const draft = await getNewsletterDraftForAdmin(String(data.id));
-    return { draft: draft.draft, conflict: false };
-  };
-
-  let result = await attempt(args.target);
-  if (result.draft || !result.conflict) {
-    return result;
-  }
-
-  const reloaded = await getNewsletterDraftForAdmin(args.target.id);
-  if (!reloaded.draft) {
-    return { draft: null, conflict: false };
-  }
-  result = await attempt(reloaded.draft);
-  return result;
-}
-
 export async function createBlogApprovalSomeDrafts(args: {
   draft: BlogApprovalDraftSource;
   adminUserId: string;
@@ -233,7 +193,7 @@ export async function createBlogApprovalSomeDrafts(args: {
 
     let bodyText = composed.bodyText.replace(/\s+/g, ' ').trim();
     if (!bodyText || !isPublishingReadySomeBody(bodyText)) {
-      bodyText = args.draft.title.trim();
+      bodyText = blogApprovalSomeBodyFromTitleFallback(channel, args.draft.title, composed.linkUrl);
     }
     if (!bodyText) {
       return {
@@ -369,66 +329,112 @@ export async function addBlogPostToNewsletterDraft(args: {
     eventDate: null,
   };
 
-  const { drafts, tableMissing } = await listNewsletterDraftsForAdmin();
-  if (tableMissing) {
+  const weekKey = currentOsloIsoWeekKey();
+  if (!weekKey) {
+    return { ok: false, status: 500, error: 'Kunne ikke bestemme ukenummer.' };
+  }
+
+  const weeklyFp = weeklyNewsletterFingerprintForWeek(weekKey);
+  const holdingFp = blogApprovalHoldingWeekFingerprint(weekKey);
+
+  const weeklyLoaded = await getNewsletterDraftByFingerprint(weeklyFp);
+  if (weeklyLoaded.tableMissing) {
     return { ok: false, status: 503, error: 'Nyhetsbrev-utkast kan ikke lagres (tabell mangler).' };
   }
 
-  const target = pickOpenNewsletterDraft(drafts);
-  const factReceiptPatch = appendBlogApprovalFactReceipt(
-    {},
-    {
-      postId: args.draft.id,
-      slug,
-      factText: args.draft.factReceipt?.trim() || null,
-    },
-  );
+  const holdingLoaded = holdingFp
+    ? await getNewsletterDraftByFingerprint(holdingFp)
+    : { draft: null, itemsRaw: [], tableMissing: false };
+
+  const blogMeta = {
+    postId: args.draft.id,
+    slug,
+    factText: args.draft.factReceipt?.trim() || null,
+  };
+
+  const targetWeekly =
+    weeklyLoaded.draft && isOpenWeeklyNewsletterTarget(weeklyLoaded.draft)
+      ? {
+          row: weeklyLoaded.draft,
+          itemsRaw: weeklyLoaded.itemsRaw,
+          created: false,
+        }
+      : null;
+
+  const targetHolding =
+    !targetWeekly && holdingLoaded.draft && isOpenBlogApprovalHoldingTarget(holdingLoaded.draft)
+      ? {
+          row: holdingLoaded.draft,
+          itemsRaw: holdingLoaded.itemsRaw,
+          created: false,
+        }
+      : null;
+
+  const target = targetWeekly ?? targetHolding;
 
   if (target) {
-  const bodyAppend = appendBlogItemToNewsletterBodyHtml(target.bodyHtml, item);
-    const merged = mergeNewsletterBlogItem(target.items, item);
-    const alreadyInNewsletter = !merged.added && !bodyAppend.added;
-
-    if (alreadyInNewsletter) {
-      const links = newsletterDraftLinks(target.id);
+    const slugForDedupe = slug;
+    const htmlHasSlug = newsletterBodyHtmlContainsBlogSlug(target.row.bodyHtml, slugForDedupe);
+    const mergedPreview = mergeRawNewsletterItems(target.itemsRaw, item);
+    if (!mergedPreview.added && htmlHasSlug) {
+      const links = newsletterDraftLinks(target.row.id);
       return {
         ok: true,
         created: false,
         workflowStatus: 'til_godkjenning',
-        draftId: target.id,
+        draftId: target.row.id,
         godkjenningUrl: links.godkjenningUrl,
         adminUrl: links.adminUrl,
         message: 'Blogginnlegget ligger allerede i nyhetsbrevutkastet.',
       };
     }
 
-    const mergedFactReceipt = appendBlogApprovalFactReceipt(target.internalFactReceipt, {
-      postId: args.draft.id,
-      slug,
-      factText: args.draft.factReceipt?.trim() || null,
-    });
+    const patched = await patchNewsletterDraftOptimistic({
+      target: {
+        id: target.row.id,
+        updatedAt: target.row.updatedAt,
+        workflowStatus: target.row.workflowStatus,
+      },
+      actorUserId: args.adminUserId,
+      idempotentNoOp: true,
+      buildPatch: (fresh) => {
+        const merged = mergeRawNewsletterItems(fresh.itemsRaw, item);
+        const slugNow = slugForDedupe;
+        const alreadyHtml = newsletterBodyHtmlContainsBlogSlug(fresh.bodyHtml, slugNow);
+        if (!merged.added && alreadyHtml) {
+          return null;
+        }
 
-    const patched = await patchNewsletterDraftForBlogApproval({
-      target,
-      adminUserId: args.adminUserId,
-      patch: {
-        items: merged.items,
-        body_html: bodyAppend.bodyHtml,
-        workflow_status: 'til_godkjenning',
-        internal_fact_receipt: mergedFactReceipt,
+        const itemsForHtml = newsletterItemsForHtmlFromRaw(merged.items);
+        let bodyHtml = ensureNewsletterBodyHtmlFromStudioFields({
+          bodyHtml: fresh.bodyHtml,
+          introText: fresh.introText,
+          items: itemsForHtml,
+        });
+
+        if (merged.added || !alreadyHtml) {
+          bodyHtml = insertNewsletterHtmlBlock(bodyHtml, renderNewsletterBlogItemBlock(item));
+        }
+
+        return {
+          items: merged.items,
+          body_html: bodyHtml,
+          internal_fact_receipt: appendBlogApprovalFactReceipt(
+            fresh.internalFactReceipt,
+            blogMeta,
+          ),
+        };
       },
     });
 
-    if (!patched.draft) {
-      return {
-        ok: false,
-        status: patched.conflict ? 409 : 404,
-        error: patched.conflict
-          ? 'Nyhetsbrevutkastet ble endret av noen andre — prøv igjen.'
-          : 'Fant ikke nyhetsbrevutkastet.',
-      };
+    if (!patched.ok) {
+      return { ok: false, status: patched.status, error: patched.error };
     }
+
     const links = newsletterDraftLinks(patched.draft.id);
+    const duplicateInDraft =
+      !mergedPreview.added &&
+      newsletterBodyHtmlContainsBlogSlug(patched.draft.bodyHtml, slugForDedupe);
     return {
       ok: true,
       created: false,
@@ -436,43 +442,35 @@ export async function addBlogPostToNewsletterDraft(args: {
       draftId: patched.draft.id,
       godkjenningUrl: links.godkjenningUrl,
       adminUrl: links.adminUrl,
-      message: 'Blogginnlegg lagt til i nyhetsbrevutkastet.',
+      message: duplicateInDraft
+        ? 'Blogginnlegget ligger allerede i nyhetsbrevutkastet.'
+        : 'Blogginnlegg lagt til i nyhetsbrevutkastet.',
     };
   }
 
-  const fingerprint = blogApprovalStandaloneNewsletterFingerprint(args.draft.id);
-  const service = getServiceSupabase();
-  const { data: existingByFp } = await service
-    .from('publishing_newsletter_drafts')
-    .select('id')
-    .eq('generation_fingerprint', fingerprint)
-    .neq('workflow_status', 'avvist')
-    .maybeSingle();
-  if (existingByFp && typeof existingByFp.id === 'string') {
-    const links = newsletterDraftLinks(existingByFp.id);
-    return {
-      ok: true,
-      created: false,
-      workflowStatus: 'til_godkjenning',
-      draftId: existingByFp.id,
-      godkjenningUrl: links.godkjenningUrl,
-      adminUrl: links.adminUrl,
-      message: 'Nyhetsbrevutkastet finnes allerede for dette blogginnlegget.',
-    };
+  if (!holdingFp) {
+    return { ok: false, status: 500, error: 'Kunne ikke opprette ukeholding for nyhetsbrev.' };
   }
+
+  const initialItems = mergeRawNewsletterItems([], item).items;
+  const initialBody = ensureNewsletterBodyHtmlFromStudioFields({
+    bodyHtml: '',
+    introText: teaser ?? '',
+    items: [item],
+  });
 
   const created = await createNewsletterDraftForAdmin(
     {
-      draft_name: `Blogg: ${title.slice(0, 60)}`,
-      subject: title,
+      draft_name: `Blogg — uke ${weekKey}`,
+      subject: `Blogginnlegg — uke ${weekKey}`,
       preheader: teaser ?? '',
       intro_text: teaser ?? '',
-      body_html: renderNewsletterBlogItemBlock(item),
+      body_html: initialBody,
       weekly_sources: {},
-      items: [item],
+      items: initialItems,
       workflow_status: 'til_godkjenning',
-      generation_fingerprint: fingerprint,
-      internal_fact_receipt: factReceiptPatch,
+      generation_fingerprint: holdingFp,
+      internal_fact_receipt: appendBlogApprovalFactReceipt({}, blogMeta),
     },
     args.adminUserId,
   );
@@ -496,7 +494,7 @@ export async function addBlogPostToNewsletterDraft(args: {
     draftId: created.draft.id,
     godkjenningUrl: links.godkjenningUrl,
     adminUrl: links.adminUrl,
-    message: 'Nytt nyhetsbrevutkast lagt i utkastkøen.',
+    message: 'Blogginnlegg lagt i ukens nyhetsbrevholding.',
   };
 }
 
