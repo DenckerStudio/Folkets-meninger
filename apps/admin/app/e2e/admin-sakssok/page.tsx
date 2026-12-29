@@ -1,4 +1,5 @@
 import { ResearchSakssokClient } from '@/components/admin/research-sakssok-client';
+import { isSakssokE2eMode } from '@/lib/admin/research/sakssok/e2e-mode';
 import {
   sakssokE2eDossier,
   sakssokE2eFactReceipt,
@@ -8,7 +9,7 @@ import {
 export const dynamic = 'force-dynamic';
 
 export default function SakssokE2ePage() {
-  if (process.env.FM_ADMIN_SAKSSOK_E2E !== '1') {
+  if (!isSakssokE2eMode()) {
     return <p data-testid="sakssok-e2e-disabled">E2E er deaktivert i produksjon.</p>;
   }
 

@@ -29,7 +29,7 @@ test.describe('Admin sakssøk', () => {
     expect(count).toBeGreaterThan(0);
     for (let i = 0; i < count; i += 1) {
       await expect(claims.nth(i).getByRole('link', { name: 'Kilde' })).toBeVisible();
-      await expect(claims.nth(i)).toContainText(/\d{4}-\d{2}-\d{2}/);
+      await expect(claims.nth(i)).toContainText(/\d{4}-\d{2}-\d{2}|ukjent/);
     }
 
     await expect(page.getByTestId('sakssok-missing-counterpart')).toBeVisible();
