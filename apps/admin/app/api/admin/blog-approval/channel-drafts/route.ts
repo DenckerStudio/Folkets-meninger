@@ -11,11 +11,6 @@ export const dynamic = 'force-dynamic';
 const bodySchema = z.object({
   action: z.enum(['some', 'shlink', 'newsletter']),
   postId: z.string().min(1),
-  slug: z.string().min(1),
-  title: z.string().min(1),
-  excerpt: z.string().optional().default(''),
-  bodyMarkdown: z.string().optional().default(''),
-  factReceipt: z.string().nullable().optional(),
 });
 
 export async function POST(request: Request) {
@@ -40,14 +35,7 @@ export async function POST(request: Request) {
   const result = await runBlogApprovalChannelAction({
     action,
     adminUserId: auth.userId,
-    draft: {
-      id: parsed.data.postId,
-      slug: parsed.data.slug,
-      title: parsed.data.title,
-      excerpt: parsed.data.excerpt,
-      bodyMarkdown: parsed.data.bodyMarkdown,
-      factReceipt: parsed.data.factReceipt ?? null,
-    },
+    postId: parsed.data.postId,
   });
 
   if (!result.ok) {

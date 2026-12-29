@@ -477,7 +477,7 @@ export function GodkjenningReviewPane({
                 description="Godkjenning publiserer manuelt i bloggen. Avvisning lagrer tilbakemelding og markerer utkastet avvist."
                 deferCloseOnApprove
                 onSkip={() => afterSaved()}
-                onSaved={() => {
+                onApproved={() => {
                   setMessage('Bloggutkastet er godkjent.');
                   setBlogChannelFollowUp({
                     id: detail.draft.id,

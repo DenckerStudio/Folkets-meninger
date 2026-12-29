@@ -8,8 +8,6 @@ export const dynamic = 'force-dynamic';
 const bodySchema = z.object({
   action: z.enum(['some', 'shlink', 'newsletter']),
   postId: z.string().min(1),
-  slug: z.string().min(1),
-  title: z.string().min(1),
 });
 
 export async function POST(request: Request) {

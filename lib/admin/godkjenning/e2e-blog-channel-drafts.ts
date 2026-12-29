@@ -27,14 +27,21 @@ export function e2eResetBlogChannelDrafts(): void {
   shlinkBySlug.clear();
 }
 
+const E2E_BLOG_POST = {
+  '900002': { slug: 'e2e-bloggutkast', title: 'E2E bloggutkast' },
+} as const;
+
 export function e2eRunBlogChannelDraftAction(input: {
   action: BlogApprovalChannelAction;
   postId: string;
-  slug: string;
-  title: string;
 }):
   | { ok: true; result: Record<string, unknown> }
   | { ok: false; error: string; status: number } {
+  const blog = E2E_BLOG_POST[input.postId as keyof typeof E2E_BLOG_POST];
+  if (!blog) {
+    return { ok: false, status: 404, error: 'Fant ikke blogginnlegget.' };
+  }
+
   switch (input.action) {
     case 'some': {
       const channels = (['x', 'bluesky'] as const).map((channel) => {
@@ -62,7 +69,7 @@ export function e2eRunBlogChannelDraftAction(input: {
       return { ok: true, result: { ok: true, action: 'some', channels } };
     }
     case 'shlink': {
-      const existing = shlinkBySlug.get(input.slug);
+      const existing = shlinkBySlug.get(blog.slug);
       if (existing) {
         return {
           ok: true,
@@ -70,28 +77,28 @@ export function e2eRunBlogChannelDraftAction(input: {
             ok: true,
             action: 'shlink',
             created: false,
-            longUrl: `https://www.folkets-meninger.no/blogg/${encodeURIComponent(input.slug)}`,
+            longUrl: `https://www.folkets-meninger.no/blogg/${encodeURIComponent(blog.slug)}`,
             shortUrl: existing.shortUrl,
             message: 'Fant eksisterende kortlenke.',
           },
         };
       }
-      const shortUrl = `https://l.fm.test/${input.slug.slice(0, 8)}`;
-      shlinkBySlug.set(input.slug, { slug: input.slug, shortUrl });
+      const shortUrl = `https://l.fm.test/${blog.slug.slice(0, 8)}`;
+      shlinkBySlug.set(blog.slug, { slug: blog.slug, shortUrl });
       return {
         ok: true,
         result: {
           ok: true,
           action: 'shlink',
           created: true,
-          longUrl: `https://www.folkets-meninger.no/blogg/${encodeURIComponent(input.slug)}`,
+          longUrl: `https://www.folkets-meninger.no/blogg/${encodeURIComponent(blog.slug)}`,
           shortUrl,
           message: 'Kortlenke opprettet.',
         },
       };
     }
     case 'newsletter': {
-      const itemId = `blog:${input.slug}`;
+      const itemId = `blog:${blog.slug}`;
       if (newsletterTarget?.itemId === itemId) {
         return {
           ok: true,

@@ -73,7 +73,7 @@ test.describe('Admin utkastkø (samlet kø)', () => {
     await expect(someBtn).toBeDisabled();
     const shlinkBtn = page.getByTestId('blog-approval-channel-shlink');
     await shlinkBtn.click();
-    await expect(page.getByText('Kortlenke opprettet.')).toBeVisible();
+    await expect(shlinkBtn).toHaveText(/Kortlenke kopiert|Kortlenke klar/);
     await expect(shlinkBtn).toBeDisabled();
     await page.getByTestId('blog-approval-channel-done').click();
     await expect(page.getByTestId('blog-approval-channel-drafts')).toBeHidden();

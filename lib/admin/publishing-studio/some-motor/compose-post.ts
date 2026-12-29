@@ -75,14 +75,20 @@ export async function composeSomeMotorPost(args: {
     }
   }
 
+  const templateBody = deterministicBody(args.deterministicTemplate);
+
   body = truncateToLimit(args.channel, body, args.linkUrl);
   if (copySource === 'ai' && !isPublishingReadySomeBody(body)) {
     copySource = 'deterministic';
-    body = truncateToLimit(
-      args.channel,
-      deterministicBody(args.deterministicTemplate),
-      args.linkUrl,
-    );
+    body = truncateToLimit(args.channel, templateBody, args.linkUrl);
+  }
+  if (!body.trim()) {
+    body = truncateToLimit(args.channel, templateBody, args.linkUrl);
+  }
+  if (!body.trim()) {
+    const titleFromTemplate =
+      templateBody.match(/Bloggtittel:\s*(.+)$/i)?.[1]?.trim() ?? templateBody;
+    body = truncateToLimit(args.channel, titleFromTemplate, args.linkUrl);
   }
   const composedPreview = composeSomePostText({
     body,

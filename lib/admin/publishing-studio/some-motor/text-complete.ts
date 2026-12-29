@@ -90,6 +90,20 @@ export function truncatePostBodyToLimit(
         return sentence;
       }
     }
+    for (const sentence of sentences) {
+      if (composedLength(sentence) <= maxChars && sentence.trim()) {
+        return sentence.trim();
+      }
+    }
+  }
+
+  const compact = candidate.replace(/\s+/g, ' ').trim();
+  if (compact) {
+    let slice = compact;
+    while (slice.length > 0 && composedLength(slice) > maxChars) {
+      slice = slice.slice(0, Math.max(0, slice.length - 1)).trim();
+    }
+    if (slice) return slice;
   }
 
   return '';

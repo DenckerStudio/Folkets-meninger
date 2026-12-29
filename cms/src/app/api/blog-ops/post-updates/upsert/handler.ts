@@ -1,6 +1,17 @@
 import type { Payload } from 'payload';
+import type { PostUpdate } from '@/payload-types';
 import { isPgUniqueViolation } from '@/lib/pg-errors';
 import { isValidBlogSlug, normalizeBlogSlug } from '@/lib/blogSlug';
+
+function jsonFieldFromOps(value: unknown): PostUpdate['matchEvidence'] {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return value;
+  }
+  if (Array.isArray(value)) return value;
+  if (typeof value === 'object') return value as Record<string, unknown>;
+  return null;
+}
 
 export type UpsertBody = {
   slug?: string;
@@ -119,7 +130,7 @@ export async function blogOpsPostUpdatesUpsertHandler(
     sources,
     sourceCorpus: typeof body.sourceCorpus === 'string' ? body.sourceCorpus : '',
     factReceipt: typeof body.factReceipt === 'string' ? body.factReceipt : '',
-    matchEvidence: body.matchEvidence ?? null,
+    matchEvidence: jsonFieldFromOps(body.matchEvidence),
     visibility: 'visible' as const,
     _status: publish ? ('published' as const) : ('draft' as const),
     publishedAt: publish ? now : null,

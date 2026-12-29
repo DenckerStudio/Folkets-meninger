@@ -93,5 +93,21 @@ assert.equal(
   resolveAdminLegacyRedirect('/dashboard/admin/innhold/kontaktmeldinger', '?status=ulest'),
   `${adminHubRoutes.innhold.henvendelser}?status=ulest&fane=kontakt`,
 );
+assert.equal(
+  resolveAdminLegacyRedirect('/dashboard/admin/data/kilder', ''),
+  `${adminHubRoutes.data.datakilderIndeks}?fane=kilder`,
+);
+assert.equal(
+  resolveAdminLegacyRedirect('/dashboard/admin/data/embeddings', ''),
+  `${adminHubRoutes.data.datakilderIndeks}?fane=embeddings`,
+);
+assert.equal(
+  resolveAdminLegacyRedirect('/dashboard/admin/kilder', '?kilde=rss'),
+  `${adminHubRoutes.data.datakilderIndeks}?kilde=rss&fane=kilder`,
+);
+assert.equal(
+  resolveAdminLegacyRedirect('/dashboard/admin/embeddings', '?debug=1'),
+  `${adminHubRoutes.data.datakilderIndeks}?debug=1&fane=embeddings`,
+);
 
 console.log('lib/admin/hub-routes.test.ts: ok');

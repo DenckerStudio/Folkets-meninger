@@ -5,11 +5,16 @@ import type {
   BlogApprovalDraftSource,
 } from '@/lib/admin/blog-approval-channel-draft-source';
 export type { BlogApprovalChannelAction, BlogApprovalDraftSource } from '@/lib/admin/blog-approval-channel-draft-source';
+import { loadApprovedBlogForChannelDrafts } from '@/lib/admin/blog-approval-channel-draft-load';
 import {
+  appendBlogApprovalFactReceipt,
+  appendBlogItemToNewsletterBodyHtml,
   blogApprovalNewsletterItemId,
   blogApprovalSomeFingerprint,
   blogApprovalStandaloneNewsletterFingerprint,
   mergeNewsletterBlogItem,
+  pickOpenNewsletterDraft,
+  renderNewsletterBlogItemBlock,
 } from '@/lib/admin/blog-approval-channel-drafts-pure';
 export {
   blogApprovalNewsletterItemId,
@@ -17,6 +22,7 @@ export {
   blogApprovalStandaloneNewsletterFingerprint,
   mergeNewsletterBlogItem,
 } from '@/lib/admin/blog-approval-channel-drafts-pure';
+import { logPostgrestError } from '@/lib/admin/postgrest-error';
 import { godkjenningHref } from '@/lib/admin/hub-routes';
 import {
   PUBLISHING_STUDIO_UI_SOME_CHANNELS,
@@ -35,15 +41,13 @@ import {
   getNewsletterDraftForAdmin,
   hasActiveSomeDraftFingerprint,
   listNewsletterDraftsForAdmin,
-  updateNewsletterDraftForAdmin,
   type NewsletterDraftRow,
   type SomeDraftRow,
 } from '@/lib/admin/publishing-studio/service';
 import { editorialQueueItemKey } from '@/lib/admin/redaksjonspult/types';
-import { findShlinkShortUrlByLongUrl } from '@/lib/admin/shlink/find-short-url-by-long';
-import { loadShlinkShortUrls } from '@/lib/admin/shlink/shlink-admin-client';
+import { publicBlogPostHref } from '@/lib/admin/public-app-link-urls';
 import { createShlinkShortUrlSequential } from '@/lib/admin/publishing-studio/some-motor/short-link';
-import { blogPostCanonicalUrl } from '@/lib/blog/urls';
+import { isPublishingReadySomeBody } from '@/lib/admin/publishing-studio/some-motor/text-complete';
 import type { BlogPostPublic } from '@/lib/blog/types';
 import { getServiceSupabase } from '@/lib/supabase';
 
@@ -131,16 +135,48 @@ export type BlogApprovalChannelResult =
     }
   | { ok: false; status: number; error: string };
 
-function pickOpenNewsletterDraft(drafts: NewsletterDraftRow[]): NewsletterDraftRow | null {
-  const candidates = drafts.filter(
-    (row) => row.workflowStatus !== 'godkjent' && row.workflowStatus !== 'avvist',
-  );
-  const tilGodkjenning = candidates.find((row) => row.workflowStatus === 'til_godkjenning');
-  if (tilGodkjenning) return tilGodkjenning;
-  const draft = candidates.find((row) => row.workflowStatus === 'draft');
-  if (draft) return draft;
-  const scheduled = candidates.find((row) => row.workflowStatus === 'scheduled');
-  return scheduled ?? null;
+async function patchNewsletterDraftForBlogApproval(args: {
+  target: NewsletterDraftRow;
+  patch: Record<string, unknown>;
+  adminUserId: string;
+}): Promise<{ draft: NewsletterDraftRow | null; conflict: boolean }> {
+  const attempt = async (row: NewsletterDraftRow) => {
+    const service = getServiceSupabase();
+    const { data, error } = await service
+      .from('publishing_newsletter_drafts')
+      .update({
+        ...args.patch,
+        updated_by: args.adminUserId,
+      })
+      .eq('id', row.id)
+      .eq('updated_at', row.updatedAt)
+      .eq('workflow_status', row.workflowStatus)
+      .select(
+        'id, workflow_status, draft_name, subject, preheader, intro_text, body_html, weekly_sources, items, scheduled_at, listmonk_campaign_ref, generation_fingerprint, internal_fact_receipt, created_at, updated_at',
+      )
+      .maybeSingle();
+    if (error) {
+      logPostgrestError('[admin/blog-approval] newsletter patch', error);
+      return { draft: null as NewsletterDraftRow | null, conflict: false };
+    }
+    if (!data) {
+      return { draft: null, conflict: true };
+    }
+    const draft = await getNewsletterDraftForAdmin(String(data.id));
+    return { draft: draft.draft, conflict: false };
+  };
+
+  let result = await attempt(args.target);
+  if (result.draft || !result.conflict) {
+    return result;
+  }
+
+  const reloaded = await getNewsletterDraftForAdmin(args.target.id);
+  if (!reloaded.draft) {
+    return { draft: null, conflict: false };
+  }
+  result = await attempt(reloaded.draft);
+  return result;
 }
 
 export async function createBlogApprovalSomeDrafts(args: {
@@ -152,7 +188,7 @@ export async function createBlogApprovalSomeDrafts(args: {
 > {
   const slug = args.draft.slug.trim();
   if (!slug) {
-    return { ok: false, status: 400, error: 'Bloggutkast mangler slug.' };
+    return { ok: false, status: 400, error: 'Blogginnlegg mangler nettadresse.' };
   }
 
   const bundle = buildBlogSomeBundle(draftToBlogPostPublic(args.draft));
@@ -160,7 +196,10 @@ export async function createBlogApprovalSomeDrafts(args: {
     return { ok: false, status: 400, error: bundle.reason };
   }
 
-  const longUrl = blogPostCanonicalUrl(slug);
+  const longUrl = publicBlogPostHref(slug);
+  if (!longUrl) {
+    return { ok: false, status: 400, error: 'Blogginnlegg mangler nettadresse.' };
+  }
   const factReceipt = internalFactReceiptForBlog(args.draft);
   const channels: BlogApprovalSomeChannelResult[] = [];
 
@@ -192,10 +231,22 @@ export async function createBlogApprovalSomeDrafts(args: {
       skipLlm: true,
     });
 
+    let bodyText = composed.bodyText.replace(/\s+/g, ' ').trim();
+    if (!bodyText || !isPublishingReadySomeBody(bodyText)) {
+      bodyText = args.draft.title.trim();
+    }
+    if (!bodyText) {
+      return {
+        ok: false,
+        status: 400,
+        error: 'Kunne ikke lage SoMe-tekst fra blogginnlegget.',
+      };
+    }
+
     const inserted = await createAutoSomeDraftIfAbsent(
       {
         channel,
-        body_text: composed.bodyText,
+        body_text: bodyText,
         link_url: composed.linkUrl,
         hashtags: composed.hashtags,
         related_kind: 'blog',
@@ -259,26 +310,11 @@ export async function resolveBlogApprovalShortLink(args: {
 > {
   const slug = args.slug.trim();
   if (!slug) {
-    return { ok: false, status: 400, error: 'Bloggutkast mangler slug.' };
+    return { ok: false, status: 400, error: 'Blogginnlegg mangler nettadresse.' };
   }
-  const longUrl = blogPostCanonicalUrl(slug);
-
-  const listed = await loadShlinkShortUrls();
-  if (listed.ok && listed.configured) {
-    const existing = findShlinkShortUrlByLongUrl(listed.shortUrls, longUrl);
-    if (existing) {
-      return {
-        ok: true,
-        created: false,
-        longUrl,
-        shortUrl: existing.shortUrl,
-        message: 'Fant eksisterende kortlenke.',
-      };
-    }
-  } else if (listed.ok && !listed.configured) {
-    return { ok: false, status: 503, error: 'Shlink er ikke konfigurert.' };
-  } else if (!listed.ok) {
-    return { ok: false, status: 502, error: listed.error };
+  const longUrl = publicBlogPostHref(slug);
+  if (!longUrl) {
+    return { ok: false, status: 400, error: 'Blogginnlegg mangler nettadresse.' };
   }
 
   const created = await createShlinkShortUrlSequential(longUrl, {
@@ -290,10 +326,10 @@ export async function resolveBlogApprovalShortLink(args: {
 
   return {
     ok: true,
-    created: true,
+    created: false,
     longUrl,
     shortUrl: created.shortUrl.shortUrl,
-    message: 'Kortlenke opprettet.',
+    message: 'Kortlenke klar.',
   };
 }
 
@@ -315,10 +351,14 @@ export async function addBlogPostToNewsletterDraft(args: {
   const slug = args.draft.slug.trim();
   const title = args.draft.title.trim();
   if (!slug || !title) {
-    return { ok: false, status: 400, error: 'Bloggutkast mangler tittel eller slug.' };
+    return { ok: false, status: 400, error: 'Blogginnlegg mangler tittel eller nettadresse.' };
   }
 
-  const url = blogPostCanonicalUrl(slug);
+  const url = publicBlogPostHref(slug);
+  if (!url) {
+    return { ok: false, status: 400, error: 'Blogginnlegg mangler nettadresse.' };
+  }
+
   const teaser = args.draft.excerpt?.trim() || null;
   const item: NewsletterDraftItem = {
     id: blogApprovalNewsletterItemId(slug),
@@ -335,19 +375,21 @@ export async function addBlogPostToNewsletterDraft(args: {
   }
 
   const target = pickOpenNewsletterDraft(drafts);
-  const factReceipt = internalFactReceiptForBlog(args.draft);
+  const factReceiptPatch = appendBlogApprovalFactReceipt(
+    {},
+    {
+      postId: args.draft.id,
+      slug,
+      factText: args.draft.factReceipt?.trim() || null,
+    },
+  );
 
   if (target) {
-    if (target.workflowStatus === 'godkjent') {
-      return {
-        ok: false,
-        status: 409,
-        error: 'Godkjent nyhetsbrev endres ikke her — opprett et nytt utkast.',
-      };
-    }
-
+  const bodyAppend = appendBlogItemToNewsletterBodyHtml(target.bodyHtml, item);
     const merged = mergeNewsletterBlogItem(target.items, item);
-    if (!merged.added) {
+    const alreadyInNewsletter = !merged.added && !bodyAppend.added;
+
+    if (alreadyInNewsletter) {
       const links = newsletterDraftLinks(target.id);
       return {
         ok: true,
@@ -360,26 +402,38 @@ export async function addBlogPostToNewsletterDraft(args: {
       };
     }
 
-    const updated = await updateNewsletterDraftForAdmin(
-      target.id,
-      {
+    const mergedFactReceipt = appendBlogApprovalFactReceipt(target.internalFactReceipt, {
+      postId: args.draft.id,
+      slug,
+      factText: args.draft.factReceipt?.trim() || null,
+    });
+
+    const patched = await patchNewsletterDraftForBlogApproval({
+      target,
+      adminUserId: args.adminUserId,
+      patch: {
         items: merged.items,
+        body_html: bodyAppend.bodyHtml,
         workflow_status: 'til_godkjenning',
+        internal_fact_receipt: mergedFactReceipt,
       },
-      args.adminUserId,
-    );
-    if (updated.tableMissing) {
-      return { ok: false, status: 503, error: 'Nyhetsbrev-utkast kan ikke lagres (tabell mangler).' };
+    });
+
+    if (!patched.draft) {
+      return {
+        ok: false,
+        status: patched.conflict ? 409 : 404,
+        error: patched.conflict
+          ? 'Nyhetsbrevutkastet ble endret av noen andre — prøv igjen.'
+          : 'Fant ikke nyhetsbrevutkastet.',
+      };
     }
-    if (!updated.draft) {
-      return { ok: false, status: 404, error: 'Fant ikke nyhetsbrevutkastet.' };
-    }
-    const links = newsletterDraftLinks(updated.draft.id);
+    const links = newsletterDraftLinks(patched.draft.id);
     return {
       ok: true,
       created: false,
       workflowStatus: 'til_godkjenning',
-      draftId: updated.draft.id,
+      draftId: patched.draft.id,
       godkjenningUrl: links.godkjenningUrl,
       adminUrl: links.adminUrl,
       message: 'Blogginnlegg lagt til i nyhetsbrevutkastet.',
@@ -413,12 +467,12 @@ export async function addBlogPostToNewsletterDraft(args: {
       subject: title,
       preheader: teaser ?? '',
       intro_text: teaser ?? '',
-      body_html: '',
+      body_html: renderNewsletterBlogItemBlock(item),
       weekly_sources: {},
       items: [item],
       workflow_status: 'til_godkjenning',
       generation_fingerprint: fingerprint,
-      internal_fact_receipt: factReceipt,
+      internal_fact_receipt: factReceiptPatch,
     },
     args.adminUserId,
   );
@@ -448,23 +502,31 @@ export async function addBlogPostToNewsletterDraft(args: {
 
 export async function runBlogApprovalChannelAction(args: {
   action: BlogApprovalChannelAction;
-  draft: BlogApprovalDraftSource;
+  postId: string;
   adminUserId: string;
 }): Promise<BlogApprovalChannelResult> {
+  const loaded = await loadApprovedBlogForChannelDrafts(args.postId);
+  if (!loaded.ok) {
+    return { ok: false, status: loaded.status, error: loaded.error };
+  }
+
+  const draft = loaded.draft;
+  const channelArgs = { draft, adminUserId: args.adminUserId };
+
   switch (args.action) {
     case 'some': {
-      const result = await createBlogApprovalSomeDrafts(args);
+      const result = await createBlogApprovalSomeDrafts(channelArgs);
       if (!result.ok) return result;
       return { ok: true, action: 'some', channels: result.channels };
     }
     case 'shlink': {
-      const result = await resolveBlogApprovalShortLink({ slug: args.draft.slug });
+      const result = await resolveBlogApprovalShortLink({ slug: draft.slug });
       if (!result.ok) return result;
       const { ok: _ok, ...payload } = result;
       return { ok: true, action: 'shlink', ...payload };
     }
     case 'newsletter': {
-      const result = await addBlogPostToNewsletterDraft(args);
+      const result = await addBlogPostToNewsletterDraft(channelArgs);
       if (!result.ok) return result;
       const { ok: _ok, ...payload } = result;
       return { ok: true, action: 'newsletter', ...payload };

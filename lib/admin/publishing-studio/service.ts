@@ -8,6 +8,10 @@ import {
   resolveWorkflowStatus,
   type PublishingWorkflowStatus,
 } from '@/lib/admin/publishing-studio/draft-state';
+import {
+  canMergeWeeklyNewsletterIngestIntoDraft,
+  mergeWeeklyNewsletterIngestBodyHtml,
+} from '@/lib/admin/blog-approval-channel-drafts-pure';
 import { parseWeeklySourcesFromStorage } from '@/lib/admin/publishing-studio/weekly-newsletter/normalize-weekly-sources';
 import type { WeeklyNewsletterSources } from '@/lib/admin/publishing-studio/weekly-newsletter/types';
 import {
@@ -618,6 +622,7 @@ export async function updateNewsletterDraftForAdmin(
     'items',
     'scheduled_at',
     'listmonk_campaign_ref',
+    'internal_fact_receipt',
   ] as const) {
     if (patch[key] !== undefined) {
       updatePayload[key] = patch[key];
@@ -683,9 +688,51 @@ export async function ingestWeeklyNewsletterFromOps(input: {
     };
   }
   if (existingRow) {
+    const existing = parseNewsletterRow(existingRow as Record<string, unknown>);
+    if (canMergeWeeklyNewsletterIngestIntoDraft(existing)) {
+      const bodyHtml = mergeWeeklyNewsletterIngestBodyHtml(input.bodyHtml, existing.items);
+      const mergedReceipt = {
+        ...existing.internalFactReceipt,
+        ...input.internalFactReceipt,
+        weeklyIngestMergedAt: new Date().toISOString(),
+      };
+      const { data: updated, error: updateError } = await service
+        .from('publishing_newsletter_drafts')
+        .update({
+          body_html: bodyHtml,
+          weekly_sources: input.weeklySources ?? existing.weeklySources ?? {},
+          intro_text: input.preheader.trim() || existing.introText,
+          preheader: input.preheader.trim() || existing.preheader,
+          subject: existing.subject.trim() ? existing.subject : input.subject.trim(),
+          draft_name: existing.draftName.trim() ? existing.draftName : input.name.trim(),
+          workflow_status: 'til_godkjenning',
+          internal_fact_receipt: mergedReceipt,
+        })
+        .eq('id', existing.id)
+        .select(NEWSLETTER_SELECT)
+        .maybeSingle();
+
+      if (updateError) {
+        logPostgrestError('[ops/publishing-studio] weekly newsletter merge', updateError);
+        return {
+          status: 'error',
+          draft: null,
+          tableMissing: isTableMissing(updateError),
+          error: updateError.message,
+        };
+      }
+      if (updated) {
+        return {
+          status: 'created',
+          draft: parseNewsletterRow(updated as Record<string, unknown>),
+          tableMissing: false,
+        };
+      }
+    }
+
     return {
       status: 'duplicate',
-      draft: parseNewsletterRow(existingRow as Record<string, unknown>),
+      draft: existing,
       tableMissing: false,
     };
   }

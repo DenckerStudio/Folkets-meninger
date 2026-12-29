@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useCallback, useState } from 'react';
 import { Check, ExternalLink, Loader2 } from 'lucide-react';
 import type { BlogApprovalDraftSource } from '@/lib/admin/blog-approval-channel-draft-source';
-import { blogPostCanonicalUrl } from '@/lib/blog/urls';
+import { publicBlogPostHref } from '@/lib/admin/public-app-link-urls';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { cn } from '@/lib/utils';
 
@@ -17,6 +17,12 @@ type Props = {
 
 type ChannelButtonState = 'idle' | 'pending' | 'done' | 'error';
 
+type SomeChannelLink = {
+  channel: string;
+  adminUrl: string | null;
+  label: string;
+};
+
 export function BlogApprovalChannelDraftsPanel({
   draft,
   channelDraftsApiPath,
@@ -27,12 +33,15 @@ export function BlogApprovalChannelDraftsPanel({
   const [shlinkState, setShlinkState] = useState<ChannelButtonState>('idle');
   const [newsletterState, setNewsletterState] = useState<ChannelButtonState>('idle');
   const [someMessage, setSomeMessage] = useState('');
+  const [someLinks, setSomeLinks] = useState<SomeChannelLink[]>([]);
   const [shlinkUrl, setShlinkUrl] = useState<string | null>(null);
+  const [shlinkCopied, setShlinkCopied] = useState(false);
   const [shlinkMessage, setShlinkMessage] = useState('');
   const [newsletterMessage, setNewsletterMessage] = useState('');
+  const [newsletterAdminUrl, setNewsletterAdminUrl] = useState<string | null>(null);
   const [error, setError] = useState('');
 
-  const publicUrl = blogPostCanonicalUrl(draft.slug);
+  const publicUrl = publicBlogPostHref(draft.slug);
 
   const runAction = useCallback(
     async (action: 'some' | 'shlink' | 'newsletter') => {
@@ -52,18 +61,18 @@ export function BlogApprovalChannelDraftsPanel({
           body: JSON.stringify({
             action,
             postId: draft.id,
-            slug: draft.slug,
-            title: draft.title,
-            excerpt: draft.excerpt,
-            bodyMarkdown: draft.bodyMarkdown,
-            factReceipt: draft.factReceipt,
           }),
         });
         const json = (await res.json().catch(() => ({}))) as {
           error?: string;
-          channels?: Array<{ message: string; created: boolean }>;
+          channels?: Array<{
+            message: string;
+            channel: string;
+            adminUrl: string | null;
+          }>;
           shortUrl?: string;
           message?: string;
+          adminUrl?: string;
         };
         if (!res.ok) {
           setPending('error');
@@ -74,12 +83,23 @@ export function BlogApprovalChannelDraftsPanel({
         if (action === 'some') {
           const parts = (json.channels ?? []).map((row) => row.message);
           setSomeMessage(parts.join(' '));
+          setSomeLinks(
+            (json.channels ?? [])
+              .filter((row) => row.adminUrl)
+              .map((row) => ({
+                channel: row.channel,
+                adminUrl: row.adminUrl,
+                label: row.channel === 'x' ? 'X-utkast' : 'Bluesky-utkast',
+              })),
+          );
           setSomeState('done');
         } else if (action === 'shlink') {
+          setShlinkCopied(false);
           if (typeof json.shortUrl === 'string') {
             setShlinkUrl(json.shortUrl);
             try {
               await navigator.clipboard.writeText(json.shortUrl);
+              setShlinkCopied(true);
             } catch {
               // clipboard optional
             }
@@ -88,6 +108,7 @@ export function BlogApprovalChannelDraftsPanel({
           setShlinkState('done');
         } else {
           setNewsletterMessage(json.message ?? 'Nyhetsbrevutkast oppdatert.');
+          setNewsletterAdminUrl(typeof json.adminUrl === 'string' ? json.adminUrl : null);
           setNewsletterState('done');
         }
         onQueueRefresh?.();
@@ -96,7 +117,7 @@ export function BlogApprovalChannelDraftsPanel({
         setError('Nettverksfeil — prøv igjen.');
       }
     },
-    [channelDraftsApiPath, draft, onQueueRefresh],
+    [channelDraftsApiPath, draft.id, onQueueRefresh],
   );
 
   const actionButton = (
@@ -143,10 +164,19 @@ export function BlogApprovalChannelDraftsPanel({
       <ul className="space-y-3 text-sm text-muted-foreground">
         <li>
           <span className="font-medium text-foreground">Offentlig lenke: </span>
-          <Link href={publicUrl} className="text-brand hover:underline" target="_blank" rel="noopener noreferrer">
-            {publicUrl}
-            <ExternalLink className="ml-1 inline h-3.5 w-3.5" aria-hidden />
-          </Link>
+          {publicUrl ? (
+            <Link
+              href={publicUrl}
+              className="break-all text-brand hover:underline"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {publicUrl}
+              <ExternalLink className="ml-1 inline h-3.5 w-3.5 shrink-0" aria-hidden />
+            </Link>
+          ) : (
+            <span>Blogginnlegg mangler nettadresse.</span>
+          )}
         </li>
       </ul>
 
@@ -164,6 +194,17 @@ export function BlogApprovalChannelDraftsPanel({
               {someMessage}
             </p>
           ) : null}
+          {someLinks.length > 0 ? (
+            <ul className="space-y-1 text-xs">
+              {someLinks.map((row) => (
+                <li key={row.channel}>
+                  <Link href={row.adminUrl!} className="text-brand hover:underline">
+                    Åpne {row.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </div>
 
         <div className="space-y-1">
@@ -172,7 +213,7 @@ export function BlogApprovalChannelDraftsPanel({
             'blog-approval-channel-shlink',
             shlinkState,
             () => runAction('shlink'),
-            shlinkUrl ? 'Kortlenke kopiert' : 'Kortlenke klar',
+            shlinkCopied ? 'Kortlenke kopiert' : 'Kortlenke klar',
           )}
           {shlinkUrl ? (
             <p className="text-xs text-muted-foreground">
@@ -197,6 +238,13 @@ export function BlogApprovalChannelDraftsPanel({
           {newsletterMessage ? (
             <p className="text-xs text-muted-foreground" role="status">
               {newsletterMessage}
+            </p>
+          ) : null}
+          {newsletterAdminUrl ? (
+            <p className="text-xs">
+              <Link href={newsletterAdminUrl} className="text-brand hover:underline">
+                Åpne nyhetsbrevutkast
+              </Link>
             </p>
           ) : null}
         </div>

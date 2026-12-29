@@ -56,6 +56,8 @@ export type ContentFeedbackPanelProps = {
   description?: string;
   onSkip: () => void;
   onSaved?: () => void;
+  /** Kalles kun ved godkjenning (approve), ikke ved avvisning eller revidering. */
+  onApproved?: () => void;
   /** Kalles når lagring feiler, slik at utkastkøen kan synkroniseres. */
   onQueueRefresh?: () => void;
   /** Standard: `/api/admin/content-feedback` */
@@ -80,6 +82,7 @@ export function ContentFeedbackPanel({
   description = 'Merker hva som fungerte eller ikke, slik at vi kan forbedre innholdet.',
   onSkip,
   onSaved,
+  onApproved,
   onQueueRefresh,
   contentFeedbackApiPath = '/api/admin/content-feedback',
   className,
@@ -384,11 +387,14 @@ export function ContentFeedbackPanel({
       if (!regenerationHintActive) {
         onQueueRefresh?.();
       }
+      if (effectiveVerdict === 'approve' && onApproved && !regenerationHintActive) {
+        onApproved();
+      }
       if (onSaved && !regenerationHintActive) {
         const deferClose =
           deferCloseOnApprove && contentType === 'blog_post' && effectiveVerdict === 'approve';
         if (deferClose) {
-          onSaved();
+          /* Neste steg vises via onApproved — ikke lukk køen ennå. */
         } else {
           const fire = () => {
             skipRef.current?.focus();
