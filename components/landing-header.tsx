@@ -82,6 +82,17 @@ export function LandingHeader() {
           </Button>
           <TverrsokCommandPalette open={searchOpen} onOpenChange={setSearchOpen} />
           <Link
+            href={routes.home}
+            className={cn(
+              touchTargetLinkClass,
+              'hidden whitespace-nowrap px-3 text-sm font-medium text-[#001433]/65 transition-colors hover:text-[#ba0c2f] md:inline-flex',
+              pathname === routes.home && 'font-semibold text-[#ba0c2f]',
+            )}
+            aria-current={pathname === routes.home ? 'page' : undefined}
+          >
+            Forside
+          </Link>
+          <Link
             href={routes.blogg}
             className={cn(
               touchTargetLinkClass,

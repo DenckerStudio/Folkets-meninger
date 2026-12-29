@@ -9,7 +9,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { isDashboardPath, isPublicProfilePath, routes } from '@/lib/routes';
 import { loginWithNext } from '@/lib/safe-redirect';
-import { headerPrimaryNavLinks } from '@/lib/site-nav-links';
+import { forsidePrimaryNavLink, headerPrimaryNavLinks } from '@/lib/site-nav-links';
 import { touchTargetIconButtonClass, touchTargetLinkClass } from '@/lib/touch-target';
 import { SiteLogo } from '@/components/brand/site-logo';
 import { ProfileMenuDropdown } from '@/components/profile/profile-menu-dropdown';
@@ -39,7 +39,7 @@ export function Header() {
 
   const primaryLinks = useMemo(() => {
     if (inDashboard && isLoggedIn) {
-      return [];
+      return [forsidePrimaryNavLink];
     }
     return headerPrimaryNavLinks(isLoggedIn);
   }, [inDashboard, isLoggedIn]);

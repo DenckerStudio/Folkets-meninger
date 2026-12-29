@@ -1,4 +1,7 @@
+'use client';
+
 import Link from 'next/link';
+import { WebAnimatedGroup } from '@/components/motion/web/web-animated-group';
 import type { FrontpageVoteringStripItem } from '@/lib/landing/frontpage-data';
 import { FRONTPAGE_SECTION } from '@/lib/landing/frontpage-copy';
 import { routes } from '@/lib/routes';
@@ -75,11 +78,18 @@ export function FrontpageVoteringStrip({ items, loadFailed }: FrontpageVoteringS
           className="-mx-4 flex gap-4 overflow-x-auto px-4 pb-2 snap-x snap-mandatory scroll-px-4 sm:mx-0 sm:px-0"
           role="list"
         >
+        <WebAnimatedGroup
+          as="div"
+          asChild="div"
+          preset="fade"
+          className="flex gap-4"
+        >
           {items.map((item) => (
             <div key={item.issueId} className="snap-start" role="listitem">
               <VoteringStripCard item={item} />
             </div>
           ))}
+        </WebAnimatedGroup>
         </div>
       ) : (
         <FrontpageEmptyState action={{ href: routes.denneUka, label: 'Se ukeoversikt' }}>

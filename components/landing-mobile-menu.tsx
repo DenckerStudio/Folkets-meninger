@@ -12,6 +12,8 @@ import { useAuth } from '@/hooks/use-auth';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 import { useBodyOverlayFlag } from '@/hooks/use-body-overlay';
 import { KontaktOssSidebarButton } from '@/components/contact/kontakt-oss-sidebar-button';
+import { mobileNavLinkCloseHandlers } from '@/lib/site/mobile-nav-link-close';
+import { useCloseMobileMenuOnPathname } from '@/lib/site/use-close-mobile-menu-on-pathname';
 
 type LandingMobileMenuContextValue = {
   open: boolean;
@@ -43,17 +45,13 @@ function useLandingMobileMenu() {
 }
 
 export function LandingMobileMenuProvider({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const [prevPathname, setPrevPathname] = useState(pathname);
   const panelId = useId();
   const toggleButtonRef = useRef<HTMLButtonElement>(null);
   const wasOpenRef = useRef(false);
 
-  if (pathname !== prevPathname) {
-    setPrevPathname(pathname);
-    setOpen(false);
-  }
+  const closeMenu = useCallback(() => setOpen(false), []);
+  useCloseMobileMenuOnPathname(closeMenu);
 
   useEffect(() => {
     if (wasOpenRef.current && !open) {
@@ -222,7 +220,7 @@ export function LandingMobileMenuPanel() {
                           ? 'bg-[#00205b]/[0.06] text-[#ba0c2f]'
                           : 'text-[#001433]/80 hover:bg-[#00205b]/[0.04] hover:text-[#ba0c2f]',
                       )}
-                      onClick={close}
+                      {...mobileNavLinkCloseHandlers(close)}
                       aria-current={active ? 'page' : undefined}
                     >
                       {link.label}

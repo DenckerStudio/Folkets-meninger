@@ -10,6 +10,7 @@ import { blogIndexBreadcrumbJsonLd } from '@/lib/blog/json-ld';
 import type { BlogCategory, BlogPostListItem, BlogPostPublic } from '@/lib/blog/types';
 import { RssSubscribeButton } from '@/components/rss/rss-subscribe-button';
 import { routes } from '@/lib/routes';
+import { WebSectionReveal } from '@/components/motion/web/web-section-reveal';
 
 type BlogIndexViewProps = {
   title: string;
@@ -42,6 +43,7 @@ export function BlogIndexView({
   return (
     <LandingSectionContainer>
       <JsonLd data={blogIndexBreadcrumbJsonLd()} />
+      <WebSectionReveal>
       <header className="mx-auto max-w-3xl text-center" data-landing-section>
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#ba0c2f]">Blogg</p>
         <h1 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl md:text-5xl">{title}</h1>
@@ -51,6 +53,7 @@ export function BlogIndexView({
           <RssSubscribeButton defaultFeed="blogg" variant="landing" label="Følg via RSS" />
         </p>
       </header>
+      </WebSectionReveal>
 
       <div className="mx-auto mt-10 max-w-6xl space-y-8">
         <BlogCategoryChips categories={categories} activeSlug={activeCategorySlug} />

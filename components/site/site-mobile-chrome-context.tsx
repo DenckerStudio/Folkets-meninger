@@ -4,12 +4,11 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useReducer,
 } from 'react';
-import { usePathname } from 'next/navigation';
 import { mobileChromeReducer, type MobileChromePanel } from '@/lib/site/mobile-chrome-panels';
+import { useCloseMobileMenuOnPathname } from '@/lib/site/use-close-mobile-menu-on-pathname';
 
 type SiteMobileChromeContextValue = {
   publicNavOpen: boolean;
@@ -38,19 +37,16 @@ export function useSiteMobileChromeOptional() {
 }
 
 export function SiteMobileChromeProvider({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
   const [state, dispatch] = useReducer(mobileChromeReducer, { panel: 'none' as MobileChromePanel });
 
-  useEffect(() => {
-    dispatch({ type: 'CLOSE_ALL' });
-  }, [pathname]);
+  const closeAllPanels = useCallback(() => dispatch({ type: 'CLOSE_ALL' }), []);
+  useCloseMobileMenuOnPathname(closeAllPanels);
 
   const openPublicNav = useCallback(() => dispatch({ type: 'OPEN_PUBLIC_NAV' }), []);
-  const closePublicNav = useCallback(() => dispatch({ type: 'CLOSE_ALL' }), []);
+  const closePublicNav = closeAllPanels;
   const togglePublicNav = useCallback(() => dispatch({ type: 'TOGGLE_PUBLIC_NAV' }), []);
   const openProfileMenu = useCallback(() => dispatch({ type: 'OPEN_PROFILE_MENU' }), []);
-  const closeProfileMenu = useCallback(() => dispatch({ type: 'CLOSE_ALL' }), []);
-  const closeAllPanels = useCallback(() => dispatch({ type: 'CLOSE_ALL' }), []);
+  const closeProfileMenu = closeAllPanels;
 
   const notifyProfileMenuOpenChange = useCallback((open: boolean) => {
     if (open) dispatch({ type: 'OPEN_PROFILE_MENU' });

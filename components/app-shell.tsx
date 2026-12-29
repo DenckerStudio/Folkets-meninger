@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import { KontaktOssProvider } from '@/components/contact/kontakt-oss-provider';
+import { WebMotionProvider } from '@/components/motion/web/web-motion-provider';
 import { Navigation } from '@/components/navigation';
 import { isEmbedPath, isMarketingPath } from '@/lib/routes';
 
@@ -24,6 +25,7 @@ export function AppShell({
   }
 
   return (
+    <WebMotionProvider>
     <KontaktOssProvider>
       <a
         href="#main-content"
@@ -44,5 +46,6 @@ export function AppShell({
         </main>
       </Navigation>
     </KontaktOssProvider>
+    </WebMotionProvider>
   );
 }

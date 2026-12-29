@@ -1,4 +1,8 @@
+'use client';
+
 import { ProxiedImage } from '@/components/ui/proxied-image';
+import { WebAnimatedGroup } from '@/components/motion/web/web-animated-group';
+import { WebMagicCard } from '@/components/motion/web/web-magic-card';
 import Link from 'next/link';
 import { BlogCardCover } from '@/components/blog/blog-card-cover';
 import { Badge } from '@/components/ui/badge';
@@ -15,12 +19,18 @@ export function BlogPostGrid({ posts }: BlogPostGridProps) {
   if (posts.length === 0) return null;
 
   return (
-    <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    <WebAnimatedGroup
+      as="ul"
+      asChild="li"
+      preset="fade"
+      className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
+    >
       {posts.map((post) => {
         const excerpt = stripFixedSummaryOpening(post.excerpt);
         return (
         <li key={post.id} data-landing-section>
-          <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#00205b]/10 bg-white shadow-sm transition-colors hover:border-[#ba0c2f]/25">
+          <WebMagicCard className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#00205b]/10 bg-white shadow-sm">
+          <article className="flex h-full flex-col">
             <div className="relative aspect-[16/9] bg-[#00205b]/5">
               {post.hero_image_url ? (
                 <ProxiedImage
@@ -59,9 +69,10 @@ export function BlogPostGrid({ posts }: BlogPostGridProps) {
               ) : null}
             </div>
           </article>
+          </WebMagicCard>
         </li>
       );
       })}
-    </ul>
+    </WebAnimatedGroup>
   );
 }

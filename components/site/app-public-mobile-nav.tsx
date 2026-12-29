@@ -23,6 +23,7 @@ import { ProfileMenuAccountTrigger } from '@/components/profile/profile-menu-acc
 import { loginWithNext } from '@/lib/safe-redirect';
 import { getProfileDisplayName } from '@/lib/profile/user-display';
 import { readNavPreviewMode } from '@/lib/site/nav-preview-fixture';
+import { mobileNavLinkCloseHandlers } from '@/lib/site/mobile-nav-link-close';
 
 const PANEL_EASE = [0.32, 0.72, 0, 1] as const;
 
@@ -196,7 +197,7 @@ export function AppPublicMobileNav({ className }: AppPublicMobileNavProps) {
                   <motion.li key={item.href} {...motionProps}>
                     <Link
                       href={item.href}
-                      onClick={close}
+                      {...mobileNavLinkCloseHandlers(close)}
                       className={cn(
                         touchTargetLinkClass,
                         'flex w-full items-center gap-3 rounded-xl border-l-[3px] px-3 text-[0.9375rem] font-medium transition-colors',
@@ -240,7 +241,7 @@ export function AppPublicMobileNav({ className }: AppPublicMobileNavProps) {
               ) : !user ? (
                 <Link
                   href={loginHref}
-                  onClick={close}
+                  {...mobileNavLinkCloseHandlers(close)}
                   className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-muted/50"
                 >
                   <LogIn className="h-4 w-4 shrink-0" aria-hidden />

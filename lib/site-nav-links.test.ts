@@ -4,6 +4,7 @@ import {
   accountNavItems,
   adminProfileNavItem,
   coreNavItems,
+  forsideNavItem,
   dashboardNavHrefs,
   dashboardSidebarNavItems,
   dashboardSidebarNavItemsForAdmin,
@@ -27,12 +28,14 @@ test('sporsmal is in extendedNavItems without loginRequired', () => {
 test('dashboard sidebar is composed from core, extended, and account tiers', () => {
   assert.deepEqual(
     dashboardSidebarNavItems.map((item) => item.href),
-    [...coreNavItems, ...extendedNavItems, ...accountNavItems].map((item) => item.href),
+    [forsideNavItem, ...coreNavItems, ...extendedNavItems, ...accountNavItems].map((item) => item.href),
   );
 });
 
 test('desktop primary nav mirrors core items without extra destinations', () => {
-  assert.equal(desktopPrimaryNavLinks.length, coreNavItems.length);
+  assert.equal(desktopPrimaryNavLinks.length, coreNavItems.length + 1);
+  assert.equal(desktopPrimaryNavLinks[0]?.href, routes.home);
+  assert.equal(desktopPrimaryNavLinks[0]?.label, 'Forside');
   for (const primary of desktopPrimaryNavLinks) {
     const core = coreNavItems.find((item) => item.href === primary.href);
     assert.ok(core, `missing core item for primary link ${primary.href}`);
@@ -94,7 +97,8 @@ test('appens fremtid is in extendedNavItems (not core)', () => {
 });
 
 test('avstemninger is item index 2 in dashboard sidebar; politiker-hub still absent', () => {
-  assert.equal(dashboardSidebarNavItems[2]?.href, routes.avstemninger);
+  assert.equal(dashboardSidebarNavItems[0]?.href, routes.home);
+  assert.equal(dashboardSidebarNavItems[3]?.href, routes.avstemninger);
   assert.equal(
     dashboardSidebarNavItems.some((item) => item.href === routes.politikerHub),
     false,
@@ -113,6 +117,7 @@ test('blogg is in extendedNavItems without loginRequired', () => {
 
 test('dashboard sidebar has exact title order', () => {
   const expectedTitles = [
+    'Forside',
     'Folkets meninger',
     'Saker',
     'Avstemninger',

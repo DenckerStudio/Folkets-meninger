@@ -1,13 +1,13 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { Menu, X } from 'lucide-react';
 import DashboardSidebar from '@/components/dashboard/dashboard-sidebar';
 import { DashboardSidebarProfile } from '@/components/dashboard/dashboard-sidebar-profile';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 import { useBodyOverlayFlag } from '@/hooks/use-body-overlay';
+import { useCloseMobileMenuOnPathname } from '@/lib/site/use-close-mobile-menu-on-pathname';
 import { cn } from '@/lib/utils';
 
 type DashboardNavContextValue = {
@@ -147,16 +147,12 @@ function DashboardNavDrawer({ open, onClose }: { open: boolean; onClose: () => v
 }
 
 export function DashboardNavProvider({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const [prevPathname, setPrevPathname] = useState(pathname);
   const toggle = useCallback(() => setOpen((v) => !v), []);
+  const closeDrawer = useCallback(() => setOpen(false), []);
   const wasOpenRef = useRef(false);
 
-  if (pathname !== prevPathname) {
-    setPrevPathname(pathname);
-    setOpen(false);
-  }
+  useCloseMobileMenuOnPathname(closeDrawer);
 
   // Return focus to the header menu button whenever the drawer closes. The
   // button is remounted on close, so resolve it by attribute rather than a
@@ -175,7 +171,7 @@ export function DashboardNavProvider({ children }: { children: React.ReactNode }
   return (
     <DashboardNavContext.Provider value={{ open, setOpen, toggle }}>
       {children}
-      <DashboardNavDrawer open={open} onClose={() => setOpen(false)} />
+      <DashboardNavDrawer open={open} onClose={closeDrawer} />
     </DashboardNavContext.Provider>
   );
 }
