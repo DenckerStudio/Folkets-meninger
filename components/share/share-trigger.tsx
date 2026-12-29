@@ -16,6 +16,9 @@ export type ShareTriggerProps = Omit<ShareDialogProps, 'open' | 'onClose'> & {
   className?: string;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** When true, always open the share dialog instead of trying native share on mobile first. */
+  openDialogOnClick?: boolean;
+  'data-testid'?: string;
 };
 
 /** Del-trigger styled like the profile / handlinger menu (`SmoothDropdown`). */
@@ -25,11 +28,13 @@ export function ShareTrigger({
   className,
   open: controlledOpen,
   onOpenChange,
+  openDialogOnClick = false,
   title,
   text,
   url,
   channelUrl,
   overlayTop,
+  'data-testid': dataTestId,
   ...dialogProps
 }: ShareTriggerProps) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
@@ -53,18 +58,19 @@ export function ShareTrigger({
   const openDialog = useCallback(() => setOpen(true), [setOpen]);
 
   const handleTriggerClick = useCallback(async () => {
-    if (isMobile) {
+    if (!openDialogOnClick && isMobile) {
       const result = await tryNativeShare({ title, text, url, channelUrl });
       if (result === 'shared' || result === 'aborted') return;
     }
     openDialog();
-  }, [channelUrl, isMobile, openDialog, text, title, url]);
+  }, [channelUrl, isMobile, openDialog, openDialogOnClick, text, title, url]);
 
   return (
     <>
       <motion.button
         ref={triggerRef}
         type="button"
+        data-testid={dataTestId}
         onClick={() => void handleTriggerClick()}
         aria-label={ariaLabel ?? (label ? undefined : 'Del')}
         aria-haspopup="dialog"

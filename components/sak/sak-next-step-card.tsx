@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ShareTrigger } from '@/components/share/share-trigger';
 import { routes } from '@/lib/routes';
 import { touchTargetLinkClass } from '@/lib/touch-target';
 import {
@@ -27,18 +26,12 @@ function isOptionalAction(
 
 export function SakNextStepCard({
   sakId,
-  title,
-  summary,
 }: {
   sakId: string;
   title?: string;
   summary?: string;
 }) {
   const [hints, setHints] = useState<SakNextStepHints>(DEFAULT_HINTS);
-  const sakUrl = routes.sak(sakId);
-  const shareTitle = title?.trim() || 'Saken';
-  const shareText = `Se denne saken på Folkets Meninger: ${shareTitle}`;
-
   useEffect(() => {
     let cancelled = false;
 
@@ -71,17 +64,6 @@ export function SakNextStepCard({
       <p className="mt-1 text-sm text-muted-foreground">Hva vil du gjøre nå?</p>
 
       <div className="mt-4 flex flex-col gap-2">
-        <ShareTrigger
-          label="Del saken"
-          dialogTitle="Del saken"
-          url={sakUrl}
-          title={shareTitle}
-          text={shareText}
-          description={summary}
-          previewImageUrl={`${sakUrl}/opengraph-image`}
-          className="w-full justify-center"
-        />
-
         <Link
           href={routes.saker}
           className={cn(touchTargetLinkClass, 'text-sm text-brand hover:underline')}
