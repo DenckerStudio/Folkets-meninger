@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import { Accordion } from '@/components/admin/motion/accordion';
-import { SectionSettle } from '@/components/motion/section-settle';
+import { ResearchInView } from '@/components/admin/motion/in-view';
 import { cn } from '@/lib/utils';
 
 export type SakssokFeedStatusRow = {
@@ -90,7 +90,7 @@ export function SakssokSourceOverview({ rows, tableMissing }: Props) {
     );
 
   return (
-    <SectionSettle>
+    <ResearchInView once>
       <div data-testid="sakssok-source-overview" className="scroll-mt-4">
         <Accordion
           type="single"
@@ -106,6 +106,6 @@ export function SakssokSourceOverview({ rows, tableMissing }: Props) {
           className="border-dashed"
         />
       </div>
-    </SectionSettle>
+    </ResearchInView>
   );
 }

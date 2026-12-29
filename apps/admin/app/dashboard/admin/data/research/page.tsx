@@ -176,12 +176,14 @@ export default async function AdminResearchPage({ searchParams }: PageProps) {
   if (aiMinneActive) {
     return (
       <ResearchLayoutShell active="ai-minne" spikeBadgeActive={spikeBadgeActive} devPreview={preview}>
-        <AdminPlacementOpsToolsSection
-          placement="research"
-          title="AI-minne (Hindsight)"
-          description="Søk i og legg til felles AI-minne for produkt og redaksjon."
-          initialTabId={initialOpsTab}
-        />
+        <div data-testid="research-ai-minne-root">
+          <AdminPlacementOpsToolsSection
+            placement="research"
+            title="AI-minne (Hindsight)"
+            description="Søk i og legg til felles AI-minne for produkt og redaksjon."
+            initialTabId={initialOpsTab}
+          />
+        </div>
       </ResearchLayoutShell>
     );
   }

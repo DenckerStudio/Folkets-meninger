@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { Radar } from 'lucide-react';
 import { ResearchHubNav } from '@/components/admin/motion/research-hub-nav';
-import { SectionSettle } from '@/components/motion/section-settle';
+import { ResearchInView } from '@/components/admin/motion/in-view';
+import { ResearchMotionConfig } from '@/components/admin/motion/research-motion-config';
 import type { ResearchLayoutTab } from '@/lib/admin/research/hub-tab';
 import { cn } from '@/lib/utils';
 
@@ -38,6 +39,7 @@ export function ResearchLayoutShell({
   const lead = description ?? TAB_LEAD[active] ?? null;
 
   return (
+    <ResearchMotionConfig>
     <div className={cn('mx-auto max-w-6xl space-y-6 px-4 py-6', className)} lang="nb-NO">
       <header className="space-y-3">
         <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
@@ -57,9 +59,10 @@ export function ResearchLayoutShell({
         ) : null}
       </header>
 
-      <SectionSettle>
+      <ResearchInView once>
         <div data-testid={`research-panel-${active}`}>{children}</div>
-      </SectionSettle>
+      </ResearchInView>
     </div>
+    </ResearchMotionConfig>
   );
 }

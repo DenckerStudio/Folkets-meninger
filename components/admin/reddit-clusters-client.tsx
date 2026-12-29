@@ -29,6 +29,11 @@ import type { ResearchTopicSnapshot } from '@/lib/admin/research/topic-types';
 import { buildResearchTopicAdminPath } from '@/lib/admin/research/cross-nav';
 import { RedditSubredditBadge } from '@/lib/reddit-signals/format';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
+import { ResearchAnimatedGroup } from '@/components/admin/motion/animated-group';
+import { ResearchInsightStatCards } from '@/components/admin/motion/insight-stat-cards';
+import { ResearchMagicCard } from '@/components/admin/motion/magic-card';
+import { ResearchNumberTicker } from '@/components/admin/motion/number-ticker';
+import { ResearchSearchField } from '@/components/admin/motion/research-search-field';
 import { cn } from '@/lib/utils';
 
 const FILTER_DEBOUNCE_MS = 300;
@@ -151,7 +156,7 @@ function ClusterCard({
   const showClusterIdBelow = heading !== cluster.clusterId;
 
   return (
-    <article className="rounded-xl border border-border bg-card p-4">
+    <ResearchMagicCard className="rounded-xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -220,7 +225,7 @@ function ClusterCard({
         <p className="mb-1.5 text-xs font-medium text-muted-foreground">Status</p>
         <StatusDistribution cluster={cluster} />
       </div>
-    </article>
+    </ResearchMagicCard>
   );
 }
 
@@ -311,7 +316,7 @@ export default function RedditClustersClient({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-testid="research-temaer-root">
       {!hideLegacyRedditUi ? <AdminBackLink /> : null}
       {initialData.previewFixture ? (
         <p className="text-xs text-amber-700 dark:text-amber-400">
@@ -320,6 +325,32 @@ export default function RedditClustersClient({
       ) : null}
 
       {!hideLegacyRedditUi ? <RedditLearningStatsPanel data={learningStats} /> : null}
+
+      <ResearchInsightStatCards
+        className="max-w-none"
+        insights={[
+          {
+            id: 'filtered',
+            label: 'Temaklynger i listen',
+            value: (
+              <ResearchNumberTicker
+                value={initialData.filteredTotal}
+                className="text-lg font-semibold"
+              />
+            ),
+          },
+          {
+            id: 'total',
+            label: 'Totalt i databasen',
+            value: (
+              <ResearchNumberTicker
+                value={initialData.totalClusters}
+                className="text-lg font-semibold"
+              />
+            ),
+          },
+        ]}
+      />
 
       <section className="rounded-xl border border-border bg-card p-4">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
@@ -348,15 +379,15 @@ export default function RedditClustersClient({
               </select>
             </label>
           )}
-          <label className="block text-sm">
-            <span className={labelClass}>Tema</span>
-            <input
-              className={cn(fieldClass, 'mt-1')}
+          <div className="block text-sm">
+            <ResearchSearchField
+              className="mt-1"
+              label="Tema"
               value={topic}
-              onChange={(e) => setTopic(e.target.value)}
+              onChange={setTopic}
               placeholder="Delstreng i tema"
             />
-          </label>
+          </div>
           <label className="block text-sm">
             <span className={labelClass}>Min. innlegg i klynge</span>
             <input
@@ -438,7 +469,7 @@ export default function RedditClustersClient({
           description="Når n8n har gruppert interessesignaler i temaklynger, vises de her."
         />
       ) : (
-        <div className="space-y-4" aria-busy={isListPending}>
+        <ResearchAnimatedGroup preset="slide" className="space-y-4" asChild="article">
           {initialData.clusters.map((cluster) => (
             <ClusterCard
               key={cluster.clusterId}
@@ -447,7 +478,7 @@ export default function RedditClustersClient({
               topicSnapshot={researchTopicsByCluster[cluster.clusterId]}
             />
           ))}
-        </div>
+        </ResearchAnimatedGroup>
       )}
     </div>
   );

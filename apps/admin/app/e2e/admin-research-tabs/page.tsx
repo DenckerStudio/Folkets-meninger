@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
-import { AdminResearchTabsE2eHarness } from '@/admin-components/admin-research-tabs-e2e-harness';
+import { renderResearchE2eHub } from '../../../lib/research-e2e-hub';
 import type { ResearchLayoutTab } from '@/lib/admin/research/hub-tab';
+import { isResearchTabsE2eMode } from '@/lib/admin/research/tabs-e2e-mode';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,10 +30,11 @@ type PageProps = {
 };
 
 export default async function AdminResearchTabsE2ePage({ searchParams }: PageProps) {
-  if (process.env.FM_ADMIN_RESEARCH_TABS_E2E !== '1') {
+  if (!isResearchTabsE2eMode()) {
     notFound();
   }
   const params = await searchParams;
   const active = parseTab(params);
-  return <AdminResearchTabsE2eHarness active={active} />;
+  const content = await renderResearchE2eHub(active, params);
+  return content;
 }

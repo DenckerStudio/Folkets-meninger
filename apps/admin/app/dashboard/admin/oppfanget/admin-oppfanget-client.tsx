@@ -43,6 +43,14 @@ import {
 } from '@/components/admin/oppfanget-row-views';
 import { OppfangetInteresseSignalerPanel } from '@/components/admin/oppfanget-interesse-signaler-panel';
 import { OppfangetRedditArkivPanel } from '@/components/admin/oppfanget-reddit-arkiv-panel';
+import { ResearchAnimatedGroup } from '@/components/admin/motion/animated-group';
+import {
+  ResearchInsightStatCards,
+  type ResearchInsightCard,
+} from '@/components/admin/motion/insight-stat-cards';
+import { ResearchNumberTicker } from '@/components/admin/motion/number-ticker';
+import { ResearchSearchField } from '@/components/admin/motion/research-search-field';
+import { ResearchStackedEmptyState } from '@/components/admin/motion/stacked-empty-state';
 import { cn } from '@/lib/utils';
 
 const TYPE_OPTIONS: { value: '' | OppfangetDisplayType; label: string }[] = [
@@ -66,10 +74,7 @@ const STATUS_OPTIONS: { value: OppfangetStatusFilter; label: string }[] = [
   },
 ];
 
-const pillClass =
-  'inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/40 px-3 py-1 text-xs font-medium text-foreground';
-
-function StatusPills({
+function OppfangetStatusInsights({
   counts,
   filteredTotal,
 }: {
@@ -77,24 +82,19 @@ function StatusPills({
   filteredTotal: number;
 }) {
   const safeCounts = normalizeOppfangetCounts(counts);
-  return (
-    <div className="flex flex-wrap gap-2">
-      {(Object.keys(safeCounts) as OppfangetDisplayStatus[]).map((key) => (
-        <span key={key} className={pillClass}>
-          {OPPFANGET_DISPLAY_STATUS_LABELS[key]}
-          <span className="rounded-full bg-background px-1.5 py-0.5 text-[11px] tabular-nums">
-            {safeCounts[key]}
-          </span>
-        </span>
-      ))}
-      <span className={pillClass}>
-        Totalt
-        <span className="rounded-full bg-background px-1.5 py-0.5 text-[11px] tabular-nums">
-          {filteredTotal}
-        </span>
-      </span>
-    </div>
+  const cards: ResearchInsightCard[] = (Object.keys(safeCounts) as OppfangetDisplayStatus[]).map(
+    (key) => ({
+      id: key,
+      label: OPPFANGET_DISPLAY_STATUS_LABELS[key],
+      value: <ResearchNumberTicker value={safeCounts[key]} className="text-lg font-semibold" />,
+    }),
   );
+  cards.push({
+    id: 'totalt',
+    label: 'Totalt i listen',
+    value: <ResearchNumberTicker value={filteredTotal} className="text-lg font-semibold" />,
+  });
+  return <ResearchInsightStatCards insights={cards} className="max-w-none" />;
 }
 
 function useDebouncedValue<T>(value: T, delayMs: number): T {
@@ -269,7 +269,7 @@ export default function AdminOppfangetClient({
   }
 
   return (
-    <div className="space-y-6" lang="nb-NO">
+    <div className="space-y-6" lang="nb-NO" data-testid="research-oppfanget-root">
       {!mockMode ? (
         <ResearchWebhookNotice
           configured={researchWebhooksConfigured}
@@ -279,7 +279,7 @@ export default function AdminOppfangetClient({
 
       {!mockMode ? <OppfangetInteresseSignalerPanel /> : null}
 
-      {data ? <StatusPills counts={data.counts} filteredTotal={rows.length} /> : null}
+      {data ? <OppfangetStatusInsights counts={data.counts} filteredTotal={rows.length} /> : null}
 
       <div
         className={cn(
@@ -343,16 +343,14 @@ export default function AdminOppfangetClient({
             className="min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
           />
         </label>
-        <label className="space-y-1 text-sm sm:col-span-2 lg:col-span-1">
-          <span className="text-muted-foreground">Søk</span>
-          <input
-            type="search"
+        <div className="sm:col-span-2 lg:col-span-1">
+          <ResearchSearchField
+            label="Søk"
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={setQ}
             placeholder="Tittel eller kildetittel"
-            className="min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
           />
-        </label>
+        </div>
       </div>
 
       {showError ? (
@@ -391,9 +389,10 @@ export default function AdminOppfangetClient({
       ) : null}
 
       {shouldShowOppfangetPipelineEmpty(data, filters, pending) ? (
-        <EmptyState
+        <ResearchStackedEmptyState
           title={OPPFANGET_PIPELINE_EMPTY_TITLE}
           description={OPPFANGET_PIPELINE_EMPTY_DESCRIPTION}
+          actions={null}
         />
       ) : null}
 
@@ -408,7 +407,7 @@ export default function AdminOppfangetClient({
       ) : null}
 
       {rows.length > 0 ? (
-        <>
+        <ResearchAnimatedGroup preset="fade" className="space-y-6" asChild="article">
           <OppfangetMobileCards
             rows={rows}
             adminUserId={adminUserId}
@@ -425,7 +424,7 @@ export default function AdminOppfangetClient({
             researchTopicsByRedditId={initialResearchTopicsByRedditId}
             devPreview={devPreview}
           />
-        </>
+        </ResearchAnimatedGroup>
       ) : null}
 
       <AdminBackLink />

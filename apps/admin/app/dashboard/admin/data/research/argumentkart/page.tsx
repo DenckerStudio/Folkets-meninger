@@ -38,7 +38,9 @@ export default async function AdminResearchArgumentkartPage({ searchParams }: Pa
 
   return (
     <ResearchLayoutShell active="argumentkart">
-      <AdminArgumentkartClient initialView={view} embeddedInShell />
+      <div data-testid="research-argumentkart-root">
+        <AdminArgumentkartClient initialView={view} embeddedInShell />
+      </div>
     </ResearchLayoutShell>
   );
 }

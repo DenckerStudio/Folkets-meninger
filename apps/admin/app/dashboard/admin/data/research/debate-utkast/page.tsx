@@ -29,11 +29,13 @@ export default async function AdminDebateDraftsPage({ searchParams }: PageProps)
           </p>
         </div>
 
-        <DebateSummaryDraftsClient
-          initialPackages={packages}
-          tableMissing={tableMissing}
-          filterTopicId={topicId}
-        />
+        <div data-testid="research-debatt-root">
+          <DebateSummaryDraftsClient
+            initialPackages={packages}
+            tableMissing={tableMissing}
+            filterTopicId={topicId}
+          />
+        </div>
       </div>
     </ResearchLayoutShell>
   );

@@ -4,9 +4,18 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { SakssokSourceOverview } from '@/components/admin/motion/sakssok-source-overview';
+import { ResearchSearchField } from '@/components/admin/motion/research-search-field';
+import {
+  ResearchTimeline,
+  ResearchTimelineContent,
+  ResearchTimelineHeader,
+  ResearchTimelineIndicator,
+  ResearchTimelineItem,
+  ResearchTimelineSeparator,
+  ResearchTimelineTitle,
+} from '@/components/admin/motion/research-timeline';
 import { cn } from '@/lib/utils';
 import { buildDefaultSubSearches } from '@/lib/admin/research/sakssok/sub-searches';
 import type { SakssokSubSearch } from '@/lib/admin/research/sakssok/schema';
@@ -154,8 +163,11 @@ export function ResearchSakssokClient({ initialRows, feedStatus, fagmedierMissin
       ? (active.dossier as Record<string, unknown>)
       : undefined;
 
+  const progressStep =
+    active?.status === 'done' ? 3 : active?.status === 'running' ? 2 : active ? 1 : 0;
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-8" data-testid="research-sakssok-root">
       <header className="space-y-2">
         <h2 className="text-xl font-semibold tracking-tight">Sakssøk</h2>
         <p className="text-muted-foreground max-w-3xl text-sm">
@@ -166,16 +178,14 @@ export function ResearchSakssokClient({ initialRows, feedStatus, fagmedierMissin
       </header>
 
       <section className="space-y-3 rounded-xl border border-border bg-card p-4">
-        <label className="text-sm font-medium" htmlFor="sakssok-problem">
-          Problemstilling
-        </label>
-        <Input
+        <ResearchSearchField
           id="sakssok-problem"
           data-testid="sakssok-problem-input"
-          className="min-h-11"
+          label="Problemstilling"
           value={problem}
-          onChange={(e) => setProblem(e.target.value)}
+          onChange={setProblem}
           placeholder="Tesla FSD godkjenning i Norge"
+          showSearchIcon={false}
         />
         <Button
           type="button"
@@ -225,6 +235,42 @@ export function ResearchSakssokClient({ initialRows, feedStatus, fagmedierMissin
                     {sakssokStatusLabel(active.status)}
                   </span>
                 </div>
+                {active && progressStep > 0 ? (
+                  <ResearchTimeline
+                    defaultValue={progressStep}
+                    className="mt-4"
+                    data-testid="sakssok-progress-timeline"
+                  >
+                    <ResearchTimelineItem step={1}>
+                      <ResearchTimelineIndicator />
+                      <ResearchTimelineSeparator />
+                      <ResearchTimelineHeader>
+                        <ResearchTimelineTitle>Søk opprettet</ResearchTimelineTitle>
+                      </ResearchTimelineHeader>
+                      <ResearchTimelineContent>Problemstillingen er lagret.</ResearchTimelineContent>
+                    </ResearchTimelineItem>
+                    <ResearchTimelineItem step={2}>
+                      <ResearchTimelineIndicator />
+                      <ResearchTimelineSeparator />
+                      <ResearchTimelineHeader>
+                        <ResearchTimelineTitle>Henter kilder</ResearchTimelineTitle>
+                      </ResearchTimelineHeader>
+                      <ResearchTimelineContent>
+                        Stortinget, Lovdata, nyheter og fagfelt.
+                      </ResearchTimelineContent>
+                    </ResearchTimelineItem>
+                    <ResearchTimelineItem step={3}>
+                      <ResearchTimelineIndicator />
+                      <ResearchTimelineSeparator />
+                      <ResearchTimelineHeader>
+                        <ResearchTimelineTitle>Saksmappe klar</ResearchTimelineTitle>
+                      </ResearchTimelineHeader>
+                      <ResearchTimelineContent>
+                        Oppsummering og fakta kvittering er tilgjengelig.
+                      </ResearchTimelineContent>
+                    </ResearchTimelineItem>
+                  </ResearchTimeline>
+                ) : null}
                 {active.error ? (
                   <p className="text-destructive mt-2 text-sm">{active.error}</p>
                 ) : null}

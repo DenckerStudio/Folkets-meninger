@@ -12,6 +12,7 @@ import { isAdminDatakilderIndeksE2eMode } from '@/lib/admin/datakilder-indeks/e2
 import { isAdminDriftE2eMode } from '@/lib/admin/drift/e2e-mode';
 import { isOppfangetInteresseE2eMode } from '@/lib/admin/oppfanget/interesse-signaler/e2e-mode';
 import { isSakssokE2eMode } from '@/lib/admin/research/sakssok/e2e-mode';
+import { isResearchTabsE2eMode } from '@/lib/admin/research/tabs-e2e-mode';
 import { isAdminSakPoll4aE2eMode } from '@/lib/admin/sak-poll/e2e-mode';
 
 /**
@@ -60,7 +61,7 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
   if (isSakssokE2eMode()) {
     if (pathname === '/e2e/admin-sakssok') return true;
   }
-  if (process.env.FM_ADMIN_RESEARCH_TABS_E2E === '1' && pathname === '/e2e/admin-research-tabs') {
+  if (isResearchTabsE2eMode() && pathname === '/e2e/admin-research-tabs') {
     return true;
   }
   if (isAdminDatakilderIndeksE2eMode()) {
