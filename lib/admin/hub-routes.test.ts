@@ -119,5 +119,9 @@ assert.equal(
   resolveAdminLegacyRedirect('/dashboard/admin/embeddings', '?debug=1'),
   `${adminHubRoutes.data.datakilderIndeks}?debug=1&fane=embeddings`,
 );
+assert.equal(
+  resolveAdminLegacyRedirect('/dashboard/admin/oppfanget', '?q=test'),
+  `${adminHubRoutes.data.research}?q=test`,
+);
 
 console.log('lib/admin/hub-routes.test.ts: ok');

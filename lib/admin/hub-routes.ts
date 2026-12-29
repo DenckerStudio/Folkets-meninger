@@ -339,6 +339,11 @@ export const ADMIN_LEGACY_PATH_REDIRECTS: readonly AdminLegacyRedirect[] = [
     preserveQuery: true,
     remapSearch: () => `${adminHubRoutes.data.research}?verktoy=ai-minne`,
   },
+  {
+    sourcePath: '/dashboard/admin/oppfanget',
+    destinationPath: adminHubRoutes.data.research,
+    preserveQuery: true,
+  },
 ] as const;
 
 export function resolveAdminLegacyRedirect(

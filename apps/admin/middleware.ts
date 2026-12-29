@@ -1,4 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { adminLegacyRedirectNeedsMiddleware } from '@/lib/admin/legacy-redirects-next';
+import { resolveAdminLegacyRedirect } from '@/lib/admin/hub-routes';
 import { isFmAdminMiddlewarePublicPath } from '@/lib/admin/middleware-public-paths';
 import { routes } from '@/lib/routes';
 import {
@@ -27,11 +29,31 @@ function loginRedirect(request: NextRequest): NextResponse {
   return NextResponse.redirect(loginUrl);
 }
 
+function legacyAdminRedirectResponse(request: NextRequest): NextResponse | null {
+  const { pathname } = request.nextUrl;
+  if (!adminLegacyRedirectNeedsMiddleware(pathname)) return null;
+  const destination = resolveAdminLegacyRedirect(pathname, request.nextUrl.search);
+  if (!destination) return null;
+  const url = request.nextUrl.clone();
+  const [destPath, destQuery] = destination.split('?');
+  url.pathname = destPath ?? routes.admin;
+  url.search = destQuery ? `?${destQuery}` : '';
+  return NextResponse.redirect(url, 308);
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (isPublicPath(pathname)) {
     return refreshSessionCookies(request);
+  }
+
+  if (
+    process.env.FM_ADMIN_NAV_E2E === '1' ||
+    process.env.FM_ADMIN_MODERNIZATION_4C_E2E === '1'
+  ) {
+    const legacyE2e = legacyAdminRedirectResponse(request);
+    if (legacyE2e) return legacyE2e;
   }
 
   const { user, response, supabase } = await resolveMiddlewareUser(request);
@@ -53,6 +75,9 @@ export async function middleware(request: NextRequest) {
     url.search = '';
     return NextResponse.redirect(url);
   }
+
+  const legacyRedirect = legacyAdminRedirectResponse(request);
+  if (legacyRedirect) return legacyRedirect;
 
   return response;
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import { ClipboardCheck } from 'lucide-react';
@@ -10,7 +11,7 @@ import {
   GODKJENNING_QUEUE_FILTER_OPTIONS,
   godkjenningQueueTypeFilterParam,
 } from '@/lib/admin/godkjenning/inbox-mapping';
-import { parseGodkjenningType, type GodkjenningInboxType } from '@/lib/admin/hub-routes';
+import { adminHubRoutes, parseGodkjenningType, type GodkjenningInboxType } from '@/lib/admin/hub-routes';
 import {
   defaultGodkjenningClientApiPaths,
   type GodkjenningClientApiPaths,
@@ -79,6 +80,15 @@ export default function AdminGodkjenningClient({
         <p className="mt-1 text-sm text-muted-foreground">
           Én samlet liste med forhåndsvisning, intern faktakvittering og hurtigredigering. Ingenting
           publiseres uten at du godkjenner manuelt i CMS, Postiz eller Listmonk.
+        </p>
+        <p className="mt-2">
+          <Link
+            href={adminHubRoutes.innhold.vekkerklokkeRapporter}
+            className="text-sm font-medium text-brand underline-offset-4 hover:underline"
+            data-testid="godkjenning-link-vekkerklokke"
+          >
+            Rapportutkast (vekkerklokke)
+          </Link>
         </p>
       </div>
       <FilterTokenBar

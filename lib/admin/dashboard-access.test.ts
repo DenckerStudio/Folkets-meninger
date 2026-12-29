@@ -29,19 +29,13 @@ const adminPages = listAdminPageFiles(adminAppPagesDir).sort();
 for (const absPath of adminPages) {
   const rel = absPath.slice(root.length + 1);
   const source = readFileSync(absPath, 'utf8');
-  const hasGate =
-    /\bawait requireAdminPage\(/.test(source) || /\blegacyAdminPageRedirect\(/.test(source);
-  assert.ok(
-    hasGate,
-    `${rel} must call await requireAdminPage() or legacyAdminPageRedirect() before other server work`,
-  );
+  const hasGate = /\bawait requireAdminPage\(/.test(source);
+  assert.ok(hasGate, `${rel} must call await requireAdminPage() before other server work`);
 }
 
-const reelsPage = readFileSync(
-  join(root, 'apps/admin/app/dashboard/admin/reels/page.tsx'),
-  'utf8',
-);
-assert.match(reelsPage, /legacyAdminPageRedirect\('\/dashboard\/admin\/reels'/);
+const middleware = readFileSync(join(root, 'apps/admin/middleware.ts'), 'utf8');
+assert.match(middleware, /resolveAdminLegacyRedirect/);
+assert.match(middleware, /308/);
 
 const statsPage = readFileSync(
   join(root, 'apps/admin/app/dashboard/admin/statistikk/page.tsx'),

@@ -1,0 +1,98 @@
+import { test, expect } from '@playwright/test';
+import path from 'node:path';
+import {
+  ADMIN_LEGACY_PATH_REDIRECTS,
+  adminHubRoutes,
+  resolveAdminLegacyRedirect,
+} from '../lib/admin/hub-routes';
+import { adminHubSections } from '../lib/admin/nav';
+
+const ARTIFACT_DIR = '/opt/cursor/artifacts';
+const E2E_NAV_PATH = '/e2e/admin-hub-nav';
+const E2E_GODKJENNING = '/e2e/godkjenning-queue';
+const E2E_RESEARCH = '/e2e/admin-oppfanget-interesse';
+
+const LEGACY_PROBE_CASES: Array<{ path: string; search?: string }> = [
+  ...ADMIN_LEGACY_PATH_REDIRECTS.map((row) => ({ path: row.sourcePath })),
+  { path: '/dashboard/admin/vurder', search: 'fane=blogg' },
+  { path: '/dashboard/admin/verktoy', search: 'tab=kortlenker' },
+  { path: '/dashboard/admin/kilder', search: 'kilde=rss' },
+  { path: '/dashboard/admin/innhold/vekkerklokke-rapport/rapport-uuid' },
+];
+
+test.describe('fm-admin modernisering 4C', () => {
+  test.beforeEach(() => {
+    test.skip(
+      process.env.FM_ADMIN_MODERNIZATION_4C_E2E !== '1',
+      'Krever FM_ADMIN_MODERNIZATION_4C_E2E=1 (CI fm-admin).',
+    );
+  });
+
+  test('gamle admin-URL-er gir 308 til forventet mål (datadrevet tabell)', async ({ request, baseURL }) => {
+    const base = baseURL ?? process.env.PLAYWRIGHT_BASE_URL;
+    test.skip(!base, 'Mangler PLAYWRIGHT_BASE_URL');
+
+    for (const probe of LEGACY_PROBE_CASES) {
+      const expected = resolveAdminLegacyRedirect(
+        probe.path,
+        probe.search ? `?${probe.search}` : '',
+      );
+      expect(expected, `mangler mapping for ${probe.path}`).toBeTruthy();
+
+      const url = new URL(probe.path, base);
+      if (probe.search) url.search = probe.search;
+
+      const response = await request.get(url.toString(), { maxRedirects: 0 });
+      expect(response.status(), probe.path).toBe(308);
+
+      const location = response.headers().location;
+      expect(location, probe.path).toBeTruthy();
+      const resolved = new URL(location!, base);
+      const [expectedPath, expectedQuery] = (expected ?? '').split('?');
+      expect(resolved.pathname).toBe(expectedPath);
+      if (expectedQuery) {
+        const expectedParams = new URLSearchParams(expectedQuery);
+        for (const [key, value] of expectedParams) {
+          expect(resolved.searchParams.get(key), `${probe.path} ?${key}`).toBe(value);
+        }
+      }
+    }
+  });
+
+  test('sidemeny: fire grupper og forventede toppunkter', async ({ page }) => {
+    await page.goto(E2E_NAV_PATH, { waitUntil: 'domcontentloaded' });
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    const expectedLabels = adminHubSections.map((section) => section.label);
+    for (const label of expectedLabels) {
+      await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
+    }
+
+    await expect(page.getByRole('link', { name: 'Rapportutkast (vekkerklokke)' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Argumentkart' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Utkastkø' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Research' })).toBeVisible();
+
+    await page.screenshot({
+      path: path.join(ARTIFACT_DIR, 'admin-modernization-4c-nav.png'),
+      fullPage: true,
+    });
+  });
+
+  test('vekkerklokke og argumentkart nås fra foreldersider', async ({ page }) => {
+    test.skip(
+      process.env.FM_GODKJENNING_QUEUE_E2E !== '1' ||
+        process.env.FM_ADMIN_OPPFANGET_INTERESSE_E2E !== '1',
+      'Krever FM_GODKJENNING_QUEUE_E2E og FM_ADMIN_OPPFANGET_INTERESSE_E2E.',
+    );
+
+    await page.goto(E2E_GODKJENNING, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('godkjenning-link-vekkerklokke').click();
+    await expect(page).toHaveURL(/godkjenning(\?|$)/);
+    await expect(page).toHaveURL(/type=vekkerklokke-rapport/);
+
+    await page.goto(E2E_RESEARCH, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('research-link-argumentkart').click();
+    await expect(page).toHaveURL(new RegExp(`${adminHubRoutes.data.researchArgumentkart.replace(/\//g, '\\/')}`));
+  });
+});
