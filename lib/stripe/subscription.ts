@@ -26,6 +26,11 @@ export function getStripeClient(): Stripe | null {
   return getStripeSubscriptionClient();
 }
 
+/** Any configured secret key — used only to construct webhook events. */
+export function getStripeWebhookVerificationClient(): Stripe | null {
+  return getStripeSubscriptionClient() ?? getStripeDonationsClient();
+}
+
 export function mapStripeStatusToApp(status: string | null | undefined): string | null {
   if (!status) return null;
   return status;
@@ -248,7 +253,8 @@ export async function createOneTimeDonationCheckoutSession(args: {
 
   const session = await stripe.checkout.sessions.create({
     mode: 'payment',
-    submit_type: 'donate',
+    submit_type: 'pay',
+    managed_payments: { enabled: false },
     line_items: [
       {
         quantity: 1,
@@ -256,7 +262,7 @@ export async function createOneTimeDonationCheckoutSession(args: {
           currency: 'nok',
           unit_amount: amountNok * 100,
           product_data: {
-            name: 'Engangsdonasjon til Folkets Meninger',
+            name: 'Frivillig støtte til Folkets Meninger',
             metadata: { kind: 'one_time_donation' },
           },
         },
@@ -269,7 +275,7 @@ export async function createOneTimeDonationCheckoutSession(args: {
     metadata,
     locale: 'nb',
     integration_identifier: `donation_${randomBytes(4).toString('hex')}`,
-  });
+  } as Stripe.Checkout.SessionCreateParams);
 
   if (!session.url) {
     return { status: 500, error: 'Stripe returnerte ingen betalingsside' };

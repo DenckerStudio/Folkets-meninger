@@ -39,7 +39,9 @@ export function getStripeRuntimeConfig(): StripeRuntimeConfig {
     checkoutConfigured: subscriptionCheckoutConfigured,
     subscriptionCheckoutConfigured,
     donationsCheckoutConfigured,
-    webhookConfigured: Boolean(subscriptionSecretKey && webhookSecret),
+    webhookConfigured: Boolean(
+      webhookSecret && (subscriptionSecretKey || donationsSecretKey),
+    ),
     subscriptionSecretKey,
     donationsSecretKey,
     webhookSecret,
@@ -56,6 +58,10 @@ export function isStripeSubscriptionCheckoutConfigured(): boolean {
 /** Public one-time donation checkout (`/stott`, donate API). */
 export function isStripeDonationCheckoutConfigured(): boolean {
   return getStripeRuntimeConfig().donationsCheckoutConfigured;
+}
+
+export function isStripeWebhookConfigured(): boolean {
+  return getStripeRuntimeConfig().webhookConfigured;
 }
 
 /** @deprecated Use isStripeSubscriptionCheckoutConfigured */
