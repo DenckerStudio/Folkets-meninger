@@ -249,6 +249,10 @@ export function scoreLovdataRowRelevance(
   if (vehicleHint && !vehicleContext && conceptScore.matchedDistinctive < 1) {
     keep = hintDriven;
   }
+  if (vehicleHint && /\bcontainer/i.test(row.title)) {
+    score *= 0.05;
+    keep = false;
+  }
 
   return {
     score: keep ? score : 0,
