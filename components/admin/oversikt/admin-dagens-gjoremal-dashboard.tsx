@@ -4,7 +4,14 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, ArrowRight, RefreshCw, Sparkles } from 'lucide-react';
 import { AdminCompactHealthStrip } from '@/components/admin/oversikt/admin-compact-health-strip';
-import { EmptyState } from '@/components/dashboard/empty-state';
+import {
+  AdminEmptyState,
+  AdminMagicCard,
+  AdminNumberTicker,
+  AdminOversiktLoadingSkeleton,
+} from '@/components/admin/animated';
+import { AdminAnimatedGroup } from '@/components/admin/animated/animated-group';
+import { AdminInView } from '@/components/admin/animated/in-view';
 import type { AdminOversiktPayload } from '@/lib/admin/oversikt/types';
 import { adminHubRoutes, godkjenningHref } from '@/lib/admin/hub-routes';
 import { formatIntNb, formatSystemHealthUpdatedAt } from '@/lib/admin/system-health/format';
@@ -134,11 +141,7 @@ export function AdminDagensGjoremalDashboard({
         </div>
       ) : null}
 
-      {loadState.status === 'loading' ? (
-        <p className="text-sm text-muted-foreground" role="status">
-          Laster dagens gjøremål …
-        </p>
-      ) : null}
+      {loadState.status === 'loading' ? <AdminOversiktLoadingSkeleton /> : null}
 
       {loadState.status === 'error' ? (
         <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4" role="alert">
@@ -246,54 +249,59 @@ export function AdminDagensGjoremalDashboard({
             ) : null}
 
             {data.drafts.status === 'ready' && data.drafts.totalPending === 0 ? (
-              <EmptyState
+              <AdminEmptyState
                 title="Ingen ventende utkast"
                 description="Når nye utkast kommer inn, vises de her med antall og snarvei til neste i køen."
               />
             ) : null}
 
             {data.drafts.status === 'ready' && data.drafts.totalPending > 0 ? (
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              <AdminAnimatedGroup
+                className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+                preset="slide"
+              >
                 {data.drafts.items.map((row) => (
-                  <article
+                  <AdminMagicCard
                     key={row.bucketId}
                     data-testid={`admin-oversikt-draft-${row.bucketId}`}
-                    className="flex flex-col rounded-xl border border-border bg-card p-4 shadow-sm"
+                    className="flex flex-col rounded-xl shadow-sm"
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="text-sm font-semibold text-foreground">{row.label}</h3>
-                      <p
-                        className="text-2xl font-semibold tabular-nums text-foreground"
-                        aria-label={`${row.pendingCount} ventende`}
-                      >
-                        {formatIntNb(row.pendingCount)}
-                      </p>
-                    </div>
-                    {row.pendingCount === 0 ? (
-                      <p className="mt-2 text-sm text-muted-foreground">Ingen i køen</p>
-                    ) : (
-                      <div className="mt-3 flex flex-1 flex-col justify-end gap-2">
-                        {row.nextTitle ? (
-                          <p className="line-clamp-2 text-xs text-muted-foreground">{row.nextTitle}</p>
-                        ) : null}
-                        {row.nextHref ? (
-                          <Link
-                            href={row.nextHref}
-                            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand px-3 text-sm font-medium text-brand-foreground hover:opacity-90"
-                            data-testid={`admin-oversikt-apne-neste-${row.bucketId}`}
-                          >
-                            {row.openAction === 'innboks' ? 'Åpne innboks' : 'Åpne neste'}
-                          </Link>
-                        ) : null}
+                    <article className="flex flex-1 flex-col p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="text-sm font-semibold text-foreground">{row.label}</h3>
+                        <p
+                          className="text-2xl font-semibold tabular-nums text-foreground"
+                          aria-label={`${row.pendingCount} ventende`}
+                        >
+                          <AdminNumberTicker value={row.pendingCount} />
+                        </p>
                       </div>
-                    )}
-                  </article>
+                      {row.pendingCount === 0 ? (
+                        <p className="mt-2 text-sm text-muted-foreground">Ingen i køen</p>
+                      ) : (
+                        <div className="mt-3 flex flex-1 flex-col justify-end gap-2">
+                          {row.nextTitle ? (
+                            <p className="line-clamp-2 text-xs text-muted-foreground">{row.nextTitle}</p>
+                          ) : null}
+                          {row.nextHref ? (
+                            <Link
+                              href={row.nextHref}
+                              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand px-3 text-sm font-medium text-brand-foreground hover:opacity-90"
+                              data-testid={`admin-oversikt-apne-neste-${row.bucketId}`}
+                            >
+                              {row.openAction === 'innboks' ? 'Åpne innboks' : 'Åpne neste'}
+                            </Link>
+                          ) : null}
+                        </div>
+                      )}
+                    </article>
+                  </AdminMagicCard>
                 ))}
-              </div>
+              </AdminAnimatedGroup>
             ) : null}
           </section>
 
-          <section aria-labelledby="admin-oversikt-helse">
+          <AdminInView as="section" aria-labelledby="admin-oversikt-helse">
             <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
               <h2 id="admin-oversikt-helse" className="text-sm font-semibold text-foreground">
                 Drift
@@ -308,7 +316,7 @@ export function AdminDagensGjoremalDashboard({
               uptimeKuma={data.health.uptimeKuma}
               localAi={data.health.localAi}
             />
-          </section>
+          </AdminInView>
 
           <section
             aria-labelledby="admin-oversikt-aktivitet"

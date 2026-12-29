@@ -30,6 +30,7 @@ function minimalCtx(problem: string, corpusHays: string[]): SakssokJobSearchCont
     problemProfile: profile,
     newsContext: [],
     legalHints: REVIEW5_LEGAL_HINTS[problem] ?? { norwegianTerms: [], lawTitles: [], englishTerms: [] },
+    eurLexEnglishQueries: [],
   };
 }
 

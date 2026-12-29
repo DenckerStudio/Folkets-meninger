@@ -13,6 +13,7 @@ import { NewsletterEmailPreview } from '@/components/admin/publishing-studio/new
 import { WeeklyHtmlSandboxPreview } from '@/components/admin/publishing-studio/weekly-html-sandbox-preview';
 import { SomeChannelPreviewCard } from '@/components/admin/publishing-studio/some-channel-preview';
 import { WorkflowStatusBadge } from '@/components/admin/publishing-studio/workflow-status-badge';
+import { PublishingCaseSuggestionsPanel } from '@/components/admin/publishing-studio/publishing-case-suggestions-panel';
 import { ShortLinkCopyButton } from '@/components/admin/publishing-studio/short-link-copy-button';
 import { publishingDraftApprovedForExternalSync } from '@/lib/admin/publishing-studio/draft-state';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
@@ -158,6 +159,10 @@ export function PublishingStudioClient({
   const [someForm, setSomeForm] = useState(() => ({
     channel: (selectedSome?.channel ?? 'x') as PublishingSomeChannel,
     bodyText: selectedSome?.bodyText ?? '',
+    threadParts:
+      (selectedSome?.threadParts?.length ?? 0) > 0
+        ? [...(selectedSome?.threadParts ?? [])].sort((a, b) => a.partIndex - b.partIndex)
+        : [{ partIndex: 0, bodyText: selectedSome?.bodyText ?? '' }],
     linkUrl: selectedSome?.linkUrl ?? '',
     hashtagsText: (selectedSome?.hashtags ?? []).join(' '),
     scheduledAtLocal: toLocalInputValue(selectedSome?.scheduledAt),
@@ -179,6 +184,10 @@ export function PublishingStudioClient({
     setSomeForm({
       channel: draft.channel,
       bodyText: draft.bodyText,
+      threadParts:
+        draft.threadParts.length > 0
+          ? [...draft.threadParts].sort((a, b) => a.partIndex - b.partIndex)
+          : [{ partIndex: 0, bodyText: draft.bodyText }],
       linkUrl: draft.linkUrl ?? '',
       hashtagsText: draft.hashtags.join(' '),
       scheduledAtLocal: toLocalInputValue(draft.scheduledAt),
@@ -199,15 +208,16 @@ export function PublishingStudioClient({
     });
   }, []);
 
-  const composedSome = useMemo(
-    () =>
-      composeSomePostText({
-        body: someForm.bodyText,
-        linkUrl: someForm.linkUrl,
-        hashtags: someForm.hashtagsText.split(/\s+/).filter(Boolean),
-      }),
-    [someForm.bodyText, someForm.hashtagsText, someForm.linkUrl],
-  );
+  const composedSome = useMemo(() => {
+    const parts = someForm.threadParts;
+    const last = parts[parts.length - 1];
+    const body = last?.bodyText ?? someForm.bodyText;
+    return composeSomePostText({
+      body,
+      linkUrl: someForm.linkUrl,
+      hashtags: someForm.hashtagsText.split(/\s+/).filter(Boolean),
+    });
+  }, [someForm.bodyText, someForm.hashtagsText, someForm.linkUrl, someForm.threadParts]);
 
   const someChannelOptions = useMemo((): PublishingSomeChannel[] => {
     const options: PublishingSomeChannel[] = [...PUBLISHING_STUDIO_UI_SOME_CHANNELS];
@@ -469,7 +479,11 @@ export function PublishingStudioClient({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             channel: someForm.channel,
-            body_text: someForm.bodyText,
+            body_text: someForm.threadParts[0]?.bodyText ?? someForm.bodyText,
+            thread_parts: someForm.threadParts.map((p) => ({
+              partIndex: p.partIndex,
+              bodyText: p.bodyText,
+            })),
             link_url: normalizeSomeLinkUrl(someForm.linkUrl),
             hashtags: someForm.hashtagsText.split(/\s+/).filter(Boolean),
             related_kind: someForm.relatedKind,
@@ -703,6 +717,7 @@ export function PublishingStudioClient({
           </div>
 
           <div className="space-y-6">
+            {!someTableMissing ? <PublishingCaseSuggestionsPanel /> : null}
             {!selectedSome ? (
               <p className="text-sm text-muted-foreground">
                 Velg et utkast eller opprett et nytt for å begynne.
@@ -737,18 +752,35 @@ export function PublishingStudioClient({
                         ))}
                       </select>
                     </div>
-                    <div className="space-y-2">
-                      <label htmlFor="some-body" className="text-sm font-medium text-foreground">
-                        Tekst
-                      </label>
-                      <Textarea
-                        id="some-body"
-                        rows={8}
-                        value={someForm.bodyText}
-                        onChange={(event) =>
-                          setSomeForm((prev) => ({ ...prev, bodyText: event.target.value }))
-                        }
-                      />
+                    <div className="space-y-3">
+                      <p className="text-sm font-medium text-foreground">Tråd (publiseres som skrevet)</p>
+                      {someForm.threadParts.map((part, index) => (
+                        <div key={part.partIndex} className="space-y-2">
+                          <label
+                            htmlFor={index === 0 ? 'some-body' : `some-thread-${part.partIndex}`}
+                            className="text-xs font-medium text-muted-foreground"
+                          >
+                            Del {index + 1}
+                          </label>
+                          <Textarea
+                            id={index === 0 ? 'some-body' : `some-thread-${part.partIndex}`}
+                            rows={index === 0 ? 6 : 5}
+                            value={part.bodyText}
+                            onChange={(event) =>
+                              setSomeForm((prev) => {
+                                const threadParts = prev.threadParts.map((p, i) =>
+                                  i === index ? { ...p, bodyText: event.target.value } : p,
+                                );
+                                const bodyText =
+                                  index === 0
+                                    ? event.target.value
+                                    : (threadParts[0]?.bodyText ?? prev.bodyText);
+                                return { ...prev, threadParts, bodyText };
+                              })
+                            }
+                          />
+                        </div>
+                      ))}
                     </div>
                     <div className="space-y-2">
                       <label htmlFor="some-link" className="text-sm font-medium text-foreground">

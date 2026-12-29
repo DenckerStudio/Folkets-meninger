@@ -69,11 +69,7 @@ export async function fetchPageText(
         const row = Array.isArray(json.results) ? json.results[0] : null;
         if (row && typeof row === 'object') {
           const record = row as Record<string, unknown>;
-          const markdown =
-            (typeof record.markdown === 'string' && record.markdown) ||
-            (typeof record.cleaned_html === 'string' && record.cleaned_html) ||
-            (typeof record.html === 'string' && record.html) ||
-            '';
+          const markdown = extractCrawlMarkdown(record);
           const title =
             (typeof record.metadata === 'object' &&
               record.metadata &&
@@ -139,6 +135,27 @@ async function fetchPageTextDirect(
       note,
     };
   }
+}
+
+function extractCrawlMarkdown(record: Record<string, unknown>): string {
+  const markdownField = record.markdown;
+  if (typeof markdownField === 'string' && markdownField.trim()) return markdownField;
+  if (markdownField && typeof markdownField === 'object') {
+    const nested = markdownField as Record<string, unknown>;
+    for (const key of ['fit_markdown', 'raw_markdown', 'markdown_with_citations']) {
+      const val = nested[key];
+      if (typeof val === 'string' && val.trim()) return val;
+    }
+  }
+  if (typeof record.cleaned_text === 'string' && record.cleaned_text.trim()) {
+    return record.cleaned_text;
+  }
+  if (typeof record.extracted_content === 'string' && record.extracted_content.trim()) {
+    return record.extracted_content;
+  }
+  if (typeof record.cleaned_html === 'string') return record.cleaned_html;
+  if (typeof record.html === 'string') return record.html;
+  return '';
 }
 
 function stripHtml(html: string): string {

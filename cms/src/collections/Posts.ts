@@ -25,6 +25,7 @@ import {
   enforceDraftDataBeforeValidate,
   enforceDraftQueryForNonEditors,
 } from '@/hooks/nonEditorDraftEnforcement';
+import { blockRedaksjonsmerknadPublish } from '@/hooks/blockRedaksjonsmerknadPublish';
 import { setPublishedAtOnPublish } from '@/hooks/setPublishedAtOnPublish';
 
 export const Posts: CollectionConfig = {
@@ -56,6 +57,7 @@ export const Posts: CollectionConfig = {
       preservePostOrigin,
       agentDraftGuard,
       enforceDraftDataBeforeChange,
+      blockRedaksjonsmerknadPublish,
       setPublishedAtOnPublish,
     ],
     afterChange: [postPublishHooks, contentFeedbackAfterChange],

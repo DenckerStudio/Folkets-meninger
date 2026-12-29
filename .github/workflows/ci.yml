@@ -206,6 +206,7 @@ jobs:
           export PORT=3000
           export FM_GLOSSARY_E2E_PAGE=1
           export FM_BLOG_UPDATES_E2E_PAGE=1
+          export FM_PUBLIC_DONATIONS_ENABLED=1
           npm run start &
           npx --yes wait-on@8.0.1 -t 120000 http://127.0.0.1:3000
           npx playwright test e2e/smoke.spec.ts --grep "landing page loads|om-oss page loads|faq page loads|horinger list page loads|public avstemninger page loads|cron endpoint rejects"
@@ -214,6 +215,7 @@ jobs:
           npx playwright test e2e/blog-post-updates.spec.ts
           npx playwright test e2e/email-otp-paste.spec.ts
           npx playwright test e2e/stemme-plus-paused.spec.ts
+          FM_PUBLIC_DONATIONS_ENABLED=1 npx playwright test e2e/stott-page.spec.ts
           npx playwright test e2e/site-logo-visibility.spec.ts
           npx playwright test e2e/public-mobile-nav.spec.ts
           npx playwright test e2e/sak-share-single-entry.spec.ts
@@ -223,6 +225,7 @@ jobs:
           FM_PUBLISHING_STUDIO_E2E_PAGE: '1'
           FM_ADMIN_NAV_E2E: '1'
           FM_PUBLISHING_STUDIO_E2E_SOME: '1'
+          FM_PUBLISHING_STUDIO_E2E_PUBLISH: '1'
           FM_PUBLISHING_STUDIO_E2E_FLOW: '1'
           FM_FORMBRICKS_E2E: '1'
           FM_GODKJENNING_QUEUE_E2E: '1'
@@ -239,6 +242,7 @@ jobs:
           FM_ADMIN_MODERNIZATION_4A_E2E: '1'
           FM_ADMIN_MODERNIZATION_4C_E2E: '1'
           FM_ADMIN_SAKSSOK_E2E: '1'
+          FM_ADMIN_RESEARCH_TABS_E2E: '1'
         run: |
           set -a
           source .env.test
@@ -246,6 +250,7 @@ jobs:
           export FM_PUBLISHING_STUDIO_E2E_PAGE=1
           export FM_ADMIN_NAV_E2E=1
           export FM_PUBLISHING_STUDIO_E2E_SOME=1
+          export FM_PUBLISHING_STUDIO_E2E_PUBLISH=1
           export FM_PUBLISHING_STUDIO_E2E_FLOW=1
           export FM_FORMBRICKS_E2E=1
           export FM_GODKJENNING_QUEUE_E2E=1
@@ -262,6 +267,7 @@ jobs:
           export FM_ADMIN_MODERNIZATION_4A_E2E=1
           export FM_ADMIN_MODERNIZATION_4C_E2E=1
           export FM_ADMIN_SAKSSOK_E2E=1
+          export FM_ADMIN_RESEARCH_TABS_E2E=1
           cd apps/admin && npm run build
           export PORT=3002
           npm run start &
@@ -269,6 +275,7 @@ jobs:
           cd ../..
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_PUBLISHING_STUDIO_E2E_PAGE=1 npx playwright test e2e/admin-publiseringsstudio-tabs.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_PUBLISHING_STUDIO_E2E_SOME=1 npx playwright test e2e/admin-publiseringsstudio-some.spec.ts
+          PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_PUBLISHING_STUDIO_E2E_PUBLISH=1 npx playwright test e2e/admin-publiseringsstudio-publish-modal.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_PUBLISHING_STUDIO_E2E_FLOW=1 npx playwright test e2e/admin-publiseringsstudio-flow.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_NAV_E2E=1 npx playwright test e2e/admin-nav-restructure.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_STATISTIKK_E2E=1 npx playwright test e2e/admin-statistikk-mobile.spec.ts
@@ -280,6 +287,7 @@ jobs:
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_DRIFT_E2E=1 npx playwright test e2e/admin-drift.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_OPPFANGET_INTERESSE_E2E=1 npx playwright test e2e/admin-oppfanget-interesse.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_SAKSSOK_E2E=1 npx playwright test e2e/admin-sakssok.spec.ts
+          PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_RESEARCH_TABS_E2E=1 npx playwright test e2e/admin-research-tabs.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_DATAKILDER_INDEKS_E2E=1 npx playwright test e2e/admin-datakilder-indeks.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_HENVENDELSER_E2E=1 FM_ADMIN_BRUKERE_E2E=1 FM_ADMIN_NAV_E2E=1 npx playwright test e2e/admin-henvendelser-brukere.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_MODERNIZATION_2C_E2E=1 npx playwright test e2e/admin-modernization-2c.spec.ts

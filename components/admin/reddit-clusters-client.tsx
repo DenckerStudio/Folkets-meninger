@@ -3,10 +3,9 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ExternalLink, Layers, Radar } from 'lucide-react';
+import { ExternalLink, Layers } from 'lucide-react';
 import { AdminBackLink } from '@/components/admin/admin-back-link';
 import { RedditLearningStatsPanel } from '@/components/admin/reddit-learning-stats-panel';
-import { ResearchViewTabs } from '@/components/admin/research-view-tabs';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import type { RedditSignalSubreddit } from '@/lib/admin/oppfanget/types';
 import {
@@ -30,6 +29,11 @@ import type { ResearchTopicSnapshot } from '@/lib/admin/research/topic-types';
 import { buildResearchTopicAdminPath } from '@/lib/admin/research/cross-nav';
 import { RedditSubredditBadge } from '@/lib/reddit-signals/format';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
+import { ResearchAnimatedGroup } from '@/components/admin/motion/animated-group';
+import { ResearchInsightStatCards } from '@/components/admin/motion/insight-stat-cards';
+import { ResearchMagicCard } from '@/components/admin/motion/magic-card';
+import { ResearchNumberTicker } from '@/components/admin/motion/number-ticker';
+import { ResearchSearchField } from '@/components/admin/motion/research-search-field';
 import { cn } from '@/lib/utils';
 
 const FILTER_DEBOUNCE_MS = 300;
@@ -152,7 +156,7 @@ function ClusterCard({
   const showClusterIdBelow = heading !== cluster.clusterId;
 
   return (
-    <article className="rounded-xl border border-border bg-card p-4">
+    <ResearchMagicCard className="rounded-xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -221,7 +225,7 @@ function ClusterCard({
         <p className="mb-1.5 text-xs font-medium text-muted-foreground">Status</p>
         <StatusDistribution cluster={cluster} />
       </div>
-    </article>
+    </ResearchMagicCard>
   );
 }
 
@@ -230,15 +234,18 @@ export default function RedditClustersClient({
   initialFilters,
   learningStats,
   devPreview,
-  spikeBadgeActive,
   researchTopicsByCluster = {},
+  hideLegacyRedditUi = false,
+  embeddedInE2eHub = false,
 }: {
   initialData: RedditClusterListResponse;
   initialFilters: RedditClusterListFilters;
   learningStats: RedditLearningStatsResponse;
   devPreview?: string;
-  spikeBadgeActive?: boolean;
   researchTopicsByCluster?: Record<string, ResearchTopicSnapshot>;
+  /** Skjul subreddit-statistikk og eldre Reddit-sjargong i UI. */
+  hideLegacyRedditUi?: boolean;
+  embeddedInE2eHub?: boolean;
 }) {
   const router = useRouter();
   const [isListPending, startListTransition] = useTransition();
@@ -276,6 +283,7 @@ export default function RedditClustersClient({
   const filtersActive = redditClusterFiltersAreActive(initialFilters);
 
   useEffect(() => {
+    if (embeddedInE2eHub) return;
     if (suppressUrlSyncRef.current) return;
     const path = buildRedditTemaerAdminPath(urlFilters, previewParam);
     if (!urlSyncReadyRef.current) {
@@ -288,7 +296,7 @@ export default function RedditClustersClient({
     startListTransition(() => {
       router.replace(path, { scroll: false });
     });
-  }, [urlFilters, previewParam, router]);
+  }, [embeddedInE2eHub, urlFilters, previewParam, router]);
 
   const clearFilters = () => {
     suppressUrlSyncRef.current = true;
@@ -302,68 +310,89 @@ export default function RedditClustersClient({
       minPosts: null,
       sort: 'posts',
     };
-    startListTransition(() => {
-      router.replace(buildRedditTemaerAdminPath(cleared, previewParam), { scroll: false });
-    });
+    if (!embeddedInE2eHub) {
+      startListTransition(() => {
+        router.replace(buildRedditTemaerAdminPath(cleared, previewParam), { scroll: false });
+      });
+    }
     window.setTimeout(() => {
       suppressUrlSyncRef.current = false;
     }, FILTER_DEBOUNCE_MS + 50);
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6">
-      <AdminBackLink />
-      <div className="space-y-3">
-        <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
-          <Radar className="h-6 w-6 text-brand" aria-hidden />
-          Research
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Temaklynger fra interessesignaler (cluster_id fra arbeidsflyt). Kun for intern bruk.
+    <div className="space-y-6" data-testid="research-temaer-root">
+      {!hideLegacyRedditUi ? <AdminBackLink /> : null}
+      {initialData.previewFixture ? (
+        <p className="text-xs text-amber-700 dark:text-amber-400">
+          Forhåndsvisning med fixture-data (kun utvikling).
         </p>
-        <ResearchViewTabs
-          active="temaer"
-          spikeBadgeActive={spikeBadgeActive}
-          devPreview={devPreview}
-        />
-        {initialData.previewFixture ? (
-          <p className="text-xs text-amber-700 dark:text-amber-400">
-            Forhåndsvisning med fixture-data (kun utvikling).
-          </p>
-        ) : null}
-      </div>
+      ) : null}
 
-      <RedditLearningStatsPanel data={learningStats} />
+      {!hideLegacyRedditUi ? <RedditLearningStatsPanel data={learningStats} /> : null}
+
+      <ResearchInsightStatCards
+        className="max-w-none"
+        insights={[
+          {
+            id: 'filtered',
+            label: 'Temaklynger i listen',
+            value: (
+              <ResearchNumberTicker
+                value={initialData.filteredTotal}
+                className="text-lg font-semibold"
+              />
+            ),
+          },
+          {
+            id: 'total',
+            label: 'Totalt i databasen',
+            value: (
+              <ResearchNumberTicker
+                value={initialData.totalClusters}
+                className="text-lg font-semibold"
+              />
+            ),
+          },
+        ]}
+      />
 
       <section className="rounded-xl border border-border bg-card p-4">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
           <Layers className="h-4 w-4 text-brand" aria-hidden />
           Temaklynger
         </h2>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="block text-sm">
-            <span className={labelClass}>Subreddit</span>
-            <select
-              className={cn(fieldClass, 'mt-1')}
-              value={subreddit}
-              onChange={(e) => setSubreddit(e.target.value as RedditSignalSubreddit | '')}
-            >
-              {SUBREDDIT_OPTIONS.map((o) => (
-                <option key={o.label} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-sm">
-            <span className={labelClass}>Tema</span>
-            <input
-              className={cn(fieldClass, 'mt-1')}
+        <div
+          className={cn(
+            'mt-3 grid gap-3 sm:grid-cols-2',
+            hideLegacyRedditUi ? 'lg:grid-cols-3' : 'lg:grid-cols-4',
+          )}
+        >
+          {hideLegacyRedditUi ? null : (
+            <label className="block text-sm">
+              <span className={labelClass}>Subreddit</span>
+              <select
+                className={cn(fieldClass, 'mt-1')}
+                value={subreddit}
+                onChange={(e) => setSubreddit(e.target.value as RedditSignalSubreddit | '')}
+              >
+                {SUBREDDIT_OPTIONS.map((o) => (
+                  <option key={o.label} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <div className="block text-sm">
+            <ResearchSearchField
+              className="mt-1"
+              label="Tema"
               value={topic}
-              onChange={(e) => setTopic(e.target.value)}
+              onChange={setTopic}
               placeholder="Delstreng i tema"
             />
-          </label>
+          </div>
           <label className="block text-sm">
             <span className={labelClass}>Min. innlegg i klynge</span>
             <input
@@ -407,11 +436,12 @@ export default function RedditClustersClient({
           ) : null}
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
-          Viser {initialData.filteredTotal} av {initialData.totalClusters} klynger
-          {initialData.unclusteredCount > 0
-            ? ` (${initialData.unclusteredCount} signaler uten cluster_id er ikke med her)`
-            : null}
-          .
+          Viser {initialData.filteredTotal} av {initialData.totalClusters} temaklynger
+          {hideLegacyRedditUi
+            ? '.'
+            : initialData.unclusteredCount > 0
+              ? ` (${initialData.unclusteredCount} signaler uten klynge er ikke med her).`
+              : '.'}
         </p>
       </section>
 
@@ -441,10 +471,10 @@ export default function RedditClustersClient({
         <EmptyState
           icon={<Layers className="h-8 w-8 text-muted-foreground" aria-hidden />}
           title="Ingen temaklynger"
-          description="Når innlegg har cluster_id fra arbeidsflyten, grupperes de her."
+          description="Når n8n har gruppert interessesignaler i temaklynger, vises de her."
         />
       ) : (
-        <div className="space-y-4" aria-busy={isListPending}>
+        <ResearchAnimatedGroup preset="slide" className="space-y-4" asChild="article">
           {initialData.clusters.map((cluster) => (
             <ClusterCard
               key={cluster.clusterId}
@@ -453,7 +483,7 @@ export default function RedditClustersClient({
               topicSnapshot={researchTopicsByCluster[cluster.clusterId]}
             />
           ))}
-        </div>
+        </ResearchAnimatedGroup>
       )}
     </div>
   );

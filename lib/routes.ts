@@ -271,6 +271,7 @@ export function isMarketingPath(pathname: string): boolean {
     pathname === routes.omMetode ||
     pathname === routes.apneData ||
     pathname === routes.stemmePlus ||
+    pathname === routes.stott ||
     pathname === routes.blogg ||
     pathname.startsWith(`${routes.blogg}/`)
   );

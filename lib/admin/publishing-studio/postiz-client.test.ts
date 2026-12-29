@@ -36,6 +36,17 @@ assert.equal(draftPosts.length, 1);
 assert.equal((draftPosts[0].integration as { id: string }).id, integrationX);
 assert.deepStrictEqual(draftPosts[0].settings, buildPostizIntegrationSettings('x'));
 
+const threadBody = buildPostizCreatePostRequestBody({
+  channel: 'x',
+  content: 'Del 1',
+  contentParts: ['Del 1', 'Del 2 med mer fakta.'],
+  publishAtUtc: publishAt,
+  integrationId: integrationX,
+  type: 'draft',
+});
+const threadPosts = threadBody.posts as Array<{ value: Array<{ content: string }> }>;
+assert.equal(threadPosts[0]?.value.length, 2);
+
 const scheduleBody = buildPostizCreatePostRequestBody({
   channel: 'bluesky',
   content,

@@ -23,6 +23,9 @@ const draft: SomeDraftRow = {
   generationFingerprint: 'innsikt:theme:abc:some',
   autoSourceKind: 'editorial_insight',
   internalFactReceipt: { schema: 'fm-admin-editorial-insight-fact-receipt-v1' },
+  caseKey: 'blog:blog-1',
+  threadParts: [],
+  qualityGate: { ok: true },
   updatedAt: '2026-05-01T08:00:00.000Z',
   createdAt: '2026-05-01T08:00:00.000Z',
 };

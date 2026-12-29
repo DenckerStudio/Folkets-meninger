@@ -4,9 +4,18 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { ResearchViewTabs } from '@/components/admin/research-view-tabs';
+import { SakssokSourceOverview } from '@/components/admin/motion/sakssok-source-overview';
+import { ResearchSearchField } from '@/components/admin/motion/research-search-field';
+import {
+  ResearchTimeline,
+  ResearchTimelineContent,
+  ResearchTimelineHeader,
+  ResearchTimelineIndicator,
+  ResearchTimelineItem,
+  ResearchTimelineSeparator,
+  ResearchTimelineTitle,
+} from '@/components/admin/motion/research-timeline';
 import { cn } from '@/lib/utils';
 import { buildDefaultSubSearches } from '@/lib/admin/research/sakssok/sub-searches';
 import type { SakssokSubSearch } from '@/lib/admin/research/sakssok/schema';
@@ -38,9 +47,16 @@ type Props = {
     feilmelding: string | null;
   }>;
   fagmedierMissing: boolean;
+  /** Når satt skjules sideheader — beskrivelse ligger i ResearchLayoutShell. */
+  embeddedInResearchShell?: boolean;
 };
 
-export function ResearchSakssokClient({ initialRows, feedStatus, fagmedierMissing }: Props) {
+export function ResearchSakssokClient({
+  initialRows,
+  feedStatus,
+  fagmedierMissing,
+  embeddedInResearchShell = false,
+}: Props) {
   const searchParams = useSearchParams();
   const dossierFromUrl = searchParams.get('dossier');
   const [rows, setRows] = useState(initialRows);
@@ -154,29 +170,31 @@ export function ResearchSakssokClient({ initialRows, feedStatus, fagmedierMissin
       ? (active.dossier as Record<string, unknown>)
       : undefined;
 
+  const progressStep =
+    active?.status === 'done' ? 4 : active?.status === 'running' ? 2 : active ? 1 : 0;
+
   return (
-    <div className="space-y-8">
-      <ResearchViewTabs active="sakssok" />
-      <header className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Sakssøk</h1>
-        <p className="text-muted-foreground max-w-3xl text-sm">
-          Skriv et problem og få en lagret saksmappe med kilder fra Stortinget, Lovdata, EU/EØS,
-          regjeringen, nyhetsoverskrifter og fagmedier. Lokale modeller tolker ikke retten — vurder
-          lovutdrag selv.
-        </p>
-      </header>
+    <div className="space-y-8" data-testid="research-sakssok-root">
+      {embeddedInResearchShell ? null : (
+        <header className="space-y-2">
+          <h2 className="text-xl font-semibold tracking-tight">Sakssøk</h2>
+          <p className="text-muted-foreground max-w-3xl text-sm">
+            Skriv et problem og få en lagret saksmappe med kilder fra Stortinget, Lovdata, EU/EØS,
+            regjeringen, nyhetsoverskrifter og fagmedier. Lokale modeller tolker ikke retten —
+            vurder lovutdrag selv.
+          </p>
+        </header>
+      )}
 
       <section className="space-y-3 rounded-xl border border-border bg-card p-4">
-        <label className="text-sm font-medium" htmlFor="sakssok-problem">
-          Problemstilling
-        </label>
-        <Input
+        <ResearchSearchField
           id="sakssok-problem"
           data-testid="sakssok-problem-input"
-          className="min-h-11"
+          label="Problemstilling"
           value={problem}
-          onChange={(e) => setProblem(e.target.value)}
+          onChange={setProblem}
           placeholder="Tesla FSD godkjenning i Norge"
+          showSearchIcon={false}
         />
         <Button
           type="button"
@@ -226,6 +244,42 @@ export function ResearchSakssokClient({ initialRows, feedStatus, fagmedierMissin
                     {sakssokStatusLabel(active.status)}
                   </span>
                 </div>
+                {active && progressStep > 0 ? (
+                  <ResearchTimeline
+                    value={progressStep}
+                    className="mt-4"
+                    data-testid="sakssok-progress-timeline"
+                  >
+                    <ResearchTimelineItem step={1}>
+                      <ResearchTimelineIndicator />
+                      <ResearchTimelineSeparator />
+                      <ResearchTimelineHeader>
+                        <ResearchTimelineTitle>Søk opprettet</ResearchTimelineTitle>
+                      </ResearchTimelineHeader>
+                      <ResearchTimelineContent>Problemstillingen er lagret.</ResearchTimelineContent>
+                    </ResearchTimelineItem>
+                    <ResearchTimelineItem step={2}>
+                      <ResearchTimelineIndicator />
+                      <ResearchTimelineSeparator />
+                      <ResearchTimelineHeader>
+                        <ResearchTimelineTitle>Henter kilder</ResearchTimelineTitle>
+                      </ResearchTimelineHeader>
+                      <ResearchTimelineContent>
+                        Stortinget, Lovdata, nyheter og fagfelt.
+                      </ResearchTimelineContent>
+                    </ResearchTimelineItem>
+                    <ResearchTimelineItem step={3}>
+                      <ResearchTimelineIndicator />
+                      <ResearchTimelineSeparator />
+                      <ResearchTimelineHeader>
+                        <ResearchTimelineTitle>Saksmappe klar</ResearchTimelineTitle>
+                      </ResearchTimelineHeader>
+                      <ResearchTimelineContent>
+                        Oppsummering og fakta kvittering er tilgjengelig.
+                      </ResearchTimelineContent>
+                    </ResearchTimelineItem>
+                  </ResearchTimeline>
+                ) : null}
                 {active.error ? (
                   <p className="text-destructive mt-2 text-sm">{active.error}</p>
                 ) : null}
@@ -342,31 +396,7 @@ export function ResearchSakssokClient({ initialRows, feedStatus, fagmedierMissin
             <p className="text-muted-foreground text-sm">Velg eller start et sakssøk.</p>
           )}
 
-          <section className="rounded-xl border border-dashed border-border bg-card p-4">
-            <h3 className="font-medium">Fagmedier og etatskilder</h3>
-            {fagmedierMissing ? (
-              <p className="text-muted-foreground mt-2 text-sm">
-                Tabellen <code>folkets_fagmedier</code> er ikke tilgjengelig ennå — visningen oppdateres
-                når n8n har opprettet datakontrakten.
-              </p>
-            ) : null}
-            <ul className="mt-3 space-y-2 text-sm" data-testid="sakssok-feed-health">
-              {feedStatus.map((row) => (
-                <li key={`${row.kilde}-${row.omrade}`} className="flex flex-wrap gap-2">
-                  <span className="font-medium">{row.kilde}</span>
-                  <span className="text-muted-foreground">{row.omrade}</span>
-                  <span>{row.kildetype}</span>
-                  <span
-                    className={cn(
-                      row.status === 'ok' ? 'text-brand' : 'text-destructive',
-                    )}
-                  >
-                    {row.status}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <SakssokSourceOverview rows={feedStatus} tableMissing={fagmedierMissing} />
         </div>
       </div>
     </div>
@@ -399,6 +429,21 @@ function SakssokDossierSections({
           <p className="text-muted-foreground text-sm">Ingen lovhenvisning funnet.</p>
         )}
       </Section>
+      {typeof dossier.argument_proposition === 'string' &&
+      dossier.argument_proposition.trim() ? (
+        <p className="text-sm font-medium" data-testid="sakssok-argument-proposition">
+          {String(dossier.argument_proposition)}
+        </p>
+      ) : null}
+      {typeof dossier.arguments_extraction_note === 'string' &&
+      dossier.arguments_extraction_note.trim() ? (
+        <p
+          className="text-muted-foreground text-sm"
+          data-testid="sakssok-arguments-extraction-note"
+        >
+          {String(dossier.arguments_extraction_note)}
+        </p>
+      ) : null}
       <div className="grid gap-4 md:grid-cols-2">
         <Section title="Argumenter for" testId="sakssok-section-for">
           <ClaimList claims={claims('arguments_for')} />

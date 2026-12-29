@@ -1,0 +1,144 @@
+import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
+import {
+  passesAuthorityRelevance,
+  passesRelevanceThreshold,
+  textRelevanceScore,
+  type SakssokRelevanceProfile,
+} from '@/lib/admin/research/sakssok/query-terms';
+import {
+  buildSubjectMatterProfile,
+  haystackMatchesAnyEurLexEnglishQuery,
+  haystackMatchesSubjectMatter,
+  haystackMatchesSubjectMatterRelaxed,
+} from '@/lib/admin/research/sakssok/subject-matter';
+
+export function haystackForHit(hit: SakssokSourceHit): string {
+  return `${hit.title}\n${hit.bodyText ?? hit.snippet}\n${hit.outlet ?? ''}`.trim();
+}
+
+function subjectForProfile(profile: SakssokRelevanceProfile) {
+  return profile.subjectMatter ?? buildSubjectMatterProfile(profile.query);
+}
+
+/** Deterministisk forfilter før ev. lokal AI — emnetreff er hovedkravet. */
+export function passesDossierSectionRelevance(
+  haystack: string,
+  profile: SakssokRelevanceProfile,
+): boolean {
+  return haystackMatchesSubjectMatter(haystack, subjectForProfile(profile));
+}
+
+export function passesLovdataDossierRelevance(
+  hit: SakssokSourceHit,
+  profile: SakssokRelevanceProfile,
+): boolean {
+  const hay = `${hit.title}\n${hit.bodyText ?? hit.snippet}`;
+  const subject = subjectForProfile(profile);
+  if (!haystackMatchesSubjectMatter(hay, subject)) {
+    if (/\(eøs-referanser\)/i.test(hit.title)) return false;
+    if (/erstatningsansvar/i.test(hit.bodyText ?? hit.snippet)) return false;
+    return false;
+  }
+  if (/\(eøs-referanser\)/i.test(hit.title) && textRelevanceScore(hay, profile) < 0.2) {
+    return false;
+  }
+  return true;
+}
+
+const AI_RELEVANCE_CANDIDATE_CAP = 72;
+
+/** Deterministisk dossier-treff + utvidet mengde til lokal AI-relevans. */
+export function buildAiRelevanceCandidateHits(
+  hits: SakssokSourceHit[],
+  profile: SakssokRelevanceProfile,
+  options: { englishQueries?: string[]; englishTerms?: string[] } = {},
+): { deterministic: SakssokSourceHit[]; candidates: SakssokSourceHit[] } {
+  const deterministic = filterHitsForDossier(hits, profile, options);
+  const deterministicIds = new Set(deterministic.map((h) => h.id));
+  const subject = profile.subjectMatter ?? buildSubjectMatterProfile(profile.query);
+  const englishQueries = [
+    ...(options.englishQueries ?? []),
+    ...(options.englishTerms?.filter((t) => t.includes(' ')) ?? []),
+  ];
+
+  const scoredExtras: Array<{ hit: SakssokSourceHit; score: number }> = [];
+  for (const hit of hits) {
+    if (deterministicIds.has(hit.id)) continue;
+    const hay = haystackForHit(hit);
+    if (hit.sourceType === 'eurlex') {
+      if (englishQueries.length > 0 && haystackMatchesAnyEurLexEnglishQuery(hay, englishQueries)) {
+        scoredExtras.push({ hit, score: 0.5 });
+      }
+      continue;
+    }
+    if (hit.sourceType === 'lovdata') {
+      if (passesLovdataDossierRelevance(hit, profile)) {
+        scoredExtras.push({ hit, score: textRelevanceScore(hay, profile) });
+      }
+      continue;
+    }
+    if (haystackMatchesSubjectMatterRelaxed(hay, subject)) {
+      scoredExtras.push({ hit, score: textRelevanceScore(hay, profile) });
+    }
+  }
+  scoredExtras.sort((a, b) => b.score - a.score);
+  const extras = scoredExtras
+    .slice(0, Math.max(0, AI_RELEVANCE_CANDIDATE_CAP - deterministic.length))
+    .map((row) => row.hit);
+
+  const candidates: SakssokSourceHit[] = [];
+  const seen = new Set<string>();
+  for (const hit of [...deterministic, ...extras]) {
+    if (seen.has(hit.id)) continue;
+    seen.add(hit.id);
+    candidates.push(hit);
+  }
+  return { deterministic, candidates };
+}
+
+export function filterHitsForDossier(
+  hits: SakssokSourceHit[],
+  profile: SakssokRelevanceProfile,
+  options: { englishQueries?: string[]; englishTerms?: string[] } = {},
+): SakssokSourceHit[] {
+  const englishQueries = [
+    ...(options.englishQueries ?? []),
+    ...(options.englishTerms?.filter((t) => t.includes(' ')) ?? []),
+  ];
+  return hits.filter((hit) => {
+    if (hit.sourceType === 'eurlex') {
+      const hay = haystackForHit(hit);
+      if (englishQueries.length > 0 && haystackMatchesAnyEurLexEnglishQuery(hay, englishQueries)) {
+        return true;
+      }
+      return haystackMatchesSubjectMatter(hay, subjectForProfile(profile));
+    }
+    if (hit.sourceType === 'lovdata') {
+      return passesLovdataDossierRelevance(hit, profile);
+    }
+    return passesDossierSectionRelevance(haystackForHit(hit), profile);
+  });
+}
+
+export function filterSourceHits(
+  hits: SakssokSourceHit[],
+  profile: SakssokRelevanceProfile,
+  options: { authorityMode?: boolean; dossierMode?: boolean } = {},
+): SakssokSourceHit[] {
+  return hits.filter((hit) => {
+    const hay = haystackForHit(hit);
+    if (hit.sourceType === 'eurlex') return true;
+    if (hit.sourceType === 'lovdata') return passesLovdataDossierRelevance(hit, profile);
+    if (options.dossierMode) return passesDossierSectionRelevance(hay, profile);
+    if (options.authorityMode) {
+      return (
+        haystackMatchesSubjectMatter(hay, subjectForProfile(profile)) &&
+        passesAuthorityRelevance(hay, profile)
+      );
+    }
+    return (
+      haystackMatchesSubjectMatter(hay, subjectForProfile(profile)) &&
+      passesRelevanceThreshold(hay, profile)
+    );
+  });
+}

@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { Inbox, Lightbulb, Mail, ShieldAlert } from 'lucide-react';
 import { formatWhen } from '@/components/appens-fremtid/format';
-import { EmptyState } from '@/components/dashboard/empty-state';
+import { AdminAnimatedTabs } from '@/components/admin/animated/admin-animated-tabs';
+import { AdminEmptyState } from '@/components/admin/animated/admin-empty-state';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import {
@@ -337,40 +338,26 @@ export function AdminHenvendelserClient({
         </p>
       </div>
 
-      <div
-        role="tablist"
-        aria-label="Type henvendelse"
-        className="flex flex-wrap gap-2 border-b border-border pb-2"
-      >
-        {TAB_DEFS.map(({ id, label, icon: Icon }) => {
-          const active = tab === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              data-testid={`henvendelser-tab-${id}`}
-              className={cn(
-                'inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors',
-                active
-                  ? 'bg-brand/10 text-brand'
-                  : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-              )}
-              onClick={() => {
-                setTab(id);
-                setPage(1);
-                setError('');
-                setDraftMessage('');
-              }}
-            >
-              <Icon className="h-4 w-4" aria-hidden />
-              {label}
-            </button>
-          );
-        })}
-      </div>
+      <AdminAnimatedTabs
+        tabs={TAB_DEFS.map(({ id, label, icon }) => ({ id, label, icon }))}
+        activeId={tab}
+        onSelect={(id) => {
+          setTab(id as HenvendelseTab);
+          setPage(1);
+          setError('');
+          setDraftMessage('');
+        }}
+        ariaLabel="Type henvendelse"
+        idPrefix="henvendelser"
+        className="max-w-md"
+      />
 
+      <div
+        id={`henvendelser-${tab}-panel`}
+        role="tabpanel"
+        aria-labelledby={`henvendelser-${tab}`}
+        className="space-y-6"
+      >
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         <label className="flex min-h-11 flex-col gap-1 text-sm text-muted-foreground sm:flex-row sm:items-center sm:gap-2">
           Status
@@ -429,7 +416,7 @@ export function AdminHenvendelserClient({
       ) : null}
 
       {listItems.length === 0 && !pending ? (
-        <EmptyState
+        <AdminEmptyState
           compact
           title={tab === 'innspill' ? 'Ingen innspill i denne listen' : 'Ingen kontaktmeldinger i denne listen'}
           description="Prøv et annet filter eller vent på nye henvendelser."
@@ -556,6 +543,7 @@ export function AdminHenvendelserClient({
           </Button>
         </div>
       ) : null}
+      </div>
     </div>
   );
 }

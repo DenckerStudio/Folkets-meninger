@@ -1,21 +1,45 @@
 const NB_MONTHS =
   'januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember';
 
-/** Ikke del etter «7.» i «7. januar 2027» — kun etter reell setningsslutt. */
-const SENTENCE_SPLIT_RE = new RegExp(`(?<=[.!?])(?<![0-9]\\.)\\s+`, 'g');
+/** Ikke del etter «7.» i «7. januar 2027» eller «kl.» / «23.59.» — kun etter reell setningsslutt. */
+const SENTENCE_SPLIT_RE = new RegExp(
+  `(?<=[.!?])(?<![0-9]\\.)(?<!\\bkl\\.)(?<!\\bca\\.)\\s+`,
+  'gi',
+);
+
+/** Tid og dato-abkorting som ikke skal deles som egne «setninger». */
+const CLOCK_FRAGMENT_RE = /^\d{1,2}\.\d{2}\.?$/;
 
 export function splitSentences(text: string): string[] {
   const trimmed = text.replace(/\s+/g, ' ').trim();
   if (!trimmed) return [];
-  return trimmed.split(SENTENCE_SPLIT_RE).filter(Boolean);
+  const raw = trimmed.split(SENTENCE_SPLIT_RE).filter(Boolean);
+  const merged: string[] = [];
+  for (const piece of raw) {
+    const prev = merged[merged.length - 1];
+    if (prev && CLOCK_FRAGMENT_RE.test(piece.trim()) && /\bkl\.?\s*$/i.test(prev)) {
+      merged[merged.length - 1] = `${prev} ${piece}`.replace(/\s+/g, ' ').trim();
+      continue;
+    }
+    merged.push(piece);
+  }
+  return merged;
 }
 
 function looksLikeTrailingFragment(text: string): boolean {
   const t = text.trim();
   if (!t) return true;
-  if (/\b\d{1,2}\.\s*$/.test(t)) return true;
+  if (/\b\d{1,2}\.\s*$/.test(t) && !/\d\.\d{2}\.\s*$/.test(t)) return true;
   if (/\b(?:og|eller|med|om|i|til|på|fra|for|den|det|en|et)\s*$/i.test(t)) return true;
-  if (new RegExp(`\\b\\d{1,2}\\.\\s*(?:${NB_MONTHS})?\\s*$`, 'i').test(t)) return true;
+  if (
+    !/\d\.\d{2}\.\s*$/.test(t) &&
+    new RegExp(`\\b\\d{1,2}\\.\\s*(?:${NB_MONTHS})\\s*$`, 'i').test(t)
+  ) {
+    return true;
+  }
+  if (/\bkl\.?\s*$/i.test(t)) return true;
+  if (CLOCK_FRAGMENT_RE.test(t)) return true;
+  if (/\bkl\.?\s+\d{1,2}\.\s*$/i.test(t)) return true;
   return false;
 }
 

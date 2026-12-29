@@ -70,7 +70,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { EmptyState } from '@/components/dashboard/empty-state';
+import { AdminEmptyState } from '@/components/admin/animated/admin-empty-state';
 import { cn } from '@/lib/utils';
 
 type ListResponse = {
@@ -630,7 +630,7 @@ export function AdminUsersTable(props: AdminUsersTableProps = {}) {
 
   return (
     <div className="space-y-4" data-admin-users-table>
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         <div className="relative min-w-0 flex-1 sm:max-w-md">
           <Search
             className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -647,43 +647,55 @@ export function AdminUsersTable(props: AdminUsersTableProps = {}) {
             aria-label="Søk brukere"
           />
         </div>
-        <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
-          <Select
-            value={roleFilter}
-            onChange={(e) => {
-              setRoleFilter(e.target.value as RoleFilter);
-              setPagination((p) => ({ ...p, pageIndex: 0 }));
-            }}
-            aria-label="Filter rolle"
-          >
-            <option value="all">Alle roller</option>
-            <option value="admin">Administrator</option>
-            <option value="member">Medlem</option>
-          </Select>
-          <Select
-            value={tierFilter}
-            onChange={(e) => {
-              setTierFilter(e.target.value as TierFilter);
-              setPagination((p) => ({ ...p, pageIndex: 0 }));
-            }}
-            aria-label="Filter Stemme+"
-          >
-            <option value="all">Alle nivåer</option>
-            <option value="stemme_plus">Stemme+</option>
-            <option value="free">Gratis</option>
-          </Select>
-          <Select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value as StatusFilter);
-              setPagination((p) => ({ ...p, pageIndex: 0 }));
-            }}
-            aria-label="Filter status"
-          >
-            <option value="all">Alle statuser</option>
-            <option value="active">Aktiv</option>
-            <option value="deactivated">Deaktivert</option>
-          </Select>
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <label className="flex min-h-11 w-full flex-col gap-1 text-sm text-muted-foreground sm:w-auto sm:flex-row sm:items-center sm:gap-2">
+            <span className="shrink-0">Rolle</span>
+            <Select
+              className="min-h-11 w-full sm:w-44"
+              value={roleFilter}
+              onChange={(e) => {
+                setRoleFilter(e.target.value as RoleFilter);
+                setPagination((p) => ({ ...p, pageIndex: 0 }));
+              }}
+              aria-label="Filter rolle"
+            >
+              <option value="all">Alle roller</option>
+              <option value="admin">Administrator</option>
+              <option value="member">Medlem</option>
+            </Select>
+          </label>
+          <label className="flex min-h-11 w-full flex-col gap-1 text-sm text-muted-foreground sm:w-auto sm:flex-row sm:items-center sm:gap-2">
+            <span className="shrink-0">Stemme+</span>
+            <Select
+              className="min-h-11 w-full sm:w-44"
+              value={tierFilter}
+              onChange={(e) => {
+                setTierFilter(e.target.value as TierFilter);
+                setPagination((p) => ({ ...p, pageIndex: 0 }));
+              }}
+              aria-label="Filter Stemme+"
+            >
+              <option value="all">Alle nivåer</option>
+              <option value="stemme_plus">Stemme+</option>
+              <option value="free">Gratis</option>
+            </Select>
+          </label>
+          <label className="flex min-h-11 w-full flex-col gap-1 text-sm text-muted-foreground sm:w-auto sm:flex-row sm:items-center sm:gap-2">
+            <span className="shrink-0">Status</span>
+            <Select
+              className="min-h-11 w-full sm:w-44"
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value as StatusFilter);
+                setPagination((p) => ({ ...p, pageIndex: 0 }));
+              }}
+              aria-label="Filter status"
+            >
+              <option value="all">Alle statuser</option>
+              <option value="active">Aktiv</option>
+              <option value="deactivated">Deaktivert</option>
+            </Select>
+          </label>
         </div>
       </div>
 
@@ -758,7 +770,7 @@ export function AdminUsersTable(props: AdminUsersTableProps = {}) {
       <div className="overflow-hidden rounded-xl border border-border bg-card">
         {showError ? (
           <div className="space-y-4 p-6" data-state="error">
-            <EmptyState
+            <AdminEmptyState
               compact
               title={misconfigured ? 'Brukeradmin utilgjengelig' : 'Kunne ikke laste brukere'}
               description={loadError ?? ''}
@@ -777,7 +789,7 @@ export function AdminUsersTable(props: AdminUsersTableProps = {}) {
           </div>
         ) : showEmpty ? (
           <div className="p-6" data-state="empty">
-            <EmptyState
+            <AdminEmptyState
               compact
               title="Ingen brukere funnet"
               description="Prøv et annet søk eller filter."

@@ -70,7 +70,11 @@ export function isAnswerLlmTimeoutError(error: unknown): boolean {
 
 export async function generateWithAnswerLlm(
   prompt: string,
-  options: { fetchImpl?: typeof fetch; timeoutMs?: number } = {},
+  options: {
+    fetchImpl?: typeof fetch;
+    timeoutMs?: number;
+    formatJson?: boolean;
+  } = {},
 ): Promise<string> {
   const config = resolveAnswerLlmConfig();
   if (!config) {
@@ -89,6 +93,7 @@ export async function generateWithAnswerLlm(
         prompt,
         think: config.think,
         numPredict: config.numPredict,
+        formatJson: options.formatJson,
       }),
     ),
     signal: AbortSignal.timeout(timeoutMs),

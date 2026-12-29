@@ -84,7 +84,7 @@ export function LandingMobileMenu() {
       type="button"
       className={cn(
         touchTargetIconButtonClass,
-        'md:hidden rounded-lg text-foreground/80 transition-colors hover:bg-muted hover:text-brand-accent',
+        'md:hidden rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-brand',
       )}
       aria-label={open ? 'Lukk meny' : 'Åpne meny'}
       aria-expanded={open}
@@ -171,7 +171,7 @@ export function LandingMobileMenuPanel() {
         <div className="fixed inset-0 z-[80] md:hidden" role="presentation">
           <motion.button
             type="button"
-            className="absolute inset-0 bg-overlay/50 supports-backdrop-filter:backdrop-blur-[1px]"
+            className="absolute inset-0 bg-black/40 backdrop-blur-[1px]"
             aria-label="Lukk meny"
             onClick={close}
             initial={reducedMotion ? false : { opacity: 0 }}
@@ -185,7 +185,7 @@ export function LandingMobileMenuPanel() {
             role="dialog"
             aria-modal="true"
             aria-label="Mobilmeny"
-            className="absolute inset-x-0 top-0 flex max-h-[min(85vh,520px)] flex-col overflow-hidden rounded-b-2xl border-b border-border bg-popover shadow-xl"
+            className="absolute inset-x-0 top-0 flex max-h-[min(85vh,520px)] flex-col overflow-hidden rounded-b-2xl border-b border-border bg-card shadow-xl"
             initial={reducedMotion ? false : { y: '-100%' }}
             animate={{ y: 0 }}
             exit={reducedMotion ? undefined : { y: '-100%' }}
@@ -200,7 +200,7 @@ export function LandingMobileMenuPanel() {
                 onClick={close}
                 className={cn(
                   touchTargetIconButtonClass,
-                  'rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-brand-accent',
+                  'rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-brand',
                 )}
                 aria-label="Lukk"
               >
@@ -218,8 +218,8 @@ export function LandingMobileMenuPanel() {
                         touchTargetLinkClass,
                         'w-full rounded-xl px-2 text-base font-medium transition-colors',
                         active
-                          ? 'bg-brand/10 text-brand-accent'
-                          : 'text-foreground/80 hover:bg-muted hover:text-brand-accent',
+                          ? 'bg-muted text-brand'
+                          : 'text-muted-foreground hover:bg-muted/70 hover:text-brand',
                       )}
                       aria-current={active ? 'page' : undefined}
                     >

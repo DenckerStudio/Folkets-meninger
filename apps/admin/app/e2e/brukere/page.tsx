@@ -1,4 +1,5 @@
-import { AdminUsersTable } from '@/components/admin/admin-users-table';
+import { AdminE2eShell } from '@/admin-components/admin-e2e-shell';
+import AdminBrukereClient from '../../dashboard/admin/brukere/admin-brukere-client';
 import { isBrukereDetailE2eMode } from '@/lib/admin/henvendelser/e2e-mode';
 
 export const dynamic = 'force-dynamic';
@@ -13,12 +14,13 @@ export default function BrukereE2EPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 p-4" data-testid="admin-brukere-e2e">
-      <h1 className="text-xl font-bold text-foreground">Brukere (E2E)</h1>
-      <AdminUsersTable
-        usersApiBase="/api/e2e/brukere/users"
-        userDetailApiBase="/api/e2e/brukere/users"
-      />
-    </div>
+    <AdminE2eShell>
+      <div data-testid="admin-brukere-e2e">
+        <AdminBrukereClient
+          usersApiBase="/api/e2e/brukere/users"
+          userDetailApiBase="/api/e2e/brukere/users"
+        />
+      </div>
+    </AdminE2eShell>
   );
 }
