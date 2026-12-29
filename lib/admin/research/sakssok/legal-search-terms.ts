@@ -133,6 +133,19 @@ function isDelegationOrFinancingHaystack(hay: string): boolean {
   );
 }
 
+function forskriftReferencesHintedLaw(row: LovdataSearchRow, hints: LegalSearchHints): boolean {
+  if (row.archive_kind !== 'forskrift') return false;
+  const hay = `${row.title} ${row.excerpt}`;
+  for (const title of hints.lawTitles) {
+    if (/\bforskrift\b/i.test(title)) continue;
+    const trimmed = title.trim();
+    if (trimmed.length < 6) continue;
+    if (haystackContainsVariant(hay, trimmed)) return true;
+    if (fuzzyLawTitleMatchScore(trimmed, row.title) >= 0.48) return true;
+  }
+  return false;
+}
+
 function scoreDistinctiveConceptsInHaystack(
   haystack: string,
   profile: SakssokRelevanceProfile,
@@ -340,20 +353,12 @@ export function scoreLovdataRowRelevance(
   if (hintTitleBest >= 0.62 && row.archive_kind === 'lov') {
     score += 3.5;
   }
-  if (
-    row.archive_kind === 'forskrift' &&
-    hints.lawTitles.some((t) => /folketrygd/i.test(t)) &&
-    !/folketrygd|sykepenger/i.test(documentHay) &&
-    !/sykepenger/i.test(paragraphHay)
-  ) {
-    score *= 0.07;
+  if (forskriftReferencesHintedLaw(row, hints)) {
+    score += 3.2;
   }
 
   if (row.paragraph.trim().toLowerCase() === 'innledning' && !hintsLargelyEmpty(hints)) {
     score *= 0.06;
-  }
-  if (hintTitleBest >= 0.55 && /^§\s*8[\s-]/i.test(row.paragraph)) {
-    score += 5.5;
   }
 
   if (isAmendingLawTitle(row.title)) {

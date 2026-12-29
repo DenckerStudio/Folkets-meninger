@@ -202,6 +202,22 @@ export function extractLegalArticleLabel(openTag: string, block: string): string
   return '';
 }
 
+/** True when a stored paragraph_heading should fail archive QA (leading punctuation only). */
+export function paragraphHeadingStartsWithPunctuation(heading: string): boolean {
+  const t = heading.trim();
+  if (!t) return false;
+  return /^[.\s,:;!?–\-—]/u.test(t);
+}
+
+function normalizeParagraphHeadingRemainder(text: string): string {
+  let t = text.trim();
+  t = t.replace(/^§\s*[\dIVXLC]+(?:\s*[-–]\s*[\da-z]+)?(?:\s+[a-z])?\s*\.?\s*/i, '').trim();
+  t = t.replace(/^[a-z]\s*\.?\s*/i, '').trim();
+  t = t.replace(/^[.\s,:;!?–\-—]+/u, '').trim();
+  if (!t || /^[.\s,:;!?–\-—]+$/u.test(t)) return '';
+  return t.slice(0, 240);
+}
+
 function extractParagraphHeading(block: string, _paragraphLabel: string): string {
   const headerMatch = block.match(
     /class=["']legalArticleHeader["'][^>]*>([\s\S]*?)<\/h[1-6]>/i,
@@ -212,10 +228,7 @@ function extractParagraphHeading(block: string, _paragraphLabel: string): string
     /<span[^>]*class=["'][^"']*legalArticleValue[^"']*["'][^>]*>[\s\S]*?<\/span>/gi,
     '',
   );
-  let text = stripHtml(withoutValue);
-  text = text.replace(/^§\s*[\dIVXLC]+(?:\s*[-–]\s*[\da-z]+)?(?:\s+[a-z])?\s*\.?\s*/i, '').trim();
-  text = text.replace(/^[a-z]\s*\.?\s*/i, '').trim();
-  return text.slice(0, 240);
+  return normalizeParagraphHeadingRemainder(stripHtml(withoutValue));
 }
 
 function headingBeforeIndex(html: string, startIndex: number, classMarker: string): string {
@@ -418,5 +431,31 @@ export function auditLovdataParagraphLabels(docs: LovdataParagraphDoc[]): Lovdat
     paragraphs: docs.length,
     emptyLabels,
     suspectOrdinalLabels,
+  };
+}
+
+export type LovdataParseHeadingAudit = {
+  paragraphs: number;
+  nonemptyHeadings: number;
+  leadingPunctuationHeadings: number;
+  dotOnlyHeadings: number;
+};
+
+export function auditLovdataParagraphHeadings(docs: LovdataParagraphDoc[]): LovdataParseHeadingAudit {
+  let nonemptyHeadings = 0;
+  let leadingPunctuationHeadings = 0;
+  let dotOnlyHeadings = 0;
+  for (const doc of docs) {
+    const h = doc.paragraph_heading?.trim() ?? '';
+    if (!h) continue;
+    nonemptyHeadings += 1;
+    if (h === '.') dotOnlyHeadings += 1;
+    if (paragraphHeadingStartsWithPunctuation(h)) leadingPunctuationHeadings += 1;
+  }
+  return {
+    paragraphs: docs.length,
+    nonemptyHeadings,
+    leadingPunctuationHeadings,
+    dotOnlyHeadings,
   };
 }

@@ -6,16 +6,14 @@ import { parseAllLovdataArchivesForStats } from '@/lib/lovdata/sync-archives';
 
 async function main() {
   const stats = await parseAllLovdataArchivesForStats();
-  console.log(
-    JSON.stringify(
-      {
-        labelAudit: stats.labelAudit,
-        archives: stats.archives,
-      },
-      null,
-      2,
-    ),
-  );
+  const { headingAudit, labelAudit, archives } = stats;
+  if (headingAudit.leadingPunctuationHeadings > 0 || headingAudit.dotOnlyHeadings > 0) {
+    console.error(
+      JSON.stringify({ headingAudit, labelAudit, archives }, null, 2),
+    );
+    process.exit(1);
+  }
+  console.log(JSON.stringify({ headingAudit, labelAudit, archives }, null, 2));
 }
 
 main().catch((error) => {

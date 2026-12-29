@@ -24,7 +24,7 @@ import {
 } from '@/lib/admin/research/sakssok/search-context';
 import { createRelevanceProfile } from '@/lib/admin/research/sakssok/query-terms';
 
-const SUBJECTS = [
+const DEFAULT_SUBJECTS = [
   'Tesla FSD godkjenning i Norge',
   'aldersgrense sosiale medier',
   'datasentre strøm',
@@ -36,6 +36,9 @@ const SUBJECTS = [
   'lakselus',
   'grunnloven ytringsfrihet',
 ];
+
+const SUBJECTS =
+  process.argv[3]?.split('|').map((s) => s.trim()).filter(Boolean) ?? DEFAULT_SUBJECTS;
 
 const EMPTY_HINTS: LegalSearchHints = { norwegianTerms: [], lawTitles: [], englishTerms: [] };
 

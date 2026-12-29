@@ -60,6 +60,15 @@ assert.equal(formatParagraphDisplayLabel('§1a', letterParaBlock), '§ 1a');
 const gdprBlock = `<article class="legalArticle" data-name="gdpr/a8"><h2 class="legalArticleHeader"><span class="legalArticleValue">Artikkel 8</span> Barn og samtykke</h2><article class="legalP">Barn …</article></article>`;
 assert.equal(formatParagraphDisplayLabel('gdpr/a8', gdprBlock), 'Artikkel 8');
 
+const headingSeparatorFixture = `<!DOCTYPE html><body><dl><dd class="title">Testlov</dd></dl><main class="documentBody" data-lovdata-URL="NL/lov/2000-01-01-1"><article class="legalArticle" data-name="§ 1"><h2 class="legalArticleHeader"><span class="legalArticleValue">§ 1</span>. Tillatelse</h2><article class="legalP">Tekst.</article></article><article class="legalArticle" data-name="§ 2"><h2 class="legalArticleHeader"><span class="legalArticleValue">§ 2</span>.</h2><article class="legalP">Annet.</article></article></main></body>`;
+const headingMeta = parseLovdataHtmlDocument(headingSeparatorFixture, 'lov');
+assert.ok(headingMeta);
+const headingParas = extractLovdataParagraphs(headingSeparatorFixture, headingMeta!);
+const tillatelse = headingParas.find((p) => p.paragraph.includes('1'));
+const bareDot = headingParas.find((p) => p.paragraph.includes('2'));
+assert.equal(tillatelse?.paragraph_heading, 'Tillatelse');
+assert.equal(bareDot?.paragraph_heading, '');
+
 assert.equal(
   lovdataParagraphPublicUrl('NL/lov/1997-02-28-19', '§ 8-1', 'NL/lov/1997-02-28-19/§ 8-1'),
   'https://lovdata.no/dokument/NL/lov/1997-02-28-19/§ 8-1',

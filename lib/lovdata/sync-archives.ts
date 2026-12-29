@@ -7,6 +7,7 @@ import { Readable } from 'node:stream';
 import { extractTarBz2ToDirectory } from '@/lib/lovdata/extract-tar-bz2';
 import { lovdataPublicUrl } from '@/lib/lovdata/meili-document-id';
 import {
+  auditLovdataParagraphHeadings,
   auditLovdataParagraphLabels,
   extractLovdataParagraphs,
   parseLovdataHtmlDocument,
@@ -21,6 +22,7 @@ import {
   upsertLovdataDocuments,
 } from '@/lib/lovdata/meilisearch-index';
 import { getServiceSupabase } from '@/lib/supabase';
+import { LOVDATA_INDEX_SCHEMA_VERSION } from '@/lib/lovdata/index-schema-version';
 import { patchLovdataSyncJob } from '@/lib/lovdata/sync-job-state';
 
 const LOVDATA_LIST_URL = 'https://api.lovdata.no/v1/publicData/list';
@@ -59,17 +61,26 @@ export async function fetchLovdataArchiveList(
     .filter((row) => row.filename);
 }
 
-async function readStoredArchiveModified(archiveName: string): Promise<string | null> {
+async function readStoredArchiveState(archiveName: string): Promise<{
+  lastModified: string;
+  indexSchemaVersion: string | null;
+} | null> {
   const supabase = getServiceSupabase();
   const { data } = await supabase
     .from('lovdata_index_state')
-    .select('last_modified')
+    .select('last_modified, index_schema_version')
     .eq('archive_name', archiveName)
     .maybeSingle();
   const raw = data?.last_modified;
   if (typeof raw !== 'string') return null;
-  return normalizeLovdataApiTimestamp(raw);
+  const schemaRaw = data?.index_schema_version;
+  return {
+    lastModified: normalizeLovdataApiTimestamp(raw),
+    indexSchemaVersion: typeof schemaRaw === 'string' ? schemaRaw : null,
+  };
 }
+
+export { LOVDATA_INDEX_SCHEMA_VERSION };
 
 async function storeArchiveSyncState(input: {
   archiveName: string;
@@ -84,6 +95,7 @@ async function storeArchiveSyncState(input: {
     archive_name: input.archiveName,
     last_modified: normalizeLovdataApiTimestamp(input.lastModified),
     document_count: input.documentCount,
+    index_schema_version: LOVDATA_INDEX_SCHEMA_VERSION,
     synced_at: new Date().toISOString(),
   });
   if (error) throw error;
@@ -266,8 +278,11 @@ export async function syncLovdataArchives(options: {
     if (!meta?.lastModified) continue;
     archiveMeta.set(archive.name, meta);
     const apiModified = normalizeLovdataApiTimestamp(meta.lastModified);
-    const stored = await readStoredArchiveModified(archive.name);
-    if (!stored || stored !== apiModified) needsFullRebuild = true;
+    const stored = await readStoredArchiveState(archive.name);
+    if (!stored || stored.lastModified !== apiModified) needsFullRebuild = true;
+    if (!stored || stored.indexSchemaVersion !== LOVDATA_INDEX_SCHEMA_VERSION) {
+      needsFullRebuild = true;
+    }
   }
 
   if (!needsFullRebuild) {
@@ -364,6 +379,12 @@ export async function parseAllLovdataArchivesForStats(options: {
   peakHeapMb: number;
   bilforskriftParagraphs: LovdataParagraphDoc[];
   labelAudit: { paragraphs: number; emptyLabels: number; suspectOrdinalLabels: number };
+  headingAudit: {
+    paragraphs: number;
+    nonemptyHeadings: number;
+    leadingPunctuationHeadings: number;
+    dotOnlyHeadings: number;
+  };
 }> {
   const fetchImpl = options.fetchImpl ?? fetch;
   let peakHeap = 0;
@@ -432,5 +453,6 @@ export async function parseAllLovdataArchivesForStats(options: {
     peakHeapMb: Math.round(peakHeap / 1024 / 1024),
     bilforskriftParagraphs,
     labelAudit: auditLovdataParagraphLabels(allParagraphDocs),
+    headingAudit: auditLovdataParagraphHeadings(allParagraphDocs),
   };
 }
