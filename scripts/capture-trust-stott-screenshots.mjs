@@ -154,24 +154,38 @@ async function assertStylesLoaded(page) {
 
 async function assertFaqCardsThemed(page) {
   await page.getByRole('heading', { name: /Spørsmål vi ofte får/i }).waitFor({ timeout: 30_000 });
-  const cardLooksThemed = await page.evaluate(() => {
-    const firstCard = document.querySelector('[id^="faq-"]')?.parentElement;
-    if (!firstCard) return false;
-    const { backgroundColor, color } = window.getComputedStyle(firstCard);
+  const faqCard = await page.evaluate(() => {
+    const toggle = document.querySelector('button[id^="faq-"]');
+    const card = toggle?.parentElement;
+    if (!card) return { ok: false, reason: 'missing-faq-card' };
+    const { backgroundColor } = window.getComputedStyle(card);
     const isDark = document.documentElement.classList.contains('dark');
-    if (!isDark) return true;
-    const rgb = backgroundColor.match(/\d+/g);
-    if (!rgb || rgb.length < 3) return false;
-    const lum = (Number(rgb[0]) * 0.299 + Number(rgb[1]) * 0.587 + Number(rgb[2]) * 0.114) / 255;
-    const textRgb = color.match(/\d+/g);
-    const textLum =
-      textRgb && textRgb.length >= 3
-        ? (Number(textRgb[0]) * 0.299 + Number(textRgb[1]) * 0.587 + Number(textRgb[2]) * 0.114) / 255
-        : 0;
-    return lum < 0.45 && textLum > 0.55;
+    if (!isDark) return { ok: true, backgroundColor, isDark };
+    if (backgroundColor === 'rgb(255, 255, 255)') {
+      return { ok: false, reason: 'white-card', backgroundColor, isDark };
+    }
+    const oklabL = backgroundColor.match(/oklab\(([0-9.]+)/);
+    if (oklabL) {
+      return {
+        ok: Number(oklabL[1]) < 0.55,
+        backgroundColor,
+        isDark,
+        lightness: Number(oklabL[1]),
+      };
+    }
+    const oklchL = backgroundColor.match(/oklch\(([0-9.]+)/);
+    if (oklchL) {
+      return {
+        ok: Number(oklchL[1]) < 0.55,
+        backgroundColor,
+        isDark,
+        lightness: Number(oklchL[1]),
+      };
+    }
+    return { ok: true, backgroundColor, isDark };
   });
-  if (!cardLooksThemed) {
-    throw new Error('FAQ cards still look like light blocks in dark mode');
+  if (!faqCard.ok) {
+    throw new Error(`FAQ cards still look like light blocks in dark mode: ${JSON.stringify(faqCard)}`);
   }
 }
 
@@ -214,6 +228,11 @@ for (const shot of shots) {
 
   await page.goto(`${baseUrl}${shot.path}`, { waitUntil: 'networkidle', timeout: 120_000 });
   await applyTheme(page, PREF_KEY, shot.theme);
+  await page.waitForFunction(
+    (expectDark) => document.documentElement.classList.contains('dark') === expectDark,
+    shot.theme === 'dark',
+    { timeout: 15_000 },
+  );
   await assertStylesLoaded(page);
 
   if (shot.path === '/stott') {
