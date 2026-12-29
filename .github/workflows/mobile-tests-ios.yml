@@ -1,0 +1,89 @@
+name: Mobile iOS (Simulator Safari)
+
+# Separate workflow so macOS runner queue is not tied to the Linux emulator job.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/mobile-tests-ios.yml'
+      - 'e2e/mobile/**'
+
+concurrency:
+  group: mobile-ios-${{ github.event.pull_request.number || github.ref }}
+  # Keep one queued macOS job; do not cancel a waiting runner request when a newer push lands.
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  FM_MOBILE_BASE_URL: https://www.folkets-meninger.no
+
+jobs:
+  ios-safari:
+    name: iOS Simulator (Safari)
+  # macos-15(-intel) failed runner acquisition on this PR; try standard macos-26.
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      - name: Log Xcode / Simulator toolchain
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks | grep -E 'iphone|iOS' || true
+          xcrun simctl list runtimes available | grep -i ios || true
+
+      - name: Boot Simulator matching Xcode iphonesimulator SDK
+        run: node e2e/mobile/ios-boot-simulator.mjs
+
+      - name: Install Appium (xcuitest)
+        run: |
+          SDK_MAJOR=$(xcodebuild -showsdks | sed -n 's/.*iphonesimulator\([0-9][0-9]*\)\..*/\1/p' | head -1)
+          if [ -n "$SDK_MAJOR" ] && [ "$SDK_MAJOR" -ge 26 ]; then
+            npm install -g appium@4
+            appium driver install xcuitest
+          else
+            npm install -g appium@2
+            appium driver install xcuitest@9.10.5
+          fi
+
+      - name: Pre-build WebDriverAgent for booted Simulator
+        run: appium driver run xcuitest build-wda
+
+      - name: Start Appium
+        run: |
+          mkdir -p e2e/mobile/artifacts/ios
+          appium --address 127.0.0.1 --port 4723 --log e2e/mobile/artifacts/ios/appium.log &
+          for i in $(seq 1 30); do
+            if curl -sf "http://127.0.0.1:4723/status" >/dev/null; then
+              echo "Appium ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Appium failed to start"
+          exit 1
+
+      - name: Run Safari smoke (read-only)
+        run: npm run test:mobile:ios
+
+      - name: Tail Appium log on failure
+        if: failure()
+        run: tail -n 120 e2e/mobile/artifacts/ios/appium.log || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-ios-safari
+          path: |
+            e2e/mobile/artifacts/ios
+          if-no-files-found: warn
+          retention-days: 14
