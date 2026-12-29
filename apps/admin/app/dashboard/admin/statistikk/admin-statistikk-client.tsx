@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
 import type { AdminAnalyticsOverview } from '@/lib/admin/analytics/overview';
 import type { AdminHttpErrorsOverview } from '@/lib/admin/analytics/http-errors';
@@ -27,7 +27,6 @@ import {
   AdminTabPanel,
 } from '@/components/admin/animated';
 import { cn } from '@/lib/utils';
-import { useIsMobile } from '@/hooks/use-mobile';
 
 type LoadState =
   | { status: 'loading' }
@@ -121,10 +120,9 @@ export default function AdminStatistikkClient({
   umamiAdminUrl?: string | null;
   initialTabId?: AdminStatistikkTabId | string | null;
 }) {
-  const isMobile = useIsMobile();
   const { count: activeVisitors, loading: activeVisitorsLoading } = useUmamiActiveVisitors();
   const umamiHref = normalizedUmamiAdminHref(umamiAdminUrl);
-  const tablistId = useId();
+  const tablistId = 'statistikk';
   const [tab, setTab] = useState<AdminStatistikkTabId>(() =>
     resolveAdminStatistikkTabId(initialTabId),
   );
@@ -313,13 +311,9 @@ export default function AdminStatistikkClient({
         onSelect={(id) => setTab(id as AdminStatistikkTabId)}
         ariaLabel="Statistikkfaner"
         idPrefix={tablistId}
-        stretchTabs={!isMobile}
+        stretchTabs={false}
         className="rounded-xl border-0 bg-muted/50"
-        tabClassName={cn(
-          'snap-start text-[11px] leading-snug sm:max-w-none sm:text-sm',
-          isMobile ? 'max-w-[10.5rem]' : undefined,
-          VURDER_FOCUS_RING,
-        )}
+        tabClassName={cn('snap-start text-[11px] leading-snug md:text-sm', VURDER_FOCUS_RING)}
       />
 
       <section

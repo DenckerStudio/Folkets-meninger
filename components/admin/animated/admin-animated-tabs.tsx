@@ -59,14 +59,18 @@ export function AdminAnimatedTabs({
               aria-selected={active}
               aria-controls={panelIdFor(tab.id)}
               className={cn(
-                'inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 text-sm font-medium transition-colors',
-                stretchTabs ? 'min-w-0 flex-1' : 'max-w-[10.5rem] shrink-0 flex-none px-2.5',
+                'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-medium transition-colors',
+                stretchTabs
+                  ? 'min-w-0 flex-1 whitespace-nowrap px-3'
+                  : 'max-w-[10.5rem] shrink-0 flex-none px-2.5 max-md:whitespace-nowrap md:max-w-none md:whitespace-normal md:px-3',
                 active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
                 tabClassName,
               )}
             >
               {Icon ? <Icon className="h-4 w-4 shrink-0" aria-hidden /> : null}
-              <span className="truncate">{tab.label}</span>
+              <span className={cn(stretchTabs ? 'truncate' : 'truncate max-md:max-w-full md:whitespace-normal')}>
+                {tab.label}
+              </span>
             </button>
           );
   });
@@ -77,7 +81,9 @@ export function AdminAnimatedTabs({
       aria-label={ariaLabel}
       className={cn(
         'gap-1 rounded-2xl border border-border bg-muted/40 p-1',
-        stretchTabs ? 'flex min-w-0 max-w-full' : 'inline-flex w-max max-w-none flex-nowrap',
+        stretchTabs
+          ? 'flex min-w-0 max-w-full'
+          : 'inline-flex w-max max-w-none flex-nowrap md:flex md:w-full md:max-w-full md:flex-wrap',
         !stretchTabs ? undefined : className,
       )}
     >
@@ -98,7 +104,7 @@ export function AdminAnimatedTabs({
     return (
       <div
         className={cn(
-          'min-w-0 w-full max-w-full overflow-x-auto [-webkit-overflow-scrolling:touch]',
+          'min-w-0 w-full max-w-full overflow-x-auto [-webkit-overflow-scrolling:touch] md:overflow-visible',
           className,
         )}
       >
