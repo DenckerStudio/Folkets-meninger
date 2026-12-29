@@ -2,6 +2,7 @@ import 'server-only';
 
 import { godkjenningHref } from '@/lib/admin/hub-routes';
 import { pollThresholdBreadthGateMessage } from '@/lib/admin/poll-threshold/assert-breadth-met';
+import { pollThresholdPollExistsConflict } from '@/lib/admin/poll-threshold/one-click-poll-conflicts';
 import { buildPollThresholdFactReceipt } from '@/lib/admin/poll-threshold/internal-fact-receipt';
 import { buildPollThresholdOneClickDraftText } from '@/lib/admin/poll-threshold/build-poll-draft-text';
 import { maybePolishPollDraftIngress } from '@/lib/admin/poll-threshold/poll-draft-wording';
@@ -183,7 +184,7 @@ export async function createPollThresholdOneClickDraft(args: {
 
     if (!ops.ok) {
       if (ops.error_code === 'poll_exists') {
-        return { ok: false, status: 409, error: ops.message };
+        return pollThresholdPollExistsConflict();
       }
       return { ok: false, status: sakPollDraftOpsHttpStatus(ops), error: ops.message };
     }
