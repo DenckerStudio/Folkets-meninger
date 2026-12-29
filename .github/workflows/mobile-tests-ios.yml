@@ -10,7 +10,8 @@ on:
 
 concurrency:
   group: mobile-ios-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Keep one queued macOS job; do not cancel a waiting runner request when a newer push lands.
+  cancel-in-progress: false
 
 permissions:
   contents: read
