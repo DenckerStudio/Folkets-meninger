@@ -7,14 +7,14 @@ import { closeMobileMenuOnNavigateClick } from './mobile-nav-link-close';
 function mockClick(
   overrides: Partial<MouseEvent<HTMLElement>> & {
     href?: string;
-    target?: string;
+    linkTarget?: string;
     download?: boolean;
   },
 ): MouseEvent<HTMLElement> {
   const href = overrides.href ?? '/blogg';
   const anchor = {
     getAttribute: (name: string) => (name === 'href' ? href : null),
-    target: overrides.target ?? '',
+    target: overrides.linkTarget ?? '',
     hasAttribute: (name: string) =>
       name === 'download' ? Boolean(overrides.download) : false,
   } as HTMLAnchorElement;
@@ -23,7 +23,7 @@ function mockClick(
     closest: () => anchor,
   } as unknown as HTMLElement;
 
-  const { href: _h, target: linkTarget, download, ...rest } = overrides;
+  const { href: _h, linkTarget: _lt, download, ...rest } = overrides;
   void _h;
   return {
     button: 0,
@@ -60,7 +60,7 @@ describe('closeMobileMenuOnNavigateClick', () => {
     assert.equal(closed, false);
     closeMobileMenuOnNavigateClick(mockClick({ button: 1 }), close);
     assert.equal(closed, false);
-    closeMobileMenuOnNavigateClick(mockClick({ target: '_blank' }), close);
+    closeMobileMenuOnNavigateClick(mockClick({ linkTarget: '_blank' }), close);
     assert.equal(closed, false);
   });
 });
