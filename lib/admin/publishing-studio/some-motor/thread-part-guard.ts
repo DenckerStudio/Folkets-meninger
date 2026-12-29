@@ -53,7 +53,11 @@ export function threadPartLooksLikeTitleOnly(partText: string, relatedTitle?: st
     if (normPart.startsWith(normTitle) && t.length < title.length + 80) return true;
   }
   const sentences = splitSentences(t);
-  if (sentences.length <= 1 && t.length < 50 && !/\b(foreslår|tilrår|frist|behandling|vedtak|åpnet|høring)\b/i.test(t)) {
+  if (
+    sentences.length <= 1 &&
+    t.length < 42 &&
+    !/\b(foreslår|tilrår|frist|behandling|behandles|behandle|vedtak|åpnet|høring|skal)\b/i.test(t)
+  ) {
     return true;
   }
   if (/^#{1,6}\s/.test(t) || /^[A-ZÆØÅ][^.!?]{0,55}:$/.test(t.trim())) {
