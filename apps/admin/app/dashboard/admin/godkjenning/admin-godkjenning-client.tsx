@@ -11,7 +11,12 @@ import {
   GODKJENNING_QUEUE_FILTER_OPTIONS,
   godkjenningQueueTypeFilterParam,
 } from '@/lib/admin/godkjenning/inbox-mapping';
-import { adminHubRoutes, parseGodkjenningType, type GodkjenningInboxType } from '@/lib/admin/hub-routes';
+import {
+  adminHubRoutes,
+  godkjenningHref,
+  parseGodkjenningType,
+  type GodkjenningInboxType,
+} from '@/lib/admin/hub-routes';
 import {
   defaultGodkjenningClientApiPaths,
   type GodkjenningClientApiPaths,
