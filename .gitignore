@@ -16,3 +16,4 @@ tsconfig.tsbuildinfo
 test-results/
 .test-artifacts/
 .tmp/
+tmp/

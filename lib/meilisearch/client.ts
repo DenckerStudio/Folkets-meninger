@@ -73,6 +73,31 @@ export async function meilisearchEnsureIndex(indexUid: string): Promise<Meilisea
   return created;
 }
 
+export async function meilisearchDeleteIndex(
+  indexUid: string,
+): Promise<MeilisearchRequestResult<unknown>> {
+  return meilisearchFetch(`/indexes/${encodeURIComponent(indexUid)}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function meilisearchSwapIndexes(
+  indexes: readonly [string, string],
+): Promise<MeilisearchRequestResult<{ taskUid?: number }>> {
+  return meilisearchFetch('/swap-indexes', {
+    method: 'POST',
+    body: JSON.stringify([{ indexes: [indexes[0], indexes[1]] }]),
+  });
+}
+
+export async function meilisearchIndexStats(
+  indexUid: string,
+): Promise<MeilisearchRequestResult<{ numberOfDocuments?: number }>> {
+  return meilisearchFetch(`/indexes/${encodeURIComponent(indexUid)}/stats`, {
+    method: 'GET',
+  });
+}
+
 export async function meilisearchUpdateIndexSettings(
   indexUid: string,
   settings: Record<string, unknown>,
@@ -94,6 +119,40 @@ export async function meilisearchUpsertDocuments(
     method: 'POST',
     body: JSON.stringify(documents),
   });
+}
+
+type MeilisearchTask = {
+  uid?: number;
+  status?: string;
+  error?: { message?: string };
+};
+
+export async function meilisearchGetTask(
+  taskUid: number,
+): Promise<MeilisearchRequestResult<MeilisearchTask>> {
+  return meilisearchFetch(`/tasks/${taskUid}`);
+}
+
+export async function meilisearchWaitForTask(
+  taskUid: number,
+  options: { timeoutMs?: number; pollMs?: number } = {},
+): Promise<MeilisearchRequestResult<void>> {
+  const timeoutMs = options.timeoutMs ?? 120_000;
+  const pollMs = options.pollMs ?? 400;
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const task = await meilisearchGetTask(taskUid);
+    if (!task.ok) return { ok: false, status: task.status, error: task.error };
+    const status = task.data?.status;
+    if (status === 'succeeded') return { ok: true, data: undefined };
+    if (status === 'failed') {
+      const message =
+        task.data?.error?.message ?? `Meilisearch-oppgave ${taskUid} feilet`;
+      return { ok: false, status: 500, error: message };
+    }
+    await new Promise((r) => setTimeout(r, pollMs));
+  }
+  return { ok: false, status: 504, error: `Tidsavbrudd for Meilisearch-oppgave ${taskUid}` };
 }
 
 export type MeilisearchIndexStats = {
@@ -145,8 +204,13 @@ const DEFAULT_HIGHLIGHT_ATTRIBUTES = [
   'body_text',
 ];
 
-function baseSearchBody(args: { q: string; limit: number; attributesToHighlight?: string[] }) {
-  return {
+function baseSearchBody(args: {
+  q: string;
+  limit: number;
+  attributesToHighlight?: string[];
+  filter?: string;
+}) {
+  const body: Record<string, unknown> = {
     q: args.q,
     limit: args.limit,
     showRankingScore: true,
@@ -154,11 +218,13 @@ function baseSearchBody(args: { q: string; limit: number; attributesToHighlight?
     highlightPreTag: '',
     highlightPostTag: '',
   };
+  if (args.filter) body.filter = args.filter;
+  return body;
 }
 
 export async function meilisearchSearch(
   indexUid: string,
-  args: { q: string; limit: number; attributesToHighlight?: string[] },
+  args: { q: string; limit: number; attributesToHighlight?: string[]; filter?: string },
 ): Promise<
   MeilisearchRequestResult<{ hits?: MeilisearchSearchHit[]; processingTimeMs?: number }>
 > {

@@ -1,0 +1,279 @@
+import { generateWithAnswerLlm, isAnswerLlmConfigured } from '@/lib/blog/answer-llm';
+import {
+  SAKSSOK_SUB_SEARCH_IDS,
+  type SakssokSubSearch,
+} from '@/lib/admin/research/sakssok/schema';
+import { expandNorwegianToken } from '@/lib/admin/research/sakssok/norwegian-query';
+import { meaningfulQueryTerms } from '@/lib/admin/research/sakssok/query-terms';
+
+let aiChain: Promise<void> = Promise.resolve();
+
+function withSerializedAi<T>(fn: () => Promise<T>): Promise<T> {
+  const next = aiChain.then(fn);
+  aiChain = next.then(
+    () => undefined,
+    () => undefined,
+  );
+  return next;
+}
+
+export type SourceStance = 'for' | 'against' | 'neutral';
+
+export async function proposeSubSearchesWithLocalAi(
+  problemStatement: string,
+): Promise<SakssokSubSearch[] | null> {
+  if (!isAnswerLlmConfigured()) return null;
+  return withSerializedAi(async () => {
+    const prompt = `Du er research-assistent for norske saker. Problem: «${problemStatement.slice(0, 400)}».
+Returner KUN gyldig JSON: en array med nøyaktig 5 objekter { "id": "...", "query": "...", "enabled": true }.
+id må være: gjeldende_rett, myndighet, stortinget, eu_eos, argumenter.
+Hver query skal være kort (maks 12 ord) og fokusere på problemet — ikke legg til generiske ord som «lov», «argumenter», «regjeringen» med mindre de er sentrale.`;
+    try {
+      const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 45_000 });
+      const jsonMatch = raw.match(/\[[\s\S]*\]/);
+      if (!jsonMatch) return null;
+      const parsed = JSON.parse(jsonMatch[0]) as Array<{
+        id?: string;
+        query?: string;
+        enabled?: boolean;
+      }>;
+      const ids = new Set(['gjeldende_rett', 'myndighet', 'stortinget', 'eu_eos', 'argumenter']);
+      const rows = parsed.filter((row) => row.id && ids.has(row.id) && row.query?.trim());
+      if (rows.length < 5) return null;
+      const merged = SAKSSOK_SUB_SEARCH_IDS.map((id) => {
+        const found = rows.find((r) => r.id === id);
+        if (!found?.query?.trim()) return null;
+        return found;
+      });
+      if (merged.some((r) => r === null)) return null;
+      return (merged as NonNullable<(typeof merged)[number]>[]).map((row) => ({
+        id: row.id as SakssokSubSearch['id'],
+        label:
+          row.id === 'gjeldende_rett'
+            ? 'Gjeldende lov og forskrift'
+            : row.id === 'myndighet'
+              ? 'Myndighetenes holdning'
+              : row.id === 'stortinget'
+                ? 'Stortinget (saker, høringer, spørsmål)'
+                : row.id === 'eu_eos'
+                  ? 'EU/EØS'
+                  : 'Argumenter for og mot',
+        query: row.query!.trim().slice(0, 200),
+        enabled: row.enabled !== false,
+        status: 'pending' as const,
+      }));
+    } catch {
+      return null;
+    }
+  });
+}
+
+export async function classifySourceStanceWithLocalAi(input: {
+  problemStatement: string;
+  title: string;
+  excerpt: string;
+}): Promise<SourceStance | null> {
+  if (!isAnswerLlmConfigured()) return null;
+  return withSerializedAi(async () => {
+    const prompt = `Klassifiser kilden som "for", "against" eller "neutral" i forhold til problemet. Svar KUN med ett ord.
+Problem: ${input.problemStatement.slice(0, 200)}
+Tittel: ${input.title.slice(0, 200)}
+Utdrag: ${input.excerpt.slice(0, 500)}`;
+    try {
+      const raw = (await generateWithAnswerLlm(prompt, { timeoutMs: 25_000 })).trim().toLowerCase();
+      const head = raw.split(/\s+/)[0] ?? '';
+      if (head === 'for') return 'for';
+      if (raw.startsWith('against') || raw.startsWith('mot')) return 'against';
+      if (raw.startsWith('neutral')) return 'neutral';
+      return null;
+    } catch {
+      return null;
+    }
+  });
+}
+
+export async function proposeQueryExpansionWithLocalAi(
+  problemStatement: string,
+): Promise<string[] | null> {
+  if (!isAnswerLlmConfigured()) return null;
+  return withSerializedAi(async () => {
+    const prompt = `Problem: «${problemStatement.slice(0, 300)}».
+Returner KUN gyldig JSON: en array med 3–8 norske søkeord eller korte fraser (synonymer, bøyningsformer, beslektede termer). Ingen forklaring.`;
+    try {
+      const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 20_000 });
+      const jsonMatch = raw.match(/\[[\s\S]*\]/);
+      if (!jsonMatch) return null;
+      const parsed = JSON.parse(jsonMatch[0]) as unknown;
+      if (!Array.isArray(parsed)) return null;
+      const terms = parsed
+        .map((v) => (typeof v === 'string' ? v.trim().toLowerCase() : ''))
+        .filter((t) => t.length >= 3 && t.length <= 40);
+      return terms.length >= 2 ? terms.slice(0, 10) : null;
+    } catch {
+      return null;
+    }
+  });
+}
+
+export type LegalSearchHints = {
+  norwegianTerms: string[];
+  lawTitles: string[];
+  englishTerms: string[];
+};
+
+export async function proposeLegalSearchHintsWithLocalAi(
+  problemStatement: string,
+): Promise<LegalSearchHints | null> {
+  if (!isAnswerLlmConfigured()) return null;
+  return withSerializedAi(async () => {
+    const prompt = `Problem: «${problemStatement.slice(0, 320)}».
+Returner KUN gyldig JSON: {
+  "norwegianTerms": ["3-6 norske juridiske søkeord eller korte fraser. Når problemstillingen bruker dagligspråk, merkenavn eller forkortelser, inkluder offisielle begreper slik de står i norsk lovgivning (uten å gjette ett bestemt lovkapittel)."],
+  "lawTitles": ["0-4 korrekte titler på norsk lov eller forskrift, f.eks. Lov om folketrygd (folketrygdloven) eller Forskrift om …"],
+  "englishTerms": ["1-3 engelske ord for EU/EØS-rettsakter, f.eks. type approval"]
+}
+Ingen forklaring.`;
+    try {
+      const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 40_000 });
+      const jsonMatch = raw.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) return null;
+      const parsed = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
+      const pick = (key: string): string[] => {
+        const val = parsed[key];
+        if (!Array.isArray(val)) return [];
+        return val
+          .map((v) => (typeof v === 'string' ? v.trim().toLowerCase() : ''))
+          .filter((t) => t.length >= 3 && t.length <= 100)
+          .slice(0, 8);
+      };
+      return {
+        norwegianTerms: pick('norwegianTerms'),
+        lawTitles: pick('lawTitles'),
+        englishTerms: pick('englishTerms'),
+      };
+    } catch {
+      return null;
+    }
+  });
+}
+
+export type SakssokRerankCandidate = {
+  id: string;
+  title: string;
+  excerpt: string;
+  sourceType: 'lovdata' | 'news';
+};
+
+/** Optional relevance rerank; deterministic order remains fallback. */
+export async function rerankSakssokCandidatesWithLocalAi(input: {
+  problemStatement: string;
+  candidates: SakssokRerankCandidate[];
+}): Promise<string[] | null> {
+  if (!isAnswerLlmConfigured() || input.candidates.length < 2) return null;
+  const slice = input.candidates.slice(0, 24);
+  return withSerializedAi(async () => {
+    const lines = slice.map(
+      (c, i) =>
+        `${i + 1}. [${c.sourceType}] ${c.title}\n   ${c.excerpt.replace(/\s+/g, ' ').slice(0, 220)}`,
+    );
+    const prompt = `Problem: «${input.problemStatement.slice(0, 280)}»
+Sorter kandidatene etter relevans for problemstillingen (mest relevant først). Ikke tolke eller forklare lovtekst.
+Svar KUN med JSON-array av tall fra listen (f.eks. [3,1,5]).
+${lines.join('\n')}`;
+    try {
+      const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 25_000 });
+      const jsonMatch = raw.match(/\[[\s\S]*?\]/);
+      if (!jsonMatch) return null;
+      const order = JSON.parse(jsonMatch[0]) as unknown;
+      if (!Array.isArray(order)) return null;
+      const ids: string[] = [];
+      for (const entry of order) {
+        const n = typeof entry === 'number' ? entry : Number(entry);
+        if (!Number.isFinite(n) || n < 1 || n > slice.length) continue;
+        const picked = slice[n - 1]!;
+        if (!ids.includes(picked.id)) ids.push(picked.id);
+      }
+      for (const candidate of slice) {
+        if (!ids.includes(candidate.id)) ids.push(candidate.id);
+      }
+      return ids.length > 0 ? ids : null;
+    } catch {
+      return null;
+    }
+  });
+}
+
+export function deterministicQueryExpansion(
+  problemStatement: string,
+  corpusVocabulary?: Set<string>,
+): string[] {
+  const out = new Set<string>();
+  for (const token of meaningfulQueryTerms(problemStatement)) {
+    for (const v of expandNorwegianToken(token, { corpusVocabulary })) {
+      if (v.length >= 5 || v === token.toLowerCase()) out.add(v);
+    }
+  }
+  return [...out].slice(0, 12);
+}
+
+export function validateStatusSummaryAgainstSources(input: {
+  summary: string;
+  verifiedCount: number;
+  sourceCount: number;
+  sourceHaystacks: string[];
+}): boolean {
+  const summary = input.summary.trim();
+  if (summary.length < 20) return false;
+  const hay = input.sourceHaystacks.join('\n').toLowerCase();
+  const numbers = summary.match(/\d+/g) ?? [];
+  for (const num of numbers) {
+    const n = Number(num);
+    if (n !== input.verifiedCount && n !== input.sourceCount && !hay.includes(num)) {
+      return false;
+    }
+  }
+  const dates = summary.match(/\d{4}-\d{2}-\d{2}/g) ?? [];
+  for (const date of dates) {
+    if (!hay.includes(date)) return false;
+  }
+  const names = summary.match(/\b([A-ZÆØÅ][a-zæøå]+(?:\s+[A-ZÆØÅ][a-zæøå]+)+)\b/g) ?? [];
+  for (const name of names) {
+    if (!hay.includes(name.toLowerCase())) return false;
+  }
+  const words = summary
+    .toLowerCase()
+    .split(/[^a-zæøå0-9]+/i)
+    .filter((w) => w.length >= 5);
+  const grounded = words.filter((w) => hay.includes(w));
+  return grounded.length >= Math.min(3, Math.ceil(words.length * 0.35));
+}
+
+export async function writeStatusSummaryWithLocalAi(input: {
+  problemStatement: string;
+  verifiedCount: number;
+  sourceCount: number;
+  sourceHaystacks: string[];
+}): Promise<string | null> {
+  if (!isAnswerLlmConfigured()) return null;
+  return withSerializedAi(async () => {
+    const prompt = `Skriv én kort setning på bokmål (maks 220 tegn) som oppsummerer et sakssøk.
+Ikke tolk lovtekst. Ikke skriv «AI». Bare faktapresis status.
+Problem: ${input.problemStatement.slice(0, 200)}
+Verifiserte påstander: ${input.verifiedCount}. Unike kilder: ${input.sourceCount}.`;
+    try {
+      const text = (await generateWithAnswerLlm(prompt, { timeoutMs: 35_000 })).trim();
+      if (text.length < 20) return null;
+      const clipped = text.slice(0, 260);
+      return validateStatusSummaryAgainstSources({
+        summary: clipped,
+        verifiedCount: input.verifiedCount,
+        sourceCount: input.sourceCount,
+        sourceHaystacks: input.sourceHaystacks,
+      })
+        ? clipped
+        : null;
+    } catch {
+      return null;
+    }
+  });
+}

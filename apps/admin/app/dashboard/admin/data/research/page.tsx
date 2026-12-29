@@ -27,8 +27,22 @@ import {
 } from '@/components/admin/ops-tools/admin-placement-ops-tools-section';
 import { routes } from '@/lib/routes';
 import { getServerSupabase } from '@/lib/supabase-server';
+import { ResearchSakssokClient } from '@/components/admin/research-sakssok-client';
+import {
+  loadFagmedierFeedStatusForAdmin,
+} from '@/lib/admin/research/fagmedier/service';
+import { listSakssokDossiers } from '@/lib/admin/research/sakssok/service';
+import {
+  sakssokE2eDossier,
+  sakssokE2eFactReceipt,
+  SAKSSOK_E2E_PROBLEM,
+} from '@/lib/admin/research/sakssok/e2e-fixture';
 
 export const dynamic = 'force-dynamic';
+
+function isSakssokView(params: Record<string, string | string[] | undefined>): boolean {
+  return params.view === 'sakssok';
+}
 
 type PageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -39,6 +53,44 @@ export default async function AdminResearchPage({ searchParams }: PageProps) {
 
   const params = await searchParams;
   const preview = typeof params.preview === 'string' ? params.preview : undefined;
+
+  if (isSakssokView(params)) {
+    const feed = await loadFagmedierFeedStatusForAdmin();
+    const { isSakssokE2eMode } = await import('@/lib/admin/research/sakssok/e2e-mode');
+    const useE2eFixture = isSakssokE2eMode();
+    const initialRows = useE2eFixture
+      ? [
+          {
+            id: 'e2e-sakssok-dossier',
+            problem_statement: SAKSSOK_E2E_PROBLEM,
+            status: 'done' as const,
+            progress: { phase: 'ferdig' },
+            sub_searches: [],
+            dossier: sakssokE2eDossier,
+            fact_receipt: sakssokE2eFactReceipt,
+            error: null,
+            blog_draft_slug: null,
+            poll_draft_id: null,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          },
+        ]
+      : await listSakssokDossiers(30).catch(() => []);
+  return (
+    <ResearchSakssokClient
+      initialRows={initialRows}
+      feedStatus={feed.rows.map((row) => ({
+        kilde: row.kilde,
+        omrade: row.omrade,
+        kildetype: row.kildetype,
+        status: row.status,
+        feilmelding: row.feilmelding,
+      }))}
+      fagmedierMissing={feed.tableMissing}
+    />
+  );
+  }
+
   const spikeBadge = await loadRedditSpikeBadgeForAdmin(preview);
   const spikeBadgeActive = spikeBadge !== null && spikeBadge.items.length > 0;
 

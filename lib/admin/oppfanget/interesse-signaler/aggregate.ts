@@ -1,6 +1,8 @@
 import { INTERESSE_SIGNAL_STALE_AFTER_HOURS } from '@/lib/admin/oppfanget/interesse-signaler/config';
+import { parseFagSakAiGroupMeta } from '@/lib/admin/oppfanget/interesse-signaler/parse-fag-sak-meta';
 import type {
   InteresseAggregatRow,
+  InteresseFagSakView,
   InteresseGroupView,
   InteresseRunView,
   InteresseSignalerPayload,
@@ -116,6 +118,11 @@ function topicsForRun(
         blueskyEngagement: row.blueskyEngagement,
         newsItems: row.newsItems,
         newsSources: row.newsSources,
+        fagmedierItems: row.fagmedierItems,
+        etatItems: row.etatItems,
+        interesseorganisasjonItems: row.interesseorganisasjonItems,
+        omrade: row.omrade,
+        kildetype: row.kildetype,
         aiGroup: row.aiGroup,
         trend: {
           interestScoreDelta: delta(row.interestScore, prior?.interestScore),
@@ -157,6 +164,49 @@ function groupsForRun(
       };
     })
     .sort((a, b) => b.interestScore - a.interestScore);
+}
+
+function fagSakerForRun(
+  runRows: InteresseAggregatRow[],
+  comparisonRows: InteresseAggregatRow[] | null,
+): InteresseFagSakView[] {
+  const priorByIssue = new Map<string, InteresseAggregatRow>();
+  for (const row of comparisonRows ?? []) {
+    if (row.kind === 'fag_sak' && row.topic) priorByIssue.set(row.topic, row);
+  }
+
+  return runRows
+    .filter((row) => row.kind === 'fag_sak' && row.topic.trim())
+    .slice()
+    .sort((a, b) => {
+      const rankA = a.rank ?? 9999;
+      const rankB = b.rank ?? 9999;
+      if (rankA !== rankB) return rankA - rankB;
+      return b.interestScore - a.interestScore;
+    })
+    .map((row, index) => {
+      const prior = priorByIssue.get(row.topic);
+      const meta = parseFagSakAiGroupMeta(row.aiGroup);
+      return {
+        issueName: row.topic,
+        rank: row.rank ?? index + 1,
+        interestScore: row.interestScore,
+        newsItems: row.newsItems,
+        newsSources: row.newsSources,
+        fagmedierItems: row.fagmedierItems,
+        etatItems: row.etatItems,
+        interesseorganisasjonItems: row.interesseorganisasjonItems,
+        outlets: meta.outlets,
+        dateFrom: meta.dateFrom,
+        dateTo: meta.dateTo,
+        topicCategory: meta.topicCategory,
+        articles: row.sakerArticles,
+        trend: {
+          interestScoreDelta: delta(row.interestScore, prior?.interestScore),
+          newsItemsDelta: delta(row.newsItems, prior?.newsItems),
+        },
+      };
+    });
 }
 
 /** Kun kjøringer 18–30 timer før siste snapshot — brukes til «Endring siste døgn». */
@@ -202,6 +252,7 @@ function buildRunView(
     empty,
     topics: empty ? [] : topicsForRun(runRows, comparisonRows),
     groups: empty ? [] : groupsForRun(runRows, comparisonRows),
+    fagSaker: empty ? [] : fagSakerForRun(runRows, comparisonRows),
   };
 }
 

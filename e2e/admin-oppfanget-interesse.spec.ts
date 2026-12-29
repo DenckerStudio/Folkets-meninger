@@ -19,6 +19,13 @@ test.describe('Oppfanget interessesignaler', () => {
     await expect(page.getByText('Laster interessesignaler…')).toHaveCount(0, { timeout: 15_000 });
     await expect(page.getByTestId('oppfanget-interesse-stale')).toHaveCount(0);
     await expect(page.getByTestId('oppfanget-interesse-topic-row')).toContainText('E2E-test tema');
+    await expect(page.getByTestId('oppfanget-interesse-fag-saker')).toBeVisible();
+    await expect(page.getByTestId('oppfanget-interesse-fag-sak-row')).toContainText(
+      'Selvkjørende biler i EU',
+    );
+    await expect(page.getByTestId('oppfanget-interesse-fag-sak-row')).toContainText(
+      'Teknologi/digitalisering',
+    );
     await expect(page.getByTestId('oppfanget-interesse-collected-at')).toContainText('Hentet');
 
     await page.screenshot({

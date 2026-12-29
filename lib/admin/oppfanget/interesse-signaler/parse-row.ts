@@ -1,7 +1,8 @@
 import type { InteresseAggregatKind, InteresseAggregatRow } from '@/lib/admin/oppfanget/interesse-signaler/types';
 import { INTERESSE_SIGNAL_DEFAULT_NOTE } from '@/lib/admin/oppfanget/interesse-signaler/config';
+import { parseInteresseSakerJson } from '@/lib/admin/oppfanget/interesse-signaler/parse-saker-json';
 
-const KINDS: InteresseAggregatKind[] = ['topic', 'ai_group', 'run_empty'];
+const KINDS: InteresseAggregatKind[] = ['topic', 'ai_group', 'run_empty', 'fag_sak'];
 
 function readString(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
@@ -52,6 +53,13 @@ export function parseInteresseAggregatRow(raw: unknown): InteresseAggregatRow | 
   const windowHours = readNumber(record.window_hours) || 48;
   const signalNote = readString(record.signal_note) || INTERESSE_SIGNAL_DEFAULT_NOTE;
 
+  const readOptionalCount = (key: string): number | null => {
+    const raw = record[key];
+    if (raw === null || raw === undefined || raw === '') return null;
+    const n = readNumber(raw);
+    return n > 0 ? n : null;
+  };
+
   return {
     n8nId: readString(record.id) || null,
     createdAt: readString(record.createdAt) || null,
@@ -64,12 +72,21 @@ export function parseInteresseAggregatRow(raw: unknown): InteresseAggregatRow | 
     blueskyEngagement: readNumber(record.bluesky_engagement),
     newsItems: readNumber(record.news_items),
     newsSources: readNumber(record.news_sources),
+    fagmedierItems: readOptionalCount('fagmedier_items'),
+    etatItems: readOptionalCount('etat_items'),
+    interesseorganisasjonItems: readOptionalCount('interesseorganisasjon_items'),
+    omrade: readString(record.omrade) || null,
+    kildetype: readString(record.kildetype) || null,
     interestScore: readNumber(record.interest_score),
     aiGroup: readString(record.ai_group) || null,
     aiOk: readBool(record.ai_ok),
     rank,
     windowHours,
     signalNote,
+    sakerArticles:
+      kind === 'fag_sak'
+        ? parseInteresseSakerJson(record.saker_json ?? record.sakerJson)
+        : [],
   };
 }
 

@@ -1,0 +1,318 @@
+import {
+  sakssokDossierSchema,
+  sakssokSubSearchSchema,
+  type SakssokSubSearch,
+} from '@/lib/admin/research/sakssok/schema';
+import { buildDefaultSubSearches, mergeSubSearchOverrides } from '@/lib/admin/research/sakssok/sub-searches';
+import { buildDossierFromHits } from '@/lib/admin/research/sakssok/dossier-builder';
+import { buildSakssokFactReceipt, formatSakssokFactReceipt } from '@/lib/admin/research/sakssok/fact-receipt';
+import { dedupeHitsByNormalizedTitle } from '@/lib/admin/research/fagmedier/title-dedupe';
+import {
+  beginSakssokSearchJob,
+  endSakssokSearchJob,
+  enrichHitsWithPageText,
+  runSubSearch,
+} from '@/lib/admin/research/sakssok/search-sources';
+import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
+import { proposeSubSearchesWithLocalAi } from '@/lib/admin/research/sakssok/local-ai';
+import {
+  enqueueSakssokJob,
+  getActiveSakssokDossierId,
+  isSakssokJobRunning,
+  staleRunningCutoffIso,
+} from '@/lib/admin/research/sakssok/job-queue';
+import { getServiceSupabase } from '@/lib/supabase';
+
+export type SakssokDossierRow = {
+  id: string;
+  problem_statement: string;
+  status: 'queued' | 'running' | 'done' | 'failed';
+  progress: Record<string, unknown>;
+  sub_searches: SakssokSubSearch[];
+  dossier: unknown;
+  fact_receipt: string | null;
+  error: string | null;
+  blog_draft_slug: string | null;
+  poll_draft_id: string | null;
+  created_at: string;
+  updated_at: string;
+  started_at?: string | null;
+};
+
+let recoveredStale = false;
+
+async function recoverStaleRunningDossiersOnce(): Promise<void> {
+  if (recoveredStale) return;
+  recoveredStale = true;
+  const supabase = getServiceSupabase();
+  await supabase
+    .from('research_sakssok_dossiers')
+    .update({
+      status: 'failed',
+      error: 'Jobben ble avbrutt etter omstart eller lang kjøring uten svar',
+      finished_at: new Date().toISOString(),
+      progress: { phase: 'feilet', message: 'Stale running' },
+    })
+    .eq('status', 'running')
+    .lt('started_at', staleRunningCutoffIso());
+
+  const { data: queued } = await supabase
+    .from('research_sakssok_dossiers')
+    .select('id')
+    .eq('status', 'queued')
+    .order('created_at', { ascending: true })
+    .limit(30);
+  for (const row of queued ?? []) {
+    if (typeof row.id === 'string') queueSakssokJob(row.id);
+  }
+
+  const { data: orphaned } = await supabase
+    .from('research_sakssok_dossiers')
+    .select('id')
+    .eq('status', 'running')
+    .gte('started_at', staleRunningCutoffIso())
+    .limit(10);
+  for (const row of orphaned ?? []) {
+    if (typeof row.id !== 'string') continue;
+    if (isSakssokJobRunning(row.id)) continue;
+    await supabase
+      .from('research_sakssok_dossiers')
+      .update({
+        status: 'queued',
+        error: null,
+        progress: { phase: 'gjenopptar', message: 'Jobben startes på nytt etter omstart' },
+      })
+      .eq('id', row.id)
+      .eq('status', 'running');
+    queueSakssokJob(row.id);
+  }
+}
+
+/** True when an in-flight queue worker already owns this dossier. */
+export function shouldSkipDossierJobBecauseActive(
+  status: SakssokDossierRow['status'],
+  dossierId: string,
+): boolean {
+  return status === 'running' && isSakssokJobRunning(dossierId);
+}
+
+export async function listSakssokDossiers(limit = 30): Promise<SakssokDossierRow[]> {
+  await recoverStaleRunningDossiersOnce();
+  const supabase = getServiceSupabase();
+  const { data, error } = await supabase
+    .from('research_sakssok_dossiers')
+    .select(
+      'id, problem_statement, status, progress, sub_searches, dossier, fact_receipt, error, blog_draft_slug, poll_draft_id, created_at, updated_at, started_at',
+    )
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return (data ?? []) as SakssokDossierRow[];
+}
+
+export async function getSakssokDossierById(id: string): Promise<SakssokDossierRow | null> {
+  await recoverStaleRunningDossiersOnce();
+  const supabase = getServiceSupabase();
+  const { data, error } = await supabase
+    .from('research_sakssok_dossiers')
+    .select(
+      'id, problem_statement, status, progress, sub_searches, dossier, fact_receipt, error, blog_draft_slug, poll_draft_id, created_at, updated_at, started_at',
+    )
+    .eq('id', id.trim())
+    .maybeSingle();
+  if (error) throw error;
+  return (data as SakssokDossierRow | null) ?? null;
+}
+
+export async function createSakssokDossier(input: {
+  problemStatement: string;
+  subSearches?: SakssokSubSearch[];
+  createdBy?: string | null;
+}): Promise<SakssokDossierRow> {
+  const statement = input.problemStatement.trim();
+  const defaults = buildDefaultSubSearches(statement);
+  const aiSubs = await proposeSubSearchesWithLocalAi(statement);
+  const withAi = aiSubs ? mergeSubSearchOverrides(defaults, aiSubs) : defaults;
+  const subSearches = mergeSubSearchOverrides(withAi, input.subSearches);
+  const supabase = getServiceSupabase();
+  const { data, error } = await supabase
+    .from('research_sakssok_dossiers')
+    .insert({
+      problem_statement: statement,
+      status: 'queued',
+      sub_searches: subSearches,
+      created_by: input.createdBy ?? null,
+      progress: { phase: 'queued', total_sub_searches: subSearches.filter((s) => s.enabled).length },
+    })
+    .select(
+      'id, problem_statement, status, progress, sub_searches, dossier, fact_receipt, error, blog_draft_slug, poll_draft_id, created_at, updated_at, started_at',
+    )
+    .single();
+  if (error) throw error;
+  return data as SakssokDossierRow;
+}
+
+async function patchDossier(
+  id: string,
+  patch: Record<string, unknown>,
+): Promise<void> {
+  const supabase = getServiceSupabase();
+  const { error } = await supabase.from('research_sakssok_dossiers').update(patch).eq('id', id);
+  if (error) throw error;
+}
+
+export async function runSakssokDossierJob(dossierId: string): Promise<void> {
+  let subSearches: SakssokSubSearch[] = [];
+  try {
+    const row = await getSakssokDossierById(dossierId);
+    if (!row) return;
+    if (row.status === 'done') return;
+    if (shouldSkipDossierJobBecauseActive(row.status, dossierId)) {
+      return;
+    }
+
+    await patchDossier(dossierId, {
+      status: 'running',
+      started_at: new Date().toISOString(),
+      error: null,
+      progress: {
+        phase: 'søker',
+        completed_sub_searches: 0,
+        total_sub_searches: row.sub_searches.filter((s) => s.enabled).length,
+      },
+    });
+
+    subSearches = row.sub_searches.map((s) => sakssokSubSearchSchema.parse(s));
+    const allHits: SakssokSourceHit[] = [];
+    let completed = 0;
+    const loadNotes: string[] = [];
+
+    const fagLoad = await beginSakssokSearchJob(row.problem_statement);
+    const searchCtx = fagLoad.context;
+    if (fagLoad.fagmedierError) loadNotes.push(fagLoad.fagmedierError);
+    if (fagLoad.fagmedierTruncated) {
+      loadNotes.push(
+        'Fagmedier-tabellen ble kuttet ved sidegrense — ikke alle rader ble søkt gjennom.',
+      );
+    }
+
+    for (const sub of subSearches) {
+      if (!sub.enabled) continue;
+      await patchDossier(dossierId, {
+        progress: {
+          phase: `sub:${sub.id}`,
+          completed_sub_searches: completed,
+          total_sub_searches: subSearches.filter((s) => s.enabled).length,
+          message: sub.label,
+        },
+        sub_searches: subSearches.map((item) =>
+          item.id === sub.id ? { ...item, status: 'running' } : item,
+        ),
+      });
+      const result = await runSubSearch(sub, searchCtx);
+      if (result.error) loadNotes.push(result.error);
+      const enriched = await enrichHitsWithPageText(result.hits, { maxFetches: 4 });
+      allHits.push(...enriched);
+      completed += 1;
+      const status = result.error && enriched.length === 0 ? 'failed' : 'done';
+      for (const item of subSearches) {
+        if (item.id === sub.id) {
+          item.status = status;
+          item.hit_count = enriched.length;
+        }
+      }
+      await patchDossier(dossierId, {
+        progress: {
+          phase: 'søker',
+          completed_sub_searches: completed,
+          total_sub_searches: subSearches.filter((s) => s.enabled).length,
+        },
+        sub_searches: subSearches,
+      });
+    }
+
+    const mergedHits = dedupeHitsByNormalizedTitle(dedupeHits(allHits));
+    const dossier = await buildDossierFromHits({
+      problemStatement: row.problem_statement,
+      hits: mergedHits,
+      loadNotes,
+    });
+    sakssokDossierSchema.parse(dossier);
+    const receipt = formatSakssokFactReceipt(
+      buildSakssokFactReceipt({ hits: allHits, dossier }),
+    );
+
+    await patchDossier(dossierId, {
+      status: 'done',
+      dossier,
+      fact_receipt: receipt,
+      finished_at: new Date().toISOString(),
+      progress: {
+        phase: 'ferdig',
+        completed_sub_searches: completed,
+        total_sub_searches: subSearches.filter((s) => s.enabled).length,
+      },
+      sub_searches: subSearches,
+    });
+
+    const supabase = getServiceSupabase();
+    await supabase.from('research_sakssok_draft_receipts').upsert({
+      dossier_id: dossierId,
+      receipt,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Ukjent feil';
+    try {
+      await patchDossier(dossierId, {
+        status: 'failed',
+        error: message,
+        finished_at: new Date().toISOString(),
+        progress: { phase: 'feilet', message },
+        sub_searches: subSearches,
+      });
+    } catch {
+      // Unngå at køen stopper ved DB-feil ved statusoppdatering.
+    }
+  } finally {
+    endSakssokSearchJob();
+  }
+}
+
+function dedupeHits(hits: SakssokSourceHit[]): SakssokSourceHit[] {
+  const seen = new Set<string>();
+  const out: SakssokSourceHit[] = [];
+  for (const hit of hits) {
+    const key = hit.url.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(hit);
+  }
+  return out;
+}
+
+export function queueSakssokJob(dossierId: string): void {
+  enqueueSakssokJob(dossierId, runSakssokDossierJob);
+}
+
+export async function updateSakssokSubSearches(
+  dossierId: string,
+  overrides: SakssokSubSearch[],
+): Promise<SakssokDossierRow | null> {
+  const row = await getSakssokDossierById(dossierId);
+  if (!row) return null;
+  if (getActiveSakssokDossierId() === dossierId) {
+    throw new Error('Dossier kjører allerede');
+  }
+  if (row.status === 'running') {
+    const started = row.started_at ?? row.updated_at;
+    if (started && Date.parse(started) > Date.parse(staleRunningCutoffIso())) {
+      throw new Error('Dossier kjører allerede');
+    }
+  }
+  const merged = mergeSubSearchOverrides(
+    row.sub_searches.map((s) => sakssokSubSearchSchema.parse(s)),
+    overrides,
+  );
+  await patchDossier(dossierId, { sub_searches: merged, status: 'queued', dossier: {}, error: null });
+  return getSakssokDossierById(dossierId);
+}
