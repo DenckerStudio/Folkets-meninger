@@ -1,3 +1,4 @@
+import { lookup } from 'node:dns/promises';
 import ipaddr from 'ipaddr.js';
 
 const BLOCKED_HOST_SUFFIXES = ['.local', '.localhost', '.internal'] as const;
@@ -26,7 +27,44 @@ function isPrivateOrReservedIp(hostname: string): boolean {
   }
 }
 
-export function assertSafeFetchUrl(raw: string): SafeUrlCheckResult {
+export function isBlockedHostname(host: string): boolean {
+  const normalized = host.toLowerCase();
+  if (!normalized || normalized === 'localhost') return true;
+  for (const suffix of BLOCKED_HOST_SUFFIXES) {
+    if (normalized.endsWith(suffix)) return true;
+  }
+  return false;
+}
+
+export function assertSafeResolvedHost(hostname: string): SafeUrlCheckResult {
+  if (isBlockedHostname(hostname)) {
+    return { ok: false, reason: 'Vert er ikke tillatt' };
+  }
+  if (isPrivateOrReservedIp(hostname)) {
+    return { ok: false, reason: 'Privat IP er ikke tillatt' };
+  }
+  return { ok: true, url: new URL(`https://${hostname}/`) };
+}
+
+export async function resolveHostForSafeFetch(hostname: string): Promise<SafeUrlCheckResult> {
+  const literal = assertSafeResolvedHost(hostname);
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(hostname) || hostname.includes(':')) {
+    return literal;
+  }
+  if (!literal.ok) return literal;
+  try {
+    const records = await lookup(hostname, { all: true, verbatim: true });
+    for (const record of records) {
+      const check = assertSafeResolvedHost(record.address);
+      if (!check.ok) return check;
+    }
+    return literal;
+  } catch {
+    return { ok: false, reason: 'DNS-oppslag feilet' };
+  }
+}
+
+export async function assertSafeFetchUrl(raw: string): Promise<SafeUrlCheckResult> {
   let url: URL;
   try {
     url = new URL(raw.trim());
@@ -36,17 +74,7 @@ export function assertSafeFetchUrl(raw: string): SafeUrlCheckResult {
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
     return { ok: false, reason: 'Kun http/https er tillatt' };
   }
-  const host = url.hostname.toLowerCase();
-  if (!host || host === 'localhost') {
-    return { ok: false, reason: 'Lokal vert er ikke tillatt' };
-  }
-  for (const suffix of BLOCKED_HOST_SUFFIXES) {
-    if (host.endsWith(suffix)) {
-      return { ok: false, reason: 'Intern vert er ikke tillatt' };
-    }
-  }
-  if (isPrivateOrReservedIp(host)) {
-    return { ok: false, reason: 'Privat IP er ikke tillatt' };
-  }
+  const hostCheck = await resolveHostForSafeFetch(url.hostname);
+  if (!hostCheck.ok) return hostCheck;
   return { ok: true, url };
 }

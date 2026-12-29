@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import { cronAuthResponse } from '@/lib/cron-auth';
 import { verifyOpsSecret } from '@/lib/ops-auth';
-import { syncLovdataArchives } from '@/lib/lovdata/sync-archives';
+import { startLovdataSyncInBackground } from '@/lib/lovdata/run-sync-background';
+import { readLovdataSyncJob } from '@/lib/lovdata/sync-job-state';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 300;
 
 export async function POST(request: Request) {
   const auth = verifyOpsSecret(request);
@@ -21,11 +21,14 @@ export async function POST(request: Request) {
   }
 
   const force = body.force === true;
-  try {
-    const result = await syncLovdataArchives({ force });
-    return NextResponse.json(result);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Lovdata-synk feilet';
-    return NextResponse.json({ ok: false, error: message }, { status: 500 });
+  const started = await startLovdataSyncInBackground({ force });
+  if (started === 'already_running') {
+    const job = await readLovdataSyncJob();
+    return NextResponse.json(
+      { ok: false, error: 'Synk kjører allerede', job },
+      { status: 409 },
+    );
   }
+  const job = await readLovdataSyncJob();
+  return NextResponse.json({ ok: true, accepted: true, job }, { status: 202 });
 }

@@ -8,6 +8,10 @@ import {
 } from '@/lib/admin/research/fagmedier/config';
 import { loadAllFagmedierArticles } from '@/lib/admin/research/fagmedier/article-cache';
 import { fetchN8nDataTableRows } from '@/lib/admin/research/fagmedier/n8n-data-table';
+import {
+  passesRelevanceThreshold,
+  textRelevanceScore,
+} from '@/lib/admin/research/sakssok/query-terms';
 
 export type FagmedierArticleRow = {
   url: string;
@@ -93,31 +97,33 @@ export async function loadFagmedierFeedStatusForAdmin(): Promise<{
 }
 
 export async function loadRssHeadlinesForSakssok(query: string): Promise<RssHeadlineRow[]> {
-  const needle = query.trim().toLowerCase();
   const fetched = await fetchN8nDataTableRows('rss_headline', {
     tableId: RSS_HEADLINES_TABLE_ID,
-    limit: 200,
+    limit: 100,
+    maxPages: 40,
+    sortBy: '-published_at',
   });
   if (!fetched.ok) return [];
-  const rows: RssHeadlineRow[] = [];
+  const parsed: Array<RssHeadlineRow & { score: number }> = [];
   for (const raw of fetched.rows) {
     if (!raw || typeof raw !== 'object') continue;
     const row = raw as Record<string, unknown>;
     const title = cell(row, 'title') || cell(row, 'tittel');
     const url = cell(row, 'url');
     if (!title || !url) continue;
-    const hay = `${title} ${cell(row, 'ingress')}`.toLowerCase();
-    if (needle && !hay.includes(needle.split(' ')[0] ?? '')) continue;
-    rows.push({
+    const hay = `${title} ${cell(row, 'ingress')}`;
+    if (!passesRelevanceThreshold(hay, query)) continue;
+    parsed.push({
       url,
       title,
       ingress: cell(row, 'ingress') || null,
       published_at: cell(row, 'published_at') || cell(row, 'publisert') || null,
       source: cell(row, 'source') || cell(row, 'kilde') || null,
+      score: textRelevanceScore(hay, query),
     });
-    if (rows.length >= 12) break;
   }
-  return rows;
+  parsed.sort((a, b) => b.score - a.score);
+  return parsed.slice(0, 12).map(({ score: _score, ...row }) => row);
 }
 
 export { fagmedierKildetypeLabel, loadAllFagmedierArticles };

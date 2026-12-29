@@ -3,8 +3,14 @@ import {
   groundedExcerptFromHit,
   groundedPositionText,
 } from '@/lib/admin/research/sakssok/grounded-claim';
+import {
+  classifySourceStanceWithLocalAi,
+  writeStatusSummaryWithLocalAi,
+} from '@/lib/admin/research/sakssok/local-ai';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
 import type { SakssokClaim, SakssokDossier } from '@/lib/admin/research/sakssok/schema';
+
+const UNKNOWN_DATE = 'ukjent';
 
 function isoDateFromHit(hit: SakssokSourceHit): string {
   if (hit.publishedAt) {
@@ -12,27 +18,31 @@ function isoDateFromHit(hit: SakssokSourceHit): string {
     if (!Number.isNaN(parsed.getTime())) return parsed.toISOString().slice(0, 10);
     if (/^\d{4}-\d{2}-\d{2}$/.test(hit.publishedAt)) return hit.publishedAt;
   }
-  return new Date().toISOString().slice(0, 10);
+  return UNKNOWN_DATE;
 }
 
-const AGAINST_RE = /\bmot\b|kritikk|bekymr|risiko|farlig|nei\b/i;
-const FOR_RE = /\bfor\b|støtte|positiv|fordel|ja\b/i;
+const AGAINST_RE = /\bmot\b|kritiser|kritikk|bekymr|risiko|farlig|\bnei\b/i;
+const FOR_RE =
+  /\bstøtte[r]?\b|\bargumenter\s+for\b|\bpositiv\b|\bfavør\b|\bfordel\b|\bja\b/i;
 
-function splitSupportOppose(hits: SakssokSourceHit[]): {
-  forHits: SakssokSourceHit[];
-  againstHits: SakssokSourceHit[];
-  neutralHits: SakssokSourceHit[];
-} {
-  const forHits: SakssokSourceHit[] = [];
-  const againstHits: SakssokSourceHit[] = [];
-  const neutralHits: SakssokSourceHit[] = [];
-  for (const hit of hits) {
-    const hay = `${hit.title} ${hit.bodyText ?? hit.snippet}`;
-    if (AGAINST_RE.test(hay)) againstHits.push(hit);
-    else if (FOR_RE.test(hay)) forHits.push(hit);
-    else neutralHits.push(hit);
-  }
-  return { forHits, againstHits, neutralHits };
+function heuristicStance(hit: SakssokSourceHit): 'for' | 'against' | 'neutral' {
+  const hay = `${hit.title} ${hit.bodyText ?? hit.snippet}`;
+  if (AGAINST_RE.test(hay)) return 'against';
+  if (FOR_RE.test(hay)) return 'for';
+  return 'neutral';
+}
+
+async function stanceForHit(
+  hit: SakssokSourceHit,
+  problemStatement: string,
+): Promise<'for' | 'against' | 'neutral'> {
+  const fromAi = await classifySourceStanceWithLocalAi({
+    problemStatement,
+    title: hit.title,
+    excerpt: hit.bodyText ?? hit.snippet,
+  });
+  if (fromAi) return fromAi;
+  return heuristicStance(hit);
 }
 
 function claimFromHit(hit: SakssokSourceHit, text: string): SakssokClaim {
@@ -57,28 +67,35 @@ function verifiedClaims(claims: SakssokClaim[]): SakssokClaim[] {
   return dropOrFlagClaims(claims, 'drop').filter((c) => c.verified);
 }
 
-export function buildDossierFromHits(input: {
+export async function buildDossierFromHits(input: {
   problemStatement: string;
   hits: SakssokSourceHit[];
   loadNotes?: string[];
-}): SakssokDossier {
+}): Promise<SakssokDossier> {
   const lovhits = input.hits.filter((h) => h.sourceType === 'lovdata');
   const primaryLov = lovhits[0] ?? null;
-  const { forHits, againstHits, neutralHits } = splitSupportOppose(
-    input.hits.filter((h) => h.sourceType !== 'lovdata'),
-  );
+  const nonLov = input.hits.filter((h) => h.sourceType !== 'lovdata');
+
+  const forHits: SakssokSourceHit[] = [];
+  const againstHits: SakssokSourceHit[] = [];
+  const neutralHits: SakssokSourceHit[] = [];
+
+  for (const hit of nonLov.slice(0, 20)) {
+    const stance = await stanceForHit(hit, input.problemStatement);
+    if (stance === 'for') forHits.push(hit);
+    else if (stance === 'against') againstHits.push(hit);
+    else neutralHits.push(hit);
+  }
 
   const argumentsFor = verifiedClaims(
-    [...forHits, ...neutralHits.slice(0, 2)].slice(0, 6).map((hit) =>
-      claimFromHit(hit, groundedExcerptFromHit(hit)),
-    ),
+    forHits.slice(0, 6).map((hit) => claimFromHit(hit, groundedExcerptFromHit(hit))),
   );
   const argumentsAgainst = verifiedClaims(
     againstHits.slice(0, 6).map((hit) => claimFromHit(hit, groundedExcerptFromHit(hit))),
   );
 
   const positions = verifiedClaims(
-    input.hits
+    [...neutralHits, ...forHits, ...againstHits]
       .filter((h) =>
         ['etat', 'interesseorganisasjon', 'regjeringen', 'stortinget'].includes(h.sourceType),
       )
@@ -87,7 +104,7 @@ export function buildDossierFromHits(input: {
   );
 
   const timeline = input.hits
-    .filter((h) => h.publishedAt)
+    .filter((h) => h.publishedAt && isoDateFromHit(h) !== UNKNOWN_DATE)
     .slice(0, 12)
     .map((hit) => ({
       date: isoDateFromHit(hit),
@@ -115,8 +132,16 @@ export function buildDossierFromHits(input: {
   const verifiedCount =
     argumentsFor.length + argumentsAgainst.length + positions.length;
 
+  const statusFromAi = await writeStatusSummaryWithLocalAi({
+    problemStatement: input.problemStatement,
+    verifiedCount,
+    sourceCount: input.hits.length,
+  });
+
   return {
-    status_summary: `Sakssøk for «${input.problemStatement.trim()}» med ${verifiedCount} verifiserte påstander fra ${input.hits.length} unike kilder. All tekst er hentet fra kildesnutter — vurder lovutdrag og referanser selv.`,
+    status_summary:
+      statusFromAi ??
+      `Sakssøk for «${input.problemStatement.trim()}» med ${verifiedCount} verifiserte påstander fra ${input.hits.length} unike kilder. All tekst er hentet fra kildesnutter — vurder lovutdrag og referanser selv.`,
     regulation: primaryLov
       ? {
           reference: primaryLov.title,

@@ -7,6 +7,7 @@ const DATE_ISO_RE = /\b(20\d{2}-\d{2}-\d{2})\b/g;
 const DATE_NO_RE =
   /\b(\d{1,2})\.\s*(januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember)\s*(20\d{2})\b/gi;
 const DOC_ID_RE = /\b(LOV-\d{4}-\d{2}-\d{2}-\d+|lov\/\d{4}-\d{2}-\d{2}-\d+|FOR-\d{4}-\d{2}-\d{2}-\d+)\b/gi;
+const PERSON_NAME_RE = /\b([A-ZÆØÅ][a-zæøå]+(?:\s+[A-ZÆØÅ][a-zæøå]+)+)\b/g;
 
 function normalizeForMatch(text: string): string {
   return text
@@ -54,6 +55,16 @@ export function validateClaimAgainstSourceText(
   const hay = normalizeForMatch(sourceText);
   if (!hay.trim()) {
     return { verified: false, flag: 'mangler_kildetekst' };
+  }
+
+  const personNames: string[] = [];
+  for (const match of claim.matchAll(PERSON_NAME_RE)) {
+    if (match[1]) personNames.push(match[1]);
+  }
+  for (const name of personNames) {
+    if (!hay.includes(normalizeForMatch(name))) {
+      return { verified: false, flag: `person_navn_mangler:${name}` };
+    }
   }
 
   const tokens = extractTokensForVerification(claim);

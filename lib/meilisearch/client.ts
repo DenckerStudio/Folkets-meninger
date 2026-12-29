@@ -96,6 +96,40 @@ export async function meilisearchUpsertDocuments(
   });
 }
 
+type MeilisearchTask = {
+  uid?: number;
+  status?: string;
+  error?: { message?: string };
+};
+
+export async function meilisearchGetTask(
+  taskUid: number,
+): Promise<MeilisearchRequestResult<MeilisearchTask>> {
+  return meilisearchFetch(`/tasks/${taskUid}`);
+}
+
+export async function meilisearchWaitForTask(
+  taskUid: number,
+  options: { timeoutMs?: number; pollMs?: number } = {},
+): Promise<MeilisearchRequestResult<void>> {
+  const timeoutMs = options.timeoutMs ?? 120_000;
+  const pollMs = options.pollMs ?? 400;
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const task = await meilisearchGetTask(taskUid);
+    if (!task.ok) return { ok: false, status: task.status, error: task.error };
+    const status = task.data?.status;
+    if (status === 'succeeded') return { ok: true, data: undefined };
+    if (status === 'failed') {
+      const message =
+        task.data?.error?.message ?? `Meilisearch-oppgave ${taskUid} feilet`;
+      return { ok: false, status: 500, error: message };
+    }
+    await new Promise((r) => setTimeout(r, pollMs));
+  }
+  return { ok: false, status: 504, error: `Tidsavbrudd for Meilisearch-oppgave ${taskUid}` };
+}
+
 export type MeilisearchIndexStats = {
   numberOfDocuments?: number;
   isIndexing?: boolean;

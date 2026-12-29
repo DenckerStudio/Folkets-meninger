@@ -26,15 +26,15 @@ export function buildDefaultSubSearches(problemStatement: string): SakssokSubSea
 function defaultQueryForSubSearch(id: SakssokSubSearchId, base: string): string {
   switch (id) {
     case 'gjeldende_rett':
-      return `${base} lov forskrift`;
+      return base;
     case 'myndighet':
-      return `${base} regjeringen departement`;
+      return base;
     case 'stortinget':
       return base;
     case 'eu_eos':
-      return `${base} EU EØS direktiv forordning`;
+      return base;
     case 'argumenter':
-      return `${base} argumenter kritikk støtte`;
+      return base;
     default: {
       const _never: never = id;
       return _never;

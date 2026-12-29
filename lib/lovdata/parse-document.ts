@@ -1,6 +1,10 @@
+import { lovdataMeiliDocumentId, lovdataPublicUrl } from '@/lib/lovdata/meili-document-id';
+
 export type LovdataParagraphDoc = {
   id: string;
+  dokid: string;
   document_id: string;
+  lovdata_url: string;
   title: string;
   ministry: string | null;
   date_in_force: string | null;
@@ -35,13 +39,39 @@ function readRefId(html: string): string | null {
   return match?.[1]?.trim() ?? null;
 }
 
+function normalizeDokid(
+  raw: string | null,
+  archiveKind: 'lov' | 'forskrift',
+): string | null {
+  if (!raw?.trim()) return null;
+  const value = raw.trim().replace(/^\/+/, '');
+  if (/^(NL|SF)\//i.test(value)) return value;
+  if (value.startsWith('lov/') || value.startsWith('forskrift/')) {
+    const prefix = archiveKind === 'lov' ? 'NL' : 'SF';
+    return `${prefix}/${value}`;
+  }
+  return `${archiveKind === 'lov' ? 'NL' : 'SF'}/${value}`;
+}
+
+function readDokid(html: string, archiveKind: 'lov' | 'forskrift'): string | null {
+  const mainMatch = html.match(
+    /<main[^>]*data-lovdata-URL=["']([^"']+)["']/i,
+  );
+  if (mainMatch?.[1]) return normalizeDokid(mainMatch[1], archiveKind);
+  return normalizeDokid(readRefId(html), archiveKind);
+}
+
 function readEosReferences(html: string): string[] {
   const eli = readDd(html, 'eli');
   const refs: string[] = [];
   if (eli) refs.push(eli);
-  const eeaMatches = html.matchAll(/\bEØS[\s\S]{0,80}?\b(20\d{2}\/\d+)\b/gi);
+  const eeaMatches = html.matchAll(/\bEØS[\s\S]{0,120}?\b(20\d{2}\/\d+)\b/gi);
   for (const m of eeaMatches) {
     if (m[0]) refs.push(stripHtml(m[0]));
+  }
+  const celexMatches = html.matchAll(/\b3\d{4}[RL]\d{4}\b/g);
+  for (const m of celexMatches) {
+    if (m[0]) refs.push(m[0]);
   }
   return [...new Set(refs)];
 }
@@ -50,12 +80,17 @@ export function parseLovdataHtmlDocument(
   html: string,
   archiveKind: 'lov' | 'forskrift',
 ): Omit<LovdataParagraphDoc, 'id' | 'paragraph' | 'excerpt'> | null {
-  const documentId = readRefId(html);
-  const title = readDd(html, 'title') ?? readDd(html, 'titleShort');
-  if (!documentId || !title) return null;
+  const dokid = readDokid(html, archiveKind);
+  const title =
+    readDd(html, 'title') ??
+    readDd(html, 'titleShort') ??
+    stripHtml(html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1] ?? '');
+  if (!dokid || !title) return null;
 
   return {
-    document_id: documentId,
+    dokid,
+    document_id: dokid,
+    lovdata_url: lovdataPublicUrl(dokid),
     title,
     ministry: readDd(html, 'ministry'),
     date_in_force: readDd(html, 'dateInForce'),
@@ -65,25 +100,62 @@ export function parseLovdataHtmlDocument(
   };
 }
 
+function findTopLevelLegalArticles(html: string): Array<{ block: string; paragraph: string }> {
+  const results: Array<{ block: string; paragraph: string }> = [];
+  const openNeedle = '<article';
+  const marker = 'legalArticle';
+  let index = 0;
+  while (index < html.length) {
+    const start = html.indexOf(openNeedle, index);
+    if (start < 0) break;
+    const tagEnd = html.indexOf('>', start);
+    if (tagEnd < 0) break;
+    const openTag = html.slice(start, tagEnd + 1);
+    if (!openTag.includes(marker)) {
+      index = tagEnd + 1;
+      continue;
+    }
+    let depth = 1;
+    let pos = tagEnd + 1;
+    let end = -1;
+    while (pos < html.length) {
+      const nextOpen = html.indexOf(openNeedle, pos);
+      const nextClose = html.indexOf('</article>', pos);
+      if (nextClose < 0) break;
+      if (nextOpen >= 0 && nextOpen < nextClose) {
+        depth += 1;
+        pos = nextOpen + openNeedle.length;
+        continue;
+      }
+      depth -= 1;
+      pos = nextClose + '</article>'.length;
+      if (depth === 0) {
+        end = pos;
+        break;
+      }
+    }
+    if (end < 0) break;
+    const block = html.slice(start, end);
+    const paragraphMatch = block.match(/legalArticleValue["']>\s*([^<]+)/i);
+    const paragraph = paragraphMatch?.[1]?.trim().replace(/\.$/, '') || `§${results.length + 1}`;
+    results.push({ block, paragraph });
+    index = end;
+  }
+  return results;
+}
+
 export function extractLovdataParagraphs(
   html: string,
   meta: Omit<LovdataParagraphDoc, 'id' | 'paragraph' | 'excerpt'>,
 ): LovdataParagraphDoc[] {
-  const articleRe = /<article[^>]*class=["'][^"']*legalArticle[^"']*["'][^>]*>([\s\S]*?)<\/article>/gi;
+  const articles = findTopLevelLegalArticles(html);
   const docs: LovdataParagraphDoc[] = [];
-  let match: RegExpExecArray | null;
-  let index = 0;
-  while ((match = articleRe.exec(html)) !== null) {
-    index += 1;
-    const block = match[1] ?? '';
-    const paragraphMatch = block.match(/legalArticleValue["']>\s*([^<]+)/i);
-    const paragraph = paragraphMatch?.[1]?.trim() || `§${index}`;
+  for (const { block, paragraph } of articles) {
     const excerpt = stripHtml(block).slice(0, 1200);
     if (!excerpt) continue;
-    const id = `${meta.document_id}::${paragraph}`.replace(/\s+/g, '-');
     docs.push({
       ...meta,
-      id,
+      id: lovdataMeiliDocumentId(meta.dokid, paragraph),
       paragraph,
       excerpt,
     });
@@ -93,7 +165,7 @@ export function extractLovdataParagraphs(
     if (excerpt) {
       docs.push({
         ...meta,
-        id: `${meta.document_id}::innledning`,
+        id: lovdataMeiliDocumentId(meta.dokid, 'innledning'),
         paragraph: 'innledning',
         excerpt,
       });

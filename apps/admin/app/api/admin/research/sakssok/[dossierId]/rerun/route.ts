@@ -36,7 +36,16 @@ export async function POST(request: Request, context: RouteContext) {
         .map((r) => r.data)
     : existing.sub_searches;
 
-  const row = await updateSakssokSubSearches(existing.id, subSearches);
+  if (existing.status === 'running') {
+    return NextResponse.json({ message: 'Dossier kjører allerede' }, { status: 409 });
+  }
+  let row;
+  try {
+    row = await updateSakssokSubSearches(existing.id, subSearches);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Kunne ikke starte på nytt';
+    return NextResponse.json({ message }, { status: 409 });
+  }
   if (!row) return NextResponse.json({ error: 'not_found' }, { status: 404 });
   queueSakssokJob(row.id);
   return NextResponse.json({ dossier: row });

@@ -56,7 +56,8 @@ export default async function AdminResearchPage({ searchParams }: PageProps) {
 
   if (isSakssokView(params)) {
     const feed = await loadFagmedierFeedStatusForAdmin();
-    const useE2eFixture = process.env.FM_ADMIN_SAKSSOK_E2E === '1';
+    const { isSakssokE2eMode } = await import('@/lib/admin/research/sakssok/e2e-mode');
+    const useE2eFixture = isSakssokE2eMode();
     const initialRows = useE2eFixture
       ? [
           {

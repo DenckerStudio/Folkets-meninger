@@ -14,6 +14,13 @@ import {
   runSubSearch,
 } from '@/lib/admin/research/sakssok/search-sources';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
+import { proposeSubSearchesWithLocalAi } from '@/lib/admin/research/sakssok/local-ai';
+import {
+  enqueueSakssokJob,
+  getActiveSakssokDossierId,
+  isSakssokJobRunning,
+  staleRunningCutoffIso,
+} from '@/lib/admin/research/sakssok/job-queue';
 import { getServiceSupabase } from '@/lib/supabase';
 
 export type SakssokDossierRow = {
@@ -31,7 +38,26 @@ export type SakssokDossierRow = {
   updated_at: string;
 };
 
+let recoveredStale = false;
+
+async function recoverStaleRunningDossiersOnce(): Promise<void> {
+  if (recoveredStale) return;
+  recoveredStale = true;
+  const supabase = getServiceSupabase();
+  await supabase
+    .from('research_sakssok_dossiers')
+    .update({
+      status: 'failed',
+      error: 'Jobben ble avbrutt etter omstart eller lang kjøring uten svar',
+      finished_at: new Date().toISOString(),
+      progress: { phase: 'feilet', message: 'Stale running' },
+    })
+    .eq('status', 'running')
+    .lt('started_at', staleRunningCutoffIso());
+}
+
 export async function listSakssokDossiers(limit = 30): Promise<SakssokDossierRow[]> {
+  await recoverStaleRunningDossiersOnce();
   const supabase = getServiceSupabase();
   const { data, error } = await supabase
     .from('research_sakssok_dossiers')
@@ -45,6 +71,7 @@ export async function listSakssokDossiers(limit = 30): Promise<SakssokDossierRow
 }
 
 export async function getSakssokDossierById(id: string): Promise<SakssokDossierRow | null> {
+  await recoverStaleRunningDossiersOnce();
   const supabase = getServiceSupabase();
   const { data, error } = await supabase
     .from('research_sakssok_dossiers')
@@ -63,8 +90,9 @@ export async function createSakssokDossier(input: {
   createdBy?: string | null;
 }): Promise<SakssokDossierRow> {
   const statement = input.problemStatement.trim();
+  const aiSubs = await proposeSubSearchesWithLocalAi(statement);
   const subSearches = mergeSubSearchOverrides(
-    buildDefaultSubSearches(statement),
+    aiSubs ?? buildDefaultSubSearches(statement),
     input.subSearches,
   );
   const supabase = getServiceSupabase();
@@ -95,28 +123,37 @@ async function patchDossier(
 }
 
 export async function runSakssokDossierJob(dossierId: string): Promise<void> {
-  const row = await getSakssokDossierById(dossierId);
-  if (!row) return;
-  if (row.status === 'done') return;
-
-  await patchDossier(dossierId, {
-    status: 'running',
-    started_at: new Date().toISOString(),
-    error: null,
-    progress: {
-      phase: 'søker',
-      completed_sub_searches: 0,
-      total_sub_searches: row.sub_searches.filter((s) => s.enabled).length,
-    },
-  });
-
-  const subSearches = row.sub_searches.map((s) => sakssokSubSearchSchema.parse(s));
-  const allHits: SakssokSourceHit[] = [];
-  let completed = 0;
-
+  let subSearches: SakssokSubSearch[] = [];
   try {
-    const fagLoad = await beginSakssokSearchJob();
+    const row = await getSakssokDossierById(dossierId);
+    if (!row) return;
+    if (row.status === 'done') return;
+    if (row.status === 'running' && !isSakssokJobRunning(dossierId)) {
+      await patchDossier(dossierId, {
+        status: 'failed',
+        error: 'Forrige kjøring hang — start på nytt',
+        finished_at: new Date().toISOString(),
+      });
+      return;
+    }
+
+    await patchDossier(dossierId, {
+      status: 'running',
+      started_at: new Date().toISOString(),
+      error: null,
+      progress: {
+        phase: 'søker',
+        completed_sub_searches: 0,
+        total_sub_searches: row.sub_searches.filter((s) => s.enabled).length,
+      },
+    });
+
+    subSearches = row.sub_searches.map((s) => sakssokSubSearchSchema.parse(s));
+    const allHits: SakssokSourceHit[] = [];
+    let completed = 0;
     const loadNotes: string[] = [];
+
+    const fagLoad = await beginSakssokSearchJob();
     if (fagLoad.fagmedierTruncated) {
       loadNotes.push(
         'Fagmedier-tabellen ble kuttet ved sidegrense — ikke alle rader ble søkt gjennom.',
@@ -137,10 +174,11 @@ export async function runSakssokDossierJob(dossierId: string): Promise<void> {
         ),
       });
       const result = await runSubSearch(sub, row.problem_statement);
+      if (result.error) loadNotes.push(result.error);
       const enriched = await enrichHitsWithPageText(result.hits, { maxFetches: 4 });
       allHits.push(...enriched);
       completed += 1;
-      const status = result.error ? 'failed' : 'done';
+      const status = result.error && enriched.length === 0 ? 'failed' : 'done';
       for (const item of subSearches) {
         if (item.id === sub.id) {
           item.status = status;
@@ -158,7 +196,7 @@ export async function runSakssokDossierJob(dossierId: string): Promise<void> {
     }
 
     const mergedHits = dedupeHitsByNormalizedTitle(dedupeHits(allHits));
-    const dossier = buildDossierFromHits({
+    const dossier = await buildDossierFromHits({
       problemStatement: row.problem_statement,
       hits: mergedHits,
       loadNotes,
@@ -193,6 +231,7 @@ export async function runSakssokDossierJob(dossierId: string): Promise<void> {
       error: message,
       finished_at: new Date().toISOString(),
       progress: { phase: 'feilet', message },
+      sub_searches: subSearches,
     });
   } finally {
     endSakssokSearchJob();
@@ -212,7 +251,7 @@ function dedupeHits(hits: SakssokSourceHit[]): SakssokSourceHit[] {
 }
 
 export function queueSakssokJob(dossierId: string): void {
-  void runSakssokDossierJob(dossierId);
+  enqueueSakssokJob(dossierId, runSakssokDossierJob);
 }
 
 export async function updateSakssokSubSearches(
@@ -221,6 +260,9 @@ export async function updateSakssokSubSearches(
 ): Promise<SakssokDossierRow | null> {
   const row = await getSakssokDossierById(dossierId);
   if (!row) return null;
+  if (row.status === 'running' || getActiveSakssokDossierId() === dossierId) {
+    throw new Error('Dossier kjører allerede');
+  }
   const merged = mergeSubSearchOverrides(
     row.sub_searches.map((s) => sakssokSubSearchSchema.parse(s)),
     overrides,

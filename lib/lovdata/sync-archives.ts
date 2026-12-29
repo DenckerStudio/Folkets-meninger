@@ -1,10 +1,11 @@
-import { spawn } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
+import { extractTarBz2ToDirectory } from '@/lib/lovdata/extract-tar-bz2';
+import { lovdataPublicUrl } from '@/lib/lovdata/meili-document-id';
 import {
   extractLovdataParagraphs,
   parseLovdataHtmlDocument,
@@ -15,6 +16,7 @@ import {
   upsertLovdataDocuments,
 } from '@/lib/lovdata/meilisearch-index';
 import { getServiceSupabase } from '@/lib/supabase';
+import { patchLovdataSyncJob } from '@/lib/lovdata/sync-job-state';
 
 const LOVDATA_LIST_URL = 'https://api.lovdata.no/v1/publicData/list';
 const LOVDATA_GET_URL = 'https://api.lovdata.no/v1/publicData/get';
@@ -61,6 +63,9 @@ async function storeArchiveSyncState(input: {
   lastModified: string;
   documentCount: number;
 }): Promise<void> {
+  if (input.documentCount <= 0) {
+    throw new Error(`Nekter å lagre synk-state for ${input.archiveName} uten dokumenter`);
+  }
   const supabase = getServiceSupabase();
   const { error } = await supabase.from('lovdata_index_state').upsert({
     archive_name: input.archiveName,
@@ -85,24 +90,7 @@ async function downloadArchive(
   await pipeline(Readable.fromWeb(body as never), createWriteStream(destPath));
 }
 
-async function extractArchive(archivePath: string, destDir: string): Promise<void> {
-  await new Promise<void>((resolve, reject) => {
-    const child = spawn('tar', ['-xjf', archivePath, '-C', destDir], {
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    let stderr = '';
-    child.stderr.on('data', (chunk) => {
-      stderr += String(chunk);
-    });
-    child.on('error', reject);
-    child.on('close', (code) => {
-      if (code === 0) resolve();
-      else reject(new Error(stderr.trim() || `tar exit ${code}`));
-    });
-  });
-}
-
-async function collectHtmlFiles(root: string): Promise<string[]> {
+async function collectDocumentFiles(root: string): Promise<string[]> {
   const { readdir } = await import('node:fs/promises');
   const files: string[] = [];
   async function walk(dir: string): Promise<void> {
@@ -110,7 +98,12 @@ async function collectHtmlFiles(root: string): Promise<string[]> {
     for (const entry of entries) {
       const full = join(dir, entry.name);
       if (entry.isDirectory()) await walk(full);
-      else if (entry.isFile() && entry.name.endsWith('.html')) files.push(full);
+      else if (
+        entry.isFile() &&
+        (entry.name.endsWith('.html') || entry.name.endsWith('.xml'))
+      ) {
+        files.push(full);
+      }
     }
   }
   await walk(root);
@@ -120,6 +113,8 @@ async function collectHtmlFiles(root: string): Promise<string[]> {
 export type LovdataSyncResult = {
   ok: true;
   archives: Array<{ name: string; skipped: boolean; documents: number }>;
+  totalParagraphs: number;
+  sampleLinkChecked: string | null;
 };
 
 export async function syncLovdataArchives(options: {
@@ -133,6 +128,8 @@ export async function syncLovdataArchives(options: {
 
   const list = await fetchLovdataArchiveList(fetchImpl);
   const results: LovdataSyncResult['archives'] = [];
+  let totalParagraphs = 0;
+  let sampleLinkChecked: string | null = null;
 
   for (const archive of ARCHIVES) {
     const meta = list.find((row) => row.filename === archive.name);
@@ -146,36 +143,62 @@ export async function syncLovdataArchives(options: {
       continue;
     }
 
+    await patchLovdataSyncJob({ progress: { phase: 'archive', archive: archive.name } });
+
     const workDir = await mkdtemp(join(tmpdir(), 'lovdata-sync-'));
     const archivePath = join(workDir, archive.name);
     const extractDir = join(workDir, 'extract');
     try {
-      await downloadArchive(archive.name, archivePath, fetchImpl);
       const { mkdir } = await import('node:fs/promises');
       await mkdir(extractDir, { recursive: true });
-      await extractArchive(archivePath, extractDir);
-      const htmlFiles = await collectHtmlFiles(extractDir);
-      const cap = options.maxFilesPerArchive ?? htmlFiles.length;
+      await downloadArchive(archive.name, archivePath, fetchImpl);
+      await extractTarBz2ToDirectory(archivePath, extractDir);
+      const docFiles = await collectDocumentFiles(extractDir);
+      const cap = options.maxFilesPerArchive ?? docFiles.length;
       const docs: LovdataParagraphDoc[] = [];
-      for (const filePath of htmlFiles.slice(0, cap)) {
+      for (const filePath of docFiles.slice(0, cap)) {
         const html = await readFile(filePath, 'utf8');
         const parsed = parseLovdataHtmlDocument(html, archive.kind);
         if (!parsed) continue;
         docs.push(...extractLovdataParagraphs(html, parsed));
         if (docs.length >= 50_000) break;
       }
+      if (docs.length === 0) {
+        throw new Error(`${archive.name}: ingen paragrafer indeksert`);
+      }
       const upserted = await upsertLovdataDocuments(docs);
-      if (!upserted.ok) throw new Error(upserted.error ?? 'upsert');
+      if (!upserted.ok || upserted.count <= 0) {
+        throw new Error(upserted.error ?? `${archive.name}: Meilisearch-upsert feilet`);
+      }
       await storeArchiveSyncState({
         archiveName: archive.name,
         lastModified: meta.lastModified,
         documentCount: upserted.count,
       });
+      totalParagraphs += upserted.count;
       results.push({ name: archive.name, skipped: false, documents: upserted.count });
+      if (!sampleLinkChecked && docs[0]?.lovdata_url) {
+        const head = await fetchImpl(docs[0].lovdata_url, { method: 'HEAD', cache: 'no-store' });
+        if (!head.ok) {
+          throw new Error(`Lovdata-lenke ga HTTP ${head.status}: ${docs[0].lovdata_url}`);
+        }
+        sampleLinkChecked = docs[0].lovdata_url;
+      }
     } finally {
       await rm(workDir, { recursive: true, force: true });
     }
   }
 
-  return { ok: true, archives: results };
+  if (totalParagraphs <= 0 && results.every((r) => r.skipped)) {
+    return { ok: true, archives: results, totalParagraphs: 0, sampleLinkChecked };
+  }
+  if (totalParagraphs <= 0) {
+    throw new Error('Ingen Lovdata-dokumenter ble indeksert');
+  }
+
+  return { ok: true, archives: results, totalParagraphs, sampleLinkChecked };
+}
+
+export function verifyLovdataSampleUrl(dokid: string): string {
+  return lovdataPublicUrl(dokid);
 }

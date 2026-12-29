@@ -1,4 +1,5 @@
 import { assertSafeFetchUrl } from '@/lib/admin/fetch/safe-url';
+import { safeFetch } from '@/lib/admin/fetch/safe-fetch';
 
 export type CrawledPage = {
   url: string;
@@ -20,11 +21,17 @@ function readCrawl4aiBaseUrl(): string | null {
   }
 }
 
+function crawl4aiAuthHeaders(): Record<string, string> {
+  const token = process.env.CRAWL4AI_API_TOKEN?.trim();
+  if (!token) return {};
+  return { Authorization: `Bearer ${token}` };
+}
+
 export async function fetchPageText(
   pageUrl: string,
   options: { timeoutMs?: number; fetchImpl?: typeof fetch } = {},
 ): Promise<CrawledPage> {
-  const safe = assertSafeFetchUrl(pageUrl);
+  const safe = await assertSafeFetchUrl(pageUrl);
   if (!safe.ok) {
     return {
       url: pageUrl,
@@ -45,7 +52,11 @@ export async function fetchPageText(
     try {
       const res = await fetchImpl(`${base}/crawl`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          ...crawl4aiAuthHeaders(),
+        },
         body: JSON.stringify({
           urls: [safe.url.toString()],
           crawler_config: { word_count_threshold: 12, only_text: true },
@@ -82,22 +93,18 @@ export async function fetchPageText(
     }
   }
 
-  return fetchPageTextDirect(safe.url.toString(), { timeoutMs, fetchImpl });
+  return fetchPageTextDirect(safe.url.toString(), { timeoutMs });
 }
 
 async function fetchPageTextDirect(
   pageUrl: string,
-  options: { timeoutMs: number; fetchImpl: typeof fetch },
+  options: { timeoutMs: number },
 ): Promise<CrawledPage> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), options.timeoutMs);
   try {
-    const res = await options.fetchImpl(pageUrl, {
+    const res = await safeFetch(pageUrl, {
       method: 'GET',
-      redirect: 'follow',
-      signal: controller.signal,
+      timeoutMs: options.timeoutMs,
       headers: { Accept: 'text/html,application/xhtml+xml' },
-      cache: 'no-store',
     });
     if (!res.ok) {
       return {
@@ -122,16 +129,15 @@ async function fetchPageTextDirect(
       };
     }
     return { url: pageUrl, title, text, unreadable: false };
-  } catch {
+  } catch (error) {
+    const note = error instanceof Error ? error.message : 'Kunne ikke hente siden';
     return {
       url: pageUrl,
       title: '',
       text: '',
       unreadable: true,
-      note: 'Kunne ikke hente siden',
+      note,
     };
-  } finally {
-    clearTimeout(timer);
   }
 }
 

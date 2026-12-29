@@ -1,7 +1,8 @@
 import { searchStortingetSources } from '@/lib/sources/stortinget-search';
 import { meilisearchMultiSearch } from '@/lib/meilisearch/client';
 import { searchLovdataParagraphs } from '@/lib/lovdata/meilisearch-index';
-import { searchEurLexActs } from '@/lib/eurlex/cellar-search';
+import { searchEurLexForEosReferences } from '@/lib/eurlex/cellar-search';
+import { meaningfulQueryTerms, passesRelevanceThreshold, textRelevanceScore } from '@/lib/admin/research/sakssok/query-terms';
 import type { FagmedierArticleRow } from '@/lib/admin/research/fagmedier/service';
 import {
   loadAllFagmedierArticles,
@@ -67,20 +68,28 @@ async function searchStortingetBundle(query: string): Promise<SakssokSourceHit[]
   return dedupeHits(hits).slice(0, 16);
 }
 
+function escapeIlikePattern(value: string): string {
+  return value.replace(/[%_\\]/g, '\\$&');
+}
+
 async function searchRegjeringenSignals(query: string): Promise<SakssokSourceHit[]> {
   const supabase = getServiceSupabase();
+  const terms = meaningfulQueryTerms(query).slice(0, 3);
+  const primary = terms[0] ?? query.trim().slice(0, 40);
   const { data } = await supabase
     .from('topic_external_signals')
     .select('title, canonical_url, published_at, summary, kind')
     .in('kind', ['regjeringen_horing'])
-    .ilike('title', `%${query.split(' ')[0] ?? query}%`)
+    .ilike('title', `%${escapeIlikePattern(primary)}%`)
     .order('published_at', { ascending: false })
-    .limit(8);
+    .limit(40);
   const hits: SakssokSourceHit[] = [];
   for (const row of data ?? []) {
     const title = typeof row.title === 'string' ? row.title : '';
     const url = typeof row.canonical_url === 'string' ? row.canonical_url : '';
     if (!title || !url) continue;
+    const hay = `${title} ${typeof row.summary === 'string' ? row.summary : ''}`;
+    if (!passesRelevanceThreshold(hay, query)) continue;
     hits.push({
       id: `reg:${url}`,
       title,
@@ -120,14 +129,14 @@ function fagmedierToHits(
   articles: FagmedierArticleRow[],
   query: string,
 ): SakssokSourceHit[] {
-  const needle = query.toLowerCase();
-  const tokens = needle.split(/\s+/).filter((t) => t.length >= 3);
-  const hits: SakssokSourceHit[] = [];
+  const scored: Array<{ hit: SakssokSourceHit; score: number }> = [];
   for (const row of articles) {
-    const hay = `${row.tittel} ${row.ingress} ${row.omrade}`.toLowerCase();
-    if (tokens.length > 0 && !tokens.some((t) => hay.includes(t))) continue;
+    const hay = `${row.tittel} ${row.ingress} ${row.omrade}`;
+    if (!passesRelevanceThreshold(hay, query)) continue;
     const ingress = row.ingress || row.tittel;
-    hits.push({
+    scored.push({
+      score: textRelevanceScore(hay, query),
+      hit: {
       id: `fag:${row.url}`,
       title: row.tittel,
       url: row.url,
@@ -138,10 +147,11 @@ function fagmedierToHits(
       kildetype: row.kildetype,
       outlet: row.kilde,
       bodyText: `${row.tittel}. ${row.ingress}`.trim(),
+      },
     });
-    if (hits.length >= 12) break;
   }
-  return hits;
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, 12).map((row) => row.hit);
 }
 
 function dedupeHits(hits: SakssokSourceHit[]): SakssokSourceHit[] {
@@ -170,7 +180,7 @@ export async function runSubSearch(
         hits = lov.map((row) => ({
           id: row.id,
           title: `${row.title} ${row.paragraph}`.trim(),
-          url: `https://lovdata.no/dokument/${row.document_id}`,
+          url: row.lovdata_url ?? `https://lovdata.no/dokument/${row.dokid ?? row.document_id}`,
           domain: 'lovdata.no',
           snippet: row.excerpt,
           publishedAt: row.last_change_in_force ?? row.date_in_force,
@@ -210,23 +220,34 @@ export async function runSubSearch(
         hits = await searchStortingetBundle(query);
         break;
       case 'eu_eos': {
-        const lov = await searchLovdataParagraphs(query, 4);
+        const lov = await searchLovdataParagraphs(query, 6);
+        const eosRefs = [...new Set(lov.flatMap((row) => row.eos_references))];
         const eosHits = lov
           .filter((row) => row.eos_references.length > 0)
           .map((row) => ({
             id: `eos:${row.id}`,
             title: `${row.title} (EØS-referanser)`,
-            url: `https://lovdata.no/dokument/${row.document_id}`,
+            url: row.lovdata_url ?? `https://lovdata.no/dokument/${row.dokid}`,
             domain: 'lovdata.no',
             snippet: row.eos_references.join('; ').slice(0, 320),
             publishedAt: row.last_change_in_force,
             sourceType: 'lovdata' as const,
             bodyText: row.excerpt,
           }));
-        const eur = await searchEurLexActs(query, { limit: 8 });
+        const englishQuery = query
+          .replace(/[æÆ]/g, 'ae')
+          .replace(/[øØ]/g, 'o')
+          .replace(/[åÅ]/g, 'a');
+        const eur = await searchEurLexForEosReferences(eosRefs, englishQuery);
+        if (eur.error) {
+          return {
+            hits: dedupeHits(eosHits),
+            error: `EUR-Lex: ${eur.error}`,
+          };
+        }
         hits = dedupeHits([
           ...eosHits,
-          ...eur.map((row) => ({
+          ...eur.hits.map((row) => ({
             id: `eur:${row.celex ?? row.url}`,
             title: row.title,
             url: row.url,

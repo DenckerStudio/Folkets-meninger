@@ -3,6 +3,7 @@ import {
   meilisearchSearch,
   meilisearchUpdateIndexSettings,
   meilisearchUpsertDocuments,
+  meilisearchWaitForTask,
 } from '@/lib/meilisearch/client';
 import type { LovdataParagraphDoc } from '@/lib/lovdata/parse-document';
 
@@ -10,7 +11,9 @@ export const LOVDATA_MEILI_INDEX_UID = 'fm_lovdata';
 
 export type LovdataMeiliDocument = {
   id: string;
+  dokid: string;
   document_id: string;
+  lovdata_url: string;
   title: string;
   ministry: string | null;
   date_in_force: string | null;
@@ -24,7 +27,9 @@ export type LovdataMeiliDocument = {
 export function toLovdataMeiliDocument(row: LovdataParagraphDoc): LovdataMeiliDocument {
   return {
     id: row.id,
+    dokid: row.dokid,
     document_id: row.document_id,
+    lovdata_url: row.lovdata_url,
     title: row.title,
     ministry: row.ministry,
     date_in_force: row.date_in_force,
@@ -43,7 +48,9 @@ export async function ensureLovdataMeilisearchIndex(): Promise<{ ok: boolean; er
     searchableAttributes: ['title', 'document_id', 'excerpt', 'paragraph', 'ministry', 'eos_references'],
     displayedAttributes: [
       'id',
+      'dokid',
       'document_id',
+      'lovdata_url',
       'title',
       'ministry',
       'date_in_force',
@@ -72,6 +79,11 @@ export async function upsertLovdataDocuments(
   for (const batch of batches) {
     const res = await meilisearchUpsertDocuments(LOVDATA_MEILI_INDEX_UID, batch);
     if (!res.ok) return { ok: false, error: res.error, count };
+    const taskUid = (res.data as { taskUid?: number } | undefined)?.taskUid;
+    if (typeof taskUid === 'number') {
+      const waited = await meilisearchWaitForTask(taskUid, { timeoutMs: 180_000 });
+      if (!waited.ok) return { ok: false, error: waited.error, count };
+    }
     count += batch.length;
   }
   return { ok: true, count };
