@@ -25,6 +25,11 @@ export function useRevealInView<T extends Element = HTMLElement>({
   const ref = useRef<T | null>(null);
   const inView = useInView(ref, { once, amount });
   const [fallback, setFallback] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (reducedMotion) return;
@@ -32,7 +37,7 @@ export function useRevealInView<T extends Element = HTMLElement>({
     return () => window.clearTimeout(timer);
   }, [reducedMotion, fallbackMs]);
 
-  const revealed = Boolean(reducedMotion) || inView || fallback;
+  const revealed = Boolean(reducedMotion) || !mounted || inView || fallback;
 
   return { ref, revealed, reducedMotion: Boolean(reducedMotion) };
 }

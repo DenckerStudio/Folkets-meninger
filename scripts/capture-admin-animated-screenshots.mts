@@ -18,6 +18,8 @@ import {
 const label = process.argv[2] === 'before' ? 'before' : 'after';
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:3002';
 const outDir = '/opt/cursor/artifacts/admin-animated-ui';
+/** Vent til liste-/ticker-animasjoner har fått tid til å falle på plass. */
+const MOTION_SETTLE_MS = 2_200;
 
 const mockTrafficInsights = {
   periodDays: 30,
@@ -238,7 +240,19 @@ async function waitForPageReady(page: Page, spec: PageSpec, viewport: 'desktop' 
       timeout: 90_000,
     });
   }
-  await page.waitForTimeout(800);
+  await waitForMotionSettled(page);
+}
+
+async function waitForMotionSettled(page: Page) {
+  await page.waitForTimeout(MOTION_SETTLE_MS);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => resolve());
+        });
+      }),
+  );
 }
 
 async function resetE2eFixtures(base: string, specs: PageSpec[]) {
@@ -329,11 +343,11 @@ if (label === 'after') {
   await waitForPageReady(page, pages[1], 'desktop');
   for (const tabName of ['Engasjement og deling', 'Ytelse og SEO', 'Trafikk og innhold']) {
     await page.getByRole('tab', { name: tabName }).click();
-    await page.waitForTimeout(650);
+    await waitForMotionSettled(page);
   }
   await page.goto(`${baseURL}/e2e/admin-oversikt`, { waitUntil: 'domcontentloaded' });
   await waitForPageReady(page, pages[0], 'desktop');
-  await page.waitForTimeout(900);
+  await waitForMotionSettled(page);
   await context.close();
   await videoBrowser.close();
   console.log('demo video in', outDir);

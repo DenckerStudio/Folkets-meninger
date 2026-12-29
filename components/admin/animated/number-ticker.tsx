@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 
 interface AdminNumberTickerProps extends ComponentPropsWithoutRef<'span'> {
   value: number;
+  /** Kun ved eksplisitt satt og ulik `value`: tell opp/ned etter at elementet er synlig. */
   startValue?: number;
   direction?: 'up' | 'down';
   delay?: number;
@@ -26,7 +27,7 @@ function formatNumberNb(value: number, decimalPlaces: number) {
 
 export function AdminNumberTicker({
   value,
-  startValue = 0,
+  startValue,
   direction = 'up',
   delay = 0,
   className,
@@ -35,8 +36,17 @@ export function AdminNumberTicker({
 }: AdminNumberTickerProps) {
   const ref = useRef<HTMLSpanElement>(null);
   const reducedMotion = useReducedMotion();
-  const initialValue = direction === 'down' ? value : startValue;
-  const motionValue = useMotionValue(initialValue);
+  const formattedFinal = formatNumberNb(value, decimalPlaces);
+  const from =
+    startValue === undefined
+      ? value
+      : direction === 'down'
+        ? value
+        : startValue;
+  const to = direction === 'down' ? (startValue ?? value) : value;
+  const canCount = startValue !== undefined && from !== to;
+
+  const motionValue = useMotionValue(value);
   const springValue = useSpring(motionValue, {
     damping: 60,
     stiffness: 100,
@@ -44,43 +54,27 @@ export function AdminNumberTicker({
   const isInView = useInView(ref, { once: true, margin: '0px' });
 
   useEffect(() => {
-    if (reducedMotion) {
-      if (ref.current) {
-        ref.current.textContent = formatNumberNb(value, decimalPlaces);
-      }
-      return;
-    }
+    if (!canCount || reducedMotion || !isInView) return;
 
     let timer: ReturnType<typeof setTimeout> | null = null;
-
-    if (isInView) {
-      timer = setTimeout(() => {
-        motionValue.set(direction === 'down' ? startValue : value);
-      }, delay * 1000);
-    }
+    motionValue.set(from);
+    timer = setTimeout(() => {
+      motionValue.set(to);
+    }, delay * 1000);
 
     return () => {
       if (timer !== null) clearTimeout(timer);
     };
-  }, [
-    motionValue,
-    isInView,
-    delay,
-    value,
-    direction,
-    startValue,
-    decimalPlaces,
-    reducedMotion,
-  ]);
+  }, [canCount, motionValue, isInView, delay, from, to, reducedMotion]);
 
   useEffect(() => {
-    if (reducedMotion) return;
+    if (!canCount || reducedMotion || !isInView) return;
     return springValue.on('change', (latest) => {
       if (ref.current) {
         ref.current.textContent = formatNumberNb(latest, decimalPlaces);
       }
     });
-  }, [springValue, decimalPlaces, reducedMotion]);
+  }, [canCount, springValue, decimalPlaces, reducedMotion, isInView]);
 
   return (
     <span
@@ -88,7 +82,7 @@ export function AdminNumberTicker({
       className={cn('inline-block tabular-nums tracking-tight text-foreground', className)}
       {...props}
     >
-      {formatNumberNb(reducedMotion ? value : initialValue, decimalPlaces)}
+      {formattedFinal}
     </span>
   );
 }

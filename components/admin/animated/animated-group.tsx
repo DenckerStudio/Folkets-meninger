@@ -30,13 +30,14 @@ export type AdminAnimatedGroupProps = {
   'data-testid'?: string;
 };
 
+/** Reveal bruker aldri opacity 0 — innhold skal være lesbart under/uten animasjon (inkl. mobil/SSR). */
 const itemVariants: Record<AdminAnimatedGroupPreset, Variants> = {
   fade: {
-    hidden: { opacity: 0 },
+    hidden: { opacity: 1 },
     visible: { opacity: 1 },
   },
   slide: {
-    hidden: { opacity: 0, y: 8 },
+    hidden: { opacity: 1, y: 8 },
     visible: { opacity: 1, y: 0, transition: ADMIN_MOTION_TRANSITION },
   },
 };
