@@ -35,7 +35,8 @@ async function waitForDashboardSakerReady(
   page: import('@playwright/test').Page,
   options: { mobileMenu?: boolean } = {},
 ) {
-  await page.goto(dashboardSakerPath, { waitUntil: 'networkidle', timeout: 120_000 });
+  await page.goto(dashboardSakerPath, { waitUntil: 'domcontentloaded', timeout: 120_000 });
+  await page.waitForLoadState('networkidle', { timeout: 120_000 }).catch(() => {});
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 90_000 });
   await expect(page.getByRole('heading', { name: 'Saker', level: 1 })).toBeVisible({ timeout: 60_000 });
   if (options.mobileMenu) {
