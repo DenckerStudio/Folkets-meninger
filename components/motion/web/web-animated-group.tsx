@@ -49,8 +49,8 @@ const defaultContainerVariants: Variants = {
 
 const presetVariants: Record<PresetType, Variants> = {
   fade: {
-    hidden: { opacity: 1 },
-    visible: { opacity: 1, transition: calmTransition },
+    hidden: { opacity: 1, y: 6 },
+    visible: { opacity: 1, y: 0, transition: calmTransition },
   },
   slide: {
     hidden: { opacity: 1, y: 8 },

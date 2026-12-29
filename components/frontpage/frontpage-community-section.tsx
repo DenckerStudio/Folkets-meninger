@@ -101,7 +101,7 @@ export function FrontpageCommunitySection({
             Kunne ikke laste meninger akkurat nå.
           </FrontpageEmptyState>
         ) : opinions.length ? (
-          <WebAnimatedGroup as="div" asChild="div" preset="fade" className="grid gap-4 sm:grid-cols-2">
+          <WebAnimatedGroup as="div" asChild="div" preset="slide" className="grid gap-4 sm:grid-cols-2">
             {opinions.map((opinion) => (
               <OpinionCard key={opinion.id} opinion={opinion} />
             ))}

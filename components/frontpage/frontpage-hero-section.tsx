@@ -102,7 +102,7 @@ export function FrontpageHeroSection({ hero, secondarySaker, loadFailed }: Front
               {FRONTPAGE_SECTION.heroSecondary}
             </p>
             {secondarySaker.length ? (
-              <WebAnimatedGroup as="div" asChild="div" preset="fade" className="flex flex-col gap-5">
+              <WebAnimatedGroup as="div" asChild="div" preset="slide" className="flex flex-col gap-5">
                 {secondarySaker.map((card) => (
                   <SecondarySakCard key={card.id} card={card} />
                 ))}

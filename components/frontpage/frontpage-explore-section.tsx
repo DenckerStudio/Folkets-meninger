@@ -34,7 +34,7 @@ export function FrontpageExploreSection() {
       <WebAnimatedGroup
         as="div"
         asChild="div"
-        preset="fade"
+        preset="slide"
         className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
       >
         {FRONTPAGE_EXPLORE_CARDS.map((card) => {

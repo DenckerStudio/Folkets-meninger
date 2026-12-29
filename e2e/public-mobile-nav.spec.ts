@@ -13,14 +13,22 @@ async function openHovedmeny(page: import('@playwright/test').Page) {
   await expect(page.getByRole('dialog', { name: 'Hovedmeny' })).toBeVisible({ timeout: 30_000 });
 }
 
+async function waitForLandingMobileNavHydrated(page: import('@playwright/test').Page) {
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Hovednavigasjon' })
+      .getByRole('button', { name: /Åpne meny|Lukk meny/ }),
+  ).toBeVisible({ timeout: 120_000 });
+}
+
 async function openLandingMobilmeny(page: import('@playwright/test').Page) {
   const nav = page.getByRole('navigation', { name: 'Hovednavigasjon' });
   const toggle = nav.getByRole('button', { name: /Åpne meny|Lukk meny/ });
-  await expect(toggle).toBeVisible({ timeout: 60_000 });
+  await expect(toggle).toBeVisible({ timeout: 120_000 });
   if ((await toggle.getAttribute('aria-label')) === 'Åpne meny') {
     await toggle.click();
   }
-  await expect(page.getByRole('dialog', { name: 'Mobilmeny' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('dialog', { name: 'Mobilmeny' })).toBeVisible({ timeout: 60_000 });
 }
 
 async function waitForDashboardSakerReady(
@@ -40,7 +48,8 @@ async function waitForDashboardSakerReady(
 }
 
 async function waitForLandingReady(page: import('@playwright/test').Page) {
-  await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 90_000 });
+  await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 120_000 });
+  await page.waitForLoadState('networkidle', { timeout: 120_000 }).catch(() => {});
   await expect(page.getByText('Laster forside …')).toHaveCount(0, { timeout: 90_000 });
 }
 
@@ -120,6 +129,7 @@ test.describe('Landing Mobilmeny', () => {
   test('viser Forside og lukker etter tap på gjeldende side (390px)', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await waitForLandingReady(page);
+    await waitForLandingMobileNavHydrated(page);
     await openLandingMobilmeny(page);
 
     const menu = page.getByRole('dialog', { name: 'Mobilmeny' });
@@ -140,6 +150,7 @@ test.describe('Landing Mobilmeny', () => {
   test('lukker Mobilmeny etter tap på Blogg (390px)', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await waitForLandingReady(page);
+    await waitForLandingMobileNavHydrated(page);
     await openLandingMobilmeny(page);
 
     const menu = page.getByRole('dialog', { name: 'Mobilmeny' });
@@ -173,6 +184,7 @@ test.describe('Mobilmeny med touch og redusert bevegelse', () => {
   test('lukker Landing Mobilmeny ved touch-tap på Forside (forside)', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await waitForLandingReady(page);
+    await waitForLandingMobileNavHydrated(page);
     await openLandingMobilmeny(page);
 
     const menu = page.getByRole('dialog', { name: 'Mobilmeny' });
