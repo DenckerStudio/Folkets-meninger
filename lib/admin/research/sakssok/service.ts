@@ -15,7 +15,11 @@ import {
   runSubSearch,
 } from '@/lib/admin/research/sakssok/search-sources';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
-import { proposeSubSearchesWithLocalAi } from '@/lib/admin/research/sakssok/local-ai';
+import {
+  filterHitsByLocalAiRelevance,
+  proposeSubSearchesWithLocalAi,
+} from '@/lib/admin/research/sakssok/local-ai';
+import { sakssokLog, sakssokLogTiming } from '@/lib/admin/research/sakssok/run-log';
 import {
   enqueueSakssokJob,
   getActiveSakssokDossierId,
@@ -191,9 +195,21 @@ export async function runSakssokDossierJob(dossierId: string): Promise<void> {
     const allHits: SakssokSourceHit[] = [];
     let completed = 0;
     const loadNotes: string[] = [];
+    const jobStart = Date.now();
+    sakssokLog('job_start', {
+      dossier_id: dossierId,
+      problem_len: row.problem_statement.length,
+      sub_searches: subSearches.filter((s) => s.enabled).length,
+    });
 
+    const fagStart = Date.now();
     const fagLoad = await beginSakssokSearchJob(row.problem_statement);
     const searchCtx = fagLoad.context;
+    sakssokLogTiming('fagmedier_load', fagStart, {
+      rows: fagLoad.fagmedierCount,
+      truncated: fagLoad.fagmedierTruncated,
+      error: fagLoad.fagmedierError ? true : false,
+    });
     if (fagLoad.fagmedierError) loadNotes.push(fagLoad.fagmedierError);
     if (fagLoad.fagmedierTruncated) {
       loadNotes.push(
@@ -214,10 +230,15 @@ export async function runSakssokDossierJob(dossierId: string): Promise<void> {
           item.id === sub.id ? { ...item, status: 'running' } : item,
         ),
       });
+      const subStart = Date.now();
       const result = await runSubSearch(sub, searchCtx);
+      sakssokLogTiming(`sub_${sub.id}`, subStart, {
+        hits: result.hits.length,
+        error: result.error ? true : false,
+      });
       if (result.error) loadNotes.push(result.error);
       const maxFetches =
-        sub.id === 'argumenter' ? 10 : sub.id === 'stortinget' ? 7 : sub.id === 'myndighet' ? 6 : 5;
+        sub.id === 'argumenter' ? 12 : sub.id === 'stortinget' ? 8 : sub.id === 'myndighet' ? 7 : 6;
       const enriched = await enrichHitsWithPageText(result.hits, {
         maxFetches,
         problemProfile: searchCtx.problemProfile,
@@ -242,16 +263,47 @@ export async function runSakssokDossierJob(dossierId: string): Promise<void> {
     }
 
     const mergedHits = dedupeHitsByNormalizedTitle(dedupeHits(allHits));
+    sakssokLog('hits_merged', { count: mergedHits.length });
+
+    let hitsForDossier = mergedHits;
+    const aiStart = Date.now();
+    const aiRelevant = await filterHitsByLocalAiRelevance({
+      problemStatement: row.problem_statement,
+      hits: mergedHits.map((h) => ({
+        id: h.id,
+        title: h.title,
+        excerpt: (h.bodyText ?? h.snippet).slice(0, 400),
+      })),
+    });
+    if (aiRelevant) {
+      hitsForDossier = mergedHits.filter((h) => aiRelevant.has(h.id));
+      sakssokLogTiming('ai_relevance', aiStart, {
+        kept: hitsForDossier.length,
+        total: mergedHits.length,
+      });
+    } else {
+      sakssokLog('ai_relevance_skipped', { configured: false });
+    }
+
+    const dossierStart = Date.now();
     const dossier = await buildDossierFromHits({
       problemStatement: row.problem_statement,
-      hits: mergedHits,
+      hits: hitsForDossier,
       loadNotes,
       relevanceProfile: searchCtx.problemProfile,
+      englishTerms: searchCtx.legalHints.englishTerms,
+    });
+    sakssokLogTiming('dossier_build', dossierStart, {
+      arguments_for: dossier.arguments_for.length,
+      arguments_against: dossier.arguments_against.length,
+      timeline: dossier.timeline.length,
     });
     sakssokDossierSchema.parse(dossier);
     const receipt = formatSakssokFactReceipt(
       buildSakssokFactReceipt({ hits: allHits, dossier }),
     );
+
+    sakssokLogTiming('job_done', jobStart, { dossier_id: dossierId });
 
     await patchDossier(dossierId, {
       status: 'done',

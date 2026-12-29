@@ -5,42 +5,18 @@ import {
   textRelevanceScore,
   type SakssokRelevanceProfile,
 } from '@/lib/admin/research/sakssok/query-terms';
-import { haystackContainsVariant } from '@/lib/admin/research/sakssok/norwegian-query';
+import {
+  buildSubjectMatterProfile,
+  haystackMatchesEnglishTerms,
+  haystackMatchesSubjectMatter,
+} from '@/lib/admin/research/sakssok/subject-matter';
 
 export function haystackForHit(hit: SakssokSourceHit): string {
   return `${hit.title}\n${hit.bodyText ?? hit.snippet}\n${hit.outlet ?? ''}`.trim();
 }
 
-function matchedSubjectConcepts(
-  haystack: string,
-  profile: SakssokRelevanceProfile,
-): number {
-  const subjectDistinctive = profile.concepts.filter(
-    (c) => c.distinctive && profile.subjectConceptIds.has(c.id),
-  );
-  return subjectDistinctive.filter((c) =>
-    c.variants.some((v) => haystackContainsVariant(haystack, v)),
-  ).length;
-}
-
-function passesStrictSubjectCoverage(
-  haystack: string,
-  profile: SakssokRelevanceProfile,
-): boolean {
-  const subjectDistinctive = profile.concepts.filter(
-    (c) => c.distinctive && profile.subjectConceptIds.has(c.id),
-  );
-  if (subjectDistinctive.length === 0) return true;
-  const matched = matchedSubjectConcepts(haystack, profile);
-  if (matched === 0) return false;
-  if (subjectDistinctive.length === 1) return true;
-  if (matched >= 2) return true;
-  const strongHit = subjectDistinctive.some(
-    (c) =>
-      c.id.length >= 5 &&
-      c.variants.some((v) => haystackContainsVariant(haystack, v)),
-  );
-  return strongHit;
+function subjectForProfile(profile: SakssokRelevanceProfile) {
+  return profile.subjectMatter ?? buildSubjectMatterProfile(profile.query);
 }
 
 /** Strengere filter for synlige seksjoner (posisjoner, argumenter, tidslinje for nyheter). */
@@ -48,24 +24,13 @@ export function passesDossierSectionRelevance(
   haystack: string,
   profile: SakssokRelevanceProfile,
 ): boolean {
-  if (!passesStrictSubjectCoverage(haystack, profile)) return false;
-  const matched = matchedSubjectConcepts(haystack, profile);
-  if (matched === 0) return false;
+  const subject = subjectForProfile(profile);
+  if (!haystackMatchesSubjectMatter(haystack, subject)) return false;
   const score = textRelevanceScore(haystack, profile);
-  const subjectDistinctive = profile.concepts.filter(
-    (c) => c.distinctive && profile.subjectConceptIds.has(c.id),
-  );
-  const strongSubject = subjectDistinctive.some(
-    (c) =>
-      c.id.length >= 5 &&
-      c.variants.some((v) => haystackContainsVariant(haystack, v)),
-  );
-  if (matched >= 2) return score >= 0.2;
-  if (strongSubject) return score >= 0.14;
   return (
     passesRelevanceThreshold(haystack, profile) &&
     passesAuthorityRelevance(haystack, profile) &&
-    score >= 0.72
+    score >= 0.35
   );
 }
 
@@ -73,38 +38,31 @@ export function passesLovdataDossierRelevance(
   hit: SakssokSourceHit,
   profile: SakssokRelevanceProfile,
 ): boolean {
-  const titleHay = hit.title;
-  const bodyHay = `${hit.bodyText ?? hit.snippet}`;
-  const subjectDistinctive = profile.concepts.filter(
-    (c) => c.distinctive && profile.subjectConceptIds.has(c.id),
-  );
-  if (subjectDistinctive.length === 0) {
-    return textRelevanceScore(`${titleHay}\n${bodyHay}`, profile) >= 0.85;
-  }
-  const titleHit = subjectDistinctive.some((c) =>
-    c.variants.some((v) => haystackContainsVariant(titleHay, v)),
-  );
-  const bodyHit = subjectDistinctive.some((c) =>
-    c.variants.some((v) => haystackContainsVariant(bodyHay, v)),
-  );
-  if (titleHit) return true;
-  if (bodyHit && textRelevanceScore(`${titleHay}\n${bodyHay}`, profile) >= 0.65) {
-    return true;
-  }
-  if (/\(eøs-referanser\)/i.test(titleHay) && !titleHit && !bodyHit) {
+  const hay = `${hit.title}\n${hit.bodyText ?? hit.snippet}`;
+  const subject = subjectForProfile(profile);
+  if (!haystackMatchesSubjectMatter(hay, subject)) {
+    if (/\(eøs-referanser\)/i.test(hit.title)) return false;
+    if (/erstatningsansvar/i.test(hit.bodyText ?? hit.snippet)) return false;
     return false;
   }
-  if (/erstatningsansvar/i.test(bodyHay) && !titleHit && !bodyHit) {
+  if (/\(eøs-referanser\)/i.test(hit.title) && textRelevanceScore(hay, profile) < 0.2) {
     return false;
   }
-  return false;
+  return true;
 }
 
 export function filterHitsForDossier(
   hits: SakssokSourceHit[],
   profile: SakssokRelevanceProfile,
+  options: { englishTerms?: string[] } = {},
 ): SakssokSourceHit[] {
+  const english = options.englishTerms ?? [];
   return hits.filter((hit) => {
+    if (hit.sourceType === 'eurlex') {
+      const hay = haystackForHit(hit);
+      if (english.length > 0 && haystackMatchesEnglishTerms(hay, english)) return true;
+      return haystackMatchesSubjectMatter(hay, subjectForProfile(profile));
+    }
     if (hit.sourceType === 'lovdata') {
       return passesLovdataDossierRelevance(hit, profile);
     }
@@ -119,9 +77,18 @@ export function filterSourceHits(
 ): SakssokSourceHit[] {
   return hits.filter((hit) => {
     const hay = haystackForHit(hit);
+    if (hit.sourceType === 'eurlex') return true;
     if (hit.sourceType === 'lovdata') return passesLovdataDossierRelevance(hit, profile);
     if (options.dossierMode) return passesDossierSectionRelevance(hay, profile);
-    if (options.authorityMode) return passesAuthorityRelevance(hay, profile);
-    return passesRelevanceThreshold(hay, profile);
+    if (options.authorityMode) {
+      return (
+        haystackMatchesSubjectMatter(hay, subjectForProfile(profile)) &&
+        passesAuthorityRelevance(hay, profile)
+      );
+    }
+    return (
+      haystackMatchesSubjectMatter(hay, subjectForProfile(profile)) &&
+      passesRelevanceThreshold(hay, profile)
+    );
   });
 }

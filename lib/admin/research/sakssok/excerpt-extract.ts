@@ -5,14 +5,14 @@ import { scoreHaystackWithConcepts } from '@/lib/admin/research/sakssok/relevanc
 const SENTENCE_SPLIT = /(?<=[.!?…])\s+(?=[A-ZÆØÅ«"])/;
 
 const ARGUMENT_CUE =
-  /\b(bør|må|bør ikke|risiko|fare|fordel|ulempe|kritiser|støtt|motsett|mener at|vil at|trenger|bekymr|tryggere|farligere|ikke akseptabelt|bør få|argumenterer)\b/i;
+  /(?<![\p{L}æøå])(?:bør|må|risiko|fare|fordel|ulempe|kritiser|støtt|motsett|trenger|bekymr|tryggere|farligere|argumenterer)(?![\p{L}æøå])|mener at|vil at|bør ikke|ikke akseptabelt|bør få|kritikere|motstanderne|advarer|frykter/iu;
 const PURE_FACT_CUE =
   /\b(godkjenner|kunngjør|har vedtatt|melder at|opplyser at|bles godkjent)\b/i;
 
 const HOLDER_PARTY =
   /\b(?:fra|i)\s+(Arbeiderpartiet|Høyre|Fremskrittspartiet|Senterpartiet|Sosialistisk Venstreparti|Rødt|Venstre|Kristelig Folkeparti|Miljøpartiet De Grønne|INP|Pasientfokus)\b/i;
 const HOLDER_POLITICIAN =
-  /\b([A-ZÆØÅ][a-zæøå]+(?:\s+[A-ZÆØÅ][a-zæøå]+)+)\s*\(([A-Z]{1,4}|[A-ZÆØÅ][a-zæøå]+)\)/;
+  /\b((?:Statsråd|Stortingsrepresentant|Minister)\s+)?([A-ZÆØÅ][a-zæøå]+(?:-[A-ZÆØÅ][a-zæøå]+)?(?:\s+[A-ZÆØÅ][a-zæøå]+(?:-[A-ZÆØÅ][a-zæøå]+)?)+)\s*\(([A-Z]{1,4}|[A-ZÆØÅ][a-zæøå]+)\)/;
 
 export function clipAtSentenceBoundary(text: string, maxLen: number): string {
   const trimmed = text.trim();
@@ -125,11 +125,10 @@ export function extractArgumentExcerpt(
 
 export function extractPositionHolderLabel(text: string): string | null {
   const politican = text.match(HOLDER_POLITICIAN);
-  if (politican?.[1]) {
-    const party = politican[2]?.trim();
-    return party && party.length <= 12
-      ? `${politican[1].trim()} (${party})`
-      : politican[1].trim();
+  if (politican?.[2]) {
+    const name = [politican[1]?.trim(), politican[2].trim()].filter(Boolean).join(' ');
+    const party = politican[3]?.trim();
+    return party && party.length <= 12 ? `${name} (${party})` : name;
   }
   const party = text.match(HOLDER_PARTY);
   if (party?.[1]) return party[1].trim();

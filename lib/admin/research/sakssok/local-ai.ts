@@ -251,6 +251,126 @@ export function validateStatusSummaryAgainstSources(input: {
   return grounded.length >= Math.min(3, Math.ceil(words.length * 0.35));
 }
 
+export async function proposeEurLexSearchQueryWithLocalAi(
+  problemStatement: string,
+): Promise<string | null> {
+  if (!isAnswerLlmConfigured()) return null;
+  return withSerializedAi(async () => {
+    const prompt = `Problem: «${problemStatement.slice(0, 320)}».
+Returner KUN gyldig JSON: {"query": "2-4 engelske søkeord for EUR-Lex fulltekstsøk i EU-rettsakter"}.
+Eksempel: automated driving type approval. Ingen forklaring.`;
+    try {
+      const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 25_000 });
+      const jsonMatch = raw.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) return null;
+      const parsed = JSON.parse(jsonMatch[0]) as { query?: string };
+      const q = typeof parsed.query === 'string' ? parsed.query.trim() : '';
+      return q.length >= 5 ? q.slice(0, 80) : null;
+    } catch {
+      return null;
+    }
+  });
+}
+
+export async function filterHitsByLocalAiRelevance(input: {
+  problemStatement: string;
+  hits: Array<{ id: string; title: string; excerpt: string }>;
+}): Promise<Set<string> | null> {
+  if (!isAnswerLlmConfigured() || input.hits.length === 0) return null;
+  const slice = input.hits.slice(0, 28);
+  return withSerializedAi(async () => {
+    const lines = slice.map(
+      (h, i) => `${i + 1}. id=${h.id}\n   Tittel: ${h.title.slice(0, 160)}\n   ${h.excerpt.replace(/\s+/g, ' ').slice(0, 240)}`,
+    );
+    const prompt = `Problem: «${input.problemStatement.slice(0, 280)}»
+Velg kilder som tydelig handler om problemstillingen (ikke bare deler ett ord som «biler» eller «EU»).
+Svar KUN med JSON: {"relevant_ids": ["id1","id2"]} — bruk id-verdiene fra listen.
+Kilder:
+${lines.join('\n')}`;
+    try {
+      const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 45_000 });
+      const jsonMatch = raw.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) return null;
+      const parsed = JSON.parse(jsonMatch[0]) as { relevant_ids?: unknown };
+      if (!Array.isArray(parsed.relevant_ids)) return null;
+      const ids = new Set<string>();
+      for (const entry of parsed.relevant_ids) {
+        if (typeof entry === 'string' && entry.trim()) ids.add(entry.trim());
+      }
+      if (ids.size === 0) return null;
+      const known = new Set(slice.map((h) => h.id));
+      return new Set([...ids].filter((id) => known.has(id)));
+    } catch {
+      return null;
+    }
+  });
+}
+
+export type ExtractedSourceArgument = {
+  quote: string;
+  stance: 'for' | 'against';
+  holder?: string;
+};
+
+function quoteInSource(quote: string, sourceText: string): boolean {
+  const q = quote.trim();
+  if (!q) return false;
+  if (sourceText.includes(q)) return true;
+  const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ');
+  return norm(sourceText).includes(norm(q));
+}
+
+export async function extractArgumentsFromSourceWithLocalAi(input: {
+  problemStatement: string;
+  title: string;
+  sourceText: string;
+}): Promise<ExtractedSourceArgument[] | null> {
+  if (!isAnswerLlmConfigured()) return null;
+  const source = input.sourceText.trim().slice(0, 12_000);
+  if (source.length < 80) return null;
+  return withSerializedAi(async () => {
+    const prompt = `Du leser en kilde om: «${input.problemStatement.slice(0, 220)}».
+Tittel: ${input.title.slice(0, 180)}
+
+Finn konkrete argumenter FOR og MOT i teksten under. Hvert argument må være en EKSAKT sitatstreng kopiert ordrett fra teksten (1-2 setninger). Ikke oppdikt.
+Ikke ta med rene fakta/nyhetsmeldinger uten normativt innhold.
+
+Svar KUN med JSON:
+{"arguments": [{"quote":"...", "stance":"for"|"against", "holder":"navn eller parti om kjent"}]}
+
+Kildetekst:
+${source}`;
+    try {
+      const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 55_000 });
+      const jsonMatch = raw.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) return null;
+      const parsed = JSON.parse(jsonMatch[0]) as {
+        arguments?: Array<{ quote?: string; stance?: string; holder?: string }>;
+      };
+      if (!Array.isArray(parsed.arguments)) return null;
+      const out: ExtractedSourceArgument[] = [];
+      for (const row of parsed.arguments) {
+        const quote = typeof row.quote === 'string' ? row.quote.trim() : '';
+        if (!quote || quote.length < 25) continue;
+        if (!quoteInSource(quote, source)) continue;
+        const stanceRaw = typeof row.stance === 'string' ? row.stance.toLowerCase() : '';
+        const stance: ExtractedSourceArgument['stance'] =
+          stanceRaw === 'against' || stanceRaw === 'mot' ? 'against' : 'for';
+        out.push({
+          quote: quote.slice(0, 400),
+          stance,
+          ...(typeof row.holder === 'string' && row.holder.trim()
+            ? { holder: row.holder.trim().slice(0, 80) }
+            : {}),
+        });
+      }
+      return out.length > 0 ? out.slice(0, 6) : null;
+    } catch {
+      return null;
+    }
+  });
+}
+
 export async function writeStatusSummaryWithLocalAi(input: {
   problemStatement: string;
   verifiedCount: number;

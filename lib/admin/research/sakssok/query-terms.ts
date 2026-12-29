@@ -6,6 +6,10 @@ import {
   scoreHaystackWithConcepts,
   type SearchConcept,
 } from '@/lib/admin/research/sakssok/relevance-scoring';
+import {
+  buildSubjectMatterProfile,
+  type SubjectMatterProfile,
+} from '@/lib/admin/research/sakssok/subject-matter';
 
 const STOPWORDS = new Set([
   'og',
@@ -46,6 +50,7 @@ const STOPWORDS = new Set([
   'støtte',
   'eu',
   'eøs',
+  'mot',
 ]);
 
 export type SakssokRelevanceProfile = {
@@ -55,6 +60,7 @@ export type SakssokRelevanceProfile = {
   documentFrequencies: Map<string, number>;
   corpusSize: number;
   subjectConceptIds: Set<string>;
+  subjectMatter: SubjectMatterProfile;
 };
 
 export function createRelevanceProfile(input: {
@@ -79,6 +85,7 @@ export function createRelevanceProfile(input: {
     documentFrequencies,
     corpusSize,
     subjectConceptIds,
+    subjectMatter: buildSubjectMatterProfile(input.query),
   };
 }
 

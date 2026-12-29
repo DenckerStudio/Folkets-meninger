@@ -35,9 +35,8 @@ export function resolveHitIsoDate(hit: SakssokSourceHit): string {
     if (fromRef) return fromRef;
   }
 
-  const innsMatch = hit.url.match(/inns-(\d{4})(\d{2})-/i);
-  if (innsMatch) {
-    return `${innsMatch[1]}-01-01`;
+  if (/\/Innstillinger\//i.test(hit.url) || /inns-\d{4}/i.test(hit.url)) {
+    return SAKSSOK_UNKNOWN_DATE_LABEL;
   }
 
   return SAKSSOK_UNKNOWN_DATE_LABEL;

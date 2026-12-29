@@ -3,8 +3,6 @@ import type { SakssokSubSearch } from '@/lib/admin/research/sakssok/schema';
 const TYPO_FIXES: Array<[RegExp, string]> = [
   [/\bnoverende\b/gi, 'gjeldende'],
   [/\bnåværende\b/gi, 'gjeldende'],
-  [/\btransportstyret\b/gi, 'Statens vegvesen'],
-  [/\btransport styr\b/gi, 'Statens vegvesen'],
 ];
 
 export function normalizeSubSearchQuery(query: string): string {

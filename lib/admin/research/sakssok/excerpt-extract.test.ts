@@ -25,6 +25,10 @@ assert.equal(
   looksLikeArgument('Vi bør stille strengere krav til selvkjørende biler for å beskytte fotgjengere.'),
   true,
 );
+assert.equal(
+  looksLikeArgument('Selvkjørende biler må reguleres strengt før de slipper ut i normal trafikk.'),
+  true,
+);
 
 const arg = extractArgumentExcerpt(
   'Nyhet uten normativt innhold. Tilsynet mener at selvkjørende biler bør begrenses i tettbygd strøk til teknologien er moden.',

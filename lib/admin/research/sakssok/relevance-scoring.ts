@@ -26,16 +26,11 @@ export const GENERIC_SEARCH_TERMS = new Set([
   'sikkerhet',
   'forskrift',
   'lov',
-  'forbud',
-  'reklame',
-  'fossil',
   'ansvar',
   'erstatningsansvar',
   'transport',
   'medlemskap',
   'harmonisering',
-  'motorferdsel',
-  'vegtransport',
   'til',
   'for',
   'med',
@@ -97,12 +92,9 @@ export function buildSearchConcepts(
     const base = token.toLowerCase();
     if (base.length < 3 || seen.has(base)) continue;
     seen.add(base);
-    let expanded = [...new Set(expandNorwegianToken(base, { corpusVocabulary }))];
-    if (/kjørende$/i.test(base)) {
-      const kjøring = base.replace(/kjørende$/i, 'kjøring');
-      expanded.push(kjøring, `${kjøring}s`);
-    }
-    const variants = expanded.filter((v) => v === base || v.length >= 5);
+    const variants = [
+      ...new Set(expandNorwegianToken(base, { corpusVocabulary })),
+    ].filter((v) => v === base || v.length >= 5);
     concepts.push({
       id: base,
       variants: variants.length > 0 ? variants : [base],

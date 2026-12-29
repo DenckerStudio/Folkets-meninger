@@ -11,6 +11,7 @@ import {
   searchLovdataForSubSearch,
 } from '@/lib/admin/research/sakssok/legal-search-terms';
 import {
+  proposeEurLexSearchQueryWithLocalAi,
   rerankSakssokCandidatesWithLocalAi,
   type LegalSearchHints,
 } from '@/lib/admin/research/sakssok/local-ai';
@@ -20,7 +21,7 @@ import {
   type SakssokRelevanceProfile,
 } from '@/lib/admin/research/sakssok/query-terms';
 import { filterSourceHits } from '@/lib/admin/research/sakssok/hit-relevance';
-import { buildEurLexFallbackQuery } from '@/lib/admin/research/sakssok/eurlex-fallback-terms';
+import { sakssokLog, sakssokLogTiming } from '@/lib/admin/research/sakssok/run-log';
 import {
   fagmedierRowsToHits,
   rankFagmedierForQuery as rankFagmedierRowsForProfile,
@@ -351,17 +352,20 @@ export async function runSubSearch(
             bodyText: row.excerpt,
           }));
         const fallbackPlan = englishEurLexFallbackPlan(hints);
-        const builtFallback =
-          buildEurLexFallbackQuery(ctx.problemStatement, hints) ??
-          ('skip' in fallbackPlan ? '' : fallbackPlan.query);
-        const fallbackQuery = builtFallback;
+        let fallbackQuery = 'skip' in fallbackPlan ? '' : fallbackPlan.query;
+        if (!fallbackQuery.trim()) {
+          fallbackQuery = (await proposeEurLexSearchQueryWithLocalAi(ctx.problemStatement)) ?? '';
+          if (fallbackQuery) {
+            sakssokLog('eurlex_ai_query', { query_len: fallbackQuery.length });
+          }
+        }
         const eur = await searchEurLexForEosReferences(eosRefs, fallbackQuery, {
           norwegianRankTerms: meaningfulQueryTerms(searchQuery),
           englishRankTerms: hints.englishTerms,
         });
         const eurErrors: string[] = [];
         if (eur.error) eurErrors.push(eur.error);
-        if ('skip' in fallbackPlan && eosRefs.length > 0) {
+        if ('skip' in fallbackPlan && !fallbackQuery.trim() && eosRefs.length > 0) {
           eurErrors.push(fallbackPlan.reason);
         }
         hits = dedupeHits([
@@ -419,11 +423,9 @@ export async function enrichHitsWithPageText(
   } = {},
 ): Promise<SakssokSourceHit[]> {
   const cap = options.maxFetches ?? 6;
-  const priorityDomains = ['vegvesen.no', 'stortinget.no', 'regjeringen.no'];
   const sorted = [...hits].sort((a, b) => {
     const score = (hit: SakssokSourceHit) => {
       let s = 0;
-      if (priorityDomains.some((d) => hit.domain.includes(d))) s += 4;
       if (!hit.bodyText && !hit.unreadable) s += 2;
       if (hit.sourceType === 'stortinget' || hit.sourceType === 'etat') s += 1;
       return s;

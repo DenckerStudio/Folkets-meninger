@@ -1,5 +1,6 @@
 import { applyClaimValidation, dropOrFlagClaims } from '@/lib/admin/research/sakssok/claim-validator';
 import {
+  clipAtSentenceBoundary,
   extractArgumentExcerpt,
   extractPositionHolderLabel,
   extractRelevantExcerpt,
@@ -9,7 +10,7 @@ import {
   haystackForHit,
 } from '@/lib/admin/research/sakssok/hit-relevance';
 import {
-  classifySourceStanceWithLocalAi,
+  extractArgumentsFromSourceWithLocalAi,
   writeStatusSummaryWithLocalAi,
 } from '@/lib/admin/research/sakssok/local-ai';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
@@ -28,30 +29,6 @@ function sourceLabelForHit(hit: SakssokSourceHit): string {
   return hit.outlet?.trim() || hit.domain || 'Kilde';
 }
 
-const AGAINST_RE = /\bmot\b|kritiser|kritikk|bekymr|risiko|farlig|\bnei\b/i;
-const FOR_RE =
-  /\bstøtte[r]?\b|\bargumenter\s+for\b|\bpositiv\b|\bfavør\b|\bfordel\b|\bja\b/i;
-
-function heuristicStance(hit: SakssokSourceHit): 'for' | 'against' | 'neutral' {
-  const hay = `${hit.title} ${hit.bodyText ?? hit.snippet}`;
-  if (AGAINST_RE.test(hay)) return 'against';
-  if (FOR_RE.test(hay)) return 'for';
-  return 'neutral';
-}
-
-async function stanceForHit(
-  hit: SakssokSourceHit,
-  problemStatement: string,
-): Promise<'for' | 'against' | 'neutral'> {
-  const fromAi = await classifySourceStanceWithLocalAi({
-    problemStatement,
-    title: hit.title,
-    excerpt: hit.bodyText ?? hit.snippet,
-  });
-  if (fromAi) return fromAi;
-  return heuristicStance(hit);
-}
-
 function holderKindForHit(
   hit: SakssokSourceHit,
 ): SakssokClaim['holder_kind'] {
@@ -66,10 +43,10 @@ function holderKindForHit(
 function claimFromHit(
   hit: SakssokSourceHit,
   text: string,
-  profile: SakssokRelevanceProfile,
+  holderOverride?: string | null,
 ): SakssokClaim {
   const sourceText = hit.bodyText ?? hit.snippet;
-  const holder = extractPositionHolderLabel(text);
+  const holder = holderOverride?.trim() || extractPositionHolderLabel(text);
   const base = {
     text: text.trim(),
     url: hit.url,
@@ -101,50 +78,58 @@ function pickRegulationHit(
   return best;
 }
 
+async function collectArgumentsFromSources(
+  hits: SakssokSourceHit[],
+  problemStatement: string,
+  profile: SakssokRelevanceProfile,
+): Promise<{ rawFor: SakssokClaim[]; rawAgainst: SakssokClaim[] }> {
+  const rawFor: SakssokClaim[] = [];
+  const rawAgainst: SakssokClaim[] = [];
+  const pool = hits
+    .filter((h) => (h.bodyText ?? h.snippet).trim().length >= 100)
+    .slice(0, 12);
+
+  for (const hit of pool) {
+    const source = hit.bodyText ?? hit.snippet;
+    const fromAi = await extractArgumentsFromSourceWithLocalAi({
+      problemStatement,
+      title: hit.title,
+      sourceText: source,
+    });
+
+    if (fromAi && fromAi.length > 0) {
+      for (const arg of fromAi) {
+        const text = clipAtSentenceBoundary(arg.quote, 320);
+        const claim = claimFromHit(hit, text, arg.holder);
+        if (arg.stance === 'for') rawFor.push(claim);
+        else rawAgainst.push(claim);
+      }
+      continue;
+    }
+
+    const excerpt = extractArgumentExcerpt(source, profile, 300);
+    if (!excerpt) continue;
+    const claim = claimFromHit(hit, excerpt);
+    rawFor.push(claim);
+  }
+
+  return { rawFor, rawAgainst };
+}
+
 export async function buildDossierFromHits(input: {
   problemStatement: string;
   hits: SakssokSourceHit[];
   loadNotes?: string[];
   relevanceProfile: SakssokRelevanceProfile;
+  englishTerms?: string[];
 }): Promise<SakssokDossier> {
-  const relevantHits = filterHitsForDossier(input.hits, input.relevanceProfile);
+  const relevantHits = filterHitsForDossier(input.hits, input.relevanceProfile, {
+    englishTerms: input.englishTerms ?? [],
+  });
   const lovhits = relevantHits.filter((h) => h.sourceType === 'lovdata');
   const primaryLov = pickRegulationHit(lovhits, input.relevanceProfile);
-  const nonLov = relevantHits.filter((h) => h.sourceType !== 'lovdata');
 
-  const forHits: SakssokSourceHit[] = [];
-  const againstHits: SakssokSourceHit[] = [];
-  const neutralHits: SakssokSourceHit[] = [];
-
-  for (const hit of nonLov.slice(0, 24)) {
-    const stance = await stanceForHit(hit, input.problemStatement);
-    if (stance === 'for') forHits.push(hit);
-    else if (stance === 'against') againstHits.push(hit);
-    else neutralHits.push(hit);
-  }
-
-  const argumentPool = [...forHits, ...againstHits, ...neutralHits];
-  const rawFor: SakssokClaim[] = [];
-  const rawAgainst: SakssokClaim[] = [];
-  for (const hit of argumentPool) {
-    const source = hit.bodyText ?? hit.snippet;
-    const excerpt = extractArgumentExcerpt(source, input.relevanceProfile, 300);
-    if (!excerpt) continue;
-    const stance = await stanceForHit(hit, input.problemStatement);
-    const claim = claimFromHit(hit, excerpt, input.relevanceProfile);
-    if (stance === 'for') rawFor.push(claim);
-    else if (stance === 'against') rawAgainst.push(claim);
-  }
-
-  const argumentsFor = verifiedClaims(rawFor.filter((c) => isKnownIsoDate(c.date))).slice(0, 6);
-  const argumentsAgainst = verifiedClaims(
-    rawAgainst.filter((c) => isKnownIsoDate(c.date)),
-  ).slice(0, 6);
-  const claimsWithoutDate = verifiedClaims(
-    [...rawFor, ...rawAgainst].filter((c) => !isKnownIsoDate(c.date)),
-  );
-
-  const positionHits = [...neutralHits, ...forHits, ...againstHits].filter((h) =>
+  const positionHits = relevantHits.filter((h) =>
     ['etat', 'interesseorganisasjon', 'regjeringen', 'stortinget'].includes(h.sourceType),
   );
   const positions = verifiedClaims(
@@ -153,10 +138,24 @@ export async function buildDossierFromHits(input: {
       .map((hit) => {
         const source = hit.bodyText ?? hit.snippet;
         const text = extractRelevantExcerpt(source, input.relevanceProfile, 320);
-        return claimFromHit(hit, text, input.relevanceProfile);
+        return claimFromHit(hit, text);
       })
       .filter((c) => c.text.length >= 40),
   ).slice(0, 8);
+
+  const { rawFor, rawAgainst } = await collectArgumentsFromSources(
+    relevantHits,
+    input.problemStatement,
+    input.relevanceProfile,
+  );
+
+  const argumentsFor = verifiedClaims(rawFor.filter((c) => isKnownIsoDate(c.date))).slice(0, 6);
+  const argumentsAgainst = verifiedClaims(
+    rawAgainst.filter((c) => isKnownIsoDate(c.date)),
+  ).slice(0, 6);
+  const claimsWithoutDate = verifiedClaims(
+    [...rawFor, ...rawAgainst].filter((c) => !isKnownIsoDate(c.date)),
+  );
 
   const timeline = relevantHits
     .filter((h) => isKnownIsoDate(resolveHitIsoDate(h)))
