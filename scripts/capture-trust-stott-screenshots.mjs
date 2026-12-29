@@ -32,7 +32,7 @@ const expectedStartFragment = new Intl.DateTimeFormat('nb-NO', {
 console.log('screenshot support-pool period_start:', screenshotPool.period_start);
 console.log('expected start label fragment:', expectedStartFragment);
 
-const shots = [
+const allShots = [
   { name: 'stott-mobile-light', path: '/stott', ...devices['iPhone 13'], theme: 'light' },
   { name: 'stott-mobile-dark', path: '/stott', ...devices['iPhone 13'], theme: 'dark' },
   {
@@ -66,7 +66,37 @@ const shots = [
     theme: 'dark',
     openMobileMenu: true,
   },
+  { name: 'faq-mobile-light', path: '/faq', ...devices['iPhone 13'], theme: 'light' },
+  {
+    name: 'faq-desktop-light',
+    path: '/faq',
+    viewport: { width: 1280, height: 900 },
+    theme: 'light',
+  },
+  { name: 'faq-mobile-dark', path: '/faq', ...devices['iPhone 13'], theme: 'dark', assertFaqCards: true },
+  {
+    name: 'faq-desktop-dark',
+    path: '/faq',
+    viewport: { width: 1280, height: 900 },
+    theme: 'dark',
+    assertFaqCards: true,
+  },
+  { name: 'om-oss-mobile-dark', path: '/om-oss', ...devices['iPhone 13'], theme: 'dark' },
+  {
+    name: 'om-oss-desktop-dark',
+    path: '/om-oss',
+    viewport: { width: 1280, height: 900 },
+    theme: 'dark',
+  },
 ];
+
+const captureSet = process.env.CAPTURE_SET ?? 'all';
+const shots =
+  captureSet === 'faq-om'
+    ? allShots.filter((shot) => shot.path === '/faq' || shot.path === '/om-oss')
+    : captureSet === 'trust-stott'
+      ? allShots.filter((shot) => ['/stott', '/personvern'].includes(shot.path) || shot.openMobileMenu)
+      : allShots;
 
 function themeInitScript({ storageKey, mode }) {
   const isDark = mode === 'dark';
@@ -122,6 +152,29 @@ async function assertStylesLoaded(page) {
   }
 }
 
+async function assertFaqCardsThemed(page) {
+  await page.getByRole('heading', { name: /Spørsmål vi ofte får/i }).waitFor({ timeout: 30_000 });
+  const cardLooksThemed = await page.evaluate(() => {
+    const firstCard = document.querySelector('[id^="faq-"]')?.parentElement;
+    if (!firstCard) return false;
+    const { backgroundColor, color } = window.getComputedStyle(firstCard);
+    const isDark = document.documentElement.classList.contains('dark');
+    if (!isDark) return true;
+    const rgb = backgroundColor.match(/\d+/g);
+    if (!rgb || rgb.length < 3) return false;
+    const lum = (Number(rgb[0]) * 0.299 + Number(rgb[1]) * 0.587 + Number(rgb[2]) * 0.114) / 255;
+    const textRgb = color.match(/\d+/g);
+    const textLum =
+      textRgb && textRgb.length >= 3
+        ? (Number(textRgb[0]) * 0.299 + Number(textRgb[1]) * 0.587 + Number(textRgb[2]) * 0.114) / 255
+        : 0;
+    return lum < 0.45 && textLum > 0.55;
+  });
+  if (!cardLooksThemed) {
+    throw new Error('FAQ cards still look like light blocks in dark mode');
+  }
+}
+
 async function assertStottGoal(page) {
   await page.getByRole('heading', { name: /Oppgradering av sikkerhet/i }).waitFor({ timeout: 30_000 });
   const bodyText = await page.locator('main').innerText();
@@ -165,6 +218,10 @@ for (const shot of shots) {
 
   if (shot.path === '/stott') {
     await assertStottGoal(page);
+  }
+
+  if (shot.assertFaqCards) {
+    await assertFaqCardsThemed(page);
   }
 
   if (shot.openMobileMenu) {
