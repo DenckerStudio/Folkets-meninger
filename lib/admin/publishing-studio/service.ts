@@ -573,6 +573,26 @@ export async function createAutoSomeDraftIfAbsent(
   return { status: 'created', draft, tableMissing: false };
 }
 
+export async function updateAutoSomeDraftContent(
+  id: string,
+  patch: {
+    body_text?: string;
+    link_url?: string | null;
+    thread_parts?: unknown;
+    quality_gate?: unknown;
+    case_key?: string | null;
+    internal_fact_receipt?: Record<string, unknown>;
+  },
+): Promise<{ ok: boolean; error?: string }> {
+  const service = getServiceSupabase();
+  const { error } = await service.from('publishing_some_drafts').update(patch).eq('id', id);
+  if (error) {
+    logPostgrestError('[admin/publishing-studio] auto update some', error);
+    return { ok: false, error: error.message };
+  }
+  return { ok: true };
+}
+
 export async function listNewsletterDraftsForAdmin(): Promise<{
   drafts: NewsletterDraftRow[];
   tableMissing: boolean;

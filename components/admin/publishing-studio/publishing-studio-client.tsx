@@ -757,7 +757,7 @@ export function PublishingStudioClient({
                       {someForm.threadParts.map((part, index) => (
                         <div key={part.partIndex} className="space-y-2">
                           <label
-                            htmlFor={`some-thread-${part.partIndex}`}
+                            htmlFor={index === 0 ? 'some-body' : `some-thread-${part.partIndex}`}
                             className="text-xs font-medium text-muted-foreground"
                           >
                             Del {index + 1}

@@ -97,4 +97,24 @@ const repeatThread = runSomeQualityGates({
 });
 assert.equal(repeatThread.ok, false);
 
+const decidedCorpus =
+  'Stortinget gjennomførte votering 10. november 2026. Forslaget ble vedtatt med 72 stemmer for og 29 mot.';
+const decidedNoOutcome = runSomeQualityGates({
+  ...base,
+  sourceCorpus: decidedCorpus,
+  generationFingerprint: 'sak:200431:vote:2026-11-10:bluesky',
+  threadParts: [
+    {
+      partIndex: 0,
+      bodyText: 'Regjeringen har fremmet endringer i tollreglene for netthandel.',
+    },
+    {
+      partIndex: 1,
+      bodyText: 'Endringene gjelder import fra utenlandske nettbutikker og tollgrenser.',
+    },
+  ],
+  bodyText: 'Regjeringen har fremmet endringer i tollreglene for netthandel.',
+});
+assert.equal(decidedNoOutcome.ok, false);
+
 console.log('lib/admin/publishing-studio/some-motor/quality-gates.test.ts: ok');

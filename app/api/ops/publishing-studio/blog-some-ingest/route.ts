@@ -1,9 +1,16 @@
+import { after } from 'next/server';
 import { z } from 'zod';
 import { verifyOpsSecret } from '@/lib/ops-auth';
-import { ingestBlogSomeDraftFromOps } from '@/lib/admin/publishing-studio/some-motor/blog-some-ingest-ops';
+import {
+  blogComposeStatusFromReceipt,
+  blogSomeStubThreadParts,
+  completeBlogSomeDraftCompose,
+  findBlogSomeDraftForIngest,
+  ingestBlogSomeDraftFromOps,
+  prepareBlogSomeIngestContext,
+} from '@/lib/admin/publishing-studio/some-motor/blog-some-ingest-ops';
 import { createAutoSomeDraftIfAbsent } from '@/lib/admin/publishing-studio/service';
 import { PUBLISHING_SOME_CHANNELS } from '@/lib/admin/publishing-studio/channels';
-import { buildSomeDraftStorageQualityFields } from '@/lib/admin/publishing-studio/some-quality-storage';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,46 +43,63 @@ export async function POST(request: Request) {
     return Response.json({ error: 'Ugyldig forespørsel' }, { status: 400 });
   }
 
-  const result = await ingestBlogSomeDraftFromOps(parsed.data);
-  if (!result.ok) {
-    return Response.json(
-      { ok: false, error: result.error, qualityGate: result.qualityGate ?? null },
-      { status: 422 },
-    );
-  }
-
-  if (result.dryRun) {
+  if (parsed.data.dry_run === true) {
+    const result = await ingestBlogSomeDraftFromOps(parsed.data);
+    if (!result.ok) {
+      return Response.json(
+        { ok: false, error: result.error, qualityGate: result.qualityGate ?? null },
+        { status: 422 },
+      );
+    }
     return Response.json({ ok: true, dryRun: true, preview: result });
   }
 
-  const storage = buildSomeDraftStorageQualityFields({
-    channel: parsed.data.channel,
-    bodyText: result.bodyText,
-    linkUrl: result.linkUrl,
-    hashtags: ['#FolketsMeninger'],
-    threadParts: result.threadParts,
-    relatedKind: 'blog',
-    relatedId: parsed.data.slug,
-    generationFingerprint: result.generationFingerprint,
-    internalFactReceipt: { cmsId: parsed.data.cms_id, sources: [{ url: result.linkUrl }] },
-    sourceCorpus: parsed.data.body_markdown,
-  });
+  const prepared = await prepareBlogSomeIngestContext(parsed.data);
+  if (!prepared.ok) {
+    return Response.json({ ok: false, error: prepared.error }, { status: 422 });
+  }
+  const { ctx } = prepared;
+
+  const existing = await findBlogSomeDraftForIngest(ctx);
+  if (existing) {
+    const composeStatus = blogComposeStatusFromReceipt(existing.internalFactReceipt ?? {});
+    if (composeStatus === 'ready') {
+      return Response.json({ ok: true, duplicate: true, draft: existing });
+    }
+    if (composeStatus === 'pending') {
+      return Response.json({ ok: true, composing: true, draft: existing });
+    }
+    after(() => {
+      void completeBlogSomeDraftCompose(existing.id, ctx).catch((error) => {
+        console.error('blog-some-ingest background compose failed', error);
+      });
+    });
+    return Response.json({ ok: true, composing: true, retry: true, draft: existing });
+  }
+
+  const stubParts = blogSomeStubThreadParts(ctx.suggestedLead);
+  const stubBody = stubParts[0]?.bodyText ?? ctx.suggestedLead;
+  const pendingGate = {
+    ok: false,
+    reasons: ['Trådtekst genereres.'],
+    checkedAt: new Date().toISOString(),
+  };
 
   const inserted = await createAutoSomeDraftIfAbsent(
     {
-      channel: parsed.data.channel,
-      body_text: result.bodyText,
-      link_url: result.linkUrl,
+      channel: ctx.channel,
+      body_text: stubBody,
+      link_url: ctx.linkUrl,
       hashtags: ['#FolketsMeninger'],
       related_kind: 'blog',
-      related_id: parsed.data.slug,
-      related_title: parsed.data.title,
-      generation_fingerprint: result.generationFingerprint,
+      related_id: ctx.slug,
+      related_title: ctx.title,
+      generation_fingerprint: ctx.generationFingerprint,
       auto_source_kind: 'blog',
-      internal_fact_receipt: { cmsId: parsed.data.cms_id },
-      case_key: storage.case_key,
-      thread_parts: result.threadParts,
-      quality_gate: result.qualityGate,
+      internal_fact_receipt: { cmsId: parsed.data.cms_id, blogComposeStatus: 'pending' },
+      case_key: ctx.issueId != null ? `sak:${ctx.issueId}` : null,
+      thread_parts: stubParts,
+      quality_gate: pendingGate,
     },
     null,
   );
@@ -83,12 +107,19 @@ export async function POST(request: Request) {
   if (inserted.tableMissing) {
     return Response.json({ error: 'Tabellen publishing_some_drafts mangler.' }, { status: 503 });
   }
-  if (inserted.status === 'duplicate') {
-    return Response.json({ ok: true, duplicate: true, draft: inserted.draft });
+  if (inserted.status === 'duplicate' && inserted.draft) {
+    return Response.json({ ok: true, composing: true, duplicate: true, draft: inserted.draft });
   }
-  if (inserted.status !== 'created') {
+  if (inserted.status !== 'created' || !inserted.draft) {
     return Response.json({ error: inserted.error ?? 'Lagring feilet' }, { status: 500 });
   }
 
-  return Response.json({ ok: true, draft: inserted.draft });
+  const draftId = inserted.draft.id;
+  after(() => {
+    void completeBlogSomeDraftCompose(draftId, ctx).catch((error) => {
+      console.error('blog-some-ingest background compose failed', error);
+    });
+  });
+
+  return Response.json({ ok: true, composing: true, draft: inserted.draft }, { status: 202 });
 }

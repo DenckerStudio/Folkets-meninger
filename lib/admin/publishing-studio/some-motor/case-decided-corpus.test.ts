@@ -21,6 +21,20 @@ assert.equal(
   postTextUsesPresentProposalAboutDecidedCase('FrP foreslår en tydelig integreringskontrakt.', decided),
   true,
 );
+assert.equal(
+  postTextUsesPresentProposalAboutDecidedCase(
+    'Høyre-representantene har fremmet forslag om nye tollgrenser.',
+    decided,
+  ),
+  true,
+);
+assert.equal(
+  postTextUsesPresentProposalAboutDecidedCase(
+    'Stortinget vedtok forslaget med 72 stemmer for 10. november 2026.',
+    decided,
+  ),
+  false,
+);
 
 const committeeFuture = `
 Komiteen tilrår at forslaget ikke vedtas. Behandling i Stortinget er planlagt 7. januar 2027. Saken er ikke ferdigbehandlet.

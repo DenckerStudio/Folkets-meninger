@@ -9,6 +9,11 @@ import { verifySomeLinkShowsArticle } from '@/lib/admin/publishing-studio/some-m
 import { runSomeQualityGates } from '@/lib/admin/publishing-studio/some-motor/quality-gates';
 import { createShlinkShortUrlSequential } from '@/lib/admin/publishing-studio/some-motor/short-link';
 import { rejectInternalOrLowQualityBlogSomeBody } from '@/lib/admin/publishing-studio/some-motor/blog-ingest-body-validation';
+import {
+  findSomeDraftByGenerationFingerprint,
+  updateAutoSomeDraftContent,
+} from '@/lib/admin/publishing-studio/service';
+import { buildSomeDraftStorageQualityFields } from '@/lib/admin/publishing-studio/some-quality-storage';
 import { listPublishedBlogPosts } from '@/lib/blog/service';
 import { PUBLIC_APP_URL, routes } from '@/lib/routes';
 
@@ -21,6 +26,19 @@ export type BlogSomeOpsIngestBody = {
   channel: PublishingSomeChannel;
   /** Når satt: ikke lagre, bare forhåndsvis. */
   dry_run?: boolean;
+};
+
+export type BlogSomePreparedContext = {
+  cmsId: string;
+  slug: string;
+  title: string;
+  channel: PublishingSomeChannel;
+  corpus: string;
+  suggestedLead: string;
+  linkUrl: string;
+  publicUrl: string;
+  issueId: string | null;
+  generationFingerprint: string;
 };
 
 export type BlogSomeOpsIngestResult =
@@ -36,9 +54,18 @@ export type BlogSomeOpsIngestResult =
     }
   | { ok: false; error: string; qualityGate?: { ok: boolean; reasons: string[] } };
 
-export async function ingestBlogSomeDraftFromOps(
+export type BlogSomeComposeReceiptStatus = 'pending' | 'ready' | 'failed';
+
+export function blogComposeStatusFromReceipt(
+  receipt: Record<string, unknown> | null | undefined,
+): BlogSomeComposeReceiptStatus | null {
+  const raw = receipt?.blogComposeStatus;
+  return raw === 'pending' || raw === 'ready' || raw === 'failed' ? raw : null;
+}
+
+export async function prepareBlogSomeIngestContext(
   body: BlogSomeOpsIngestBody,
-): Promise<BlogSomeOpsIngestResult> {
+): Promise<{ ok: true; ctx: BlogSomePreparedContext } | { ok: false; error: string }> {
   const slug = body.slug.trim();
   const channel = body.channel;
   if (!slug) return { ok: false, error: 'Mangler slug.' };
@@ -78,18 +105,43 @@ export async function ingestBlogSomeDraftFromOps(
   const short = await createShlinkShortUrlSequential(publicUrl, { tags: ['some', 'blog'] });
   if (short.ok) linkUrl = short.shortUrl.shortUrl;
 
-  const threadResult = await composeSomeThreadWithOptionalLlm({
+  const generationFingerprint = blogChannelGenerationFingerprint(
+    { fingerprint: `blog:${slug}` },
     channel,
-    corpus,
-    lead: suggestedLead,
-    linkUrl,
-    hashtags: ['#FolketsMeninger'],
-    generationFingerprint: blogChannelGenerationFingerprint({ fingerprint: `blog:${slug}` }, channel),
-    internalFactReceipt: {
+  );
+
+  return {
+    ok: true,
+    ctx: {
       cmsId: body.cms_id,
-      sources: [{ url: publicUrl, label: 'Blogg' }],
+      slug,
+      title: body.title,
+      channel,
+      corpus,
+      suggestedLead,
+      linkUrl,
+      publicUrl,
+      issueId,
+      generationFingerprint,
     },
-    relatedTitle: body.title,
+  };
+}
+
+export async function composeBlogSomeThreadFromPrepared(
+  ctx: BlogSomePreparedContext,
+): Promise<BlogSomeOpsIngestResult> {
+  const threadResult = await composeSomeThreadWithOptionalLlm({
+    channel: ctx.channel,
+    corpus: ctx.corpus,
+    lead: ctx.suggestedLead,
+    linkUrl: ctx.linkUrl,
+    hashtags: ['#FolketsMeninger'],
+    generationFingerprint: ctx.generationFingerprint,
+    internalFactReceipt: {
+      cmsId: ctx.cmsId,
+      sources: [{ url: ctx.publicUrl, label: 'Blogg' }],
+    },
+    relatedTitle: ctx.title,
   });
   if (!threadResult.ok) {
     return {
@@ -103,31 +155,32 @@ export async function ingestBlogSomeDraftFromOps(
     return { ok: false, error: 'Kunne ikke komponere trådtekst fra bloggkilden.' };
   }
 
-  const linkCheck = await verifySomeLinkShowsArticle(linkUrl);
+  const linkCheck = await verifySomeLinkShowsArticle(ctx.linkUrl);
   const caseKey =
-    issueId != null
-      ? `sak:${issueId}`
+    ctx.issueId != null
+      ? `sak:${ctx.issueId}`
       : resolveSomeCaseKey({
           relatedKind: 'blog',
-          relatedId: slug,
-          issueId,
+          relatedId: ctx.slug,
+          issueId: ctx.issueId,
         });
 
   const qualityGate = runSomeQualityGates({
-    channel,
+    channel: ctx.channel,
     bodyText: primaryBody,
-    linkUrl,
+    linkUrl: ctx.linkUrl,
     hashtags: ['#FolketsMeninger'],
     threadParts,
-    sourceCorpus: corpus,
-    generationFingerprint: blogChannelGenerationFingerprint({ fingerprint: `blog:${slug}` }, channel),
+    sourceCorpus: ctx.corpus,
+    generationFingerprint: ctx.generationFingerprint,
     caseKey,
     canonicalCaseKey: caseKey,
     linkReachable: linkCheck.ok,
     internalFactReceipt: {
-      cmsId: body.cms_id,
-      sources: [{ url: publicUrl, label: 'Blogg' }],
+      cmsId: ctx.cmsId,
+      sources: [{ url: ctx.publicUrl, label: 'Blogg' }],
     },
+    relatedTitle: ctx.title,
   });
 
   if (!qualityGate.ok) {
@@ -140,12 +193,78 @@ export async function ingestBlogSomeDraftFromOps(
 
   return {
     ok: true,
-    dryRun: body.dry_run === true,
-    generationFingerprint: blogChannelGenerationFingerprint({ fingerprint: `blog:${slug}` }, channel),
+    dryRun: false,
+    generationFingerprint: ctx.generationFingerprint,
     caseKey,
     bodyText: primaryBody,
     threadParts,
-    linkUrl,
+    linkUrl: ctx.linkUrl,
     qualityGate,
   };
+}
+
+export async function ingestBlogSomeDraftFromOps(
+  body: BlogSomeOpsIngestBody,
+): Promise<BlogSomeOpsIngestResult> {
+  const prepared = await prepareBlogSomeIngestContext(body);
+  if (!prepared.ok) {
+    return { ok: false, error: prepared.error };
+  }
+  const composed = await composeBlogSomeThreadFromPrepared(prepared.ctx);
+  if (!composed.ok) return composed;
+  return { ...composed, dryRun: body.dry_run === true };
+}
+
+export async function findBlogSomeDraftForIngest(ctx: BlogSomePreparedContext) {
+  return findSomeDraftByGenerationFingerprint(ctx.channel, ctx.generationFingerprint);
+}
+
+export function blogSomeStubThreadParts(lead: string): Array<{ partIndex: number; bodyText: string }> {
+  const text = lead.trim() || 'Trådtekst genereres …';
+  return [{ partIndex: 0, bodyText: text }];
+}
+
+export async function completeBlogSomeDraftCompose(draftId: string, ctx: BlogSomePreparedContext): Promise<void> {
+  const composed = await composeBlogSomeThreadFromPrepared(ctx);
+  if (!composed.ok) {
+    await updateAutoSomeDraftContent(draftId, {
+      quality_gate: {
+        ok: false,
+        reasons: [composed.error, ...(composed.qualityGate?.reasons ?? [])].filter(Boolean),
+        checkedAt: new Date().toISOString(),
+      },
+      internal_fact_receipt: {
+        cmsId: ctx.cmsId,
+        blogComposeStatus: 'failed',
+        blogComposeError: composed.error,
+      },
+    });
+    return;
+  }
+
+  const storage = buildSomeDraftStorageQualityFields({
+    channel: ctx.channel,
+    bodyText: composed.bodyText,
+    linkUrl: composed.linkUrl,
+    hashtags: ['#FolketsMeninger'],
+    threadParts: composed.threadParts,
+    relatedKind: 'blog',
+    relatedId: ctx.slug,
+    generationFingerprint: composed.generationFingerprint,
+    internalFactReceipt: { cmsId: ctx.cmsId, sources: [{ url: ctx.publicUrl, label: 'Blogg' }] },
+    sourceCorpus: ctx.corpus,
+  });
+
+  await updateAutoSomeDraftContent(draftId, {
+    body_text: composed.bodyText,
+    link_url: composed.linkUrl,
+    thread_parts: composed.threadParts,
+    case_key: storage.case_key,
+    quality_gate: composed.qualityGate,
+    internal_fact_receipt: {
+      cmsId: ctx.cmsId,
+      blogComposeStatus: 'ready',
+      sources: [{ url: ctx.publicUrl, label: 'Blogg' }],
+    },
+  });
 }

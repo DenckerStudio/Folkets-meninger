@@ -2,9 +2,13 @@ import { milestoneFromGenerationFingerprint, parseSakMilestone } from '@/lib/adm
 
 /** Endelig utfall — ikke komiteens tilråding før votering. */
 const DECIDED_OUTCOME_RE =
-  /\b(ikke vedtatt|ble ikke vedtatt|vedtok|vedtak|avgjort|innstillingen ble vedtatt)\b/i;
+  /\b(ikke vedtatt|ble ikke vedtatt|vedtok|vedtak|avgjort|innstillingen ble vedtatt|ferdigbehandlet)\b/i;
 
-const PRESENT_PROPOSAL_RE = /\bforeslår\b/i;
+/** Stortingsvedtak eller tydelig votering — påkrevd i tråd når saken er avgjort. */
+const VOTE_OUTCOME_RE =
+  /\b(ikke vedtatt|ble ikke vedtatt|vedtok|vedtatt med \d+ stemmer|ble vedtatt|stemte for|stemte mot|avslått|innstillingen ble vedtatt|ferdigbehandlet|voteringen)\b/i;
+
+const PROPOSAL_FRAMING_RE = /\b(foreslår|har fremmet|fremmet forslag|legger fram|la fram forslag)\b/i;
 
 const COMMITTEE_RECOMMENDS_NO_RE = /\btilrår at forslaget ikke vedtas\b/i;
 
@@ -99,10 +103,21 @@ export function fingerprintIndicatesPastVote(
   return voteDay.getTime() < now.getTime();
 }
 
+export function threadTextStatesVoteOutcome(text: string): boolean {
+  const t = text.replace(/\s+/g, ' ').trim();
+  if (!t) return false;
+  return VOTE_OUTCOME_RE.test(t);
+}
+
+export function decidedCaseThreadMissingVoteOutcome(combinedThreadText: string, decided: boolean): boolean {
+  if (!decided) return false;
+  return !threadTextStatesVoteOutcome(combinedThreadText);
+}
+
 export function postTextUsesPresentProposalAboutDecidedCase(text: string, decided: boolean): boolean {
   if (!decided) return false;
-  if (!PRESENT_PROPOSAL_RE.test(text)) return false;
-  if (DECIDED_OUTCOME_RE.test(text)) return false;
+  if (!PROPOSAL_FRAMING_RE.test(text)) return false;
+  if (threadTextStatesVoteOutcome(text)) return false;
   return true;
 }
 

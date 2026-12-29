@@ -9,6 +9,7 @@ import { channelFromGenerationFingerprint } from '@/lib/admin/publishing-studio/
 import {
   draftIndicatesDecidedCase,
   postTextUsesPresentProposalAboutDecidedCase,
+  decidedCaseThreadMissingVoteOutcome,
 } from '@/lib/admin/publishing-studio/some-motor/case-decided';
 import { runSomeMotorEditorialGuard } from '@/lib/admin/publishing-studio/some-motor/editorial-guard';
 import { textContainsRedaksjonsmerknad } from '@/lib/admin/publishing-studio/some-motor/redaksjonsmerknad';
@@ -191,6 +192,9 @@ export function runSomeQualityGates(input: SomeQualityGateContext): SomeQualityG
       .join(' ');
     const thin = rejectThinOrUnclearSomePost(combinedThread, input.relatedTitle);
     if (thin) pushReason(reasons, thin);
+    if (decidedCaseThreadMissingVoteOutcome(combinedThread, decided)) {
+      pushReason(reasons, 'Avgjort sak må oppgi votering eller utfall i tråden.');
+    }
   }
 
   const earlierPartTexts: string[] = [];
@@ -209,7 +213,7 @@ export function runSomeQualityGates(input: SomeQualityGateContext): SomeQualityG
       pushReason(reasons, `${label} slutter midt i en setning eller med «kl.».`);
     }
     if (postTextUsesPresentProposalAboutDecidedCase(partText, decided)) {
-      pushReason(reasons, `${label} bruker «foreslår» om en allerede avgjort sak.`);
+      pushReason(reasons, `${label} framstiller forslag som pågående om en allerede avgjort sak.`);
     }
     checkBodyLength(
       input.channel,
