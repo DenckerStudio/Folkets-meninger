@@ -399,6 +399,12 @@ function SakssokDossierSections({
           <p className="text-muted-foreground text-sm">Ingen lovhenvisning funnet.</p>
         )}
       </Section>
+      {typeof dossier.argument_proposition === 'string' &&
+      dossier.argument_proposition.trim() ? (
+        <p className="text-sm font-medium" data-testid="sakssok-argument-proposition">
+          {String(dossier.argument_proposition)}
+        </p>
+      ) : null}
       {typeof dossier.arguments_extraction_note === 'string' &&
       dossier.arguments_extraction_note.trim() ? (
         <p

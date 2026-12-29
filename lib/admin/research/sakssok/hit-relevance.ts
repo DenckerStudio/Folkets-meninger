@@ -9,6 +9,7 @@ import {
   buildSubjectMatterProfile,
   haystackMatchesAnyEurLexEnglishQuery,
   haystackMatchesSubjectMatter,
+  haystackMatchesSubjectMatterRelaxed,
 } from '@/lib/admin/research/sakssok/subject-matter';
 
 export function haystackForHit(hit: SakssokSourceHit): string {
@@ -42,6 +43,57 @@ export function passesLovdataDossierRelevance(
     return false;
   }
   return true;
+}
+
+const AI_RELEVANCE_CANDIDATE_CAP = 72;
+
+/** Deterministisk dossier-treff + utvidet mengde til lokal AI-relevans. */
+export function buildAiRelevanceCandidateHits(
+  hits: SakssokSourceHit[],
+  profile: SakssokRelevanceProfile,
+  options: { englishQueries?: string[]; englishTerms?: string[] } = {},
+): { deterministic: SakssokSourceHit[]; candidates: SakssokSourceHit[] } {
+  const deterministic = filterHitsForDossier(hits, profile, options);
+  const deterministicIds = new Set(deterministic.map((h) => h.id));
+  const subject = profile.subjectMatter ?? buildSubjectMatterProfile(profile.query);
+  const englishQueries = [
+    ...(options.englishQueries ?? []),
+    ...(options.englishTerms?.filter((t) => t.includes(' ')) ?? []),
+  ];
+
+  const scoredExtras: Array<{ hit: SakssokSourceHit; score: number }> = [];
+  for (const hit of hits) {
+    if (deterministicIds.has(hit.id)) continue;
+    const hay = haystackForHit(hit);
+    if (hit.sourceType === 'eurlex') {
+      if (englishQueries.length > 0 && haystackMatchesAnyEurLexEnglishQuery(hay, englishQueries)) {
+        scoredExtras.push({ hit, score: 0.5 });
+      }
+      continue;
+    }
+    if (hit.sourceType === 'lovdata') {
+      if (passesLovdataDossierRelevance(hit, profile)) {
+        scoredExtras.push({ hit, score: textRelevanceScore(hay, profile) });
+      }
+      continue;
+    }
+    if (haystackMatchesSubjectMatterRelaxed(hay, subject)) {
+      scoredExtras.push({ hit, score: textRelevanceScore(hay, profile) });
+    }
+  }
+  scoredExtras.sort((a, b) => b.score - a.score);
+  const extras = scoredExtras
+    .slice(0, Math.max(0, AI_RELEVANCE_CANDIDATE_CAP - deterministic.length))
+    .map((row) => row.hit);
+
+  const candidates: SakssokSourceHit[] = [];
+  const seen = new Set<string>();
+  for (const hit of [...deterministic, ...extras]) {
+    if (seen.has(hit.id)) continue;
+    seen.add(hit.id);
+    candidates.push(hit);
+  }
+  return { deterministic, candidates };
 }
 
 export function filterHitsForDossier(

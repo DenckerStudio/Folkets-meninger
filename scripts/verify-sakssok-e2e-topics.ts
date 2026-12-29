@@ -14,6 +14,7 @@ import {
 } from '@/lib/admin/research/sakssok/search-sources';
 import { dedupeHitsByNormalizedTitle } from '@/lib/admin/research/fagmedier/title-dedupe';
 import { englishQueriesForDossierFilter } from '@/lib/admin/research/sakssok/english-filter-terms';
+import { buildAiRelevanceCandidateHits } from '@/lib/admin/research/sakssok/hit-relevance';
 import { filterHitsByLocalAiRelevance } from '@/lib/admin/research/sakssok/local-ai';
 import { isAnswerLlmConfigured } from '@/lib/blog/answer-llm';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
@@ -53,26 +54,36 @@ async function runTopic(problem: string) {
     });
     all.push(...enriched);
   }
-  let merged = dedupeHitsByNormalizedTitle(dedupeHits(all));
+  const mergedAll = dedupeHitsByNormalizedTitle(dedupeHits(all));
+  const englishForFilter = englishQueriesForDossierFilter(
+    ctx.legalHints.englishTerms,
+    ctx.eurLexEnglishQueries,
+  );
+  const { deterministic, candidates } = buildAiRelevanceCandidateHits(
+    mergedAll,
+    ctx.problemProfile,
+    { englishQueries: englishForFilter },
+  );
+  let merged = deterministic;
+  let hitsPreFilteredForDossier = false;
   const aiRelevant = await filterHitsByLocalAiRelevance({
     problemStatement: problem,
-    hits: merged.map((h) => ({
+    hits: candidates.map((h) => ({
       id: h.id,
       title: h.title,
       excerpt: (h.bodyText ?? h.snippet).slice(0, 400),
     })),
   });
   if (aiRelevant.kind === 'ok') {
-    merged = merged.filter((h) => aiRelevant.relevantIds.has(h.id));
+    merged = candidates.filter((h) => aiRelevant.relevantIds.has(h.id));
+    hitsPreFilteredForDossier = true;
   }
   const dossier = await buildDossierFromHits({
     problemStatement: problem,
     hits: merged,
     relevanceProfile: ctx.problemProfile,
-    englishQueries: englishQueriesForDossierFilter(
-      ctx.legalHints.englishTerms,
-      ctx.eurLexEnglishQueries,
-    ),
+    englishQueries: englishForFilter,
+    hitsPreFilteredForDossier,
   });
   return {
     duration_ms: Date.now() - started,

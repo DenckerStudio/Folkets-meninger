@@ -285,37 +285,64 @@ export type AiHitRelevanceResult =
   | { kind: 'failed' }
   | { kind: 'ok'; relevantIds: Set<string> };
 
+export type AiRelevanceBatchOutcome =
+  | { kind: 'failed' }
+  | { kind: 'keep_batch' }
+  | { kind: 'none' }
+  | { kind: 'selected'; relevantIds: Set<string> };
+
+export async function mergeAiRelevanceBatchFromModelIds(input: {
+  batchIds: string[];
+  modelIds: string[];
+}): Promise<Exclude<AiRelevanceBatchOutcome, { kind: 'failed' }>> {
+  const merged = mergeAiRelevanceBatchIds(input);
+  switch (merged.kind) {
+    case 'keep_batch':
+      return { kind: 'keep_batch' };
+    case 'none':
+      return { kind: 'none' };
+    case 'selected':
+      return { kind: 'selected', relevantIds: merged.relevantIds };
+    default: {
+      const _never: never = merged;
+      return _never;
+    }
+  }
+}
+
 async function filterHitBatchByLocalAi(input: {
   problemStatement: string;
   hits: Array<{ id: string; title: string; excerpt: string }>;
-}): Promise<Set<string> | 'failed' | 'invalid_only'> {
+}): Promise<AiRelevanceBatchOutcome> {
   const lines = input.hits.map(
     (h, i) =>
-      `${i + 1}. id=${h.id}\n   Tittel: ${h.title.slice(0, 160)}\n   ${h.excerpt.replace(/\s+/g, ' ').slice(0, 240)}`,
+      `${i + 1}. Tittel: ${h.title.slice(0, 160)}\n   ${h.excerpt.replace(/\s+/g, ' ').slice(0, 240)}`,
   );
   const prompt = `Problem: «${input.problemStatement.slice(0, 280)}»
 Velg kilder som tydelig handler om problemstillingen (ikke bare deler ett ord som «biler» eller «EU»).
-Svar KUN med JSON: {"relevant_ids": ["id1","id2"]} — bruk id-verdiene fra listen.
+Svar KUN med JSON: {"relevant_ids": ["1","3"]} — bruk kun tallene fra listen (1–${input.hits.length}), ikke andre id-er.
 Kilder:
 ${lines.join('\n')}`;
   try {
-    const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 45_000 });
+    const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 45_000, formatJson: true });
     const jsonMatch = raw.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) return 'failed';
+    if (!jsonMatch) return { kind: 'failed' };
     const parsed = JSON.parse(jsonMatch[0]) as { relevant_ids?: unknown };
-    if (!Array.isArray(parsed.relevant_ids)) return 'failed';
+    if (!Array.isArray(parsed.relevant_ids)) return { kind: 'failed' };
     const modelIds: string[] = [];
     for (const entry of parsed.relevant_ids) {
+      if (typeof entry === 'number' && Number.isFinite(entry)) {
+        modelIds.push(String(Math.trunc(entry)));
+        continue;
+      }
       if (typeof entry === 'string' && entry.trim()) modelIds.push(entry.trim());
     }
-    const merged = mergeAiRelevanceBatchIds({
+    return await mergeAiRelevanceBatchFromModelIds({
       batchIds: input.hits.map((h) => h.id),
       modelIds,
     });
-    if (merged === 'invalid_only') return 'invalid_only';
-    return merged;
   } catch {
-    return 'failed';
+    return { kind: 'failed' };
   }
 }
 
@@ -330,14 +357,24 @@ export async function filterHitsByLocalAiRelevance(input: {
     const relevantIds = new Set<string>();
     for (let i = 0; i < input.hits.length; i += AI_RELEVANCE_BATCH_SIZE) {
       const batch = input.hits.slice(i, i + AI_RELEVANCE_BATCH_SIZE);
+      const batchIds = batch.map((h) => h.id);
       const batchResult = await filterHitBatchByLocalAi({
         problemStatement: input.problemStatement,
         hits: batch,
       });
-      if (batchResult === 'failed' || batchResult === 'invalid_only') {
-        return { kind: 'failed' } as const;
+      if (batchResult.kind === 'failed') {
+        for (const id of batchIds) relevantIds.add(id);
+        continue;
       }
-      for (const id of batchResult) relevantIds.add(id);
+      if (batchResult.kind === 'keep_batch') {
+        for (const id of batchIds) relevantIds.add(id);
+        continue;
+      }
+      if (batchResult.kind === 'selected') {
+        for (const id of batchResult.relevantIds) relevantIds.add(id);
+        continue;
+      }
+      // kind === 'none' — modellen valgte ingen i denne batchen
     }
     return { kind: 'ok', relevantIds } as const;
   });
@@ -387,8 +424,108 @@ export function buildExtractedArgumentsFromLlmRows(
   return out.slice(0, 6);
 }
 
+export function fallbackArgumentProposition(problemStatement: string): string {
+  const core = problemStatement.trim().replace(/[.?!]+$/u, '');
+  if (!core) return 'Hva bør politikerne gjøre?';
+  if (/^bør\s/i.test(core)) return `${core}?`;
+  const lower = core.charAt(0).toLowerCase() + core.slice(1);
+  return `Bør ${lower}?`;
+}
+
+export async function proposeArgumentPropositionWithLocalAi(
+  problemStatement: string,
+): Promise<string | null> {
+  if (!isAnswerLlmConfigured()) return null;
+  return withSerializedAi(async () => {
+    const prompt = `Formuler ÉTT eksplisitt normativt spørsmål på bokmål (maks 120 tegn) som argumenter for/mot kan vurderes mot.
+Eksempel: «Bør bompenger brukes til å finansiere vei?»
+Problemstilling: «${problemStatement.slice(0, 320)}»
+Svar KUN med JSON: {"proposition": "..."}`;
+    try {
+      const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 25_000, formatJson: true });
+      const jsonMatch = raw.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) return null;
+      const parsed = JSON.parse(jsonMatch[0]) as { proposition?: string };
+      const p = typeof parsed.proposition === 'string' ? parsed.proposition.trim() : '';
+      if (p.length < 12 || p.length > 160) return null;
+      return p.endsWith('?') ? p : `${p}?`;
+    } catch {
+      return null;
+    }
+  });
+}
+
+export function applyArgumentVerificationItems(
+  argumentsList: ExtractedSourceArgument[],
+  items: Array<{ n: number; stance: 'for' | 'against' | 'drop' }>,
+  sourceText: string,
+): ExtractedSourceArgument[] {
+  const stanceByN = new Map<number, 'for' | 'against' | 'drop'>();
+  for (const item of items) {
+    if (item.n < 1 || item.n > argumentsList.length) continue;
+    stanceByN.set(item.n, item.stance);
+  }
+  const out: ExtractedSourceArgument[] = [];
+  argumentsList.forEach((arg, idx) => {
+    const verdict = stanceByN.get(idx + 1);
+    if (verdict === 'for' || verdict === 'against') {
+      if (quoteInSource(arg.quote, sourceText)) out.push({ ...arg, stance: verdict });
+    }
+  });
+  return out;
+}
+
+export async function verifyExtractedArgumentsWithLocalAi(input: {
+  proposition: string;
+  title: string;
+  sourceText: string;
+  arguments: ExtractedSourceArgument[];
+}): Promise<ExtractedSourceArgument[]> {
+  if (!isAnswerLlmConfigured() || input.arguments.length === 0) return input.arguments;
+  const source = input.sourceText.trim().slice(0, 12_000);
+  return withSerializedAi(async () => {
+    const lines = input.arguments.map(
+      (arg, i) =>
+        `${i + 1}. [${arg.stance}] ${arg.quote.slice(0, 280)}${arg.holder ? ` (${arg.holder})` : ''}`,
+    );
+    const prompt = `Spørsmål: «${input.proposition.slice(0, 180)}»
+Kilde: ${input.title.slice(0, 120)}
+
+Vurder hvert sitat: Er det et faktisk argument om spørsmålet (ikke bare beskrivelse/teknisk forklaring/fakta)?
+Klassifiser stance relativt til spørsmålet: "for" (støtter ja-svar), "against" (støtter nei-svar), "drop" (uklar eller irrelevant).
+
+Svar KUN med JSON:
+{"items":[{"n":1,"stance":"for"|"against"|"drop"}]}
+
+Sitater:
+${lines.join('\n')}`;
+    try {
+      const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 35_000, formatJson: true });
+      const jsonMatch = raw.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) return input.arguments;
+      const parsed = JSON.parse(jsonMatch[0]) as {
+        items?: Array<{ n?: number; stance?: string }>;
+      };
+      if (!Array.isArray(parsed.items)) return input.arguments;
+      const normalized: Array<{ n: number; stance: 'for' | 'against' | 'drop' }> = [];
+      for (const item of parsed.items) {
+        const n = typeof item.n === 'number' ? item.n : Number(item.n);
+        if (!Number.isFinite(n) || n < 1 || n > input.arguments.length) continue;
+        const s = (item.stance ?? '').toString().trim().toLowerCase();
+        if (s === 'for' || s === 'against' || s === 'drop') {
+          normalized.push({ n, stance: s });
+        }
+      }
+      return applyArgumentVerificationItems(input.arguments, normalized, source);
+    } catch {
+      return input.arguments;
+    }
+  });
+}
+
 export async function extractArgumentsFromSourceWithLocalAi(input: {
   problemStatement: string;
+  argumentProposition: string;
   title: string;
   sourceText: string;
 }): Promise<SourceArgumentsExtraction> {
@@ -396,11 +533,12 @@ export async function extractArgumentsFromSourceWithLocalAi(input: {
   const source = input.sourceText.trim().slice(0, 12_000);
   if (source.length < 80) return { kind: 'ok', arguments: [] };
   return withSerializedAi(async () => {
-    const prompt = `Du leser en kilde om: «${input.problemStatement.slice(0, 220)}».
+    const prompt = `Spørsmål å vurdere argumenter mot: «${input.argumentProposition.slice(0, 200)}»
+(Bakgrunn: ${input.problemStatement.slice(0, 160)})
 Tittel: ${input.title.slice(0, 180)}
 
-Finn konkrete argumenter FOR og MOT i teksten under. Hvert argument må være en EKSAKT sitatstreng kopiert ordrett fra teksten (1-2 setninger). Ikke oppdikt.
-Ikke ta med rene fakta/nyhetsmeldinger uten normativt innhold.
+Finn konkrete argumenter FOR og MOT spørsmålet i teksten. Hvert argument må være EKSAKT sitat (1–2 setninger) kopiert ordrett fra teksten.
+Ikke ta med rene fakta, tidslinjer, tekniske presiseringer eller beskrivelser uten normativt innhold.
 
 Svar KUN med JSON:
 {"arguments": [{"quote":"...", "stance":"for"|"against", "holder":"navn eller parti om kjent"}]}
@@ -408,21 +546,37 @@ Svar KUN med JSON:
 Kildetekst:
 ${source}`;
     try {
-      const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 55_000 });
+      const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 55_000, formatJson: true });
       const jsonMatch = raw.match(/\{[\s\S]*\}/);
       if (!jsonMatch) return { kind: 'failed' } as const;
       const parsed = JSON.parse(jsonMatch[0]) as {
         arguments?: Array<{ quote?: string; stance?: string; holder?: string }>;
       };
       if (!Array.isArray(parsed.arguments)) return { kind: 'failed' } as const;
+      const firstPass = buildExtractedArgumentsFromLlmRows(parsed.arguments, source);
+      const verified = await verifyExtractedArgumentsWithLocalAi({
+        proposition: input.argumentProposition,
+        title: input.title,
+        sourceText: source,
+        arguments: firstPass,
+      });
       return {
         kind: 'ok',
-        arguments: buildExtractedArgumentsFromLlmRows(parsed.arguments, source),
+        arguments: verified,
       } as const;
     } catch {
       return { kind: 'failed' } as const;
     }
   });
+}
+
+/** Én retry ved `failed` — brukes fra dossier-builder. */
+export async function extractArgumentsFromSourceWithRetry(
+  input: Parameters<typeof extractArgumentsFromSourceWithLocalAi>[0],
+): Promise<SourceArgumentsExtraction> {
+  const first = await extractArgumentsFromSourceWithLocalAi(input);
+  if (first.kind !== 'failed') return first;
+  return extractArgumentsFromSourceWithLocalAi(input);
 }
 
 export async function writeStatusSummaryWithLocalAi(input: {

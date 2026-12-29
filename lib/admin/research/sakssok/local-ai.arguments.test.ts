@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { buildExtractedArgumentsFromLlmRows } from '@/lib/admin/research/sakssok/local-ai';
+import {
+  applyArgumentVerificationItems,
+  buildExtractedArgumentsFromLlmRows,
+} from '@/lib/admin/research/sakssok/local-ai';
 
 const source =
   'Komiteen mener at fossilreklame bør forbys i det offentlige rom. Enkelte aktører advarer mot forbud fordi de frykter lavere omsetning.';
@@ -40,5 +43,37 @@ const withHolder = buildExtractedArgumentsFromLlmRows(
 assert.equal(withHolder.length, 1);
 assert.equal(withHolder[0]?.stance, 'against');
 assert.equal(withHolder[0]?.holder, 'aktører');
+
+const critiqueSource =
+  'Bompengene bør økes for å finansiere veivedlikehold. Motstanderne mener bompengene treffer urettferdig. Tallene for 2024 viser økt trafikk.';
+const drafts = buildExtractedArgumentsFromLlmRows(
+  [
+    {
+      quote: 'Bompengene bør økes for å finansiere veivedlikehold.',
+      stance: 'against',
+    },
+    {
+      quote: 'Tallene for 2024 viser økt trafikk.',
+      stance: 'for',
+    },
+    {
+      quote: 'Motstanderne mener bompengene treffer urettferdig.',
+      stance: 'for',
+    },
+  ],
+  critiqueSource,
+);
+const verified = applyArgumentVerificationItems(
+  drafts,
+  [
+    { n: 1, stance: 'for' },
+    { n: 2, stance: 'drop' },
+    { n: 3, stance: 'against' },
+  ],
+  critiqueSource,
+);
+assert.equal(verified.length, 2);
+assert.equal(verified[0]?.stance, 'for');
+assert.equal(verified[1]?.stance, 'against');
 
 console.log('lib/admin/research/sakssok/local-ai.arguments.test.ts: ok');

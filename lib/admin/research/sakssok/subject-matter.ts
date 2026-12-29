@@ -162,6 +162,22 @@ export function subjectMatterMatchScore(
   return matched / total;
 }
 
+/** Svakere emnefilter for kandidater til lokal AI (compounds/plurals). */
+export function haystackMatchesSubjectMatterRelaxed(
+  haystack: string,
+  subject: SubjectMatterProfile,
+): boolean {
+  const ratio = subjectMatterMatchScore(haystack, subject);
+  if (ratio >= 0.3) return true;
+  for (const token of subject.primaryTokens) {
+    if (token.length < 6) continue;
+    if (compoundParaphraseMatch(haystack, token)) return true;
+    const stem = token.replace(/er$/i, '').replace(/ene$/i, '');
+    if (stem.length >= 5 && haystackIncludesToken(haystack, stem)) return true;
+  }
+  return false;
+}
+
 export function haystackMatchesSubjectMatter(
   haystack: string,
   subject: SubjectMatterProfile,
@@ -223,14 +239,32 @@ const ENGLISH_EUR_STOP = new Set([
   'vehicles',
 ]);
 
+function englishLemmaVariants(word: string): string[] {
+  const w = word.toLowerCase();
+  const out = new Set<string>([w]);
+  if (w.length >= 5 && w.endsWith('ies') && w.length > 5) {
+    out.add(`${w.slice(0, -3)}y`);
+  }
+  if (w.length >= 6 && w.endsWith('s') && !w.endsWith('ss')) {
+    out.add(w.slice(0, -1));
+  }
+  if (w.length >= 6 && w.endsWith('es') && !w.endsWith('ses')) {
+    out.add(w.slice(0, -2));
+  }
+  return [...out];
+}
+
 function englishWordBoundary(haystack: string, word: string): boolean {
   const w = word.toLowerCase().replace(/-/g, ' ');
+  const hayNorm = haystack.toLowerCase().replace(/-/g, ' ');
   if (w.includes(' ')) {
-    const norm = haystack.toLowerCase().replace(/-/g, ' ');
-    return norm.includes(w);
+    return hayNorm.includes(w);
   }
-  const re = new RegExp(`(?:^|[^a-z])${escapeRegExp(w)}(?:[^a-z]|$)`, 'i');
-  return re.test(haystack.toLowerCase().replace(/-/g, ' '));
+  for (const variant of englishLemmaVariants(w)) {
+    const re = new RegExp(`(?:^|[^a-z])${escapeRegExp(variant)}(?:[^a-z]|$)`, 'i');
+    if (re.test(hayNorm)) return true;
+  }
+  return false;
 }
 
 export function distinctiveEnglishQueryWords(query: string): string[] {

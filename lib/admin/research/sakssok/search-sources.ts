@@ -463,3 +463,28 @@ export async function enrichHitsWithPageText(
   }
   return out;
 }
+
+export function hitNeedsFullTextForArguments(hit: SakssokSourceHit): boolean {
+  if (hit.sourceType !== 'fagmedium') return false;
+  if (hit.unreadable) return false;
+  const body = (hit.bodyText ?? hit.snippet).trim();
+  if (body.length >= 1_400) return false;
+  const title = hit.title.trim();
+  if (!title) return body.length < 900;
+  return body.length < Math.max(500, title.length + 80);
+}
+
+export async function enrichHitForArgumentExtraction(
+  hit: SakssokSourceHit,
+): Promise<SakssokSourceHit> {
+  if (!hitNeedsFullTextForArguments(hit)) return hit;
+  const page = await fetchPageText(hit.url);
+  if (page.unreadable || !page.text?.trim()) {
+    return { ...hit, unreadable: page.unreadable };
+  }
+  return {
+    ...hit,
+    bodyText: page.text,
+    unreadable: false,
+  };
+}

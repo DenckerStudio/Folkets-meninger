@@ -16,6 +16,7 @@ import {
 } from '@/lib/admin/research/sakssok/search-sources';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
 import { englishQueriesForDossierFilter } from '@/lib/admin/research/sakssok/english-filter-terms';
+import { buildAiRelevanceCandidateHits } from '@/lib/admin/research/sakssok/hit-relevance';
 import {
   filterHitsByLocalAiRelevance,
   proposeSubSearchesWithLocalAi,
@@ -266,20 +267,32 @@ export async function runSakssokDossierJob(dossierId: string): Promise<void> {
     const mergedHits = dedupeHitsByNormalizedTitle(dedupeHits(allHits));
     sakssokLog('hits_merged', { count: mergedHits.length });
 
-    let hitsForDossier = mergedHits;
+    const englishForFilter = englishQueriesForDossierFilter(
+      searchCtx.legalHints.englishTerms,
+      searchCtx.eurLexEnglishQueries,
+    );
+    const { deterministic: deterministicHits, candidates: aiCandidateHits } =
+      buildAiRelevanceCandidateHits(mergedHits, searchCtx.problemProfile, {
+        englishQueries: englishForFilter,
+      });
+
+    let hitsForDossier = deterministicHits;
+    let hitsPreFilteredForDossier = false;
     const aiStart = Date.now();
     const aiRelevant = await filterHitsByLocalAiRelevance({
       problemStatement: row.problem_statement,
-      hits: mergedHits.map((h) => ({
+      hits: aiCandidateHits.map((h) => ({
         id: h.id,
         title: h.title,
         excerpt: (h.bodyText ?? h.snippet).slice(0, 400),
       })),
     });
     if (aiRelevant.kind === 'ok') {
-      hitsForDossier = mergedHits.filter((h) => aiRelevant.relevantIds.has(h.id));
+      hitsForDossier = aiCandidateHits.filter((h) => aiRelevant.relevantIds.has(h.id));
+      hitsPreFilteredForDossier = true;
       sakssokLogTiming('ai_relevance', aiStart, {
         kept: hitsForDossier.length,
+        candidates: aiCandidateHits.length,
         total: mergedHits.length,
       });
     } else if (aiRelevant.kind === 'failed') {
@@ -294,10 +307,8 @@ export async function runSakssokDossierJob(dossierId: string): Promise<void> {
       hits: hitsForDossier,
       loadNotes,
       relevanceProfile: searchCtx.problemProfile,
-      englishQueries: englishQueriesForDossierFilter(
-        searchCtx.legalHints.englishTerms,
-        searchCtx.eurLexEnglishQueries,
-      ),
+      englishQueries: englishForFilter,
+      hitsPreFilteredForDossier,
     });
     sakssokLogTiming('dossier_build', dossierStart, {
       arguments_for: dossier.arguments_for.length,

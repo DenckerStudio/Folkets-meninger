@@ -23,6 +23,7 @@ async function run() {
   const { rawFor, rawAgainst, extractionUnavailable } = await collectArgumentsFromSources(
     [longNeutral],
     'Selvkjørende biler i EU',
+    'Bør selvkjørende biler tillates i EU?',
   );
   assert.equal(rawFor.length, 0);
   assert.equal(rawAgainst.length, 0);

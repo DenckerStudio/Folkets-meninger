@@ -9,9 +9,12 @@ import {
   haystackForHit,
 } from '@/lib/admin/research/sakssok/hit-relevance';
 import {
-  extractArgumentsFromSourceWithLocalAi,
+  extractArgumentsFromSourceWithRetry,
+  fallbackArgumentProposition,
+  proposeArgumentPropositionWithLocalAi,
   writeStatusSummaryWithLocalAi,
 } from '@/lib/admin/research/sakssok/local-ai';
+import { enrichHitForArgumentExtraction } from '@/lib/admin/research/sakssok/search-sources';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
 import type { SakssokClaim, SakssokDossier } from '@/lib/admin/research/sakssok/schema';
 import {
@@ -80,10 +83,12 @@ function pickRegulationHit(
 export async function collectArgumentsFromSources(
   hits: SakssokSourceHit[],
   problemStatement: string,
+  argumentProposition: string,
 ): Promise<{
   rawFor: SakssokClaim[];
   rawAgainst: SakssokClaim[];
   extractionUnavailable: boolean;
+  sourcesFailedCount: number;
 }> {
   const rawFor: SakssokClaim[] = [];
   const rawAgainst: SakssokClaim[] = [];
@@ -91,12 +96,19 @@ export async function collectArgumentsFromSources(
     .filter((h) => (h.bodyText ?? h.snippet).trim().length >= 100)
     .slice(0, 12);
   let extractionUnavailable = false;
+  let sourcesFailedCount = 0;
+  let attemptedSources = 0;
 
   for (const hit of pool) {
-    const source = hit.bodyText ?? hit.snippet;
-    const fromAi = await extractArgumentsFromSourceWithLocalAi({
+    const enriched = await enrichHitForArgumentExtraction(hit);
+    const source = enriched.bodyText ?? enriched.snippet;
+    if (source.trim().length < 80) continue;
+    attemptedSources += 1;
+
+    const fromAi = await extractArgumentsFromSourceWithRetry({
       problemStatement,
-      title: hit.title,
+      argumentProposition,
+      title: enriched.title,
       sourceText: source,
     });
 
@@ -104,19 +116,26 @@ export async function collectArgumentsFromSources(
       if (fromAi.arguments.length === 0) continue;
       for (const arg of fromAi.arguments) {
         const text = clipAtSentenceBoundary(arg.quote, 320);
-        const claim = claimFromHit(hit, text, arg.holder);
+        const claim = claimFromHit(enriched, text, arg.holder);
         if (arg.stance === 'for') rawFor.push(claim);
         else rawAgainst.push(claim);
       }
       continue;
     }
 
-    if (fromAi.kind === 'failed' || fromAi.kind === 'unconfigured') {
+    if (fromAi.kind === 'failed') {
+      sourcesFailedCount += 1;
+      extractionUnavailable = true;
+    } else if (fromAi.kind === 'unconfigured') {
       extractionUnavailable = true;
     }
   }
 
-  return { rawFor, rawAgainst, extractionUnavailable };
+  if (attemptedSources === 0 && pool.length > 0) {
+    extractionUnavailable = true;
+  }
+
+  return { rawFor, rawAgainst, extractionUnavailable, sourcesFailedCount };
 }
 
 export async function buildDossierFromHits(input: {
@@ -126,11 +145,19 @@ export async function buildDossierFromHits(input: {
   relevanceProfile: SakssokRelevanceProfile;
   englishQueries?: string[];
   englishTerms?: string[];
+  /** Treff allerede filtrert av lokal AI — ikke kjør strengt emnefilter på nytt. */
+  hitsPreFilteredForDossier?: boolean;
 }): Promise<SakssokDossier> {
-  const relevantHits = filterHitsForDossier(input.hits, input.relevanceProfile, {
-    englishQueries: input.englishQueries ?? [],
-    englishTerms: input.englishTerms ?? [],
-  });
+  const relevantHits = input.hitsPreFilteredForDossier
+    ? input.hits
+    : filterHitsForDossier(input.hits, input.relevanceProfile, {
+        englishQueries: input.englishQueries ?? [],
+        englishTerms: input.englishTerms ?? [],
+      });
+
+  const propositionFromAi = await proposeArgumentPropositionWithLocalAi(input.problemStatement);
+  const argumentProposition =
+    propositionFromAi ?? fallbackArgumentProposition(input.problemStatement);
   const lovhits = relevantHits.filter((h) => h.sourceType === 'lovdata');
   const primaryLov = pickRegulationHit(lovhits, input.relevanceProfile);
 
@@ -148,10 +175,8 @@ export async function buildDossierFromHits(input: {
       .filter((c) => c.text.length >= 40),
   ).slice(0, 8);
 
-  const { rawFor, rawAgainst, extractionUnavailable } = await collectArgumentsFromSources(
-    relevantHits,
-    input.problemStatement,
-  );
+  const { rawFor, rawAgainst, extractionUnavailable, sourcesFailedCount } =
+    await collectArgumentsFromSources(relevantHits, input.problemStatement, argumentProposition);
 
   const argumentsFor = verifiedClaims(rawFor.filter((c) => isKnownIsoDate(c.date))).slice(0, 6);
   const argumentsAgainst = verifiedClaims(
@@ -172,13 +197,18 @@ export async function buildDossierFromHits(input: {
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, 14);
 
-  const argumentsExtractionNote =
+  let argumentsExtractionNote: string | null = null;
+  if (
     extractionUnavailable &&
     argumentsFor.length === 0 &&
     argumentsAgainst.length === 0 &&
     claimsWithoutDate.length === 0
-      ? 'Argumenter for og mot kunne ikke hentes ut (lokal AI var utilgjengelig eller svarte ikke).'
-      : null;
+  ) {
+    argumentsExtractionNote =
+      'Argumenter for og mot kunne ikke hentes ut (lokal AI var utilgjengelig eller svarte ikke).';
+  } else if (sourcesFailedCount > 0) {
+    argumentsExtractionNote = `Noen kilder (${sourcesFailedCount}) ga ikke argumenter — utdrag kan mangle eller lokal AI feilet for disse.`;
+  }
 
   const missingCounterpart =
     argumentsFor.length === 0 || argumentsAgainst.length === 0
@@ -230,6 +260,7 @@ export async function buildDossierFromHits(input: {
     positions,
     timeline,
     ...(claimsWithoutDate.length > 0 ? { claims_without_date: claimsWithoutDate } : {}),
+    argument_proposition: argumentProposition,
     ...(argumentsExtractionNote ? { arguments_extraction_note: argumentsExtractionNote } : {}),
     gaps,
     missing_counterpart: missingCounterpart,
