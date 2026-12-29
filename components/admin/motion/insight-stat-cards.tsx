@@ -31,10 +31,11 @@ export function ResearchInsightStatCards({
 }: ResearchInsightStatCardsProps) {
   return (
     <div
+      data-testid="research-insight-stat-cards"
       className={cn(
         'w-full gap-2.5',
         variant === 'grid'
-          ? 'grid grid-flow-col auto-cols-fr gap-2.5 overflow-x-auto pb-1 sm:grid-flow-row sm:auto-cols-auto sm:grid-cols-2 lg:flex lg:flex-nowrap lg:overflow-visible'
+          ? 'grid grid-cols-2 gap-2.5 lg:flex lg:flex-nowrap lg:overflow-visible'
           : 'flex flex-col',
         className,
       )}
@@ -44,11 +45,14 @@ export function ResearchInsightStatCards({
         return (
           <div
             key={insight.id}
-            className="rounded-xl border border-border bg-card p-3.5 transition-[border-color] duration-150 hover:border-border/80 motion-reduce:transition-none"
+            className="min-w-0 rounded-xl border border-border bg-card p-3 transition-[border-color] duration-150 hover:border-border/80 motion-reduce:transition-none"
           >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="truncate text-[11.5px] font-medium text-muted-foreground">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <p
+                  data-testid="research-insight-stat-label"
+                  className="text-[11.5px] font-medium leading-snug text-muted-foreground"
+                >
                   {insight.label}
                 </p>
                 <p className="mt-1 font-mono text-lg font-medium tabular-nums tracking-tight text-foreground">

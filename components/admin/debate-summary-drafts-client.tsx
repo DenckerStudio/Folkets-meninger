@@ -20,6 +20,23 @@ type Props = {
   filterTopicId?: string | null;
 };
 
+function debateReviewStatusLabel(status: DebateSummaryPackageRow['drafts'][number]['review_status']): string {
+  switch (status) {
+    case 'draft':
+      return 'Utkast';
+    case 'discarded':
+      return 'Forkastet';
+    case 'approved':
+      return 'Godkjent';
+    case 'published':
+      return 'Publisert';
+    default: {
+      const _never: never = status;
+      return _never;
+    }
+  }
+}
+
 function opinionDraftHeading(kind: DebateSummaryDraftKind): string {
   if (kind === 'folkets_mening_for') return 'Folkets mening — for';
   if (kind === 'folkets_mening_imot') return 'Folkets mening — mot';
@@ -148,7 +165,7 @@ export function DebateSummaryDraftsClient({ initialPackages, tableMissing, filte
                           : 'Foreslått sakskobling'}
                     </h3>
                     <span className="inline-flex min-h-6 items-center rounded-full bg-muted px-2 text-xs font-medium text-foreground">
-                      {draft.review_status}
+                      {debateReviewStatusLabel(draft.review_status)}
                     </span>
                     {isDebateSummaryOpinionDraftKind(draft.draft_kind) ? (
                       <span className="inline-flex min-h-6 items-center rounded-full border border-border px-2 text-xs font-semibold uppercase tracking-wide text-foreground">

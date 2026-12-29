@@ -53,6 +53,42 @@ async function settleMotion(page: import('@playwright/test').Page) {
   await page.waitForTimeout(400);
 }
 
+async function expectActiveResearchTabFullyVisible(page: import('@playwright/test').Page) {
+  const nav = page.getByTestId('research-view-tabs');
+  await expect(nav).toBeVisible();
+  const activeTab = nav.locator('[aria-current="page"]');
+  await expect(activeTab).toBeVisible();
+  await expect
+    .poll(async () => {
+      return activeTab.evaluate((tab) => {
+        const navEl = tab.closest('nav');
+        if (!navEl) return false;
+        const navRect = navEl.getBoundingClientRect();
+        const tabRect = tab.getBoundingClientRect();
+        const overlap =
+          Math.min(tabRect.right, navRect.right) - Math.max(tabRect.left, navRect.left);
+        return overlap >= tabRect.width * 0.9;
+      });
+    })
+    .toBe(true);
+}
+
+async function expectInsightStatLabelsReadable(page: import('@playwright/test').Page) {
+  const labels = page.getByTestId('research-insight-stat-label');
+  const count = await labels.count();
+  expect(count).toBeGreaterThan(0);
+  for (let i = 0; i < count; i += 1) {
+    const label = labels.nth(i);
+    const ok = await label.evaluate((el) => {
+      const text = (el.textContent ?? '').trim();
+      if (text.length < 2) return true;
+      const rect = el.getBoundingClientRect();
+      return rect.width >= 28;
+    });
+    expect(ok).toBe(true);
+  }
+}
+
 test.describe('Research hub-faner', () => {
   test.beforeEach(() => {
     test.skip(
@@ -68,8 +104,8 @@ test.describe('Research hub-faner', () => {
 
   for (const tab of TABS) {
     test(`fanen ${tab.id} viser én tabrad og kun sitt panel (desktop)`, async ({ page }) => {
-      await page.goto(`${E2E_BASE}?tab=${tab.id}`, { waitUntil: 'networkidle' });
       await page.setViewportSize({ width: 1280, height: 900 });
+      await page.goto(`${E2E_BASE}?tab=${tab.id}`, { waitUntil: 'networkidle' });
 
       await expectSingleTabBar(page);
       await expectPanelOpaque(page, `research-panel-${tab.id}`);
@@ -98,6 +134,8 @@ test.describe('Research hub-faner', () => {
       if (tab.id === 'debatt') {
         await expect(page.getByRole('heading', { name: 'Sakgrunn' })).toBeVisible();
         await expect(page.getByText('## Sakgrunn')).toHaveCount(0);
+        await expect(page.getByText('Utkast').first()).toBeVisible();
+        await expect(page.getByText(/^draft$/i)).toHaveCount(0);
       }
 
       if (tab.id === 'oppfanget') {
@@ -116,8 +154,8 @@ test.describe('Research hub-faner', () => {
     });
 
     test(`fanen ${tab.id} viser én tabrad og kun sitt panel (mobil)`, async ({ page }) => {
-      await page.goto(`${E2E_BASE}?tab=${tab.id}`, { waitUntil: 'networkidle' });
       await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`${E2E_BASE}?tab=${tab.id}`, { waitUntil: 'networkidle' });
 
       await expectSingleTabBar(page);
       await expectPanelOpaque(page, `research-panel-${tab.id}`);
@@ -125,6 +163,16 @@ test.describe('Research hub-faner', () => {
 
       await settleMotion(page);
       await expectNoHorizontalOverflow(page);
+      await expectActiveResearchTabFullyVisible(page);
+
+      if (tab.id === 'oppfanget') {
+        await expectInsightStatLabelsReadable(page);
+        await expect(page.getByTestId('research-view-tabs-scroll-hint')).toBeVisible();
+      }
+
+      if (tab.id === 'ai-minne') {
+        await expect(page.getByTestId('admin-hindsight-control-plane-link')).toBeVisible();
+      }
 
       await page.screenshot({
         path: path.join(ARTIFACT_DIR, `research-tab-${tab.id}-mobile.png`),

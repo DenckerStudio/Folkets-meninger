@@ -139,13 +139,25 @@ export default function AdminArgumentkartClient({ initialView, embeddedInShell =
         />
       </div>
 
-      <div
-        className="space-y-3 rounded-xl border border-border bg-muted/30 p-4 text-sm leading-relaxed text-foreground"
-        role="note"
-      >
-        <p className="font-semibold text-foreground">Slik bruker du argumentkartet</p>
-        {ARGUMENTKART_GUIDE}
-      </div>
+      {embeddedInShell ? (
+        <details
+          className="rounded-xl border border-border bg-muted/30 text-sm leading-relaxed text-foreground"
+          data-testid="argumentkart-guide-collapsible"
+        >
+          <summary className="cursor-pointer list-none px-4 py-3 font-semibold text-foreground marker:content-none [&::-webkit-details-marker]:hidden">
+            Slik bruker du argumentkartet
+          </summary>
+          <div className="space-y-3 border-t border-border px-4 pb-4 pt-3">{ARGUMENTKART_GUIDE}</div>
+        </details>
+      ) : (
+        <div
+          className="space-y-3 rounded-xl border border-border bg-muted/30 p-4 text-sm leading-relaxed text-foreground"
+          role="note"
+        >
+          <p className="font-semibold text-foreground">Slik bruker du argumentkartet</p>
+          {ARGUMENTKART_GUIDE}
+        </div>
+      )}
 
       {!view.ready || view.tableMissing ? (
         <p

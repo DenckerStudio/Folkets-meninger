@@ -242,9 +242,27 @@ export function AdminHindsightPanel({
       ? 'Utilgjengelig'
       : 'Ukjent status';
 
+  const controlPlaneLink = (
+    <a
+      href={adminUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      data-testid="admin-hindsight-control-plane-link"
+      className={cn(
+        'inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-muted/50',
+        VURDER_FOCUS_RING,
+      )}
+    >
+      <ExternalLink className="h-4 w-4" aria-hidden />
+      Åpne Control Plane
+    </a>
+  );
+
   return (
     <div className="space-y-8" data-testid="admin-hindsight-panel">
-      {hideHeading ? null : (
+      {hideHeading ? (
+        <div className="flex flex-wrap justify-end">{controlPlaneLink}</div>
+      ) : (
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-foreground">
@@ -252,18 +270,7 @@ export function AdminHindsightPanel({
             </h2>
             <p className="text-sm text-muted-foreground">{heading.description}</p>
           </div>
-          <a
-            href={adminUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={cn(
-              'inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-muted/50',
-              VURDER_FOCUS_RING,
-            )}
-          >
-            <ExternalLink className="h-4 w-4" aria-hidden />
-            Åpne Control Plane
-          </a>
+          {controlPlaneLink}
         </div>
       )}
 

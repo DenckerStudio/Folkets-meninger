@@ -11,7 +11,7 @@ const TAB_LEAD: Partial<Record<ResearchLayoutTab, string>> = {
     'Saker og aksjoner vi har fanget opp, med kilder. Tall og kilder er ikke verifisert her.',
   temaer: 'Temaoversikt fra interessesignaler. Brukes internt til å se hva som går igjen.',
   sakssok:
-    'Lagrede sakmapper med kilder fra Stortinget, Lovdata, nyheter og fagfelt.',
+    'Skriv en problemstilling og få en lagret saksmappe med kilder fra Stortinget, Lovdata, nyheter og fagfelt. Lokale modeller tolker ikke retten — vurder lovutdrag selv.',
   debatt: 'Oppsummerte debattfunn som utkast — ingenting publiseres uten godkjenning.',
   'ai-minne': 'Søk i og legg til felles AI-minne for produkt og redaksjon.',
   argumentkart: 'Ukentlige argumentoversikter per tema, basert på kilder og kommentarer.',

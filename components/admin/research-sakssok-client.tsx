@@ -47,9 +47,16 @@ type Props = {
     feilmelding: string | null;
   }>;
   fagmedierMissing: boolean;
+  /** Når satt skjules sideheader — beskrivelse ligger i ResearchLayoutShell. */
+  embeddedInResearchShell?: boolean;
 };
 
-export function ResearchSakssokClient({ initialRows, feedStatus, fagmedierMissing }: Props) {
+export function ResearchSakssokClient({
+  initialRows,
+  feedStatus,
+  fagmedierMissing,
+  embeddedInResearchShell = false,
+}: Props) {
   const searchParams = useSearchParams();
   const dossierFromUrl = searchParams.get('dossier');
   const [rows, setRows] = useState(initialRows);
@@ -168,14 +175,16 @@ export function ResearchSakssokClient({ initialRows, feedStatus, fagmedierMissin
 
   return (
     <div className="space-y-8" data-testid="research-sakssok-root">
-      <header className="space-y-2">
-        <h2 className="text-xl font-semibold tracking-tight">Sakssøk</h2>
-        <p className="text-muted-foreground max-w-3xl text-sm">
-          Skriv et problem og få en lagret saksmappe med kilder fra Stortinget, Lovdata, EU/EØS,
-          regjeringen, nyhetsoverskrifter og fagmedier. Lokale modeller tolker ikke retten — vurder
-          lovutdrag selv.
-        </p>
-      </header>
+      {embeddedInResearchShell ? null : (
+        <header className="space-y-2">
+          <h2 className="text-xl font-semibold tracking-tight">Sakssøk</h2>
+          <p className="text-muted-foreground max-w-3xl text-sm">
+            Skriv et problem og få en lagret saksmappe med kilder fra Stortinget, Lovdata, EU/EØS,
+            regjeringen, nyhetsoverskrifter og fagmedier. Lokale modeller tolker ikke retten —
+            vurder lovutdrag selv.
+          </p>
+        </header>
+      )}
 
       <section className="space-y-3 rounded-xl border border-border bg-card p-4">
         <ResearchSearchField

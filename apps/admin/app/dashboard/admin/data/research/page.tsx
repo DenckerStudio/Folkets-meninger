@@ -81,6 +81,7 @@ export default async function AdminResearchPage({ searchParams }: PageProps) {
     return (
       <ResearchLayoutShell active="sakssok" spikeBadgeActive={spikeBadgeActive} devPreview={preview}>
         <ResearchSakssokClient
+          embeddedInResearchShell
           initialRows={initialRows}
           feedStatus={feed.rows.map((row) => ({
             kilde: row.kilde,

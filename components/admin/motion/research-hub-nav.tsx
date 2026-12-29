@@ -6,6 +6,7 @@
  * @see components/ui/animated-tabs.tsx
  */
 import Link from 'next/link';
+import { useEffect, useRef } from 'react';
 import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { RedditSpikeBadgeTabDot } from '@/components/admin/reddit-spike-badge-panel';
 import type { ResearchLayoutTab } from '@/lib/admin/research/hub-tab';
@@ -88,26 +89,46 @@ export function ResearchHubNav({
 }: Props) {
   const reducedMotion = useReducedMotion();
   const tabs = buildTabs(devPreview);
+  const navRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const el = nav.querySelector<HTMLElement>('[data-research-hub-tab-active="true"]');
+    if (!el) return;
+    el.scrollIntoView({
+      inline: 'center',
+      block: 'nearest',
+      behavior: reducedMotion ? 'auto' : 'smooth',
+    });
+  }, [active, reducedMotion]);
 
   return (
     <LayoutGroup id="research-hub-nav">
-      <nav
-        className={cn(
-          'flex gap-1 overflow-x-auto rounded-2xl border border-border bg-muted/40 p-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
-          className,
-        )}
-        aria-label="Research-visninger"
-        data-testid="research-view-tabs"
-      >
+      <div className="space-y-1">
+        <p className="text-xs text-muted-foreground sm:hidden" data-testid="research-view-tabs-scroll-hint">
+          Sveip for å se alle faner.
+        </p>
+        <nav
+          ref={navRef}
+          className={cn(
+            'flex gap-1 overflow-x-auto scroll-smooth rounded-2xl border border-border bg-muted/40 p-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+            'mask-[linear-gradient(to_right,transparent_0,black_12px,black_calc(100%-12px),transparent_100%)] sm:mask-none',
+            className,
+          )}
+          aria-label="Research-visninger"
+          data-testid="research-view-tabs"
+        >
         {tabs.map((tab) => {
           const isActive = tab.id === active;
           return (
             <Link
               key={tab.id}
               href={tab.href}
-              data-testid={tab.testId}
+              data-research-hub-tab-active={isActive ? 'true' : undefined}
+              data-testid={tab.testId ?? `research-hub-tab-${tab.id}`}
               className={cn(
-                'relative inline-flex min-h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'relative inline-flex min-h-11 shrink-0 scroll-mx-3 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 tab.dashed && !isActive ? 'border border-dashed border-border/80 bg-transparent' : '',
                 isActive ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
               )}
@@ -132,7 +153,8 @@ export function ResearchHubNav({
             </Link>
           );
         })}
-      </nav>
+        </nav>
+      </div>
     </LayoutGroup>
   );
 }

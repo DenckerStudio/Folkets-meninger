@@ -79,6 +79,7 @@ export async function renderResearchE2eHub(active: ResearchLayoutTab, params: Pa
             initialRows={researchE2eSakssokRows}
             feedStatus={researchE2eSakssokFeedStatus}
             fagmedierMissing={false}
+            embeddedInResearchShell
           />
         </ResearchLayoutShell>
       );

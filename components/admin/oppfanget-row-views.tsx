@@ -222,7 +222,7 @@ function OppfangetRedditDesktopCard({
   devPreview?: string;
 }) {
   return (
-    <li className="rounded-xl border border-border bg-card p-4 text-sm shadow-sm">
+    <li className="rounded-xl border border-border bg-card p-3 text-sm shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <RedditSubredditBadge subreddit={row.subreddit} />
         <p className="text-xs text-muted-foreground">{redditSnapshotUpdatedLabel(row.snapshotAt)}</p>
@@ -275,9 +275,9 @@ function OppfangetClusterDesktopCard({
   const pollLink = oppfangetPollLink(row);
 
   return (
-    <li className="rounded-xl border border-border bg-card p-4 text-sm shadow-sm">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div className="min-w-0 flex-1 space-y-3">
+    <li className="rounded-xl border border-border bg-card p-3 text-sm shadow-sm">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <TitleCell row={row} showTypeMeta />
             <StatusBadge row={row} />
@@ -348,7 +348,7 @@ function RedditMobileCard({
   devPreview?: string;
 }) {
   return (
-    <li key={row.id} className="rounded-xl border border-border bg-card p-4 text-sm shadow-sm">
+    <li key={row.id} className="rounded-xl border border-border bg-card p-3 text-sm shadow-sm">
       <RedditSubredditBadge subreddit={row.subreddit} />
       <a
         href={row.url}
@@ -518,7 +518,7 @@ export function OppfangetMobileCards({
   devPreview?: string;
 }) {
   return (
-    <ul className="space-y-3 md:hidden">
+    <ul className="space-y-2 md:hidden">
       {rows.map((row) => {
         if (isOppfangetRedditRow(row)) {
           return (
@@ -536,7 +536,7 @@ export function OppfangetMobileCards({
           : null;
 
         return (
-          <li key={row.id} className="rounded-xl border border-border bg-card p-4 text-sm shadow-sm">
+          <li key={row.id} className="rounded-xl border border-border bg-card p-3 text-sm shadow-sm">
             <TitleCell row={row} showTypeMeta />
             <div className="mt-2">
               <StatusBadge row={row} />
