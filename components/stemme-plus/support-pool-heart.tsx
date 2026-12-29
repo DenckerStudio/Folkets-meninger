@@ -90,10 +90,8 @@ export function SupportPoolHeart({ pool, className }: SupportPoolHeartProps) {
 
           <path
             d={HEART_PATH}
-            fill="var(--color-muted)"
-            stroke="var(--color-border)"
             strokeWidth="2.5"
-            className="opacity-95"
+            className="fill-border stroke-border opacity-95 dark:fill-muted"
           />
 
           <g clipPath={`url(#heart-clip-${pool.goal_id})`}>

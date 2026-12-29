@@ -2,6 +2,7 @@ const NB_DATE: Intl.DateTimeFormatOptions = {
   day: 'numeric',
   month: 'long',
   year: 'numeric',
+  timeZone: 'Europe/Oslo',
 };
 
 export function parseSupportPoolInstant(iso: string): Date | null {

@@ -32,7 +32,7 @@ export function KontaktOssSidebarButton({
   const className = cn(
     'flex min-h-11 w-full items-center gap-3 font-medium transition-colors',
     isLanding
-      ? 'rounded-xl px-2 text-base text-[#001433]/80 hover:bg-[#00205b]/[0.04] hover:text-[#ba0c2f]'
+      ? 'rounded-xl px-2 text-base text-muted-foreground hover:bg-muted/70 hover:text-brand'
       : isDrawer
         ? 'rounded-lg border border-transparent px-3 py-2.5 text-[0.9375rem] text-foreground/85 hover:bg-muted/70 hover:text-foreground'
         : cn(

@@ -11,9 +11,6 @@ const expectedExact = [
   '/innspill',
   '/om-oss',
   '/faq',
-  '/apne-data',
-  '/personvern',
-  '/vilkar',
   '/stemme-plus',
   '/blogg',
 ];
@@ -28,8 +25,11 @@ for (const prefix of FORCE_LIGHT_PREFIXES) {
   assert.equal(isLandingPath(`${prefix}eksempel`), true, `expected light prefix: ${prefix}`);
 }
 
-assert.equal(isLandingPath(routes.omAi), true);
-assert.equal(isLandingPath(routes.omMetode), true);
+assert.equal(isLandingPath(routes.personvern), false);
+assert.equal(isLandingPath(routes.vilkar), false);
+assert.equal(isLandingPath(routes.apneData), false);
+assert.equal(isLandingPath(routes.omAi), false);
+assert.equal(isLandingPath(routes.omMetode), false);
 assert.equal(isLandingPath('/dashboard'), false);
 assert.equal(isLandingPath(routes.stemmePlus), true);
 

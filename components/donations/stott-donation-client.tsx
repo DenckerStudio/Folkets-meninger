@@ -7,7 +7,6 @@ import {
 } from '@/components/donations/stott-donation-return-banner';
 import { SupportPoolSection } from '@/components/stemme-plus/support-pool-section';
 import { StemmePlusAmountPicker } from '@/components/stemme-plus/stemme-plus-amount-picker';
-import type { ActiveSupportPool } from '@/lib/stemme-plus/support-pool-types';
 import {
   DONATION_QUICK_AMOUNTS_NOK,
   ONE_TIME_DONATION_MAX_NOK,
@@ -16,11 +15,8 @@ import {
 
 export function StottDonationClient({
   donateReturn = null,
-  previewPool,
 }: {
   donateReturn?: StottDonateReturnState;
-  /** Kun satt fra server ved FM_SUPPORT_POOL_E2E_FIXTURE (test/skjermbilder). */
-  previewPool?: ActiveSupportPool;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,7 +67,7 @@ export function StottDonationClient({
           {error}
         </p>
       ) : null}
-      <SupportPoolSection className="w-full" previewPool={previewPool} />
+      <SupportPoolSection className="w-full" />
     </div>
   );
 }
