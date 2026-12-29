@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { AdminE2eShell } from '@/admin-components/admin-e2e-shell';
 import AdminGodkjenningClient from '../../dashboard/admin/godkjenning/admin-godkjenning-client';
 import { godkjenningQueueE2eClientApiPaths } from '@/lib/admin/godkjenning/api-paths';
 import { isGodkjenningQueueE2eMode } from '@/lib/admin/godkjenning/e2e-mode';
@@ -15,10 +16,12 @@ export default function GodkjenningQueueE2ePage() {
   }
 
   return (
-    <div className="min-w-0 p-4" lang="nb-NO">
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Laster utkastkø…</p>}>
-        <AdminGodkjenningClient apiPaths={godkjenningQueueE2eClientApiPaths} />
-      </Suspense>
-    </div>
+    <AdminE2eShell>
+      <div className="min-w-0" lang="nb-NO">
+        <Suspense fallback={<p className="text-sm text-muted-foreground">Laster utkastkø…</p>}>
+          <AdminGodkjenningClient apiPaths={godkjenningQueueE2eClientApiPaths} />
+        </Suspense>
+      </div>
+    </AdminE2eShell>
   );
 }

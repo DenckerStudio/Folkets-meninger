@@ -1,3 +1,4 @@
+import { AdminE2eShell } from '@/admin-components/admin-e2e-shell';
 import { AdminHenvendelserClient } from '@/components/admin/henvendelser/admin-henvendelser-client';
 import { isHenvendelserE2eMode } from '@/lib/admin/henvendelser/e2e-mode';
 
@@ -13,12 +14,12 @@ export default function HenvendelserE2EPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl p-4">
+    <AdminE2eShell>
       <AdminHenvendelserClient
         apiInnspillBase="/api/e2e/henvendelser/innspill"
         apiKontaktBase="/api/e2e/henvendelser/kontakt"
         apiInnspillDraftsBase="/api/e2e/henvendelser/innspill/drafts"
       />
-    </div>
+    </AdminE2eShell>
   );
 }

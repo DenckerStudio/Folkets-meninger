@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminMagicCard, AdminNumberTicker } from '@/components/admin/animated';
 import { formatIntNb } from '@/lib/admin/system-health/format';
 import type { AdminTrafficInsightsResult } from '@/lib/admin/analytics/traffic-insights.shared';
 
@@ -35,24 +36,22 @@ export function AdminRybbitSummaryCards({ rybbit, periodDays }: Props) {
         </p>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3">
-        <article className="min-w-0 rounded-xl border border-border bg-card p-3 shadow-sm sm:p-4">
-          <p className="text-xs font-medium text-muted-foreground sm:text-sm">Besøk</p>
-          <p className="mt-2 text-xl font-semibold tabular-nums text-foreground sm:text-2xl">
-            {formatIntNb(rybbit.sessions)}
-          </p>
-        </article>
-        <article className="min-w-0 rounded-xl border border-border bg-card p-3 shadow-sm sm:p-4">
-          <p className="text-xs font-medium text-muted-foreground sm:text-sm">Sidevisninger</p>
-          <p className="mt-2 text-xl font-semibold tabular-nums text-foreground sm:text-2xl">
-            {formatIntNb(rybbit.pageviews)}
-          </p>
-        </article>
-        <article className="min-w-0 rounded-xl border border-border bg-card p-3 shadow-sm sm:p-4">
-          <p className="text-xs font-medium text-muted-foreground sm:text-sm">Brukere</p>
-          <p className="mt-2 text-xl font-semibold tabular-nums text-foreground sm:text-2xl">
-            {formatIntNb(rybbit.users)}
-          </p>
-        </article>
+        {(
+          [
+            { label: 'Besøk', value: rybbit.sessions },
+            { label: 'Sidevisninger', value: rybbit.pageviews },
+            { label: 'Brukere', value: rybbit.users },
+          ] as const
+        ).map((item) => (
+          <AdminMagicCard key={item.label} className="min-w-0 rounded-xl shadow-sm">
+            <article className="p-3 sm:p-4">
+              <p className="text-xs font-medium text-muted-foreground sm:text-sm">{item.label}</p>
+              <p className="mt-2 text-xl font-semibold tabular-nums text-foreground sm:text-2xl">
+                <AdminNumberTicker value={item.value} className="text-xl font-semibold sm:text-2xl" />
+              </p>
+            </article>
+          </AdminMagicCard>
+        ))}
       </div>
       <p className="text-xs text-muted-foreground">
         <a

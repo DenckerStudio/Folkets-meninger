@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
 import type { AdminAnalyticsOverview } from '@/lib/admin/analytics/overview';
 import type { AdminHttpErrorsOverview } from '@/lib/admin/analytics/http-errors';
@@ -22,6 +22,10 @@ import { useUmamiActiveVisitors } from '@/components/admin/analytics/use-umami-a
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { PUBLIC_STATS_DISCLAIMER } from '@/lib/government-stats/snapshot';
 import { routes } from '@/lib/routes';
+import {
+  AdminAnimatedTabs,
+  AdminTabPanel,
+} from '@/components/admin/animated';
 import { cn } from '@/lib/utils';
 
 type LoadState =
@@ -118,7 +122,7 @@ export default function AdminStatistikkClient({
 }) {
   const { count: activeVisitors, loading: activeVisitorsLoading } = useUmamiActiveVisitors();
   const umamiHref = normalizedUmamiAdminHref(umamiAdminUrl);
-  const tablistId = useId();
+  const tablistId = 'statistikk';
   const [tab, setTab] = useState<AdminStatistikkTabId>(() =>
     resolveAdminStatistikkTabId(initialTabId),
   );
@@ -301,41 +305,23 @@ export default function AdminStatistikkClient({
         activeVisitorsLoading={activeVisitorsLoading}
       />
 
-      <div
-        className="grid grid-cols-2 gap-1 rounded-xl bg-muted/50 p-1 sm:flex sm:flex-wrap"
-        role="tablist"
-        aria-label="Statistikkfaner"
-      >
-        {ADMIN_STATISTIKK_TABS.map((item) => {
-          const selected = tab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              id={`${tablistId}-${item.id}`}
-              role="tab"
-              aria-selected={selected}
-              aria-controls={`${tablistId}-${item.id}-panel`}
-              onClick={() => setTab(item.id)}
-              className={cn(
-                'inline-flex min-h-11 items-center justify-center rounded-lg px-2 py-2.5 text-xs font-medium leading-tight transition-colors sm:min-w-[6.5rem] sm:flex-1 sm:px-3 sm:text-sm',
-                VURDER_FOCUS_RING,
-                selected
-                  ? 'bg-card text-brand shadow-sm'
-                  : 'text-muted-foreground hover:bg-card/60 hover:text-foreground',
-              )}
-            >
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
+      <AdminAnimatedTabs
+        tabs={ADMIN_STATISTIKK_TABS}
+        activeId={tab}
+        onSelect={(id) => setTab(id as AdminStatistikkTabId)}
+        ariaLabel="Statistikkfaner"
+        idPrefix={tablistId}
+        stretchTabs={false}
+        className="rounded-xl border-0 bg-muted/50"
+        tabClassName={cn('snap-start text-[11px] leading-snug md:text-sm', VURDER_FOCUS_RING)}
+      />
 
       <section
         id={`${tablistId}-${tab}-panel`}
         role="tabpanel"
         aria-labelledby={`${tablistId}-${tab}`}
       >
+        <AdminTabPanel panelKey={tab}>
         {tab === 'trafikk-innhold' ? (
           <AdminStatistikkTrafikkInnholdPanel
             periodDays={periodDays}
@@ -363,6 +349,7 @@ export default function AdminStatistikkClient({
         {tab === 'eksport' ? (
           <ExportPanel downloading={downloading} onDownloadCsv={downloadCsv} />
         ) : null}
+        </AdminTabPanel>
       </section>
 
     </div>

@@ -3,6 +3,8 @@
 import type { AdminPlatformMetrics } from '@/lib/admin/analytics/platform-metrics';
 import type { AdminStatsPeriodDays } from '@/lib/admin/analytics/period-trend';
 import { formatTrendLabel } from '@/lib/admin/analytics/period-trend';
+import { AdminMagicCard } from '@/components/admin/animated/magic-card';
+import { AdminNumberTicker } from '@/components/admin/animated/number-ticker';
 import { AdminStatsPeriodPicker } from '@/components/admin/analytics/admin-stats-period-picker';
 import { cn } from '@/lib/utils';
 
@@ -89,7 +91,11 @@ export function PlatformKeyMetrics({
             metric.inPeriod !== null ? formatTrendLabel(metric.inPeriod) : UNAVAILABLE_LABEL;
 
           return (
-            <div key={key} className="min-w-0 rounded-xl border border-border bg-card p-3 shadow-sm sm:p-4">
+            <AdminMagicCard
+              key={key}
+              className="min-w-0 rounded-xl shadow-sm"
+            >
+              <div className="p-3 sm:p-4">
               <p className="text-xs font-medium text-muted-foreground sm:text-sm">{labels.title}</p>
               {!metric.available ? (
                 <p className="mt-2 text-lg font-medium text-muted-foreground" role="status">
@@ -101,7 +107,7 @@ export function PlatformKeyMetrics({
                     {metric.periodCount === null ? (
                       <span className="text-lg font-medium text-muted-foreground">{UNAVAILABLE_LABEL}</span>
                     ) : (
-                      metric.periodCount.toLocaleString('nb-NO')
+                      <AdminNumberTicker value={metric.periodCount} className="text-xl font-semibold sm:text-2xl" />
                     )}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -129,7 +135,8 @@ export function PlatformKeyMetrics({
                   ) : null}
                 </>
               )}
-            </div>
+              </div>
+            </AdminMagicCard>
           );
         })}
       </div>

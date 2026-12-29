@@ -18,6 +18,7 @@ const SECURITY_HEADERS = [
 ] as const;
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   output: 'standalone',
   outputFileTracingRoot: repoRoot,
   transpilePackages: ['motion'],

@@ -15,6 +15,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
 import type { AdminCmsSidebarLink } from '@/lib/cms/admin-entry';
 import { adminMobileChromeCssVars } from '@/lib/admin/mobile-chrome';
+import { AdminMotionProvider } from '@/components/admin/animated/motion-provider';
 import { cn } from '@/lib/utils';
 
 type AdminAppShellProps = {
@@ -36,6 +37,7 @@ export function AdminAppShell({
   commandQuickActionFetcher,
 }: AdminAppShellProps) {
   return (
+    <AdminMotionProvider>
     <TooltipProvider delay={0}>
       <SidebarProvider
         defaultOpen
@@ -48,7 +50,7 @@ export function AdminAppShell({
         }
       >
         <AppSidebar variant="inset" navBadgeCounts={navBadgeCounts} cmsLink={cmsLink} />
-        <SidebarInset className="min-w-0 bg-background">
+        <SidebarInset className="min-w-0 w-full max-w-full bg-background">
           <AdminSiteHeader
             trailing={
               trailing ?? (
@@ -62,10 +64,10 @@ export function AdminAppShell({
             }
           />
           <div className="flex flex-1 flex-col">
-            <div className="@container/main flex flex-1 flex-col gap-2">
+            <div className="@container/main flex min-w-0 flex-1 flex-col gap-2">
               <div
                 className={cn(
-                  'mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6',
+                  'mx-auto min-w-0 w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6',
                   'max-md:pb-[calc(var(--admin-mobile-bottom-nav-height)+env(safe-area-inset-bottom))] md:pb-6',
                   'text-[0.9375rem] leading-relaxed text-foreground sm:text-base',
                 )}
@@ -78,6 +80,7 @@ export function AdminAppShell({
         <AdminMobileBottomNav navBadgeCounts={navBadgeCounts} cmsLink={cmsLink} />
       </SidebarProvider>
     </TooltipProvider>
+    </AdminMotionProvider>
   );
 }
 
