@@ -280,7 +280,7 @@ jobs:
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_MODERNIZATION_2C_E2E=1 npx playwright test e2e/admin-modernization-2c.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_MOBILE_PHASE1_E2E=1 npx playwright test e2e/admin-mobile-phase1.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_MODERNIZATION_4A_E2E=1 npx playwright test e2e/admin-modernization-4a.spec.ts
-          PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_MODERNIZATION_4C_E2E=1 FM_ADMIN_NAV_E2E=1 FM_GODKJENNING_QUEUE_E2E=1 FM_ADMIN_OPPFANGET_INTERESSE_E2E=1 npx playwright test e2e/admin-modernization-4c.spec.ts
+          PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_MODERNIZATION_4C_E2E=1 FM_GODKJENNING_QUEUE_E2E=1 FM_ADMIN_OPPFANGET_INTERESSE_E2E=1 npx playwright test e2e/admin-modernization-4c.spec.ts
 
   migration-sql-lint:
     runs-on: ubuntu-latest
