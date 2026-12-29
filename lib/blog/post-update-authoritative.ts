@@ -16,6 +16,7 @@ import {
 import { sakVoteringTimeMs } from '@/lib/stortinget-voteringer';
 import { stripMarkdownForWordCount } from '@/lib/blog/validate-editorial-blog-draft';
 import { trustedDocumentIdentifiersFromHearing, trustedDocumentIdentifiersFromSakDetail } from '@/lib/blog/post-update-public-identifiers';
+import { buildVoteringVerificationSupplement } from '@/lib/blog/post-update-votering-corpus-supplement';
 
 const NB_MONTHS =
   '(?:januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember)';
@@ -109,6 +110,33 @@ function plainTextForNumberExtraction(text: string): string {
 
 function numbersMentionedInText(text: string): string[] {
   return numbersMentionedForAuthorityCheck(plainTextForNumberExtraction(text));
+}
+
+export function buildFullVoteringVerifyEvidenceCorpus(args: {
+  sakId: string;
+  selected: SakVotering;
+  allOnSak: SakVotering[];
+  sakDetail: StortingetSakDetail;
+}): string {
+  const selected = buildVoteringAuthoritativeCorpus({ sakId: args.sakId, votering: args.selected });
+  const sameDay = buildSameDayVoteringAuthorityCorpus({
+    sakId: args.sakId,
+    selected: args.selected,
+    allOnSak: args.allOnSak,
+  });
+  const decision = buildSakOfficialDecisionCorpus(args.sakDetail);
+  const sakMeta = [
+    args.sakDetail.henvisning ?? '',
+    args.sakDetail.korttittel ?? '',
+    args.sakDetail.tittel ?? '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const supplement = buildVoteringVerificationSupplement({
+    voteringCorpusTexts: [selected, sameDay, decision, sakMeta],
+    sakDetail: args.sakDetail,
+  });
+  return [selected, sameDay, decision, sakMeta, supplement].filter(Boolean).join('\n\n');
 }
 
 export function buildSameDayVoteringAuthorityCorpus(args: {

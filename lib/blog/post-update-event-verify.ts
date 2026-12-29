@@ -16,6 +16,7 @@ import {
   buildHoringAuthoritativeCorpus,
   buildSakAuthoritativeCorpus,
   buildSakOfficialDecisionCorpus,
+  buildFullVoteringVerifyEvidenceCorpus,
   buildSameDayVoteringAuthorityCorpus,
   buildVoteringAuthoritativeCorpus,
   publicSubjectHintsFromHearing,
@@ -225,6 +226,12 @@ export async function verifyPostUpdateEventReference(args: {
         };
       }
       const eventOccurredAt = isoFromMs(eventMs);
+      const evidenceCorpus = buildFullVoteringVerifyEvidenceCorpus({
+        sakId,
+        selected: row,
+        allOnSak: fetched.data,
+        sakDetail,
+      });
       return {
         ok: true,
         evidence: {
@@ -234,7 +241,7 @@ export async function verifyPostUpdateEventReference(args: {
           notes: ['Hentet fra data.stortinget.no/eksport/voteringer'],
           eventOccurredAt,
           eventDateOslo: isoCalendarDateInOsloFromInstant(eventOccurredAt),
-          authoritativeCorpus,
+          authoritativeCorpus: evidenceCorpus,
         },
       };
     }
