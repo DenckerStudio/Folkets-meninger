@@ -9,7 +9,8 @@ const rules = buildFmAdminLegacyNextRedirects();
 assert.ok(rules.length > 0);
 assert.ok(rules.every((rule) => rule.permanent === true));
 
-const nextConfig = readFileSync(join(process.cwd(), 'apps/admin/next.config.ts'), 'utf8');
+const repoRoot = join(import.meta.dirname, '../..');
+const nextConfig = readFileSync(join(repoRoot, 'apps/admin/next.config.ts'), 'utf8');
 assert.match(nextConfig, /buildFmAdminLegacyNextRedirects/);
 
 for (const row of ADMIN_LEGACY_PATH_REDIRECTS) {
