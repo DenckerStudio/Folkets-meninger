@@ -18,6 +18,7 @@ async function main() {
   if (!ensured.ok) throw new Error(ensured.error);
 
   const before = await meilisearchIndexStats(LOVDATA_MEILI_INDEX_UID);
+  if (!before.ok) throw new Error(before.error ?? 'stats');
   const beforeCount = before.data?.numberOfDocuments ?? 0;
 
   const fake: LovdataParagraphDoc = {
@@ -44,14 +45,16 @@ async function main() {
   if (!upsert.ok) throw new Error(upsert.error);
 
   const withStale = await meilisearchIndexStats(LOVDATA_MEILI_INDEX_UID);
+  if (!withStale.ok) throw new Error(withStale.error ?? 'stats');
   const withStaleCount = withStale.data?.numberOfDocuments ?? 0;
 
   const rebuilt = await reindexLovdataArchivesToMeilisearch();
   const after = await meilisearchIndexStats(LOVDATA_MEILI_INDEX_UID);
+  if (!after.ok) throw new Error(after.error ?? 'stats');
   const afterCount = after.data?.numberOfDocuments ?? 0;
 
   const searchStale = await meilisearchSearch(LOVDATA_MEILI_INDEX_UID, { q: STALE_ID, limit: 1 });
-  const staleHit = searchStale.data?.hits?.[0];
+  const staleHit = searchStale.ok ? searchStale.data?.hits?.[0] : undefined;
 
   console.log(
     JSON.stringify(

@@ -160,10 +160,14 @@ async function main() {
   const corpusHays = articles.map((r) => `${r.tittel} ${r.ingress} ${r.omrade}`);
 
   const indexStats = await meilisearchIndexStats(LOVDATA_MEILI_INDEX_UID);
+  const lovdataIndexDocumentCount =
+    indexStats.ok && indexStats.data?.numberOfDocuments != null
+      ? indexStats.data.numberOfDocuments
+      : null;
   const report: Record<string, unknown> = {
     at: new Date().toISOString(),
     headNote: 'review7-law-rank-swap',
-    lovdataIndexDocumentCount: indexStats.ok ? indexStats.data?.numberOfDocuments : null,
+    lovdataIndexDocumentCount,
   };
   for (const subject of SUBJECTS) {
     const review5Hints =
