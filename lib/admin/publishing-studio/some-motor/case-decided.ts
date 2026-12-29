@@ -50,11 +50,23 @@ export function draftIndicatesDecidedCase(input: {
   generationFingerprint?: string | null;
   internalFactReceipt?: Record<string, unknown>;
   bodyText?: string;
+  threadParts?: Array<{ bodyText: string }>;
+  sourceCorpus?: string;
   now?: Date;
 }): boolean {
   const now = input.now ?? new Date();
   if (fingerprintIndicatesPastVote(input.generationFingerprint, now)) return true;
   if (receiptIndicatesDecided(input.internalFactReceipt ?? {}, now)) return true;
+  const combined = [
+    input.bodyText ?? '',
+    ...(input.threadParts?.map((p) => p.bodyText) ?? []),
+    input.sourceCorpus ?? '',
+  ]
+    .join(' ')
+    .trim();
+  if (combined && DECIDED_OUTCOME_RE.test(combined)) {
+    if (/\b(ferdigbehandlet|ble ikke vedtatt|ikke vedtatt|vedtok)\b/i.test(combined)) return true;
+  }
   const body = input.bodyText?.trim() ?? '';
   if (body && DECIDED_OUTCOME_RE.test(body) && !/\b(sk|kommer til å|planlagt)\b/i.test(body)) {
     return fingerprintIndicatesPastVote(input.generationFingerprint, now) || /\b\d{4}\b/.test(body);

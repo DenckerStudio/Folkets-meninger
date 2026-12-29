@@ -15,8 +15,8 @@ import {
   deletePostizPostFromStudio,
   reschedulePostizPostFromStudio,
 } from '@/lib/admin/publishing-studio/postiz-client';
-import { isPublishingSomeChannel } from '@/lib/admin/publishing-studio/channels';
-import { buildSomeDraftStorageQualityFieldsAsync } from '@/lib/admin/publishing-studio/some-quality-storage';
+import { buildBlogSlugToIssueIdMap } from '@/lib/admin/publishing-studio/some-motor/blog-issue-map';
+import { rebuildSomeDraftQualityFields } from '@/lib/admin/publishing-studio/some-motor/some-draft-refresh';
 import { getSomeDraftForAdmin, listSomeDraftsForAdmin } from '@/lib/admin/publishing-studio/service';
 
 const publishJobPostSchema = z
@@ -112,30 +112,20 @@ export async function handleSomeQualityRefreshPost(
       status: c.status,
     })),
   );
-  const qualityContext = { allDrafts: drafts, jobChannelRows };
+  const blogSlugToIssueId = await buildBlogSlugToIssueIdMap();
+  const qualityContext = { allDrafts: drafts, jobChannelRows, blogSlugToIssueId };
 
   let updated = 0;
   for (const draft of drafts) {
-    if (!isPublishingSomeChannel(draft.channel)) continue;
-    const threadParts = draft.threadParts.length > 0 ? draft.threadParts : [];
-    const fields = await buildSomeDraftStorageQualityFieldsAsync({
-      channel: draft.channel,
-      bodyText: draft.bodyText,
-      linkUrl: draft.linkUrl,
-      hashtags: draft.hashtags,
-      threadParts,
-      relatedKind: draft.relatedKind,
-      relatedId: draft.relatedId,
-      relatedTitle: draft.relatedTitle,
-      generationFingerprint: draft.generationFingerprint,
-      internalFactReceipt: draft.internalFactReceipt,
-      context: qualityContext,
-      draftForCanonical: draft,
+    const fields = await rebuildSomeDraftQualityFields(draft, qualityContext, {
+      regenerateThread: true,
     });
+    if (!fields) continue;
     const result = await deps.updateSome(
       draft.id,
       {
         case_key: fields.case_key,
+        body_text: fields.body_text,
         thread_parts: fields.thread_parts,
         quality_gate: fields.quality_gate,
       },
@@ -212,10 +202,46 @@ export async function handlePublishJobsPost(
   const postizType: 'draft' | 'schedule' =
     publishNow || scheduledAtIso ? 'schedule' : 'draft';
 
+  const pendingChannels = body.channels.map((channel) => ({
+    channel,
+    draftId: body.draft_ids?.[channel] ?? '',
+    status: 'pending' as const,
+    publishNow,
+  }));
+
+  const claimed = await createSomePublishJob({
+    caseKey: body.case_key,
+    idempotencyKey: body.idempotency_key,
+    channels: pendingChannels,
+    scheduledAt: publishNow ? null : scheduledAtIso,
+    publishNow,
+    actorUserId,
+  });
+  if (claimed.tableMissing) {
+    return { status: 503, body: { error: 'Tabellen for publiseringsjobber mangler.' } };
+  }
+  if (claimed.duplicate && claimed.job) {
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        duplicate: true,
+        job: claimed.job,
+        channels: claimed.job.channels,
+        workflowStatus: claimed.job.workflowStatus,
+      },
+    };
+  }
+  if (!claimed.job) {
+    return { status: 500, body: { error: 'Kunne ikke opprette publiseringsjobb.' } };
+  }
+
   const { drafts: allDrafts } = await listSomeDraftsForAdmin({ includeRejected: true });
   const { jobs: scheduledJobs } = await listScheduledPublishJobs();
+  const blogSlugToIssueId = await buildBlogSlugToIssueIdMap();
   const qualityContext = {
     allDrafts,
+    blogSlugToIssueId,
     jobChannelRows: scheduledJobs.flatMap((job) =>
       job.channels.map((c) => ({
         caseKey: job.caseKey,
@@ -232,6 +258,7 @@ export async function handlePublishJobsPost(
     postizPostId?: string | null;
     error?: string | null;
     lastAttemptAt?: string | null;
+    publishNow?: boolean;
   }> = [];
 
   for (const channel of body.channels) {
@@ -283,40 +310,29 @@ export async function handlePublishJobsPost(
       postizPostId: result.ok ? result.postId : null,
       error: result.ok ? null : result.error,
       lastAttemptAt: new Date().toISOString(),
+      publishNow,
     });
   }
 
-  const allOk = channelStates.every((c) => c.status !== 'failed');
   const anyFailed = channelStates.some((c) => c.status === 'failed');
   const workflowStatus = anyFailed
-    ? allOk
-      ? 'partial'
-      : channelStates.every((c) => c.status === 'failed')
-        ? 'failed'
-        : 'partial'
+    ? channelStates.every((c) => c.status === 'failed')
+      ? 'failed'
+      : 'partial'
     : publishNow
       ? 'published'
       : scheduledAtIso
         ? 'scheduled'
         : 'pending';
 
-  const job = await createSomePublishJob({
-    caseKey: body.case_key,
-    idempotencyKey: body.idempotency_key,
-    channels: channelStates,
-    scheduledAt: publishNow ? null : scheduledAtIso,
-    actorUserId,
-  });
-  if (job.tableMissing) {
-    return { status: 503, body: { error: 'Tabellen for publiseringsjobber mangler.' } };
-  }
+  await patchPublishJobChannels(claimed.job.id, channelStates, workflowStatus, actorUserId);
 
   return {
-    status: job.duplicate ? 200 : 201,
+    status: 201,
     body: {
       ok: !anyFailed,
-      duplicate: job.duplicate === true,
-      job: job.job,
+      duplicate: false,
+      job: { ...claimed.job, channels: channelStates, workflowStatus, scheduledAt: publishNow ? null : scheduledAtIso },
       workflowStatus,
       channels: channelStates,
     },
@@ -354,10 +370,20 @@ export async function handlePublishJobPatch(
   if (!job) return { status: 404, body: { error: 'Jobben ble ikke funnet.' } };
 
   if (parsed.data.action === 'cancel') {
+    const postizErrors: string[] = [];
     for (const ch of job.channels) {
       if (ch.postizPostId) {
-        await deletePostizPostFromStudio(ch.postizPostId);
+        const deleted = await deletePostizPostFromStudio(ch.postizPostId);
+        if (!deleted.ok) {
+          postizErrors.push(`${ch.channel}: ${deleted.error}`);
+        }
       }
+    }
+    if (postizErrors.length > 0) {
+      return {
+        status: 502,
+        body: { ok: false, error: postizErrors.join(' · '), postizErrors },
+      };
     }
     const channels = job.channels.map((c) => ({ ...c, status: 'cancelled' as const }));
     await patchPublishJobChannels(jobId, channels, 'cancelled', actorUserId);
@@ -367,6 +393,12 @@ export async function handlePublishJobPatch(
   if (parsed.data.action === 'reschedule') {
     if (!parsed.data.scheduled_at) {
       return { status: 400, body: { error: 'Mangler ny planlagt tid.' } };
+    }
+    if (job.scheduledAt && new Date(job.scheduledAt).toISOString() === new Date(parsed.data.scheduled_at).toISOString()) {
+      return {
+        status: 200,
+        body: { ok: true, workflowStatus: job.workflowStatus, scheduledAt: job.scheduledAt, unchanged: true },
+      };
     }
     for (const ch of job.channels) {
       if (ch.postizPostId && ch.status !== 'cancelled' && ch.status !== 'failed') {
@@ -408,8 +440,13 @@ export async function handlePublishJobPatch(
     (draft.threadParts.length > 0
       ? draft.threadParts.map((p, index) => (index === 0 ? { ...p, bodyText: previewText } : p))
       : [{ partIndex: 0, bodyText: previewText }]);
-  const publishAt = job.scheduledAt ?? new Date().toISOString();
-  const postizType = job.scheduledAt ? ('schedule' as const) : ('draft' as const);
+  const publishNow =
+    target.publishNow === true || job.publishNow === true || job.workflowStatus === 'published';
+  const publishAt = publishNow
+    ? new Date().toISOString()
+    : job.scheduledAt ?? new Date().toISOString();
+  const postizType: 'draft' | 'schedule' =
+    publishNow || job.scheduledAt ? ('schedule' as const) : ('draft' as const);
   const { drafts: allDrafts } = await listSomeDraftsForAdmin({ includeRejected: true });
   const { jobs: scheduledJobs } = await listScheduledPublishJobs();
   const result = await executePostizPublishForPlan({
@@ -443,19 +480,22 @@ export async function handlePublishJobPatch(
     }
     return {
       ...c,
-      status: job.scheduledAt ? ('scheduled' as const) : ('pending' as const),
+      status: publishNow ? ('published' as const) : job.scheduledAt ? ('scheduled' as const) : ('pending' as const),
       postizPostId: result.postId,
       error: null,
       lastAttemptAt: new Date().toISOString(),
+      publishNow: publishNow || c.publishNow,
     };
   });
   const workflowStatus = nextChannels.every((c) => c.status === 'failed')
     ? 'failed'
     : nextChannels.some((c) => c.status === 'failed')
       ? 'partial'
-      : job.scheduledAt
-        ? 'scheduled'
-        : 'pending';
+      : publishNow
+        ? 'published'
+        : job.scheduledAt
+          ? 'scheduled'
+          : 'pending';
   await patchPublishJobChannels(jobId, nextChannels, workflowStatus, actorUserId);
   return {
     status: result.ok ? 200 : 502,

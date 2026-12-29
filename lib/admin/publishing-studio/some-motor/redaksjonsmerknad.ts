@@ -3,6 +3,8 @@
 export const REDAKSJONSMERKNAD_MARKERS = [
   /\bre(?:d)?aksjonsmerknad\b/i,
   /slett hele denne blokken før publisering/i,
+  /gjenstående stilmerknader/i,
+  /\bseksjon\s+\d+\s*:/i,
 ] as const;
 
 export function textContainsRedaksjonsmerknad(text: string): boolean {

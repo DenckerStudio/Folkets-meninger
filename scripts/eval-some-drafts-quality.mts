@@ -1,19 +1,32 @@
 /**
  * Kjør: npx tsx scripts/eval-some-drafts-quality.mts [drafts.json] [cms-dir]
- * Lokalt CMS-innhold (cms-dir) brukes kun til eval — skal ikke committes.
+ * Samme pipeline som «Oppdater kvalitetssperrer» / refresh (lenke, dedup per kanal, tråd, sperrer).
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { buildCaseDedupIndex, resolveCanonicalCaseKey } from '@/lib/admin/publishing-studio/some-motor/canonical-case';
-import { composeSomeThreadParts } from '@/lib/admin/publishing-studio/some-motor/compose-thread';
-import { verifySomeLinkShowsArticle } from '@/lib/admin/publishing-studio/some-motor/link-verify';
-import { runSomeQualityGates } from '@/lib/admin/publishing-studio/some-motor/quality-gates';
 import type { PublishingSomeChannel } from '@/lib/admin/publishing-studio/channels';
+import { buildBlogSlugToIssueIdFromCmsDir } from '@/lib/admin/publishing-studio/some-motor/blog-issue-map';
+import { buildCaseDedupIndex } from '@/lib/admin/publishing-studio/some-motor/canonical-case';
+import { isSomeQualityGatePassed } from '@/lib/admin/publishing-studio/some-motor/quality-gate-pass';
+import {
+  rebuildSomeDraftQualityFields,
+  resolveSourceCorpusForDraft,
+} from '@/lib/admin/publishing-studio/some-motor/some-draft-refresh';
 import type { SomeDraftRow } from '@/lib/admin/publishing-studio/service';
 
 type RawDraft = Record<string, unknown>;
 
 function rowFromRaw(raw: RawDraft, index: number): SomeDraftRow {
+  const threadRaw = raw.thread_parts;
+  const threadParts = Array.isArray(threadRaw)
+    ? threadRaw
+        .filter((p): p is Record<string, unknown> => Boolean(p && typeof p === 'object'))
+        .map((p, partIndex) => ({
+          partIndex: typeof p.partIndex === 'number' ? p.partIndex : partIndex,
+          bodyText: String(p.bodyText ?? p.body_text ?? ''),
+        }))
+    : [];
+
   return {
     id: String(raw.id ?? `row-${index}`),
     channel: String(raw.channel ?? 'x') as PublishingSomeChannel,
@@ -34,7 +47,7 @@ function rowFromRaw(raw: RawDraft, index: number): SomeDraftRow {
         ? (raw.internal_fact_receipt as Record<string, unknown>)
         : {},
     caseKey: typeof raw.case_key === 'string' ? raw.case_key : null,
-    threadParts: [],
+    threadParts,
     qualityGate: {},
     createdAt: String(raw.created_at ?? ''),
     updatedAt: String(raw.updated_at ?? ''),
@@ -58,18 +71,13 @@ async function loadCmsCorpusById(cmsDir: string): Promise<Map<string, string>> {
   return out;
 }
 
-function corpusForDraft(draft: SomeDraftRow, cmsById: Map<string, string>): string {
+function enrichCorpus(draft: SomeDraftRow, cmsById: Map<string, string>, cmsBySlug: Map<string, string>): string {
   const receipt = draft.internalFactReceipt ?? {};
   const cmsId = typeof receipt.cmsId === 'string' ? receipt.cmsId : null;
   if (cmsId && cmsById.has(cmsId)) {
-    return cmsById.get(cmsId) ?? draft.bodyText;
+    return cmsById.get(cmsId) ?? resolveSourceCorpusForDraft(draft, cmsBySlug);
   }
-  if (draft.relatedKind === 'blog' && draft.relatedId && cmsById.size > 0) {
-    for (const text of cmsById.values()) {
-      if (text.includes(draft.relatedId)) return text;
-    }
-  }
-  return [draft.relatedTitle, draft.bodyText].filter(Boolean).join('\n\n');
+  return resolveSourceCorpusForDraft(draft, cmsBySlug);
 }
 
 async function main(): Promise<void> {
@@ -80,8 +88,23 @@ async function main(): Promise<void> {
 
   const rawList = JSON.parse(await fs.readFile(draftsPath, 'utf8')) as RawDraft[];
   const rows = rawList.map((r, i) => rowFromRaw(r, i));
-  const cmsById = await loadCmsCorpusById(cmsDir);
-  const { duplicateCanonicalKeys, duplicateChannelKeys } = buildCaseDedupIndex(rows);
+  const [cmsById, blogSlugToIssueId] = await Promise.all([
+    loadCmsCorpusById(cmsDir),
+    buildBlogSlugToIssueIdFromCmsDir(cmsDir),
+  ]);
+  const cmsBySlug = new Map<string, string>();
+  for (const [id, text] of cmsById) {
+    cmsBySlug.set(id, text);
+    const slugMatch = /^slug:\s*['"]?([^'"\n]+)['"]?\s*$/im.exec(text);
+    if (slugMatch?.[1]) cmsBySlug.set(slugMatch[1].trim(), text);
+  }
+
+  const qualityContext = {
+    allDrafts: rows,
+    blogSlugToIssueId,
+    jobChannelRows: [] as Array<{ caseKey: string; channel: string; status: string }>,
+  };
+  const { duplicateChannelKeys } = buildCaseDedupIndex(rows, blogSlugToIssueId);
 
   const results: Array<{
     index: number;
@@ -89,77 +112,48 @@ async function main(): Promise<void> {
     channel: string;
     title: string | null;
     gateOk: boolean;
-    publishReady: boolean;
+    refreshReady: boolean;
     gateReasons: string[];
-    threadOk: boolean;
-    threadFlag: string | null;
     parts: number;
-    linkOk: boolean | null;
-    duplicateBlocked: boolean;
+    caseKey: string | null;
+    duplicateChannel: boolean;
+    threadParts: Array<{ partIndex: number; bodyText: string }>;
   }> = [];
 
   let index = 0;
   for (const draft of rows) {
     index += 1;
-    if (!draft.bodyText.trim() && !draft.relatedTitle) {
+    const corpus = enrichCorpus(draft, cmsById, cmsBySlug);
+    const refreshed = await rebuildSomeDraftQualityFields(draft, qualityContext, {
+      corpus,
+      regenerateThread: true,
+    });
+
+    if (!refreshed) {
       results.push({
         index,
         id: draft.id,
         channel: draft.channel,
         title: draft.relatedTitle,
         gateOk: false,
-        publishReady: false,
-        gateReasons: ['Tomt utkast.'],
-        threadOk: false,
-        threadFlag: null,
+        refreshReady: false,
+        gateReasons: ['Ugyldig kanal eller tomt utkast.'],
         parts: 0,
-        linkOk: null,
-        duplicateBlocked: false,
+        caseKey: null,
+        duplicateChannel: false,
+        threadParts: [],
       });
       continue;
     }
 
-    const corpus = corpusForDraft(draft, cmsById);
-    const thread = composeSomeThreadParts({
-      channel: draft.channel,
-      corpus,
-      lead: draft.bodyText.trim() || undefined,
-      linkUrl: draft.linkUrl,
-      hashtags: draft.hashtags,
-      generationFingerprint: draft.generationFingerprint,
-      internalFactReceipt: draft.internalFactReceipt,
-    });
-
-    let linkOk: boolean | null = null;
-    if (draft.linkUrl?.trim()) {
-      const check = await verifySomeLinkShowsArticle(draft.linkUrl);
-      linkOk = check.ok;
-      await new Promise((r) => setTimeout(r, 120));
-    }
-
-    const canonical = resolveCanonicalCaseKey(draft);
-    const channelDup = canonical ? `${canonical}|${draft.channel}` : '';
-    const gate = runSomeQualityGates({
-      channel: draft.channel,
-      bodyText: thread.parts[0]?.bodyText ?? draft.bodyText,
-      linkUrl: draft.linkUrl,
-      hashtags: draft.hashtags,
-      threadParts: thread.parts,
-      generationFingerprint: draft.generationFingerprint,
-      caseKey: draft.caseKey,
-      canonicalCaseKey: canonical,
-      relatedTitle: draft.relatedTitle,
-      internalFactReceipt: draft.internalFactReceipt,
-      linkReachable: linkOk,
-      sourceCorpus: corpus,
-    });
-    const duplicateBlocked =
-      (canonical && duplicateCanonicalKeys.has(canonical)) ||
-      (channelDup && duplicateChannelKeys.has(channelDup));
-
-    const reasons = [...gate.reasons];
-    if (!thread.ok && thread.flagReason) {
-      reasons.push(`Tråd: ${thread.flagReason}`);
+    const gate = refreshed.quality_gate as { ok?: boolean; reasons?: string[] };
+    const gateOk = isSomeQualityGatePassed(refreshed.quality_gate);
+    const duplicateChannel =
+      refreshed.case_key != null &&
+      duplicateChannelKeys.has(`${refreshed.case_key}|${draft.channel}`);
+  const reasons = Array.isArray(gate.reasons) ? [...gate.reasons] : [];
+    if (duplicateChannel) {
+      reasons.push('Samme sak på samme kanal finnes i flere utkast.');
     }
 
     results.push({
@@ -167,36 +161,37 @@ async function main(): Promise<void> {
       id: draft.id,
       channel: draft.channel,
       title: draft.relatedTitle,
-      gateOk: gate.ok,
-      publishReady: gate.ok && thread.ok,
+      gateOk: gateOk && !duplicateChannel,
+      refreshReady: gateOk && !duplicateChannel && refreshed.thread_parts.length >= 2,
       gateReasons: reasons,
-      threadOk: thread.ok,
-      threadFlag: thread.flagReason ?? null,
-      parts: thread.parts.length,
-      linkOk,
-      duplicateBlocked,
+      parts: refreshed.thread_parts.length,
+      caseKey: refreshed.case_key,
+      duplicateChannel,
+      threadParts: refreshed.thread_parts,
     });
+
+    if (draft.linkUrl?.trim()) {
+      await new Promise((r) => setTimeout(r, 80));
+    }
   }
 
   const gatesPassed = results.filter((r) => r.gateOk).length;
-  const publishReady = results.filter((r) => r.publishReady).length;
+  const refreshReady = results.filter((r) => r.refreshReady).length;
   const failed = results.length - gatesPassed;
 
-  const examples = results
-    .filter((r) => r.publishReady && r.parts >= 2)
-    .slice(0, 3);
+  const examples = results.filter((r) => r.refreshReady).slice(0, 3);
 
   const lines: string[] = [
-    `# SoMe-eval: ${results.length} utkast`,
+    `# SoMe-eval (refresh-pipeline): ${results.length} utkast`,
     ``,
-    `**Kvalitetssperre bestått (enkeltvis):** ${gatesPassed} · **Publiseringsklar (sperre + tråd):** ${publishReady} · **Avvist:** ${failed}`,
-    `**Merk:** ${results.filter((r) => r.duplicateBlocked).length} utkast er også flagget som duplikat blogg/sak på tvers av utkastlisten (sjekkes ved publisering).`,
+    `**Kvalitetssperre bestått (inkl. dedup per kanal):** ${gatesPassed} · **Publiseringsklar (sperre + tråd ≥2):** ${refreshReady} · **Avvist:** ${failed}`,
+    `**Duplikat samme kanal:** ${results.filter((r) => r.duplicateChannel).length} utkast.`,
     ``,
-    `| # | Kanal | Tittel | Sperre | Tråd | Lenke |`,
-    `|---|-------|--------|--------|------|-------|`,
+    `| # | Kanal | Tittel | Sperre | Deler | case_key |`,
+    `|---|-------|--------|--------|-------|----------|`,
     ...results.map(
       (r) =>
-        `| ${r.index} | ${r.channel} | ${(r.title ?? '—').replace(/\|/g, '/').slice(0, 40)} | ${r.gateOk ? 'ok' : r.gateReasons[0]?.slice(0, 50) ?? 'feil'} | ${r.parts} deler | ${r.linkOk === null ? '—' : r.linkOk ? 'ok' : 'feil'} |`,
+        `| ${r.index} | ${r.channel} | ${(r.title ?? '—').replace(/\|/g, '/').slice(0, 36)} | ${r.gateOk ? 'ok' : r.gateReasons[0]?.slice(0, 44) ?? 'feil'} | ${r.parts} | ${r.caseKey ?? '—'} |`,
     ),
     ``,
     `## Eksempeltråder (komplette)`,
@@ -204,19 +199,8 @@ async function main(): Promise<void> {
   ];
 
   for (const ex of examples) {
-    const draft = rows[ex.index - 1];
-    const corpus = corpusForDraft(draft, cmsById);
-    const thread = composeSomeThreadParts({
-      channel: draft.channel,
-      corpus,
-      lead: draft.bodyText.trim() || undefined,
-      linkUrl: draft.linkUrl,
-      hashtags: draft.hashtags,
-      generationFingerprint: draft.generationFingerprint,
-      internalFactReceipt: draft.internalFactReceipt,
-    });
-    lines.push(`### Utkast #${ex.index} (${draft.channel}) — ${draft.relatedTitle ?? draft.id}`);
-    thread.parts.forEach((p, i) => {
+    lines.push(`### Utkast #${ex.index} (${ex.channel}) — ${ex.title ?? ex.id}`);
+    ex.threadParts.forEach((p, i) => {
       lines.push(`**Del ${i + 1}:** ${p.bodyText}`);
       lines.push('');
     });
@@ -228,7 +212,7 @@ async function main(): Promise<void> {
 
   console.log(
     JSON.stringify(
-      { total: results.length, gatesPassed, publishReady, failed, outPath },
+      { total: results.length, gatesPassed, refreshReady, failed, outPath },
       null,
       2,
     ),

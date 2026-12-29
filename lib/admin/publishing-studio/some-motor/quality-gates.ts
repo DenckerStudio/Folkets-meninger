@@ -49,7 +49,6 @@ export type SomeQualityGateContext = {
   canonicalCaseKey?: string | null;
   relatedTitle?: string | null;
   internalFactReceipt?: Record<string, unknown>;
-  duplicateCanonicalKeys?: ReadonlySet<string>;
   duplicateChannelKeys?: ReadonlySet<string>;
   publishedCaseKeysOnChannel?: ReadonlySet<string>;
   /** Må være true når lenken er sjekket og gyldig; false ved feil; null/undefined hvis ikke sjekket ennå. */
@@ -166,14 +165,13 @@ export function runSomeQualityGates(input: SomeQualityGateContext): SomeQualityG
     generationFingerprint: input.generationFingerprint,
     internalFactReceipt: input.internalFactReceipt,
     bodyText: text,
+    threadParts: input.threadParts,
+    sourceCorpus: input.sourceCorpus,
   });
   if (postTextUsesPresentProposalAboutDecidedCase(text, decided)) {
     pushReason(reasons, 'Saken er avgjort — innlegget må oppgi utfallet, ikke «foreslår» i presens.');
   }
 
-  if (canonical && input.duplicateCanonicalKeys?.has(canonical)) {
-    pushReason(reasons, 'Samme sak finnes i flere utkast (blogg/Stortinget eller flere versjoner).');
-  }
   const channelDup = canonical ? `${canonical}|${input.channel}` : '';
   if (channelDup && input.duplicateChannelKeys?.has(channelDup)) {
     pushReason(reasons, 'Det finnes mer enn ett utkast for samme sak på samme kanal.');
@@ -195,6 +193,12 @@ export function runSomeQualityGates(input: SomeQualityGateContext): SomeQualityG
       pushReason(reasons, `${label} inneholder ugyldig eller intern tekst.`);
     }
     scanTextForMeta(partText, reasons);
+    if (DANGLING_END_RE.test(partText) || /…\s*$/.test(partText) || /\bkl\.?\s*$/i.test(partText)) {
+      pushReason(reasons, `${label} slutter midt i en setning eller med «kl.».`);
+    }
+    if (postTextUsesPresentProposalAboutDecidedCase(partText, decided)) {
+      pushReason(reasons, `${label} bruker «foreslår» om en allerede avgjort sak.`);
+    }
     checkBodyLength(
       input.channel,
       partText,

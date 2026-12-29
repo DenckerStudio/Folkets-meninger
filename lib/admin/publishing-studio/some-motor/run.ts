@@ -7,11 +7,12 @@ import {
   AUTO_SOME_CHANNELS,
   readSomeMotorFreshnessConfig,
 } from '@/lib/admin/publishing-studio/some-motor/config';
-import { composeSomeThreadParts, threadPartsToPrimaryBody } from '@/lib/admin/publishing-studio/some-motor/compose-thread';
+import { threadPartsToPrimaryBody } from '@/lib/admin/publishing-studio/some-motor/compose-thread';
+import { composeSomeThreadWithOptionalLlm } from '@/lib/admin/publishing-studio/some-motor/compose-thread-llm';
+import { buildBlogSlugToIssueIdMap } from '@/lib/admin/publishing-studio/some-motor/blog-issue-map';
 import { runSomeMotorEditorialGuard } from '@/lib/admin/publishing-studio/some-motor/editorial-guard';
-import { runSomeQualityGates } from '@/lib/admin/publishing-studio/some-motor/quality-gates';
-import { buildSomeDraftStorageQualityFields } from '@/lib/admin/publishing-studio/some-quality-storage';
-import { resolveSomeCaseKey } from '@/lib/admin/publishing-studio/some-motor/case-key';
+import { buildSomeDraftStorageQualityFieldsAsync } from '@/lib/admin/publishing-studio/some-quality-storage';
+import { isSomeQualityGatePassed } from '@/lib/admin/publishing-studio/some-motor/quality-gate-pass';
 import { evaluateSomeMotorIssueFreshness } from '@/lib/admin/publishing-studio/some-motor/freshness';
 import { loadSomeMotorPoliticianSurnameSet } from '@/lib/admin/publishing-studio/some-motor/politician-surnames-loader';
 import type {
@@ -23,7 +24,7 @@ import type {
 import { resolveBlogSafeChannelFingerprint } from '@/lib/admin/publishing-studio/some-motor/generation-fingerprint';
 import { checkSakDraftDedupForChannel } from '@/lib/admin/publishing-studio/some-motor/sak-draft-dedupe';
 import { isPublishingReadySomeBody } from '@/lib/admin/publishing-studio/some-motor/text-complete';
-import { createAutoSomeDraftIfAbsent } from '@/lib/admin/publishing-studio/service';
+import { createAutoSomeDraftIfAbsent, listSomeDraftsForAdmin } from '@/lib/admin/publishing-studio/service';
 
 export type RunSomeMotorOptions = {
   sourceKinds?: SomeMotorAutoSourceKind[];
@@ -38,6 +39,11 @@ export async function runSomeMotorGeneration(
   options: RunSomeMotorOptions = {},
 ): Promise<SomeMotorRunResult> {
   const config = readSomeMotorFreshnessConfig();
+  const [{ drafts: motorDrafts }, blogSlugToIssueId] = await Promise.all([
+    listSomeDraftsForAdmin({ includeRejected: true }),
+    buildBlogSlugToIssueIdMap(),
+  ]);
+  const motorQualityContext = { allDrafts: motorDrafts, blogSlugToIssueId };
   const collected = await collectSomeMotorCandidates(now, config);
   let candidates = collected.candidates;
   const skipped: SomeMotorSkipEntry[] = [...collected.preSkipped];
@@ -164,7 +170,7 @@ export async function runSomeMotorGeneration(
         continue;
       }
 
-      const threadResult = composeSomeThreadParts({
+      const threadResult = await composeSomeThreadWithOptionalLlm({
         channel,
         corpus: candidate.sourceCorpus,
         lead: composed.bodyText,
@@ -172,6 +178,7 @@ export async function runSomeMotorGeneration(
         hashtags: composed.hashtags,
         generationFingerprint: fingerprint,
         internalFactReceipt: candidate.factReceipt,
+        relatedTitle: candidate.relatedTitle,
       });
       if (!threadResult.ok) {
         skipped.push({
@@ -183,27 +190,34 @@ export async function runSomeMotorGeneration(
       }
       const threadParts = threadResult.parts;
       const threadedBody = threadPartsToPrimaryBody(threadParts) || composed.bodyText;
-      const caseKey = resolveSomeCaseKey({
-        relatedKind: candidate.relatedKind,
-        relatedId: candidate.relatedId,
-        issueId: candidate.issueId,
-      });
-      const qualityGate = runSomeQualityGates({
+      const storageQuality = await buildSomeDraftStorageQualityFieldsAsync({
         channel,
         bodyText: threadedBody,
         linkUrl: composed.linkUrl,
         hashtags: composed.hashtags,
         threadParts,
+        relatedKind: candidate.relatedKind,
+        relatedId: candidate.relatedId,
+        relatedTitle: candidate.relatedTitle,
+        issueId: candidate.issueId,
+        generationFingerprint: dedup.generationFingerprint,
+        internalFactReceipt: {
+          ...candidate.factReceipt,
+          copySource: composed.copySource,
+          motorGeneratedAt: now.toISOString(),
+          sourceCorpus: candidate.sourceCorpus,
+        },
         sourceCorpus: candidate.sourceCorpus,
-        generationFingerprint: fingerprint,
-        caseKey,
-        internalFactReceipt: candidate.factReceipt,
+        context: motorQualityContext,
       });
-      if (!qualityGate.ok) {
+      if (!isSomeQualityGatePassed(storageQuality.quality_gate)) {
+        const reasons = Array.isArray((storageQuality.quality_gate as { reasons?: string[] }).reasons)
+          ? (storageQuality.quality_gate as { reasons: string[] }).reasons
+          : ['Kvalitetssperre'];
         skipped.push({
           fingerprint,
           reason: 'quality_gate',
-          detail: qualityGate.reasons.join(' '),
+          detail: reasons.join(' '),
         });
         continue;
       }
@@ -221,24 +235,6 @@ export async function runSomeMotorGeneration(
         });
         continue;
       }
-
-      const storageQuality = buildSomeDraftStorageQualityFields({
-        channel,
-        bodyText: threadedBody,
-        linkUrl: composed.linkUrl,
-        hashtags: composed.hashtags,
-        threadParts,
-        relatedKind: candidate.relatedKind,
-        relatedId: candidate.relatedId,
-        issueId: candidate.issueId,
-        generationFingerprint: dedup.generationFingerprint,
-        internalFactReceipt: {
-          ...candidate.factReceipt,
-          copySource: composed.copySource,
-          motorGeneratedAt: now.toISOString(),
-        },
-        sourceCorpus: candidate.sourceCorpus,
-      });
 
       const inserted = await createAutoSomeDraftIfAbsent(
         {

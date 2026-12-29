@@ -16,6 +16,10 @@ function looksLikeTrailingFragment(text: string): boolean {
   if (/\b\d{1,2}\.\s*$/.test(t)) return true;
   if (/\b(?:og|eller|med|om|i|til|på|fra|for|den|det|en|et)\s*$/i.test(t)) return true;
   if (new RegExp(`\\b\\d{1,2}\\.\\s*(?:${NB_MONTHS})?\\s*$`, 'i').test(t)) return true;
+  if (/\bkl\.?\s*$/i.test(t)) return true;
+  if (/\b\d{1,2}\.\s*(?:januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember)\s+\d{4}\s+kl\.?\s*$/i.test(t)) {
+    return true;
+  }
   return false;
 }
 

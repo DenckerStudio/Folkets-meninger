@@ -1,0 +1,68 @@
+import { generateWithAnswerLlm, isAnswerLlmConfigured } from '@/lib/blog/answer-llm';
+import type { PublishingSomeChannel } from '@/lib/admin/publishing-studio/channels';
+import {
+  composeSomeThreadParts,
+  type ComposeThreadInput,
+  type ComposeThreadResult,
+} from '@/lib/admin/publishing-studio/some-motor/compose-thread';
+import { runSomeQualityGates } from '@/lib/admin/publishing-studio/some-motor/quality-gates';
+
+export async function composeSomeThreadWithOptionalLlm(
+  input: ComposeThreadInput & {
+    channel: PublishingSomeChannel;
+    relatedTitle?: string | null;
+  },
+): Promise<ComposeThreadResult> {
+  const deterministic = composeSomeThreadParts(input);
+  if (!isAnswerLlmConfigured()) {
+    return deterministic;
+  }
+
+  const prompt = [
+    'Du skriver en SoMe-tråd på bokmål for Folkets Meninger (2–3 korte innlegg).',
+    'Kun fakta fra kilden. Ingen overskrifter, ingen «Kilder:», ingen redaksjonelle merknader.',
+    'Hvert innlegg skal være en eller to fullstendige setninger med punktum til slutt.',
+    'Dekk hvem som foreslår eller åpner høring, hva det gjelder, dato/frist, og motpart/utfall når det finnes.',
+    'Svar med JSON-array med 2 eller 3 strenger (kun tekst, ingen nummerering).',
+    '',
+    `Kanal: ${input.channel}`,
+    `Tittel: ${input.relatedTitle ?? '—'}`,
+    '',
+    'Kilde:',
+    input.corpus.slice(0, 12_000),
+  ].join('\n');
+
+  try {
+    const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 55_000 });
+    const match = raw.match(/\[[\s\S]*\]/);
+    if (!match) return deterministic;
+    const parsed = JSON.parse(match[0]) as unknown;
+    if (!Array.isArray(parsed) || parsed.length < 2) return deterministic;
+    const parts = parsed
+      .filter((line): line is string => typeof line === 'string')
+      .map((line) => line.replace(/\s+/g, ' ').trim())
+      .filter(Boolean)
+      .slice(0, 3)
+      .map((bodyText, partIndex) => ({ partIndex, bodyText }));
+
+    if (parts.length < 2) return deterministic;
+
+    const gate = runSomeQualityGates({
+      channel: input.channel,
+      bodyText: parts[0]?.bodyText ?? '',
+      linkUrl: input.linkUrl,
+      hashtags: input.hashtags,
+      threadParts: parts,
+      generationFingerprint: input.generationFingerprint,
+      internalFactReceipt: input.internalFactReceipt,
+      sourceCorpus: input.corpus,
+      relatedTitle: input.relatedTitle ?? null,
+      linkReachable: true,
+      skipSubstanceCheck: false,
+    });
+    if (!gate.ok) return deterministic;
+    return { ok: true, parts, flagReason: null };
+  } catch {
+    return deterministic;
+  }
+}

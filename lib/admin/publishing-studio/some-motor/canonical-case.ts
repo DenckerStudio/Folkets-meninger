@@ -4,7 +4,21 @@ import { milestoneFromGenerationFingerprint } from '@/lib/admin/publishing-studi
 
 const ISSUE_ID_RE = /\b(\d{5,6})\b/;
 
-export function extractIssueIdFromDraft(draft: Pick<SomeDraftRow, 'relatedKind' | 'relatedId' | 'generationFingerprint' | 'internalFactReceipt' | 'linkUrl'>): string | null {
+export function extractIssueIdFromDraft(
+  draft: Pick<SomeDraftRow, 'relatedKind' | 'relatedId' | 'generationFingerprint' | 'internalFactReceipt' | 'linkUrl'>,
+  blogSlugToIssueId?: ReadonlyMap<string, string>,
+): string | null {
+  if (draft.relatedKind === 'blog' && draft.relatedId?.trim()) {
+    const slug = draft.relatedId.trim();
+    const mapped = blogSlugToIssueId?.get(slug);
+    if (mapped) return mapped;
+    const receipt = draft.internalFactReceipt ?? {};
+    const relatedSak = receipt.relatedSakId ?? receipt.issueId;
+    if (typeof relatedSak === 'string' && /^\d{4,}$/.test(relatedSak.trim())) {
+      return relatedSak.trim();
+    }
+  }
+
   if (draft.relatedKind === 'sak' && draft.relatedId?.trim()) {
     const id = draft.relatedId.trim();
     if (/^\d{4,}$/.test(id)) return id;
@@ -45,8 +59,9 @@ export function resolveCanonicalCaseKey(
     SomeDraftRow,
     'relatedKind' | 'relatedId' | 'generationFingerprint' | 'internalFactReceipt' | 'linkUrl' | 'caseKey'
   >,
+  blogSlugToIssueId?: ReadonlyMap<string, string>,
 ): string | null {
-  const issueId = extractIssueIdFromDraft(draft);
+  const issueId = extractIssueIdFromDraft(draft, blogSlugToIssueId);
   if (issueId) return `sak:${issueId}`;
   return (
     draft.caseKey?.trim() ??
@@ -58,30 +73,28 @@ export function resolveCanonicalCaseKey(
   );
 }
 
-export function buildCaseDedupIndex(drafts: SomeDraftRow[]): {
-  duplicateCanonicalKeys: Set<string>;
+/** Kun samme sak på samme kanal (f.eks. to X-utkast eller blogg+sak på X). X + Bluesky er OK. */
+export function buildCaseDedupIndex(
+  drafts: SomeDraftRow[],
+  blogSlugToIssueId?: ReadonlyMap<string, string>,
+): {
   duplicateChannelKeys: Set<string>;
 } {
-  const perCanonical = new Map<string, number>();
   const perCanonicalChannel = new Map<string, number>();
 
   for (const draft of drafts) {
     if (draft.workflowStatus === 'avvist') continue;
-    const key = resolveCanonicalCaseKey(draft);
+    const key = resolveCanonicalCaseKey(draft, blogSlugToIssueId);
     if (!key) continue;
-    perCanonical.set(key, (perCanonical.get(key) ?? 0) + 1);
     const chKey = `${key}|${draft.channel}`;
     perCanonicalChannel.set(chKey, (perCanonicalChannel.get(chKey) ?? 0) + 1);
   }
 
-  const duplicateCanonicalKeys = new Set(
-    [...perCanonical.entries()].filter(([, n]) => n > 1).map(([k]) => k),
-  );
   const duplicateChannelKeys = new Set(
     [...perCanonicalChannel.entries()].filter(([, n]) => n > 1).map(([k]) => k),
   );
 
-  return { duplicateCanonicalKeys, duplicateChannelKeys };
+  return { duplicateChannelKeys };
 }
 
 export function buildPublishedCaseKeysByChannel(

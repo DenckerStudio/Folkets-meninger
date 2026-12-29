@@ -74,6 +74,21 @@ function pickSentencesMatching(sentences: string[], re: RegExp): string[] {
   return sentences.filter((s) => re.test(s) && isSentenceUsableForThread(s));
 }
 
+function sentenceKeys(text: string): Set<string> {
+  return new Set(
+    splitSentences(text)
+      .map((s) => s.replace(/\s+/g, ' ').trim().toLowerCase())
+      .filter(Boolean),
+  );
+}
+
+function excludeUsedSentences(sentences: string[], used: Set<string>): string[] {
+  return sentences.filter((s) => {
+    const key = s.replace(/\s+/g, ' ').trim().toLowerCase();
+    return key.length > 0 && !used.has(key);
+  });
+}
+
 export function composeSomeThreadParts(input: ComposeThreadInput): ComposeThreadResult {
   const cleaned = stripMarkdownNoiseForThread(input.corpus);
   const sentences = splitSentences(cleaned).filter((s) => isSentenceUsableForThread(s));
@@ -83,6 +98,7 @@ export function composeSomeThreadParts(input: ComposeThreadInput): ComposeThread
     generationFingerprint: input.generationFingerprint,
     internalFactReceipt: input.internalFactReceipt,
     bodyText: input.lead ?? cleaned,
+    sourceCorpus: cleaned,
   });
 
   if (sentences.length === 0) {
@@ -102,19 +118,33 @@ export function composeSomeThreadParts(input: ComposeThreadInput): ComposeThread
     pickSentencesMatching([lead, ...rest], PROPOSER_SENTENCE_RE).length > 0
       ? pickSentencesMatching([lead, ...rest], PROPOSER_SENTENCE_RE)
       : [lead];
-  let part1 = packUsableSentences(input.channel, whoWhatPool.slice(0, 3), maxMid);
+  let part1 = packUsableSentences(input.channel, whoWhatPool.slice(0, 2), maxMid);
   if (postTextUsesPresentProposalAboutDecidedCase(part1, decided)) {
     const outcome = pickSentencesMatching(rest, COUNTERPART_RE)[0] ?? pickSentencesMatching(rest, /\bvedtak\b/i)[0];
     if (outcome) part1 = packUsableSentences(input.channel, [outcome, ...whoWhatPool], maxMid);
   }
 
-  const datePool = pickSentencesMatching(rest, DATE_SENTENCE_RE);
-  const statusPool = pickSentencesMatching(rest, /\b(frist|behandling|komité|tilrår|innstilling|stemme)\b/i);
-  const part2Source = datePool.length > 0 ? [...datePool, ...statusPool] : statusPool;
+  const usedSoFar = sentenceKeys(part1);
+  const restUnused = excludeUsedSentences(rest, usedSoFar);
+  const datePool = pickSentencesMatching(restUnused, DATE_SENTENCE_RE);
+  const statusPool = pickSentencesMatching(
+    restUnused,
+    /\b(frist|behandling|komité|tilrår|innstilling|stemme)\b/i,
+  );
+  let part2Source = datePool.length > 0 ? [...datePool, ...statusPool] : statusPool;
+  if (part2Source.length === 0) {
+    part2Source = excludeUsedSentences(
+      pickSentencesMatching(rest, PROPOSER_SENTENCE_RE).length > 0 ? rest : sentences,
+      usedSoFar,
+    ).slice(0, 4);
+  }
   const part2 =
     part2Source.length > 0 ? packUsableSentences(input.channel, part2Source, maxMid) : '';
 
-  const counterpartPool = pickSentencesMatching(rest, COUNTERPART_RE);
+  const counterpartPool = pickSentencesMatching(
+    excludeUsedSentences(restUnused, sentenceKeys(part2)),
+    COUNTERPART_RE,
+  );
   const part3 =
     counterpartPool.length > 0
       ? packUsableSentences(input.channel, counterpartPool, maxLast)
@@ -133,7 +163,15 @@ export function composeSomeThreadParts(input: ComposeThreadInput): ComposeThread
     parts.push({ partIndex: parts.length, bodyText: part3 });
   }
 
-  const finalParts = parts.length > 3 ? parts.slice(0, 3) : parts;
+  const dedupeKeys = new Set<string>();
+  const dedupedParts: SomeThreadPart[] = [];
+  for (const part of parts.length > 3 ? parts.slice(0, 3) : parts) {
+    const key = part.bodyText.replace(/\s+/g, ' ').trim().toLowerCase();
+    if (dedupeKeys.has(key)) continue;
+    dedupeKeys.add(key);
+    dedupedParts.push({ partIndex: dedupedParts.length, bodyText: part.bodyText });
+  }
+  const finalParts = dedupedParts;
   if (finalParts.length < 2) {
     const fallback = packUsableSentences(input.channel, sentences, maxLast);
     if (!fallback) {

@@ -12,6 +12,7 @@ import { runSomeQualityGates, type SomeThreadPart } from '@/lib/admin/publishing
 export type SomeDraftQualityContext = {
   allDrafts: SomeDraftRow[];
   jobChannelRows?: Array<{ caseKey: string; channel: string; status: string }>;
+  blogSlugToIssueId?: ReadonlyMap<string, string>;
   fetchImpl?: typeof fetch;
 };
 
@@ -35,22 +36,21 @@ function buildGateInput(input: {
     'relatedKind' | 'relatedId' | 'generationFingerprint' | 'internalFactReceipt' | 'linkUrl' | 'caseKey'
   >;
 }) {
+  const blogSlugToIssueId = input.context?.blogSlugToIssueId;
   const caseKey = resolveSomeCaseKey({
     relatedKind: input.relatedKind ?? null,
     relatedId: input.relatedId ?? null,
     issueId: input.issueId ?? null,
   });
   const canonicalCaseKey = input.draftForCanonical
-    ? resolveCanonicalCaseKey(input.draftForCanonical)
+    ? resolveCanonicalCaseKey(input.draftForCanonical, blogSlugToIssueId)
     : caseKey;
 
-  let duplicateCanonicalKeys: ReadonlySet<string> | undefined;
   let duplicateChannelKeys: ReadonlySet<string> | undefined;
   let publishedCaseKeysOnChannel: ReadonlySet<string> | undefined;
 
   if (input.context) {
-    const dedup = buildCaseDedupIndex(input.context.allDrafts);
-    duplicateCanonicalKeys = dedup.duplicateCanonicalKeys;
+    const dedup = buildCaseDedupIndex(input.context.allDrafts, blogSlugToIssueId);
     duplicateChannelKeys = dedup.duplicateChannelKeys;
     publishedCaseKeysOnChannel = buildPublishedCaseKeysByChannel(
       input.context.allDrafts,
@@ -70,7 +70,6 @@ function buildGateInput(input: {
     canonicalCaseKey,
     relatedTitle: input.relatedTitle ?? null,
     internalFactReceipt: input.internalFactReceipt,
-    duplicateCanonicalKeys,
     duplicateChannelKeys,
     publishedCaseKeysOnChannel,
     linkReachable: input.linkReachable,
@@ -124,11 +123,13 @@ export async function buildSomeDraftStorageQualityFieldsAsync(input: {
       caseKey: null,
     };
 
-  const case_key = resolveCanonicalCaseKey(canonical) ?? resolveSomeCaseKey({
-    relatedKind: input.relatedKind ?? null,
-    relatedId: input.relatedId ?? null,
-    issueId: input.issueId ?? null,
-  });
+  const case_key =
+    resolveCanonicalCaseKey(canonical, input.context?.blogSlugToIssueId) ??
+    resolveSomeCaseKey({
+      relatedKind: input.relatedKind ?? null,
+      relatedId: input.relatedId ?? null,
+      issueId: input.issueId ?? null,
+    });
 
   const threadParts = input.threadParts ?? [];
   const gate = runSomeQualityGates(
@@ -167,11 +168,13 @@ export function buildSomeDraftStorageQualityFields(
       caseKey: null,
     };
 
-  const case_key = resolveCanonicalCaseKey(canonical) ?? resolveSomeCaseKey({
-    relatedKind: input.relatedKind ?? null,
-    relatedId: input.relatedId ?? null,
-    issueId: input.issueId ?? null,
-  });
+  const case_key =
+    resolveCanonicalCaseKey(canonical, input.context?.blogSlugToIssueId) ??
+    resolveSomeCaseKey({
+      relatedKind: input.relatedKind ?? null,
+      relatedId: input.relatedId ?? null,
+      issueId: input.issueId ?? null,
+    });
 
   const threadParts = input.threadParts ?? [];
   const gate = runSomeQualityGates(

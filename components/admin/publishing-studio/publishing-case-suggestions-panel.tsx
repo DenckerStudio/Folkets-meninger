@@ -178,7 +178,16 @@ export function PublishingCaseSuggestionsPanel() {
                     }
                     data-testid={`reschedule-input-${job.id}`}
                     onBlur={(e) => {
-                      if (e.target.value) void rescheduleJob(job.id, e.target.value);
+                      if (!e.target.value) return;
+                      const nextUtc = osloLocalDateTimeToUtcDate(e.target.value)?.toISOString();
+                      if (!nextUtc) return;
+                      if (
+                        job.scheduledAt &&
+                        utcIsoToOsloLocalInput(job.scheduledAt) === e.target.value
+                      ) {
+                        return;
+                      }
+                      void rescheduleJob(job.id, e.target.value);
                     }}
                   />
                   <Button

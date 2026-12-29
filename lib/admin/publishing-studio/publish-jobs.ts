@@ -39,8 +39,10 @@ export type SomePublishJobRow = {
     postizPostId?: string | null;
     error?: string | null;
     lastAttemptAt?: string | null;
+    publishNow?: boolean;
   }>;
   scheduledAt: string | null;
+  publishNow?: boolean;
   workflowStatus: string;
   createdAt: string;
   updatedAt: string;
@@ -72,8 +74,12 @@ function parseJob(raw: Record<string, unknown>): SomePublishJobRow | null {
           : typeof c.last_attempt_at === 'string'
             ? c.last_attempt_at
             : null,
+      publishNow: c.publishNow === true || c.publish_now === true,
     })),
     scheduledAt: typeof raw.scheduled_at === 'string' ? raw.scheduled_at : null,
+    publishNow:
+      raw.publish_now === true ||
+      (String(raw.workflow_status ?? '') === 'published' && raw.scheduled_at == null),
     workflowStatus: String(raw.workflow_status ?? 'pending'),
     createdAt: String(raw.created_at ?? ''),
     updatedAt: String(raw.updated_at ?? ''),
@@ -191,13 +197,17 @@ export async function executePostizPublishForPlan(args: {
   const linkCheck = args.plan.linkUrl
     ? await verifySomeLinkShowsArticle(args.plan.linkUrl, { fetchImpl: args.fetchImpl })
     : { ok: true as const };
-  const canonicalCaseKey = resolveCanonicalCaseKey(args.draft);
-  let duplicateCanonicalKeys: ReadonlySet<string> | undefined;
+  const canonicalCaseKey = resolveCanonicalCaseKey(
+    args.draft,
+    args.qualityContext?.blogSlugToIssueId,
+  );
   let duplicateChannelKeys: ReadonlySet<string> | undefined;
   let publishedCaseKeysOnChannel: ReadonlySet<string> | undefined;
   if (args.qualityContext) {
-    const dedup = buildCaseDedupIndex(args.qualityContext.allDrafts);
-    duplicateCanonicalKeys = dedup.duplicateCanonicalKeys;
+    const dedup = buildCaseDedupIndex(
+      args.qualityContext.allDrafts,
+      args.qualityContext.blogSlugToIssueId,
+    );
     duplicateChannelKeys = dedup.duplicateChannelKeys;
     publishedCaseKeysOnChannel = buildPublishedCaseKeysByChannel(
       args.qualityContext.allDrafts,
@@ -216,7 +226,6 @@ export async function executePostizPublishForPlan(args: {
     relatedTitle: args.draft.relatedTitle,
     linkReachable: linkCheck.ok,
     internalFactReceipt: args.draft.internalFactReceipt,
-    duplicateCanonicalKeys,
     duplicateChannelKeys,
     publishedCaseKeysOnChannel,
   });
@@ -244,6 +253,7 @@ export async function createSomePublishJob(input: {
   idempotencyKey: string;
   channels: SomePublishJobRow['channels'];
   scheduledAt: string | null;
+  publishNow?: boolean;
   actorUserId: string | null;
 }): Promise<{ job: SomePublishJobRow | null; tableMissing: boolean; duplicate?: boolean }> {
   const existing = await findPublishJobByIdempotencyKey(input.idempotencyKey);
