@@ -1,7 +1,7 @@
 import type { PublishingSomeChannel } from '@/lib/admin/publishing-studio/channels';
 import type { SomeDraftRow } from '@/lib/admin/publishing-studio/service';
 import { composeSomeThreadWithOptionalLlm } from '@/lib/admin/publishing-studio/some-motor/compose-thread-llm';
-import { threadPartsToPrimaryBody } from '@/lib/admin/publishing-studio/some-motor/compose-thread';
+import type { SomeDraftQualityEnvironment } from '@/lib/admin/publishing-studio/some-motor/some-draft-source-loader';
 import {
   buildSomeDraftStorageQualityFieldsAsync,
   type SomeDraftQualityContext,
@@ -12,36 +12,20 @@ export type SomeDraftRefreshResult = {
   case_key: string | null;
   thread_parts: Array<{ partIndex: number; bodyText: string }>;
   quality_gate: Record<string, unknown>;
-  body_text: string;
 };
-
-export function resolveSourceCorpusForDraft(
-  draft: SomeDraftRow,
-  cmsBySlug?: ReadonlyMap<string, string>,
-): string {
-  const receipt = draft.internalFactReceipt ?? {};
-  const fromReceipt =
-    typeof receipt.sourceCorpus === 'string' ? receipt.sourceCorpus.trim() : '';
-  if (fromReceipt.length > 80) return fromReceipt;
-  if (draft.relatedKind === 'blog' && draft.relatedId && cmsBySlug?.has(draft.relatedId)) {
-    return cmsBySlug.get(draft.relatedId) ?? draft.bodyText;
-  }
-  return [draft.relatedTitle, draft.bodyText].filter(Boolean).join('\n\n');
-}
 
 export async function rebuildSomeDraftQualityFields(
   draft: SomeDraftRow,
   context: SomeDraftQualityContext,
   options: {
-    corpus?: string;
+    environment: SomeDraftQualityEnvironment;
     regenerateThread?: boolean;
-    cmsBySlug?: ReadonlyMap<string, string>;
     fetchImpl?: typeof fetch;
-  } = {},
+  },
 ): Promise<SomeDraftRefreshResult | null> {
   if (!isPublishingSomeChannel(draft.channel)) return null;
 
-  const corpus = options.corpus ?? resolveSourceCorpusForDraft(draft, options.cmsBySlug);
+  const corpus = await options.environment.loadSourceCorpus(draft);
   const regenerate = options.regenerateThread !== false;
 
   let threadParts = draft.threadParts;
@@ -49,19 +33,22 @@ export async function rebuildSomeDraftQualityFields(
     const composed = await composeSomeThreadWithOptionalLlm({
       channel: draft.channel as PublishingSomeChannel,
       corpus,
-      lead: draft.bodyText.trim() || undefined,
       linkUrl: draft.linkUrl,
       hashtags: draft.hashtags,
       generationFingerprint: draft.generationFingerprint,
       internalFactReceipt: draft.internalFactReceipt,
       relatedTitle: draft.relatedTitle,
+      lead: undefined,
     });
-    if (composed.parts.length > 0) {
+    if (composed.ok && composed.parts.length >= 2) {
       threadParts = composed.parts;
+    } else {
+      threadParts = composed.parts.length > 0 ? composed.parts : [];
     }
   }
 
-  const bodyText = threadPartsToPrimaryBody(threadParts) || draft.bodyText;
+  /** Bevar manuelt redigert brødtekst — kun tråd/sperrer/case_key oppdateres. */
+  const bodyText = draft.bodyText;
 
   const fields = await buildSomeDraftStorageQualityFieldsAsync({
     channel: draft.channel,
@@ -84,6 +71,5 @@ export async function rebuildSomeDraftQualityFields(
     case_key: fields.case_key,
     thread_parts: fields.thread_parts,
     quality_gate: fields.quality_gate,
-    body_text: bodyText,
   };
 }

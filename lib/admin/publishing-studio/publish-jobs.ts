@@ -77,9 +77,7 @@ function parseJob(raw: Record<string, unknown>): SomePublishJobRow | null {
       publishNow: c.publishNow === true || c.publish_now === true,
     })),
     scheduledAt: typeof raw.scheduled_at === 'string' ? raw.scheduled_at : null,
-    publishNow:
-      raw.publish_now === true ||
-      (String(raw.workflow_status ?? '') === 'published' && raw.scheduled_at == null),
+    publishNow: raw.publish_now === true,
     workflowStatus: String(raw.workflow_status ?? 'pending'),
     createdAt: String(raw.created_at ?? ''),
     updatedAt: String(raw.updated_at ?? ''),
@@ -192,6 +190,7 @@ export async function executePostizPublishForPlan(args: {
   draft: SomeDraftRow;
   fetchImpl?: typeof fetch;
   qualityContext?: SomeDraftQualityContext;
+  sourceCorpus?: string;
   allDrafts?: SomeDraftRow[];
 }): Promise<CreatePostizDraftResult> {
   const linkCheck = args.plan.linkUrl
@@ -214,6 +213,12 @@ export async function executePostizPublishForPlan(args: {
       args.qualityContext.jobChannelRows ?? [],
     );
   }
+  const sourceCorpus =
+    args.sourceCorpus ??
+    (args.qualityContext?.loadSourceCorpus
+      ? await args.qualityContext.loadSourceCorpus(args.draft)
+      : '');
+
   const quality = runSomeQualityGates({
     channel: args.plan.channel,
     bodyText: args.plan.bodyText,
@@ -226,6 +231,7 @@ export async function executePostizPublishForPlan(args: {
     relatedTitle: args.draft.relatedTitle,
     linkReachable: linkCheck.ok,
     internalFactReceipt: args.draft.internalFactReceipt,
+    sourceCorpus,
     duplicateChannelKeys,
     publishedCaseKeysOnChannel,
   });
@@ -270,6 +276,7 @@ export async function createSomePublishJob(input: {
       channels: input.channels,
       scheduled_at: input.scheduledAt,
       workflow_status: status,
+      publish_now: input.publishNow === true,
       created_by: input.actorUserId,
       updated_by: input.actorUserId,
     })

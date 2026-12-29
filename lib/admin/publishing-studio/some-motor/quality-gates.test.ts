@@ -44,4 +44,21 @@ assert.equal(isSomeQualityGatePassed({ ok: true, reasons: [] }), true);
 const unverifiedLink = runSomeQualityGates({ ...base, linkReachable: null });
 assert.equal(unverifiedLink.ok, false);
 
+const inexactFrist = runSomeQualityGates({
+  ...base,
+  bodyText: 'Komiteen har frist i januar 2027 for innspill.',
+});
+assert.equal(inexactFrist.ok, false);
+
+const repeatThread = runSomeQualityGates({
+  ...base,
+  threadParts: [
+    { partIndex: 0, bodyText: base.bodyText },
+    { partIndex: 1, bodyText: base.bodyText },
+  ],
+  sourceCorpus:
+    'MDG foreslår forbud mot fossilreklame. Komiteen tilrår at forslaget ikke vedtas. Behandling 7. januar 2027.',
+});
+assert.equal(repeatThread.ok, false);
+
 console.log('lib/admin/publishing-studio/some-motor/quality-gates.test.ts: ok');

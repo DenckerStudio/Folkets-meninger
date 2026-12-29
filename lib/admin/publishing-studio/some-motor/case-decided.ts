@@ -5,6 +5,63 @@ const DECIDED_OUTCOME_RE =
 
 const PRESENT_PROPOSAL_RE = /\bforeslår\b/i;
 
+const NB_MONTHS =
+  'januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember';
+const NB_DATE_RE = new RegExp(
+  `\\b(\\d{1,2})\\.\\s*(${NB_MONTHS})\\s+(\\d{4})\\b`,
+  'gi',
+);
+
+function parseNorwegianDate(day: string, monthName: string, year: string): Date | null {
+  const months: Record<string, number> = {
+    januar: 0,
+    februar: 1,
+    mars: 2,
+    april: 3,
+    mai: 4,
+    juni: 5,
+    juli: 6,
+    august: 7,
+    september: 8,
+    oktober: 9,
+    november: 10,
+    desember: 11,
+  };
+  const m = months[monthName.toLowerCase()];
+  if (m === undefined) return null;
+  return new Date(Date.UTC(Number(year), m, Number(day), 12, 0, 0));
+}
+
+export function sourceCorpusIndicatesDecidedCase(
+  sourceCorpus: string | undefined,
+  now = new Date(),
+): boolean {
+  const corpus = sourceCorpus?.trim() ?? '';
+  if (!corpus) return false;
+
+  const decidedCue =
+    /\b(vedtatt|votering|ble vedtatt|stemmer for|vedtok|ferdigbehandlet|ikke vedtatt)\b/i.test(
+      corpus,
+    );
+  if (!decidedCue) return false;
+
+  let latestDecision: Date | null = null;
+  for (const match of corpus.matchAll(NB_DATE_RE)) {
+    const d = parseNorwegianDate(match[1] ?? '', match[2] ?? '', match[3] ?? '');
+    if (!d) continue;
+    const window = corpus
+      .slice(Math.max(0, (match.index ?? 0) - 80), (match.index ?? 0) + match[0].length + 80)
+      .toLowerCase();
+    if (!/\b(vedtak|vedtatt|votering|stemte|stemmer)\b/.test(window)) continue;
+    if (!latestDecision || d.getTime() > latestDecision.getTime()) latestDecision = d;
+  }
+
+  if (latestDecision && latestDecision.getTime() < now.getTime()) return true;
+
+  if (/\b(vedtatt med \d+ stemmer|ble vedtatt|ferdigbehandlet)\b/i.test(corpus)) return true;
+  return false;
+}
+
 export function fingerprintIndicatesPastVote(
   generationFingerprint: string | null | undefined,
   now = new Date(),
@@ -57,6 +114,7 @@ export function draftIndicatesDecidedCase(input: {
   const now = input.now ?? new Date();
   if (fingerprintIndicatesPastVote(input.generationFingerprint, now)) return true;
   if (receiptIndicatesDecided(input.internalFactReceipt ?? {}, now)) return true;
+  if (sourceCorpusIndicatesDecidedCase(input.sourceCorpus, now)) return true;
   const combined = [
     input.bodyText ?? '',
     ...(input.threadParts?.map((p) => p.bodyText) ?? []),

@@ -13,6 +13,7 @@ export type SomeDraftQualityContext = {
   allDrafts: SomeDraftRow[];
   jobChannelRows?: Array<{ caseKey: string; channel: string; status: string }>;
   blogSlugToIssueId?: ReadonlyMap<string, string>;
+  loadSourceCorpus?: (draft: SomeDraftRow) => Promise<string>;
   fetchImpl?: typeof fetch;
 };
 

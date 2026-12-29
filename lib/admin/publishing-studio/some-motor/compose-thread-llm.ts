@@ -5,6 +5,7 @@ import {
   type ComposeThreadInput,
   type ComposeThreadResult,
 } from '@/lib/admin/publishing-studio/some-motor/compose-thread';
+import { verifySomeLinkShowsArticle } from '@/lib/admin/publishing-studio/some-motor/link-verify';
 import { runSomeQualityGates } from '@/lib/admin/publishing-studio/some-motor/quality-gates';
 
 export async function composeSomeThreadWithOptionalLlm(
@@ -47,6 +48,13 @@ export async function composeSomeThreadWithOptionalLlm(
 
     if (parts.length < 2) return deterministic;
 
+    const link = input.linkUrl?.trim() ?? '';
+    let linkReachable: boolean | null = null;
+    if (link) {
+      const check = await verifySomeLinkShowsArticle(link);
+      linkReachable = check.ok;
+    }
+
     const gate = runSomeQualityGates({
       channel: input.channel,
       bodyText: parts[0]?.bodyText ?? '',
@@ -57,7 +65,7 @@ export async function composeSomeThreadWithOptionalLlm(
       internalFactReceipt: input.internalFactReceipt,
       sourceCorpus: input.corpus,
       relatedTitle: input.relatedTitle ?? null,
-      linkReachable: true,
+      linkReachable,
       skipSubstanceCheck: false,
     });
     if (!gate.ok) return deterministic;

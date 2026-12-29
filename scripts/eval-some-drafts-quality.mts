@@ -1,17 +1,18 @@
 /**
  * Kjør: npx tsx scripts/eval-some-drafts-quality.mts [drafts.json] [cms-dir]
- * Samme pipeline som «Oppdater kvalitetssperrer» / refresh (lenke, dedup per kanal, tråd, sperrer).
+ * Samme pipeline som admin «Oppdater kvalitetssperrer» (prepareAdminSomeQualityRefresh).
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import type { PublishingSomeChannel } from '@/lib/admin/publishing-studio/channels';
-import { buildBlogSlugToIssueIdFromCmsDir } from '@/lib/admin/publishing-studio/some-motor/blog-issue-map';
-import { buildCaseDedupIndex } from '@/lib/admin/publishing-studio/some-motor/canonical-case';
-import { isSomeQualityGatePassed } from '@/lib/admin/publishing-studio/some-motor/quality-gate-pass';
 import {
-  rebuildSomeDraftQualityFields,
-  resolveSourceCorpusForDraft,
-} from '@/lib/admin/publishing-studio/some-motor/some-draft-refresh';
+  buildSomeDraftQualityContext,
+  prepareAdminSomeQualityRefresh,
+  refreshSomeDraftQualityFields,
+} from '@/lib/admin/publishing-studio/some-motor/admin-some-quality-refresh';
+import { buildCaseDedupIndex, resolveCanonicalCaseKey } from '@/lib/admin/publishing-studio/some-motor/canonical-case';
+import { isSomeQualityGatePassed } from '@/lib/admin/publishing-studio/some-motor/quality-gate-pass';
+import { threadPartSubstantiallyRepeatsEarlier } from '@/lib/admin/publishing-studio/some-motor/thread-part-guard';
+import type { PublishingSomeChannel } from '@/lib/admin/publishing-studio/channels';
 import type { SomeDraftRow } from '@/lib/admin/publishing-studio/service';
 
 type RawDraft = Record<string, unknown>;
@@ -54,32 +55,6 @@ function rowFromRaw(raw: RawDraft, index: number): SomeDraftRow {
   };
 }
 
-async function loadCmsCorpusById(cmsDir: string): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
-  let files: string[];
-  try {
-    files = await fs.readdir(cmsDir);
-  } catch {
-    return out;
-  }
-  for (const file of files) {
-    if (!file.endsWith('.md')) continue;
-    const id = file.replace(/\.md$/, '');
-    const text = await fs.readFile(path.join(cmsDir, file), 'utf8');
-    out.set(id, text);
-  }
-  return out;
-}
-
-function enrichCorpus(draft: SomeDraftRow, cmsById: Map<string, string>, cmsBySlug: Map<string, string>): string {
-  const receipt = draft.internalFactReceipt ?? {};
-  const cmsId = typeof receipt.cmsId === 'string' ? receipt.cmsId : null;
-  if (cmsId && cmsById.has(cmsId)) {
-    return cmsById.get(cmsId) ?? resolveSourceCorpusForDraft(draft, cmsBySlug);
-  }
-  return resolveSourceCorpusForDraft(draft, cmsBySlug);
-}
-
 async function main(): Promise<void> {
   const draftsPath =
     process.argv[2] ??
@@ -88,23 +63,10 @@ async function main(): Promise<void> {
 
   const rawList = JSON.parse(await fs.readFile(draftsPath, 'utf8')) as RawDraft[];
   const rows = rawList.map((r, i) => rowFromRaw(r, i));
-  const [cmsById, blogSlugToIssueId] = await Promise.all([
-    loadCmsCorpusById(cmsDir),
-    buildBlogSlugToIssueIdFromCmsDir(cmsDir),
-  ]);
-  const cmsBySlug = new Map<string, string>();
-  for (const [id, text] of cmsById) {
-    cmsBySlug.set(id, text);
-    const slugMatch = /^slug:\s*['"]?([^'"\n]+)['"]?\s*$/im.exec(text);
-    if (slugMatch?.[1]) cmsBySlug.set(slugMatch[1].trim(), text);
-  }
 
-  const qualityContext = {
-    allDrafts: rows,
-    blogSlugToIssueId,
-    jobChannelRows: [] as Array<{ caseKey: string; channel: string; status: string }>,
-  };
-  const { duplicateChannelKeys } = buildCaseDedupIndex(rows, blogSlugToIssueId);
+  const { environment } = await prepareAdminSomeQualityRefresh({ cmsDir });
+  const qualityContext = buildSomeDraftQualityContext(rows, environment);
+  const { duplicateChannelKeys } = buildCaseDedupIndex(rows, environment.blogSlugToIssueId);
 
   const results: Array<{
     index: number;
@@ -123,11 +85,7 @@ async function main(): Promise<void> {
   let index = 0;
   for (const draft of rows) {
     index += 1;
-    const corpus = enrichCorpus(draft, cmsById, cmsBySlug);
-    const refreshed = await rebuildSomeDraftQualityFields(draft, qualityContext, {
-      corpus,
-      regenerateThread: true,
-    });
+    const refreshed = await refreshSomeDraftQualityFields(draft, qualityContext, environment);
 
     if (!refreshed) {
       results.push({
@@ -137,7 +95,7 @@ async function main(): Promise<void> {
         title: draft.relatedTitle,
         gateOk: false,
         refreshReady: false,
-        gateReasons: ['Ugyldig kanal eller tomt utkast.'],
+        gateReasons: ['Ugyldig kanal.'],
         parts: 0,
         caseKey: null,
         duplicateChannel: false,
@@ -146,14 +104,16 @@ async function main(): Promise<void> {
       continue;
     }
 
-    const gate = refreshed.quality_gate as { ok?: boolean; reasons?: string[] };
-    const gateOk = isSomeQualityGatePassed(refreshed.quality_gate);
+    const canonical = resolveCanonicalCaseKey(draft, environment.blogSlugToIssueId) ?? refreshed.case_key;
     const duplicateChannel =
-      refreshed.case_key != null &&
-      duplicateChannelKeys.has(`${refreshed.case_key}|${draft.channel}`);
-  const reasons = Array.isArray(gate.reasons) ? [...gate.reasons] : [];
+      canonical != null && duplicateChannelKeys.has(`${canonical}|${draft.channel}`);
+    const gateOkBase = isSomeQualityGatePassed(refreshed.quality_gate);
+    const gateOk = gateOkBase && !duplicateChannel;
+    const reasons = Array.isArray((refreshed.quality_gate as { reasons?: string[] }).reasons)
+      ? [...((refreshed.quality_gate as { reasons: string[] }).reasons ?? [])]
+      : [];
     if (duplicateChannel) {
-      reasons.push('Samme sak på samme kanal finnes i flere utkast.');
+      reasons.push('Det finnes mer enn ett utkast for samme sak på samme kanal.');
     }
 
     results.push({
@@ -161,8 +121,8 @@ async function main(): Promise<void> {
       id: draft.id,
       channel: draft.channel,
       title: draft.relatedTitle,
-      gateOk: gateOk && !duplicateChannel,
-      refreshReady: gateOk && !duplicateChannel && refreshed.thread_parts.length >= 2,
+      gateOk,
+      refreshReady: gateOk && refreshed.thread_parts.length >= 2,
       gateReasons: reasons,
       parts: refreshed.thread_parts.length,
       caseKey: refreshed.case_key,
@@ -179,19 +139,22 @@ async function main(): Promise<void> {
   const refreshReady = results.filter((r) => r.refreshReady).length;
   const failed = results.length - gatesPassed;
 
-  const examples = results
-    .filter((r) => r.refreshReady)
-    .filter((r) => {
-      const p2 = r.threadParts[1]?.bodyText ?? '';
-      return p2.length > 0 && !/^Representantforslag om/i.test(p2);
-    })
-    .slice(0, 3);
+  const examples = results.filter((r) => {
+    if (!r.refreshReady || r.threadParts.length < 2) return false;
+    const texts = r.threadParts.map((p) => p.bodyText);
+    for (let i = 1; i < texts.length; i += 1) {
+      if (threadPartSubstantiallyRepeatsEarlier(texts[i] ?? '', texts.slice(0, i), r.title)) {
+        return false;
+      }
+    }
+    return true;
+  }).slice(0, 3);
 
   const lines: string[] = [
-    `# SoMe-eval (refresh-pipeline): ${results.length} utkast`,
+    `# SoMe-eval (admin refresh-pipeline): ${results.length} utkast`,
     ``,
-    `**Kvalitetssperre bestått (inkl. dedup per kanal):** ${gatesPassed} · **Publiseringsklar (sperre + tråd ≥2):** ${refreshReady} · **Avvist:** ${failed}`,
-    `**Duplikat samme kanal:** ${results.filter((r) => r.duplicateChannel).length} utkast.`,
+    `**Kvalitetssperre bestått:** ${gatesPassed} · **Publiseringsklar (sperre + tråd ≥2):** ${refreshReady} · **Avvist:** ${failed}`,
+    `**Duplikat samme kanal:** ${results.filter((r) => r.duplicateChannel).length}`,
     ``,
     `| # | Kanal | Tittel | Sperre | Deler | case_key |`,
     `|---|-------|--------|--------|-------|----------|`,
@@ -200,7 +163,7 @@ async function main(): Promise<void> {
         `| ${r.index} | ${r.channel} | ${(r.title ?? '—').replace(/\|/g, '/').slice(0, 36)} | ${r.gateOk ? 'ok' : r.gateReasons[0]?.slice(0, 44) ?? 'feil'} | ${r.parts} | ${r.caseKey ?? '—'} |`,
     ),
     ``,
-    `## Eksempeltråder (komplette)`,
+    `## Eksempeltråder (komplette, verbatim fra eval)`,
     ``,
   ];
 

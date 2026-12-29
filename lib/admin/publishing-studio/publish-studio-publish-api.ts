@@ -15,8 +15,12 @@ import {
   deletePostizPostFromStudio,
   reschedulePostizPostFromStudio,
 } from '@/lib/admin/publishing-studio/postiz-client';
-import { buildBlogSlugToIssueIdMap } from '@/lib/admin/publishing-studio/some-motor/blog-issue-map';
-import { rebuildSomeDraftQualityFields } from '@/lib/admin/publishing-studio/some-motor/some-draft-refresh';
+import {
+  buildSomeDraftQualityContext,
+  prepareAdminSomeQualityRefresh,
+  refreshSomeDraftQualityFields,
+} from '@/lib/admin/publishing-studio/some-motor/admin-some-quality-refresh';
+import { createSomeDraftQualityEnvironment } from '@/lib/admin/publishing-studio/some-motor/some-draft-source-loader';
 import { getSomeDraftForAdmin, listSomeDraftsForAdmin } from '@/lib/admin/publishing-studio/service';
 
 const publishJobPostSchema = z
@@ -112,20 +116,17 @@ export async function handleSomeQualityRefreshPost(
       status: c.status,
     })),
   );
-  const blogSlugToIssueId = await buildBlogSlugToIssueIdMap();
-  const qualityContext = { allDrafts: drafts, jobChannelRows, blogSlugToIssueId };
+  const { environment } = await prepareAdminSomeQualityRefresh();
+  const qualityContext = buildSomeDraftQualityContext(drafts, environment, jobChannelRows);
 
   let updated = 0;
   for (const draft of drafts) {
-    const fields = await rebuildSomeDraftQualityFields(draft, qualityContext, {
-      regenerateThread: true,
-    });
+    const fields = await refreshSomeDraftQualityFields(draft, qualityContext, environment);
     if (!fields) continue;
     const result = await deps.updateSome(
       draft.id,
       {
         case_key: fields.case_key,
-        body_text: fields.body_text,
         thread_parts: fields.thread_parts,
         quality_gate: fields.quality_gate,
       },
@@ -202,9 +203,68 @@ export async function handlePublishJobsPost(
   const postizType: 'draft' | 'schedule' =
     publishNow || scheduledAtIso ? 'schedule' : 'draft';
 
-  const pendingChannels = body.channels.map((channel) => ({
+  const { drafts: allDrafts } = await listSomeDraftsForAdmin({ includeRejected: true });
+  const { jobs: scheduledJobs } = await listScheduledPublishJobs();
+  const environment = await createSomeDraftQualityEnvironment();
+  const qualityContext = {
+    allDrafts,
+    blogSlugToIssueId: environment.blogSlugToIssueId,
+    loadSourceCorpus: environment.loadSourceCorpus,
+    jobChannelRows: scheduledJobs.flatMap((job) =>
+      job.channels.map((c) => ({
+        caseKey: job.caseKey,
+        channel: c.channel,
+        status: c.status,
+      })),
+    ),
+  };
+
+  const publishPlans: Array<{
+    channel: (typeof body.channels)[number];
+    draftId: string;
+    draft: NonNullable<Awaited<ReturnType<typeof getSomeDraftForAdmin>>['draft']>;
+    plan: PublishChannelPlan;
+  }> = [];
+
+  for (const channel of body.channels) {
+    const draftId = body.draft_ids?.[channel];
+    if (!draftId) {
+      return { status: 400, body: { error: `Mangler utkast-id for kanal ${channel}.` } };
+    }
+    const { draft } = await getSomeDraftForAdmin(draftId);
+    if (!draft || draft.channel !== channel) {
+      return { status: 404, body: { error: `Fant ikke utkast for ${channel}.` } };
+    }
+    const preview = body.previews?.[channel];
+    const previewText = preview?.body_text ?? draft.bodyText;
+    const previewThread =
+      preview?.thread_parts?.map((p) => ({
+        partIndex: p.partIndex,
+        bodyText: p.bodyText,
+      })) ??
+      (draft.threadParts.length > 0
+        ? draft.threadParts.map((p, index) =>
+            index === 0 ? { ...p, bodyText: previewText } : p,
+          )
+        : [{ partIndex: 0, bodyText: previewText }]);
+    publishPlans.push({
+      channel,
+      draftId,
+      draft,
+      plan: {
+        channel,
+        draftId,
+        bodyText: previewText,
+        threadParts: previewThread,
+        linkUrl: draft.linkUrl,
+        hashtags: draft.hashtags,
+      },
+    });
+  }
+
+  const pendingChannels = publishPlans.map(({ channel, draftId }) => ({
     channel,
-    draftId: body.draft_ids?.[channel] ?? '',
+    draftId,
     status: 'pending' as const,
     publishNow,
   }));
@@ -236,21 +296,6 @@ export async function handlePublishJobsPost(
     return { status: 500, body: { error: 'Kunne ikke opprette publiseringsjobb.' } };
   }
 
-  const { drafts: allDrafts } = await listSomeDraftsForAdmin({ includeRejected: true });
-  const { jobs: scheduledJobs } = await listScheduledPublishJobs();
-  const blogSlugToIssueId = await buildBlogSlugToIssueIdMap();
-  const qualityContext = {
-    allDrafts,
-    blogSlugToIssueId,
-    jobChannelRows: scheduledJobs.flatMap((job) =>
-      job.channels.map((c) => ({
-        caseKey: job.caseKey,
-        channel: c.channel,
-        status: c.status,
-      })),
-    ),
-  };
-
   const channelStates: Array<{
     channel: string;
     draftId: string;
@@ -261,35 +306,7 @@ export async function handlePublishJobsPost(
     publishNow?: boolean;
   }> = [];
 
-  for (const channel of body.channels) {
-    const draftId = body.draft_ids?.[channel];
-    if (!draftId) {
-      return { status: 400, body: { error: `Mangler utkast-id for kanal ${channel}.` } };
-    }
-    const { draft } = await getSomeDraftForAdmin(draftId);
-    if (!draft || draft.channel !== channel) {
-      return { status: 404, body: { error: `Fant ikke utkast for ${channel}.` } };
-    }
-    const preview = body.previews?.[channel];
-    const previewText = preview?.body_text ?? draft.bodyText;
-    const previewThread =
-      preview?.thread_parts?.map((p) => ({
-        partIndex: p.partIndex,
-        bodyText: p.bodyText,
-      })) ??
-      (draft.threadParts.length > 0
-        ? draft.threadParts.map((p, index) =>
-            index === 0 ? { ...p, bodyText: previewText } : p,
-          )
-        : [{ partIndex: 0, bodyText: previewText }]);
-    const plan: PublishChannelPlan = {
-      channel,
-      draftId,
-      bodyText: previewText,
-      threadParts: previewThread,
-      linkUrl: draft.linkUrl,
-      hashtags: draft.hashtags,
-    };
+  for (const { channel, draftId, draft, plan } of publishPlans) {
     const result = await executePostizPublishForPlan({
       plan,
       publishAtUtc: publishAt,
@@ -449,6 +466,7 @@ export async function handlePublishJobPatch(
     publishNow || job.scheduledAt ? ('schedule' as const) : ('draft' as const);
   const { drafts: allDrafts } = await listSomeDraftsForAdmin({ includeRejected: true });
   const { jobs: scheduledJobs } = await listScheduledPublishJobs();
+  const environment = await createSomeDraftQualityEnvironment();
   const result = await executePostizPublishForPlan({
     plan: {
       channel,
@@ -463,6 +481,8 @@ export async function handlePublishJobPatch(
     draft,
     qualityContext: {
       allDrafts,
+      blogSlugToIssueId: environment.blogSlugToIssueId,
+      loadSourceCorpus: environment.loadSourceCorpus,
       jobChannelRows: scheduledJobs.flatMap((j) =>
         j.channels.map((c) => ({ caseKey: j.caseKey, channel: c.channel, status: c.status })),
       ),

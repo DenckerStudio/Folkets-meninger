@@ -12,7 +12,13 @@ import {
 } from '@/lib/admin/publishing-studio/some-motor/case-decided';
 import { runSomeMotorEditorialGuard } from '@/lib/admin/publishing-studio/some-motor/editorial-guard';
 import { textContainsRedaksjonsmerknad } from '@/lib/admin/publishing-studio/some-motor/redaksjonsmerknad';
+import { textUsesInexactDeadlineDates } from '@/lib/admin/publishing-studio/some-motor/inexact-date-guard';
 import { rejectThinOrUnclearSomePost } from '@/lib/admin/publishing-studio/some-motor/substance-guard';
+import {
+  threadPartHasRepeatedSentences,
+  threadPartLooksLikeTitleOnly,
+  threadPartSubstantiallyRepeatsEarlier,
+} from '@/lib/admin/publishing-studio/some-motor/thread-part-guard';
 import { isPublishingReadySomeBody } from '@/lib/admin/publishing-studio/some-motor/text-complete';
 import {
   INTERNAL_PHRASE_RE,
@@ -83,6 +89,26 @@ function scanTextForMeta(text: string, reasons: string[]): void {
   if (containsRelativeTimeWords(text)) {
     pushReason(reasons, 'Teksten bruker relative tidsuttrykk — bruk eksakte datoer fra kilden.');
   }
+  const inexact = textUsesInexactDeadlineDates(text);
+  if (inexact) pushReason(reasons, inexact);
+}
+
+function groundTextAgainstSource(
+  partText: string,
+  sourceCorpus: string,
+  politicianSurnameSet: ReadonlySet<string> | undefined,
+  label: string,
+  reasons: string[],
+): void {
+  if (!sourceCorpus.trim()) return;
+  const guard = runSomeMotorEditorialGuard({
+    postText: partText,
+    sourceCorpus,
+    politicianSurnameSet,
+  });
+  if (!guard.ok) {
+    for (const r of guard.reasons) pushReason(reasons, `${label}: ${r}`);
+  }
 }
 
 function checkBodyLength(
@@ -147,18 +173,17 @@ export function runSomeQualityGates(input: SomeQualityGateContext): SomeQualityG
   checkBodyLength(input.channel, text, input.linkUrl, input.hashtags, reasons, 'Teksten');
 
   if (input.sourceCorpus?.trim()) {
-    const guard = runSomeMotorEditorialGuard({
-      postText: composeSomePostText({
+    groundTextAgainstSource(
+      composeSomePostText({
         body: text,
         linkUrl: input.linkUrl,
         hashtags: input.hashtags,
       }),
-      sourceCorpus: input.sourceCorpus,
-      politicianSurnameSet: input.politicianSurnameSet,
-    });
-    if (!guard.ok) {
-      for (const r of guard.reasons) pushReason(reasons, r);
-    }
+      input.sourceCorpus,
+      input.politicianSurnameSet,
+      'Teksten',
+      reasons,
+    );
   }
 
   const decided = draftIndicatesDecidedCase({
@@ -182,6 +207,10 @@ export function runSomeQualityGates(input: SomeQualityGateContext): SomeQualityG
   }
 
   const parts = input.threadParts ?? [];
+  if (parts.length > 0 && parts.length < 2) {
+    pushReason(reasons, 'Tråden må ha minst to deler med ny informasjon fra kilden.');
+  }
+  const earlierPartTexts: string[] = [];
   for (const part of parts) {
     const partText = part.bodyText.replace(/\s+/g, ' ').trim();
     const label = `Tråddel ${part.partIndex + 1}`;
@@ -207,6 +236,31 @@ export function runSomeQualityGates(input: SomeQualityGateContext): SomeQualityG
       reasons,
       label,
     );
+    if (threadPartLooksLikeTitleOnly(partText, input.relatedTitle)) {
+      pushReason(reasons, `${label} er bare tittel eller overskrift — må inneholde fakta.`);
+    }
+    if (input.relatedTitle && partText.toLowerCase().startsWith(input.relatedTitle.trim().toLowerCase())) {
+      const rest = partText.slice(input.relatedTitle.length).trim();
+      if (rest.length < 40) {
+        pushReason(reasons, `${label} starter bare med tittelen — må legge til fakta fra kilden.`);
+      }
+    }
+    if (threadPartHasRepeatedSentences(partText)) {
+      pushReason(reasons, `${label} gjentar samme setning inni delen.`);
+    }
+    if (threadPartSubstantiallyRepeatsEarlier(partText, earlierPartTexts, input.relatedTitle)) {
+      pushReason(reasons, `${label} gjentar for mye av en tidligere del uten ny informasjon.`);
+    }
+    if (input.sourceCorpus?.trim()) {
+      groundTextAgainstSource(
+        partText,
+        input.sourceCorpus,
+        input.politicianSurnameSet,
+        label,
+        reasons,
+      );
+    }
+    earlierPartTexts.push(partText);
   }
 
   return { ok: reasons.length === 0, reasons, checkedAt };

@@ -3,10 +3,26 @@ import path from 'node:path';
 import { listPublishedBlogPosts } from '@/lib/blog/service';
 
 const SLUG_FM_RE = /^slug:\s*['"]?([^'"\n]+)['"]?\s*$/im;
-const SLUG_KV_RE = /^slug=([^\s]+)/im;
+/** Payload-eksport: `status=published ... slug=foo-bar` på samme linje. */
+const SLUG_KV_RE = /\bslug=([^\s]+)/i;
 const RELATED_SAK_RE = /^related_sak(?:_ids)?:\s*\[?\s*['"]?(\d{4,})['"]?/im;
 const DASHBOARD_SAK_RE = /\/dashboard\/sak\/(\d{4,})/g;
 const SLUG_TAIL_ISSUE_RE = /-(\d{5,6})$/;
+
+export function parseBlogSlugFromCmsExport(markdown: string): string | null {
+  const slugMatch = SLUG_FM_RE.exec(markdown) ?? SLUG_KV_RE.exec(markdown);
+  return slugMatch?.[1]?.trim() ?? null;
+}
+
+export function parseIssueIdFromCmsExport(markdown: string, slug: string): string | null {
+  const issueMatch = RELATED_SAK_RE.exec(markdown);
+  if (issueMatch?.[1]?.trim()) return issueMatch[1].trim();
+  const tail = SLUG_TAIL_ISSUE_RE.exec(slug);
+  if (tail?.[1]) return tail[1];
+  const dash = DASHBOARD_SAK_RE.exec(markdown);
+  if (dash?.[1]) return dash[1];
+  return null;
+}
 
 export async function buildBlogSlugToIssueIdFromCmsDir(cmsDir: string): Promise<Map<string, string>> {
   const out = new Map<string, string>();
@@ -19,18 +35,8 @@ export async function buildBlogSlugToIssueIdFromCmsDir(cmsDir: string): Promise<
   for (const file of files) {
     if (!file.endsWith('.md')) continue;
     const text = await fs.readFile(path.join(cmsDir, file), 'utf8');
-    const slugMatch = SLUG_FM_RE.exec(text) ?? SLUG_KV_RE.exec(text);
-    const issueMatch = RELATED_SAK_RE.exec(text);
-    const slug = slugMatch?.[1]?.trim() ?? file.replace(/\.md$/, '');
-    let issueId = issueMatch?.[1]?.trim() ?? '';
-    if (!issueId) {
-      const tail = SLUG_TAIL_ISSUE_RE.exec(slug);
-      if (tail?.[1]) issueId = tail[1];
-    }
-    if (!issueId) {
-      const dash = DASHBOARD_SAK_RE.exec(text);
-      if (dash?.[1]) issueId = dash[1];
-    }
+    const slug = parseBlogSlugFromCmsExport(text) ?? file.replace(/\.md$/, '');
+    const issueId = parseIssueIdFromCmsExport(text, slug);
     if (slug && issueId) out.set(slug, issueId);
   }
   return out;

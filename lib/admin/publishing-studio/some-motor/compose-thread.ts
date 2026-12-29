@@ -89,9 +89,24 @@ function excludeUsedSentences(sentences: string[], used: Set<string>): string[] 
   });
 }
 
-export function composeSomeThreadParts(input: ComposeThreadInput): ComposeThreadResult {
+function stripLeadingTitle(sentence: string, title?: string | null): string {
+  const t = title?.replace(/\s+/g, ' ').trim();
+  if (!t) return sentence;
+  const s = sentence.replace(/\s+/g, ' ').trim();
+  if (s.toLowerCase().startsWith(t.toLowerCase())) {
+    return s.slice(t.length).replace(/^[:\s—-]+/, '').trim();
+  }
+  return s;
+}
+
+export function composeSomeThreadParts(
+  input: ComposeThreadInput & { relatedTitle?: string | null },
+): ComposeThreadResult {
   const cleaned = stripMarkdownNoiseForThread(input.corpus);
-  const sentences = splitSentences(cleaned).filter((s) => isSentenceUsableForThread(s));
+  const rawSentences = splitSentences(cleaned).filter((s) => isSentenceUsableForThread(s));
+  const sentences = rawSentences
+    .map((s) => stripLeadingTitle(s, input.relatedTitle))
+    .filter((s) => isSentenceUsableForThread(s));
   const hashtags = normalizeHashtags(input.hashtags ?? ['FolketsMeninger']);
   const linkUrl = input.linkUrl?.trim() || null;
   const decided = draftIndicatesDecidedCase({
@@ -131,13 +146,7 @@ export function composeSomeThreadParts(input: ComposeThreadInput): ComposeThread
     restUnused,
     /\b(frist|behandling|komité|tilrår|innstilling|stemme)\b/i,
   );
-  let part2Source = datePool.length > 0 ? [...datePool, ...statusPool] : statusPool;
-  if (part2Source.length === 0) {
-    part2Source = excludeUsedSentences(
-      pickSentencesMatching(rest, PROPOSER_SENTENCE_RE).length > 0 ? rest : sentences,
-      usedSoFar,
-    ).slice(0, 4);
-  }
+  const part2Source = datePool.length > 0 ? [...datePool, ...statusPool] : statusPool;
   const part2 =
     part2Source.length > 0 ? packUsableSentences(input.channel, part2Source, maxMid) : '';
 
@@ -173,15 +182,11 @@ export function composeSomeThreadParts(input: ComposeThreadInput): ComposeThread
   }
   const finalParts = dedupedParts;
   if (finalParts.length < 2) {
-    const fallback = packUsableSentences(input.channel, sentences, maxLast);
-    if (!fallback) {
-      return {
-        ok: false,
-        parts: [],
-        flagReason: 'Kilden støtter ikke en informativ tråd uten intern meta-tekst.',
-      };
-    }
-    return { ok: true, parts: [{ partIndex: 0, bodyText: fallback }] };
+    return {
+      ok: false,
+      parts: finalParts,
+      flagReason: 'Kilden har ikke nok distinkt innhold til en tråd med minst to deler.',
+    };
   }
 
   const hasWhoWhat = PROPOSER_SENTENCE_RE.test(finalParts[0]?.bodyText ?? '');

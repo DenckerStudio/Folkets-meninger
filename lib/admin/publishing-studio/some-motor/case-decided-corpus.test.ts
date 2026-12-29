@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import {
+  postTextUsesPresentProposalAboutDecidedCase,
+  sourceCorpusIndicatesDecidedCase,
+  draftIndicatesDecidedCase,
+} from '@/lib/admin/publishing-studio/some-motor/case-decided';
+
+const decidedCorpus = `
+Stortinget gjennomførte votering 10. november 2026. Forslaget ble vedtatt med 72 stemmer for og 29 mot.
+`;
+
+assert.equal(sourceCorpusIndicatesDecidedCase(decidedCorpus, new Date('2026-12-01')), true);
+
+const decided = draftIndicatesDecidedCase({
+  sourceCorpus: decidedCorpus,
+  bodyText: 'FrP foreslår en tydelig integreringskontrakt.',
+  now: new Date('2026-12-01'),
+});
+assert.equal(decided, true);
+assert.equal(
+  postTextUsesPresentProposalAboutDecidedCase('FrP foreslår en tydelig integreringskontrakt.', decided),
+  true,
+);
+
+console.log('lib/admin/publishing-studio/some-motor/case-decided-corpus.test.ts: ok');
