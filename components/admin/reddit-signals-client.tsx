@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import Link from 'next/link';
 import { PublicSiteLink } from '@/components/admin/public-site-link';
 import { useRouter } from 'next/navigation';
-import { ExternalLink, Loader2, Radar } from 'lucide-react';
+import { ExternalLink, Loader2 } from 'lucide-react';
 import { AdminBackLink } from '@/components/admin/admin-back-link';
 import { RedditSignalSparkline } from '@/components/admin/reddit-signal-sparkline';
 import {
@@ -12,7 +12,6 @@ import {
   RedditSpikeBadgePanel,
 } from '@/components/admin/reddit-spike-badge-panel';
 import { ResearchTopicUseFindingButton } from '@/components/admin/research-topic-use-finding-button';
-import { ResearchViewTabs } from '@/components/admin/research-view-tabs';
 import { ResearchWebhookNotice } from '@/components/admin/research-webhook-notice';
 import { Dialog } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/dashboard/empty-state';
@@ -423,6 +422,8 @@ export default function RedditSignalsClient({
   researchTopicsBySignalId,
   researchWebhooksConfigured,
   missingResearchWebhookEnvKeys,
+  hideLegacyRedditUi = false,
+  embeddedInShell = false,
 }: {
   initialData: RedditSignalListResponse;
   initialFilters: RedditSignalListFilters;
@@ -431,6 +432,8 @@ export default function RedditSignalsClient({
   researchTopicsBySignalId: Record<string, ResearchTopicSnapshot>;
   researchWebhooksConfigured: boolean;
   missingResearchWebhookEnvKeys: string[];
+  hideLegacyRedditUi?: boolean;
+  embeddedInShell?: boolean;
 }) {
   const router = useRouter();
   const [isListPending, startListTransition] = useTransition();
@@ -460,7 +463,6 @@ export default function RedditSignalsClient({
   const debouncedMinComments = useDebouncedValue(minComments, FILTER_DEBOUNCE_MS);
   const debouncedMinRelevance = useDebouncedValue(minRelevance, FILTER_DEBOUNCE_MS);
 
-  const spikeBadgeActive = spikeBadge !== null && spikeBadge.items.length > 0;
 
   const parseFilterNum = (s: string) => {
     const t = s.trim();
@@ -569,22 +571,10 @@ export default function RedditSignalsClient({
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6">
-      <AdminBackLink />
+    <div className="space-y-6">
+      {!embeddedInShell ? <AdminBackLink /> : null}
       <div className="space-y-3">
-        <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
-          <Radar className="h-6 w-6 text-brand" aria-hidden />
-          Research
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Interessesignaler til internt arbeid. Tall er ikke offentlige kilder.
-        </p>
-        <ResearchViewTabs
-          active="oppfanget"
-          spikeBadgeActive={spikeBadgeActive}
-          devPreview={devPreview}
-        />
-        <RedditSpikeBadgePanel badge={spikeBadge} />
+        {!hideLegacyRedditUi ? <RedditSpikeBadgePanel badge={spikeBadge} /> : null}
         {initialFilters.spikeFocus ? (
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className="text-muted-foreground">Vekstfilter er aktivt.</span>
@@ -627,21 +617,28 @@ export default function RedditSignalsClient({
 
       <section className="rounded-xl border border-border bg-card p-4">
         <h2 className="text-sm font-semibold text-foreground">Filter og sortering</h2>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <label className="block text-sm">
-            <span className={labelClass}>Subreddit</span>
-            <select
-              className={cn(fieldClass, 'mt-1')}
-              value={subreddit}
-              onChange={(e) => setSubreddit(e.target.value as RedditSignalSubreddit | '')}
-            >
-              {SUBREDDIT_OPTIONS.map((o) => (
-                <option key={o.label} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </label>
+        <div
+          className={cn(
+            'mt-3 grid gap-3 sm:grid-cols-2',
+            hideLegacyRedditUi ? 'lg:grid-cols-2' : 'lg:grid-cols-3',
+          )}
+        >
+          {hideLegacyRedditUi ? null : (
+            <label className="block text-sm">
+              <span className={labelClass}>Subreddit</span>
+              <select
+                className={cn(fieldClass, 'mt-1')}
+                value={subreddit}
+                onChange={(e) => setSubreddit(e.target.value as RedditSignalSubreddit | '')}
+              >
+                {SUBREDDIT_OPTIONS.map((o) => (
+                  <option key={o.label} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="block text-sm">
             <span className={labelClass}>Tema</span>
             <input

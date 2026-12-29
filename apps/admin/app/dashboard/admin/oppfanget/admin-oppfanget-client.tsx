@@ -2,9 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2, Radar } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { AdminBackLink } from '@/admin-components/admin-app-shell';
-import { ResearchViewTabs } from '@/components/admin/research-view-tabs';
 import { ResearchWebhookNotice } from '@/components/admin/research-webhook-notice';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import {
@@ -43,7 +42,14 @@ import {
   OppfangetMobileCards,
 } from '@/components/admin/oppfanget-row-views';
 import { OppfangetInteresseSignalerPanel } from '@/components/admin/oppfanget-interesse-signaler-panel';
-import { OppfangetRedditArkivPanel } from '@/components/admin/oppfanget-reddit-arkiv-panel';
+import { ResearchAnimatedGroup } from '@/components/admin/motion/animated-group';
+import {
+  ResearchInsightStatCards,
+  type ResearchInsightCard,
+} from '@/components/admin/motion/insight-stat-cards';
+import { ResearchNumberTicker } from '@/components/admin/motion/number-ticker';
+import { ResearchSearchField } from '@/components/admin/motion/research-search-field';
+import { ResearchStackedEmptyState } from '@/components/admin/motion/stacked-empty-state';
 import { cn } from '@/lib/utils';
 
 const TYPE_OPTIONS: { value: '' | OppfangetDisplayType; label: string }[] = [
@@ -67,10 +73,7 @@ const STATUS_OPTIONS: { value: OppfangetStatusFilter; label: string }[] = [
   },
 ];
 
-const pillClass =
-  'inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/40 px-3 py-1 text-xs font-medium text-foreground';
-
-function StatusPills({
+function OppfangetStatusInsights({
   counts,
   filteredTotal,
 }: {
@@ -78,24 +81,19 @@ function StatusPills({
   filteredTotal: number;
 }) {
   const safeCounts = normalizeOppfangetCounts(counts);
-  return (
-    <div className="flex flex-wrap gap-2">
-      {(Object.keys(safeCounts) as OppfangetDisplayStatus[]).map((key) => (
-        <span key={key} className={pillClass}>
-          {OPPFANGET_DISPLAY_STATUS_LABELS[key]}
-          <span className="rounded-full bg-background px-1.5 py-0.5 text-[11px] tabular-nums">
-            {safeCounts[key]}
-          </span>
-        </span>
-      ))}
-      <span className={pillClass}>
-        Totalt
-        <span className="rounded-full bg-background px-1.5 py-0.5 text-[11px] tabular-nums">
-          {filteredTotal}
-        </span>
-      </span>
-    </div>
+  const cards: ResearchInsightCard[] = (Object.keys(safeCounts) as OppfangetDisplayStatus[]).map(
+    (key) => ({
+      id: key,
+      label: OPPFANGET_DISPLAY_STATUS_LABELS[key],
+      value: <ResearchNumberTicker value={safeCounts[key]} className="text-lg font-semibold" />,
+    }),
   );
+  cards.push({
+    id: 'totalt',
+    label: 'Totalt i listen',
+    value: <ResearchNumberTicker value={filteredTotal} className="text-lg font-semibold" />,
+  });
+  return <ResearchInsightStatCards insights={cards} variant="grid" className="max-w-none" />;
 }
 
 function useDebouncedValue<T>(value: T, delayMs: number): T {
@@ -105,40 +103,6 @@ function useDebouncedValue<T>(value: T, delayMs: number): T {
     return () => clearTimeout(timer);
   }, [value, delayMs]);
   return debounced;
-}
-
-function OppfangetPageHeader({
-  previewMock,
-  spikeBadgeActive = false,
-  devPreview,
-}: {
-  previewMock?: boolean;
-  spikeBadgeActive?: boolean;
-  devPreview?: string;
-}) {
-  return (
-    <div>
-      <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
-        <Radar className="h-6 w-6 text-brand" aria-hidden />
-        Research
-      </h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Saker og aksjoner vi har fanget opp, med kilder. Tall og kilder er ikke verifisert her.
-      </p>
-      <div className="mt-3">
-        <ResearchViewTabs
-          active="oppfanget"
-          spikeBadgeActive={spikeBadgeActive}
-          devPreview={devPreview}
-        />
-      </div>
-      {previewMock ? (
-        <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
-          Forhåndsvisning med mock-data (kun utvikling).
-        </p>
-      ) : null}
-    </div>
-  );
 }
 
 export default function AdminOppfangetClient({
@@ -152,6 +116,10 @@ export default function AdminOppfangetClient({
   researchWebhooksConfigured = true,
   missingResearchWebhookEnvKeys = [],
   spikeBadgeActive = false,
+  interesseApiPath,
+  interesseDefaultExpanded = false,
+  interesseCollapsible = true,
+  embeddedInE2eHub = false,
 }: {
   initialData?: OppfangetListResponse | null;
   initialFilters?: OppfangetFilterInput;
@@ -164,6 +132,11 @@ export default function AdminOppfangetClient({
   researchWebhooksConfigured?: boolean;
   missingResearchWebhookEnvKeys?: string[];
   spikeBadgeActive?: boolean;
+  interesseApiPath?: string;
+  interesseDefaultExpanded?: boolean;
+  interesseCollapsible?: boolean;
+  /** E2E-hub: ikke synk URL til /dashboard/admin/… eller hent API uten auth. */
+  embeddedInE2eHub?: boolean;
 }) {
   const router = useRouter();
   const [data, setData] = useState<OppfangetListResponse | null>(initialData);
@@ -226,10 +199,13 @@ export default function AdminOppfangetClient({
     setQ('');
     const clearedPath = buildOppfangetAdminPath({}, previewParam);
     hydratedQueryRef.current = buildOppfangetListQueryString({}, previewParam);
-    router.replace(clearedPath, { scroll: false });
-  }, [previewParam, router]);
+    if (!embeddedInE2eHub) {
+      router.replace(clearedPath, { scroll: false });
+    }
+  }, [embeddedInE2eHub, previewParam, router]);
 
   useEffect(() => {
+    if (embeddedInE2eHub) return;
     const path = buildOppfangetAdminPath(urlFilters, previewParam);
     if (!urlSyncReadyRef.current) {
       urlSyncReadyRef.current = true;
@@ -241,9 +217,10 @@ export default function AdminOppfangetClient({
       }
     }
     router.replace(path, { scroll: false });
-  }, [urlFilters, previewParam, router]);
+  }, [embeddedInE2eHub, urlFilters, previewParam, router]);
 
   const load = useCallback(() => {
+    if (embeddedInE2eHub) return;
     startTransition(async () => {
       setError('');
       try {
@@ -269,9 +246,10 @@ export default function AdminOppfangetClient({
         setError('Kunne ikke laste Research-listen');
       }
     });
-  }, [queryString]);
+  }, [embeddedInE2eHub, queryString]);
 
   useEffect(() => {
+    if (embeddedInE2eHub) return;
     if (hydratedQueryRef.current === '__hydrated__') {
       hydratedQueryRef.current = queryString;
       return;
@@ -281,7 +259,7 @@ export default function AdminOppfangetClient({
     }
     hydratedQueryRef.current = queryString;
     load();
-  }, [load, queryString]);
+  }, [embeddedInE2eHub, load, queryString]);
 
   useEffect(() => {
     setData(initialData);
@@ -294,11 +272,6 @@ export default function AdminOppfangetClient({
   if (tableMissing && data) {
     return (
       <div className="space-y-6" lang="nb-NO">
-        <OppfangetPageHeader
-          previewMock={data.previewMock}
-          spikeBadgeActive={spikeBadgeActive}
-          devPreview={devPreview}
-        />
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-foreground">
           <p className="font-medium">Database ikke klar</p>
           <p className="mt-1 text-muted-foreground">{data.tableMissingMessage}</p>
@@ -309,12 +282,7 @@ export default function AdminOppfangetClient({
   }
 
   return (
-    <div className="space-y-6" lang="nb-NO">
-      <OppfangetPageHeader
-        previewMock={data?.previewMock}
-        spikeBadgeActive={spikeBadgeActive}
-        devPreview={devPreview}
-      />
+    <div className="space-y-6" lang="nb-NO" data-testid="research-oppfanget-root">
       {!mockMode ? (
         <ResearchWebhookNotice
           configured={researchWebhooksConfigured}
@@ -322,9 +290,13 @@ export default function AdminOppfangetClient({
         />
       ) : null}
 
-      {!mockMode ? <OppfangetInteresseSignalerPanel /> : null}
+      <OppfangetInteresseSignalerPanel
+        apiPath={interesseApiPath}
+        collapsible={interesseCollapsible}
+        defaultExpanded={interesseDefaultExpanded}
+      />
 
-      {data ? <StatusPills counts={data.counts} filteredTotal={rows.length} /> : null}
+      {data ? <OppfangetStatusInsights counts={data.counts} filteredTotal={rows.length} /> : null}
 
       <div
         className={cn(
@@ -388,16 +360,14 @@ export default function AdminOppfangetClient({
             className="min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
           />
         </label>
-        <label className="space-y-1 text-sm sm:col-span-2 lg:col-span-1">
-          <span className="text-muted-foreground">Søk</span>
-          <input
-            type="search"
+        <div className="sm:col-span-2 lg:col-span-1">
+          <ResearchSearchField
+            label="Søk"
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={setQ}
             placeholder="Tittel eller kildetittel"
-            className="min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
           />
-        </label>
+        </div>
       </div>
 
       {showError ? (
@@ -436,32 +406,25 @@ export default function AdminOppfangetClient({
       ) : null}
 
       {shouldShowOppfangetPipelineEmpty(data, filters, pending) ? (
-        <EmptyState
+        <ResearchStackedEmptyState
           title={OPPFANGET_PIPELINE_EMPTY_TITLE}
           description={OPPFANGET_PIPELINE_EMPTY_DESCRIPTION}
-        />
-      ) : null}
-
-      {!mockMode && data ? (
-        <OppfangetRedditArkivPanel
-          redditSignalTotal={data.redditSignalTotal}
-          adminUserId={adminUserId}
-          researchBriefsByCluster={initialResearchBriefsByCluster}
-          researchTopicsByRedditId={initialResearchTopicsByRedditId}
-          devPreview={devPreview}
+          actions={null}
         />
       ) : null}
 
       {rows.length > 0 ? (
-        <>
-          <OppfangetMobileCards
-            rows={rows}
-            adminUserId={adminUserId}
-            researchBriefsByCluster={initialResearchBriefsByCluster}
-            researchTopicsByCluster={initialResearchTopicsByCluster}
-            researchTopicsByRedditId={initialResearchTopicsByRedditId}
-            devPreview={devPreview}
-          />
+        <ResearchAnimatedGroup preset="fade" className="space-y-6">
+          <div className="space-y-3 md:hidden">
+            <OppfangetMobileCards
+              rows={rows}
+              adminUserId={adminUserId}
+              researchBriefsByCluster={initialResearchBriefsByCluster}
+              researchTopicsByCluster={initialResearchTopicsByCluster}
+              researchTopicsByRedditId={initialResearchTopicsByRedditId}
+              devPreview={devPreview}
+            />
+          </div>
           <OppfangetDesktopTable
             rows={rows}
             adminUserId={adminUserId}
@@ -470,7 +433,7 @@ export default function AdminOppfangetClient({
             researchTopicsByRedditId={initialResearchTopicsByRedditId}
             devPreview={devPreview}
           />
-        </>
+        </ResearchAnimatedGroup>
       ) : null}
 
       <AdminBackLink />

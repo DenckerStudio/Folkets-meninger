@@ -3,7 +3,15 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useState, useTransition } from 'react';
-import { ArrowDownRight, ArrowRight, ArrowUpRight, CheckCircle2, Loader2, Scale } from 'lucide-react';
+import {
+  ArrowDownRight,
+  ArrowRight,
+  ArrowUpRight,
+  CheckCircle2,
+  ChevronDown,
+  Loader2,
+  Scale,
+} from 'lucide-react';
 import { AdminBackLink } from '@/admin-components/admin-app-shell';
 import { EditorialInsightQuickDraftButtons } from '@/components/admin/editorial-insight/editorial-insight-quick-draft-buttons';
 import { PublicSiteLink } from '@/components/admin/public-site-link';
@@ -88,9 +96,10 @@ function DeltaBadge({ delta }: { delta: number }) {
 
 type Props = {
   initialView: AdminResearchArgumentMapsView;
+  embeddedInShell?: boolean;
 };
 
-export default function AdminArgumentkartClient({ initialView }: Props) {
+export default function AdminArgumentkartClient({ initialView, embeddedInShell = false }: Props) {
   const router = useRouter();
   const view = initialView;
   const [compareIds, setCompareIds] = useState<string[]>([]);
@@ -124,23 +133,43 @@ export default function AdminArgumentkartClient({ initialView }: Props) {
 
   return (
     <div className="space-y-6">
-      <AdminBackLink />
+      {!embeddedInShell ? <AdminBackLink /> : null}
       <div className="flex items-start gap-3">
         <Scale className="mt-1 h-6 w-6 shrink-0 text-brand" aria-hidden />
         <PageHeader
           as="h2"
-          title="Argumentkart"
-          description="Ukentlige oversikter over argumenter for og mot per tema, basert på kilder og kommentarer."
+          title={embeddedInShell ? 'Ukentlig kart' : 'Argumentkart'}
+          description={
+            embeddedInShell
+              ? 'Velg tema og uke for å lese argumenter for og mot.'
+              : 'Ukentlige oversikter over argumenter for og mot per tema, basert på kilder og kommentarer.'
+          }
         />
       </div>
 
-      <div
-        className="space-y-3 rounded-xl border border-border bg-muted/30 p-4 text-sm leading-relaxed text-foreground"
-        role="note"
-      >
-        <p className="font-semibold text-foreground">Slik bruker du argumentkartet</p>
-        {ARGUMENTKART_GUIDE}
-      </div>
+      {embeddedInShell ? (
+        <details
+          className="group rounded-xl border border-border bg-muted/30 text-sm leading-relaxed text-foreground"
+          data-testid="argumentkart-guide-collapsible"
+        >
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 font-semibold text-foreground marker:content-none [&::-webkit-details-marker]:hidden">
+            <span>Slik bruker du argumentkartet</span>
+            <ChevronDown
+              className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
+              aria-hidden
+            />
+          </summary>
+          <div className="space-y-3 border-t border-border px-4 pb-4 pt-3">{ARGUMENTKART_GUIDE}</div>
+        </details>
+      ) : (
+        <div
+          className="space-y-3 rounded-xl border border-border bg-muted/30 p-4 text-sm leading-relaxed text-foreground"
+          role="note"
+        >
+          <p className="font-semibold text-foreground">Slik bruker du argumentkartet</p>
+          {ARGUMENTKART_GUIDE}
+        </div>
+      )}
 
       {!view.ready || view.tableMissing ? (
         <p
