@@ -64,7 +64,10 @@ test.describe('Publiseringsstudio publiseringsmodal', () => {
                   autoSourceKind: 'stortinget_activity',
                   internalFactReceipt: {},
                   caseKey: 'sak:200431',
-                  threadParts: [],
+                  threadParts: [
+                    { partIndex: 0, bodyText: 'MDG foreslår forbud mot fossilreklame.' },
+                    { partIndex: 1, bodyText: 'Behandling 7. januar 2027.' },
+                  ],
                   qualityGate: { ok: true, reasons: [], checkedAt: '2026-12-29T10:00:00.000Z' },
                   updatedAt: '2026-12-29T10:00:00.000Z',
                   createdAt: '2026-12-29T10:00:00.000Z',

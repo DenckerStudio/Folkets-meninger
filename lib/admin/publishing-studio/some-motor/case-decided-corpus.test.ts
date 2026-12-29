@@ -22,4 +22,18 @@ assert.equal(
   true,
 );
 
+const committeeFuture = `
+Komiteen tilrår at forslaget ikke vedtas. Behandling i Stortinget er planlagt 7. januar 2027. Saken er ikke ferdigbehandlet.
+`;
+assert.equal(sourceCorpusIndicatesDecidedCase(committeeFuture, new Date('2026-12-01')), false);
+assert.equal(
+  draftIndicatesDecidedCase({
+    sourceCorpus: committeeFuture,
+    bodyText: 'Ap foreslår endring i lov om helsepersonell.',
+    threadParts: [{ bodyText: 'Ap foreslår endring i lov om helsepersonell.' }],
+    now: new Date('2026-12-01'),
+  }),
+  false,
+);
+
 console.log('lib/admin/publishing-studio/some-motor/case-decided-corpus.test.ts: ok');

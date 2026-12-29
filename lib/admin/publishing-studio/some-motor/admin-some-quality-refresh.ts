@@ -10,6 +10,7 @@ export type SomeDraftQualityRefreshPatch = {
   case_key: string | null;
   thread_parts: Array<{ partIndex: number; bodyText: string }>;
   quality_gate: Record<string, unknown>;
+  body_text: string;
 };
 
 export async function prepareAdminSomeQualityRefresh(
@@ -47,5 +48,6 @@ export async function refreshSomeDraftQualityFields(
     case_key: fields.case_key,
     thread_parts: fields.thread_parts,
     quality_gate: fields.quality_gate,
+    body_text: fields.body_text,
   };
 }

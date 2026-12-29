@@ -1,8 +1,5 @@
 import { logPostgrestError } from '@/lib/admin/postgrest-error';
-import {
-  composeSomePostText,
-  type PublishingSomeChannel,
-} from '@/lib/admin/publishing-studio/channels';
+import type { PublishingSomeChannel } from '@/lib/admin/publishing-studio/channels';
 import {
   buildPostizCreatePostRequestBody,
   createPostizDraftFromStudio,
@@ -14,6 +11,7 @@ import {
   resolveCanonicalCaseKey,
 } from '@/lib/admin/publishing-studio/some-motor/canonical-case';
 import { runSomeQualityGates } from '@/lib/admin/publishing-studio/some-motor/quality-gates';
+import { buildComposedPublishTexts } from '@/lib/admin/publishing-studio/some-motor/thread-publish-sync';
 import { verifySomeLinkShowsArticle } from '@/lib/admin/publishing-studio/some-motor/link-verify';
 import type { SomeDraftQualityContext } from '@/lib/admin/publishing-studio/some-quality-storage';
 import type { SomeDraftRow } from '@/lib/admin/publishing-studio/service';
@@ -77,7 +75,7 @@ function parseJob(raw: Record<string, unknown>): SomePublishJobRow | null {
       publishNow: c.publishNow === true || c.publish_now === true,
     })),
     scheduledAt: typeof raw.scheduled_at === 'string' ? raw.scheduled_at : null,
-    publishNow: raw.publish_now === true,
+    publishNow: channels.some((c) => c.publishNow),
     workflowStatus: String(raw.workflow_status ?? 'pending'),
     createdAt: String(raw.created_at ?? ''),
     updatedAt: String(raw.updated_at ?? ''),
@@ -173,14 +171,13 @@ export async function listScheduledPublishJobs(): Promise<{
 }
 
 export function buildThreadPostContents(plan: PublishChannelPlan): string[] {
-  const parts = plan.threadParts.length > 0 ? plan.threadParts : [{ partIndex: 0, bodyText: plan.bodyText }];
-  return parts.map((part, index) =>
-    composeSomePostText({
-      body: part.bodyText,
-      linkUrl: index === parts.length - 1 ? plan.linkUrl : null,
-      hashtags: index === parts.length - 1 ? plan.hashtags : [],
-    }),
-  );
+  return buildComposedPublishTexts({
+    channel: plan.channel,
+    threadParts: plan.threadParts,
+    bodyText: plan.bodyText,
+    linkUrl: plan.linkUrl,
+    hashtags: plan.hashtags,
+  });
 }
 
 export async function executePostizPublishForPlan(args: {
@@ -276,7 +273,6 @@ export async function createSomePublishJob(input: {
       channels: input.channels,
       scheduled_at: input.scheduledAt,
       workflow_status: status,
-      publish_now: input.publishNow === true,
       created_by: input.actorUserId,
       updated_by: input.actorUserId,
     })

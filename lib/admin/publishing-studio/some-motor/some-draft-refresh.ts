@@ -2,6 +2,8 @@ import type { PublishingSomeChannel } from '@/lib/admin/publishing-studio/channe
 import type { SomeDraftRow } from '@/lib/admin/publishing-studio/service';
 import { composeSomeThreadWithOptionalLlm } from '@/lib/admin/publishing-studio/some-motor/compose-thread-llm';
 import type { SomeDraftQualityEnvironment } from '@/lib/admin/publishing-studio/some-motor/some-draft-source-loader';
+import { isThreadManuallyEdited } from '@/lib/admin/publishing-studio/some-motor/thread-manual-edit';
+import { mirrorBodyTextFromThreadParts } from '@/lib/admin/publishing-studio/some-motor/thread-publish-sync';
 import {
   buildSomeDraftStorageQualityFieldsAsync,
   type SomeDraftQualityContext,
@@ -12,6 +14,7 @@ export type SomeDraftRefreshResult = {
   case_key: string | null;
   thread_parts: Array<{ partIndex: number; bodyText: string }>;
   quality_gate: Record<string, unknown>;
+  body_text: string;
 };
 
 export async function rebuildSomeDraftQualityFields(
@@ -26,7 +29,8 @@ export async function rebuildSomeDraftQualityFields(
   if (!isPublishingSomeChannel(draft.channel)) return null;
 
   const corpus = await options.environment.loadSourceCorpus(draft);
-  const regenerate = options.regenerateThread !== false;
+  const manualThread = isThreadManuallyEdited(draft.internalFactReceipt);
+  const regenerate = options.regenerateThread !== false && !manualThread;
 
   let threadParts = draft.threadParts;
   if (regenerate && corpus.trim().length > 0) {
@@ -42,13 +46,14 @@ export async function rebuildSomeDraftQualityFields(
     });
     if (composed.ok && composed.parts.length >= 2) {
       threadParts = composed.parts;
-    } else {
-      threadParts = composed.parts.length > 0 ? composed.parts : [];
+    } else if (!manualThread) {
+      threadParts = [];
     }
   }
 
-  /** Bevar manuelt redigert brødtekst — kun tråd/sperrer/case_key oppdateres. */
-  const bodyText = draft.bodyText;
+  const bodyText = manualThread
+    ? mirrorBodyTextFromThreadParts(threadParts) || draft.bodyText
+    : mirrorBodyTextFromThreadParts(threadParts);
 
   const fields = await buildSomeDraftStorageQualityFieldsAsync({
     channel: draft.channel,
@@ -71,5 +76,6 @@ export async function rebuildSomeDraftQualityFields(
     case_key: fields.case_key,
     thread_parts: fields.thread_parts,
     quality_gate: fields.quality_gate,
+    body_text: bodyText,
   };
 }

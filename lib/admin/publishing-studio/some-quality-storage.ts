@@ -8,6 +8,10 @@ import {
 } from '@/lib/admin/publishing-studio/some-motor/canonical-case';
 import { verifySomeLinkShowsArticle } from '@/lib/admin/publishing-studio/some-motor/link-verify';
 import { runSomeQualityGates, type SomeThreadPart } from '@/lib/admin/publishing-studio/some-motor/quality-gates';
+import {
+  mirrorBodyTextFromThreadParts,
+  normalizeThreadParts,
+} from '@/lib/admin/publishing-studio/some-motor/thread-publish-sync';
 
 export type SomeDraftQualityContext = {
   allDrafts: SomeDraftRow[];
@@ -59,12 +63,15 @@ function buildGateInput(input: {
     );
   }
 
+  const threadParts = normalizeThreadParts(input.threadParts ?? []);
+  const bodyText = mirrorBodyTextFromThreadParts(threadParts) || input.bodyText;
+
   return {
     channel: input.channel,
-    bodyText: input.bodyText,
+    bodyText,
     linkUrl: input.linkUrl ?? null,
     hashtags: input.hashtags,
-    threadParts: input.threadParts ?? [],
+    threadParts,
     sourceCorpus: input.sourceCorpus,
     generationFingerprint: input.generationFingerprint ?? null,
     caseKey,

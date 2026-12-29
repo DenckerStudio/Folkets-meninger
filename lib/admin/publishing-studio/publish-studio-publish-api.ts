@@ -21,6 +21,7 @@ import {
   refreshSomeDraftQualityFields,
 } from '@/lib/admin/publishing-studio/some-motor/admin-some-quality-refresh';
 import { createSomeDraftQualityEnvironment } from '@/lib/admin/publishing-studio/some-motor/some-draft-source-loader';
+import { buildPublishChannelPlanFromDraft } from '@/lib/admin/publishing-studio/some-motor/thread-publish-sync';
 import { getSomeDraftForAdmin, listSomeDraftsForAdmin } from '@/lib/admin/publishing-studio/service';
 
 const publishJobPostSchema = z
@@ -128,6 +129,7 @@ export async function handleSomeQualityRefreshPost(
       {
         case_key: fields.case_key,
         thread_parts: fields.thread_parts,
+        body_text: fields.body_text,
         quality_gate: fields.quality_gate,
       },
       actorUserId,
@@ -236,29 +238,19 @@ export async function handlePublishJobsPost(
       return { status: 404, body: { error: `Fant ikke utkast for ${channel}.` } };
     }
     const preview = body.previews?.[channel];
-    const previewText = preview?.body_text ?? draft.bodyText;
-    const previewThread =
-      preview?.thread_parts?.map((p) => ({
-        partIndex: p.partIndex,
-        bodyText: p.bodyText,
-      })) ??
-      (draft.threadParts.length > 0
-        ? draft.threadParts.map((p, index) =>
-            index === 0 ? { ...p, bodyText: previewText } : p,
-          )
-        : [{ partIndex: 0, bodyText: previewText }]);
+    const plan = buildPublishChannelPlanFromDraft({
+      channel,
+      draftId,
+      draftThreadParts: draft.threadParts,
+      preview,
+      linkUrl: draft.linkUrl,
+      hashtags: draft.hashtags,
+    });
     publishPlans.push({
       channel,
       draftId,
       draft,
-      plan: {
-        channel,
-        draftId,
-        bodyText: previewText,
-        threadParts: previewThread,
-        linkUrl: draft.linkUrl,
-        hashtags: draft.hashtags,
-      },
+      plan,
     });
   }
 
@@ -448,15 +440,14 @@ export async function handlePublishJobPatch(
     return { status: 404, body: { error: 'Fant ikke utkast for kanalen.' } };
   }
   const preview = parsed.data.previews?.[channel];
-  const previewText = preview?.body_text ?? draft.bodyText;
-  const previewThread =
-    preview?.thread_parts?.map((p) => ({
-      partIndex: p.partIndex,
-      bodyText: p.bodyText,
-    })) ??
-    (draft.threadParts.length > 0
-      ? draft.threadParts.map((p, index) => (index === 0 ? { ...p, bodyText: previewText } : p))
-      : [{ partIndex: 0, bodyText: previewText }]);
+  const plan = buildPublishChannelPlanFromDraft({
+    channel,
+    draftId: target.draftId,
+    draftThreadParts: draft.threadParts,
+    preview,
+    linkUrl: draft.linkUrl,
+    hashtags: draft.hashtags,
+  });
   const publishNow =
     target.publishNow === true || job.publishNow === true || job.workflowStatus === 'published';
   const publishAt = publishNow
@@ -468,14 +459,7 @@ export async function handlePublishJobPatch(
   const { jobs: scheduledJobs } = await listScheduledPublishJobs();
   const environment = await createSomeDraftQualityEnvironment();
   const result = await executePostizPublishForPlan({
-    plan: {
-      channel,
-      draftId: target.draftId,
-      bodyText: previewText,
-      threadParts: previewThread,
-      linkUrl: draft.linkUrl,
-      hashtags: draft.hashtags,
-    },
+    plan,
     publishAtUtc: publishAt,
     type: postizType,
     draft,

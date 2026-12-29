@@ -1,12 +1,15 @@
 import { generateWithAnswerLlm, isAnswerLlmConfigured } from '@/lib/blog/answer-llm';
 import type { PublishingSomeChannel } from '@/lib/admin/publishing-studio/channels';
 import {
-  composeSomeThreadParts,
   type ComposeThreadInput,
   type ComposeThreadResult,
 } from '@/lib/admin/publishing-studio/some-motor/compose-thread';
 import { verifySomeLinkShowsArticle } from '@/lib/admin/publishing-studio/some-motor/link-verify';
 import { runSomeQualityGates } from '@/lib/admin/publishing-studio/some-motor/quality-gates';
+import { mirrorBodyTextFromThreadParts } from '@/lib/admin/publishing-studio/some-motor/thread-publish-sync';
+
+const LLM_UNAVAILABLE =
+  'Lokal AI er ikke tilgjengelig for trådbygging — utkastet kan ikke markeres publiseringsklart.';
 
 export async function composeSomeThreadWithOptionalLlm(
   input: ComposeThreadInput & {
@@ -14,9 +17,8 @@ export async function composeSomeThreadWithOptionalLlm(
     relatedTitle?: string | null;
   },
 ): Promise<ComposeThreadResult> {
-  const deterministic = composeSomeThreadParts(input);
   if (!isAnswerLlmConfigured()) {
-    return deterministic;
+    return { ok: false, parts: [], flagReason: LLM_UNAVAILABLE };
   }
 
   const prompt = [
@@ -36,9 +38,21 @@ export async function composeSomeThreadWithOptionalLlm(
   try {
     const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 55_000 });
     const match = raw.match(/\[[\s\S]*\]/);
-    if (!match) return deterministic;
+    if (!match) {
+      return {
+        ok: false,
+        parts: [],
+        flagReason: 'Lokal AI returnerte ikke en gyldig tråd — prøv på nytt.',
+      };
+    }
     const parsed = JSON.parse(match[0]) as unknown;
-    if (!Array.isArray(parsed) || parsed.length < 2) return deterministic;
+    if (!Array.isArray(parsed) || parsed.length < 2) {
+      return {
+        ok: false,
+        parts: [],
+        flagReason: 'Lokal AI returnerte for få tråddeler.',
+      };
+    }
     const parts = parsed
       .filter((line): line is string => typeof line === 'string')
       .map((line) => line.replace(/\s+/g, ' ').trim())
@@ -46,7 +60,9 @@ export async function composeSomeThreadWithOptionalLlm(
       .slice(0, 3)
       .map((bodyText, partIndex) => ({ partIndex, bodyText }));
 
-    if (parts.length < 2) return deterministic;
+    if (parts.length < 2) {
+      return { ok: false, parts: [], flagReason: 'Lokal AI returnerte for få tråddeler.' };
+    }
 
     const link = input.linkUrl?.trim() ?? '';
     let linkReachable: boolean | null = null;
@@ -55,9 +71,10 @@ export async function composeSomeThreadWithOptionalLlm(
       linkReachable = check.ok;
     }
 
+    const bodyText = mirrorBodyTextFromThreadParts(parts);
     const gate = runSomeQualityGates({
       channel: input.channel,
-      bodyText: parts[0]?.bodyText ?? '',
+      bodyText,
       linkUrl: input.linkUrl,
       hashtags: input.hashtags,
       threadParts: parts,
@@ -68,9 +85,19 @@ export async function composeSomeThreadWithOptionalLlm(
       linkReachable,
       skipSubstanceCheck: false,
     });
-    if (!gate.ok) return deterministic;
+    if (!gate.ok) {
+      return {
+        ok: false,
+        parts: [],
+        flagReason: gate.reasons[0] ?? 'Tråden bestod ikke kvalitetssperren etter AI-generering.',
+      };
+    }
     return { ok: true, parts, flagReason: null };
   } catch {
-    return deterministic;
+    return {
+      ok: false,
+      parts: [],
+      flagReason: 'Lokal AI feilet under trådbygging.',
+    };
   }
 }

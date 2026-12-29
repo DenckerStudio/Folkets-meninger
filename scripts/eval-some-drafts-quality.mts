@@ -12,6 +12,7 @@ import {
 import { buildCaseDedupIndex, resolveCanonicalCaseKey } from '@/lib/admin/publishing-studio/some-motor/canonical-case';
 import { isSomeQualityGatePassed } from '@/lib/admin/publishing-studio/some-motor/quality-gate-pass';
 import { threadPartSubstantiallyRepeatsEarlier } from '@/lib/admin/publishing-studio/some-motor/thread-part-guard';
+import { buildComposedPublishTexts } from '@/lib/admin/publishing-studio/some-motor/thread-publish-sync';
 import type { PublishingSomeChannel } from '@/lib/admin/publishing-studio/channels';
 import type { SomeDraftRow } from '@/lib/admin/publishing-studio/service';
 
@@ -80,6 +81,7 @@ async function main(): Promise<void> {
     caseKey: string | null;
     duplicateChannel: boolean;
     threadParts: Array<{ partIndex: number; bodyText: string }>;
+    publishedTexts: string[];
   }> = [];
 
   let index = 0;
@@ -100,6 +102,7 @@ async function main(): Promise<void> {
         caseKey: null,
         duplicateChannel: false,
         threadParts: [],
+        publishedTexts: [],
       });
       continue;
     }
@@ -116,6 +119,17 @@ async function main(): Promise<void> {
       reasons.push('Det finnes mer enn ett utkast for samme sak på samme kanal.');
     }
 
+    const publishedTexts =
+      refreshed.thread_parts.length >= 2
+        ? buildComposedPublishTexts({
+            channel: draft.channel,
+            threadParts: refreshed.thread_parts,
+            bodyText: refreshed.body_text,
+            linkUrl: draft.linkUrl,
+            hashtags: draft.hashtags,
+          })
+        : [];
+
     results.push({
       index,
       id: draft.id,
@@ -128,6 +142,7 @@ async function main(): Promise<void> {
       caseKey: refreshed.case_key,
       duplicateChannel,
       threadParts: refreshed.thread_parts,
+      publishedTexts,
     });
 
     if (draft.linkUrl?.trim()) {
@@ -169,10 +184,20 @@ async function main(): Promise<void> {
 
   for (const ex of examples) {
     lines.push(`### Utkast #${ex.index} (${ex.channel}) — ${ex.title ?? ex.id}`);
-    ex.threadParts.forEach((p, i) => {
-      lines.push(`**Del ${i + 1}:** ${p.bodyText}`);
+    ex.publishedTexts.forEach((text, i) => {
+      lines.push(`**Publisert del ${i + 1}:** ${text}`);
       lines.push('');
     });
+  }
+
+  lines.push(`## Publiserbar tekst (alle som består sperre)`);
+  lines.push(``);
+  for (const row of results.filter((r) => r.gateOk && r.publishedTexts.length >= 2)) {
+    lines.push(`### Utkast #${row.index} (${row.channel})`);
+    row.publishedTexts.forEach((text, i) => {
+      lines.push(`${i + 1}. ${text}`);
+    });
+    lines.push('');
   }
 
   const outPath = '/opt/cursor/artifacts/some-drafts-quality-eval.md';

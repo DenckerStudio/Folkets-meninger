@@ -1,9 +1,12 @@
 import { milestoneFromGenerationFingerprint, parseSakMilestone } from '@/lib/admin/publishing-studio/some-motor/sak-milestone';
 
+/** Endelig utfall — ikke komiteens tilråding før votering. */
 const DECIDED_OUTCOME_RE =
-  /\b(ikke vedtatt|ble ikke vedtatt|vedtok|vedtak|avgjort|ferdigbehandlet|tilrår at forslaget ikke vedtas|innstillingen ble vedtatt)\b/i;
+  /\b(ikke vedtatt|ble ikke vedtatt|vedtok|vedtak|avgjort|innstillingen ble vedtatt)\b/i;
 
 const PRESENT_PROPOSAL_RE = /\bforeslår\b/i;
+
+const COMMITTEE_RECOMMENDS_NO_RE = /\btilrår at forslaget ikke vedtas\b/i;
 
 const NB_MONTHS =
   'januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember';
@@ -32,6 +35,20 @@ function parseNorwegianDate(day: string, monthName: string, year: string): Date 
   return new Date(Date.UTC(Number(year), m, Number(day), 12, 0, 0));
 }
 
+function corpusHasFutureScheduledVote(corpus: string, now: Date): boolean {
+  let latestFuture: Date | null = null;
+  for (const match of corpus.matchAll(NB_DATE_RE)) {
+    const d = parseNorwegianDate(match[1] ?? '', match[2] ?? '', match[3] ?? '');
+    if (!d || d.getTime() <= now.getTime()) continue;
+    const window = corpus
+      .slice(Math.max(0, (match.index ?? 0) - 80), (match.index ?? 0) + match[0].length + 80)
+      .toLowerCase();
+    if (!/\b(behandling|votering|planlagt|storting)\b/.test(window)) continue;
+    if (!latestFuture || d.getTime() > latestFuture.getTime()) latestFuture = d;
+  }
+  return latestFuture != null;
+}
+
 export function sourceCorpusIndicatesDecidedCase(
   sourceCorpus: string | undefined,
   now = new Date(),
@@ -39,8 +56,16 @@ export function sourceCorpusIndicatesDecidedCase(
   const corpus = sourceCorpus?.trim() ?? '';
   if (!corpus) return false;
 
+  if (/\bikke ferdigbehandlet\b/i.test(corpus)) return false;
+  if (COMMITTEE_RECOMMENDS_NO_RE.test(corpus) && !/\bvedtatt med \d+ stemmer\b/i.test(corpus)) {
+    return false;
+  }
+  if (corpusHasFutureScheduledVote(corpus, now)) {
+    return false;
+  }
+
   const decidedCue =
-    /\b(vedtatt|votering|ble vedtatt|stemmer for|vedtok|ferdigbehandlet|ikke vedtatt)\b/i.test(
+    /\b(vedtatt med \d+ stemmer|votering|ble vedtatt|stemmer for|vedtok|ikke vedtatt|ble ikke vedtatt)\b/i.test(
       corpus,
     );
   if (!decidedCue) return false;
@@ -52,13 +77,13 @@ export function sourceCorpusIndicatesDecidedCase(
     const window = corpus
       .slice(Math.max(0, (match.index ?? 0) - 80), (match.index ?? 0) + match[0].length + 80)
       .toLowerCase();
-    if (!/\b(vedtak|vedtatt|votering|stemte|stemmer)\b/.test(window)) continue;
+    if (!/\b(vedtak|vedtatt|votering|stemte|stemmer|ble vedtatt)\b/.test(window)) continue;
     if (!latestDecision || d.getTime() > latestDecision.getTime()) latestDecision = d;
   }
 
   if (latestDecision && latestDecision.getTime() < now.getTime()) return true;
 
-  if (/\b(vedtatt med \d+ stemmer|ble vedtatt|ferdigbehandlet)\b/i.test(corpus)) return true;
+  if (/\b(vedtatt med \d+ stemmer|ble vedtatt)\b/i.test(corpus)) return true;
   return false;
 }
 
@@ -123,7 +148,7 @@ export function draftIndicatesDecidedCase(input: {
     .join(' ')
     .trim();
   if (combined && DECIDED_OUTCOME_RE.test(combined)) {
-    if (/\b(ferdigbehandlet|ble ikke vedtatt|ikke vedtatt|vedtok)\b/i.test(combined)) return true;
+    if (/\b(ble ikke vedtatt|ikke vedtatt|vedtok)\b/i.test(combined)) return true;
   }
   const body = input.bodyText?.trim() ?? '';
   if (body && DECIDED_OUTCOME_RE.test(body) && !/\b(sk|kommer til å|planlagt)\b/i.test(body)) {

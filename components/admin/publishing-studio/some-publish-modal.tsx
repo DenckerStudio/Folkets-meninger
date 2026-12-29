@@ -11,6 +11,7 @@ import {
   composeSomePostText,
   someLengthStatus,
 } from '@/lib/admin/publishing-studio/channels';
+import { mirrorBodyTextFromThreadParts } from '@/lib/admin/publishing-studio/some-motor/thread-publish-sync';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -28,6 +29,18 @@ export type SomePublishModalProps = {
   onPublished?: () => void;
 };
 
+type ThreadPart = { partIndex: number; bodyText: string };
+
+function initialThreadParts(draft: SomeDraftRow): ThreadPart[] {
+  if (draft.threadParts.length >= 2) {
+    return [...draft.threadParts].sort((a, b) => a.partIndex - b.partIndex);
+  }
+  return [
+    { partIndex: 0, bodyText: draft.threadParts[0]?.bodyText ?? draft.bodyText },
+    { partIndex: 1, bodyText: draft.threadParts[1]?.bodyText ?? '' },
+  ];
+}
+
 function defaultScheduleLocal(): string {
   const d = new Date(Date.now() + 2 * 60 * 60 * 1000);
   return utcIsoToOsloLocalInput(d.toISOString());
@@ -39,7 +52,7 @@ export function SomePublishModal({ open, suggestion, onClose, onPublished }: Som
     bluesky: true,
   });
   const [scheduleLocal, setScheduleLocal] = useState(defaultScheduleLocal);
-  const [previews, setPreviews] = useState<Record<string, string>>({});
+  const [threadPreviews, setThreadPreviews] = useState<Record<string, ThreadPart[]>>({});
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -58,17 +71,37 @@ export function SomePublishModal({ open, suggestion, onClose, onPublished }: Som
     setError('');
     setStatus('');
     setChannelStatus({});
-    const initial: Record<string, string> = {};
+    const initial: Record<string, ThreadPart[]> = {};
     for (const ch of PUBLISHING_STUDIO_UI_SOME_CHANNELS) {
       const draft = draftsByChannel[ch];
-      if (draft) initial[ch] = draft.bodyText;
+      if (draft) initial[ch] = initialThreadParts(draft);
     }
-    setPreviews(initial);
+    setThreadPreviews(initial);
   }, [open, suggestion, draftsByChannel]);
 
   const activeChannels = useMemo(
     () => PUBLISHING_STUDIO_UI_SOME_CHANNELS.filter((ch) => channels[ch]),
     [channels],
+  );
+
+  const updateThreadPart = useCallback((ch: string, index: number, bodyText: string) => {
+    setThreadPreviews((prev) => {
+      const parts = [...(prev[ch] ?? [])];
+      const existing = parts[index];
+      if (!existing) return prev;
+      parts[index] = { ...existing, bodyText };
+      return { ...prev, [ch]: parts };
+    });
+  }, []);
+
+  const buildPreviewPayload = useCallback(
+    (ch: PublishingStudioUiSomeChannel) => {
+      const parts = threadPreviews[ch] ?? [];
+      const thread_parts = parts.map((p) => ({ partIndex: p.partIndex, bodyText: p.bodyText }));
+      const body_text = mirrorBodyTextFromThreadParts(thread_parts);
+      return { body_text, thread_parts };
+    },
+    [threadPreviews],
   );
 
   const submit = useCallback(
@@ -82,7 +115,7 @@ export function SomePublishModal({ open, suggestion, onClose, onPublished }: Som
         const draft_ids: Record<string, string> = {};
         const previewPayload: Record<
           string,
-          { body_text: string; thread_parts?: Array<{ partIndex: number; bodyText: string }> }
+          { body_text: string; thread_parts: Array<{ partIndex: number; bodyText: string }> }
         > = {};
         for (const ch of activeChannels) {
           const draft = draftsByChannel[ch];
@@ -90,15 +123,8 @@ export function SomePublishModal({ open, suggestion, onClose, onPublished }: Som
             setError(`Mangler utkast for ${SOME_CHANNEL_LABELS[ch]}.`);
             return;
           }
-          const previewText = previews[ch] ?? draft.bodyText;
           draft_ids[ch] = draft.id;
-          const thread_parts =
-            draft.threadParts.length > 0
-              ? draft.threadParts.map((p, index) =>
-                  index === 0 ? { ...p, bodyText: previewText } : p,
-                )
-              : [{ partIndex: 0, bodyText: previewText }];
-          previewPayload[ch] = { body_text: previewText, thread_parts };
+          previewPayload[ch] = buildPreviewPayload(ch);
         }
         const idempotency_key = `case:${suggestion.caseKey}:${publishNow ? 'now' : scheduleLocal}:${activeChannels.join(',')}`;
         const scheduled_at = publishNow
@@ -151,7 +177,7 @@ export function SomePublishModal({ open, suggestion, onClose, onPublished }: Som
         setBusy(false);
       }
     },
-    [activeChannels, draftsByChannel, onPublished, previews, scheduleLocal, suggestion],
+    [activeChannels, buildPreviewPayload, draftsByChannel, onPublished, scheduleLocal, suggestion],
   );
 
   const retryChannel = useCallback(
@@ -162,13 +188,6 @@ export function SomePublishModal({ open, suggestion, onClose, onPublished }: Som
       try {
         const draft = draftsByChannel[ch];
         if (!draft) return;
-        const previewText = previews[ch] ?? draft.bodyText;
-        const thread_parts =
-          draft.threadParts.length > 0
-            ? draft.threadParts.map((p, index) =>
-                index === 0 ? { ...p, bodyText: previewText } : p,
-              )
-            : [{ partIndex: 0, bodyText: previewText }];
         const res = await fetch(
           `/api/admin/publishing-studio/publish-jobs/${encodeURIComponent(lastJobId)}`,
           {
@@ -177,7 +196,7 @@ export function SomePublishModal({ open, suggestion, onClose, onPublished }: Som
             body: JSON.stringify({
               action: 'retry',
               channel: ch,
-              previews: { [ch]: { body_text: previewText, thread_parts } },
+              previews: { [ch]: buildPreviewPayload(ch) },
             }),
           },
         );
@@ -204,7 +223,7 @@ export function SomePublishModal({ open, suggestion, onClose, onPublished }: Som
         setBusy(false);
       }
     },
-    [draftsByChannel, lastJobId, onPublished, previews, suggestion],
+    [buildPreviewPayload, draftsByChannel, lastJobId, onPublished, suggestion],
   );
 
   if (!open || !suggestion) return null;
@@ -271,30 +290,46 @@ export function SomePublishModal({ open, suggestion, onClose, onPublished }: Som
         <div className="mt-4 space-y-4">
           {activeChannels.map((ch) => {
             const draft = draftsByChannel[ch] as SomeDraftRow | undefined;
-            const text = previews[ch] ?? draft?.bodyText ?? '';
-            const composed = composeSomePostText({
-              body: text,
-              linkUrl: draft?.linkUrl ?? null,
-              hashtags: draft?.hashtags ?? [],
-            });
-            const len = someLengthStatus(ch, composed);
+            const parts = threadPreviews[ch] ?? [];
             return (
               <div key={ch} className="space-y-2 rounded-lg border border-border p-3">
                 <p className="text-sm font-medium">{SOME_CHANNEL_LABELS[ch]}</p>
-                <Textarea
-                  className="min-h-[100px]"
-                  value={text}
-                  onChange={(e) => setPreviews((p) => ({ ...p, [ch]: e.target.value }))}
-                  data-testid={`publish-preview-${ch}`}
-                />
-                <p
-                  className={cn(
-                    'text-xs',
-                    len.status === 'over' ? 'text-destructive' : 'text-muted-foreground',
-                  )}
-                >
-                  {len.length}/{len.limit} tegn
-                </p>
+                {parts.map((part, index) => {
+                  const isLast = index === parts.length - 1;
+                  const composed = composeSomePostText({
+                    body: part.bodyText,
+                    linkUrl: isLast ? (draft?.linkUrl ?? null) : null,
+                    hashtags: isLast ? (draft?.hashtags ?? []) : [],
+                  });
+                  const len = someLengthStatus(ch, composed);
+                  return (
+                    <div key={part.partIndex} className="space-y-1">
+                      <label className="text-xs font-medium text-muted-foreground">
+                        Tråddel {index + 1}
+                      </label>
+                      <Textarea
+                        className="min-h-[88px]"
+                        value={part.bodyText}
+                        onChange={(e) => updateThreadPart(ch, index, e.target.value)}
+                        data-testid={
+                          index === 0
+                            ? `publish-preview-${ch}`
+                            : `publish-preview-${ch}-part-${index}`
+                        }
+                      />
+                      {isLast ? (
+                        <p
+                          className={cn(
+                            'text-xs',
+                            len.status === 'over' ? 'text-destructive' : 'text-muted-foreground',
+                          )}
+                        >
+                          {len.length}/{len.limit} tegn (inkl. lenke på siste del)
+                        </p>
+                      ) : null}
+                    </div>
+                  );
+                })}
                 {channelStatus[ch] ? (
                   <p className="text-sm text-muted-foreground" data-testid={`publish-status-${ch}`}>
                     {channelStatus[ch]}

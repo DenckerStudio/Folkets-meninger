@@ -19,4 +19,11 @@ assert.equal(threadPartSubstantiallyRepeatsEarlier(part2Repeat, [part1], 'Repres
 const part2New = 'Stortinget skal behandle saken 7. januar 2027. Energi- og miljøkomiteen har frist for innspill.';
 assert.equal(threadPartSubstantiallyRepeatsEarlier(part2New, [part1]), false);
 
+assert.equal(
+  threadPartHasRepeatedSentences(
+    'Helse- og omsorgskomiteen har skriftlig høring med frist 7. januar 2027. Helse- og omsorgskomiteen har skriftlig høring med frist 7. januar 2027.',
+  ),
+  true,
+);
+
 console.log('lib/admin/publishing-studio/some-motor/thread-part-guard.test.ts: ok');

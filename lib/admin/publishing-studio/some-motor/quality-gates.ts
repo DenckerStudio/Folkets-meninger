@@ -24,6 +24,10 @@ import {
   INTERNAL_PHRASE_RE,
   isSentenceUsableForThread,
 } from '@/lib/admin/publishing-studio/some-motor/thread-sentence-filter';
+import {
+  mirrorBodyTextFromThreadParts,
+  normalizeThreadParts,
+} from '@/lib/admin/publishing-studio/some-motor/thread-publish-sync';
 
 const INTERNAL_META_RE = [
   /^innsikt fra trafikk/i,
@@ -129,25 +133,18 @@ function checkBodyLength(
 export function runSomeQualityGates(input: SomeQualityGateContext): SomeQualityGateResult {
   const reasons: string[] = [];
   const checkedAt = new Date().toISOString();
-  const text = input.bodyText.replace(/\s+/g, ' ').trim();
+  const parts = normalizeThreadParts(input.threadParts ?? []);
+  const text =
+    mirrorBodyTextFromThreadParts(parts) || input.bodyText.replace(/\s+/g, ' ').trim();
   const canonical = input.canonicalCaseKey?.trim() || input.caseKey?.trim() || '';
+
+  if (parts.length < 2) {
+    pushReason(reasons, 'Tråden må ha minst to deler med ny informasjon fra kilden.');
+    return { ok: false, reasons, checkedAt };
+  }
 
   if (!text) {
     return { ok: false, reasons: ['Tom tekst.'], checkedAt };
-  }
-
-  if (!isPublishingReadySomeBody(text)) {
-    pushReason(reasons, 'Teksten ser ufullstendig eller avkortet ut (mangler helt setning).');
-  }
-  if (DANGLING_END_RE.test(text) || /…\s*$/.test(text)) {
-    pushReason(reasons, 'Teksten slutter midt i en setning eller med utropstegn (…).');
-  }
-
-  scanTextForMeta(text, reasons);
-
-  if (!input.skipSubstanceCheck) {
-    const thin = rejectThinOrUnclearSomePost(text, input.relatedTitle);
-    if (thin) pushReason(reasons, thin);
   }
 
   const fpChannel = channelFromGenerationFingerprint(input.generationFingerprint ?? null);
@@ -170,33 +167,6 @@ export function runSomeQualityGates(input: SomeQualityGateContext): SomeQualityG
     }
   }
 
-  checkBodyLength(input.channel, text, input.linkUrl, input.hashtags, reasons, 'Teksten');
-
-  if (input.sourceCorpus?.trim()) {
-    groundTextAgainstSource(
-      composeSomePostText({
-        body: text,
-        linkUrl: input.linkUrl,
-        hashtags: input.hashtags,
-      }),
-      input.sourceCorpus,
-      input.politicianSurnameSet,
-      'Teksten',
-      reasons,
-    );
-  }
-
-  const decided = draftIndicatesDecidedCase({
-    generationFingerprint: input.generationFingerprint,
-    internalFactReceipt: input.internalFactReceipt,
-    bodyText: text,
-    threadParts: input.threadParts,
-    sourceCorpus: input.sourceCorpus,
-  });
-  if (postTextUsesPresentProposalAboutDecidedCase(text, decided)) {
-    pushReason(reasons, 'Saken er avgjort — innlegget må oppgi utfallet, ikke «foreslår» i presens.');
-  }
-
   const channelDup = canonical ? `${canonical}|${input.channel}` : '';
   if (channelDup && input.duplicateChannelKeys?.has(channelDup)) {
     pushReason(reasons, 'Det finnes mer enn ett utkast for samme sak på samme kanal.');
@@ -206,10 +176,14 @@ export function runSomeQualityGates(input: SomeQualityGateContext): SomeQualityG
     pushReason(reasons, 'Saken er allerede publisert eller planlagt på denne kanalen.');
   }
 
-  const parts = input.threadParts ?? [];
-  if (parts.length > 0 && parts.length < 2) {
-    pushReason(reasons, 'Tråden må ha minst to deler med ny informasjon fra kilden.');
-  }
+  const decided = draftIndicatesDecidedCase({
+    generationFingerprint: input.generationFingerprint,
+    internalFactReceipt: input.internalFactReceipt,
+    bodyText: text,
+    threadParts: parts,
+    sourceCorpus: input.sourceCorpus,
+  });
+
   const earlierPartTexts: string[] = [];
   for (const part of parts) {
     const partText = part.bodyText.replace(/\s+/g, ' ').trim();
@@ -217,6 +191,10 @@ export function runSomeQualityGates(input: SomeQualityGateContext): SomeQualityG
     if (!partText || !isPublishingReadySomeBody(partText)) {
       pushReason(reasons, `${label} er ufullstendig.`);
       continue;
+    }
+    if (!input.skipSubstanceCheck) {
+      const thin = rejectThinOrUnclearSomePost(partText, input.relatedTitle);
+      if (thin) pushReason(reasons, `${label}: ${thin}`);
     }
     if (!isSentenceUsableForThread(partText)) {
       pushReason(reasons, `${label} inneholder ugyldig eller intern tekst.`);

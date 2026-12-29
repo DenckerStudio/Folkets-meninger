@@ -12,6 +12,7 @@ const RELATIVE_TIME_PATTERNS: Array<{ id: string; pattern: RegExp }> = [
   { id: 'i-fjor', pattern: /\bi fjor\b/i },
   { id: 'nylighetsord', pattern: /\bnettopp\b/i },
   { id: 'na', pattern: /(?:^|[^\p{L}\d_])(nå|for tiden|om dagen)(?:[^\p{L}\d_]|$)/iu },
+  { id: 'pa-naavaerende', pattern: /\bpå nåværende tidspunkt\b/i },
 ];
 
 /** Ord som ofte signaliserer motivtilskrivning — flagges før lagring. */

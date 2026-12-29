@@ -28,6 +28,11 @@ import type { NewsletterDraftItem } from '@/lib/admin/publishing-studio/newslett
 import { resolveSomeCaseKey } from '@/lib/admin/publishing-studio/some-motor/case-key';
 import { runSomeQualityGates } from '@/lib/admin/publishing-studio/some-motor/quality-gates';
 import { milestoneFromGenerationFingerprint } from '@/lib/admin/publishing-studio/some-motor/sak-milestone';
+import { withThreadManuallyEdited } from '@/lib/admin/publishing-studio/some-motor/thread-manual-edit';
+import {
+  mirrorBodyTextFromThreadParts,
+  normalizeThreadParts,
+} from '@/lib/admin/publishing-studio/some-motor/thread-publish-sync';
 import type { SomeThreadPart } from '@/lib/admin/publishing-studio/some-motor/quality-gates';
 import { getServiceSupabase } from '@/lib/supabase';
 
@@ -360,6 +365,21 @@ export async function updateSomeDraftForAdmin(
     updated_by: actorUserId,
     workflow_status: workflowResolved.workflowStatus,
   };
+
+  if (patch.thread_parts !== undefined) {
+    const parts = normalizeThreadParts(
+      patch.thread_parts as Array<{ partIndex: number; bodyText: string }>,
+    );
+    patch.thread_parts = parts;
+    if (patch.body_text === undefined) {
+      patch.body_text = mirrorBodyTextFromThreadParts(parts);
+    }
+    if (!options?.allowPostizInternalSync) {
+      updatePayload.internal_fact_receipt = withThreadManuallyEdited(
+        existing.draft.internalFactReceipt,
+      );
+    }
+  }
 
   for (const key of [
     'channel',

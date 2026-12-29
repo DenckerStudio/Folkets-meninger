@@ -3,10 +3,18 @@ import { textContainsRedaksjonsmerknad } from '@/lib/admin/publishing-studio/som
 import { isSomeQualityGatePassed } from '@/lib/admin/publishing-studio/some-motor/quality-gate-pass';
 import { runSomeQualityGates } from '@/lib/admin/publishing-studio/some-motor/quality-gates';
 
+const part0 =
+  'MDG foreslår forbud mot fossilreklame. Komiteen tilrår at forslaget ikke vedtas. Behandling 7. januar 2027.';
+const part1 =
+  'Ap-representanter foreslår merking av fossilreklame som alternativ til MDGs forbud, før Stortinget behandler saken 7. januar 2027.';
+
 const base = {
   channel: 'bluesky' as const,
-  bodyText:
-    'MDG foreslår forbud mot fossilreklame. Komiteen tilrår at forslaget ikke vedtas. Behandling 7. januar 2027.',
+  bodyText: part0,
+  threadParts: [
+    { partIndex: 0, bodyText: part0 },
+    { partIndex: 1, bodyText: part1 },
+  ],
   linkUrl: 'https://www.folkets-meninger.no/dashboard/sak/200431',
   hashtags: ['#FolketsMeninger'],
   generationFingerprint: 'sak:200431:soon:2027-01-07:bluesky',
@@ -18,16 +26,32 @@ assert.equal(textContainsRedaksjonsmerknad('REDAKSJONSMERKNAD: slett hele denne 
 
 const merknad = runSomeQualityGates({
   ...base,
+  threadParts: [
+    { partIndex: 0, bodyText: 'REDAKSJONSMERKNAD — slett hele denne blokken før publisering.' },
+    { partIndex: 1, bodyText: part1 },
+  ],
   bodyText: 'REDAKSJONSMERKNAD — slett hele denne blokken før publisering.',
 });
 assert.equal(merknad.ok, false);
 
-const empty = runSomeQualityGates({ ...base, bodyText: '' });
+const empty = runSomeQualityGates({ ...base, bodyText: '', threadParts: [] });
 assert.equal(empty.ok, false);
+
+const singlePart = runSomeQualityGates({
+  ...base,
+  threadParts: [{ partIndex: 0, bodyText: part0 }],
+});
+assert.equal(singlePart.ok, false);
 
 const internal = runSomeQualityGates({
   ...base,
-  bodyText: 'Innsikt fra trafikk på Endringer i straffegjennomføringsloven.',
+  threadParts: [
+    {
+      partIndex: 0,
+      bodyText: 'Innsikt fra trafikk på Endringer i straffegjennomføringsloven.',
+    },
+    { partIndex: 1, bodyText: part1 },
+  ],
 });
 assert.equal(internal.ok, false);
 
@@ -46,15 +70,27 @@ assert.equal(unverifiedLink.ok, false);
 
 const inexactFrist = runSomeQualityGates({
   ...base,
-  bodyText: 'Komiteen har frist i januar 2027 for innspill.',
+  threadParts: [
+    { partIndex: 0, bodyText: 'Komiteen har frist i januar 2027 for innspill.' },
+    { partIndex: 1, bodyText: part1 },
+  ],
 });
 assert.equal(inexactFrist.ok, false);
+
+const naavaerende = runSomeQualityGates({
+  ...base,
+  threadParts: [
+    { partIndex: 0, bodyText: 'På nåværende tidspunkt behandles saken i komiteen.' },
+    { partIndex: 1, bodyText: part1 },
+  ],
+});
+assert.equal(naavaerende.ok, false);
 
 const repeatThread = runSomeQualityGates({
   ...base,
   threadParts: [
-    { partIndex: 0, bodyText: base.bodyText },
-    { partIndex: 1, bodyText: base.bodyText },
+    { partIndex: 0, bodyText: part0 },
+    { partIndex: 1, bodyText: part0 },
   ],
   sourceCorpus:
     'MDG foreslår forbud mot fossilreklame. Komiteen tilrår at forslaget ikke vedtas. Behandling 7. januar 2027.',
