@@ -29,6 +29,7 @@ function loginRedirect(request: NextRequest): NextResponse {
   return NextResponse.redirect(loginUrl);
 }
 
+/** 308 for query-avhengige legacy-admin-stier (se hub-routes). */
 function legacyAdminRedirectResponse(request: NextRequest): NextResponse | null {
   const { pathname } = request.nextUrl;
   if (!adminLegacyRedirectNeedsMiddleware(pathname)) return null;
