@@ -21,7 +21,10 @@ assert.doesNotMatch(
 );
 
 const adminBrukere = read('apps/admin/app/dashboard/admin/brukere/admin-brukere-client.tsx');
-assert.match(adminBrukere, /from '@\/components\/dashboard\/empty-state'/);
+assert.match(
+  adminBrukere,
+  /from '@\/components\/(dashboard\/empty-state|admin\/animated\/admin-empty-state)'/,
+);
 assert.match(adminBrukere, /Ingen administratorer funnet/);
 
 const stemmePlusPage = read('apps/admin/app/dashboard/admin/brukere/stemme-plus/page.tsx');

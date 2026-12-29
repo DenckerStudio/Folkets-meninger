@@ -18,6 +18,8 @@ import type {
 } from '@/lib/admin/drift/types';
 import type { DriftServiceCard } from '@/lib/admin/drift/types';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
+import { AdminInView } from '@/components/admin/animated/in-view';
+import { AdminMagicCard } from '@/components/admin/animated/magic-card';
 import { cn } from '@/lib/utils';
 import { formatDate } from '@/lib/format/date';
 
@@ -67,17 +69,17 @@ function IntegrationShell({
   sectionId?: string;
 }) {
   return (
-    <section
-      id={sectionId}
-      data-testid={testId}
-      className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-6"
-    >
-      <div className="space-y-1">
-        <h2 className="text-base font-semibold text-foreground">{title}</h2>
-        <p className="text-sm text-muted-foreground">{description}</p>
-      </div>
-      {children}
-    </section>
+    <AdminInView as="section" id={sectionId} data-testid={testId} once>
+      <AdminMagicCard className="space-y-3 rounded-xl shadow-sm">
+        <div className="space-y-3 p-4 sm:p-6">
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold text-foreground">{title}</h2>
+            <p className="text-sm text-muted-foreground">{description}</p>
+          </div>
+          {children}
+        </div>
+      </AdminMagicCard>
+    </AdminInView>
   );
 }
 

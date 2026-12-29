@@ -5,8 +5,8 @@ import { Users } from 'lucide-react';
 import { AdminEmailGrant } from '@/components/admin/admin-email-grant';
 import { AdminUsersTable } from '@/components/admin/admin-users-table';
 import { AdminBackLink } from '@/admin-components/admin-app-shell';
-import { EmptyState } from '@/components/dashboard/empty-state';
-import { AnimatedTabs } from '@/components/ui/animated-tabs';
+import { AdminAnimatedTabs } from '@/components/admin/animated';
+import { AdminEmptyState } from '@/components/admin/animated/admin-empty-state';
 
 type AdminsResponse = { admins: { userId: string; email: string | null }[] };
 
@@ -102,7 +102,7 @@ function AdminBrukereAdminsPanel() {
         ))}
       </ul>
       {admins.length === 0 && !pending ? (
-        <EmptyState
+        <AdminEmptyState
           compact
           title="Ingen administratorer funnet"
           description="Gi admin-tilgang med e-post under."
@@ -123,8 +123,12 @@ function AdminBrukereAdminsPanel() {
 
 export default function AdminBrukereClient({
   openUserIdFromQuery,
+  usersApiBase,
+  userDetailApiBase,
 }: {
   openUserIdFromQuery?: string;
+  usersApiBase?: string;
+  userDetailApiBase?: string;
 }) {
   const [tab, setTab] = useState<TabId>('all');
 
@@ -140,7 +144,7 @@ export default function AdminBrukereClient({
         </p>
       </div>
 
-      <AnimatedTabs
+      <AdminAnimatedTabs
         tabs={TABS}
         activeId={tab}
         onSelect={(id) => setTab(id as TabId)}
@@ -148,9 +152,17 @@ export default function AdminBrukereClient({
         idPrefix="brukere"
       />
 
-      <div role="tabpanel" aria-labelledby={`brukere-${tab}`}>
+      <div
+        id={`brukere-${tab}-panel`}
+        role="tabpanel"
+        aria-labelledby={`brukere-${tab}`}
+      >
         {tab === 'all' ? (
-          <AdminUsersTable initialOpenUserId={openUserIdFromQuery ?? null} />
+          <AdminUsersTable
+            initialOpenUserId={openUserIdFromQuery ?? null}
+            usersApiBase={usersApiBase}
+            userDetailApiBase={userDetailApiBase}
+          />
         ) : (
           <AdminBrukereAdminsPanel />
         )}

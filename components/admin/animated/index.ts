@@ -1,0 +1,11 @@
+export { AdminMotionProvider } from '@/components/admin/animated/motion-provider';
+export { AdminAnimatedTabs, type AdminAnimatedTab } from '@/components/admin/animated/admin-animated-tabs';
+export { AnimatedBackground } from '@/components/admin/animated/animated-background';
+export { AdminAnimatedGroup } from '@/components/admin/animated/animated-group';
+export { AdminInView } from '@/components/admin/animated/in-view';
+export { AdminNumberTicker } from '@/components/admin/animated/number-ticker';
+export { AdminMagicCard } from '@/components/admin/animated/magic-card';
+export { AdminStackedEmptyState } from '@/components/admin/animated/stacked-empty-state';
+export { AdminEmptyState } from '@/components/admin/animated/admin-empty-state';
+export { AdminSkeleton, AdminOversiktLoadingSkeleton } from '@/components/admin/animated/admin-skeleton';
+export { AdminTabPanel } from '@/components/admin/animated/admin-tab-panel';

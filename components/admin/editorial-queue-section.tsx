@@ -3,7 +3,9 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Newspaper, Search } from 'lucide-react';
-import { EmptyState } from '@/components/dashboard/empty-state';
+import { AdminEmptyState } from '@/components/admin/animated/admin-empty-state';
+import { AdminAnimatedGroup } from '@/components/admin/animated/animated-group';
+import { AdminSkeleton } from '@/components/admin/animated/admin-skeleton';
 import { FilterTokenBar } from '@/components/ui/filter-token-bar';
 import {
   bucketEditorialQueueByOsloWeek,
@@ -350,13 +352,15 @@ export function EditorialQueueSection({
       ) : null}
 
       {pending && items.length === 0 ? (
-        <p className="text-sm text-muted-foreground" aria-live="polite">
-          Laster utkastkø…
-        </p>
+        <div className="space-y-3" aria-live="polite">
+          <AdminSkeleton className="h-24 rounded-2xl" />
+          <AdminSkeleton className="h-24 rounded-2xl" />
+          <p className="sr-only">Laster utkastkø…</p>
+        </div>
       ) : null}
 
       {!pending && items.length === 0 ? (
-        <EmptyState
+        <AdminEmptyState
           title="Ingen utkast i køen"
           description="Når blogg-, debatt- eller avstemningsutkast trenger redaksjonell oppfølging, samles de her."
           className="py-10"
@@ -367,10 +371,16 @@ export function EditorialQueueSection({
         {pendingQueueCount}
       </p>
 
-      <ul className="space-y-3" aria-busy={pending} data-testid="godkjenning-queue-list">
+      <AdminAnimatedGroup
+        list
+        className="space-y-3"
+        preset="slide"
+        aria-busy={pending}
+        data-testid="godkjenning-queue-list"
+      >
         {items.map((item) => (
-          <li key={item.key}>
             <article
+              key={item.key}
               className={cn(
                 'rounded-2xl border bg-card p-4 shadow-sm transition-colors',
                 selectedItemKey === item.key
@@ -454,9 +464,8 @@ export function EditorialQueueSection({
                 )}
               </div>
             </article>
-          </li>
         ))}
-      </ul>
+      </AdminAnimatedGroup>
     </div>
   );
 }

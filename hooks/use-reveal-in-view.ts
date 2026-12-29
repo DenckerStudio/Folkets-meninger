@@ -1,9 +1,22 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useInView, useReducedMotion } from 'motion/react';
 
 const FALLBACK_MS = 2200;
+
+function subscribeClientHydrated(onStoreChange: () => void) {
+  queueMicrotask(onStoreChange);
+  return () => {};
+}
+
+function getClientHydratedSnapshot() {
+  return true;
+}
+
+function getServerHydratedSnapshot() {
+  return false;
+}
 
 type UseRevealInViewOptions = {
   amount?: number;
@@ -25,6 +38,11 @@ export function useRevealInView<T extends Element = HTMLElement>({
   const ref = useRef<T | null>(null);
   const inView = useInView(ref, { once, amount });
   const [fallback, setFallback] = useState(false);
+  const hydrated = useSyncExternalStore(
+    subscribeClientHydrated,
+    getClientHydratedSnapshot,
+    getServerHydratedSnapshot,
+  );
 
   useEffect(() => {
     if (reducedMotion) return;
@@ -32,7 +50,7 @@ export function useRevealInView<T extends Element = HTMLElement>({
     return () => window.clearTimeout(timer);
   }, [reducedMotion, fallbackMs]);
 
-  const revealed = Boolean(reducedMotion) || inView || fallback;
+  const revealed = Boolean(reducedMotion) || !hydrated || inView || fallback;
 
-  return { ref, revealed, reducedMotion: Boolean(reducedMotion) };
+  return { ref, revealed, reducedMotion: Boolean(reducedMotion), hydrated };
 }

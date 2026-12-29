@@ -57,7 +57,7 @@ export function AdminStatistikkTrafikkInnholdPanel({
     platformState.status === 'ready' && platformState.data.ready;
 
   return (
-    <div className="min-w-0 space-y-8 overflow-x-hidden">
+    <div className="min-w-0 space-y-8 overflow-x-clip">
       {insightsState.status === 'loading' ? (
         <p className="text-sm text-muted-foreground" role="status">
           Laster trafikkinnsikt …

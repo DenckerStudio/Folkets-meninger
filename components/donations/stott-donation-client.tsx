@@ -5,6 +5,7 @@ import {
   StottDonationReturnBanner,
   type StottDonateReturnState,
 } from '@/components/donations/stott-donation-return-banner';
+import { SupportPoolSection } from '@/components/stemme-plus/support-pool-section';
 import { StemmePlusAmountPicker } from '@/components/stemme-plus/stemme-plus-amount-picker';
 import {
   DONATION_QUICK_AMOUNTS_NOK,
@@ -46,17 +47,8 @@ export function StottDonationClient({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <StottDonationReturnBanner donateReturn={donateReturn} />
-      <p className="text-sm leading-relaxed text-muted-foreground">
-        Dette er frivillig støtte til driften. Beløpet gir ikke tilgang til betalte funksjoner. Du kan
-        betale med eller uten innlogging.
-      </p>
-      {error ? (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
-        </p>
-      ) : null}
       <StemmePlusAmountPicker
         title="Velg beløp"
         description={`Engangsbeløp fra ${ONE_TIME_DONATION_MIN_NOK} kr.`}
@@ -68,7 +60,14 @@ export function StottDonationClient({
         disabled={busy}
         busy={busy}
         onSubmit={submit}
+        className="border-border bg-card shadow-sm"
       />
+      {error ? (
+        <p className="text-sm text-destructive" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <SupportPoolSection className="w-full" />
     </div>
   );
 }
