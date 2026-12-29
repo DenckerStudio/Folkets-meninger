@@ -77,24 +77,38 @@ export async function ingestBlogSomeDraftFromOps(
   const short = await createShlinkShortUrlSequential(publicUrl, { tags: ['some', 'blog'] });
   if (short.ok) linkUrl = short.shortUrl.shortUrl;
 
-  const threadParts = composeSomeThreadParts({
+  const threadResult = composeSomeThreadParts({
     channel,
     corpus,
     lead: suggestedLead,
     linkUrl,
     hashtags: ['#FolketsMeninger'],
+    internalFactReceipt: {
+      cmsId: body.cms_id,
+      sources: [{ url: publicUrl, label: 'Blogg' }],
+    },
   });
+  if (!threadResult.ok) {
+    return {
+      ok: false,
+      error: threadResult.flagReason ?? 'Kilden støtter ikke en god tråd.',
+    };
+  }
+  const threadParts = threadResult.parts;
   const primaryBody = threadPartsToPrimaryBody(threadParts);
   if (!primaryBody) {
     return { ok: false, error: 'Kunne ikke komponere trådtekst fra bloggkilden.' };
   }
 
   const linkCheck = await verifySomeLinkShowsArticle(linkUrl);
-  const caseKey = resolveSomeCaseKey({
-    relatedKind: 'blog',
-    relatedId: slug,
-    issueId,
-  });
+  const caseKey =
+    issueId != null
+      ? `sak:${issueId}`
+      : resolveSomeCaseKey({
+          relatedKind: 'blog',
+          relatedId: slug,
+          issueId,
+        });
 
   const qualityGate = runSomeQualityGates({
     channel,
@@ -105,6 +119,7 @@ export async function ingestBlogSomeDraftFromOps(
     sourceCorpus: corpus,
     generationFingerprint: blogChannelGenerationFingerprint({ fingerprint: `blog:${slug}` }, channel),
     caseKey,
+    canonicalCaseKey: caseKey,
     linkReachable: linkCheck.ok,
     internalFactReceipt: {
       cmsId: body.cms_id,

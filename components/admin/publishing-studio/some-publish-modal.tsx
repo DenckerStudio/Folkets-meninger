@@ -44,6 +44,7 @@ export function SomePublishModal({ open, suggestion, onClose, onPublished }: Som
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [channelStatus, setChannelStatus] = useState<Record<string, string>>({});
+  const [lastJobId, setLastJobId] = useState<string | null>(null);
 
   const draftsByChannel = useMemo(
     () => suggestion?.draftsByChannel ?? {},
@@ -79,15 +80,25 @@ export function SomePublishModal({ open, suggestion, onClose, onPublished }: Som
       setChannelStatus({});
       try {
         const draft_ids: Record<string, string> = {};
-        const previewPayload: Record<string, { body_text: string }> = {};
+        const previewPayload: Record<
+          string,
+          { body_text: string; thread_parts?: Array<{ partIndex: number; bodyText: string }> }
+        > = {};
         for (const ch of activeChannels) {
           const draft = draftsByChannel[ch];
           if (!draft) {
             setError(`Mangler utkast for ${SOME_CHANNEL_LABELS[ch]}.`);
             return;
           }
+          const previewText = previews[ch] ?? draft.bodyText;
           draft_ids[ch] = draft.id;
-          previewPayload[ch] = { body_text: previews[ch] ?? draft.bodyText };
+          const thread_parts =
+            draft.threadParts.length > 0
+              ? draft.threadParts.map((p, index) =>
+                  index === 0 ? { ...p, bodyText: previewText } : p,
+                )
+              : [{ partIndex: 0, bodyText: previewText }];
+          previewPayload[ch] = { body_text: previewText, thread_parts };
         }
         const idempotency_key = `case:${suggestion.caseKey}:${publishNow ? 'now' : scheduleLocal}:${activeChannels.join(',')}`;
         const scheduled_at = publishNow
@@ -111,6 +122,7 @@ export function SomePublishModal({ open, suggestion, onClose, onPublished }: Som
           ok?: boolean;
           duplicate?: boolean;
           error?: string;
+          job?: { id: string };
           channels?: Array<{ channel: string; status: string; error?: string | null }>;
         };
         if (!res.ok) {
@@ -126,6 +138,7 @@ export function SomePublishModal({ open, suggestion, onClose, onPublished }: Som
               : 'Sendt til Postiz';
         }
         setChannelStatus(perChannel);
+        setLastJobId(json.job?.id ?? null);
         setStatus(
           json.duplicate
             ? 'Forespørselen var allerede sendt (idempotent).'
@@ -139,6 +152,59 @@ export function SomePublishModal({ open, suggestion, onClose, onPublished }: Som
       }
     },
     [activeChannels, draftsByChannel, onPublished, previews, scheduleLocal, suggestion],
+  );
+
+  const retryChannel = useCallback(
+    async (ch: PublishingStudioUiSomeChannel) => {
+      if (!suggestion || !lastJobId) return;
+      setBusy(true);
+      setError('');
+      try {
+        const draft = draftsByChannel[ch];
+        if (!draft) return;
+        const previewText = previews[ch] ?? draft.bodyText;
+        const thread_parts =
+          draft.threadParts.length > 0
+            ? draft.threadParts.map((p, index) =>
+                index === 0 ? { ...p, bodyText: previewText } : p,
+              )
+            : [{ partIndex: 0, bodyText: previewText }];
+        const res = await fetch(
+          `/api/admin/publishing-studio/publish-jobs/${encodeURIComponent(lastJobId)}`,
+          {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'retry',
+              channel: ch,
+              previews: { [ch]: { body_text: previewText, thread_parts } },
+            }),
+          },
+        );
+        const json = (await res.json()) as {
+          ok?: boolean;
+          error?: string;
+          channels?: Array<{ channel: string; status: string; error?: string | null }>;
+        };
+        if (!res.ok) {
+          setError(json.error ?? 'Nytt forsøk feilet.');
+          return;
+        }
+        const perChannel: Record<string, string> = {};
+        for (const row of json.channels ?? []) {
+          perChannel[row.channel] = row.error
+            ? `Feilet: ${row.error}`
+            : row.status === 'scheduled'
+              ? 'Planlagt'
+              : 'Sendt til Postiz';
+        }
+        setChannelStatus((prev) => ({ ...prev, ...perChannel }));
+        onPublished?.();
+      } finally {
+        setBusy(false);
+      }
+    },
+    [draftsByChannel, lastJobId, onPublished, previews, suggestion],
   );
 
   if (!open || !suggestion) return null;
@@ -238,7 +304,7 @@ export function SomePublishModal({ open, suggestion, onClose, onPublished }: Som
                         variant="outline"
                         size="sm"
                         className="ml-2 min-h-11"
-                        onClick={() => void submit(false)}
+                        onClick={() => void retryChannel(ch)}
                         data-testid={`publish-retry-${ch}`}
                       >
                         Prøv igjen

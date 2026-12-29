@@ -8,8 +8,14 @@ import {
   createPostizDraftFromStudio,
   type CreatePostizDraftResult,
 } from '@/lib/admin/publishing-studio/postiz-client';
+import {
+  buildCaseDedupIndex,
+  buildPublishedCaseKeysByChannel,
+  resolveCanonicalCaseKey,
+} from '@/lib/admin/publishing-studio/some-motor/canonical-case';
 import { runSomeQualityGates } from '@/lib/admin/publishing-studio/some-motor/quality-gates';
 import { verifySomeLinkShowsArticle } from '@/lib/admin/publishing-studio/some-motor/link-verify';
+import type { SomeDraftQualityContext } from '@/lib/admin/publishing-studio/some-quality-storage';
 import type { SomeDraftRow } from '@/lib/admin/publishing-studio/service';
 import { getServiceSupabase } from '@/lib/supabase';
 
@@ -94,6 +100,48 @@ export async function findPublishJobByIdempotencyKey(
   return { job: parseJob(data as Record<string, unknown>), tableMissing: false };
 }
 
+export async function getPublishJobById(
+  jobId: string,
+): Promise<{ job: SomePublishJobRow | null; tableMissing: boolean }> {
+  const service = getServiceSupabase();
+  const { data, error } = await service
+    .from('publishing_some_publish_jobs')
+    .select('*')
+    .eq('id', jobId)
+    .maybeSingle();
+  if (error) {
+    logPostgrestError('[publish-jobs] get', error);
+    return {
+      job: null,
+      tableMissing: error.code === '42P01' || Boolean(error.message?.includes('does not exist')),
+    };
+  }
+  if (!data) return { job: null, tableMissing: false };
+  return { job: parseJob(data as Record<string, unknown>), tableMissing: false };
+}
+
+export async function updatePublishJobSchedule(
+  jobId: string,
+  scheduledAt: string | null,
+  workflowStatus: string,
+  actorUserId: string | null,
+): Promise<boolean> {
+  const service = getServiceSupabase();
+  const { error } = await service
+    .from('publishing_some_publish_jobs')
+    .update({
+      scheduled_at: scheduledAt,
+      workflow_status: workflowStatus,
+      updated_by: actorUserId,
+    })
+    .eq('id', jobId);
+  if (error) {
+    logPostgrestError('[publish-jobs] update schedule', error);
+    return false;
+  }
+  return true;
+}
+
 export async function listScheduledPublishJobs(): Promise<{
   jobs: SomePublishJobRow[];
   tableMissing: boolean;
@@ -137,10 +185,25 @@ export async function executePostizPublishForPlan(args: {
   type: 'draft' | 'schedule';
   draft: SomeDraftRow;
   fetchImpl?: typeof fetch;
+  qualityContext?: SomeDraftQualityContext;
+  allDrafts?: SomeDraftRow[];
 }): Promise<CreatePostizDraftResult> {
   const linkCheck = args.plan.linkUrl
     ? await verifySomeLinkShowsArticle(args.plan.linkUrl, { fetchImpl: args.fetchImpl })
     : { ok: true as const };
+  const canonicalCaseKey = resolveCanonicalCaseKey(args.draft);
+  let duplicateCanonicalKeys: ReadonlySet<string> | undefined;
+  let duplicateChannelKeys: ReadonlySet<string> | undefined;
+  let publishedCaseKeysOnChannel: ReadonlySet<string> | undefined;
+  if (args.qualityContext) {
+    const dedup = buildCaseDedupIndex(args.qualityContext.allDrafts);
+    duplicateCanonicalKeys = dedup.duplicateCanonicalKeys;
+    duplicateChannelKeys = dedup.duplicateChannelKeys;
+    publishedCaseKeysOnChannel = buildPublishedCaseKeysByChannel(
+      args.qualityContext.allDrafts,
+      args.qualityContext.jobChannelRows ?? [],
+    );
+  }
   const quality = runSomeQualityGates({
     channel: args.plan.channel,
     bodyText: args.plan.bodyText,
@@ -149,8 +212,13 @@ export async function executePostizPublishForPlan(args: {
     threadParts: args.plan.threadParts,
     generationFingerprint: args.draft.generationFingerprint,
     caseKey: args.draft.caseKey,
+    canonicalCaseKey,
+    relatedTitle: args.draft.relatedTitle,
     linkReachable: linkCheck.ok,
     internalFactReceipt: args.draft.internalFactReceipt,
+    duplicateCanonicalKeys,
+    duplicateChannelKeys,
+    publishedCaseKeysOnChannel,
   });
   if (!quality.ok) {
     return {

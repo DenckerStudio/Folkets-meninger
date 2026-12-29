@@ -7,20 +7,21 @@ const NOT_FOUND_MARKERS = [
   'page not found',
 ] as const;
 
-function isPublicAppHost(url: URL): boolean {
-  try {
-    const pub = new URL(PUBLIC_APP_URL);
-    return url.hostname === pub.hostname;
-  } catch {
-    return url.hostname === 'www.folkets-meninger.no';
-  }
+function isFmAdminHost(hostname: string): boolean {
+  return /admin\.|fm-admin/i.test(hostname);
 }
 
-/** Sjekker at lenken svarer og ikke er en tydelig 404/«Artikkel ikke funnet»-side. */
+export type SomeLinkVerifyResult = {
+  ok: boolean;
+  detail?: string;
+  finalUrl?: string;
+};
+
+/** Sjekker at lenken (inkl. videresendinger) viser en artikkel, ikke en 404-side. */
 export async function verifySomeLinkShowsArticle(
   linkUrl: string,
   options: { fetchImpl?: typeof fetch; timeoutMs?: number } = {},
-): Promise<{ ok: boolean; detail?: string }> {
+): Promise<SomeLinkVerifyResult> {
   const trimmed = linkUrl.trim();
   if (!trimmed) {
     return { ok: false, detail: 'Mangler lenke.' };
@@ -36,7 +37,7 @@ export async function verifySomeLinkShowsArticle(
   }
 
   const fetchImpl = options.fetchImpl ?? fetch;
-  const timeoutMs = options.timeoutMs ?? 8_000;
+  const timeoutMs = options.timeoutMs ?? 10_000;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -48,30 +49,38 @@ export async function verifySomeLinkShowsArticle(
     });
     clearTimeout(timer);
 
+    const finalUrl = res.url || trimmed;
+
     if (res.status === 404) {
-      return { ok: false, detail: 'HTTP 404.' };
+      return { ok: false, detail: 'HTTP 404.', finalUrl };
     }
     if (!res.ok && res.status >= 400) {
-      return { ok: false, detail: `HTTP ${res.status}.` };
+      return { ok: false, detail: `HTTP ${res.status}.`, finalUrl };
     }
 
     const contentType = res.headers.get('content-type') ?? '';
     if (!contentType.includes('text/html') && !contentType.includes('json')) {
-      return { ok: true };
+      return { ok: true, finalUrl };
     }
 
-    const snippet = (await res.text()).slice(0, 12_000).toLowerCase();
+    const snippet = (await res.text()).slice(0, 14_000).toLowerCase();
     for (const marker of NOT_FOUND_MARKERS) {
       if (snippet.includes(marker)) {
-        return { ok: false, detail: `Siden inneholder «${marker}».` };
+        return { ok: false, detail: `Siden inneholder «${marker}».`, finalUrl };
       }
     }
 
-    if (isPublicAppHost(parsed) && parsed.pathname.startsWith('/dashboard/')) {
-      return { ok: false, detail: 'Lenken peker til intern dashboard-side.' };
+    try {
+      const finalHost = new URL(finalUrl).hostname;
+      if (isFmAdminHost(finalHost)) {
+        return { ok: false, detail: 'Lenken peker til fm-admin.', finalUrl };
+      }
+    } catch {
+      // ignore
     }
 
-    return { ok: true };
+    void PUBLIC_APP_URL;
+    return { ok: true, finalUrl };
   } catch (error) {
     clearTimeout(timer);
     const message = error instanceof Error ? error.message : 'nettverksfeil';

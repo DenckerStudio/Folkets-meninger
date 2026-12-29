@@ -164,13 +164,24 @@ export async function runSomeMotorGeneration(
         continue;
       }
 
-      const threadParts = composeSomeThreadParts({
+      const threadResult = composeSomeThreadParts({
         channel,
         corpus: candidate.sourceCorpus,
         lead: composed.bodyText,
         linkUrl: composed.linkUrl,
         hashtags: composed.hashtags,
+        generationFingerprint: fingerprint,
+        internalFactReceipt: candidate.factReceipt,
       });
+      if (!threadResult.ok) {
+        skipped.push({
+          fingerprint,
+          reason: 'quality_gate',
+          detail: threadResult.flagReason ?? 'Tråden kunne ikke bygges.',
+        });
+        continue;
+      }
+      const threadParts = threadResult.parts;
       const threadedBody = threadPartsToPrimaryBody(threadParts) || composed.bodyText;
       const caseKey = resolveSomeCaseKey({
         relatedKind: candidate.relatedKind,

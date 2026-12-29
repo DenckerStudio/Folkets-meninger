@@ -1,5 +1,6 @@
 import { generateWithAnswerLlm, isAnswerLlmConfigured } from '@/lib/blog/answer-llm';
 import type { SomeDraftRow } from '@/lib/admin/publishing-studio/service';
+import { isSomeQualityGatePassed } from '@/lib/admin/publishing-studio/some-motor/quality-gate-pass';
 
 export type TrialCandidate = {
   caseKey: string;
@@ -26,8 +27,7 @@ export function buildTrialCandidatesFromDrafts(
 ): TrialCandidate[] {
   const byCase = new Map<string, SomeDraftRow[]>();
   for (const d of drafts) {
-    const gate = d.qualityGate as { ok?: boolean } | undefined;
-    if (gate && gate.ok === false) continue;
+    if (!isSomeQualityGatePassed(d.qualityGate)) continue;
     const key = d.caseKey?.trim();
     if (!key || !passingCaseKeys.has(key)) continue;
     const list = byCase.get(key) ?? [];
@@ -68,13 +68,13 @@ export async function selectTrialPicksWithLocalAi(args: {
   }
 
   if (!isAnswerLlmConfigured()) {
-    const fallback = args.candidates.slice(0, maxPicks).map((c) => ({
-      caseKey: c.caseKey,
-      draftIds: c.draftIds,
-      reason: 'Lokal AI ikke konfigurert — vist som manuell reserveliste (maks tre).',
-    }));
-    log.mode = 'fallback_no_llm';
-    return { pickDate, selected: fallback, skippedReason: null, log };
+    log.mode = 'no_llm';
+    return {
+      pickDate,
+      selected: [],
+      skippedReason: 'Lokal AI er ikke tilgjengelig — ingen automatisk prøveutvalg.',
+      log,
+    };
   }
 
   const prompt = [

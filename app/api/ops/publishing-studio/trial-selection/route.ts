@@ -3,6 +3,7 @@ import {
   buildTrialCandidatesFromDrafts,
   selectTrialPicksWithLocalAi,
 } from '@/lib/admin/publishing-studio/some-motor/trial-selection';
+import { isSomeQualityGatePassed } from '@/lib/admin/publishing-studio/some-motor/quality-gate-pass';
 import { listSomeDraftsForAdmin } from '@/lib/admin/publishing-studio/service';
 import { getServiceSupabase } from '@/lib/supabase';
 
@@ -21,10 +22,7 @@ export async function POST(request: Request) {
 
   const passing = new Set(
     drafts
-      .filter((d) => {
-        const gate = d.qualityGate as { ok?: boolean };
-        return gate?.ok !== false;
-      })
+      .filter((d) => isSomeQualityGatePassed(d.qualityGate))
       .map((d) => d.caseKey)
       .filter((k): k is string => Boolean(k?.trim())),
   );
@@ -36,14 +34,15 @@ export async function POST(request: Request) {
   const { error } = await service.from('publishing_some_trial_picks').upsert(
     {
       pick_date: selection.pickDate,
-      case_key: selection.selected[0]?.caseKey ?? null,
+      case_key: selection.selected.map((s) => s.caseKey).join(',') || null,
       draft_ids: selection.selected.flatMap((s) => s.draftIds),
       channels: [
         ...new Set(
-          selection.selected.flatMap((s) => {
-            const draft = drafts.find((d) => s.draftIds.includes(d.id));
-            return draft ? [draft.channel] : [];
-          }),
+          selection.selected.flatMap((s) =>
+            s.draftIds
+              .map((id) => drafts.find((d) => d.id === id)?.channel)
+              .filter((c): c is 'x' | 'bluesky' => c === 'x' || c === 'bluesky'),
+          ),
         ),
       ],
       reason:

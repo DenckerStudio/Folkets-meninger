@@ -1,5 +1,6 @@
 import type { SomeDraftRow } from '@/lib/admin/publishing-studio/service';
-import { resolveSomeCaseKey } from '@/lib/admin/publishing-studio/some-motor/case-key';
+import { resolveCanonicalCaseKey } from '@/lib/admin/publishing-studio/some-motor/canonical-case';
+import { isSomeQualityGatePassed, qualityGateReasons } from '@/lib/admin/publishing-studio/some-motor/quality-gate-pass';
 import type { PublishingStudioUiSomeChannel } from '@/lib/admin/publishing-studio/channels';
 import { isPublishingStudioUiSomeChannel } from '@/lib/admin/publishing-studio/channels';
 
@@ -19,11 +20,8 @@ export function groupSomeDraftsIntoCaseSuggestions(drafts: SomeDraftRow[]): Some
   const groups = new Map<string, SomeDraftRow[]>();
   for (const draft of drafts) {
     const caseKey =
+      resolveCanonicalCaseKey(draft) ??
       draft.caseKey?.trim() ??
-      resolveSomeCaseKey({
-        relatedKind: draft.relatedKind,
-        relatedId: draft.relatedId,
-      }) ??
       `draft:${draft.id}`;
     const list = groups.get(caseKey) ?? [];
     list.push(draft);
@@ -41,8 +39,9 @@ export function groupSomeDraftsIntoCaseSuggestions(drafts: SomeDraftRow[]): Some
         draftsByChannel[row.channel] = row;
       }
     }
-    const gate = sorted[0]?.qualityGate as { ok?: boolean; reasons?: string[] } | undefined;
-    const reasons = Array.isArray(gate?.reasons) ? gate.reasons : [];
+    const gate = sorted[0]?.qualityGate ?? {};
+    const qualityOk = isSomeQualityGatePassed(gate);
+    const reasons = qualityOk ? [] : qualityGateReasons(gate);
     const threadLen = sorted[0]?.threadParts?.length ?? 0;
     suggestions.push({
       caseKey,
@@ -50,7 +49,7 @@ export function groupSomeDraftsIntoCaseSuggestions(drafts: SomeDraftRow[]): Some
       relatedKind: sorted[0]?.relatedKind ?? null,
       relatedId: sorted[0]?.relatedId ?? null,
       draftsByChannel,
-      qualityOk: gate?.ok !== false && reasons.length === 0,
+      qualityOk,
       qualityReasons: reasons,
       threadPartsCount: threadLen,
       updatedAt: sorted[0]?.updatedAt ?? '',

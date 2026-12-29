@@ -1,6 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { Input } from '@/components/ui/input';
+import {
+  osloLocalDateTimeToUtcDate,
+  utcIsoToOsloLocalInput,
+} from '@/lib/format/oslo-datetime';
 import type { SomeCaseSuggestion } from '@/lib/admin/publishing-studio/case-suggestions';
 import { SomePublishModal } from '@/components/admin/publishing-studio/some-publish-modal';
 import { Button } from '@/components/ui/button';
@@ -74,6 +79,17 @@ export function PublishingCaseSuggestionsPanel() {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'cancel' }),
+    });
+    await load();
+  };
+
+  const rescheduleJob = async (jobId: string, scheduleLocal: string) => {
+    const scheduled_at = osloLocalDateTimeToUtcDate(scheduleLocal)?.toISOString();
+    if (!scheduled_at) return;
+    await fetch(`/api/admin/publishing-studio/publish-jobs/${encodeURIComponent(jobId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'reschedule', scheduled_at }),
     });
     await load();
   };
@@ -153,15 +169,28 @@ export function PublishingCaseSuggestionsPanel() {
                   {job.caseKey} — {job.workflowStatus}
                   {job.scheduledAt ? ` · ${job.scheduledAt}` : ''}
                 </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11"
-                  onClick={() => void cancelJob(job.id)}
-                  data-testid={`cancel-publish-job-${job.id}`}
-                >
-                  Avbryt
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    type="datetime-local"
+                    className="min-h-11 w-auto"
+                    defaultValue={
+                      job.scheduledAt ? utcIsoToOsloLocalInput(job.scheduledAt) : undefined
+                    }
+                    data-testid={`reschedule-input-${job.id}`}
+                    onBlur={(e) => {
+                      if (e.target.value) void rescheduleJob(job.id, e.target.value);
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-11"
+                    onClick={() => void cancelJob(job.id)}
+                    data-testid={`cancel-publish-job-${job.id}`}
+                  >
+                    Avbryt
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>

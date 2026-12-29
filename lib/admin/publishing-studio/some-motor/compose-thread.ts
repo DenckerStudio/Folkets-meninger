@@ -5,22 +5,37 @@ import {
   SOME_CHANNEL_CHAR_LIMITS,
   type PublishingSomeChannel,
 } from '@/lib/admin/publishing-studio/channels';
+import { draftIndicatesDecidedCase, postTextUsesPresentProposalAboutDecidedCase } from '@/lib/admin/publishing-studio/some-motor/case-decided';
+import type { SomeThreadPart } from '@/lib/admin/publishing-studio/some-motor/quality-gates';
+import {
+  isSentenceUsableForThread,
+  stripMarkdownNoiseForThread,
+} from '@/lib/admin/publishing-studio/some-motor/thread-sentence-filter';
 import {
   firstCompleteSentencesUpTo,
   isPublishingReadySomeBody,
   splitSentences,
 } from '@/lib/admin/publishing-studio/some-motor/text-complete';
-import type { SomeThreadPart } from '@/lib/admin/publishing-studio/some-motor/quality-gates';
 
 export type ComposeThreadInput = {
   channel: PublishingSomeChannel;
-  /** Hele korpus eller sammensatt kildetekst. */
   corpus: string;
-  /** Førstesats / ingress. */
   lead?: string;
   linkUrl?: string | null;
   hashtags?: string[];
+  generationFingerprint?: string | null;
+  internalFactReceipt?: Record<string, unknown>;
 };
+
+export type ComposeThreadResult =
+  | { ok: true; parts: SomeThreadPart[]; flagReason?: null }
+  | { ok: false; parts: SomeThreadPart[]; flagReason: string };
+
+const PROPOSER_SENTENCE_RE =
+  /\b(MDG|FrP|Høyre|SV|Rødt|Sp|Arbeiderpartiet|regjeringen|komitéen|representantforslag|Stortinget)\b/i;
+const DATE_SENTENCE_RE =
+  /\b(\d{1,2}\.\s*(?:januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember)\s+\d{4}|\d{4}-\d{2}-\d{2})\b/i;
+const COUNTERPART_RE = /\b(mindretall|motpart|tilrår ikke|kritiser|mener at|støtter ikke|vedtok ikke|ikke vedtatt)\b/i;
 
 function limitForPart(
   channel: PublishingSomeChannel,
@@ -38,46 +53,78 @@ function limitForPart(
   return Math.max(80, limit - effectiveSomeTextLength(channel, overhead) - 4);
 }
 
-function packSentences(sentences: string[], maxChars: number): string {
+function packUsableSentences(
+  channel: PublishingSomeChannel,
+  sentences: string[],
+  maxChars: number,
+): string {
   let out = '';
   for (const sentence of sentences) {
+    if (!isSentenceUsableForThread(sentence)) continue;
     const piece = out ? `${out} ${sentence}` : sentence;
     if (piece.length > maxChars) break;
-    if (!isPublishingReadySomeBody(sentence) && sentence.length > 40) continue;
     out = piece;
   }
   if (out && isPublishingReadySomeBody(out)) return out;
-  const single = firstCompleteSentencesUpTo(sentences.join(' '), maxChars);
-  return single;
+  const raw = sentences.filter((s) => isSentenceUsableForThread(s));
+  return firstCompleteSentencesUpTo(raw.join(' '), maxChars);
 }
 
-/**
- * Bygger 2–3 tråddeler: hvem/hva, frist/status, motpart/utfall + lenke på siste del.
- */
-export function composeSomeThreadParts(input: ComposeThreadInput): SomeThreadPart[] {
-  const corpus = input.corpus.replace(/\s+/g, ' ').trim();
+function pickSentencesMatching(sentences: string[], re: RegExp): string[] {
+  return sentences.filter((s) => re.test(s) && isSentenceUsableForThread(s));
+}
+
+export function composeSomeThreadParts(input: ComposeThreadInput): ComposeThreadResult {
+  const cleaned = stripMarkdownNoiseForThread(input.corpus);
+  const sentences = splitSentences(cleaned).filter((s) => isSentenceUsableForThread(s));
   const hashtags = normalizeHashtags(input.hashtags ?? ['FolketsMeninger']);
   const linkUrl = input.linkUrl?.trim() || null;
-  const sentences = splitSentences(corpus);
+  const decided = draftIndicatesDecidedCase({
+    generationFingerprint: input.generationFingerprint,
+    internalFactReceipt: input.internalFactReceipt,
+    bodyText: input.lead ?? cleaned,
+  });
+
   if (sentences.length === 0) {
     const lead = input.lead?.trim() ?? '';
-    if (!lead) return [];
-    return [{ partIndex: 0, bodyText: lead }];
+    if (!lead || !isSentenceUsableForThread(lead)) {
+      return { ok: false, parts: [], flagReason: 'Kilden har ikke nok fullstendige setninger til en tråd.' };
+    }
+    return { ok: true, parts: [{ partIndex: 0, bodyText: lead }] };
   }
 
-  const lead = (input.lead?.trim() || sentences[0] || '').trim();
+  const lead = (input.lead?.trim() || pickSentencesMatching(sentences, PROPOSER_SENTENCE_RE)[0] || sentences[0] || '').trim();
   const rest = sentences.filter((s) => s.trim() !== lead);
   const maxLast = limitForPart(input.channel, linkUrl, hashtags, true);
   const maxMid = limitForPart(input.channel, null, [], false);
 
-  const part1 = packSentences([lead, ...rest.slice(0, 2)], maxMid);
-  const part2Source = rest.filter((s) => /\b(frist|behandling|komité|tilrår|innstilling|stemte)\b/i.test(s));
-  const part2 = packSentences(
-    part2Source.length > 0 ? part2Source : rest.slice(2, 5),
-    maxMid,
-  );
-  const part3Source = rest.filter((s) => /\b(mindretall|motpart|kritikk|mener|støtter ikke)\b/i.test(s));
-  const part3 = packSentences(part3Source.length > 0 ? part3Source : rest.slice(-3), maxLast);
+  const whoWhatPool =
+    pickSentencesMatching([lead, ...rest], PROPOSER_SENTENCE_RE).length > 0
+      ? pickSentencesMatching([lead, ...rest], PROPOSER_SENTENCE_RE)
+      : [lead];
+  let part1 = packUsableSentences(input.channel, whoWhatPool.slice(0, 3), maxMid);
+  if (postTextUsesPresentProposalAboutDecidedCase(part1, decided)) {
+    const outcome = pickSentencesMatching(rest, COUNTERPART_RE)[0] ?? pickSentencesMatching(rest, /\bvedtak\b/i)[0];
+    if (outcome) part1 = packUsableSentences(input.channel, [outcome, ...whoWhatPool], maxMid);
+  }
+
+  const datePool = pickSentencesMatching(rest, DATE_SENTENCE_RE);
+  const statusPool = pickSentencesMatching(rest, /\b(frist|behandling|komité|tilrår|innstilling|stemme)\b/i);
+  const part2Source = datePool.length > 0 ? [...datePool, ...statusPool] : statusPool;
+  const part2 =
+    part2Source.length > 0 ? packUsableSentences(input.channel, part2Source, maxMid) : '';
+
+  const counterpartPool = pickSentencesMatching(rest, COUNTERPART_RE);
+  const part3 =
+    counterpartPool.length > 0
+      ? packUsableSentences(input.channel, counterpartPool, maxLast)
+      : decided
+        ? packUsableSentences(
+            input.channel,
+            pickSentencesMatching(rest, /\b(ikke vedtatt|vedtok|utfall)\b/i),
+            maxLast,
+          )
+        : '';
 
   const parts: SomeThreadPart[] = [];
   if (part1) parts.push({ partIndex: 0, bodyText: part1 });
@@ -86,11 +133,39 @@ export function composeSomeThreadParts(input: ComposeThreadInput): SomeThreadPar
     parts.push({ partIndex: parts.length, bodyText: part3 });
   }
 
-  if (parts.length > 3) return parts.slice(0, 3);
-  if (parts.length >= 2) return parts;
+  const finalParts = parts.length > 3 ? parts.slice(0, 3) : parts;
+  if (finalParts.length < 2) {
+    const fallback = packUsableSentences(input.channel, sentences, maxLast);
+    if (!fallback) {
+      return {
+        ok: false,
+        parts: [],
+        flagReason: 'Kilden støtter ikke en informativ tråd uten intern meta-tekst.',
+      };
+    }
+    return { ok: true, parts: [{ partIndex: 0, bodyText: fallback }] };
+  }
 
-  const fallback = packSentences(sentences, maxLast);
-  return fallback ? [{ partIndex: 0, bodyText: fallback }] : [];
+  const hasWhoWhat = PROPOSER_SENTENCE_RE.test(finalParts[0]?.bodyText ?? '');
+  const hasDateOrStatus =
+    DATE_SENTENCE_RE.test(finalParts.map((p) => p.bodyText).join(' ')) ||
+    /\b(frist|behandling|komité)\b/i.test(finalParts.map((p) => p.bodyText).join(' '));
+
+  if (!hasWhoWhat || !hasDateOrStatus) {
+    return {
+      ok: false,
+      parts: finalParts,
+      flagReason: 'Tråden mangler tydelig hvem som foreslår hva eller dato/behandling.',
+    };
+  }
+
+  return { ok: true, parts: finalParts };
+}
+
+/** Bakoverkompatibel API — kaster ikke; returnerer deler selv ved flagg. */
+export function composeSomeThreadPartsLegacy(input: ComposeThreadInput): SomeThreadPart[] {
+  const result = composeSomeThreadParts(input);
+  return result.parts;
 }
 
 export function threadPartsToPrimaryBody(parts: SomeThreadPart[]): string {

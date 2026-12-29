@@ -6,23 +6,31 @@ import {
   type PublishingSomeChannel,
 } from '@/lib/admin/publishing-studio/channels';
 import { channelFromGenerationFingerprint } from '@/lib/admin/publishing-studio/some-motor/case-key';
+import {
+  draftIndicatesDecidedCase,
+  postTextUsesPresentProposalAboutDecidedCase,
+} from '@/lib/admin/publishing-studio/some-motor/case-decided';
 import { runSomeMotorEditorialGuard } from '@/lib/admin/publishing-studio/some-motor/editorial-guard';
+import { textContainsRedaksjonsmerknad } from '@/lib/admin/publishing-studio/some-motor/redaksjonsmerknad';
+import { rejectThinOrUnclearSomePost } from '@/lib/admin/publishing-studio/some-motor/substance-guard';
 import { isPublishingReadySomeBody } from '@/lib/admin/publishing-studio/some-motor/text-complete';
+import {
+  INTERNAL_PHRASE_RE,
+  isSentenceUsableForThread,
+} from '@/lib/admin/publishing-studio/some-motor/thread-sentence-filter';
 
 const INTERNAL_META_RE = [
   /^innsikt fra trafikk/i,
   /^innsikt fra søk/i,
-  /\bredeksjonsmerknad\b/i,
   /\bper \d{1,2}\.\s*(?:januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember)\s+\d{4}\s+har ikke komiteen\b/i,
   /\bforeligger (?:derfor )?ingen komitevurdering\b/i,
+  /\bforeligger ikke komiteens innstilling\b/i,
   /\binnstillingen foreligger ikke\b/i,
+  /\bkomiteens vurdering er derfor ikke kjent\b/i,
   /\bvurdering (?:foreligger|er) (?:derfor )?(?:ikke|ukjent)\b/i,
 ] as const;
 
-const DANGLING_END_RE =
-  /\b(kl\.?|ca\.?|for\.?|angående endringer i|operativ evne for)\s*$/i;
-
-const DASHBOARD_ONLY_LINK_RE = /\/dashboard\/sak\//i;
+const DANGLING_END_RE = /\b(kl\.?|ca\.?|for\.?)\s*$/i;
 
 export type SomeThreadPart = {
   partIndex: number;
@@ -38,14 +46,16 @@ export type SomeQualityGateContext = {
   sourceCorpus?: string;
   generationFingerprint?: string | null;
   caseKey?: string | null;
+  canonicalCaseKey?: string | null;
+  relatedTitle?: string | null;
   internalFactReceipt?: Record<string, unknown>;
-  /** Andre aktive case_key (blogg+sak) i studio eller allerede publisert. */
-  duplicateCaseKeys?: ReadonlySet<string>;
-  /** case_key som allerede er publisert på denne kanalen. */
+  duplicateCanonicalKeys?: ReadonlySet<string>;
+  duplicateChannelKeys?: ReadonlySet<string>;
   publishedCaseKeysOnChannel?: ReadonlySet<string>;
-  /** Lenkesjekk: false når målsiden ikke viser artikkelen. */
+  /** Må være true når lenken er sjekket og gyldig; false ved feil; null/undefined hvis ikke sjekket ennå. */
   linkReachable?: boolean | null;
   politicianSurnameSet?: ReadonlySet<string>;
+  skipSubstanceCheck?: boolean;
 };
 
 export type SomeQualityGateResult = {
@@ -58,26 +68,44 @@ function pushReason(reasons: string[], reason: string): void {
   if (!reasons.includes(reason)) reasons.push(reason);
 }
 
-function receiptIndicatesDecided(receipt: Record<string, unknown>): boolean {
-  const milestone = typeof receipt.sakMilestone === 'string' ? receipt.sakMilestone : '';
-  if (/^decided:|^vote:/i.test(milestone)) return true;
-  const verified = receipt.verifiedFacts;
-  if (!Array.isArray(verified)) return false;
-  return verified.some(
-    (v) =>
-      typeof v === 'string' &&
-      /\b(vedtak|vedtok|ikke vedtas|nedstemt|avgjort|behandlet)\b/i.test(v),
-  );
+function scanTextForMeta(text: string, reasons: string[]): void {
+  if (textContainsRedaksjonsmerknad(text)) {
+    pushReason(reasons, 'Teksten inneholder redaksjonell slette-merknad (REDAKSJONSMERKNAD).');
+  }
+  if (INTERNAL_PHRASE_RE.test(text)) {
+    pushReason(reasons, 'Teksten inneholder intern status- eller redaksjonell metatekst.');
+  }
+  for (const pattern of INTERNAL_META_RE) {
+    if (pattern.test(text)) {
+      pushReason(reasons, 'Teksten inneholder intern status- eller redaksjonell metatekst.');
+      break;
+    }
+  }
+  if (containsRelativeTimeWords(text)) {
+    pushReason(reasons, 'Teksten bruker relative tidsuttrykk — bruk eksakte datoer fra kilden.');
+  }
 }
 
-function bodyUsesPresentProposal(text: string): boolean {
-  return /\bforeslår\b/i.test(text) && !/\btilrår at forslaget ikke vedtas\b/i.test(text);
+function checkBodyLength(
+  channel: PublishingSomeChannel,
+  body: string,
+  linkUrl: string | null | undefined,
+  hashtags: string[] | undefined,
+  reasons: string[],
+  label: string,
+): void {
+  const composed = composeSomePostText({ body, linkUrl, hashtags });
+  const limit = SOME_CHANNEL_CHAR_LIMITS[channel];
+  if (effectiveSomeTextLength(channel, composed) > limit) {
+    pushReason(reasons, `${label} er for lang for ${channel} (${limit} tegn inkl. lenke).`);
+  }
 }
 
 export function runSomeQualityGates(input: SomeQualityGateContext): SomeQualityGateResult {
   const reasons: string[] = [];
   const checkedAt = new Date().toISOString();
   const text = input.bodyText.replace(/\s+/g, ' ').trim();
+  const canonical = input.canonicalCaseKey?.trim() || input.caseKey?.trim() || '';
 
   if (!text) {
     return { ok: false, reasons: ['Tom tekst.'], checkedAt };
@@ -90,15 +118,11 @@ export function runSomeQualityGates(input: SomeQualityGateContext): SomeQualityG
     pushReason(reasons, 'Teksten slutter midt i en setning eller med utropstegn (…).');
   }
 
-  for (const pattern of INTERNAL_META_RE) {
-    if (pattern.test(text)) {
-      pushReason(reasons, 'Teksten inneholder intern status- eller redaksjonell metatekst.');
-      break;
-    }
-  }
+  scanTextForMeta(text, reasons);
 
-  if (containsRelativeTimeWords(text)) {
-    pushReason(reasons, 'Teksten bruker relative tidsuttrykk — bruk eksakte datoer fra kilden.');
+  if (!input.skipSubstanceCheck) {
+    const thin = rejectThinOrUnclearSomePost(text, input.relatedTitle);
+    if (thin) pushReason(reasons, thin);
   }
 
   const fpChannel = channelFromGenerationFingerprint(input.generationFingerprint ?? null);
@@ -110,27 +134,26 @@ export function runSomeQualityGates(input: SomeQualityGateContext): SomeQualityG
   }
 
   const link = input.linkUrl?.trim() ?? '';
-  if (link && DASHBOARD_ONLY_LINK_RE.test(link)) {
-    pushReason(reasons, 'Lenken peker til /dashboard/sak/ — bruk offentlig blogg- eller sakslenke.');
+  if (link) {
+    if (input.linkReachable !== true) {
+      pushReason(
+        reasons,
+        input.linkReachable === false
+          ? 'Lenken virker ikke eller viser ikke artikkelen (f.eks. «Artikkel ikke funnet»).'
+          : 'Lenken er ikke verifisert — kjør kvalitetssjekk på nytt.',
+      );
+    }
   }
 
-  if (input.linkReachable === false) {
-    pushReason(reasons, 'Lenken virker ikke eller viser ikke artikkelen (f.eks. «Artikkel ikke funnet»).');
-  }
-
-  const composed = composeSomePostText({
-    body: text,
-    linkUrl: input.linkUrl ?? null,
-    hashtags: input.hashtags,
-  });
-  const limit = SOME_CHANNEL_CHAR_LIMITS[input.channel];
-  if (effectiveSomeTextLength(input.channel, composed) > limit) {
-    pushReason(reasons, `Teksten er for lang for ${input.channel} (${limit} tegn inkl. lenke).`);
-  }
+  checkBodyLength(input.channel, text, input.linkUrl, input.hashtags, reasons, 'Teksten');
 
   if (input.sourceCorpus?.trim()) {
     const guard = runSomeMotorEditorialGuard({
-      postText: composed,
+      postText: composeSomePostText({
+        body: text,
+        linkUrl: input.linkUrl,
+        hashtags: input.hashtags,
+      }),
       sourceCorpus: input.sourceCorpus,
       politicianSurnameSet: input.politicianSurnameSet,
     });
@@ -139,34 +162,47 @@ export function runSomeQualityGates(input: SomeQualityGateContext): SomeQualityG
     }
   }
 
-  const receipt = input.internalFactReceipt ?? {};
-  if (receiptIndicatesDecided(receipt) && bodyUsesPresentProposal(text)) {
+  const decided = draftIndicatesDecidedCase({
+    generationFingerprint: input.generationFingerprint,
+    internalFactReceipt: input.internalFactReceipt,
+    bodyText: text,
+  });
+  if (postTextUsesPresentProposalAboutDecidedCase(text, decided)) {
     pushReason(reasons, 'Saken er avgjort — innlegget må oppgi utfallet, ikke «foreslår» i presens.');
   }
 
-  const caseKey = input.caseKey?.trim();
-  if (caseKey && input.duplicateCaseKeys?.has(caseKey)) {
-    pushReason(reasons, 'Samme sak finnes allerede som annet utkast (blogg/Stortinget-duplikat).');
+  if (canonical && input.duplicateCanonicalKeys?.has(canonical)) {
+    pushReason(reasons, 'Samme sak finnes i flere utkast (blogg/Stortinget eller flere versjoner).');
   }
-  if (caseKey && input.publishedCaseKeysOnChannel?.has(caseKey)) {
-    pushReason(reasons, 'Saken er allerede publisert på denne kanalen.');
+  const channelDup = canonical ? `${canonical}|${input.channel}` : '';
+  if (channelDup && input.duplicateChannelKeys?.has(channelDup)) {
+    pushReason(reasons, 'Det finnes mer enn ett utkast for samme sak på samme kanal.');
+  }
+  const publishedKey = canonical ? `${input.channel}:${canonical}` : '';
+  if (publishedKey && input.publishedCaseKeysOnChannel?.has(publishedKey)) {
+    pushReason(reasons, 'Saken er allerede publisert eller planlagt på denne kanalen.');
   }
 
   const parts = input.threadParts ?? [];
   for (const part of parts) {
     const partText = part.bodyText.replace(/\s+/g, ' ').trim();
+    const label = `Tråddel ${part.partIndex + 1}`;
     if (!partText || !isPublishingReadySomeBody(partText)) {
-      pushReason(reasons, `Tråddel ${part.partIndex + 1} er ufullstendig.`);
+      pushReason(reasons, `${label} er ufullstendig.`);
       continue;
     }
-    const partComposed = composeSomePostText({
-      body: partText,
-      linkUrl: part.partIndex === parts.length - 1 ? input.linkUrl ?? null : null,
-      hashtags: part.partIndex === parts.length - 1 ? input.hashtags : [],
-    });
-    if (effectiveSomeTextLength(input.channel, partComposed) > limit) {
-      pushReason(reasons, `Tråddel ${part.partIndex + 1} er for lang for ${input.channel}.`);
+    if (!isSentenceUsableForThread(partText)) {
+      pushReason(reasons, `${label} inneholder ugyldig eller intern tekst.`);
     }
+    scanTextForMeta(partText, reasons);
+    checkBodyLength(
+      input.channel,
+      partText,
+      part.partIndex === parts.length - 1 ? input.linkUrl : null,
+      part.partIndex === parts.length - 1 ? input.hashtags : [],
+      reasons,
+      label,
+    );
   }
 
   return { ok: reasons.length === 0, reasons, checkedAt };
