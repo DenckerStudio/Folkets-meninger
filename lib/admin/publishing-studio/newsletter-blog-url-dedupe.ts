@@ -1,6 +1,8 @@
 import { normalizeNewsletterItemUrl } from '@/lib/admin/publishing-studio/newsletter-items-raw';
 
 export const WEEKLY_INGEST_BLOG_URLS_MAX = 48;
+/** Maks lengde per URL i weekly_sources.blog_urls (tegn etter trim). */
+export const WEEKLY_BLOG_URL_MAX_LENGTH = 2048;
 
 export function validateWeeklySourcesBlogUrls(raw: unknown): string | null {
   if (raw === undefined || raw === null) return null;
@@ -19,8 +21,12 @@ export function validateWeeklySourcesBlogUrls(raw: unknown): string | null {
     if (typeof entry !== 'string' || !entry.trim()) {
       return 'weekly_sources.blog_urls må bare inneholde strenger med nettadresser.';
     }
+    const trimmed = entry.trim();
+    if (trimmed.length > WEEKLY_BLOG_URL_MAX_LENGTH) {
+      return `weekly_sources.blog_urls kan ha maks ${WEEKLY_BLOG_URL_MAX_LENGTH} tegn per nettadresse.`;
+    }
     try {
-      const parsed = new URL(entry.trim());
+      const parsed = new URL(trimmed);
       if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
         return 'weekly_sources.blog_urls må være http- eller https-adresser.';
       }
@@ -42,6 +48,7 @@ export function extractStoredWeeklyBlogUrls(weeklySources: unknown): string[] {
     if (typeof entry !== 'string') continue;
     const trimmed = entry.trim();
     if (!trimmed) continue;
+    if (trimmed.length > WEEKLY_BLOG_URL_MAX_LENGTH) continue;
     out.push(normalizeNewsletterItemUrl(trimmed));
   }
   return out;
@@ -54,20 +61,4 @@ export function weeklyBlogUrlsIncludeItemUrl(
   const normalized = normalizeNewsletterItemUrl(item.url);
   if (!normalized) return false;
   return blogUrls.includes(normalized);
-}
-
-export function recordBlogItemUrlInWeeklySources(
-  weeklySources: unknown,
-  itemUrl: string,
-): Record<string, unknown> {
-  const base =
-    weeklySources && typeof weeklySources === 'object' && !Array.isArray(weeklySources)
-      ? { ...(weeklySources as Record<string, unknown>) }
-      : {};
-  const urls = extractStoredWeeklyBlogUrls(base);
-  const normalized = normalizeNewsletterItemUrl(itemUrl);
-  if (normalized && !urls.includes(normalized)) {
-    urls.push(normalized);
-  }
-  return { ...base, blog_urls: urls };
 }

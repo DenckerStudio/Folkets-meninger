@@ -23,20 +23,6 @@ export function weeklyNewsletterFingerprintForWeek(weekKey: string): string {
   return normalizeWeeklyNewsletterWeekFingerprint(weekKey);
 }
 
-const HOLDING_PREFIX = 'blog_approval_newsletter_week:';
-
-export function blogApprovalHoldingWeekFingerprint(weekKey: string): string {
-  const normalized = normalizeWeeklyNewsletterWeekFingerprint(weekKey).replace(
-    /^weekly_newsletter:/,
-    '',
-  );
-  return normalized ? `${HOLDING_PREFIX}${normalized}` : '';
-}
-
-export function isBlogApprovalHoldingFingerprint(fingerprint: string | null | undefined): boolean {
-  return Boolean(fingerprint?.trim().startsWith(HOLDING_PREFIX));
-}
-
 export function isWeeklyNewsletterFingerprint(fingerprint: string | null | undefined): boolean {
   return Boolean(fingerprint?.trim().startsWith('weekly_newsletter:'));
 }

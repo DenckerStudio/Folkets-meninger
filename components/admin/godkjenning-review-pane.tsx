@@ -486,6 +486,8 @@ export function GodkjenningReviewPane({
                     excerpt: detail.draft.excerpt,
                     bodyMarkdown: detail.draft.bodyMarkdown,
                     factReceipt: detail.draft.factReceipt,
+                    cmsStatus: 'draft',
+                    publishedAt: null,
                   });
                 }}
               />

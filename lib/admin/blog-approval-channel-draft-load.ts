@@ -78,6 +78,9 @@ export async function loadApprovedBlogForChannelDrafts(
   const factReceipt =
     typeof doc.review?.factReceipt === 'string' ? doc.review.factReceipt : null;
 
+  const publishedAt =
+    typeof doc.publishedAt === 'string' && doc.publishedAt.trim() ? doc.publishedAt : null;
+
   return {
     ok: true,
     draft: {
@@ -87,6 +90,8 @@ export async function loadApprovedBlogForChannelDrafts(
       excerpt,
       bodyMarkdown,
       factReceipt,
+      cmsStatus: status,
+      publishedAt,
     },
   };
 }

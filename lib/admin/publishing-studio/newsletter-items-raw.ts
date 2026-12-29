@@ -107,37 +107,6 @@ export function newsletterItemsForHtmlFromRaw(itemsRaw: unknown): NewsletterDraf
   return out;
 }
 
-export function subtractNewsletterItemsByIdentity(
-  itemsRaw: unknown,
-  removeRaw: unknown,
-): unknown[] {
-  const items = Array.isArray(itemsRaw) ? itemsRaw : [];
-  const toRemove = Array.isArray(removeRaw) ? removeRaw : [];
-  return items.filter((item) => {
-    if (!item || typeof item !== 'object') return false;
-    const row = item as { id: string; url: string };
-    return !toRemove.some(
-      (rem) =>
-        rem &&
-        typeof rem === 'object' &&
-        newsletterItemsShareBlogIdentity(row, rem as { id: string; url: string }),
-    );
-  });
-}
-
-export function mergeHoldingItemsRaw(snapshots: Array<{ itemsRaw: unknown }>): unknown {
-  let merged: unknown = [];
-  for (const snap of snapshots) {
-    if (!Array.isArray(snap.itemsRaw)) continue;
-    for (const entry of snap.itemsRaw) {
-      if (!entry || typeof entry !== 'object') continue;
-      const result = mergeRawNewsletterItems(merged, entry as NewsletterDraftItem);
-      merged = result.items;
-    }
-  }
-  return dedupeRawNewsletterItems(merged);
-}
-
 export function dedupeRawNewsletterItems(itemsRaw: unknown): unknown {
   if (!Array.isArray(itemsRaw)) return [];
   const out: unknown[] = [];

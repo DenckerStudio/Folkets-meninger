@@ -38,19 +38,3 @@ export function buildNewsletterBodyWhenAddingBlogItem(input: {
 
   return { items: merged.items, bodyHtml, added: merged.added, alreadyInHtml };
 }
-
-export function buildInitialHoldingNewsletterBody(input: {
-  introText: string;
-  newItem: NewsletterDraftItem;
-}): { items: unknown; bodyHtml: string } {
-  const merged = mergeRawNewsletterItems([], input.newItem);
-  const bodyHtml = insertNewsletterHtmlBlock(
-    ensureNewsletterBodyHtmlFromStudioFields({
-      bodyHtml: '',
-      introText: input.introText,
-      items: [],
-    }),
-    renderNewsletterBlogItemBlock(input.newItem),
-  );
-  return { items: merged.items, bodyHtml };
-}

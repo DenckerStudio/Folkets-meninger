@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import {
-  canFoldBlogHoldingIntoWeeklyIngest,
   draftHasIngestedWeeklyContent,
-  isOpenBlogApprovalHoldingTarget,
+  isNewsletterDraftUnscheduledOpen,
   isOpenWeeklyNewsletterTarget,
 } from '@/lib/admin/publishing-studio/newsletter-draft-target';
 import type { WeeklyNewsletterSources } from '@/lib/admin/publishing-studio/weekly-newsletter/types';
@@ -24,14 +23,6 @@ assert.equal(
 );
 
 assert.equal(
-  isOpenBlogApprovalHoldingTarget({
-    ...openBase,
-    generationFingerprint: 'blog_approval_newsletter_week:2026-W01',
-  }),
-  true,
-);
-
-assert.equal(
   isOpenWeeklyNewsletterTarget({
     ...openBase,
     generationFingerprint: 'blog_approval_newsletter_week:2026-W01',
@@ -40,17 +31,9 @@ assert.equal(
 );
 
 assert.equal(
-  canFoldBlogHoldingIntoWeeklyIngest({
+  isNewsletterDraftUnscheduledOpen({
     ...openBase,
-    generationFingerprint: 'blog_approval_newsletter_week:2026-W01',
-  }),
-  true,
-);
-
-assert.equal(
-  canFoldBlogHoldingIntoWeeklyIngest({
-    ...openBase,
-    generationFingerprint: 'blog_approval_newsletter_week:2026-W01',
+    generationFingerprint: 'weekly_newsletter:2026-W01',
     workflowStatus: 'godkjent',
   }),
   false,

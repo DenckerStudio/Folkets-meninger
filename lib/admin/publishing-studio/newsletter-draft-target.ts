@@ -1,8 +1,5 @@
 import type { WeeklyNewsletterSources } from '@/lib/admin/publishing-studio/weekly-newsletter/types';
-import {
-  isBlogApprovalHoldingFingerprint,
-  isWeeklyNewsletterFingerprint,
-} from '@/lib/admin/publishing-studio/newsletter-week';
+import { isWeeklyNewsletterFingerprint } from '@/lib/admin/publishing-studio/newsletter-week';
 
 const WEEKLY_SECTION_MARKER = '1. Ukens viktigste sak';
 
@@ -39,15 +36,5 @@ export function draftHasIngestedWeeklyContent(row: {
 
 export function isOpenWeeklyNewsletterTarget(row: NewsletterDraftTargetRow): boolean {
   if (!isWeeklyNewsletterFingerprint(row.generationFingerprint)) return false;
-  return isNewsletterDraftUnscheduledOpen(row);
-}
-
-export function isOpenBlogApprovalHoldingTarget(row: NewsletterDraftTargetRow): boolean {
-  if (!isBlogApprovalHoldingFingerprint(row.generationFingerprint)) return false;
-  return isNewsletterDraftUnscheduledOpen(row);
-}
-
-export function canFoldBlogHoldingIntoWeeklyIngest(row: NewsletterDraftTargetRow): boolean {
-  if (!isBlogApprovalHoldingFingerprint(row.generationFingerprint)) return false;
   return isNewsletterDraftUnscheduledOpen(row);
 }

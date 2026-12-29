@@ -17,7 +17,10 @@ import { getServiceSupabase } from '@/lib/supabase';
 const NEWSLETTER_SELECT =
   'id, workflow_status, draft_name, subject, preheader, intro_text, body_html, weekly_sources, items, scheduled_at, listmonk_campaign_ref, generation_fingerprint, internal_fact_receipt, created_at, updated_at';
 
-export type NewsletterDraftWithRawItems = NewsletterDraftRow & { itemsRaw: unknown };
+export type NewsletterDraftWithRawItems = NewsletterDraftRow & {
+  itemsRaw: unknown;
+  weeklySourcesRaw: unknown;
+};
 
 export async function readNewsletterDraftWithRawById(
   id: string,
@@ -53,7 +56,11 @@ export async function readNewsletterDraftWithRawById(
   }
   return {
     ok: true,
-    row: { ...reload.draft, itemsRaw: rawItemsFromNewsletterDbRow(dbRow) },
+    row: {
+      ...reload.draft,
+      itemsRaw: rawItemsFromNewsletterDbRow(dbRow),
+      weeklySourcesRaw: dbRow.weekly_sources ?? null,
+    },
   };
 }
 
@@ -71,7 +78,6 @@ export async function patchNewsletterDraftOptimistic(args: {
   buildPatch: (fresh: NewsletterDraftWithRawItems) => Record<string, unknown> | null;
   /** Når buildPatch returnerer null: ingen DB-skriving, men returner gjeldende rad. */
   idempotentNoOp?: boolean;
-  /** Tillat å lukke et åpent utkast (f.eks. konsumere holding ved ukentlig ingest). */
   allowCloseToStatus?: 'avvist';
 }): Promise<
   | { ok: true; draft: NewsletterDraftRow }

@@ -49,33 +49,31 @@ export {
 export {
   draftHasIngestedWeeklyContent,
   isNewsletterDraftUnscheduledOpen,
-  isOpenBlogApprovalHoldingTarget,
   isOpenWeeklyNewsletterTarget,
 } from '@/lib/admin/publishing-studio/newsletter-draft-target';
 
 export {
-  blogApprovalHoldingWeekFingerprint,
   currentOsloIsoWeekKey,
   weeklyNewsletterFingerprintForWeek,
 } from '@/lib/admin/publishing-studio/newsletter-week';
 
 export {
-  isPastWeeklyNewsletterBlogHoldingCutoffOslo,
-  nextIsoWeekKeyAfter,
-  shouldRouteBlogApprovalToNextWeekHolding,
-} from '@/lib/admin/publishing-studio/newsletter-holding-week-routing';
+  blogNewsletterDeferralMessage,
+  blogPostAlreadyInOpenWeeklyDraft,
+  pickNewestOpenWeeklyNewsletterDraft,
+  weeklyNewsletterFingerprintsForLookup,
+  BLOG_NEWSLETTER_DEFER_SCHEDULED_MESSAGE,
+  BLOG_NEWSLETTER_DEFER_WHEN_UNPUBLISHED_MESSAGE,
+} from '@/lib/admin/publishing-studio/newsletter-weekly-append';
 
-export {
-  buildInitialHoldingNewsletterBody,
-  buildNewsletterBodyWhenAddingBlogItem,
-} from '@/lib/admin/publishing-studio/newsletter-blog-append';
+export { buildNewsletterBodyWhenAddingBlogItem } from '@/lib/admin/publishing-studio/newsletter-blog-append';
 
 export {
   extractStoredWeeklyBlogUrls,
-  recordBlogItemUrlInWeeklySources,
   validateWeeklySourcesBlogUrls,
   weeklyBlogUrlsIncludeItemUrl,
   WEEKLY_INGEST_BLOG_URLS_MAX,
+  WEEKLY_BLOG_URL_MAX_LENGTH,
 } from '@/lib/admin/publishing-studio/newsletter-blog-url-dedupe';
 
 export function blogApprovalSomeFingerprint(

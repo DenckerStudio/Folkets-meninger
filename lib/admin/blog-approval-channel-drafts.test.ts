@@ -8,7 +8,6 @@ import {
   escapeNewsletterHtml,
   insertNewsletterHtmlBlock,
   isBlogPostEligibleForChannelDrafts,
-  isOpenBlogApprovalHoldingTarget,
   isOpenWeeklyNewsletterTarget,
   mergeRawNewsletterItems,
   newsletterBodyHtmlContainsBlogSlug,
@@ -44,18 +43,6 @@ assert.equal(
     weeklySources: null,
   }),
   true,
-);
-
-assert.equal(
-  isOpenBlogApprovalHoldingTarget({
-    workflowStatus: 'til_godkjenning',
-    listmonkCampaignRef: null,
-    scheduledAt: null,
-    generationFingerprint: 'manual-newsletter:foo',
-    bodyHtml: '',
-    weeklySources: null,
-  }),
-  false,
 );
 
 const baseItem = {
