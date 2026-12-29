@@ -463,10 +463,37 @@ function termAppearsInProposition(proposition: string, term: string): boolean {
   return false;
 }
 
+const SEARCH_QUESTION_LEAD_RE =
+  /^(bør|skal|burde|er|kan|vil|må|har|hvor|hva|hvem|når|hvordan)\b/iu;
+
+/** Søket er allerede formulert som spørsmål — bruk det direkte som proposisjon. */
+export function isSearchAlreadyAQuestion(problemStatement: string): boolean {
+  const trimmed = problemStatement.trim();
+  if (!trimmed) return false;
+  if (trimmed.endsWith('?')) return true;
+  const core = trimmed.replace(/[.!]+$/u, '').trim();
+  return SEARCH_QUESTION_LEAD_RE.test(core);
+}
+
+/** Bevarer egennavn og akronymer (Tesla, EU) i «for eller mot»-fraser. */
+export function preserveTopicPhraseForForOrMot(topic: string): string {
+  const core = topic.trim().replace(/[.?!]+$/u, '').trim();
+  if (!core) return core;
+  const firstWord = core.split(/\s+/)[0] ?? '';
+  const firstSegment = firstWord.split('-')[0] ?? firstWord;
+  if (/^[A-ZÆØÅ]{2,}$/.test(firstSegment)) return core;
+  if (/^[A-ZÆØÅ][a-zæøå\u0300-\u036f]/.test(firstWord)) return core;
+  return core.charAt(0).toLowerCase() + core.slice(1);
+}
+
 export function fallbackArgumentProposition(problemStatement: string): string {
-  const core = problemStatement.trim().replace(/[.?!]+$/u, '');
-  if (!core) return 'Hva bør politikerne gjøre?';
-  const topic = core.charAt(0).toLowerCase() + core.slice(1);
+  const trimmed = problemStatement.trim();
+  if (!trimmed) return 'Hva bør politikerne gjøre?';
+  if (isSearchAlreadyAQuestion(trimmed)) {
+    return trimmed.endsWith('?') ? trimmed : `${trimmed.replace(/[.!]+$/u, '')}?`;
+  }
+  const core = trimmed.replace(/[.?!]+$/u, '').trim();
+  const topic = preserveTopicPhraseForForOrMot(core);
   if (core.length <= 72) {
     return `Er du for eller mot ${topic}?`;
   }
