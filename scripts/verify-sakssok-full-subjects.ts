@@ -7,9 +7,12 @@ import type { FagmedierArticleRow } from '@/lib/admin/research/fagmedier/service
 import type { LegalSearchHints } from '@/lib/admin/research/sakssok/local-ai';
 import {
   deriveLegalSearchQueries,
+  findLovdataRankByTitleNeedle,
   rankLovdataByRelevance,
   searchLovdataForSubSearch,
 } from '@/lib/admin/research/sakssok/legal-search-terms';
+import { LOVDATA_MEILI_INDEX_UID } from '@/lib/lovdata/meilisearch-index';
+import { meilisearchIndexStats } from '@/lib/meilisearch/client';
 import { rankFagmedierForQuery, fagmedierRowsToHits } from '@/lib/admin/research/sakssok/fagmedier-hits';
 import { deterministicQueryExpansion } from '@/lib/admin/research/sakssok/local-ai';
 import { buildCorpusVocabulary } from '@/lib/admin/research/sakssok/norwegian-query';
@@ -31,7 +34,10 @@ const SUBJECTS = [
   'bompenger',
   'sykelønn',
   'lakselus',
+  'grunnloven ytringsfrihet',
 ];
+
+const EMPTY_HINTS: LegalSearchHints = { norwegianTerms: [], lawTitles: [], englishTerms: [] };
 
 function mapSnapshotRow(raw: Record<string, unknown>): FagmedierArticleRow | null {
   const tittel = String(raw.tittel ?? raw.title ?? '').trim();
@@ -113,7 +119,21 @@ async function runSubject(query: string, jobCtx: SakssokJobSearchContext, hintLa
     relevanceProfile: profile,
     limitPerQuery: 12,
   });
-  const lawTop = rankLovdataByRelevance(lovRaw, query, news, hints, profile).slice(0, 5);
+  const lawTop = rankLovdataByRelevance(lovRaw, query, news, hints, profile, undefined, {
+    maxPerDocument: 1,
+  }).slice(0, 5);
+  const selvkjørendeRank =
+    query.includes('Tesla') || query.includes('FSD')
+      ? findLovdataRankByTitleNeedle(
+          lovRaw,
+          query,
+          news,
+          hints,
+          profile,
+          'selvkjørende',
+          { maxPerDocument: 1 },
+        )
+      : null;
 
   return {
     hintSource: hintLabel,
@@ -121,13 +141,14 @@ async function runSubject(query: string, jobCtx: SakssokJobSearchContext, hintLa
     lawTop5: lawTop.map((r) => ({
       document_id: r.document_id,
       title: r.title.slice(0, 90),
-      paragraph: r.paragraph,
+      paragraph: r.paragraph_display ?? r.paragraph,
       paragraph_heading: (r.paragraph_heading ?? '').slice(0, 120),
       chapter_heading: (r.chapter_heading ?? '').slice(0, 120),
     })),
     legalQueries,
     lawRawCount: lovRaw.length,
     lawFilteredCount: lawTop.length,
+    selvkjørendeLawRank: selvkjørendeRank,
   };
 }
 
@@ -138,7 +159,12 @@ async function main() {
   const articles = await loadArticles(snapshotPath);
   const corpusHays = articles.map((r) => `${r.tittel} ${r.ingress} ${r.omrade}`);
 
-  const report: Record<string, unknown> = { at: new Date().toISOString(), headNote: 'review6-law-parse' };
+  const indexStats = await meilisearchIndexStats(LOVDATA_MEILI_INDEX_UID);
+  const report: Record<string, unknown> = {
+    at: new Date().toISOString(),
+    headNote: 'review7-law-rank-swap',
+    lovdataIndexDocumentCount: indexStats.ok ? indexStats.data?.numberOfDocuments : null,
+  };
   for (const subject of SUBJECTS) {
     const review5Hints =
       REVIEW5_LEGAL_HINTS[subject] ?? { norwegianTerms: [], lawTitles: [], englishTerms: [] };
@@ -147,11 +173,16 @@ async function main() {
     const base = { subject };
     const review5Ctx = buildJobContext(subject, articles, corpusHays, review5Hints);
     const review6Ctx = buildJobContext(subject, articles, corpusHays, review6Hints);
-    report[subject] = {
+    const entry: Record<string, unknown> = {
       ...base,
       review5: await runSubject(subject, review5Ctx, REVIEW5_LEGAL_HINTS[subject] ? 'review5' : 'empty'),
       review6: await runSubject(subject, review6Ctx, REVIEW6_LEGAL_HINTS[subject] ? 'review6' : 'empty'),
     };
+    if (subject.startsWith('Tesla')) {
+      const noHintCtx = buildJobContext(subject, articles, corpusHays, EMPTY_HINTS);
+      entry.teslaWithoutHints = await runSubject(subject, noHintCtx, 'empty');
+    }
+    report[subject] = entry;
   }
   console.log(JSON.stringify(report, null, 2));
 }

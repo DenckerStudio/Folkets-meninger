@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import {
   extractLegalArticleLabel,
   extractLovdataParagraphs,
+  formatParagraphDisplayLabel,
   isSuspectOrdinalParagraphLabel,
   parseLovdataHtmlDocument,
 } from '@/lib/lovdata/parse-document';
@@ -46,10 +47,18 @@ const attributedOpen = `<article class="legalArticle" data-name="§ 8-1" data-lo
 const label = extractLegalArticleLabel(attributedOpen, attributedBlock);
 assert.equal(label, '§ 8-1');
 assert.ok(!isSuspectOrdinalParagraphLabel('§ 8-1'));
-assert.ok(isSuspectOrdinalParagraphLabel('§519'));
+assert.ok(isSuspectOrdinalParagraphLabel('§5199'));
+assert.ok(!isSuspectOrdinalParagraphLabel('§100'));
 assert.ok(!isSuspectOrdinalParagraphLabel('§87'));
 assert.ok(!isSuspectOrdinalParagraphLabel('§1'));
 assert.ok(!isSuspectOrdinalParagraphLabel('§ 1'));
+
+const letterParaBlock = `<article class="legalArticle" data-name="§1a"><h2 class="legalArticleHeader"><span class="legalArticleValue">§ 1a</span> Tillegg om plikter</h2><article class="legalP">Tekst.</article></article>`;
+const letterOpen = `<article class="legalArticle" data-name="§1a">`;
+assert.equal(extractLegalArticleLabel(letterOpen, letterParaBlock), '§1a');
+assert.equal(formatParagraphDisplayLabel('§1a', letterParaBlock), '§ 1a');
+const gdprBlock = `<article class="legalArticle" data-name="gdpr/a8"><h2 class="legalArticleHeader"><span class="legalArticleValue">Artikkel 8</span> Barn og samtykke</h2><article class="legalP">Barn …</article></article>`;
+assert.equal(formatParagraphDisplayLabel('gdpr/a8', gdprBlock), 'Artikkel 8');
 
 assert.equal(
   lovdataParagraphPublicUrl('NL/lov/1997-02-28-19', '§ 8-1', 'NL/lov/1997-02-28-19/§ 8-1'),

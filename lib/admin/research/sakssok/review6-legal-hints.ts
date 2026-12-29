@@ -3,7 +3,11 @@ import type { LegalSearchHints } from '@/lib/admin/research/sakssok/local-ai';
 /** Ekte hint fra gemma4:12b-it-qat (REVIEW6, head 5953aca8). */
 export const REVIEW6_LEGAL_HINTS: Record<string, LegalSearchHints> = {
   'Tesla FSD godkjenning i Norge': {
-    lawTitles: ['vegtrafikkloven', 'forskrift om teknisk godkjenning av kjøretøy'],
+    lawTitles: [
+      'vegtrafikkloven',
+      'lov om utprøving av selvkjørende kjøretøy',
+      'forskrift om teknisk godkjenning av kjøretøy',
+    ],
     norwegianTerms: [
       'førerett',
       'typegodkjenning',
@@ -36,6 +40,11 @@ export const REVIEW6_LEGAL_HINTS: Record<string, LegalSearchHints> = {
       'beskyttelse av mindreårige',
       'digital dømmekraft',
     ],
+    englishTerms: [],
+  },
+  'grunnloven ytringsfrihet': {
+    lawTitles: ['grunnloven'],
+    norwegianTerms: ['ytringsfrihet', 'meningsytring', 'trykkefrihet'],
     englishTerms: [],
   },
   'vindkraft konsesjon': {

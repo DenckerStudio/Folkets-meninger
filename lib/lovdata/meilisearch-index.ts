@@ -1,13 +1,50 @@
 import {
   meilisearchEnsureIndex,
   meilisearchSearch,
+  meilisearchSwapIndexes,
   meilisearchUpdateIndexSettings,
   meilisearchUpsertDocuments,
   meilisearchWaitForTask,
+  meilisearchDeleteIndex,
 } from '@/lib/meilisearch/client';
 import type { LovdataParagraphDoc } from '@/lib/lovdata/parse-document';
 
 export const LOVDATA_MEILI_INDEX_UID = 'fm_lovdata';
+export const LOVDATA_MEILI_STAGING_UID = 'fm_lovdata_staging';
+
+const LOVDATA_INDEX_SETTINGS = {
+  searchableAttributes: [
+    'title',
+    'paragraph_display',
+    'paragraph_heading',
+    'chapter_heading',
+    'section_heading',
+    'excerpt',
+    'paragraph',
+    'document_id',
+    'ministry',
+    'eos_references',
+  ],
+  displayedAttributes: [
+    'id',
+    'dokid',
+    'document_id',
+    'lovdata_url',
+    'title',
+    'ministry',
+    'date_in_force',
+    'last_change_in_force',
+    'eos_references',
+    'paragraph',
+    'paragraph_display',
+    'excerpt',
+    'chapter_heading',
+    'section_heading',
+    'paragraph_heading',
+    'archive_kind',
+  ],
+  filterableAttributes: ['archive_kind', 'document_id'],
+};
 
 export type LovdataMeiliDocument = {
   id: string;
@@ -20,6 +57,7 @@ export type LovdataMeiliDocument = {
   last_change_in_force: string | null;
   eos_references: string[];
   paragraph: string;
+  paragraph_display: string;
   excerpt: string;
   chapter_heading: string;
   section_heading: string;
@@ -28,6 +66,10 @@ export type LovdataMeiliDocument = {
 };
 
 export function toLovdataMeiliDocument(row: LovdataParagraphDoc): LovdataMeiliDocument {
+  const display =
+    row.paragraph_display?.trim() ||
+    row.paragraph ||
+    'innledning';
   return {
     id: row.id,
     dokid: row.dokid,
@@ -39,6 +81,7 @@ export function toLovdataMeiliDocument(row: LovdataParagraphDoc): LovdataMeiliDo
     last_change_in_force: row.last_change_in_force,
     eos_references: row.eos_references,
     paragraph: row.paragraph,
+    paragraph_display: display,
     excerpt: row.excerpt,
     chapter_heading: row.chapter_heading,
     section_heading: row.section_heading,
@@ -47,46 +90,23 @@ export function toLovdataMeiliDocument(row: LovdataParagraphDoc): LovdataMeiliDo
   };
 }
 
-export async function ensureLovdataMeilisearchIndex(): Promise<{ ok: boolean; error?: string }> {
-  const ensured = await meilisearchEnsureIndex(LOVDATA_MEILI_INDEX_UID);
+export async function ensureLovdataMeilisearchIndexFor(
+  indexUid: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const ensured = await meilisearchEnsureIndex(indexUid);
   if (!ensured.ok) return { ok: false, error: ensured.error };
-  const settings = await meilisearchUpdateIndexSettings(LOVDATA_MEILI_INDEX_UID, {
-    searchableAttributes: [
-      'title',
-      'paragraph_heading',
-      'chapter_heading',
-      'section_heading',
-      'excerpt',
-      'paragraph',
-      'document_id',
-      'ministry',
-      'eos_references',
-    ],
-    displayedAttributes: [
-      'id',
-      'dokid',
-      'document_id',
-      'lovdata_url',
-      'title',
-      'ministry',
-      'date_in_force',
-      'last_change_in_force',
-      'eos_references',
-      'paragraph',
-      'excerpt',
-      'chapter_heading',
-      'section_heading',
-      'paragraph_heading',
-      'archive_kind',
-    ],
-    filterableAttributes: ['archive_kind', 'document_id'],
-  });
+  const settings = await meilisearchUpdateIndexSettings(indexUid, LOVDATA_INDEX_SETTINGS);
   if (!settings.ok) return { ok: false, error: settings.error };
   return { ok: true };
 }
 
+export async function ensureLovdataMeilisearchIndex(): Promise<{ ok: boolean; error?: string }> {
+  return ensureLovdataMeilisearchIndexFor(LOVDATA_MEILI_INDEX_UID);
+}
+
 export async function upsertLovdataDocuments(
   docs: LovdataParagraphDoc[],
+  indexUid: string = LOVDATA_MEILI_INDEX_UID,
 ): Promise<{ ok: boolean; error?: string; count: number }> {
   const prepared = docs.map(toLovdataMeiliDocument);
   const batches: LovdataMeiliDocument[][] = [];
@@ -96,7 +116,7 @@ export async function upsertLovdataDocuments(
   }
   let count = 0;
   for (const batch of batches) {
-    const res = await meilisearchUpsertDocuments(LOVDATA_MEILI_INDEX_UID, batch);
+    const res = await meilisearchUpsertDocuments(indexUid, batch);
     if (!res.ok) return { ok: false, error: res.error, count };
     const taskUid = (res.data as { taskUid?: number } | undefined)?.taskUid;
     if (typeof taskUid === 'number') {
@@ -106,6 +126,32 @@ export async function upsertLovdataDocuments(
     count += batch.length;
   }
   return { ok: true, count };
+}
+
+/** Atomically replace the live Lovdata index with a fully built staging index. */
+export async function swapLovdataStagingToLive(): Promise<{ ok: boolean; error?: string }> {
+  const swapped = await meilisearchSwapIndexes([
+    LOVDATA_MEILI_INDEX_UID,
+    LOVDATA_MEILI_STAGING_UID,
+  ]);
+  if (!swapped.ok) return { ok: false, error: swapped.error };
+  const taskUid = (swapped.data as { taskUid?: number } | undefined)?.taskUid;
+  if (typeof taskUid === 'number') {
+    const waited = await meilisearchWaitForTask(taskUid, { timeoutMs: 180_000 });
+    if (!waited.ok) return { ok: false, error: waited.error };
+  }
+  const deleted = await meilisearchDeleteIndex(LOVDATA_MEILI_STAGING_UID);
+  if (!deleted.ok && deleted.status !== 404) {
+    return { ok: false, error: deleted.error };
+  }
+  return { ok: true };
+}
+
+export async function discardLovdataStagingIndex(): Promise<void> {
+  const deleted = await meilisearchDeleteIndex(LOVDATA_MEILI_STAGING_UID);
+  if (!deleted.ok && deleted.status !== 404) {
+    throw new Error(deleted.error ?? 'Kunne ikke slette staging-indeks');
+  }
 }
 
 export async function searchLovdataParagraphs(

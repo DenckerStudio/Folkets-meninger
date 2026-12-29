@@ -81,6 +81,23 @@ export async function meilisearchDeleteIndex(
   });
 }
 
+export async function meilisearchSwapIndexes(
+  indexes: readonly [string, string],
+): Promise<MeilisearchRequestResult<{ taskUid?: number }>> {
+  return meilisearchFetch('/swap-indexes', {
+    method: 'POST',
+    body: JSON.stringify([{ indexes: [indexes[0], indexes[1]] }]),
+  });
+}
+
+export async function meilisearchIndexStats(
+  indexUid: string,
+): Promise<MeilisearchRequestResult<{ numberOfDocuments?: number }>> {
+  return meilisearchFetch(`/indexes/${encodeURIComponent(indexUid)}/stats`, {
+    method: 'GET',
+  });
+}
+
 export async function meilisearchUpdateIndexSettings(
   indexUid: string,
   settings: Record<string, unknown>,

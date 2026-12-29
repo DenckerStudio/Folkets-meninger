@@ -240,19 +240,23 @@ export async function runSubSearch(
           newsHits: newsContext,
           hints,
           relevanceProfile: profile,
-          limitPerQuery: 12,
+          limitPerQuery: 16,
         });
-        let lov = rankLovdataByRelevance(
+        const lov = rankLovdataByRelevance(
           lovRaw,
           searchQuery,
           newsContext,
           hints,
           profile,
           ctx.corpusVocabulary,
-        ).slice(0, 12);
+          { resultLimit: 32, maxPerDocument: 1 },
+        );
         hits = lov.map((row) => ({
           id: row.id,
-          title: [row.title, row.paragraph, row.paragraph_heading].filter(Boolean).join(' · ').trim(),
+          title: [row.title, row.paragraph_display ?? row.paragraph, row.paragraph_heading]
+            .filter(Boolean)
+            .join(' · ')
+            .trim(),
           url: row.lovdata_url ?? `https://lovdata.no/dokument/${row.dokid ?? row.document_id}`,
           domain: 'lovdata.no',
           snippet: row.excerpt,

@@ -13,11 +13,13 @@ import {
   type LovdataParagraphDoc,
 } from '@/lib/lovdata/parse-document';
 import {
+  discardLovdataStagingIndex,
   ensureLovdataMeilisearchIndex,
-  LOVDATA_MEILI_INDEX_UID,
+  ensureLovdataMeilisearchIndexFor,
+  LOVDATA_MEILI_STAGING_UID,
+  swapLovdataStagingToLive,
   upsertLovdataDocuments,
 } from '@/lib/lovdata/meilisearch-index';
-import { meilisearchDeleteIndex } from '@/lib/meilisearch/client';
 import { getServiceSupabase } from '@/lib/supabase';
 import { patchLovdataSyncJob } from '@/lib/lovdata/sync-job-state';
 
@@ -132,6 +134,7 @@ async function indexArchiveFiles(input: {
   docFiles: string[];
   archiveKind: 'lov' | 'forskrift';
   archiveName: string;
+  indexUid: string;
 }): Promise<{
   upserted: number;
   sampleUrl: string | null;
@@ -142,7 +145,7 @@ async function indexArchiveFiles(input: {
 
   const flush = async () => {
     if (batch.length === 0) return;
-    const res = await upsertLovdataDocuments(batch);
+    const res = await upsertLovdataDocuments(batch, input.indexUid);
     if (!res.ok || res.count <= 0) {
       throw new Error(res.error ?? `${input.archiveName}: Meilisearch-upsert feilet`);
     }
@@ -179,80 +182,144 @@ async function indexArchiveFiles(input: {
   return { upserted, sampleUrl };
 }
 
-export async function syncLovdataArchives(options: {
-  force?: boolean;
-  fetchImpl?: typeof fetch;
-  maxFilesPerArchive?: number;
-}): Promise<LovdataSyncResult> {
-  const fetchImpl = options.fetchImpl ?? fetch;
-  const ensured = await ensureLovdataMeilisearchIndex();
-  if (!ensured.ok) throw new Error(ensured.error ?? 'Meilisearch');
+async function prepareLovdataStagingIndex(): Promise<void> {
+  const live = await ensureLovdataMeilisearchIndex();
+  if (!live.ok) throw new Error(live.error ?? 'Meilisearch live-indeks');
+  try {
+    await discardLovdataStagingIndex();
+  } catch {
+    /* ignore */
+  }
+  const staging = await ensureLovdataMeilisearchIndexFor(LOVDATA_MEILI_STAGING_UID);
+  if (!staging.ok) throw new Error(staging.error ?? 'Meilisearch staging-indeks');
+}
 
-  const list = await fetchLovdataArchiveList(fetchImpl);
-  const results: LovdataSyncResult['archives'] = [];
+async function indexAllArchivesIntoStaging(input: {
+  fetchImpl: typeof fetch;
+  maxFilesPerArchive?: number;
+  archiveDir?: string;
+}): Promise<{
+  archives: Array<{ name: string; documents: number }>;
+  totalParagraphs: number;
+  sampleLinkChecked: string | null;
+}> {
+  const results: Array<{ name: string; documents: number }> = [];
   let totalParagraphs = 0;
   let sampleLinkChecked: string | null = null;
 
   for (const archive of ARCHIVES) {
-    const meta = list.find((row) => row.filename === archive.name);
-    if (!meta?.lastModified) {
-      results.push({ name: archive.name, skipped: true, documents: 0 });
-      continue;
-    }
-    const apiModified = normalizeLovdataApiTimestamp(meta.lastModified);
-    const stored = await readStoredArchiveModified(archive.name);
-    if (!options.force && stored && stored === apiModified) {
-      results.push({ name: archive.name, skipped: true, documents: 0 });
-      continue;
-    }
-
     await patchLovdataSyncJob({ progress: { phase: 'archive', archive: archive.name } });
 
-    const workDir = await mkdtemp(join(tmpdir(), 'lovdata-sync-'));
+    const workDir = await mkdtemp(join(tmpdir(), 'lovdata-staging-'));
     const archivePath = join(workDir, archive.name);
     const extractDir = join(workDir, 'extract');
     try {
       const { mkdir } = await import('node:fs/promises');
       await mkdir(extractDir, { recursive: true });
-      await downloadArchive(archive.name, archivePath, fetchImpl);
+      if (input.archiveDir) {
+        const { copyFile } = await import('node:fs/promises');
+        await copyFile(join(input.archiveDir, archive.name), archivePath);
+      } else {
+        await downloadArchive(archive.name, archivePath, input.fetchImpl);
+      }
       await extractTarBz2ToDirectory(archivePath, extractDir);
       let docFiles = await collectDocumentFiles(extractDir);
-      const cap = options.maxFilesPerArchive;
+      const cap = input.maxFilesPerArchive;
       if (typeof cap === 'number' && cap > 0) docFiles = docFiles.slice(0, cap);
 
       const indexed = await indexArchiveFiles({
         docFiles,
         archiveKind: archive.kind,
         archiveName: archive.name,
-      });
-
-      await storeArchiveSyncState({
-        archiveName: archive.name,
-        lastModified: meta.lastModified,
-        documentCount: indexed.upserted,
+        indexUid: LOVDATA_MEILI_STAGING_UID,
       });
       totalParagraphs += indexed.upserted;
-      results.push({ name: archive.name, skipped: false, documents: indexed.upserted });
-      if (!sampleLinkChecked && indexed.sampleUrl) {
-        const head = await fetchImpl(indexed.sampleUrl, { method: 'HEAD', cache: 'no-store' });
-        if (!head.ok) {
-          throw new Error(`Lovdata-lenke ga HTTP ${head.status}: ${indexed.sampleUrl}`);
-        }
-        sampleLinkChecked = indexed.sampleUrl;
-      }
+      results.push({ name: archive.name, documents: indexed.upserted });
+      if (!sampleLinkChecked && indexed.sampleUrl) sampleLinkChecked = indexed.sampleUrl;
     } finally {
       await rm(workDir, { recursive: true, force: true });
     }
   }
 
-  if (totalParagraphs <= 0 && results.every((r) => r.skipped)) {
-    return { ok: true, archives: results, totalParagraphs: 0, sampleLinkChecked };
-  }
   if (totalParagraphs <= 0) {
-    throw new Error('Ingen Lovdata-dokumenter ble indeksert');
+    throw new Error('Ingen Lovdata-dokumenter ble indeksert i staging');
   }
 
-  return { ok: true, archives: results, totalParagraphs, sampleLinkChecked };
+  const swapped = await swapLovdataStagingToLive();
+  if (!swapped.ok) throw new Error(swapped.error ?? 'swap-indexes feilet');
+
+  return { archives: results, totalParagraphs, sampleLinkChecked };
+}
+
+export async function syncLovdataArchives(options: {
+  force?: boolean;
+  fetchImpl?: typeof fetch;
+  maxFilesPerArchive?: number;
+}): Promise<LovdataSyncResult> {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const list = await fetchLovdataArchiveList(fetchImpl);
+  let needsFullRebuild = Boolean(options.force);
+  const archiveMeta = new Map<string, LovdataArchiveMeta>();
+
+  for (const archive of ARCHIVES) {
+    const meta = list.find((row) => row.filename === archive.name);
+    if (!meta?.lastModified) continue;
+    archiveMeta.set(archive.name, meta);
+    const apiModified = normalizeLovdataApiTimestamp(meta.lastModified);
+    const stored = await readStoredArchiveModified(archive.name);
+    if (!stored || stored !== apiModified) needsFullRebuild = true;
+  }
+
+  if (!needsFullRebuild) {
+    return {
+      ok: true,
+      archives: ARCHIVES.map((a) => ({ name: a.name, skipped: true, documents: 0 })),
+      totalParagraphs: 0,
+      sampleLinkChecked: null,
+    };
+  }
+
+  await prepareLovdataStagingIndex();
+  let sampleLinkChecked: string | null = null;
+  let built: Awaited<ReturnType<typeof indexAllArchivesIntoStaging>>;
+  try {
+    built = await indexAllArchivesIntoStaging({
+      fetchImpl,
+      maxFilesPerArchive: options.maxFilesPerArchive,
+    });
+    sampleLinkChecked = built.sampleLinkChecked;
+    if (sampleLinkChecked) {
+      const head = await fetchImpl(sampleLinkChecked, { method: 'HEAD', cache: 'no-store' });
+      if (!head.ok) {
+        throw new Error(`Lovdata-lenke ga HTTP ${head.status}: ${sampleLinkChecked}`);
+      }
+    }
+  } catch (error) {
+    try {
+      await discardLovdataStagingIndex();
+    } catch {
+      /* ignore */
+    }
+    throw error;
+  }
+
+  for (const archive of ARCHIVES) {
+    const meta = archiveMeta.get(archive.name);
+    if (!meta?.lastModified) continue;
+    const row = built.archives.find((r) => r.name === archive.name);
+    await storeArchiveSyncState({
+      archiveName: archive.name,
+      lastModified: meta.lastModified,
+      documentCount: row?.documents ?? built.totalParagraphs,
+    });
+  }
+
+  return {
+    ok: true,
+    archives: built.archives.map((row) => ({ name: row.name, skipped: false, documents: row.documents })),
+    totalParagraphs: built.totalParagraphs,
+    sampleLinkChecked,
+  };
 }
 
 /** Full Meilisearch-reindeks uten Supabase `lovdata_index_state` (lokal verifikasjon). */
@@ -261,42 +328,21 @@ export async function reindexLovdataArchivesToMeilisearch(options: {
   archiveDir?: string;
 } = {}): Promise<{ totalParagraphs: number; archives: Array<{ name: string; documents: number }> }> {
   const fetchImpl = options.fetchImpl ?? fetch;
-  await meilisearchDeleteIndex(LOVDATA_MEILI_INDEX_UID);
-  const ensured = await ensureLovdataMeilisearchIndex();
-  if (!ensured.ok) throw new Error(ensured.error ?? 'Meilisearch');
-
-  const results: Array<{ name: string; documents: number }> = [];
-  let totalParagraphs = 0;
-
-  for (const archive of ARCHIVES) {
-    const workDir = await mkdtemp(join(tmpdir(), 'lovdata-reindex-'));
-    const archivePath = join(workDir, archive.name);
-    const extractDir = join(workDir, 'extract');
+  await prepareLovdataStagingIndex();
+  try {
+    const built = await indexAllArchivesIntoStaging({
+      fetchImpl,
+      archiveDir: options.archiveDir,
+    });
+    return { totalParagraphs: built.totalParagraphs, archives: built.archives };
+  } catch (error) {
     try {
-      const { mkdir } = await import('node:fs/promises');
-      await mkdir(extractDir, { recursive: true });
-      if (options.archiveDir) {
-        const { copyFile } = await import('node:fs/promises');
-        await copyFile(join(options.archiveDir, archive.name), archivePath);
-      } else {
-        await downloadArchive(archive.name, archivePath, fetchImpl);
-      }
-      await extractTarBz2ToDirectory(archivePath, extractDir);
-      const docFiles = await collectDocumentFiles(extractDir);
-      const indexed = await indexArchiveFiles({
-        docFiles,
-        archiveKind: archive.kind,
-        archiveName: archive.name,
-      });
-      totalParagraphs += indexed.upserted;
-      results.push({ name: archive.name, documents: indexed.upserted });
-    } finally {
-      await rm(workDir, { recursive: true, force: true });
+      await discardLovdataStagingIndex();
+    } catch {
+      /* ignore */
     }
+    throw error;
   }
-
-  if (totalParagraphs <= 0) throw new Error('Ingen Lovdata-dokumenter ble indeksert');
-  return { totalParagraphs, archives: results };
 }
 
 export function verifyLovdataSampleUrl(dokid: string): string {

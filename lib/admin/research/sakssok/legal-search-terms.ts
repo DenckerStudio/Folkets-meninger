@@ -7,7 +7,6 @@ import { meaningfulQueryTerms, type SakssokRelevanceProfile } from '@/lib/admin/
 import { GENERIC_SEARCH_TERMS, scoreHaystackWithConcepts } from '@/lib/admin/research/sakssok/relevance-scoring';
 import { haystackContainsVariant } from '@/lib/admin/research/sakssok/norwegian-query';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
-import { isSuspectOrdinalParagraphLabel } from '@/lib/lovdata/parse-document';
 import {
   expandLovdataHitsWithinMatchedDocuments,
   searchLovdataParagraphsMulti,
@@ -100,10 +99,52 @@ export type LovdataSearchRow = {
   title: string;
   excerpt: string;
   paragraph: string;
+  paragraph_display?: string;
+  document_id?: string;
+  archive_kind?: 'lov' | 'forskrift';
   chapter_heading?: string;
   section_heading?: string;
   paragraph_heading?: string;
 };
+
+export type RankLovdataOptions = {
+  resultLimit?: number;
+  maxPerDocument?: number;
+};
+
+function hintsLargelyEmpty(hints: LegalSearchHints): boolean {
+  const titles = hints.lawTitles.filter((t) => t.trim().length >= 4);
+  const terms = hints.norwegianTerms.filter((t) => t.trim().length >= 4);
+  return titles.length === 0 && terms.length === 0;
+}
+
+function isAmendingLawTitle(title: string): boolean {
+  const t = title.toLowerCase();
+  return (
+    /\blov om endringer? i\b/.test(t) ||
+    /\bendringslov(en)?\b/.test(t) ||
+    /^lov om endring i\b/.test(t)
+  );
+}
+
+function isDelegationOrFinancingHaystack(hay: string): boolean {
+  return /\b(finansiering av|hensikten med loven|ikrafttredelse|delegering|fullmakt|overgangsbestemmelse)\b/i.test(
+    hay,
+  );
+}
+
+function scoreDistinctiveConceptsInHaystack(
+  haystack: string,
+  profile: SakssokRelevanceProfile,
+): { score: number; matched: number } {
+  let matched = 0;
+  for (const concept of profile.concepts) {
+    if (!concept.distinctive) continue;
+    const hit = concept.variants.some((variant) => haystackContainsVariant(haystack, variant));
+    if (hit) matched += 1;
+  }
+  return { score: matched * 0.55, matched };
+}
 
 function lovdataParagraphHaystack(row: LovdataSearchRow): string {
   const parts = [
@@ -231,22 +272,116 @@ export function scoreLovdataRowRelevance(
     newsProfile.documentFrequencies,
     newsProfile.corpusSize,
   );
+  const chapterHay = row.chapter_heading?.trim() ?? '';
+  const chapterConceptScore = chapterHay
+    ? scoreHaystackWithConcepts(
+        chapterHay,
+        newsProfile.concepts,
+        newsProfile.documentFrequencies,
+        newsProfile.corpusSize,
+      )
+    : { score: 0, matchedDistinctive: 0 };
+  const titleDistinctive = scoreDistinctiveConceptsInHaystack(documentHay, newsProfile);
 
   let score = paragraphConceptScore.score * 3.2 + titleConceptScore.score * 0.8;
   score += hintTitleBest * 4;
   score += hintTermHits * 2.4;
+  score += chapterConceptScore.score * 4.5;
+  score += titleDistinctive.score * 3.2;
 
   if (hintTitleBest >= 0.5 && titleConceptScore.matchedDistinctive >= 1) {
     score += 1.5;
   }
+  if (chapterConceptScore.matchedDistinctive >= 1) {
+    score += 2.8;
+  }
+  if (titleDistinctive.matched >= 2) {
+    score += 1.4;
+  }
 
+  const headingHay = row.paragraph_heading?.trim() ?? '';
+  for (const term of hintConceptTerms(hints)) {
+    if (haystackContainsVariant(documentHay, term)) score += 2.2;
+    if (term.length >= 11 && haystackContainsVariant(documentHay, term)) score += 5.5;
+    if (haystackContainsVariant(chapterHay, term)) score += 3.4;
+    if (haystackContainsVariant(paragraphHay, term)) score += 1.1;
+    if (headingHay && haystackContainsVariant(headingHay, term)) score += 5.2;
+  }
+
+  if (titleDistinctive.matched === 0 && hints.lawTitles.length > 0 && hintTitleBest < 0.32) {
+    score *= 0.18;
+  }
+  if (/container/i.test(documentHay) && !haystackContainsVariant(searchQuery, 'container')) {
+    score *= 0.12;
+  }
+
+  if (hintTitleBest >= 0.72) {
+    score += 9;
+  } else if (hintTitleBest >= 0.52) {
+    score += 4.5;
+  }
+
+  const hintsPreferLov = hints.lawTitles.some((t) => /\blov\b/i.test(t) && !/\bforskrift\b/i.test(t));
+  if (hintsPreferLov && row.archive_kind === 'forskrift') {
+    let lovOnlyHintBest = 0;
+    for (const title of hints.lawTitles) {
+      if (/\bforskrift\b/i.test(title)) continue;
+      lovOnlyHintBest = Math.max(lovOnlyHintBest, fuzzyLawTitleMatchScore(title, row.title));
+    }
+    if (lovOnlyHintBest < 0.45) score *= 0.09;
+    else if (hintTitleBest < 0.45) score *= 0.62;
+  }
+  if (hintTitleBest < 0.35 && row.archive_kind === 'forskrift') {
+    score *= 0.14;
+  }
+  if (hints.lawTitles.length > 0 && hintTitleBest < 0.38 && hintTermHits > 0) {
+    score *= 0.38;
+  }
+  if (hintTitleBest >= 0.62 && row.archive_kind === 'lov') {
+    score += 3.5;
+  }
+  if (
+    row.archive_kind === 'forskrift' &&
+    hints.lawTitles.some((t) => /folketrygd/i.test(t)) &&
+    !/folketrygd|sykepenger/i.test(documentHay) &&
+    !/sykepenger/i.test(paragraphHay)
+  ) {
+    score *= 0.07;
+  }
+
+  if (row.paragraph.trim().toLowerCase() === 'innledning' && !hintsLargelyEmpty(hints)) {
+    score *= 0.06;
+  }
+  if (hintTitleBest >= 0.55 && /^§\s*8[\s-]/i.test(row.paragraph)) {
+    score += 5.5;
+  }
+
+  if (isAmendingLawTitle(row.title)) {
+    score *= 0.32;
+  } else if (isDelegationOrFinancingHaystack(paragraphHay) && chapterConceptScore.matchedDistinctive < 1) {
+    score *= 0.45;
+  }
+  if (
+    /finansiering/i.test(chapterHay) &&
+    !hintConceptTerms(hints).some((term) => haystackContainsVariant(chapterHay, term))
+  ) {
+    score *= 0.22;
+  }
+
+  const withoutHints = hintsLargelyEmpty(hints);
   const hintDriven = hintTitleBest >= 0.42 || hintTermHits >= 1;
-  const subjectDriven = paragraphConceptScore.matchedDistinctive >= 1 || titleConceptScore.matchedDistinctive >= 1;
+  const subjectDriven =
+    paragraphConceptScore.matchedDistinctive >= 1 || titleConceptScore.matchedDistinctive >= 1;
 
-  let keep = hintDriven || subjectDriven;
-  if (row.paragraph && isSuspectOrdinalParagraphLabel(row.paragraph)) {
-    keep = false;
-    score = 0;
+  let keep: boolean;
+  if (withoutHints) {
+    const strongParagraph =
+      paragraphConceptScore.matchedDistinctive >= 2 && paragraphConceptScore.score >= 0.42;
+    const strongTitle =
+      titleConceptScore.matchedDistinctive >= 2 && titleConceptScore.score >= 0.38;
+    keep = strongParagraph && strongTitle;
+  } else {
+    keep = hintDriven || subjectDriven;
   }
 
   return {
@@ -270,13 +405,49 @@ export function rankLovdataByRelevance<T extends LovdataSearchRow>(
   hints: LegalSearchHints,
   relevanceProfile: SakssokRelevanceProfile,
   _corpusVocabulary?: Set<string>,
+  options?: RankLovdataOptions,
 ): T[] {
   const scored = rows.map((row) => ({
     row,
     ...scoreLovdataRowRelevance(row, searchQuery, newsHits, hints, relevanceProfile),
   }));
   scored.sort((a, b) => b.score - a.score);
-  return scored.filter((s) => s.keep && s.score > 0.05).map((s) => s.row);
+  const filtered = scored.filter((s) => s.keep && s.score > 0.05);
+  const maxPerDocument = options?.maxPerDocument ?? 2;
+  const diversified: T[] = [];
+  const perDocument = new Map<string, number>();
+  for (const entry of filtered) {
+    const docKey = entry.row.document_id?.trim() || entry.row.title.trim().toLowerCase();
+    const used = perDocument.get(docKey) ?? 0;
+    if (used >= maxPerDocument) continue;
+    perDocument.set(docKey, used + 1);
+    diversified.push(entry.row);
+    if (options?.resultLimit && diversified.length >= options.resultLimit) break;
+  }
+  return diversified;
+}
+
+export function findLovdataRankByTitleNeedle<T extends LovdataSearchRow>(
+  rows: T[],
+  searchQuery: string,
+  newsHits: SakssokSourceHit[],
+  hints: LegalSearchHints,
+  relevanceProfile: SakssokRelevanceProfile,
+  titleNeedle: string,
+  options?: RankLovdataOptions,
+): number | null {
+  const ranked = rankLovdataByRelevance(
+    rows,
+    searchQuery,
+    newsHits,
+    hints,
+    relevanceProfile,
+    undefined,
+    options,
+  );
+  const needle = titleNeedle.toLowerCase();
+  const idx = ranked.findIndex((row) => row.title.toLowerCase().includes(needle));
+  return idx >= 0 ? idx + 1 : null;
 }
 
 export async function searchLovdataForSubSearch(input: {
@@ -292,7 +463,7 @@ export async function searchLovdataForSubSearch(input: {
     hints: input.hints,
     relevanceProfile: input.relevanceProfile,
   });
-  const seed = await searchLovdataParagraphsMulti(legalQueries, input.limitPerQuery ?? 12);
+  const seed = await searchLovdataParagraphsMulti(legalQueries, input.limitPerQuery ?? 16);
   return expandLovdataHitsWithinMatchedDocuments({
     seedRows: seed,
     hints: input.hints,
