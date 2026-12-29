@@ -11,6 +11,8 @@ import {
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { routes } from '@/lib/routes';
+import { MarkdownLite } from '@/components/admin/app-future/markdown-lite';
+import { ResearchMagicCard } from '@/components/admin/motion/magic-card';
 
 type Props = {
   initialPackages: DebateSummaryPackageRow[];
@@ -107,7 +109,7 @@ export function DebateSummaryDraftsClient({ initialPackages, tableMissing, filte
       ) : null}
 
       {grouped.map((pkg) => (
-        <section key={pkg.id} className="rounded-2xl border border-border bg-card p-4 md:p-6">
+        <ResearchMagicCard key={pkg.id} className="rounded-2xl border border-border bg-card p-4 md:p-6">
           <div className="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
             <div>
               <h2 className="text-lg font-semibold text-foreground">{packageTitle(pkg)}</h2>
@@ -163,9 +165,10 @@ export function DebateSummaryDraftsClient({ initialPackages, tableMissing, filte
                     <p className="mt-2 text-sm text-muted-foreground">{draft.excerpt}</p>
                   ) : null}
                   {draft.body_md ? (
-                    <p className="mt-3 line-clamp-6 whitespace-pre-wrap text-sm text-foreground">
-                      {draft.body_md}
-                    </p>
+                    <MarkdownLite
+                      source={draft.body_md}
+                      className="mt-3 line-clamp-[14] text-sm text-foreground [&_h3]:text-sm"
+                    />
                   ) : null}
 
                   {draft.draft_kind === 'sak_kobling' ? (
@@ -253,7 +256,7 @@ export function DebateSummaryDraftsClient({ initialPackages, tableMissing, filte
               );
             })}
           </div>
-        </section>
+        </ResearchMagicCard>
       ))}
 
       {filterTopicId ? null : (

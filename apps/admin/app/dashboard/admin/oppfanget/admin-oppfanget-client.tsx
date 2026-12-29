@@ -42,7 +42,6 @@ import {
   OppfangetMobileCards,
 } from '@/components/admin/oppfanget-row-views';
 import { OppfangetInteresseSignalerPanel } from '@/components/admin/oppfanget-interesse-signaler-panel';
-import { OppfangetRedditArkivPanel } from '@/components/admin/oppfanget-reddit-arkiv-panel';
 import { ResearchAnimatedGroup } from '@/components/admin/motion/animated-group';
 import {
   ResearchInsightStatCards,
@@ -94,7 +93,7 @@ function OppfangetStatusInsights({
     label: 'Totalt i listen',
     value: <ResearchNumberTicker value={filteredTotal} className="text-lg font-semibold" />,
   });
-  return <ResearchInsightStatCards insights={cards} className="max-w-none" />;
+  return <ResearchInsightStatCards insights={cards} variant="grid" className="max-w-none" />;
 }
 
 function useDebouncedValue<T>(value: T, delayMs: number): T {
@@ -117,6 +116,10 @@ export default function AdminOppfangetClient({
   researchWebhooksConfigured = true,
   missingResearchWebhookEnvKeys = [],
   spikeBadgeActive = false,
+  interesseApiPath,
+  interesseDefaultExpanded = false,
+  interesseCollapsible = true,
+  embeddedInE2eHub = false,
 }: {
   initialData?: OppfangetListResponse | null;
   initialFilters?: OppfangetFilterInput;
@@ -129,6 +132,11 @@ export default function AdminOppfangetClient({
   researchWebhooksConfigured?: boolean;
   missingResearchWebhookEnvKeys?: string[];
   spikeBadgeActive?: boolean;
+  interesseApiPath?: string;
+  interesseDefaultExpanded?: boolean;
+  interesseCollapsible?: boolean;
+  /** E2E-hub: ikke synk URL til /dashboard/admin/… eller hent API uten auth. */
+  embeddedInE2eHub?: boolean;
 }) {
   const router = useRouter();
   const [data, setData] = useState<OppfangetListResponse | null>(initialData);
@@ -191,10 +199,13 @@ export default function AdminOppfangetClient({
     setQ('');
     const clearedPath = buildOppfangetAdminPath({}, previewParam);
     hydratedQueryRef.current = buildOppfangetListQueryString({}, previewParam);
-    router.replace(clearedPath, { scroll: false });
-  }, [previewParam, router]);
+    if (!embeddedInE2eHub) {
+      router.replace(clearedPath, { scroll: false });
+    }
+  }, [embeddedInE2eHub, previewParam, router]);
 
   useEffect(() => {
+    if (embeddedInE2eHub) return;
     const path = buildOppfangetAdminPath(urlFilters, previewParam);
     if (!urlSyncReadyRef.current) {
       urlSyncReadyRef.current = true;
@@ -206,9 +217,10 @@ export default function AdminOppfangetClient({
       }
     }
     router.replace(path, { scroll: false });
-  }, [urlFilters, previewParam, router]);
+  }, [embeddedInE2eHub, urlFilters, previewParam, router]);
 
   const load = useCallback(() => {
+    if (embeddedInE2eHub) return;
     startTransition(async () => {
       setError('');
       try {
@@ -234,9 +246,10 @@ export default function AdminOppfangetClient({
         setError('Kunne ikke laste Research-listen');
       }
     });
-  }, [queryString]);
+  }, [embeddedInE2eHub, queryString]);
 
   useEffect(() => {
+    if (embeddedInE2eHub) return;
     if (hydratedQueryRef.current === '__hydrated__') {
       hydratedQueryRef.current = queryString;
       return;
@@ -246,7 +259,7 @@ export default function AdminOppfangetClient({
     }
     hydratedQueryRef.current = queryString;
     load();
-  }, [load, queryString]);
+  }, [embeddedInE2eHub, load, queryString]);
 
   useEffect(() => {
     setData(initialData);
@@ -277,7 +290,11 @@ export default function AdminOppfangetClient({
         />
       ) : null}
 
-      {!mockMode ? <OppfangetInteresseSignalerPanel /> : null}
+      <OppfangetInteresseSignalerPanel
+        apiPath={interesseApiPath}
+        collapsible={interesseCollapsible}
+        defaultExpanded={interesseDefaultExpanded}
+      />
 
       {data ? <OppfangetStatusInsights counts={data.counts} filteredTotal={rows.length} /> : null}
 
@@ -396,26 +413,18 @@ export default function AdminOppfangetClient({
         />
       ) : null}
 
-      {!mockMode && data ? (
-        <OppfangetRedditArkivPanel
-          redditSignalTotal={data.redditSignalTotal}
-          adminUserId={adminUserId}
-          researchBriefsByCluster={initialResearchBriefsByCluster}
-          researchTopicsByRedditId={initialResearchTopicsByRedditId}
-          devPreview={devPreview}
-        />
-      ) : null}
-
       {rows.length > 0 ? (
-        <ResearchAnimatedGroup preset="fade" className="space-y-6" asChild="article">
-          <OppfangetMobileCards
-            rows={rows}
-            adminUserId={adminUserId}
-            researchBriefsByCluster={initialResearchBriefsByCluster}
-            researchTopicsByCluster={initialResearchTopicsByCluster}
-            researchTopicsByRedditId={initialResearchTopicsByRedditId}
-            devPreview={devPreview}
-          />
+        <ResearchAnimatedGroup preset="fade" className="space-y-6">
+          <div className="space-y-3 md:hidden">
+            <OppfangetMobileCards
+              rows={rows}
+              adminUserId={adminUserId}
+              researchBriefsByCluster={initialResearchBriefsByCluster}
+              researchTopicsByCluster={initialResearchTopicsByCluster}
+              researchTopicsByRedditId={initialResearchTopicsByRedditId}
+              devPreview={devPreview}
+            />
+          </div>
           <OppfangetDesktopTable
             rows={rows}
             adminUserId={adminUserId}

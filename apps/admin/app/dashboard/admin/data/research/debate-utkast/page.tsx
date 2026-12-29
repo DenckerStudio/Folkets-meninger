@@ -20,22 +20,12 @@ export default async function AdminDebateDraftsPage({ searchParams }: PageProps)
 
   return (
     <ResearchLayoutShell active="debatt">
-      <div className="space-y-6">
-        <div>
-          <h2 className="text-xl font-bold text-foreground">Debattutkast til vurdering</h2>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-            Oppsummerte debattfunn som utkast til blogg, systemgenerert folkets mening og sakskobling.
-            Ingenting publiseres uten eksplisitt godkjenning.
-          </p>
-        </div>
-
-        <div data-testid="research-debatt-root">
-          <DebateSummaryDraftsClient
-            initialPackages={packages}
-            tableMissing={tableMissing}
-            filterTopicId={topicId}
-          />
-        </div>
+      <div data-testid="research-debatt-root">
+        <DebateSummaryDraftsClient
+          initialPackages={packages}
+          tableMissing={tableMissing}
+          filterTopicId={topicId}
+        />
       </div>
     </ResearchLayoutShell>
   );

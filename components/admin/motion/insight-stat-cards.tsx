@@ -33,7 +33,9 @@ export function ResearchInsightStatCards({
     <div
       className={cn(
         'w-full gap-2.5',
-        variant === 'grid' ? 'grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' : 'flex flex-col',
+        variant === 'grid'
+          ? 'grid grid-flow-col auto-cols-fr gap-2.5 overflow-x-auto pb-1 sm:grid-flow-row sm:auto-cols-auto sm:grid-cols-2 lg:flex lg:flex-nowrap lg:overflow-visible'
+          : 'flex flex-col',
         className,
       )}
     >

@@ -164,7 +164,7 @@ export function ResearchSakssokClient({ initialRows, feedStatus, fagmedierMissin
       : undefined;
 
   const progressStep =
-    active?.status === 'done' ? 3 : active?.status === 'running' ? 2 : active ? 1 : 0;
+    active?.status === 'done' ? 4 : active?.status === 'running' ? 2 : active ? 1 : 0;
 
   return (
     <div className="space-y-8" data-testid="research-sakssok-root">
@@ -237,7 +237,7 @@ export function ResearchSakssokClient({ initialRows, feedStatus, fagmedierMissin
                 </div>
                 {active && progressStep > 0 ? (
                   <ResearchTimeline
-                    defaultValue={progressStep}
+                    value={progressStep}
                     className="mt-4"
                     data-testid="sakssok-progress-timeline"
                   >

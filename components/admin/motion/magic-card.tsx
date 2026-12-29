@@ -28,14 +28,19 @@ interface ResearchMagicCardProps extends Omit<HTMLMotionProps<'div'>, 'children'
 
 type ResetReason = 'enter' | 'leave' | 'global' | 'init';
 
+/** Theme tokens are full colors (oklch/hex), not HSL components — use color-mix for alpha. */
+const DEFAULT_GRADIENT_COLOR = 'color-mix(in oklab, var(--brand) 8%, transparent)';
+const DEFAULT_GRADIENT_FROM = 'color-mix(in oklab, var(--brand) 35%, transparent)';
+const DEFAULT_GRADIENT_TO = 'color-mix(in oklab, var(--brand) 5%, transparent)';
+
 export function ResearchMagicCard({
   children,
   className,
   gradientSize = 160,
-  gradientColor = 'hsl(var(--brand) / 0.08)',
+  gradientColor = DEFAULT_GRADIENT_COLOR,
   gradientOpacity = 0.45,
-  gradientFrom = 'hsl(var(--brand) / 0.35)',
-  gradientTo = 'hsl(var(--brand) / 0.05)',
+  gradientFrom = DEFAULT_GRADIENT_FROM,
+  gradientTo = DEFAULT_GRADIENT_TO,
   style,
   onPointerMove,
   onPointerEnter,
@@ -48,11 +53,11 @@ export function ResearchMagicCard({
   const mouseY = useMotionValue(-gradientSize);
 
   const borderBackground = useMotionTemplate`
-    linear-gradient(hsl(var(--background)) 0 0) padding-box,
+    linear-gradient(var(--background) 0 0) padding-box,
     radial-gradient(${gradientSize}px circle at ${mouseX}px ${mouseY}px,
       ${gradientFrom},
       ${gradientTo},
-      hsl(var(--border)) 100%
+      var(--border) 100%
     ) border-box
   `;
 

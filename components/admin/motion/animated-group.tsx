@@ -40,30 +40,32 @@ const defaultContainerVariants: Variants = {
   },
 };
 
+/** Content stays visible (opacity 1) — motion is positional only unless a preset adds filter/scale. */
 const defaultItemVariants: Variants = {
-  hidden: { opacity: 0 },
+  hidden: { opacity: 1, y: 4 },
   visible: {
     opacity: 1,
-    transition: { duration: 0.2, ease: [0.23, 1, 0.32, 1] },
+    y: 0,
+    transition: { duration: 0.18, ease: [0.23, 1, 0.32, 1] },
   },
 };
 
 const presetVariants: Record<ResearchAnimatedGroupPreset, Variants> = {
   fade: {},
   slide: {
-    hidden: { y: 8, opacity: 0 },
+    hidden: { y: 8, opacity: 1 },
     visible: { y: 0, opacity: 1, transition: { duration: 0.2, ease: [0.23, 1, 0.32, 1] } },
   },
   scale: {
-    hidden: { scale: 0.98, opacity: 0 },
+    hidden: { scale: 0.98, opacity: 1 },
     visible: { scale: 1, opacity: 1, transition: { duration: 0.2 } },
   },
   blur: {
-    hidden: { filter: 'blur(4px)', opacity: 0 },
+    hidden: { filter: 'blur(4px)', opacity: 1 },
     visible: { filter: 'blur(0px)', opacity: 1, transition: { duration: 0.2 } },
   },
   'blur-slide': {
-    hidden: { filter: 'blur(4px)', y: 8, opacity: 0 },
+    hidden: { filter: 'blur(4px)', y: 8, opacity: 1 },
     visible: {
       filter: 'blur(0px)',
       y: 0,
@@ -72,7 +74,7 @@ const presetVariants: Record<ResearchAnimatedGroupPreset, Variants> = {
     },
   },
   zoom: {
-    hidden: { scale: 0.92, opacity: 0 },
+    hidden: { scale: 0.92, opacity: 1 },
     visible: {
       scale: 1,
       opacity: 1,
@@ -80,7 +82,7 @@ const presetVariants: Record<ResearchAnimatedGroupPreset, Variants> = {
     },
   },
   flip: {
-    hidden: { rotateX: -12, opacity: 0 },
+    hidden: { rotateX: -12, opacity: 1 },
     visible: {
       rotateX: 0,
       opacity: 1,
@@ -88,7 +90,7 @@ const presetVariants: Record<ResearchAnimatedGroupPreset, Variants> = {
     },
   },
   bounce: {
-    hidden: { y: -8, opacity: 0 },
+    hidden: { y: -8, opacity: 1 },
     visible: {
       y: 0,
       opacity: 1,
@@ -96,11 +98,11 @@ const presetVariants: Record<ResearchAnimatedGroupPreset, Variants> = {
     },
   },
   rotate: {
-    hidden: { rotate: -6, opacity: 0 },
+    hidden: { rotate: -6, opacity: 1 },
     visible: { rotate: 0, opacity: 1, transition: { duration: 0.2 } },
   },
   swing: {
-    hidden: { rotate: -4, opacity: 0 },
+    hidden: { rotate: -4, opacity: 1 },
     visible: {
       rotate: 0,
       opacity: 1,

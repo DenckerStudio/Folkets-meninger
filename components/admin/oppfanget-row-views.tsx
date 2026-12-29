@@ -12,10 +12,7 @@ import { formatSensitiveTemaCell } from '@/lib/admin/oppfanget/sensitive-categor
 import type { OppfangetClusterRow, OppfangetRedditRow, OppfangetRow } from '@/lib/admin/oppfanget/types';
 import { isOppfangetRedditRow } from '@/lib/admin/oppfanget/types';
 import { REEL_TEXT_HIT } from '@/lib/polls/reel-tap-targets';
-import {
-  ResearchRowActions,
-  ResearchRowTableCells,
-} from '@/components/admin/research-row-actions';
+import { ResearchRowActions } from '@/components/admin/research-row-actions';
 import type { ResearchBriefsByKind } from '@/lib/admin/research/service';
 import type { ResearchTopicSnapshot } from '@/lib/admin/research/topic-types';
 import { ResearchTopicUseFindingButton } from '@/components/admin/research-topic-use-finding-button';
@@ -35,7 +32,6 @@ import {
 import { createAppDateTimeFormat } from '@/lib/format/date';
 import { cn } from '@/lib/utils';
 
-const cellClass = 'min-w-0 overflow-hidden break-words px-2 py-1.5 align-top text-xs';
 const mobileTextLinkClass = cn(
   REEL_TEXT_HIT,
   'gap-1 text-xs font-medium text-brand hover:underline',
@@ -216,7 +212,7 @@ function RedditTitleCell({ row, desktopTable = false }: { row: OppfangetRedditRo
   );
 }
 
-function RedditDesktopRow({
+function OppfangetRedditDesktopCard({
   row,
   topicSnapshot,
   devPreview,
@@ -226,47 +222,119 @@ function RedditDesktopRow({
   devPreview?: string;
 }) {
   return (
-    <tr key={row.id} className="group hover:bg-muted/20">
-      <td className={cellClass}>
-        <RedditTitleCell row={row} desktopTable />
-      </td>
-      <td className={cn(cellClass, 'w-28 max-w-[7rem] pr-3')}>
-        <span className="text-xs text-muted-foreground">—</span>
-      </td>
-      <td className={cellClass}>
-        <span className="text-xs text-muted-foreground">—</span>
-      </td>
-      <td className={cellClass}>
-        <p className="text-xs text-foreground">{redditSnapshotUpdatedLabel(row.snapshotAt)}</p>
-      </td>
-      <td className={cellClass}>
-        <span className="text-xs text-muted-foreground">—</span>
-      </td>
-      <td className={cn(cellClass, 'text-muted-foreground')}>—</td>
-      <td className={cellClass}>—</td>
-      <td className={cellClass}>
-        <div className="space-y-2">
-          <ResearchOppfangetRedditRelatedNav
-            signalId={row.id}
-            researchTopicId={topicSnapshot?.topicId}
+    <li className="rounded-xl border border-border bg-card p-4 text-sm shadow-sm">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <RedditSubredditBadge subreddit={row.subreddit} />
+        <p className="text-xs text-muted-foreground">{redditSnapshotUpdatedLabel(row.snapshotAt)}</p>
+      </div>
+      <RedditTitleCell row={row} />
+      <RedditEngagementMeta row={row} />
+      <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+        <div>
+          <p className="font-medium text-muted-foreground">Sak</p>
+          <div className="mt-0.5">
+            <RedditRelatedIssueCell row={row} />
+          </div>
+        </div>
+        <div>
+          <p className="font-medium text-muted-foreground">Koblinger</p>
+          <div className="mt-1 space-y-2">
+            <ResearchOppfangetRedditRelatedNav
+              signalId={row.id}
+              researchTopicId={topicSnapshot?.topicId}
+              devPreview={devPreview}
+            />
+            <ResearchTopicUseFindingButton
+              sourceKind="reddit"
+              redditSignalId={row.id}
+              title={row.title}
+              initialSnapshot={topicSnapshot}
+              compact
+            />
+          </div>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function OppfangetClusterDesktopCard({
+  row,
+  researchBriefsByCluster,
+  researchTopicsByCluster,
+  devPreview,
+}: {
+  row: OppfangetClusterRow;
+  researchBriefsByCluster: Record<string, ResearchBriefsByKind>;
+  researchTopicsByCluster: Record<string, ResearchTopicSnapshot>;
+  devPreview?: string;
+}) {
+  const sensitiveLabel = row.sensitive
+    ? formatSensitiveTemaCell(row.sensitive, row.sensitiveCategory)
+    : null;
+  const pollLink = oppfangetPollLink(row);
+
+  return (
+    <li className="rounded-xl border border-border bg-card p-4 text-sm shadow-sm">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0 flex-1 space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <TitleCell row={row} showTypeMeta />
+            <StatusBadge row={row} />
+          </div>
+          <dl className="grid gap-3 text-xs sm:grid-cols-2 xl:grid-cols-3">
+            <div>
+              <dt className="font-medium text-muted-foreground">Kilder</dt>
+              <dd className="mt-0.5">
+                <SourcesList row={row} />
+              </dd>
+            </div>
+            <div>
+              <dt className="font-medium text-muted-foreground">Dato</dt>
+              <dd className="mt-0.5">
+                <DesktopDateLines firstSeenAt={row.firstSeenAt} lastSeenAt={row.lastSeenAt} />
+              </dd>
+            </div>
+            <div>
+              <dt className="font-medium text-muted-foreground">Skala</dt>
+              <dd className="mt-0.5 break-words">
+                {formatOppfangetScale(row)}
+                {row.scale?.sourceUrl ? <ScaleSourceLink url={row.scale.sourceUrl} /> : null}
+              </dd>
+            </div>
+            {sensitiveLabel ? (
+              <div>
+                <dt className="font-medium text-muted-foreground">Sensitivt tema</dt>
+                <dd className="mt-0.5">{sensitiveLabel}</dd>
+              </div>
+            ) : null}
+            {pollLink ? (
+              <div>
+                <dt className="font-medium text-muted-foreground">Åpne</dt>
+                <dd className="mt-0.5">
+                  <PollLinkCell row={row} />
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+          <ResearchOppfangetClusterRelatedNav
+            clusterId={row.id}
+            researchTopicId={researchTopicsByCluster[row.id]?.topicId}
             devPreview={devPreview}
           />
-          <ResearchTopicUseFindingButton
-            sourceKind="reddit"
-            redditSignalId={row.id}
-            title={row.title}
-            initialSnapshot={topicSnapshot}
-            compact
+        </div>
+        <div className="w-full shrink-0 lg:w-auto lg:min-w-[8.5rem]">
+          <p className="mb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground lg:text-right">
+            Handlinger
+          </p>
+          <ResearchRowActions
+            clusterId={row.id}
+            variant="table-compact"
+            initialBriefsByKind={researchBriefsByCluster[row.id] ?? {}}
           />
         </div>
-      </td>
-      <td
-        className={cn(
-          cellClass,
-          'sticky right-0 z-10 bg-background shadow-[-6px_0_12px_-8px_rgba(0,0,0,0.12)] group-hover:bg-[color-mix(in_oklch,var(--color-muted)_20%,var(--color-background))]',
-        )}
-      />
-    </tr>
+      </div>
+    </li>
   );
 }
 
@@ -398,7 +466,6 @@ function MobileDateLines({ firstSeenAt, lastSeenAt }: { firstSeenAt: string; las
 
 export function OppfangetDesktopTable({
   rows,
-  adminUserId,
   researchBriefsByCluster = {},
   researchTopicsByCluster = {},
   researchTopicsByRedditId = {},
@@ -411,105 +478,27 @@ export function OppfangetDesktopTable({
   researchTopicsByRedditId?: Record<string, ResearchTopicSnapshot>;
   devPreview?: string;
 }) {
-  const statusCell = cn(cellClass, 'w-28 max-w-[7rem] pr-3');
-  const headBase = 'px-2 py-1.5 font-medium';
-
   return (
-    <div className="hidden md:block">
-      <p className="mb-2 text-xs text-muted-foreground lg:hidden">
-        Tabellen kan rulles sideveis på smale skjermer.
-      </p>
-      <div className="max-w-full overflow-x-auto rounded-xl border border-border">
-        <table className="w-full min-w-[68rem] table-fixed text-left text-xs leading-snug">
-          <colgroup>
-            <col className="min-w-[14rem]" />
-            <col className="w-28" />
-            <col className="w-[11rem]" />
-            <col className="w-[11rem]" />
-            <col className="w-24" />
-            <col className="w-16" />
-            <col className="w-[5.5rem]" />
-            <col className="w-[9.5rem]" />
-            <col className="w-[6.75rem]" />
-          </colgroup>
-          <thead className="border-b border-border bg-muted/40 text-[10px] uppercase tracking-wide text-muted-foreground">
-            <tr>
-              <th className={headBase}>Tittel</th>
-              <th className={cn(headBase, 'w-28 pr-3')}>Status</th>
-              <th className={headBase}>Kilder</th>
-              <th className={headBase}>Dato</th>
-              <th className={headBase}>Skala</th>
-              <th className={headBase}>Sensitivt tema</th>
-              <th className={headBase}>Åpne</th>
-              <th className={headBase}>Research</th>
-              <th
-                className={cn(
-                  headBase,
-                  'sticky right-0 z-20 w-[6.75rem] bg-muted/95 shadow-[-6px_0_12px_-8px_rgba(0,0,0,0.25)] backdrop-blur-sm',
-                )}
-              >
-                <span className="sr-only">Handlinger</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {rows.map((row) =>
-              isOppfangetRedditRow(row) ? (
-                <RedditDesktopRow
-                  key={row.id}
-                  row={row}
-                  topicSnapshot={researchTopicsByRedditId[row.id]}
-                  devPreview={devPreview}
-                />
-              ) : (
-              <tr key={row.id} className="group hover:bg-muted/20">
-                <td className={cellClass}>
-                  <TitleCell row={row} showTypeMeta desktopTable />
-                  <div className="mt-2">
-                    <ResearchOppfangetClusterRelatedNav
-                      clusterId={row.id}
-                      researchTopicId={researchTopicsByCluster[row.id]?.topicId}
-                      devPreview={devPreview}
-                    />
-                  </div>
-                </td>
-                <td className={statusCell}>
-                  <StatusBadge row={row} />
-                </td>
-                <td className={cellClass}>
-                  <SourcesList row={row} />
-                </td>
-                <td className={cellClass}>
-                  <DesktopDateLines firstSeenAt={row.firstSeenAt} lastSeenAt={row.lastSeenAt} />
-                </td>
-                <td className={cellClass}>
-                  <div className="break-words">{formatOppfangetScale(row)}</div>
-                  {row.scale?.sourceUrl ? <ScaleSourceLink url={row.scale.sourceUrl} /> : null}
-                </td>
-                <td className={cn(cellClass, 'text-muted-foreground')}>
-                  {formatSensitiveTemaCell(row.sensitive, row.sensitiveCategory)}
-                </td>
-                <td className={cellClass}>
-                  <PollLinkCell row={row} />
-                </td>
-                <ResearchRowTableCells
-                  clusterId={row.id}
-                  initialBriefsByKind={researchBriefsByCluster[row.id] ?? {}}
-                  researchCellClassName={cellClass}
-                  actionsCellClassName={cn(
-                    cellClass,
-                    'sticky right-0 z-10 bg-background shadow-[-6px_0_12px_-8px_rgba(0,0,0,0.12)] group-hover:bg-[color-mix(in_oklch,var(--color-muted)_20%,var(--color-background))]',
-                  )}
-                  topicSnapshot={researchTopicsByCluster[row.id]}
-                  clusterTitle={row.title}
-                />
-              </tr>
-              ),
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <ul className="hidden md:flex md:flex-col md:gap-3" aria-label="Oppfanget-liste">
+      {rows.map((row) =>
+        isOppfangetRedditRow(row) ? (
+          <OppfangetRedditDesktopCard
+            key={row.id}
+            row={row}
+            topicSnapshot={researchTopicsByRedditId[row.id]}
+            devPreview={devPreview}
+          />
+        ) : (
+          <OppfangetClusterDesktopCard
+            key={row.id}
+            row={row}
+            researchBriefsByCluster={researchBriefsByCluster}
+            researchTopicsByCluster={researchTopicsByCluster}
+            devPreview={devPreview}
+          />
+        ),
+      )}
+    </ul>
   );
 }
 
@@ -590,7 +579,7 @@ export function OppfangetMobileCards({
                 <dd className="mt-1">
                   <ResearchRowActions
                     clusterId={row.id}
-                    variant="full"
+                    variant="table-compact"
                     initialBriefsByKind={researchBriefsByCluster[row.id] ?? {}}
                   />
                 </dd>

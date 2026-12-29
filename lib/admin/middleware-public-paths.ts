@@ -61,8 +61,10 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
   if (isSakssokE2eMode()) {
     if (pathname === '/e2e/admin-sakssok') return true;
   }
-  if (isResearchTabsE2eMode() && pathname === '/e2e/admin-research-tabs') {
-    return true;
+  if (isResearchTabsE2eMode()) {
+    if (pathname === '/e2e/admin-research-tabs') return true;
+    if (pathname.startsWith('/api/e2e/admin-research-tabs/')) return true;
+    if (pathname.startsWith('/api/e2e/oppfanget/interesse-signaler')) return true;
   }
   if (isAdminDatakilderIndeksE2eMode()) {
     if (pathname === '/e2e/admin-datakilder-indeks') return true;

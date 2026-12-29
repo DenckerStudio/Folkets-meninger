@@ -103,8 +103,12 @@ function DeltaBadge({ value }: { value: number | null }) {
 
 export function OppfangetInteresseSignalerPanel({
   apiPath = '/api/admin/oppfanget/interesse-signaler',
+  collapsible = false,
+  defaultExpanded = false,
 }: {
   apiPath?: string;
+  collapsible?: boolean;
+  defaultExpanded?: boolean;
 }) {
   const router = useRouter();
   const [data, setData] = useState<InteresseSignalerPayload | null>(null);
@@ -166,19 +170,17 @@ export function OppfangetInteresseSignalerPanel({
   const showTopics = run && !run.empty && run.topics.length > 0;
   const showFagSaker = run && !run.empty && (run.fagSaker?.length ?? 0) > 0;
 
-  return (
-    <section
-      className="space-y-4 rounded-xl border border-border bg-card p-4"
-      data-testid="oppfanget-interesse-signaler"
-      aria-labelledby="oppfanget-interesse-signaler-heading"
-    >
+  const inner = (
+    <>
       <div className="space-y-2">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h2 id="oppfanget-interesse-signaler-heading" className="text-lg font-semibold text-foreground">
-              Interessesignaler
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
+            {!collapsible ? (
+              <h2 id="oppfanget-interesse-signaler-heading" className="text-lg font-semibold text-foreground">
+                Interessesignaler
+              </h2>
+            ) : null}
+            <p className={cn('text-sm text-muted-foreground', !collapsible && 'mt-1')}>
               {data?.signalNote ?? 'Interessesignal, ikke offentlig mening'}. Viser aktivitet på Bluesky og i
               norske nyhetskilder de siste {data?.windowHours ?? 48} timene — ikke et mål på hva folk mener.
             </p>
@@ -401,6 +403,34 @@ export function OppfangetInteresseSignalerPanel({
           </ul>
         </details>
       ) : null}
+    </>
+  );
+
+  if (collapsible) {
+    return (
+      <section
+        className="rounded-xl border border-border bg-card p-4"
+        data-testid="oppfanget-interesse-signaler"
+        aria-labelledby="oppfanget-interesse-signaler-heading"
+      >
+        <details open={defaultExpanded}>
+          <summary className="cursor-pointer list-none text-lg font-semibold text-foreground marker:content-none [&::-webkit-details-marker]:hidden">
+            <span id="oppfanget-interesse-signaler-heading">Interessesignaler</span>
+            <span className="ml-2 text-sm font-normal text-muted-foreground">(klikk for å utvide)</span>
+          </summary>
+          <div className="mt-4 space-y-4">{inner}</div>
+        </details>
+      </section>
+    );
+  }
+
+  return (
+    <section
+      className="space-y-4 rounded-xl border border-border bg-card p-4"
+      data-testid="oppfanget-interesse-signaler"
+      aria-labelledby="oppfanget-interesse-signaler-heading"
+    >
+      {inner}
     </section>
   );
 }

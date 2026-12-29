@@ -1,12 +1,46 @@
 import type { DebateSummaryPackageRow } from '@/lib/admin/research/debate-summary-drafts';
 import type { AdminResearchArgumentMapsView } from '@/lib/admin/research/argument-maps/types';
 import type { SakssokFeedStatusRow } from '@/components/admin/motion/sakssok-source-overview';
+import type { RedditClusterListFilters } from '@/lib/reddit-signals/cluster-types';
+import { buildRedditSignalsFixtureList } from '@/lib/reddit-signals/mock-fixture';
+import {
+  aggregateRedditClusters,
+  countUnclusteredSignals,
+} from '@/lib/reddit-signals/cluster-aggregate';
+import {
+  filterRedditClusters,
+  sortRedditClusters,
+} from '@/lib/reddit-signals/cluster-sort-filter';
+import { buildRedditLearningStatsFixture } from '@/lib/reddit-signals/learning-stats-fixture';
 import { DEBATE_SUMMARY_SOURCE_LABEL } from '@/lib/research/debate-summaries/constants';
 import {
   sakssokE2eDossier,
   sakssokE2eFactReceipt,
   SAKSSOK_E2E_PROBLEM,
 } from '@/lib/admin/research/sakssok/e2e-fixture';
+
+export function buildResearchE2eClusterData(filters: RedditClusterListFilters) {
+  const { rows } = buildRedditSignalsFixtureList();
+  const allClusters = aggregateRedditClusters(rows);
+  const filtered = filterRedditClusters(allClusters, filters);
+  return {
+    clusters: sortRedditClusters(filtered, filters.sort),
+    totalClusters: allClusters.length,
+    filteredTotal: filtered.length,
+    unclusteredCount: countUnclusteredSignals(rows),
+    previewFixture: true,
+    tableMissing: false,
+    tableMissingMessage: null,
+  };
+}
+
+export const researchE2eLearningStats = {
+  rows: buildRedditLearningStatsFixture(),
+  viewMissing: false,
+  viewMissingMessage: null,
+  loadError: false,
+  loadErrorMessage: null,
+};
 
 export const researchE2eSakssokRows = [
   {
@@ -74,7 +108,7 @@ export function buildResearchE2eDebatePackages(): DebateSummaryPackageRow[] {
           author_kind: 'system',
           title: 'Debattoppsummering: FSD i Norge',
           excerpt: 'Korte punkter fra kilder og kommentarer — ikke publisert.',
-          body_md: '## Bakgrunn\nUtkast generert for E2E.',
+          body_md: '## Sakgrunn\nUtkast generert for E2E.\n\n- Punkt én\n- Punkt to',
           slug: 'e2e-debatt-fsd',
           cms_post_id: null,
           cms_slug: null,

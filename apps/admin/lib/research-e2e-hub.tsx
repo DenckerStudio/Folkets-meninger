@@ -10,15 +10,18 @@ import {
 } from '@/components/admin/ops-tools/admin-placement-ops-tools-section';
 import { buildOppfangetMockList } from '@/lib/admin/oppfanget/mock-data';
 import { parseRedditClusterFilters } from '@/lib/reddit-signals/cluster-query';
-import { listRedditClustersForAdmin } from '@/lib/reddit-signals/cluster-service';
-import { loadRedditLearningStatsForAdmin } from '@/lib/reddit-signals/learning-stats-service';
 import type { ResearchLayoutTab } from '@/lib/admin/research/hub-tab';
 import {
+  buildResearchE2eClusterData,
   buildResearchE2eDebatePackages,
   researchE2eArgumentMapsView,
+  researchE2eLearningStats,
   researchE2eSakssokFeedStatus,
   researchE2eSakssokRows,
 } from '@/lib/admin/research/e2e-fixtures';
+
+const RESEARCH_E2E_HINDSIGHT_API = '/api/e2e/admin-research-tabs/hindsight';
+const RESEARCH_E2E_INTERESSE_API = '/api/e2e/oppfanget/interesse-signaler';
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -43,14 +46,18 @@ export async function renderResearchE2eHub(active: ResearchLayoutTab, params: Pa
             researchWebhooksConfigured
             missingResearchWebhookEnvKeys={[]}
             spikeBadgeActive={spikeBadgeActive}
+            interesseApiPath={RESEARCH_E2E_INTERESSE_API}
+            interesseDefaultExpanded
+            interesseCollapsible
+            embeddedInE2eHub
           />
         </ResearchLayoutShell>
       );
     }
     case 'temaer': {
       const clusterFilters = parseRedditClusterFilters(params);
-      const clusterData = await listRedditClustersForAdmin(clusterFilters, preview);
-      const learningStats = await loadRedditLearningStatsForAdmin(preview);
+      const clusterData = buildResearchE2eClusterData(clusterFilters);
+      const learningStats = researchE2eLearningStats;
       return (
         <ResearchLayoutShell active="temaer" spikeBadgeActive={spikeBadgeActive} devPreview={preview}>
           <RedditClustersClient
@@ -60,6 +67,7 @@ export async function renderResearchE2eHub(active: ResearchLayoutTab, params: Pa
             devPreview={preview}
             researchTopicsByCluster={{}}
             hideLegacyRedditUi
+            embeddedInE2eHub
           />
         </ResearchLayoutShell>
       );
@@ -77,13 +85,7 @@ export async function renderResearchE2eHub(active: ResearchLayoutTab, params: Pa
     case 'debatt':
       return (
         <ResearchLayoutShell active="debatt" spikeBadgeActive={spikeBadgeActive}>
-          <div className="space-y-6" data-testid="research-debatt-root">
-            <div>
-              <h2 className="text-xl font-bold text-foreground">Debattutkast til vurdering</h2>
-              <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-                Oppsummerte debattfunn som utkast — ingenting publiseres uten godkjenning.
-              </p>
-            </div>
+          <div data-testid="research-debatt-root">
             <DebateSummaryDraftsClient
               initialPackages={buildResearchE2eDebatePackages()}
               tableMissing={false}
@@ -101,6 +103,8 @@ export async function renderResearchE2eHub(active: ResearchLayoutTab, params: Pa
               title="AI-minne (Hindsight)"
               description="Søk i og legg til felles AI-minne for produkt og redaksjon."
               initialTabId={initialOpsTab}
+              hideSectionHeader
+              hindsightApiBase={RESEARCH_E2E_HINDSIGHT_API}
             />
           </div>
         </ResearchLayoutShell>

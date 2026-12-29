@@ -182,6 +182,7 @@ export default async function AdminResearchPage({ searchParams }: PageProps) {
             title="AI-minne (Hindsight)"
             description="Søk i og legg til felles AI-minne for produkt og redaksjon."
             initialTabId={initialOpsTab}
+            hideSectionHeader
           />
         </div>
       </ResearchLayoutShell>

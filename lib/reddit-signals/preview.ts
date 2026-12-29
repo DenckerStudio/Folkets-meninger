@@ -4,10 +4,13 @@ export function isRedditSignalsFixturePreviewRequested(
   return previewParam === 'fixture';
 }
 
+import { isResearchTabsE2eMode } from '@/lib/admin/research/tabs-e2e-mode';
+
 export function isRedditSignalsFixturePreviewAllowed(
   previewParam: string | null | undefined,
 ): boolean {
   if (!isRedditSignalsFixturePreviewRequested(previewParam)) return false;
+  if (isResearchTabsE2eMode()) return true;
   if (process.env.NODE_ENV === 'production') return false;
   if (process.env.VERCEL_ENV === 'production') return false;
   return true;

@@ -236,6 +236,7 @@ export default function RedditClustersClient({
   devPreview,
   researchTopicsByCluster = {},
   hideLegacyRedditUi = false,
+  embeddedInE2eHub = false,
 }: {
   initialData: RedditClusterListResponse;
   initialFilters: RedditClusterListFilters;
@@ -244,6 +245,7 @@ export default function RedditClustersClient({
   researchTopicsByCluster?: Record<string, ResearchTopicSnapshot>;
   /** Skjul subreddit-statistikk og eldre Reddit-sjargong i UI. */
   hideLegacyRedditUi?: boolean;
+  embeddedInE2eHub?: boolean;
 }) {
   const router = useRouter();
   const [isListPending, startListTransition] = useTransition();
@@ -281,6 +283,7 @@ export default function RedditClustersClient({
   const filtersActive = redditClusterFiltersAreActive(initialFilters);
 
   useEffect(() => {
+    if (embeddedInE2eHub) return;
     if (suppressUrlSyncRef.current) return;
     const path = buildRedditTemaerAdminPath(urlFilters, previewParam);
     if (!urlSyncReadyRef.current) {
@@ -293,7 +296,7 @@ export default function RedditClustersClient({
     startListTransition(() => {
       router.replace(path, { scroll: false });
     });
-  }, [urlFilters, previewParam, router]);
+  }, [embeddedInE2eHub, urlFilters, previewParam, router]);
 
   const clearFilters = () => {
     suppressUrlSyncRef.current = true;
@@ -307,9 +310,11 @@ export default function RedditClustersClient({
       minPosts: null,
       sort: 'posts',
     };
-    startListTransition(() => {
-      router.replace(buildRedditTemaerAdminPath(cleared, previewParam), { scroll: false });
-    });
+    if (!embeddedInE2eHub) {
+      startListTransition(() => {
+        router.replace(buildRedditTemaerAdminPath(cleared, previewParam), { scroll: false });
+      });
+    }
     window.setTimeout(() => {
       suppressUrlSyncRef.current = false;
     }, FILTER_DEBOUNCE_MS + 50);

@@ -27,6 +27,32 @@ async function expectSingleTabBar(page: import('@playwright/test').Page) {
   await expect(page.getByTestId('research-view-tabs')).toHaveCount(1);
 }
 
+async function expectNoHorizontalOverflow(page: import('@playwright/test').Page) {
+  const overflow = await page.evaluate(() => {
+    const shell =
+      document.querySelector('[data-testid="research-e2e-admin-shell"]') ?? document.documentElement;
+    return shell.scrollWidth > shell.clientWidth + 1;
+  });
+  expect(overflow).toBe(false);
+}
+
+async function expectPanelOpaque(page: import('@playwright/test').Page, testId: string) {
+  const panel = page.getByTestId(testId);
+  await expect(panel).toBeVisible();
+  await expect
+    .poll(async () => {
+      return panel.evaluate((el) => {
+        const opacity = window.getComputedStyle(el).opacity;
+        return opacity === '1' || Number.parseFloat(opacity) >= 0.99;
+      });
+    })
+    .toBe(true);
+}
+
+async function settleMotion(page: import('@playwright/test').Page) {
+  await page.waitForTimeout(400);
+}
+
 test.describe('Research hub-faner', () => {
   test.beforeEach(() => {
     test.skip(
@@ -35,13 +61,18 @@ test.describe('Research hub-faner', () => {
     );
   });
 
+  test('E2E-siden bruker admin-skall med sidebar', async ({ page }) => {
+    await page.goto(`${E2E_BASE}?tab=oppfanget`, { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('research-e2e-admin-shell')).toBeVisible();
+  });
+
   for (const tab of TABS) {
     test(`fanen ${tab.id} viser én tabrad og kun sitt panel (desktop)`, async ({ page }) => {
-      await page.goto(`${E2E_BASE}?tab=${tab.id}`, { waitUntil: 'domcontentloaded' });
+      await page.goto(`${E2E_BASE}?tab=${tab.id}`, { waitUntil: 'networkidle' });
       await page.setViewportSize({ width: 1280, height: 900 });
 
       await expectSingleTabBar(page);
-      await expect(page.getByTestId(`research-panel-${tab.id}`)).toBeVisible();
+      await expectPanelOpaque(page, `research-panel-${tab.id}`);
       await expect(page.getByTestId(tab.marker)).toBeVisible({ timeout: 15_000 });
 
       for (const foreignId of ISOLATION[tab.id]) {
@@ -51,7 +82,32 @@ test.describe('Research hub-faner', () => {
       if (tab.id === 'sakssok') {
         await expect(page.getByTestId('sakssok-history-list')).toBeVisible();
         await expect(page.getByTestId('sakssok-dossier-sections')).toBeVisible();
+        const lastStep = page.locator('[data-slot="timeline-item"][data-completed]').last();
+        await expect(lastStep).toBeVisible();
       }
+
+      if (tab.id === 'temaer') {
+        await expect(page.getByText('Kunne ikke hente temaklynger')).toHaveCount(0);
+      }
+
+      if (tab.id === 'ai-minne') {
+        await expect(page.getByText('Laster Hindsight')).toHaveCount(0);
+        await expect(page.getByTestId('admin-hindsight-banks-table')).toBeVisible();
+      }
+
+      if (tab.id === 'debatt') {
+        await expect(page.getByRole('heading', { name: 'Sakgrunn' })).toBeVisible();
+        await expect(page.getByText('## Sakgrunn')).toHaveCount(0);
+      }
+
+      if (tab.id === 'oppfanget') {
+        await expect(page.getByTestId('oppfanget-interesse-signaler')).toBeVisible();
+        const oppfanget = await page.getByTestId('research-oppfanget-root').textContent();
+        expect(oppfanget).toMatch(/\d+/);
+      }
+
+      await settleMotion(page);
+      await expectNoHorizontalOverflow(page);
 
       await page.screenshot({
         path: path.join(ARTIFACT_DIR, `research-tab-${tab.id}-desktop.png`),
@@ -60,11 +116,15 @@ test.describe('Research hub-faner', () => {
     });
 
     test(`fanen ${tab.id} viser én tabrad og kun sitt panel (mobil)`, async ({ page }) => {
-      await page.goto(`${E2E_BASE}?tab=${tab.id}`, { waitUntil: 'domcontentloaded' });
+      await page.goto(`${E2E_BASE}?tab=${tab.id}`, { waitUntil: 'networkidle' });
       await page.setViewportSize({ width: 390, height: 844 });
 
       await expectSingleTabBar(page);
+      await expectPanelOpaque(page, `research-panel-${tab.id}`);
       await expect(page.getByTestId(tab.marker)).toBeVisible();
+
+      await settleMotion(page);
+      await expectNoHorizontalOverflow(page);
 
       await page.screenshot({
         path: path.join(ARTIFACT_DIR, `research-tab-${tab.id}-mobile.png`),

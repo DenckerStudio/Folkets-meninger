@@ -5,6 +5,7 @@ import {
   type AdminOpsToolPlacement,
 } from '@/lib/admin/ops-tools/placements';
 import { AdminOpsToolsTabPanel } from '@/components/admin/ops-tools/admin-ops-tools-tab-panel';
+import { cn } from '@/lib/utils';
 
 type Props = {
   placement: AdminOpsToolPlacement;
@@ -12,6 +13,9 @@ type Props = {
   description?: string;
   initialTabId?: AdminOpsToolId | null;
   queryKey?: string;
+  /** When true, omit section title (e.g. inside Research layout shell). */
+  hideSectionHeader?: boolean;
+  hindsightApiBase?: string;
 };
 
 function resolveInitialTab(
@@ -31,6 +35,8 @@ export function AdminPlacementOpsToolsSection({
   description,
   initialTabId = null,
   queryKey = 'verktoy',
+  hideSectionHeader = false,
+  hindsightApiBase,
 }: Props) {
   const tools = loadAdminOpsToolsForPlacement(placement);
   if (tools.length === 0) {
@@ -40,15 +46,20 @@ export function AdminPlacementOpsToolsSection({
   const resolvedInitial = initialTabId ?? tools[0]?.id ?? null;
 
   return (
-    <section className="space-y-3 border-t border-border pt-8" aria-labelledby={`ops-${placement}`}>
-      <div>
-        <h2 id={`ops-${placement}`} className="text-lg font-semibold text-foreground">
-          {title}
-        </h2>
-        {description ? (
-          <p className="text-sm text-muted-foreground">{description}</p>
-        ) : null}
-      </div>
+    <section
+      className={cn('space-y-3', !hideSectionHeader && 'border-t border-border pt-8')}
+      aria-labelledby={hideSectionHeader ? undefined : `ops-${placement}`}
+    >
+      {hideSectionHeader ? null : (
+        <div>
+          <h2 id={`ops-${placement}`} className="text-lg font-semibold text-foreground">
+            {title}
+          </h2>
+          {description ? (
+            <p className="text-sm text-muted-foreground">{description}</p>
+          ) : null}
+        </div>
+      )}
       <Suspense
         fallback={<p className="text-sm text-muted-foreground">Laster verktøy …</p>}
       >
@@ -57,6 +68,8 @@ export function AdminPlacementOpsToolsSection({
           initialTabId={resolvedInitial}
           queryKey={queryKey}
           ariaLabel={title}
+          hindsightApiBase={hindsightApiBase}
+          hideHindsightHeading={hideSectionHeader}
         />
       </Suspense>
     </section>
