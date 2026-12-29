@@ -173,7 +173,7 @@ export function LandingMobileMenuPanel() {
         <div className="fixed inset-0 z-[80] md:hidden" role="presentation">
           <motion.button
             type="button"
-            className="absolute inset-0 bg-foreground/40 backdrop-blur-[1px]"
+            className="absolute inset-0 bg-black/40 backdrop-blur-[1px]"
             aria-label="Lukk meny"
             onClick={close}
             initial={reducedMotion ? false : { opacity: 0 }}

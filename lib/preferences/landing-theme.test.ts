@@ -6,14 +6,7 @@ import {
   isLandingPath,
 } from '@/lib/preferences/landing-theme';
 
-const expectedExact = [
-  '/',
-  '/innspill',
-  '/om-oss',
-  '/faq',
-  '/stemme-plus',
-  '/blogg',
-];
+const expectedExact = ['/', '/innspill', '/stemme-plus', '/blogg'];
 
 assert.deepEqual([...FORCE_LIGHT_EXACT_PATHS], expectedExact);
 
@@ -25,6 +18,8 @@ for (const prefix of FORCE_LIGHT_PREFIXES) {
   assert.equal(isLandingPath(`${prefix}eksempel`), true, `expected light prefix: ${prefix}`);
 }
 
+assert.equal(isLandingPath(routes.omOss), false);
+assert.equal(isLandingPath(routes.faq), false);
 assert.equal(isLandingPath(routes.personvern), false);
 assert.equal(isLandingPath(routes.vilkar), false);
 assert.equal(isLandingPath(routes.apneData), false);

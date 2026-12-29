@@ -5,8 +5,6 @@ import { routes } from '@/lib/routes';
 export const FORCE_LIGHT_EXACT_PATHS = [
   routes.home,
   routes.innspill,
-  routes.omOss,
-  routes.faq,
   routes.stemmePlus,
   routes.blogg,
 ] as const;

@@ -1,43 +1,51 @@
+/**
+ * Skjermbilder mot kjørende prod-server (`npm run build` + `npm run start` fra repo-roten).
+ * Validerer at CSS og API-mock er på plass før lagring.
+ */
 import { chromium, devices } from '@playwright/test';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const root = dirname(fileURLToPath(import.meta.url));
-const outArg = process.argv[2] ?? 'after';
+const outArg = process.argv[2] ?? 'review-round4';
 const outDir = `/opt/cursor/artifacts/${outArg}`;
 const baseUrl = process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:3000';
 const PREF_KEY = 'folkets:app:preferences';
 
-function buildScreenshotSupportPoolBody() {
-  const start = new Date();
-  start.setUTCDate(start.getUTCDate() + 90);
-  start.setUTCHours(0, 0, 0, 0);
-  return JSON.stringify({
-    pool: {
-      goal_id: 'screenshot-fixture-support-goal',
-      title: 'Oppgradering av sikkerhet & driftskostnader',
-      description: null,
-      target_amount_nok: 5000,
-      period_start: start.toISOString(),
-      period_end: null,
-      raised_nok: 0,
-      percent: 0,
-      remaining_nok: 5000,
-    },
-  });
+const { buildSupportPoolE2eFixturePool } = await import(
+  pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), '../e2e/fixtures/support-pool-fixture.ts')).href
+);
+
+function screenshotPoolPayload() {
+  const pool = buildSupportPoolE2eFixturePool();
+  return { pool, body: JSON.stringify({ pool }) };
 }
+
+const { pool: screenshotPool, body: screenshotSupportPoolBody } = screenshotPoolPayload();
+const expectedStartFragment = new Intl.DateTimeFormat('nb-NO', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'Europe/Oslo',
+}).format(new Date(screenshotPool.period_start));
+
+console.log('screenshot support-pool period_start:', screenshotPool.period_start);
+console.log('expected start label fragment:', expectedStartFragment);
 
 const shots = [
   { name: 'stott-mobile-light', path: '/stott', ...devices['iPhone 13'], theme: 'light' },
   { name: 'stott-mobile-dark', path: '/stott', ...devices['iPhone 13'], theme: 'dark' },
-  { name: 'stott-desktop-light', path: '/stott', viewport: { width: 1280, height: 900 }, theme: 'light' },
-  { name: 'stott-desktop-dark', path: '/stott', viewport: { width: 1280, height: 900 }, theme: 'dark' },
   {
-    name: 'personvern-mobile-light',
-    path: '/personvern',
-    ...devices['iPhone 13'],
+    name: 'stott-desktop-light',
+    path: '/stott',
+    viewport: { width: 1280, height: 900 },
     theme: 'light',
+  },
+  {
+    name: 'stott-desktop-dark',
+    path: '/stott',
+    viewport: { width: 1280, height: 900 },
+    theme: 'dark',
   },
   {
     name: 'personvern-mobile-dark',
@@ -46,16 +54,17 @@ const shots = [
     theme: 'dark',
   },
   {
-    name: 'personvern-desktop-light',
-    path: '/personvern',
-    viewport: { width: 1280, height: 900 },
-    theme: 'light',
-  },
-  {
     name: 'personvern-desktop-dark',
     path: '/personvern',
     viewport: { width: 1280, height: 900 },
     theme: 'dark',
+  },
+  {
+    name: 'mobile-menu-dark-personvern',
+    path: '/personvern',
+    ...devices['iPhone 13'],
+    theme: 'dark',
+    openMobileMenu: true,
   },
 ];
 
@@ -84,7 +93,50 @@ async function applyTheme(page, storageKey, mode) {
   );
 }
 
-const screenshotSupportPoolBody = buildScreenshotSupportPoolBody();
+async function assertStylesLoaded(page) {
+  await page.waitForFunction(
+    () => {
+      const header = document.querySelector('header[data-site-chrome]');
+      if (!header) return false;
+      const nav = header.querySelector('nav');
+      if (!nav) return false;
+      const display = window.getComputedStyle(nav).display;
+      return display === 'flex' || display === '-webkit-flex';
+    },
+    undefined,
+    { timeout: 30_000 },
+  );
+
+  const sheetOk = await page.evaluate(async () => {
+    const href = document.querySelector('link[rel="stylesheet"]')?.getAttribute('href');
+    if (!href) return false;
+    try {
+      const res = await fetch(href, { cache: 'no-store' });
+      return res.ok && (await res.text()).includes('@');
+    } catch {
+      return false;
+    }
+  });
+  if (!sheetOk) {
+    throw new Error('CSS stylesheet failed to load — restart prod server after `npm run build`');
+  }
+}
+
+async function assertStottGoal(page) {
+  await page.getByRole('heading', { name: /Oppgradering av sikkerhet/i }).waitFor({ timeout: 30_000 });
+  const bodyText = await page.locator('main').innerText();
+  if (!bodyText.includes('Innsamlingen starter')) {
+    throw new Error('Expected pre-start copy on /stott');
+  }
+  if (bodyText.includes('1. januar 2027')) {
+    throw new Error('Stale pool date (1. januar 2027) — API mock not applied; got live test data');
+  }
+  if (!bodyText.includes(expectedStartFragment)) {
+    throw new Error(
+      `Expected mocked start date "${expectedStartFragment}" in main copy; got: ${bodyText.slice(0, 500)}`,
+    );
+  }
+}
 
 await mkdir(outDir, { recursive: true });
 
@@ -98,25 +150,50 @@ for (const shot of shots) {
     hasTouch: shot.hasTouch,
     colorScheme: shot.theme,
   });
+
+  await context.route('**/api/stemme-plus/support-pool', (route) => {
+    route.fulfill({ contentType: 'application/json', body: screenshotSupportPoolBody });
+  });
+
   await context.addInitScript(themeInitScript, { storageKey: PREF_KEY, mode: shot.theme });
   const page = await context.newPage();
   page.setDefaultTimeout(120_000);
-  if (shot.path === '/stott') {
-    await page.route('**/api/stemme-plus/support-pool', (route) => {
-      route.fulfill({ contentType: 'application/json', body: screenshotSupportPoolBody });
-    });
-  }
+
   await page.goto(`${baseUrl}${shot.path}`, { waitUntil: 'networkidle', timeout: 120_000 });
   await applyTheme(page, PREF_KEY, shot.theme);
-  await page.waitForTimeout(350);
+  await assertStylesLoaded(page);
+
   if (shot.path === '/stott') {
-    await page
-      .getByRole('heading', { name: /Oppgradering av sikkerhet/i })
-      .waitFor({ timeout: 30_000 });
+    await assertStottGoal(page);
   }
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: join(outDir, `${shot.name}.png`), fullPage: true });
+
+  if (shot.openMobileMenu) {
+    await page.getByRole('button', { name: 'Åpne meny' }).click();
+    await page.getByRole('dialog', { name: 'Mobilmeny' }).waitFor({ state: 'visible' });
+  }
+
+  await page.waitForTimeout(300);
+  const outPath = join(outDir, `${shot.name}.png`);
+  await page.screenshot({ path: outPath, fullPage: !shot.openMobileMenu });
   await context.close();
-  console.log('wrote', join(outDir, `${shot.name}.png`));
+  console.log('wrote', outPath);
 }
+
 await browser.close();
+
+const metaPath = join(outDir, 'capture-meta.json');
+await mkdir(outDir, { recursive: true });
+await writeFile(
+  metaPath,
+  JSON.stringify(
+    {
+      baseUrl,
+      period_start: screenshotPool.period_start,
+      expectedStartLabel: expectedStartFragment,
+      capturedAt: new Date().toISOString(),
+    },
+    null,
+    2,
+  ),
+);
+console.log('wrote', metaPath);
