@@ -207,6 +207,7 @@ jobs:
           export FM_GLOSSARY_E2E_PAGE=1
           export FM_BLOG_UPDATES_E2E_PAGE=1
           export FM_PUBLIC_DONATIONS_ENABLED=1
+          export FM_SUPPORT_POOL_E2E_FIXTURE=1
           npm run start &
           npx --yes wait-on@8.0.1 -t 120000 http://127.0.0.1:3000
           npx playwright test e2e/smoke.spec.ts --grep "landing page loads|om-oss page loads|faq page loads|horinger list page loads|public avstemninger page loads|cron endpoint rejects"
@@ -215,7 +216,7 @@ jobs:
           npx playwright test e2e/blog-post-updates.spec.ts
           npx playwright test e2e/email-otp-paste.spec.ts
           npx playwright test e2e/stemme-plus-paused.spec.ts
-          FM_PUBLIC_DONATIONS_ENABLED=1 npx playwright test e2e/stott-page.spec.ts
+          FM_PUBLIC_DONATIONS_ENABLED=1 FM_SUPPORT_POOL_E2E_FIXTURE=1 npx playwright test e2e/stott-page.spec.ts
           npx playwright test e2e/site-logo-visibility.spec.ts
           npx playwright test e2e/sak-share-single-entry.spec.ts
           CI=1 FM_PWA_E2E_REUSE_SERVER=1 npm run test:e2e:pwa-offline

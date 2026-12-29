@@ -13,6 +13,9 @@ const sectionSrc = readFileSync(
 assert.match(src, /#BA0C2F/);
 assert.match(src, /#00205B/);
 assert.match(src, /formatSupportPoolPercent/);
+assert.match(src, /var\(--color-muted\)/);
+assert.doesNotMatch(src, /hsl\(var\(--muted\)\)/);
+assert.match(src, /isBeforeSupportPoolPeriodStart/);
 assert.match(sectionSrc, /json\.pool/);
 
 console.log('lib/stemme-plus/support-pool-heart.test.ts: ok');
