@@ -5,8 +5,8 @@ import { Users } from 'lucide-react';
 import { AdminEmailGrant } from '@/components/admin/admin-email-grant';
 import { AdminUsersTable } from '@/components/admin/admin-users-table';
 import { AdminBackLink } from '@/admin-components/admin-app-shell';
-import { EmptyState } from '@/components/dashboard/empty-state';
-import { AnimatedTabs } from '@/components/ui/animated-tabs';
+import { AdminAnimatedTabs } from '@/components/admin/animated';
+import { AdminEmptyState } from '@/components/admin/animated/admin-empty-state';
 
 type AdminsResponse = { admins: { userId: string; email: string | null }[] };
 
@@ -102,7 +102,7 @@ function AdminBrukereAdminsPanel() {
         ))}
       </ul>
       {admins.length === 0 && !pending ? (
-        <EmptyState
+        <AdminEmptyState
           compact
           title="Ingen administratorer funnet"
           description="Gi admin-tilgang med e-post under."
@@ -140,7 +140,7 @@ export default function AdminBrukereClient({
         </p>
       </div>
 
-      <AnimatedTabs
+      <AdminAnimatedTabs
         tabs={TABS}
         activeId={tab}
         onSelect={(id) => setTab(id as TabId)}

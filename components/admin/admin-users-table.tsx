@@ -70,7 +70,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { EmptyState } from '@/components/dashboard/empty-state';
+import { AdminEmptyState } from '@/components/admin/animated/admin-empty-state';
 import { cn } from '@/lib/utils';
 
 type ListResponse = {
@@ -758,7 +758,7 @@ export function AdminUsersTable(props: AdminUsersTableProps = {}) {
       <div className="overflow-hidden rounded-xl border border-border bg-card">
         {showError ? (
           <div className="space-y-4 p-6" data-state="error">
-            <EmptyState
+            <AdminEmptyState
               compact
               title={misconfigured ? 'Brukeradmin utilgjengelig' : 'Kunne ikke laste brukere'}
               description={loadError ?? ''}
@@ -777,7 +777,7 @@ export function AdminUsersTable(props: AdminUsersTableProps = {}) {
           </div>
         ) : showEmpty ? (
           <div className="p-6" data-state="empty">
-            <EmptyState
+            <AdminEmptyState
               compact
               title="Ingen brukere funnet"
               description="Prøv et annet søk eller filter."

@@ -15,6 +15,8 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
 import type { AdminCmsSidebarLink } from '@/lib/cms/admin-entry';
 import { adminMobileChromeCssVars } from '@/lib/admin/mobile-chrome';
+import { AdminInView } from '@/components/admin/animated/in-view';
+import { AdminMotionProvider } from '@/components/admin/animated/motion-provider';
 import { cn } from '@/lib/utils';
 
 type AdminAppShellProps = {
@@ -36,6 +38,7 @@ export function AdminAppShell({
   commandQuickActionFetcher,
 }: AdminAppShellProps) {
   return (
+    <AdminMotionProvider>
     <TooltipProvider delay={0}>
       <SidebarProvider
         defaultOpen
@@ -70,7 +73,9 @@ export function AdminAppShell({
                   'text-[0.9375rem] leading-relaxed text-foreground sm:text-base',
                 )}
               >
-                {children}
+                <AdminInView once viewOptions={{ margin: '-40px 0px -40px 0px' }}>
+                  {children}
+                </AdminInView>
               </div>
             </div>
           </div>
@@ -78,6 +83,7 @@ export function AdminAppShell({
         <AdminMobileBottomNav navBadgeCounts={navBadgeCounts} cmsLink={cmsLink} />
       </SidebarProvider>
     </TooltipProvider>
+    </AdminMotionProvider>
   );
 }
 
