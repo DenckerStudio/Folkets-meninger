@@ -1,16 +1,18 @@
 /**
- * Fagmedier + Lovdata (lokal Meilisearch) for standard saksemner.
- * npx tsx scripts/verify-sakssok-full-subjects.ts /path/to/fagmedier.json
+ * Fagmedier + Lovdata (lokal Meilisearch) — samme sti som prod (`profileForSubSearch` + REVIEW5-hint der tilgjengelig).
+ * npx tsx scripts/verify-sakssok-full-subjects.ts [/path/to/fagmedier.json]
  */
 import { readFile } from 'node:fs/promises';
 import type { FagmedierArticleRow } from '@/lib/admin/research/fagmedier/service';
 import { deriveLegalSearchQueries, rankLovdataByRelevance } from '@/lib/admin/research/sakssok/legal-search-terms';
 import { rankFagmedierForQuery, fagmedierRowsToHits } from '@/lib/admin/research/sakssok/fagmedier-hits';
-import {
-  deterministicQueryExpansion,
-  proposeLegalSearchHintsWithLocalAi,
-} from '@/lib/admin/research/sakssok/local-ai';
+import { deterministicQueryExpansion } from '@/lib/admin/research/sakssok/local-ai';
 import { buildCorpusVocabulary } from '@/lib/admin/research/sakssok/norwegian-query';
+import { REVIEW5_LEGAL_HINTS } from '@/lib/admin/research/sakssok/review5-legal-hints';
+import {
+  profileForSubSearch,
+  type SakssokJobSearchContext,
+} from '@/lib/admin/research/sakssok/search-context';
 import { createRelevanceProfile } from '@/lib/admin/research/sakssok/query-terms';
 import { searchLovdataParagraphsMulti } from '@/lib/lovdata/meilisearch-index';
 
@@ -53,41 +55,57 @@ async function loadArticles(path: string): Promise<FagmedierArticleRow[]> {
   return out;
 }
 
-async function runSubject(
-  query: string,
+function buildJobContext(
+  problem: string,
   articles: FagmedierArticleRow[],
   corpusHays: string[],
-  corpusVocabulary: Set<string>,
-) {
-  const extra = deterministicQueryExpansion(query, corpusVocabulary);
-  const profile = createRelevanceProfile({
+): SakssokJobSearchContext {
+  const corpusVocabulary = buildCorpusVocabulary(corpusHays);
+  const extra = deterministicQueryExpansion(problem, corpusVocabulary);
+  const problemProfile = createRelevanceProfile({
     corpusHays,
-    query,
+    query: problem,
     extraTerms: extra,
     corpusVocabulary,
   });
-  const fagTop = rankFagmedierForQuery(articles, profile).slice(0, 5);
-  const news = fagmedierRowsToHits({ articles, query, extraTerms: extra, profile, limit: 12 });
-  const aiHints = await proposeLegalSearchHintsWithLocalAi(query);
-  const hints = aiHints ?? { norwegianTerms: [], lawTitles: [], englishTerms: [] };
+  return {
+    problemStatement: problem,
+    fagmedierArticles: articles,
+    fagmedierError: null,
+    fagmedierTruncated: false,
+    corpusHays,
+    corpusVocabulary,
+    problemExtraTerms: extra,
+    problemProfile,
+    newsContext: [],
+    legalHints:
+      REVIEW5_LEGAL_HINTS[problem] ?? { norwegianTerms: [], lawTitles: [], englishTerms: [] },
+  };
+}
+
+async function runSubject(query: string, jobCtx: SakssokJobSearchContext) {
+  const profile = profileForSubSearch(jobCtx, query);
+  const hints = jobCtx.legalHints;
+  const fagTop = rankFagmedierForQuery(jobCtx.fagmedierArticles, profile).slice(0, 5);
+  const news = fagmedierRowsToHits({
+    articles: jobCtx.fagmedierArticles,
+    query,
+    extraTerms: jobCtx.problemExtraTerms,
+    profile,
+    limit: 12,
+  });
   const legalQueries = deriveLegalSearchQueries({
     searchQuery: query,
     newsHits: news,
     hints,
     relevanceProfile: profile,
-    corpusVocabulary,
+    corpusVocabulary: jobCtx.corpusVocabulary,
   });
   const lovRaw = await searchLovdataParagraphsMulti(legalQueries, 12);
-  const lawTop = rankLovdataByRelevance(
-    lovRaw,
-    query,
-    news,
-    hints,
-    profile,
-    corpusVocabulary,
-  ).slice(0, 5);
+  const lawTop = rankLovdataByRelevance(lovRaw, query, news, hints, profile).slice(0, 5);
 
   return {
+    hintSource: REVIEW5_LEGAL_HINTS[query] ? 'review5' : 'empty',
     fagmedierTop5: fagTop.map((r) => ({ kilde: r.kilde, tittel: r.tittel.slice(0, 100) })),
     lawTop5: lawTop.map((r) => ({
       document_id: r.document_id,
@@ -95,6 +113,8 @@ async function runSubject(
       paragraph: r.paragraph,
     })),
     legalQueries,
+    lawRawCount: lovRaw.length,
+    lawFilteredCount: lawTop.length,
   };
 }
 
@@ -104,11 +124,11 @@ async function main() {
     '/home/ubuntu/.cursor/projects/agent-repos-Folkets-meninger/uploads/fagmedier-sample_36ed.json';
   const articles = await loadArticles(snapshotPath);
   const corpusHays = articles.map((r) => `${r.tittel} ${r.ingress} ${r.omrade}`);
-  const corpusVocabulary = buildCorpusVocabulary(corpusHays);
 
-  const report: Record<string, unknown> = { at: new Date().toISOString() };
+  const report: Record<string, unknown> = { at: new Date().toISOString(), headNote: 'review5-law-scoring' };
   for (const subject of SUBJECTS) {
-    report[subject] = await runSubject(subject, articles, corpusHays, corpusVocabulary);
+    const jobCtx = buildJobContext(subject, articles, corpusHays);
+    report[subject] = await runSubject(subject, jobCtx);
   }
   console.log(JSON.stringify(report, null, 2));
 }

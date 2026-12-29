@@ -1,5 +1,6 @@
 import type { FagmedierArticleRow } from '@/lib/admin/research/fagmedier/service';
 import {
+  passesAuthorityRelevance,
   passesRelevanceThreshold,
   textRelevanceScore,
   type SakssokRelevanceProfile,
@@ -20,12 +21,16 @@ export function fagmedierRowsToHits(input: {
   profile: SakssokRelevanceProfile;
   limit?: number;
   filter?: (row: FagmedierArticleRow) => boolean;
+  authorityMode?: boolean;
 }): SakssokSourceHit[] {
   const scored: Array<{ hit: SakssokSourceHit; score: number }> = [];
   for (const row of input.articles) {
     if (input.filter && !input.filter(row)) continue;
     const hay = `${row.tittel} ${row.ingress} ${row.omrade}`;
-    if (!passesRelevanceThreshold(hay, input.profile)) continue;
+    const passes = input.authorityMode
+      ? passesAuthorityRelevance(hay, input.profile)
+      : passesRelevanceThreshold(hay, input.profile);
+    if (!passes) continue;
     const ingress = row.ingress || row.tittel;
     scored.push({
       score: textRelevanceScore(hay, input.profile),

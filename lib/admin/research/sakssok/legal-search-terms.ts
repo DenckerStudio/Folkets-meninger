@@ -1,9 +1,9 @@
 import type { LegalSearchHints } from '@/lib/admin/research/sakssok/local-ai';
 import {
-  meaningfulQueryTerms,
-  passesRelevanceThreshold,
-  type SakssokRelevanceProfile,
-} from '@/lib/admin/research/sakssok/query-terms';
+  fuzzyLawTitleMatchScore,
+  haystackMatchesLegalHintPhrase,
+} from '@/lib/admin/research/sakssok/law-title-match';
+import { meaningfulQueryTerms, type SakssokRelevanceProfile } from '@/lib/admin/research/sakssok/query-terms';
 import { GENERIC_SEARCH_TERMS, scoreHaystackWithConcepts } from '@/lib/admin/research/sakssok/relevance-scoring';
 import { haystackContainsVariant } from '@/lib/admin/research/sakssok/norwegian-query';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
@@ -161,43 +161,119 @@ export function deriveLegalSearchQueries(input: {
   return [...new Set(queries)].slice(0, 8);
 }
 
+export type LovdataRelevanceBreakdown = {
+  score: number;
+  hintTitleBest: number;
+  hintTermHits: number;
+  queryConceptScore: number;
+  matchedDistinctive: number;
+  keep: boolean;
+};
+
+/** Law-specific relevance: hints and fuzzy titles can qualify a row without user brand names in text. */
+export function scoreLovdataRowRelevance(
+  row: { title: string; excerpt: string; paragraph: string },
+  searchQuery: string,
+  newsHits: SakssokSourceHit[],
+  hints: LegalSearchHints,
+  newsProfile: SakssokRelevanceProfile,
+): LovdataRelevanceBreakdown {
+  const hay = `${row.title} ${row.paragraph} ${row.excerpt}`;
+  const lawTitles = [...hints.lawTitles, ...extractLawTitlesFromHits(newsHits)];
+
+  let hintTitleBest = 0;
+  for (const title of lawTitles) {
+    hintTitleBest = Math.max(hintTitleBest, fuzzyLawTitleMatchScore(title, row.title));
+    if (haystackContainsVariant(hay, title)) {
+      hintTitleBest = Math.max(hintTitleBest, 0.85);
+    }
+  }
+
+  let hintTermHits = 0;
+  for (const term of hints.norwegianTerms) {
+    if (haystackMatchesLegalHintPhrase(hay, term) || haystackContainsVariant(hay, term)) {
+      hintTermHits += 1;
+    }
+  }
+
+  const conceptScore = scoreHaystackWithConcepts(
+    hay,
+    newsProfile.concepts,
+    newsProfile.documentFrequencies,
+    newsProfile.corpusSize,
+  );
+
+  let score = conceptScore.score;
+  score += hintTitleBest * 5.5;
+  score += hintTermHits * 2.2;
+
+  const vehicleHint = hints.norwegianTerms.some(
+    (t) => t.includes('kjøretøy') || t.includes('selvkjørende') || t.includes('typegodkjenning'),
+  );
+  const vehicleContext = ['kjøretøy', 'bil', 'selvkjørende', 'vegtrafikk', 'vegtrafikkloven'].some(
+    (w) => haystackContainsVariant(hay, w),
+  );
+  if (vehicleHint && !vehicleContext && hintTitleBest < 0.45) {
+    score *= 0.2;
+  }
+
+  const titleLower = row.title.toLowerCase();
+  if (
+    hintTitleBest >= 0.45 &&
+    /^lov om /.test(titleLower) &&
+    !titleLower.includes('endring') &&
+    !titleLower.startsWith('lov om endringer')
+  ) {
+    score += 3;
+  }
+  if (titleLower.startsWith('delegering') || titleLower.includes('unntak fra')) {
+    score *= 0.55;
+  }
+  const sickLeaveHint = hints.norwegianTerms.some((t) => t.includes('syke') || t.includes('sykelønn'));
+  if (sickLeaveHint && haystackContainsVariant(hay, 'sykepenger')) {
+    score += 2.5;
+  }
+
+  const hintDriven =
+    hintTitleBest >= 0.42 ||
+    (hintTermHits >= 1 && (!vehicleHint || vehicleContext || hintTitleBest >= 0.35));
+  const queryDriven =
+    conceptScore.matchedDistinctive >= 1 ||
+    (conceptScore.matchedConcepts >= 2 && conceptScore.score >= 0.4);
+
+  let keep =
+    hintDriven ||
+    queryDriven ||
+    (meaningfulQueryTerms(searchQuery).length <= 1 && conceptScore.score >= 0.35);
+
+  if (vehicleHint && !vehicleContext && hintTitleBest < 0.35) {
+    keep = hintDriven;
+  }
+
+  return {
+    score: keep ? score : 0,
+    hintTitleBest,
+    hintTermHits,
+    queryConceptScore: conceptScore.score,
+    matchedDistinctive: conceptScore.matchedDistinctive,
+    keep,
+  };
+}
+
 export function rankLovdataByRelevance<T extends { title: string; excerpt: string; paragraph: string }>(
   rows: T[],
-  _searchQuery: string,
+  searchQuery: string,
   newsHits: SakssokSourceHit[],
   hints: LegalSearchHints,
   relevanceProfile: SakssokRelevanceProfile,
   _corpusVocabulary?: Set<string>,
 ): T[] {
-  const lawTitles = [
-    ...hints.lawTitles,
-    ...extractLawTitlesFromHits(newsHits),
-  ];
-  const scored = rows.map((row) => {
-    const hay = `${row.title} ${row.paragraph} ${row.excerpt}`;
-    if (!passesRelevanceThreshold(hay, relevanceProfile)) {
-      return { row, score: 0 };
-    }
-    const conceptScore = scoreHaystackWithConcepts(
-      hay,
-      relevanceProfile.concepts,
-      relevanceProfile.documentFrequencies,
-      relevanceProfile.corpusSize,
-    );
-    let score = conceptScore.score;
-    if (relevanceProfile.subjectConceptIds.size > 0 && conceptScore.matchedDistinctive < 1) {
-      score *= 0.15;
-    }
-    for (const title of lawTitles) {
-      if (haystackContainsVariant(hay, title)) score += 4;
-    }
-    for (const term of hints.norwegianTerms) {
-      if (haystackContainsVariant(hay, term)) score += 1.5;
-    }
-    return { row, score };
-  });
+  const scored = rows.map((row) => ({
+    row,
+    ...scoreLovdataRowRelevance(row, searchQuery, newsHits, hints, relevanceProfile),
+  }));
   scored.sort((a, b) => b.score - a.score);
-  return scored.filter((s) => s.score > 0.05).map((s) => s.row);
+  return scored.filter((s) => s.keep && s.score > 0.05).map((s) => s.row);
 }
 
 export type EurLexFallbackPlan = { query: string } | { skip: true; reason: string };

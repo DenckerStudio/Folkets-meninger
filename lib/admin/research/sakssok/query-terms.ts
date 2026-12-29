@@ -1,6 +1,7 @@
 import {
   buildSearchConcepts,
   conceptDocumentFrequencies,
+  finalizeNewsRelevanceScore,
   passesConceptRelevance,
   scoreHaystackWithConcepts,
   type SearchConcept,
@@ -91,12 +92,43 @@ export function meaningfulQueryTerms(query: string): string[] {
 }
 
 export function textRelevanceScore(haystack: string, profile: SakssokRelevanceProfile): number {
-  return scoreHaystackWithConcepts(
+  const raw = scoreHaystackWithConcepts(
     haystack,
     profile.concepts,
     profile.documentFrequencies,
     profile.corpusSize,
-  ).score;
+  );
+  return finalizeNewsRelevanceScore(raw, profile.concepts, profile.subjectConceptIds);
+}
+
+export function passesAuthorityRelevance(haystack: string, profile: SakssokRelevanceProfile): boolean {
+  if (
+    !passesConceptRelevance(
+      haystack,
+      profile.concepts,
+      profile.documentFrequencies,
+      profile.corpusSize,
+      { subjectConceptIds: profile.subjectConceptIds },
+    )
+  ) {
+    return false;
+  }
+  const raw = scoreHaystackWithConcepts(
+    haystack,
+    profile.concepts,
+    profile.documentFrequencies,
+    profile.corpusSize,
+  );
+  const subjectDistinctive = profile.concepts.filter(
+    (c) => c.distinctive && profile.subjectConceptIds.has(c.id),
+  );
+  if (subjectDistinctive.length >= 2 && raw.matchedDistinctive < 2) {
+    return false;
+  }
+  if (subjectDistinctive.length === 1 && raw.matchedDistinctive < 1) {
+    return false;
+  }
+  return finalizeNewsRelevanceScore(raw, profile.concepts, profile.subjectConceptIds) >= 0.68;
 }
 
 export function passesRelevanceThreshold(

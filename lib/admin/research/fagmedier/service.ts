@@ -10,6 +10,7 @@ import { loadAllFagmedierArticles } from '@/lib/admin/research/fagmedier/article
 import { fetchN8nDataTableRows } from '@/lib/admin/research/fagmedier/n8n-data-table';
 import {
   createRelevanceProfile,
+  passesAuthorityRelevance,
   passesRelevanceThreshold,
   textRelevanceScore,
   type SakssokRelevanceProfile,
@@ -101,6 +102,7 @@ export async function loadFagmedierFeedStatusForAdmin(): Promise<{
 export async function loadRssHeadlinesForSakssok(
   query: string,
   profile?: SakssokRelevanceProfile,
+  options?: { authorityMode?: boolean },
 ): Promise<{
   rows: RssHeadlineRow[];
   error: string | null;
@@ -133,7 +135,10 @@ export async function loadRssHeadlinesForSakssok(
     const url = cell(row, 'url');
     if (!title || !url) continue;
     const hay = `${title} ${cell(row, 'ingress')}`;
-    if (!passesRelevanceThreshold(hay, relevanceProfile)) continue;
+    const passes = options?.authorityMode
+      ? passesAuthorityRelevance(hay, relevanceProfile)
+      : passesRelevanceThreshold(hay, relevanceProfile);
+    if (!passes) continue;
     parsed.push({
       url,
       title,

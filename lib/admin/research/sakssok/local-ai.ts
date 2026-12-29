@@ -128,13 +128,13 @@ export async function proposeLegalSearchHintsWithLocalAi(
   return withSerializedAi(async () => {
     const prompt = `Problem: «${problemStatement.slice(0, 320)}».
 Returner KUN gyldig JSON: {
-  "norwegianTerms": ["3-6 norske juridiske søkeord eller korte fraser"],
-  "lawTitles": ["0-4 sannsynlige titler på norsk lov eller forskrift, f.eks. Lov om … eller …loven"],
+  "norwegianTerms": ["3-6 norske juridiske søkeord eller korte fraser. Inkluder offisielle begreper fra norsk lovgivning når problemstillingen bruker dagligspråk, merkenavn eller forkortelser (f.eks. sykepenger/folketrygd når brukeren skriver «sykelønn»)."],
+  "lawTitles": ["0-4 korrekte titler på norsk lov eller forskrift, f.eks. Lov om folketrygd (folketrygdloven) eller Forskrift om …"],
   "englishTerms": ["1-3 engelske ord for EU/EØS-rettsakter, f.eks. type approval"]
 }
 Ingen forklaring.`;
     try {
-      const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 25_000 });
+      const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 40_000 });
       const jsonMatch = raw.match(/\{[\s\S]*\}/);
       if (!jsonMatch) return null;
       const parsed = JSON.parse(jsonMatch[0]) as Record<string, unknown>;

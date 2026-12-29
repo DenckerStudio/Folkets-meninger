@@ -12,7 +12,7 @@ import {
 } from '@/lib/admin/research/sakssok/legal-search-terms';
 import type { LegalSearchHints } from '@/lib/admin/research/sakssok/local-ai';
 import { meaningfulQueryTerms } from '@/lib/admin/research/sakssok/query-terms';
-import { passesRelevanceThreshold } from '@/lib/admin/research/sakssok/query-terms';
+import { passesAuthorityRelevance, passesRelevanceThreshold } from '@/lib/admin/research/sakssok/query-terms';
 import type { SakssokRelevanceProfile } from '@/lib/admin/research/sakssok/query-terms';
 import {
   fagmedierRowsToHits,
@@ -109,7 +109,7 @@ async function searchRegjeringenSignals(
     const url = typeof row.canonical_url === 'string' ? row.canonical_url : '';
     if (!title || !url) continue;
     const hay = `${title} ${typeof row.summary === 'string' ? row.summary : ''}`;
-    if (!passesRelevanceThreshold(hay, profile)) continue;
+    if (!passesAuthorityRelevance(hay, profile)) continue;
     hits.push({
       id: `reg:${url}`,
       title,
@@ -234,7 +234,7 @@ export async function runSubSearch(
       case 'myndighet': {
         const [regjeringen, rssResult] = await Promise.all([
           searchRegjeringenSignals(searchQuery, profile),
-          loadRssHeadlinesForSakssok(searchQuery, profile),
+          loadRssHeadlinesForSakssok(searchQuery, profile, { authorityMode: true }),
         ]);
         const rssErrors: string[] = [];
         if (rssResult.error) rssErrors.push(rssResult.error);
@@ -244,6 +244,7 @@ export async function runSubSearch(
           query: searchQuery,
           extraTerms: [],
           profile,
+          authorityMode: true,
           filter: (r) => r.kildetype === 'etat' || r.kildetype === 'interesseorganisasjon',
         });
         hits = dedupeHits([

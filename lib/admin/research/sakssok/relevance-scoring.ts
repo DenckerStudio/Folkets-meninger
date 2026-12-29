@@ -120,6 +120,30 @@ export function scoreHaystackWithConcepts(
   return { score, matchedDistinctive, matchedConcepts };
 }
 
+/** Boost hits that cover more of the query; penalize single brand/topic when several are requested. */
+export function finalizeNewsRelevanceScore(
+  result: RelevanceScoreResult,
+  concepts: SearchConcept[],
+  subjectConceptIds: Set<string>,
+): number {
+  let score = result.score;
+  if (score <= 0) return 0;
+
+  const topicalCount = concepts.filter((c) => !GENERIC_SEARCH_TERMS.has(c.id)).length;
+  const coverage = topicalCount > 0 ? result.matchedConcepts / topicalCount : 0;
+  score *= 0.5 + 0.65 * coverage;
+
+  const subjectDistinctive = concepts.filter((c) => c.distinctive && subjectConceptIds.has(c.id));
+  if (subjectDistinctive.length >= 2 && result.matchedDistinctive === 1) {
+    const matchedGenericTopic = result.matchedConcepts > result.matchedDistinctive;
+    if (!matchedGenericTopic) {
+      score *= 0.7;
+    }
+  }
+
+  return score;
+}
+
 export function passesConceptRelevance(
   haystack: string,
   concepts: SearchConcept[],
