@@ -1,5 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { adminLegacyRedirectNeedsMiddleware } from '@/lib/admin/legacy-redirects-next';
+import {
+  FM_ADMIN_LEGACY_PROBE_HEADER,
+  adminLegacyRedirectNeedsMiddleware,
+} from '@/lib/admin/legacy-redirects-next';
 import { resolveAdminLegacyRedirect } from '@/lib/admin/hub-routes';
 import { isFmAdminMiddlewarePublicPath } from '@/lib/admin/middleware-public-paths';
 import { routes } from '@/lib/routes';
@@ -49,7 +52,7 @@ export async function middleware(request: NextRequest) {
     return refreshSessionCookies(request);
   }
 
-  if (process.env.FM_ADMIN_MODERNIZATION_4C_E2E === '1') {
+  if (request.headers.get(FM_ADMIN_LEGACY_PROBE_HEADER) === '1') {
     const legacyE2e = legacyAdminRedirectResponse(request);
     if (legacyE2e) return legacyE2e;
   }

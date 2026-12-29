@@ -6,6 +6,7 @@ import {
   resolveAdminLegacyRedirect,
 } from '../lib/admin/hub-routes';
 import { adminHubSections } from '../lib/admin/nav';
+import { FM_ADMIN_LEGACY_PROBE_HEADER } from '../lib/admin/legacy-redirects-next';
 
 const ARTIFACT_DIR = '/opt/cursor/artifacts';
 const E2E_NAV_PATH = '/e2e/admin-hub-nav';
@@ -42,7 +43,10 @@ test.describe('fm-admin modernisering 4C', () => {
       const url = new URL(probe.path, base);
       if (probe.search) url.search = probe.search;
 
-      const response = await request.get(url.toString(), { maxRedirects: 0 });
+      const response = await request.get(url.toString(), {
+        maxRedirects: 0,
+        headers: { [FM_ADMIN_LEGACY_PROBE_HEADER]: '1' },
+      });
       expect(response.status(), probe.path).toBe(308);
 
       const location = response.headers().location;

@@ -56,6 +56,8 @@ export type ContentFeedbackPanelProps = {
   description?: string;
   onSkip: () => void;
   onSaved?: () => void;
+  /** Kalles kun ved godkjenning (approve), ikke ved avvisning eller revidering. */
+  onApproved?: () => void;
   /** Kalles når lagring feiler, slik at utkastkøen kan synkroniseres. */
   onQueueRefresh?: () => void;
   /** Standard: `/api/admin/content-feedback` */
@@ -63,6 +65,11 @@ export type ContentFeedbackPanelProps = {
   className?: string;
   /** Når minst ett blogginnlegg er publisert/planlagt i dag (Oslo), vis planleggingsvalg. */
   blogPostsTodayOslo?: number;
+  /**
+   * Ved godkjenning: ikke auto-lukk panelet (f.eks. valgfrie kanalutkast etter blogg).
+   * onSaved kalles fortsatt, men uten utsatt fokus/lukk-timer.
+   */
+  deferCloseOnApprove?: boolean;
 };
 
 export function ContentFeedbackPanel({
@@ -75,10 +82,12 @@ export function ContentFeedbackPanel({
   description = 'Merker hva som fungerte eller ikke, slik at vi kan forbedre innholdet.',
   onSkip,
   onSaved,
+  onApproved,
   onQueueRefresh,
   contentFeedbackApiPath = '/api/admin/content-feedback',
   className,
   blogPostsTodayOslo = 0,
+  deferCloseOnApprove = false,
 }: ContentFeedbackPanelProps) {
   const titleId = useId();
   const noteId = useId();
@@ -378,21 +387,30 @@ export function ContentFeedbackPanel({
       if (!regenerationHintActive) {
         onQueueRefresh?.();
       }
+      if (effectiveVerdict === 'approve' && onApproved && !regenerationHintActive) {
+        onApproved();
+      }
       if (onSaved && !regenerationHintActive) {
-        const fire = () => {
-          skipRef.current?.focus();
-          onSaved();
-        };
-        pendingSavedRef.current = { draftKey, fire };
-        closeTimerRef.current = window.setTimeout(() => {
-          closeTimerRef.current = null;
-          if (pendingSavedRef.current?.draftKey !== draftKey) {
-            return;
-          }
-          pendingSavedRef.current = null;
-          setSaveSucceeded(false);
-          fire();
-        }, SAVE_CLOSE_DELAY_MS);
+        const deferClose =
+          deferCloseOnApprove && contentType === 'blog_post' && effectiveVerdict === 'approve';
+        if (deferClose) {
+          /* Neste steg vises via onApproved — ikke lukk køen ennå. */
+        } else {
+          const fire = () => {
+            skipRef.current?.focus();
+            onSaved();
+          };
+          pendingSavedRef.current = { draftKey, fire };
+          closeTimerRef.current = window.setTimeout(() => {
+            closeTimerRef.current = null;
+            if (pendingSavedRef.current?.draftKey !== draftKey) {
+              return;
+            }
+            pendingSavedRef.current = null;
+            setSaveSucceeded(false);
+            fire();
+          }, SAVE_CLOSE_DELAY_MS);
+        }
       }
     } catch {
       setError(SAVE_ERROR_MESSAGE);

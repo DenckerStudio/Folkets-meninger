@@ -1,0 +1,508 @@
+import 'server-only';
+
+import type {
+  BlogApprovalChannelAction,
+  BlogApprovalDraftSource,
+} from '@/lib/admin/blog-approval-channel-draft-source';
+export type { BlogApprovalChannelAction, BlogApprovalDraftSource } from '@/lib/admin/blog-approval-channel-draft-source';
+import { loadApprovedBlogForChannelDrafts } from '@/lib/admin/blog-approval-channel-draft-load';
+import {
+  BLOG_NEWSLETTER_DEFER_NO_OPEN_DRAFT_MESSAGE,
+  BLOG_NEWSLETTER_DEFER_NOT_PUBLISHED_MESSAGE,
+  blogApprovalSomeBodyFromTitleFallback,
+  blogApprovalSomeFingerprint,
+  blogPostAlreadyInOpenWeeklyDraft,
+  buildBlogApprovalNewsletterItem,
+  buildNewsletterBodyWhenAddingBlogItem,
+  isBlogPostActuallyPublished,
+  newsletterAppendOptimisticPinsFromRow,
+  pickNewestOpenWeeklyNewsletterDraft,
+  weeklyNewsletterFingerprintsForLookup,
+} from '@/lib/admin/blog-approval-channel-drafts-pure';
+export {
+  blogApprovalNewsletterItemId,
+  blogApprovalSomeFingerprint,
+} from '@/lib/admin/blog-approval-channel-drafts-pure';
+import { appendBlogApprovalFactReceipt } from '@/lib/admin/blog-approval-fact-receipt';
+import { godkjenningHref } from '@/lib/admin/hub-routes';
+import {
+  PUBLISHING_STUDIO_UI_SOME_CHANNELS,
+  type PublishingStudioUiSomeChannel,
+} from '@/lib/admin/publishing-studio/channels';
+import { patchNewsletterDraftOptimistic } from '@/lib/admin/publishing-studio/newsletter-concurrency';
+import { composeSomeMotorPost } from '@/lib/admin/publishing-studio/some-motor/compose-post';
+import { buildBlogSomeBundle } from '@/lib/admin/publishing-studio/some-motor/blog-some-corpus';
+import {
+  publiseringsstudioNewsletterDraftHref,
+  publiseringsstudioSomeDraftHref,
+} from '@/lib/admin/publishing-studio/navigation';
+import {
+  createAutoSomeDraftIfAbsent,
+  getNewsletterDraftByFingerprint,
+  hasActiveSomeDraftFingerprint,
+  type NewsletterDraftRow,
+} from '@/lib/admin/publishing-studio/service';
+import { editorialQueueItemKey } from '@/lib/admin/redaksjonspult/types';
+import { publicBlogPostHref } from '@/lib/admin/public-app-link-urls';
+import { createShlinkShortUrlSequential } from '@/lib/admin/publishing-studio/some-motor/short-link';
+import { isPublishingReadySomeBody } from '@/lib/admin/publishing-studio/some-motor/text-complete';
+import type { BlogPostPublic } from '@/lib/blog/types';
+
+function draftToBlogPostPublic(draft: BlogApprovalDraftSource): BlogPostPublic {
+  return {
+    slug: draft.slug,
+    title: draft.title,
+    excerpt: draft.excerpt,
+    body_md: draft.bodyMarkdown,
+    tags: [],
+    related_sak_ids: [],
+    related_horing_ids: [],
+    published_at: null,
+    updated_at: null,
+    category_slug: null,
+    category_name: null,
+    featured: false,
+    hero_image_url: null,
+    reading_time_minutes: 0,
+    authors: [],
+    ai_assisted: false,
+    seo_title: null,
+    seo_description: null,
+    author_label: 'Folkets Meninger',
+    argument_map: null,
+    sources: [],
+  };
+}
+
+function internalFactReceiptForBlog(draft: BlogApprovalDraftSource): Record<string, unknown> {
+  const text = draft.factReceipt?.trim();
+  if (!text) return { schema: 'fm-admin-blog-fact-receipt-v1' };
+  return { schema: 'fm-admin-blog-fact-receipt-v1', text };
+}
+
+function someDraftLinks(draftId: string): { godkjenningUrl: string; adminUrl: string } {
+  const key = editorialQueueItemKey('some-utkast', draftId);
+  return {
+    godkjenningUrl: godkjenningHref('publisering', { item: key }),
+    adminUrl: publiseringsstudioSomeDraftHref(draftId),
+  };
+}
+
+function newsletterDraftLinks(draftId: string): { godkjenningUrl: string; adminUrl: string } {
+  const key = editorialQueueItemKey('nyhetsbrev-utkast', draftId);
+  return {
+    godkjenningUrl: godkjenningHref('publisering', { item: key }),
+    adminUrl: publiseringsstudioNewsletterDraftHref(draftId),
+  };
+}
+
+export type BlogApprovalSomeChannelResult = {
+  channel: PublishingStudioUiSomeChannel;
+  created: boolean;
+  workflowStatus: 'til_godkjenning';
+  draftId: string | null;
+  godkjenningUrl: string | null;
+  adminUrl: string | null;
+  message: string;
+};
+
+export type BlogApprovalChannelResult =
+  | {
+      ok: true;
+      action: 'some';
+      channels: BlogApprovalSomeChannelResult[];
+    }
+  | {
+      ok: true;
+      action: 'shlink';
+      created: boolean;
+      longUrl: string;
+      shortUrl: string;
+      message: string;
+    }
+  | {
+      ok: true;
+      action: 'newsletter';
+      created: boolean;
+      deferred?: boolean;
+      workflowStatus?: 'til_godkjenning';
+      draftId?: string;
+      godkjenningUrl?: string;
+      adminUrl?: string | null;
+      message: string;
+    }
+  | { ok: false; status: number; error: string };
+
+export async function createBlogApprovalSomeDrafts(args: {
+  draft: BlogApprovalDraftSource;
+  adminUserId: string;
+}): Promise<
+  | { ok: true; channels: BlogApprovalSomeChannelResult[] }
+  | { ok: false; status: number; error: string }
+> {
+  const slug = args.draft.slug.trim();
+  if (!slug) {
+    return { ok: false, status: 400, error: 'Blogginnlegg mangler nettadresse.' };
+  }
+
+  const bundle = buildBlogSomeBundle(draftToBlogPostPublic(args.draft));
+  if (!bundle.ok) {
+    return { ok: false, status: 400, error: bundle.reason };
+  }
+
+  const longUrl = publicBlogPostHref(slug);
+  if (!longUrl) {
+    return { ok: false, status: 400, error: 'Blogginnlegg mangler nettadresse.' };
+  }
+  const factReceipt = internalFactReceiptForBlog(args.draft);
+  const channels: BlogApprovalSomeChannelResult[] = [];
+
+  for (const channel of PUBLISHING_STUDIO_UI_SOME_CHANNELS) {
+    const fingerprint = blogApprovalSomeFingerprint(slug, channel);
+    const dedup = await hasActiveSomeDraftFingerprint(channel, fingerprint);
+    if (dedup.tableMissing) {
+      return { ok: false, status: 503, error: 'SoMe-utkast kan ikke lagres (tabell mangler).' };
+    }
+
+    if (dedup.exists) {
+      channels.push({
+        channel,
+        created: false,
+        workflowStatus: 'til_godkjenning',
+        draftId: null,
+        godkjenningUrl: godkjenningHref('publisering'),
+        adminUrl: null,
+        message: 'SoMe-utkastet finnes allerede.',
+      });
+      continue;
+    }
+
+    const composed = await composeSomeMotorPost({
+      channel,
+      linkUrl: longUrl,
+      deterministicTemplate: bundle.suggestedBody,
+      llmFactsBlock: bundle.sourceCorpus,
+      skipLlm: true,
+    });
+
+    let bodyText = composed.bodyText.replace(/\s+/g, ' ').trim();
+    if (!bodyText || !isPublishingReadySomeBody(bodyText)) {
+      bodyText = blogApprovalSomeBodyFromTitleFallback(channel, args.draft.title, composed.linkUrl);
+    }
+    if (!bodyText) {
+      return {
+        ok: false,
+        status: 400,
+        error: 'Kunne ikke lage SoMe-tekst fra blogginnlegget.',
+      };
+    }
+
+    const inserted = await createAutoSomeDraftIfAbsent(
+      {
+        channel,
+        body_text: bodyText,
+        link_url: composed.linkUrl,
+        hashtags: composed.hashtags,
+        related_kind: 'blog',
+        related_id: slug,
+        related_title: args.draft.title.trim(),
+        generation_fingerprint: fingerprint,
+        auto_source_kind: 'blog',
+        internal_fact_receipt: {
+          ...factReceipt,
+          copySource: composed.copySource,
+          fromBlogApproval: true,
+        },
+      },
+      args.adminUserId,
+    );
+
+    if (inserted.tableMissing) {
+      return { ok: false, status: 503, error: 'SoMe-utkast kan ikke lagres (tabell mangler).' };
+    }
+    if (inserted.status === 'error') {
+      return {
+        ok: false,
+        status: 503,
+        error: inserted.error ?? 'Kunne ikke lagre SoMe-utkast.',
+      };
+    }
+
+    if (inserted.status === 'duplicate' || !inserted.draft) {
+      channels.push({
+        channel,
+        created: false,
+        workflowStatus: 'til_godkjenning',
+        draftId: null,
+        godkjenningUrl: godkjenningHref('publisering'),
+        adminUrl: null,
+        message: 'SoMe-utkastet finnes allerede.',
+      });
+      continue;
+    }
+
+    const links = someDraftLinks(inserted.draft.id);
+    channels.push({
+      channel,
+      created: true,
+      workflowStatus: 'til_godkjenning',
+      draftId: inserted.draft.id,
+      godkjenningUrl: links.godkjenningUrl,
+      adminUrl: links.adminUrl,
+      message: 'SoMe-utkast lagt i utkastkøen.',
+    });
+  }
+
+  return { ok: true, channels };
+}
+
+export async function resolveBlogApprovalShortLink(args: {
+  slug: string;
+}): Promise<
+  | { ok: true; created: boolean; longUrl: string; shortUrl: string; message: string }
+  | { ok: false; status: number; error: string }
+> {
+  const slug = args.slug.trim();
+  if (!slug) {
+    return { ok: false, status: 400, error: 'Blogginnlegg mangler nettadresse.' };
+  }
+  const longUrl = publicBlogPostHref(slug);
+  if (!longUrl) {
+    return { ok: false, status: 400, error: 'Blogginnlegg mangler nettadresse.' };
+  }
+
+  const created = await createShlinkShortUrlSequential(longUrl, {
+    tags: ['blogg', 'godkjenning'],
+  });
+  if (!created.ok) {
+    return { ok: false, status: created.status, error: created.error };
+  }
+
+  return {
+    ok: true,
+    created: false,
+    longUrl,
+    shortUrl: created.shortUrl.shortUrl,
+    message: 'Kortlenke klar.',
+  };
+}
+
+export async function addBlogPostToNewsletterDraft(args: {
+  draft: BlogApprovalDraftSource;
+  adminUserId: string;
+}): Promise<
+  | {
+      ok: true;
+      created: boolean;
+      deferred?: boolean;
+      workflowStatus?: 'til_godkjenning';
+      draftId?: string;
+      godkjenningUrl?: string;
+      adminUrl?: string | null;
+      message: string;
+    }
+  | { ok: false; status: number; error: string }
+> {
+  const cmsStatus = args.draft.cmsStatus ?? 'draft';
+  if (!isBlogPostActuallyPublished(cmsStatus)) {
+    return {
+      ok: true,
+      created: false,
+      deferred: true,
+      adminUrl: null,
+      message: BLOG_NEWSLETTER_DEFER_NOT_PUBLISHED_MESSAGE,
+    };
+  }
+
+  const slug = args.draft.slug.trim();
+  const title = args.draft.title.trim();
+  const postId = args.draft.id.trim();
+  if (!slug || !title || !postId) {
+    return { ok: false, status: 400, error: 'Blogginnlegg mangler tittel eller nettadresse.' };
+  }
+
+  const url = publicBlogPostHref(slug);
+  if (!url) {
+    return { ok: false, status: 400, error: 'Blogginnlegg mangler nettadresse.' };
+  }
+
+  const builtItem = buildBlogApprovalNewsletterItem({
+    postId,
+    title,
+    url,
+    excerpt: args.draft.excerpt,
+  });
+  if (!builtItem.ok) {
+    return { ok: false, status: 400, error: builtItem.error };
+  }
+  const item = builtItem.item;
+
+  const fingerprints = weeklyNewsletterFingerprintsForLookup();
+  const loadedRows: Array<{
+    draft: NewsletterDraftRow;
+    itemsRaw: unknown;
+    weeklySourcesRaw: unknown;
+  }> = [];
+
+  for (const fingerprint of fingerprints) {
+    const loaded = await getNewsletterDraftByFingerprint(fingerprint);
+    if (loaded.tableMissing) {
+      return { ok: false, status: 503, error: 'Nyhetsbrev-utkast kan ikke lagres (tabell mangler).' };
+    }
+    if (loaded.readError) {
+      return {
+        ok: false,
+        status: 503,
+        error: 'Kunne ikke lese ukentlig nyhetsbrevutkast.',
+      };
+    }
+    if (!loaded.draft) continue;
+    loadedRows.push({
+      draft: loaded.draft,
+      itemsRaw: loaded.itemsRaw,
+      weeklySourcesRaw: loaded.weeklySourcesRaw,
+    });
+  }
+
+  const targetRow = pickNewestOpenWeeklyNewsletterDraft(loadedRows.map((row) => row.draft));
+  const target = targetRow
+    ? loadedRows.find((row) => row.draft.id === targetRow.id) ?? null
+    : null;
+
+  if (!target) {
+    return {
+      ok: true,
+      created: false,
+      deferred: true,
+      adminUrl: null,
+      message: BLOG_NEWSLETTER_DEFER_NO_OPEN_DRAFT_MESSAGE,
+    };
+  }
+
+  if (target.itemsRaw === null) {
+    return {
+      ok: false,
+      status: 503,
+      error: 'Nyhetsbrevutkastet mangler items i databasen.',
+    };
+  }
+
+  const blogMeta = {
+    postId: args.draft.id,
+    slug,
+    factText: args.draft.factReceipt?.trim() || null,
+  };
+
+  const weeklySourcesRaw = target.weeklySourcesRaw;
+
+  if (
+    blogPostAlreadyInOpenWeeklyDraft({
+      item,
+      itemsRaw: target.itemsRaw,
+      weeklySourcesRaw,
+      bodyHtml: target.draft.bodyHtml,
+    })
+  ) {
+    const links = newsletterDraftLinks(target.draft.id);
+    return {
+      ok: true,
+      created: false,
+      workflowStatus: 'til_godkjenning',
+      draftId: target.draft.id,
+      godkjenningUrl: links.godkjenningUrl,
+      adminUrl: links.adminUrl,
+      message: 'Blogginnlegget ligger allerede i nyhetsbrevutkastet.',
+    };
+  }
+
+  const patched = await patchNewsletterDraftOptimistic({
+    target: {
+      id: target.draft.id,
+      ...newsletterAppendOptimisticPinsFromRow(target.draft),
+    },
+    actorUserId: args.adminUserId,
+    idempotentNoOp: true,
+    buildPatch: (fresh) => {
+      if (
+        blogPostAlreadyInOpenWeeklyDraft({
+          item,
+          itemsRaw: fresh.itemsRaw,
+          weeklySourcesRaw: fresh.weeklySourcesRaw,
+          bodyHtml: fresh.bodyHtml,
+        })
+      ) {
+        return null;
+      }
+      const built = buildNewsletterBodyWhenAddingBlogItem({
+        bodyHtml: fresh.bodyHtml,
+        introText: fresh.introText,
+        itemsRaw: fresh.itemsRaw,
+        newItem: item,
+      });
+      if (!built.added && built.alreadyInHtml) {
+        return null;
+      }
+      return {
+        items: built.items,
+        body_html: built.bodyHtml,
+        internal_fact_receipt: appendBlogApprovalFactReceipt(
+          fresh.internalFactReceipt,
+          blogMeta,
+        ),
+      };
+    },
+  });
+
+  if (!patched.ok) {
+    return { ok: false, status: patched.status, error: patched.error };
+  }
+
+  const links = newsletterDraftLinks(patched.draft.id);
+  return {
+    ok: true,
+    created: false,
+    workflowStatus: 'til_godkjenning',
+    draftId: patched.draft.id,
+    godkjenningUrl: links.godkjenningUrl,
+    adminUrl: links.adminUrl,
+    message: 'Blogginnlegg lagt til i nyhetsbrevutkastet.',
+  };
+}
+
+export async function runBlogApprovalChannelAction(args: {
+  action: BlogApprovalChannelAction;
+  postId: string;
+  adminUserId: string;
+}): Promise<BlogApprovalChannelResult> {
+  const loaded = await loadApprovedBlogForChannelDrafts(args.postId);
+  if (!loaded.ok) {
+    return { ok: false, status: loaded.status, error: loaded.error };
+  }
+
+  const draft = loaded.draft;
+  const channelArgs = { draft, adminUserId: args.adminUserId };
+
+  switch (args.action) {
+    case 'some': {
+      const result = await createBlogApprovalSomeDrafts(channelArgs);
+      if (!result.ok) return result;
+      return { ok: true, action: 'some', channels: result.channels };
+    }
+    case 'shlink': {
+      const result = await resolveBlogApprovalShortLink({ slug: draft.slug });
+      if (!result.ok) return result;
+      const { ok: _ok, ...payload } = result;
+      return { ok: true, action: 'shlink', ...payload };
+    }
+    case 'newsletter': {
+      const result = await addBlogPostToNewsletterDraft(channelArgs);
+      if (!result.ok) return result;
+      const { ok: _ok, ...payload } = result;
+      return { ok: true, action: 'newsletter', ...payload };
+    }
+    default: {
+      const _exhaustive: never = args.action;
+      return _exhaustive;
+    }
+  }
+}

@@ -55,5 +55,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }
 
-  return NextResponse.json({ regeneration: true });
+  return NextResponse.json({
+    regeneration: result.regeneration ?? true,
+  });
 }
