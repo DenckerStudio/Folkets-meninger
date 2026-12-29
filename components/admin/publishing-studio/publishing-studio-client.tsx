@@ -13,6 +13,7 @@ import { NewsletterEmailPreview } from '@/components/admin/publishing-studio/new
 import { WeeklyHtmlSandboxPreview } from '@/components/admin/publishing-studio/weekly-html-sandbox-preview';
 import { SomeChannelPreviewCard } from '@/components/admin/publishing-studio/some-channel-preview';
 import { WorkflowStatusBadge } from '@/components/admin/publishing-studio/workflow-status-badge';
+import { PublishingCaseSuggestionsPanel } from '@/components/admin/publishing-studio/publishing-case-suggestions-panel';
 import { ShortLinkCopyButton } from '@/components/admin/publishing-studio/short-link-copy-button';
 import { publishingDraftApprovedForExternalSync } from '@/lib/admin/publishing-studio/draft-state';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
@@ -703,6 +704,7 @@ export function PublishingStudioClient({
           </div>
 
           <div className="space-y-6">
+            {!someTableMissing ? <PublishingCaseSuggestionsPanel /> : null}
             {!selectedSome ? (
               <p className="text-sm text-muted-foreground">
                 Velg et utkast eller opprett et nytt for å begynne.

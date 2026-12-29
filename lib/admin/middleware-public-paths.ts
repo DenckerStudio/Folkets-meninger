@@ -35,6 +35,12 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
   if (process.env.FM_PUBLISHING_STUDIO_E2E_SOME === '1' && pathname === '/e2e/publiseringsstudio-some') {
     return true;
   }
+  if (
+    process.env.FM_PUBLISHING_STUDIO_E2E_PUBLISH === '1' &&
+    pathname === '/e2e/publiseringsstudio-publish-modal'
+  ) {
+    return true;
+  }
   if (isPublishingStudioFlowE2eMode()) {
     if (pathname === '/e2e/publiseringsstudio-flow') return true;
     if (pathname.startsWith('/api/e2e/publiseringsstudio-flow')) return true;

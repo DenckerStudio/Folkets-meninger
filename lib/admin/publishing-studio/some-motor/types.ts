@@ -39,7 +39,8 @@ export type SomeMotorSkipReason =
   | 'empty_copy'
   | 'blog_insufficient'
   | 'table_missing'
-  | 'insert_failed';
+  | 'insert_failed'
+  | 'quality_gate';
 
 export type SomeMotorSkipEntry = {
   fingerprint: string;

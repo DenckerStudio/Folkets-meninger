@@ -25,7 +25,10 @@ import {
 } from '@/lib/admin/publishing-studio/workflow-patch';
 import { validatePublishingScheduledAtPatch } from '@/lib/admin/publishing-studio/validate-publishing-schedule';
 import type { NewsletterDraftItem } from '@/lib/admin/publishing-studio/newsletter-checklist';
+import { resolveSomeCaseKey } from '@/lib/admin/publishing-studio/some-motor/case-key';
+import { runSomeQualityGates } from '@/lib/admin/publishing-studio/some-motor/quality-gates';
 import { milestoneFromGenerationFingerprint } from '@/lib/admin/publishing-studio/some-motor/sak-milestone';
+import type { SomeThreadPart } from '@/lib/admin/publishing-studio/some-motor/quality-gates';
 import { getServiceSupabase } from '@/lib/supabase';
 
 export type SomeDraftRow = {
@@ -43,6 +46,9 @@ export type SomeDraftRow = {
   generationFingerprint: string | null;
   autoSourceKind: string | null;
   internalFactReceipt: Record<string, unknown>;
+  caseKey: string | null;
+  threadParts: SomeThreadPart[];
+  qualityGate: Record<string, unknown>;
   updatedAt: string;
   createdAt: string;
 };
@@ -113,6 +119,29 @@ function parseSomeRow(raw: Record<string, unknown>): SomeDraftRow | null {
       ? (factRaw as Record<string, unknown>)
       : {};
 
+  const threadRaw = raw.thread_parts;
+  const threadParts: SomeThreadPart[] = Array.isArray(threadRaw)
+    ? threadRaw
+        .filter((p): p is Record<string, unknown> => Boolean(p && typeof p === 'object'))
+        .map((p, index) => ({
+          partIndex: typeof p.partIndex === 'number' ? p.partIndex : index,
+          bodyText: String(p.bodyText ?? p.body_text ?? ''),
+        }))
+        .filter((p) => p.bodyText.trim().length > 0)
+    : [];
+
+  const gateRaw = raw.quality_gate;
+  const qualityGate =
+    gateRaw && typeof gateRaw === 'object' && !Array.isArray(gateRaw)
+      ? (gateRaw as Record<string, unknown>)
+      : {};
+
+  const relatedId = typeof raw.related_id === 'string' ? raw.related_id : null;
+  const caseKey =
+    typeof raw.case_key === 'string' && raw.case_key.trim()
+      ? raw.case_key.trim()
+      : resolveSomeCaseKey({ relatedKind, relatedId });
+
   return {
     id: String(raw.id),
     channel,
@@ -121,7 +150,7 @@ function parseSomeRow(raw: Record<string, unknown>): SomeDraftRow | null {
     linkUrl: typeof raw.link_url === 'string' ? raw.link_url : null,
     hashtags,
     relatedKind,
-    relatedId: typeof raw.related_id === 'string' ? raw.related_id : null,
+    relatedId,
     relatedTitle: typeof raw.related_title === 'string' ? raw.related_title : null,
     scheduledAt: typeof raw.scheduled_at === 'string' ? raw.scheduled_at : null,
     postizDraftRef: typeof raw.postiz_draft_ref === 'string' ? raw.postiz_draft_ref : null,
@@ -129,6 +158,9 @@ function parseSomeRow(raw: Record<string, unknown>): SomeDraftRow | null {
       typeof raw.generation_fingerprint === 'string' ? raw.generation_fingerprint : null,
     autoSourceKind: typeof raw.auto_source_kind === 'string' ? raw.auto_source_kind : null,
     internalFactReceipt,
+    caseKey,
+    threadParts,
+    qualityGate,
     updatedAt: String(raw.updated_at ?? ''),
     createdAt: String(raw.created_at ?? ''),
   };
@@ -191,7 +223,7 @@ export function parseNewsletterRow(raw: Record<string, unknown>): NewsletterDraf
 }
 
 const SOME_SELECT =
-  'id, channel, workflow_status, body_text, link_url, hashtags, related_kind, related_id, related_title, scheduled_at, postiz_draft_ref, generation_fingerprint, auto_source_kind, internal_fact_receipt, created_at, updated_at';
+  'id, channel, workflow_status, body_text, link_url, hashtags, related_kind, related_id, related_title, scheduled_at, postiz_draft_ref, generation_fingerprint, auto_source_kind, internal_fact_receipt, case_key, thread_parts, quality_gate, created_at, updated_at';
 
 const NEWSLETTER_SELECT =
   'id, workflow_status, draft_name, subject, preheader, intro_text, body_html, weekly_sources, items, scheduled_at, listmonk_campaign_ref, generation_fingerprint, internal_fact_receipt, created_at, updated_at';
@@ -339,6 +371,9 @@ export async function updateSomeDraftForAdmin(
     'related_title',
     'scheduled_at',
     'postiz_draft_ref',
+    'case_key',
+    'thread_parts',
+    'quality_gate',
   ] as const) {
     if (patch[key] !== undefined) {
       updatePayload[key] = patch[key];
@@ -481,6 +516,9 @@ export async function createAutoSomeDraftIfAbsent(
     generation_fingerprint: input.generation_fingerprint ?? null,
     auto_source_kind: input.auto_source_kind ?? null,
     internal_fact_receipt: input.internal_fact_receipt ?? {},
+    case_key: input.case_key ?? null,
+    thread_parts: input.thread_parts ?? [],
+    quality_gate: input.quality_gate ?? {},
     created_by: actorUserId,
     updated_by: actorUserId,
   };

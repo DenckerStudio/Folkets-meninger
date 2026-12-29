@@ -20,6 +20,8 @@ function envIntegrationId(channel: PublishingSomeChannel): string | null {
 export type CreatePostizDraftInput = {
   channel: PublishingSomeChannel;
   content: string;
+  /** Flere deler = tråd/svar-kjede i Postiz (første del brukes som fallback for content). */
+  contentParts?: string[];
   publishAtUtc: string;
   type?: 'draft' | 'schedule';
 };
@@ -27,6 +29,7 @@ export type CreatePostizDraftInput = {
 export type BuildPostizCreatePostRequestBodyInput = CreatePostizDraftInput & {
   integrationId: string;
   type: 'draft' | 'schedule';
+  contentParts?: string[];
 };
 
 /** Postiz krever kanalspesifikke settings — se docs.postiz.com/public-api/providers/* */
@@ -49,6 +52,10 @@ export function buildPostizIntegrationSettings(
 export function buildPostizCreatePostRequestBody(
   input: BuildPostizCreatePostRequestBodyInput,
 ): Record<string, unknown> {
+  const parts =
+    input.contentParts && input.contentParts.length > 0
+      ? input.contentParts
+      : [input.content];
   return {
     type: input.type,
     date: input.publishAtUtc,
@@ -58,7 +65,7 @@ export function buildPostizCreatePostRequestBody(
     posts: [
       {
         integration: { id: input.integrationId },
-        value: [{ content: input.content, image: [] as string[] }],
+        value: parts.map((content) => ({ content, image: [] as string[] })),
         settings: buildPostizIntegrationSettings(input.channel),
       },
     ],
@@ -135,6 +142,7 @@ export async function createPostizDraftFromStudio(
   const body = buildPostizCreatePostRequestBody({
     channel: input.channel,
     content: input.content,
+    contentParts: input.contentParts,
     publishAtUtc: input.publishAtUtc,
     integrationId,
     type: postizType,

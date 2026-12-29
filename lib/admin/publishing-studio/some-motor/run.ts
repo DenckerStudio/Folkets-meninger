@@ -7,7 +7,11 @@ import {
   AUTO_SOME_CHANNELS,
   readSomeMotorFreshnessConfig,
 } from '@/lib/admin/publishing-studio/some-motor/config';
+import { composeSomeThreadParts, threadPartsToPrimaryBody } from '@/lib/admin/publishing-studio/some-motor/compose-thread';
 import { runSomeMotorEditorialGuard } from '@/lib/admin/publishing-studio/some-motor/editorial-guard';
+import { runSomeQualityGates } from '@/lib/admin/publishing-studio/some-motor/quality-gates';
+import { buildSomeDraftStorageQualityFields } from '@/lib/admin/publishing-studio/some-quality-storage';
+import { resolveSomeCaseKey } from '@/lib/admin/publishing-studio/some-motor/case-key';
 import { evaluateSomeMotorIssueFreshness } from '@/lib/admin/publishing-studio/some-motor/freshness';
 import { loadSomeMotorPoliticianSurnameSet } from '@/lib/admin/publishing-studio/some-motor/politician-surnames-loader';
 import type {
@@ -160,6 +164,39 @@ export async function runSomeMotorGeneration(
         continue;
       }
 
+      const threadParts = composeSomeThreadParts({
+        channel,
+        corpus: candidate.sourceCorpus,
+        lead: composed.bodyText,
+        linkUrl: composed.linkUrl,
+        hashtags: composed.hashtags,
+      });
+      const threadedBody = threadPartsToPrimaryBody(threadParts) || composed.bodyText;
+      const caseKey = resolveSomeCaseKey({
+        relatedKind: candidate.relatedKind,
+        relatedId: candidate.relatedId,
+        issueId: candidate.issueId,
+      });
+      const qualityGate = runSomeQualityGates({
+        channel,
+        bodyText: threadedBody,
+        linkUrl: composed.linkUrl,
+        hashtags: composed.hashtags,
+        threadParts,
+        sourceCorpus: candidate.sourceCorpus,
+        generationFingerprint: fingerprint,
+        caseKey,
+        internalFactReceipt: candidate.factReceipt,
+      });
+      if (!qualityGate.ok) {
+        skipped.push({
+          fingerprint,
+          reason: 'quality_gate',
+          detail: qualityGate.reasons.join(' '),
+        });
+        continue;
+      }
+
       if (options.dryRun) {
         previews.push({
           fingerprint,
@@ -174,10 +211,28 @@ export async function runSomeMotorGeneration(
         continue;
       }
 
+      const storageQuality = buildSomeDraftStorageQualityFields({
+        channel,
+        bodyText: threadedBody,
+        linkUrl: composed.linkUrl,
+        hashtags: composed.hashtags,
+        threadParts,
+        relatedKind: candidate.relatedKind,
+        relatedId: candidate.relatedId,
+        issueId: candidate.issueId,
+        generationFingerprint: dedup.generationFingerprint,
+        internalFactReceipt: {
+          ...candidate.factReceipt,
+          copySource: composed.copySource,
+          motorGeneratedAt: now.toISOString(),
+        },
+        sourceCorpus: candidate.sourceCorpus,
+      });
+
       const inserted = await createAutoSomeDraftIfAbsent(
         {
           channel,
-          body_text: composed.bodyText,
+          body_text: threadedBody,
           link_url: composed.linkUrl,
           hashtags: composed.hashtags,
           related_kind: candidate.relatedKind,
@@ -190,6 +245,9 @@ export async function runSomeMotorGeneration(
             copySource: composed.copySource,
             motorGeneratedAt: now.toISOString(),
           },
+          case_key: storageQuality.case_key,
+          thread_parts: storageQuality.thread_parts,
+          quality_gate: storageQuality.quality_gate,
         },
         actorUserId,
       );

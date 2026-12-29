@@ -1,0 +1,290 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Loader2 } from 'lucide-react';
+import type { SomeCaseSuggestion } from '@/lib/admin/publishing-studio/case-suggestions';
+import type { SomeDraftRow } from '@/lib/admin/publishing-studio/service';
+import type { PublishingStudioUiSomeChannel } from '@/lib/admin/publishing-studio/channels';
+import {
+  PUBLISHING_STUDIO_UI_SOME_CHANNELS,
+  SOME_CHANNEL_LABELS,
+  composeSomePostText,
+  someLengthStatus,
+} from '@/lib/admin/publishing-studio/channels';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  osloLocalDateTimeToUtcDate,
+  utcIsoToOsloLocalInput,
+} from '@/lib/format/oslo-datetime';
+import { cn } from '@/lib/utils';
+
+export type SomePublishModalProps = {
+  open: boolean;
+  suggestion: SomeCaseSuggestion | null;
+  onClose: () => void;
+  onPublished?: () => void;
+};
+
+function defaultScheduleLocal(): string {
+  const d = new Date(Date.now() + 2 * 60 * 60 * 1000);
+  return utcIsoToOsloLocalInput(d.toISOString());
+}
+
+export function SomePublishModal({ open, suggestion, onClose, onPublished }: SomePublishModalProps) {
+  const [channels, setChannels] = useState<Record<PublishingStudioUiSomeChannel, boolean>>({
+    x: true,
+    bluesky: true,
+  });
+  const [scheduleLocal, setScheduleLocal] = useState(defaultScheduleLocal);
+  const [previews, setPreviews] = useState<Record<string, string>>({});
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [channelStatus, setChannelStatus] = useState<Record<string, string>>({});
+
+  const draftsByChannel = useMemo(
+    () => suggestion?.draftsByChannel ?? {},
+    [suggestion?.draftsByChannel],
+  );
+
+  useEffect(() => {
+    if (!open || !suggestion) return;
+    setChannels({ x: Boolean(draftsByChannel.x), bluesky: Boolean(draftsByChannel.bluesky) });
+    setScheduleLocal(defaultScheduleLocal());
+    setError('');
+    setStatus('');
+    setChannelStatus({});
+    const initial: Record<string, string> = {};
+    for (const ch of PUBLISHING_STUDIO_UI_SOME_CHANNELS) {
+      const draft = draftsByChannel[ch];
+      if (draft) initial[ch] = draft.bodyText;
+    }
+    setPreviews(initial);
+  }, [open, suggestion, draftsByChannel]);
+
+  const activeChannels = useMemo(
+    () => PUBLISHING_STUDIO_UI_SOME_CHANNELS.filter((ch) => channels[ch]),
+    [channels],
+  );
+
+  const submit = useCallback(
+    async (publishNow: boolean) => {
+      if (!suggestion) return;
+      setBusy(true);
+      setError('');
+      setStatus('');
+      setChannelStatus({});
+      try {
+        const draft_ids: Record<string, string> = {};
+        const previewPayload: Record<string, { body_text: string }> = {};
+        for (const ch of activeChannels) {
+          const draft = draftsByChannel[ch];
+          if (!draft) {
+            setError(`Mangler utkast for ${SOME_CHANNEL_LABELS[ch]}.`);
+            return;
+          }
+          draft_ids[ch] = draft.id;
+          previewPayload[ch] = { body_text: previews[ch] ?? draft.bodyText };
+        }
+        const idempotency_key = `case:${suggestion.caseKey}:${publishNow ? 'now' : scheduleLocal}:${activeChannels.join(',')}`;
+        const scheduled_at = publishNow
+          ? null
+          : osloLocalDateTimeToUtcDate(scheduleLocal)?.toISOString() ?? null;
+
+        const res = await fetch('/api/admin/publishing-studio/publish-jobs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            case_key: suggestion.caseKey,
+            idempotency_key,
+            channels: activeChannels,
+            draft_ids,
+            previews: previewPayload,
+            publish_now: publishNow,
+            scheduled_at,
+          }),
+        });
+        const json = (await res.json()) as {
+          ok?: boolean;
+          duplicate?: boolean;
+          error?: string;
+          channels?: Array<{ channel: string; status: string; error?: string | null }>;
+        };
+        if (!res.ok) {
+          setError(json.error ?? 'Publisering feilet.');
+          return;
+        }
+        const perChannel: Record<string, string> = {};
+        for (const row of json.channels ?? []) {
+          perChannel[row.channel] = row.error
+            ? `Feilet: ${row.error}`
+            : row.status === 'scheduled'
+              ? 'Planlagt'
+              : 'Sendt til Postiz';
+        }
+        setChannelStatus(perChannel);
+        setStatus(
+          json.duplicate
+            ? 'Forespørselen var allerede sendt (idempotent).'
+            : publishNow
+              ? 'Publiseringsforsøk fullført.'
+              : 'Innlegg planlagt.',
+        );
+        onPublished?.();
+      } finally {
+        setBusy(false);
+      }
+    },
+    [activeChannels, draftsByChannel, onPublished, previews, scheduleLocal, suggestion],
+  );
+
+  if (!open || !suggestion) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-background/80 p-4 sm:items-center"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="some-publish-modal-title"
+      data-testid="some-publish-modal"
+    >
+      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border bg-card p-4 shadow-lg">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="some-publish-modal-title" className="text-lg font-semibold text-foreground">
+              Publiser sak
+            </h2>
+            <p className="text-sm text-muted-foreground">{suggestion.relatedTitle ?? suggestion.caseKey}</p>
+          </div>
+          <Button type="button" variant="ghost" className="min-h-11" onClick={onClose}>
+            Lukk
+          </Button>
+        </div>
+
+        {!suggestion.qualityOk ? (
+          <p className="mt-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+            Kvalitetssperre: {suggestion.qualityReasons[0] ?? 'Utkastet må rettes før publisering.'}
+          </p>
+        ) : null}
+
+        <fieldset className="mt-4 space-y-2">
+          <legend className="text-sm font-medium text-foreground">Plattformer</legend>
+          {PUBLISHING_STUDIO_UI_SOME_CHANNELS.map((ch) => (
+            <label key={ch} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+              <Checkbox
+                checked={channels[ch]}
+                disabled={!draftsByChannel[ch]}
+                onCheckedChange={(v) => setChannels((prev) => ({ ...prev, [ch]: v === true }))}
+                data-testid={`publish-channel-${ch}`}
+              />
+              {SOME_CHANNEL_LABELS[ch]}
+              {!draftsByChannel[ch] ? (
+                <span className="text-muted-foreground"> (mangler utkast)</span>
+              ) : null}
+            </label>
+          ))}
+        </fieldset>
+
+        <div className="mt-4 space-y-2">
+          <label className="text-sm font-medium text-foreground" htmlFor="some-publish-schedule">
+            Planlagt tid (Europe/Oslo)
+          </label>
+          <Input
+            id="some-publish-schedule"
+            type="datetime-local"
+            className="min-h-11"
+            value={scheduleLocal}
+            onChange={(e) => setScheduleLocal(e.target.value)}
+            data-testid="publish-schedule-input"
+          />
+        </div>
+
+        <div className="mt-4 space-y-4">
+          {activeChannels.map((ch) => {
+            const draft = draftsByChannel[ch] as SomeDraftRow | undefined;
+            const text = previews[ch] ?? draft?.bodyText ?? '';
+            const composed = composeSomePostText({
+              body: text,
+              linkUrl: draft?.linkUrl ?? null,
+              hashtags: draft?.hashtags ?? [],
+            });
+            const len = someLengthStatus(ch, composed);
+            return (
+              <div key={ch} className="space-y-2 rounded-lg border border-border p-3">
+                <p className="text-sm font-medium">{SOME_CHANNEL_LABELS[ch]}</p>
+                <Textarea
+                  className="min-h-[100px]"
+                  value={text}
+                  onChange={(e) => setPreviews((p) => ({ ...p, [ch]: e.target.value }))}
+                  data-testid={`publish-preview-${ch}`}
+                />
+                <p
+                  className={cn(
+                    'text-xs',
+                    len.status === 'over' ? 'text-destructive' : 'text-muted-foreground',
+                  )}
+                >
+                  {len.length}/{len.limit} tegn
+                </p>
+                {channelStatus[ch] ? (
+                  <p className="text-sm text-muted-foreground" data-testid={`publish-status-${ch}`}>
+                    {channelStatus[ch]}
+                    {channelStatus[ch].startsWith('Feilet') ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="ml-2 min-h-11"
+                        onClick={() => void submit(false)}
+                        data-testid={`publish-retry-${ch}`}
+                      >
+                        Prøv igjen
+                      </Button>
+                    ) : null}
+                  </p>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+
+        {error ? (
+          <p className="mt-3 text-sm text-destructive" role="alert">
+            {error}
+          </p>
+        ) : null}
+        {status ? (
+          <p className="mt-3 text-sm text-muted-foreground" role="status" data-testid="publish-modal-status">
+            {status}
+          </p>
+        ) : null}
+
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Button
+            type="button"
+            className="min-h-11"
+            disabled={busy || !suggestion.qualityOk || activeChannels.length === 0}
+            onClick={() => void submit(true)}
+            data-testid="publish-now-button"
+          >
+            {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            Publiser nå
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            className="min-h-11"
+            disabled={busy || !suggestion.qualityOk || activeChannels.length === 0}
+            onClick={() => void submit(false)}
+            data-testid="publish-schedule-button"
+          >
+            Planlegg
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

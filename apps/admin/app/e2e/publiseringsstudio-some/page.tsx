@@ -23,6 +23,9 @@ const initialSomeDraft: SomeDraftRow = {
   generationFingerprint: 'sak:e2e-demo:vote:2026-12-27',
   autoSourceKind: 'stortinget_activity',
   internalFactReceipt: { sources: [] },
+  caseKey: 'sak:e2e-demo',
+  threadParts: [],
+  qualityGate: { ok: true, reasons: [] },
   updatedAt: '2026-12-27T12:00:00.000Z',
   createdAt: '2026-12-27T12:00:00.000Z',
 };
