@@ -26,3 +26,20 @@ export function mergeEnglishTermsForDossierFilter(
   }
   return [...out];
 }
+
+/** Fulltekstspørringer/hint-setninger for EUR-Lex-filter (krever distinkte ord sammen). */
+export function englishQueriesForDossierFilter(
+  hintTerms: string[],
+  eurLexQueries: string[],
+): string[] {
+  const out: string[] = [];
+  for (const q of eurLexQueries) {
+    const t = q.trim();
+    if (t.length >= 5) out.push(t);
+  }
+  for (const t of hintTerms) {
+    const x = t.trim();
+    if (x.includes(' ') && x.length >= 8) out.push(x);
+  }
+  return [...new Set(out)];
+}

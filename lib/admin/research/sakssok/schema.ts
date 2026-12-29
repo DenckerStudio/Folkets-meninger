@@ -59,6 +59,7 @@ export const sakssokDossierSchema = z.object({
   positions: z.array(sakssokClaimSchema),
   timeline: z.array(sakssokTimelineItemSchema),
   claims_without_date: z.array(sakssokClaimSchema).optional(),
+  arguments_extraction_note: z.string().nullable().optional(),
   gaps: z.array(z.string()),
   missing_counterpart: z.string().nullable(),
   generated_at: z.string(),

@@ -15,7 +15,7 @@ import {
   runSubSearch,
 } from '@/lib/admin/research/sakssok/search-sources';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
-import { mergeEnglishTermsForDossierFilter } from '@/lib/admin/research/sakssok/english-filter-terms';
+import { englishQueriesForDossierFilter } from '@/lib/admin/research/sakssok/english-filter-terms';
 import {
   filterHitsByLocalAiRelevance,
   proposeSubSearchesWithLocalAi,
@@ -294,7 +294,7 @@ export async function runSakssokDossierJob(dossierId: string): Promise<void> {
       hits: hitsForDossier,
       loadNotes,
       relevanceProfile: searchCtx.problemProfile,
-      englishTerms: mergeEnglishTermsForDossierFilter(
+      englishQueries: englishQueriesForDossierFilter(
         searchCtx.legalHints.englishTerms,
         searchCtx.eurLexEnglishQueries,
       ),

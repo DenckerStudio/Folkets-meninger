@@ -1,7 +1,6 @@
 import { applyClaimValidation, dropOrFlagClaims } from '@/lib/admin/research/sakssok/claim-validator';
 import {
   clipAtSentenceBoundary,
-  extractArgumentExcerpt,
   extractPositionHolderLabel,
   extractRelevantExcerpt,
 } from '@/lib/admin/research/sakssok/excerpt-extract';
@@ -9,7 +8,6 @@ import {
   filterHitsForDossier,
   haystackForHit,
 } from '@/lib/admin/research/sakssok/hit-relevance';
-import { classifyCueArgumentStance } from '@/lib/admin/research/sakssok/argument-stance';
 import {
   extractArgumentsFromSourceWithLocalAi,
   writeStatusSummaryWithLocalAi,
@@ -82,13 +80,17 @@ function pickRegulationHit(
 export async function collectArgumentsFromSources(
   hits: SakssokSourceHit[],
   problemStatement: string,
-  profile: SakssokRelevanceProfile,
-): Promise<{ rawFor: SakssokClaim[]; rawAgainst: SakssokClaim[] }> {
+): Promise<{
+  rawFor: SakssokClaim[];
+  rawAgainst: SakssokClaim[];
+  extractionUnavailable: boolean;
+}> {
   const rawFor: SakssokClaim[] = [];
   const rawAgainst: SakssokClaim[] = [];
   const pool = hits
     .filter((h) => (h.bodyText ?? h.snippet).trim().length >= 100)
     .slice(0, 12);
+  let extractionUnavailable = false;
 
   for (const hit of pool) {
     const source = hit.bodyText ?? hit.snippet;
@@ -110,17 +112,11 @@ export async function collectArgumentsFromSources(
     }
 
     if (fromAi.kind === 'failed' || fromAi.kind === 'unconfigured') {
-      const excerpt = extractArgumentExcerpt(source, profile, 300);
-      if (!excerpt) continue;
-      const stance = classifyCueArgumentStance(excerpt);
-      if (!stance) continue;
-      const claim = claimFromHit(hit, excerpt);
-      if (stance === 'for') rawFor.push(claim);
-      else rawAgainst.push(claim);
+      extractionUnavailable = true;
     }
   }
 
-  return { rawFor, rawAgainst };
+  return { rawFor, rawAgainst, extractionUnavailable };
 }
 
 export async function buildDossierFromHits(input: {
@@ -128,9 +124,11 @@ export async function buildDossierFromHits(input: {
   hits: SakssokSourceHit[];
   loadNotes?: string[];
   relevanceProfile: SakssokRelevanceProfile;
+  englishQueries?: string[];
   englishTerms?: string[];
 }): Promise<SakssokDossier> {
   const relevantHits = filterHitsForDossier(input.hits, input.relevanceProfile, {
+    englishQueries: input.englishQueries ?? [],
     englishTerms: input.englishTerms ?? [],
   });
   const lovhits = relevantHits.filter((h) => h.sourceType === 'lovdata');
@@ -150,10 +148,9 @@ export async function buildDossierFromHits(input: {
       .filter((c) => c.text.length >= 40),
   ).slice(0, 8);
 
-  const { rawFor, rawAgainst } = await collectArgumentsFromSources(
+  const { rawFor, rawAgainst, extractionUnavailable } = await collectArgumentsFromSources(
     relevantHits,
     input.problemStatement,
-    input.relevanceProfile,
   );
 
   const argumentsFor = verifiedClaims(rawFor.filter((c) => isKnownIsoDate(c.date))).slice(0, 6);
@@ -174,6 +171,14 @@ export async function buildDossierFromHits(input: {
     }))
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, 14);
+
+  const argumentsExtractionNote =
+    extractionUnavailable &&
+    argumentsFor.length === 0 &&
+    argumentsAgainst.length === 0 &&
+    claimsWithoutDate.length === 0
+      ? 'Argumenter for og mot kunne ikke hentes ut (lokal AI var utilgjengelig eller svarte ikke).'
+      : null;
 
   const missingCounterpart =
     argumentsFor.length === 0 || argumentsAgainst.length === 0
@@ -225,6 +230,7 @@ export async function buildDossierFromHits(input: {
     positions,
     timeline,
     ...(claimsWithoutDate.length > 0 ? { claims_without_date: claimsWithoutDate } : {}),
+    ...(argumentsExtractionNote ? { arguments_extraction_note: argumentsExtractionNote } : {}),
     gaps,
     missing_counterpart: missingCounterpart,
     generated_at: new Date().toISOString(),

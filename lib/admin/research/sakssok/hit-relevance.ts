@@ -7,7 +7,7 @@ import {
 } from '@/lib/admin/research/sakssok/query-terms';
 import {
   buildSubjectMatterProfile,
-  haystackMatchesEnglishTerms,
+  haystackMatchesAnyEurLexEnglishQuery,
   haystackMatchesSubjectMatter,
 } from '@/lib/admin/research/sakssok/subject-matter';
 
@@ -19,34 +19,12 @@ function subjectForProfile(profile: SakssokRelevanceProfile) {
   return profile.subjectMatter ?? buildSubjectMatterProfile(profile.query);
 }
 
-/** Strengere filter for synlige seksjoner (posisjoner, argumenter, tidslinje for nyheter). */
-function effectiveDossierRelevanceScore(
-  haystack: string,
-  profile: SakssokRelevanceProfile,
-): number {
-  const subject = subjectForProfile(profile);
-  const base = textRelevanceScore(haystack, profile);
-  if (haystackMatchesSubjectMatter(haystack, subject)) {
-    return Math.max(base, 0.4);
-  }
-  return base;
-}
-
+/** Deterministisk forfilter før ev. lokal AI — emnetreff er hovedkravet. */
 export function passesDossierSectionRelevance(
   haystack: string,
   profile: SakssokRelevanceProfile,
 ): boolean {
-  const subject = subjectForProfile(profile);
-  if (!haystackMatchesSubjectMatter(haystack, subject)) return false;
-  const subjectMatched = true;
-  const conceptOk =
-    passesRelevanceThreshold(haystack, profile) ||
-    subjectMatched;
-  const score = effectiveDossierRelevanceScore(haystack, profile);
-  const authorityOk =
-    passesAuthorityRelevance(haystack, profile) ||
-    subjectMatched;
-  return conceptOk && authorityOk && score >= 0.35;
+  return haystackMatchesSubjectMatter(haystack, subjectForProfile(profile));
 }
 
 export function passesLovdataDossierRelevance(
@@ -69,13 +47,18 @@ export function passesLovdataDossierRelevance(
 export function filterHitsForDossier(
   hits: SakssokSourceHit[],
   profile: SakssokRelevanceProfile,
-  options: { englishTerms?: string[] } = {},
+  options: { englishQueries?: string[]; englishTerms?: string[] } = {},
 ): SakssokSourceHit[] {
-  const english = options.englishTerms ?? [];
+  const englishQueries = [
+    ...(options.englishQueries ?? []),
+    ...(options.englishTerms?.filter((t) => t.includes(' ')) ?? []),
+  ];
   return hits.filter((hit) => {
     if (hit.sourceType === 'eurlex') {
       const hay = haystackForHit(hit);
-      if (english.length > 0 && haystackMatchesEnglishTerms(hay, english)) return true;
+      if (englishQueries.length > 0 && haystackMatchesAnyEurLexEnglishQuery(hay, englishQueries)) {
+        return true;
+      }
       return haystackMatchesSubjectMatter(hay, subjectForProfile(profile));
     }
     if (hit.sourceType === 'lovdata') {

@@ -399,6 +399,15 @@ function SakssokDossierSections({
           <p className="text-muted-foreground text-sm">Ingen lovhenvisning funnet.</p>
         )}
       </Section>
+      {typeof dossier.arguments_extraction_note === 'string' &&
+      dossier.arguments_extraction_note.trim() ? (
+        <p
+          className="text-muted-foreground text-sm"
+          data-testid="sakssok-arguments-extraction-note"
+        >
+          {String(dossier.arguments_extraction_note)}
+        </p>
+      ) : null}
       <div className="grid gap-4 md:grid-cols-2">
         <Section title="Argumenter for" testId="sakssok-section-for">
           <ClaimList claims={claims('arguments_for')} />

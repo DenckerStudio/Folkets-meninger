@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mergeEnglishTermsForDossierFilter } from '@/lib/admin/research/sakssok/english-filter-terms';
+import { englishQueriesForDossierFilter } from '@/lib/admin/research/sakssok/english-filter-terms';
 import { createRelevanceProfile } from '@/lib/admin/research/sakssok/query-terms';
 import {
   filterHitsForDossier,
@@ -43,9 +43,7 @@ const euProfile = createRelevanceProfile({
 });
 
 const kept = filterHitsForDossier([eurHit], euProfile, {
-  englishTerms: mergeEnglishTermsForDossierFilter([], [
-    'automated driving type approval',
-  ]),
+  englishQueries: englishQueriesForDossierFilter([], ['automated driving type approval']),
 });
 assert.equal(kept.length, 1);
 

@@ -13,7 +13,7 @@ import {
   runSubSearch,
 } from '@/lib/admin/research/sakssok/search-sources';
 import { dedupeHitsByNormalizedTitle } from '@/lib/admin/research/fagmedier/title-dedupe';
-import { mergeEnglishTermsForDossierFilter } from '@/lib/admin/research/sakssok/english-filter-terms';
+import { englishQueriesForDossierFilter } from '@/lib/admin/research/sakssok/english-filter-terms';
 import { filterHitsByLocalAiRelevance } from '@/lib/admin/research/sakssok/local-ai';
 import { isAnswerLlmConfigured } from '@/lib/blog/answer-llm';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
@@ -69,7 +69,7 @@ async function runTopic(problem: string) {
     problemStatement: problem,
     hits: merged,
     relevanceProfile: ctx.problemProfile,
-    englishTerms: mergeEnglishTermsForDossierFilter(
+    englishQueries: englishQueriesForDossierFilter(
       ctx.legalHints.englishTerms,
       ctx.eurLexEnglishQueries,
     ),

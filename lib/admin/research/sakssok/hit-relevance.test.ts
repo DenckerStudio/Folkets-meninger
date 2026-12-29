@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { englishQueriesForDossierFilter } from '@/lib/admin/research/sakssok/english-filter-terms';
 import { createRelevanceProfile } from '@/lib/admin/research/sakssok/query-terms';
 import {
   filterHitsForDossier,
@@ -82,7 +83,7 @@ const eurHit: SakssokSourceHit = {
 };
 
 const withEnglish = filterHitsForDossier([eurHit, randomCars], profile, {
-  englishTerms: ['automated driving', 'type approval'],
+  englishQueries: englishQueriesForDossierFilter([], ['automated driving type approval']),
 });
 assert.ok(withEnglish.some((h) => h.id === '6'));
 assert.ok(!withEnglish.some((h) => h.id === '5'));
