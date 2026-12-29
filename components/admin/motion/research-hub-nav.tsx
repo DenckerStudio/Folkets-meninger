@@ -96,11 +96,13 @@ export function ResearchHubNav({
     if (!nav) return;
     const el = nav.querySelector<HTMLElement>('[data-research-hub-tab-active="true"]');
     if (!el) return;
-    const targetLeft = el.offsetLeft - (nav.clientWidth - el.offsetWidth) / 2;
-    const maxLeft = Math.max(0, nav.scrollWidth - nav.clientWidth);
-    const nextLeft = Math.min(maxLeft, Math.max(0, targetLeft));
+    const navRect = nav.getBoundingClientRect();
+    const tabRect = el.getBoundingClientRect();
+    const tabCenter = tabRect.left + tabRect.width / 2;
+    const navCenter = navRect.left + navRect.width / 2;
+    const delta = tabCenter - navCenter;
     nav.scrollTo({
-      left: nextLeft,
+      left: nav.scrollLeft + delta,
       behavior: reducedMotion ? 'auto' : 'smooth',
     });
   }, [active, reducedMotion]);

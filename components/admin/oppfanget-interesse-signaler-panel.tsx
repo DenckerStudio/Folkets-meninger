@@ -79,6 +79,50 @@ function formatSectorSourceCounts(topic: InteresseTopicView): string {
   return '—';
 }
 
+function InteresseTopicMobileCard({ topic }: { topic: InteresseTopicView }) {
+  const sector = formatSectorSourceCounts(topic);
+  return (
+    <li
+      className="rounded-lg border border-border bg-muted/20 p-3 text-sm"
+      data-testid="oppfanget-interesse-topic-card"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <p className="min-w-0 font-medium text-foreground">
+          <span className="text-muted-foreground tabular-nums">#{topic.rank} </span>
+          {topic.topic}
+        </p>
+        <p className="shrink-0 tabular-nums text-foreground">Score {topic.interestScore}</p>
+      </div>
+      <dl className="mt-2 space-y-2 text-xs">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <dt className="font-medium text-muted-foreground">Endring siste døgn</dt>
+          <dd className="text-foreground">
+            <DeltaBadge value={topic.trend.interestScoreDelta} />
+          </dd>
+        </div>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <dt className="font-medium text-muted-foreground">Bluesky</dt>
+          <dd className="text-right text-muted-foreground">
+            {topic.blueskyPosts} innlegg · {topic.blueskyEngagement} engasjement
+          </dd>
+        </div>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <dt className="font-medium text-muted-foreground">Nyheter</dt>
+          <dd className="text-right text-muted-foreground">
+            {topic.newsItems} artikler · {topic.newsSources} kilder
+          </dd>
+        </div>
+        {sector !== '—' ? (
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <dt className="font-medium text-muted-foreground">Fag/etat</dt>
+            <dd className="min-w-0 text-right text-muted-foreground">{sector}</dd>
+          </div>
+        ) : null}
+      </dl>
+    </li>
+  );
+}
+
 function DeltaBadge({ value }: { value: number | null }) {
   if (value === null) {
     return <span className="text-muted-foreground">—</span>;
@@ -240,66 +284,77 @@ export function OppfangetInteresseSignalerPanel({
       ) : null}
 
       {showTopics ? (
-        <div className="w-full min-w-0">
-          <table className="w-full table-fixed text-left text-xs sm:text-sm">
-            <caption className="sr-only">Temaer etter interessescore i siste kjøring</caption>
-            <colgroup>
-              <col className="w-[2.25rem]" />
-              <col className="w-[20%]" />
-              <col className="w-[3.25rem]" />
-              <col className="w-[4.5rem]" />
-              <col className="w-[19%]" />
-              <col className="w-[17%]" />
-              <col className="w-[22%]" />
-            </colgroup>
-            <thead>
-              <tr className="border-b border-border text-muted-foreground">
-                <th scope="col" className="px-1.5 py-2 font-medium sm:px-2">
-                  #
-                </th>
-                <th scope="col" className="px-1.5 py-2 font-medium sm:px-2">
-                  Tema
-                </th>
-                <th scope="col" className="px-1.5 py-2 font-medium sm:px-2">
-                  Score
-                </th>
-                <th scope="col" className="px-1.5 py-2 font-medium leading-snug sm:px-2">
-                  Δ døgn
-                </th>
-                <th scope="col" className="px-1.5 py-2 font-medium leading-snug sm:px-2">
-                  Bluesky
-                </th>
-                <th scope="col" className="px-1.5 py-2 font-medium leading-snug sm:px-2">
-                  Nyheter
-                </th>
-                <th scope="col" className="px-1.5 py-2 font-medium leading-snug sm:px-2">
-                  Fag/etat
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {run.topics.map((topic) => (
-                <tr key={topic.topic} className="border-b border-border/60" data-testid="oppfanget-interesse-topic-row">
-                  <td className="px-1.5 py-2 tabular-nums text-muted-foreground sm:px-2">{topic.rank}</td>
-                  <td className="break-words px-1.5 py-2 text-foreground sm:px-2">{topic.topic}</td>
-                  <td className="px-1.5 py-2 tabular-nums sm:px-2">{topic.interestScore}</td>
-                  <td className="px-1.5 py-2 sm:px-2">
-                    <DeltaBadge value={topic.trend.interestScoreDelta} />
-                  </td>
-                  <td className="break-words px-1.5 py-2 tabular-nums text-muted-foreground sm:px-2">
-                    {topic.blueskyPosts} innl. · {topic.blueskyEngagement} eng.
-                  </td>
-                  <td className="break-words px-1.5 py-2 tabular-nums text-muted-foreground sm:px-2">
-                    {topic.newsItems} art. · {topic.newsSources} k.
-                  </td>
-                  <td className="break-words px-1.5 py-2 text-xs leading-snug text-muted-foreground sm:px-2">
-                    {formatSectorSourceCounts(topic)}
-                  </td>
+        <>
+          <ul className="space-y-2 md:hidden" data-testid="oppfanget-interesse-topic-cards">
+            {run.topics.map((topic) => (
+              <InteresseTopicMobileCard key={topic.topic} topic={topic} />
+            ))}
+          </ul>
+          <div className="hidden w-full min-w-0 md:block" data-testid="oppfanget-interesse-topics-table">
+            <table className="w-full table-fixed text-left text-sm">
+              <caption className="sr-only">Temaer etter interessescore i siste kjøring</caption>
+              <colgroup>
+                <col className="w-[2.25rem]" />
+                <col className="w-[20%]" />
+                <col className="w-[3.25rem]" />
+                <col className="w-[5.5rem]" />
+                <col className="w-[19%]" />
+                <col className="w-[17%]" />
+                <col className="w-[22%]" />
+              </colgroup>
+              <thead>
+                <tr className="border-b border-border text-muted-foreground">
+                  <th scope="col" className="px-2 py-2 font-medium">
+                    #
+                  </th>
+                  <th scope="col" className="px-2 py-2 font-medium">
+                    Tema
+                  </th>
+                  <th scope="col" className="px-2 py-2 font-medium">
+                    Score
+                  </th>
+                  <th scope="col" className="px-2 py-2 font-medium leading-snug">
+                    Siste døgn
+                  </th>
+                  <th scope="col" className="px-2 py-2 font-medium leading-snug">
+                    Bluesky
+                  </th>
+                  <th scope="col" className="px-2 py-2 font-medium leading-snug">
+                    Nyheter
+                  </th>
+                  <th scope="col" className="px-2 py-2 font-medium leading-snug">
+                    Fag/etat
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {run.topics.map((topic) => (
+                  <tr
+                    key={topic.topic}
+                    className="border-b border-border/60"
+                    data-testid="oppfanget-interesse-topic-row"
+                  >
+                    <td className="px-2 py-2 tabular-nums text-muted-foreground">{topic.rank}</td>
+                    <td className="break-words px-2 py-2 text-foreground">{topic.topic}</td>
+                    <td className="px-2 py-2 tabular-nums">{topic.interestScore}</td>
+                    <td className="px-2 py-2">
+                      <DeltaBadge value={topic.trend.interestScoreDelta} />
+                    </td>
+                    <td className="break-words px-2 py-2 text-muted-foreground">
+                      {topic.blueskyPosts} innlegg · {topic.blueskyEngagement} engasjement
+                    </td>
+                    <td className="break-words px-2 py-2 text-muted-foreground">
+                      {topic.newsItems} artikler · {topic.newsSources} kilder
+                    </td>
+                    <td className="break-words px-2 py-2 text-xs leading-snug text-muted-foreground">
+                      {formatSectorSourceCounts(topic)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       ) : null}
 
       {showFagSaker && run ? (
@@ -436,10 +491,13 @@ export function OppfangetInteresseSignalerPanel({
         data-testid="oppfanget-interesse-signaler"
         aria-labelledby="oppfanget-interesse-signaler-heading"
       >
-        <details open={defaultExpanded}>
+        <details open={defaultExpanded} className="group">
           <summary className="cursor-pointer list-none text-lg font-semibold text-foreground marker:content-none [&::-webkit-details-marker]:hidden">
             <span id="oppfanget-interesse-signaler-heading">Interessesignaler</span>
-            <span className="ml-2 text-sm font-normal text-muted-foreground">(klikk for å utvide)</span>
+            <span className="ml-2 text-sm font-normal text-muted-foreground">
+              <span className="group-open:hidden">(klikk for å utvide)</span>
+              <span className="hidden group-open:inline">(klikk for å lukke)</span>
+            </span>
           </summary>
           <div className="mt-4 space-y-4">{inner}</div>
         </details>

@@ -24,6 +24,24 @@ export type ResearchInsightStatCardsProps = {
   className?: string;
 };
 
+function insightGridColumnsClass(count: number): string {
+  const n = Math.max(1, Math.min(count, 6));
+  switch (n) {
+    case 1:
+      return 'grid-cols-1 sm:grid-cols-1 lg:grid-cols-1';
+    case 2:
+      return 'grid-cols-2 sm:grid-cols-2 lg:grid-cols-2';
+    case 3:
+      return 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-3';
+    case 4:
+      return 'grid-cols-2 sm:grid-cols-2 lg:grid-cols-4';
+    case 5:
+      return 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5';
+    default:
+      return 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6';
+  }
+}
+
 export function ResearchInsightStatCards({
   insights,
   variant = 'grid',
@@ -35,7 +53,7 @@ export function ResearchInsightStatCards({
       className={cn(
         'w-full gap-2.5',
         variant === 'grid'
-          ? 'grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6'
+          ? cn('grid gap-2.5', insightGridColumnsClass(insights.length))
           : 'flex flex-col',
         className,
       )}

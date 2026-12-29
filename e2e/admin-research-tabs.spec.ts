@@ -73,6 +73,49 @@ async function expectActiveResearchTabFullyVisible(page: import('@playwright/tes
     .toBe(true);
 }
 
+async function expectInteresseSignalerMobileLayout(page: import('@playwright/test').Page) {
+  const section = page.getByTestId('oppfanget-interesse-signaler');
+  await expect(section).toBeVisible();
+  await expect(section.getByTestId('oppfanget-interesse-topics-table')).toBeHidden();
+  const cards = section.getByTestId('oppfanget-interesse-topic-card');
+  await expect(cards.first()).toBeVisible();
+  const layoutOk = await section.evaluate((root) => {
+    const table = root.querySelector('[data-testid="oppfanget-interesse-topics-table"]');
+    if (table && window.getComputedStyle(table).display !== 'none') return false;
+
+    const cardEls = [
+      ...root.querySelectorAll<HTMLElement>('[data-testid="oppfanget-interesse-topic-card"]'),
+    ];
+    const cardRects = cardEls.map((el) => el.getBoundingClientRect());
+    for (let i = 0; i < cardRects.length - 1; i += 1) {
+      if (cardRects[i].bottom > cardRects[i + 1].top + 1) return false;
+    }
+
+    for (const card of cardEls) {
+      const pairs = [...card.querySelectorAll<HTMLElement>('dt, dd')];
+      for (const el of pairs) {
+        const rect = el.getBoundingClientRect();
+        const text = (el.textContent ?? '').trim();
+        if (text.length >= 4 && rect.width < 24) return false;
+      }
+      const labels = [...card.querySelectorAll<HTMLElement>('dt')];
+      const values = [...card.querySelectorAll<HTMLElement>('dd')];
+      for (let i = 0; i < labels.length; i += 1) {
+        const labelRect = labels[i].getBoundingClientRect();
+        const valueRect = values[i]?.getBoundingClientRect();
+        if (!valueRect) continue;
+        const verticalOverlap =
+          Math.min(labelRect.bottom, valueRect.bottom) - Math.max(labelRect.top, valueRect.top);
+        if (verticalOverlap > 2 && labelRect.right > valueRect.left + 4) {
+          return false;
+        }
+      }
+    }
+    return true;
+  });
+  expect(layoutOk).toBe(true);
+}
+
 async function expectInsightStatLabelsReadable(page: import('@playwright/test').Page) {
   const labels = page.getByTestId('research-insight-stat-label');
   const count = await labels.count();
@@ -167,6 +210,7 @@ test.describe('Research hub-faner', () => {
 
       if (tab.id === 'oppfanget') {
         await expectInsightStatLabelsReadable(page);
+        await expectInteresseSignalerMobileLayout(page);
         await expect(page.getByTestId('research-view-tabs-scroll-hint')).toBeVisible();
       }
 
