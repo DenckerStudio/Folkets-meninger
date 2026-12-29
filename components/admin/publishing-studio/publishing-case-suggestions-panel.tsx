@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import {
   osloLocalDateTimeToUtcDate,
@@ -10,6 +10,11 @@ import {
   someCaseSuggestionDisplayTitle,
   type SomeCaseSuggestion,
 } from '@/lib/admin/publishing-studio/case-suggestions';
+import {
+  expandStoredTrialPicksForDisplay,
+  readableTitleForPublishJobCaseKey,
+  type StoredTrialPickRow,
+} from '@/lib/admin/publishing-studio/trial-picks-display';
 import { SomePublishModal } from '@/components/admin/publishing-studio/some-publish-modal';
 import { Button } from '@/components/ui/button';
 
@@ -25,15 +30,12 @@ export function PublishingCaseSuggestionsPanel() {
   const [jobs, setJobs] = useState<ScheduledJob[]>([]);
   const [modalSuggestion, setModalSuggestion] = useState<SomeCaseSuggestion | null>(null);
   const [message, setMessage] = useState('');
-  const [trialPicks, setTrialPicks] = useState<
-    Array<{
-      pick_date: string;
-      reason: string;
-      case_key: string | null;
-      channels?: string[] | null;
-      score?: number | null;
-    }>
-  >([]);
+  const [trialPickRows, setTrialPickRows] = useState<StoredTrialPickRow[]>([]);
+
+  const trialPickItems = useMemo(
+    () => expandStoredTrialPicksForDisplay(trialPickRows, suggestions),
+    [trialPickRows, suggestions],
+  );
 
   const load = useCallback(async () => {
     const [sRes, jRes] = await Promise.all([
@@ -57,18 +59,10 @@ export function PublishingCaseSuggestionsPanel() {
       if (!active) return;
       const sJson = (await sRes.json()) as { suggestions?: SomeCaseSuggestion[] };
       const jJson = (await jRes.json()) as { jobs?: ScheduledJob[] };
-      const tJson = (await tRes.json()) as {
-        picks?: Array<{
-          pick_date: string;
-          reason: string;
-          case_key: string | null;
-          channels?: string[] | null;
-          score?: number | null;
-        }>;
-      };
+      const tJson = (await tRes.json()) as { picks?: StoredTrialPickRow[] };
       setSuggestions(sJson.suggestions ?? []);
       setJobs(jJson.jobs ?? []);
-      setTrialPicks(tJson.picks ?? []);
+      setTrialPickRows(tJson.picks ?? []);
     })();
     return () => {
       active = false;
@@ -176,53 +170,43 @@ export function PublishingCaseSuggestionsPanel() {
           Daglige utvalg fra <code className="text-xs">publishing_some_trial_picks</code> (autopublisering
           er av; kun synlighet for admin).
         </p>
-        {trialPicks.length === 0 ? (
+        {trialPickItems.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             Ingen prøveutvalg ennå. n8n kan kjøre daglig utvelgelse mot{' '}
             <code className="text-xs">/api/ops/publishing-studio/trial-selection</code>.
           </p>
         ) : (
           <ul className="space-y-2 text-sm text-muted-foreground">
-            {trialPicks.map((pick, index) => {
-              const caseKey = pick.case_key?.trim() ?? '';
-              const matched = caseKey
-                ? suggestions.find((s) => s.caseKey === caseKey)
-                : undefined;
-              const title = matched
-                ? someCaseSuggestionDisplayTitle(matched)
-                : caseKey && !caseKey.startsWith('draft:')
-                  ? caseKey.replace(/^sak:/, 'Stortingssak ')
-                  : 'SoMe-utkast uten tittel';
-              return (
-                <li
-                  key={`${pick.pick_date}-${caseKey}-${index}`}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3"
-                  data-testid={`trial-pick-row-${pick.pick_date}`}
-                >
-                  <div>
-                    <p className="font-medium text-foreground">
-                      {title}
-                      <span className="ml-2 font-normal text-muted-foreground">({pick.pick_date})</span>
-                    </p>
-                    <p>
-                      {pick.channels?.length ? `Kanaler: ${pick.channels.join(', ')}. ` : ''}
-                      {pick.reason || 'Ingen begrunnelse logget.'}
-                      {pick.score != null ? ` (score: ${pick.score})` : ''}
-                    </p>
-                  </div>
-                  {matched ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="min-h-11"
-                      onClick={() => setModalSuggestion(matched)}
-                    >
-                      Åpne publisering
-                    </Button>
-                  ) : null}
-                </li>
-              );
-            })}
+            {trialPickItems.map((item, index) => (
+              <li
+                key={`${item.pickDate}-${item.pickCaseKey ?? 'none'}-${index}`}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3"
+                data-testid={`trial-pick-row-${item.pickDate}-${index}`}
+              >
+                <div>
+                  <p className="font-medium text-foreground">
+                    {item.title}
+                    <span className="ml-2 font-normal text-muted-foreground">({item.pickDate})</span>
+                  </p>
+                  <p>
+                    {item.channels.length > 0 ? `Kanaler: ${item.channels.join(', ')}. ` : ''}
+                    {item.reasonText}
+                    {item.selectedCountLabel ? ` · ${item.selectedCountLabel}` : ''}
+                  </p>
+                </div>
+                {item.suggestion ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-11"
+                    onClick={() => setModalSuggestion(item.suggestion ?? null)}
+                    data-testid={`trial-pick-open-${item.pickDate}-${index}`}
+                  >
+                    Åpne publisering
+                  </Button>
+                ) : null}
+              </li>
+            ))}
           </ul>
         )}
       </section>
@@ -239,7 +223,7 @@ export function PublishingCaseSuggestionsPanel() {
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3 text-sm"
               >
                 <span>
-                  {job.caseKey} — {job.workflowStatus}
+                  {readableTitleForPublishJobCaseKey(job.caseKey, suggestions)} — {job.workflowStatus}
                   {job.scheduledAt ? ` · ${job.scheduledAt}` : ''}
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
