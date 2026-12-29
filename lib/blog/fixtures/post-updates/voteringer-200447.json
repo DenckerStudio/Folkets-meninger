@@ -1,0 +1,16 @@
+{
+  "sak_id": 200447,
+  "sak_votering_liste": [
+    {
+      "votering_id": 28991,
+      "antall_for": 53,
+      "antall_mot": 49,
+      "antall_ikke_tilstede": 67,
+      "vedtatt": true,
+      "votering_tema": "Stor bokstav A samtlige romertall Stor bokstav B samtlige romertall Stor bokstav C romertall I",
+      "votering_tid": "/Date(1797353253237+0100)/",
+      "alternativ_votering_id": -1,
+      "sak_id": 200447
+    }
+  ]
+}

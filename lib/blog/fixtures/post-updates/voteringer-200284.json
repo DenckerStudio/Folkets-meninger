@@ -1,0 +1,60 @@
+{
+  "sak_id": 200284,
+  "sak_votering_liste": [
+    {
+      "votering_id": 28731,
+      "antall_for": 11,
+      "antall_mot": 88,
+      "antall_ikke_tilstede": 70,
+      "vedtatt": false,
+      "votering_tema": "Forslag nr. 4 på vegne av MDG.",
+      "votering_tid": "/Date(1796135107350+0100)/",
+      "alternativ_votering_id": -1,
+      "sak_id": 200284
+    },
+    {
+      "votering_id": 28732,
+      "antall_for": 57,
+      "antall_mot": 41,
+      "antall_ikke_tilstede": 71,
+      "vedtatt": true,
+      "votering_tema": "Forslag nr. 3 på vegne av H og Sp.",
+      "votering_tid": "/Date(1796135130790+0100)/",
+      "alternativ_votering_id": -1,
+      "sak_id": 200284
+    },
+    {
+      "votering_id": 28733,
+      "antall_for": 29,
+      "antall_mot": 71,
+      "antall_ikke_tilstede": 69,
+      "vedtatt": false,
+      "votering_tema": "Forslag nr. 1 og 2 på vegne av FrP.",
+      "votering_tid": "/Date(1796135147193+0100)/",
+      "alternativ_votering_id": -1,
+      "sak_id": 200284
+    },
+    {
+      "votering_id": 28734,
+      "antall_for": 46,
+      "antall_mot": 54,
+      "antall_ikke_tilstede": 69,
+      "vedtatt": false,
+      "votering_tema": "Romertall I.",
+      "votering_tid": "/Date(1796135173363+0100)/",
+      "alternativ_votering_id": -1,
+      "sak_id": 200284
+    },
+    {
+      "votering_id": 28735,
+      "antall_for": 48,
+      "antall_mot": 52,
+      "antall_ikke_tilstede": 69,
+      "vedtatt": false,
+      "votering_tema": "Romertall II.",
+      "votering_tid": "/Date(1796135197213+0100)/",
+      "alternativ_votering_id": -1,
+      "sak_id": 200284
+    }
+  ]
+}

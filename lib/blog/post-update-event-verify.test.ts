@@ -119,6 +119,76 @@ void (async () => {
   });
   assert.equal(voteMismatch.ok, false);
 
+  const budgetKortvedtak =
+    'Rammeområde 16 ble vedtatt med netto sum 102 630 957 000 kroner.';
+  const budgetPost = { ...post, relatedSakIds: ['200443'] };
+  const budgetVoteOk = await verifyPostUpdateEventReference({
+    reference: {
+      provider: 'stortinget',
+      kind: 'votering',
+      sak_id: '200443',
+      votering_id: '90001',
+    },
+    post: budgetPost,
+    sourceCorpus: 'sak 200443 votering 90001 Prop. 1 S (2026-2027)',
+    sourceUrls: [],
+    bodyMarkdown:
+      'Prop. 1 S (2026–2027): Rammeområde 16 ble vedtatt med netto sum 102 630 957 000 kroner. 2026-12-20 med 85 stemmer enstemmig.',
+    deps: {
+      fetchVoteringer: async () => ({
+        ok: true,
+        data: [
+          {
+            votering_id: 90001,
+            antall_for: 85,
+            antall_mot: -1,
+            votering_tema: 'Statsbudsjettet',
+            votering_tid: `/Date(${Date.UTC(2026, 11, 20)})/`,
+          },
+        ],
+      }),
+      fetchSak: async () => ({
+        id: 200443,
+        henvisning: 'Prop. 1 S (2026–2027)',
+        kortvedtak: budgetKortvedtak,
+      }),
+    },
+  });
+  assert.equal(budgetVoteOk.ok, true);
+
+  const budgetCorpusOnly = await verifyPostUpdateEventReference({
+    reference: {
+      provider: 'stortinget',
+      kind: 'votering',
+      sak_id: '200443',
+      votering_id: '90001',
+    },
+    post: budgetPost,
+    sourceCorpus: `sak 200443 votering 90001 ${budgetKortvedtak}`,
+    sourceUrls: [],
+    bodyMarkdown:
+      'Prop. 1 S (2026–2027): Rammeområde 16 ble vedtatt med netto sum 102 630 957 000 kroner. 2026-12-20 med 85 stemmer enstemmig.',
+    deps: {
+      fetchVoteringer: async () => ({
+        ok: true,
+        data: [
+          {
+            votering_id: 90001,
+            antall_for: 85,
+            antall_mot: -1,
+            votering_tema: 'Statsbudsjettet',
+            votering_tid: `/Date(${Date.UTC(2026, 11, 20)})/`,
+          },
+        ],
+      }),
+      fetchSak: async () => ({
+        id: 200443,
+        henvisning: 'Prop. 1 S (2026–2027)',
+      }),
+    },
+  });
+  assert.equal(budgetCorpusOnly.ok, false);
+
   const regjeringenOk = await verifyPostUpdateEventReference({
     reference: {
       provider: 'external',

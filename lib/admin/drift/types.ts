@@ -109,8 +109,9 @@ export type DriftLocalAiPayload =
   | {
       status: 'ready';
       models: DriftLocalAiModelRow[];
-      summaryQueuePending: number;
-      embeddingQueuePending: number;
+      summaryQueuePending: number | null;
+      embeddingQueuePending: number | null;
+      pipelineHealthError: boolean;
       canRescoreInbox: boolean;
     };
 

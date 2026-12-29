@@ -10,7 +10,7 @@ assert.equal(resolveAdminStatistikkTabId('oversikt'), 'trafikk-innhold');
 assert.equal(resolveAdminStatistikkTabId('trafikk'), 'trafikk-innhold');
 assert.equal(resolveAdminStatistikkTabId('umami'), 'trafikk-innhold');
 assert.equal(resolveAdminStatistikkTabId('deling'), 'engasjement');
-assert.equal(resolveAdminStatistikkTabId('feil'), 'ytelse-seo');
+assert.equal(resolveAdminStatistikkTabId('feil'), 'trafikk-innhold');
 assert.equal(resolveAdminStatistikkTabId('eksport'), 'eksport');
 assert.equal(resolveAdminStatistikkTabId('engasjement'), 'engasjement');
 

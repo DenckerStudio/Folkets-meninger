@@ -7,8 +7,11 @@ import {
 import { isN8nWorkflowArchivedForDrift } from '@/lib/admin/drift/n8n-folkets';
 
 assert.ok(N8N_DRIFT_FOLKETS_MENINGER_WORKFLOW_IDS.includes('GP666Zq84qc19tcE'));
+assert.ok(N8N_DRIFT_FOLKETS_MENINGER_WORKFLOW_IDS.includes('RsG01PlndM8I58mD'));
+assert.ok(N8N_DRIFT_FOLKETS_MENINGER_WORKFLOW_IDS.includes('Cl2Gfg5F1VOatkQK'));
 assert.equal(isN8nWorkflowIdAllowedInDrift('IkedEmJEJFqj7ZnM'), false);
 assert.equal(isN8nWorkflowIdAllowedInDrift('m6lHrqTxSVdJTcma'), true);
+assert.equal(isN8nWorkflowIdAllowedInDrift('UAwfXhnIDlncFWll'), false);
 
 const prev = process.env.N8N_DRIFT_VISIBLE_WORKFLOW_IDS;
 process.env.N8N_DRIFT_VISIBLE_WORKFLOW_IDS = 'custom-wf-1';

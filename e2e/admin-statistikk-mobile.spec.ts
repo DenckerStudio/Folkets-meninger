@@ -34,7 +34,7 @@ const mockTrafficInsights = {
 
 const mockUnlighthouse = {
   status: 'ready' as const,
-  adminUrl: 'https://unlighthouse.example.test',
+  browserAdminUrl: 'https://unlighthouse.example.test',
   generatedAt: '2026-12-20T08:00:00.000Z',
   aggregate: {
     performance: 88,
@@ -42,7 +42,13 @@ const mockUnlighthouse = {
     seo: 85,
     bestPractices: 90,
   },
-  pages: [{ path: '/', scores: { performance: 88, accessibility: 91, seo: 85, bestPractices: 90 } }],
+  pages: [
+    {
+      path: '/',
+      scores: { performance: 88, accessibility: 91, seo: 85, bestPractices: 90 },
+      belowThreshold: false,
+    },
+  ],
 };
 
 async function mockAnalyticsApis(page: Page) {
@@ -228,6 +234,13 @@ test.describe('Admin statistikk (4 faner)', () => {
       path: path.join(ARTIFACT_DIR, 'admin-statistikk-mobile-390.png'),
       fullPage: true,
     });
+  });
+
+  test('gammel fane=feil videresender til GlitchTip på drift', async ({ page }) => {
+    test.skip(process.env.FM_ADMIN_DRIFT_E2E !== '1', 'Krever FM_ADMIN_DRIFT_E2E=1.');
+    await page.goto(`${E2E_STATISTIKK_PATH}?fane=feil`, { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(/\/e2e\/admin-drift#admin-drift-glitchtip/);
+    await expect(page.getByTestId('admin-drift-glitchtip')).toBeVisible();
   });
 
   test('gammel fane=trafikk viser fortsatt trafikkinnhold', async ({ page }) => {

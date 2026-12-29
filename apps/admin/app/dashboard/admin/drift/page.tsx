@@ -1,4 +1,5 @@
 import { AdminBackLink } from '@/admin-components/admin-app-shell';
+import { AdminPhase3HubLinks } from '@/components/admin/admin-phase3-hub-links';
 import { PageHeader } from '@/components/page-header';
 import { requireAdminPage } from '@/lib/admin/gate';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
@@ -19,6 +20,7 @@ export default async function AdminDriftOgHelsePage() {
         title="Drift og helse"
         description="Oppetid, feil, automatiseringer, server og lokal AI — native oversikt uten iframes."
       />
+      <AdminPhase3HubLinks current="drift" />
       <AdminDriftClient serviceCards={serviceCards} />
     </div>
   );

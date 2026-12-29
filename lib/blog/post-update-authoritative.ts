@@ -5,14 +5,18 @@ import { formatLongDate } from '@/lib/format/date';
 import {
   findTrustedDocumentRefsInText,
   parseCanonicalDocumentRef,
+  stripDocumentReferencesForNumberCheck,
 } from '@/lib/blog/post-update-document-ref';
-import { corpusContainsExactToken } from '@/lib/blog/post-update-text-match';
+import { isoCalendarDateInOsloFromInstant } from '@/lib/blog/post-update-date';
+import {
+  corpusContainsExactNumericToken,
+  corpusContainsExactToken,
+  numbersMentionedForAuthorityCheck,
+} from '@/lib/blog/post-update-text-match';
 import { sakVoteringTimeMs } from '@/lib/stortinget-voteringer';
 import { stripMarkdownForWordCount } from '@/lib/blog/validate-editorial-blog-draft';
 import { trustedDocumentIdentifiersFromHearing, trustedDocumentIdentifiersFromSakDetail } from '@/lib/blog/post-update-public-identifiers';
-
-const DOC_REF_STRIP =
-  /\b(?:Prop\.|Innst\.|Meld\.\s*St\.|Dokument\s*8)\s*[\dA-Za-zÅÆØåæø./\-–(): ]+/giu;
+import { buildVoteringVerificationSupplement } from '@/lib/blog/post-update-votering-corpus-supplement';
 
 const NB_MONTHS =
   '(?:januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember)';
@@ -95,15 +99,64 @@ function bodyMatchesDistinctiveTitle(bodyMarkdown: string, titleWords: string[])
   return false;
 }
 
+function plainTextForNumberExtraction(text: string): string {
+  return stripDocumentReferencesForNumberCheck(
+    stripMarkdownForWordCount(text)
+      .replace(/\b20\d{2}-\d{2}-\d{2}\b/g, ' ')
+      .replace(new RegExp(`\\b\\d{1,2}\\.\\s*${NB_MONTHS}\\s+(?:19|20)\\d{2}\\b`, 'gi'), ' ')
+      .replace(new RegExp(`\\b\\d{1,2}\\.\\s*${NB_MONTHS}\\b`, 'gi'), ' '),
+  );
+}
+
 function numbersMentionedInText(text: string): string[] {
-  const plain = stripMarkdownForWordCount(text)
-    .replace(/\b20\d{2}-\d{2}-\d{2}\b/g, ' ')
-    .replace(new RegExp(`\\b\\d{1,2}\\.\\s*${NB_MONTHS}\\s+(?:19|20)\\d{2}\\b`, 'gi'), ' ')
-    .replace(new RegExp(`\\b\\d{1,2}\\.\\s*${NB_MONTHS}\\b`, 'gi'), ' ')
-    .replace(DOC_REF_STRIP, ' ');
-  return [...plain.matchAll(/\b\d+\b/g)]
-    .map((m) => m[0])
-    .filter((value) => !(value.length === 4 && value >= '1900' && value <= '2099'));
+  return numbersMentionedForAuthorityCheck(plainTextForNumberExtraction(text));
+}
+
+export function buildFullVoteringVerifyEvidenceCorpus(args: {
+  sakId: string;
+  selected: SakVotering;
+  allOnSak: SakVotering[];
+  sakDetail: StortingetSakDetail;
+}): string {
+  const selected = buildVoteringAuthoritativeCorpus({ sakId: args.sakId, votering: args.selected });
+  const sameDay = buildSameDayVoteringAuthorityCorpus({
+    sakId: args.sakId,
+    selected: args.selected,
+    allOnSak: args.allOnSak,
+  });
+  const decision = buildSakOfficialDecisionCorpus(args.sakDetail);
+  const sakMeta = [
+    args.sakDetail.henvisning ?? '',
+    args.sakDetail.korttittel ?? '',
+    args.sakDetail.tittel ?? '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const supplement = buildVoteringVerificationSupplement({
+    voteringCorpusTexts: [selected, sameDay, decision, sakMeta],
+    sakDetail: args.sakDetail,
+  });
+  return [selected, sameDay, decision, sakMeta, supplement].filter(Boolean).join('\n\n');
+}
+
+export function buildSameDayVoteringAuthorityCorpus(args: {
+  sakId: string;
+  selected: SakVotering;
+  allOnSak: SakVotering[];
+}): string {
+  const selectedMs = sakVoteringTimeMs(args.selected);
+  const selectedIso = selectedMs ? new Date(selectedMs).toISOString() : null;
+  const selectedDay = isoCalendarDateInOsloFromInstant(selectedIso);
+  if (!selectedDay) return '';
+  const parts: string[] = [];
+  for (const votering of args.allOnSak) {
+    const ms = sakVoteringTimeMs(votering);
+    const iso = ms ? new Date(ms).toISOString() : null;
+    const day = isoCalendarDateInOsloFromInstant(iso);
+    if (day !== selectedDay) continue;
+    parts.push(buildVoteringAuthoritativeCorpus({ sakId: args.sakId, votering }));
+  }
+  return parts.join('\n---\n');
 }
 
 export function buildVoteringAuthoritativeCorpus(args: {
@@ -164,6 +217,11 @@ export function buildSakAuthoritativeCorpus(detail: StortingetSakDetail): string
     .join('\n');
 }
 
+/** Offisielt vedtakstekst fra Stortinget — brukes kun server-side til tallkontroll ved votering. */
+export function buildSakOfficialDecisionCorpus(detail: StortingetSakDetail): string {
+  return [detail.kortvedtak ?? '', detail.vedtakstekst ?? ''].filter(Boolean).join('\n\n');
+}
+
 export type AuthorityAnchor = {
   token: string;
   /** Internal Stortinget IDs stay out of public body text. */
@@ -218,10 +276,19 @@ export function validatePublishedTextAgainstAuthority(args: {
   bodyMarkdown: string;
   userSourceCorpus: string;
   authoritativeCorpus: string;
+  /** Server-hentet kortvedtak/vedtakstekst for samme sak (tallkontroll; ignorerer klient-corpus). */
+  sakOfficialDecisionCorpus?: string;
+  /** Andre voteringer samme kalenderdag (Europe/Oslo) — tema og stemmetal for tallkontroll. */
+  sameDayVoteringCorpus?: string;
   anchors: AuthorityAnchor[];
   publicSubject?: PublicEventSubjectHints;
 }): { ok: true } | { ok: false; reason: string } {
   const { bodyMarkdown, userSourceCorpus, authoritativeCorpus, anchors } = args;
+  const decisionCorpus = args.sakOfficialDecisionCorpus?.trim() ?? '';
+  const sameDayCorpus = args.sameDayVoteringCorpus?.trim() ?? '';
+  const numberAuthorityCorpus = [authoritativeCorpus, sameDayCorpus, decisionCorpus]
+    .filter(Boolean)
+    .join('\n');
   const userCorpus = userSourceCorpus.trim();
   if (!userCorpus) {
     return { ok: false, reason: 'Mangler source_corpus.' };
@@ -303,8 +370,8 @@ export function validatePublishedTextAgainstAuthority(args: {
   }
 
   for (const number of numbersMentionedInText(bodyMarkdown)) {
-    const inAuthority = corpusContainsExactToken(authoritativeCorpus, number);
-    const inUser = corpusContainsExactToken(userCorpus, number);
+    const inAuthority = corpusContainsExactNumericToken(numberAuthorityCorpus, number);
+    const inUser = corpusContainsExactNumericToken(userCorpus, number);
     if (!inAuthority && !inUser) {
       return {
         ok: false,

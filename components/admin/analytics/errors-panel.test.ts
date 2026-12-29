@@ -10,6 +10,10 @@ const client = readFileSync(
   join(process.cwd(), 'apps/admin/app/dashboard/admin/statistikk/admin-statistikk-client.tsx'),
   'utf-8',
 );
+const statPage = readFileSync(
+  join(process.cwd(), 'apps/admin/app/dashboard/admin/statistikk/page.tsx'),
+  'utf-8',
+);
 
 assert.match(panel, /appLoading/);
 assert.match(panel, /appError/);
@@ -36,7 +40,9 @@ assert.doesNotMatch(panel, /Fra edge \(Traefik\)/);
 
 assert.match(client, /ADMIN_STATISTIKK_TABS/);
 assert.match(client, /AdminStatistikkYtelseSeoPanel/);
-assert.match(client, /Drift og helse/);
+assert.match(statPage, /AdminPhase3HubLinks/);
+assert.match(statPage, /faneRaw\?\.trim\(\) === 'feil'/);
+assert.match(statPage, /#admin-drift-glitchtip/);
 assert.doesNotMatch(client, /AdminStatistikkDriftSection/);
 assert.match(client, /useUmamiActiveVisitors/);
 assert.match(client, /AbortController/);

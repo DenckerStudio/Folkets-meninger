@@ -143,20 +143,40 @@ async function loadLlamaServerModelRow(args: {
   };
 }
 
-async function loadPipelineQueues(): Promise<{ summaryQueuePending: number; embeddingQueuePending: number }> {
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    return { summaryQueuePending: 0, embeddingQueuePending: 0 };
+async function loadPipelineQueues(): Promise<{
+  summaryQueuePending: number | null;
+  embeddingQueuePending: number | null;
+  pipelineHealthError: boolean;
+}> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+    return {
+      summaryQueuePending: null,
+      embeddingQueuePending: null,
+      pipelineHealthError: true,
+    };
   }
   try {
     const service = getServiceSupabase();
-    const { data } = await service.rpc('n8n_pipeline_health');
+    const { data, error } = await service.rpc('n8n_pipeline_health');
+    if (error) {
+      return {
+        summaryQueuePending: null,
+        embeddingQueuePending: null,
+        pipelineHealthError: true,
+      };
+    }
     const health = normalizePipelineHealth(data);
     return {
       summaryQueuePending: health.missingSummaries + health.thinSummaries,
       embeddingQueuePending: health.pendingChunks,
+      pipelineHealthError: false,
     };
   } catch {
-    return { summaryQueuePending: 0, embeddingQueuePending: 0 };
+    return {
+      summaryQueuePending: null,
+      embeddingQueuePending: null,
+      pipelineHealthError: true,
+    };
   }
 }
 
@@ -207,6 +227,7 @@ export async function loadDriftLocalAiStatus(
     models: [ollama, llamaServer, embedCpu],
     summaryQueuePending: queues.summaryQueuePending,
     embeddingQueuePending: queues.embeddingQueuePending,
+    pipelineHealthError: queues.pipelineHealthError,
     canRescoreInbox: answerLlmConfigured && Boolean(ollamaBase && answerModel),
   };
 }
