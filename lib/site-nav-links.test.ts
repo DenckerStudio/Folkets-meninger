@@ -32,11 +32,11 @@ test('dashboard sidebar is composed from core, extended, and account tiers', () 
   );
 });
 
-test('desktop primary nav mirrors core items without extra destinations', () => {
+test('desktop primary nav is Forside plus core items', () => {
   assert.equal(desktopPrimaryNavLinks.length, coreNavItems.length + 1);
   assert.equal(desktopPrimaryNavLinks[0]?.href, routes.home);
-  assert.equal(desktopPrimaryNavLinks[0]?.label, 'Forside');
-  for (const primary of desktopPrimaryNavLinks) {
+  assert.equal(desktopPrimaryNavLinks[0]?.label, forsideNavItem.title);
+  for (const primary of desktopPrimaryNavLinks.slice(1)) {
     const core = coreNavItems.find((item) => item.href === primary.href);
     assert.ok(core, `missing core item for primary link ${primary.href}`);
     assert.equal(primary.label, core.title);
