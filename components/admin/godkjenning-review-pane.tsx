@@ -37,6 +37,8 @@ import {
   runAdminJsonAction,
 } from '@/lib/admin/godkjenning/client-json-action';
 import { PublishingDraftGodkjenningReview } from '@/components/admin/publishing-studio/publishing-draft-godkjenning-review';
+import { BlogApprovalChannelDraftsPanel } from '@/components/admin/blog-approval-channel-drafts-panel';
+import type { BlogApprovalDraftSource } from '@/lib/admin/blog-approval-channel-draft-source';
 import { cn } from '@/lib/utils';
 
 const EDITORIAL_REVIEW_TYPES = new Set([
@@ -78,7 +80,14 @@ export function GodkjenningReviewPane({
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [editing, setEditing] = useState(false);
+  const [blogChannelFollowUp, setBlogChannelFollowUp] = useState<BlogApprovalDraftSource | null>(
+    null,
+  );
   const [pending, startTransition] = useTransition();
+
+  const channelDraftsApiPath = apiPaths.contentFeedback.includes('/api/e2e/')
+    ? '/api/e2e/godkjenning-queue/blog-channel-drafts'
+    : '/api/admin/blog-approval/channel-drafts';
 
   const parsedKey = parseEditorialQueueItemKey(itemKey);
 
@@ -100,6 +109,7 @@ export function GodkjenningReviewPane({
       setWakeupRow(null);
       setInnspillRow(null);
       setPublishingReviewKey(null);
+      setBlogChannelFollowUp(null);
       return;
     }
     const key = parseEditorialQueueItemKey(itemKey);
@@ -116,6 +126,7 @@ export function GodkjenningReviewPane({
       setWakeupRow(null);
       setInnspillRow(null);
       setPublishingReviewKey(null);
+      setBlogChannelFollowUp(null);
 
       if (key.contentType === 'some-utkast' || key.contentType === 'nyhetsbrev-utkast') {
         setPublishingReviewKey({ contentType: key.contentType, contentId: key.contentId });
@@ -448,20 +459,37 @@ export function GodkjenningReviewPane({
                 Forkast / arkiver
               </button>
             </div>
-            <ContentFeedbackPanel
-              contentType="blog_post"
-              contentId={detail.draft.id}
-              contentSubjectTitle={detail.draft.title}
-              contentFeedbackApiPath={apiPaths.contentFeedback}
-              onQueueRefresh={refreshQueueOnly}
-              title="Godkjenn eller be om revidering"
-              description="Godkjenning publiserer manuelt i bloggen. Avvisning lagrer tilbakemelding og markerer utkastet avvist."
-              onSkip={() => afterSaved()}
-              onSaved={() => {
-                setMessage('Takk, vurderingen er lagret.');
-                afterSaved();
-              }}
-            />
+            {blogChannelFollowUp ? (
+              <BlogApprovalChannelDraftsPanel
+                draft={blogChannelFollowUp}
+                channelDraftsApiPath={channelDraftsApiPath}
+                onQueueRefresh={refreshQueueOnly}
+                onDone={afterSaved}
+              />
+            ) : (
+              <ContentFeedbackPanel
+                contentType="blog_post"
+                contentId={detail.draft.id}
+                contentSubjectTitle={detail.draft.title}
+                contentFeedbackApiPath={apiPaths.contentFeedback}
+                onQueueRefresh={refreshQueueOnly}
+                title="Godkjenn eller be om revidering"
+                description="Godkjenning publiserer manuelt i bloggen. Avvisning lagrer tilbakemelding og markerer utkastet avvist."
+                deferCloseOnApprove
+                onSkip={() => afterSaved()}
+                onApproved={() => {
+                  setMessage('Bloggutkastet er godkjent.');
+                  setBlogChannelFollowUp({
+                    id: detail.draft.id,
+                    slug: detail.draft.slug,
+                    title: detail.draft.title,
+                    excerpt: detail.draft.excerpt,
+                    bodyMarkdown: detail.draft.bodyMarkdown,
+                    factReceipt: detail.draft.factReceipt,
+                  });
+                }}
+              />
+            )}
           </section>
           <aside className="min-w-0 rounded-2xl border border-border bg-card p-4">
             <RedaksjonspultFaktakvitteringPanel

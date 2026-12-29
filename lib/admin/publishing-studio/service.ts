@@ -8,6 +8,12 @@ import {
   resolveWorkflowStatus,
   type PublishingWorkflowStatus,
 } from '@/lib/admin/publishing-studio/draft-state';
+import {
+  rawItemsFromNewsletterDbRow,
+  rowHasNullishItems,
+  type NewsletterDraftDbRow,
+} from '@/lib/admin/publishing-studio/newsletter-row-read';
+import { normalizeWeeklyNewsletterWeekFingerprint } from '@/lib/admin/publishing-studio/newsletter-week';
 import { parseWeeklySourcesFromStorage } from '@/lib/admin/publishing-studio/weekly-newsletter/normalize-weekly-sources';
 import type { WeeklyNewsletterSources } from '@/lib/admin/publishing-studio/weekly-newsletter/types';
 import {
@@ -156,7 +162,7 @@ function parseWeeklySources(raw: unknown): WeeklyNewsletterSources | null {
   return parseWeeklySourcesFromStorage(raw);
 }
 
-function parseNewsletterRow(raw: Record<string, unknown>): NewsletterDraftRow {
+export function parseNewsletterRow(raw: Record<string, unknown>): NewsletterDraftRow {
   const factRaw = raw.internal_fact_receipt;
   const internalFactReceipt =
     factRaw && typeof factRaw === 'object' && !Array.isArray(factRaw)
@@ -653,11 +659,7 @@ export async function updateNewsletterDraftForAdmin(
   return { draft: parseNewsletterRow(data as Record<string, unknown>), tableMissing: false };
 }
 
-export function normalizeWeeklyNewsletterWeekFingerprint(weekKey: string): string {
-  const trimmed = weekKey.trim();
-  if (!trimmed) return '';
-  return trimmed.startsWith('weekly_newsletter:') ? trimmed : `weekly_newsletter:${trimmed}`;
-}
+export { normalizeWeeklyNewsletterWeekFingerprint } from '@/lib/admin/publishing-studio/newsletter-week';
 
 export async function ingestWeeklyNewsletterFromOps(input: {
   name: string;
@@ -754,5 +756,53 @@ export async function ingestWeeklyNewsletterFromOps(input: {
     status: 'created',
     draft: parseNewsletterRow(data as Record<string, unknown>),
     tableMissing: false,
+  };
+}
+
+export async function getNewsletterDraftByFingerprint(fingerprint: string): Promise<{
+  draft: NewsletterDraftRow | null;
+  itemsRaw: unknown | null;
+  weeklySourcesRaw: unknown | null;
+  tableMissing: boolean;
+  readError: string | null;
+}> {
+  const service = getServiceSupabase();
+  const { data, error } = await service
+    .from('publishing_newsletter_drafts')
+    .select(NEWSLETTER_SELECT)
+    .eq('generation_fingerprint', fingerprint)
+    .neq('workflow_status', 'avvist')
+    .maybeSingle();
+
+  if (error) {
+    logPostgrestError('[admin/publishing-studio] get newsletter by fingerprint', error);
+    return {
+      draft: null,
+      itemsRaw: null,
+      weeklySourcesRaw: null,
+      tableMissing: isTableMissing(error),
+      readError: error.message,
+    };
+  }
+  if (!data) {
+    return { draft: null, itemsRaw: null, weeklySourcesRaw: null, tableMissing: false, readError: null };
+  }
+  const dbRow = data as NewsletterDraftDbRow;
+  if (rowHasNullishItems(dbRow)) {
+    return {
+      draft: null,
+      itemsRaw: null,
+      weeklySourcesRaw: null,
+      tableMissing: false,
+      readError: 'Nyhetsbrev-utkast mangler items i databasen.',
+    };
+  }
+  const raw = data as Record<string, unknown>;
+  return {
+    draft: parseNewsletterRow(raw),
+    itemsRaw: rawItemsFromNewsletterDbRow(dbRow),
+    weeklySourcesRaw: raw.weekly_sources ?? null,
+    tableMissing: false,
+    readError: null,
   };
 }

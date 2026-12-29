@@ -18,6 +18,13 @@ export function publicAppSakHref(issueId: string): string {
   return publicAppPathHref(routes.sak(issueId));
 }
 
+/** Offentlig kanonisk blogg-URL (fm-web), uavhengig av admin-appens env. */
+export function publicBlogPostHref(slug: string): string {
+  const trimmed = slug.trim();
+  if (!trimmed) return '';
+  return publicAppPathHref(routes.bloggPost(trimmed));
+}
+
 export function resolvePublicSiteHref(
   path: string,
   options: { usePublicApp: boolean },

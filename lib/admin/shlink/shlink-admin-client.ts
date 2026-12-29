@@ -160,7 +160,7 @@ export async function createShlinkShortUrl(
     return { ok: false, error: 'Mål-URL må fylles ut', status: 400 };
   }
 
-  const body: Record<string, unknown> = { longUrl };
+  const body: Record<string, unknown> = { longUrl, findIfExists: true };
   const customSlug = input.customSlug?.trim();
   if (customSlug) body.customSlug = customSlug;
   const tags = input.tags?.map((tag) => tag.trim().toLowerCase()).filter(Boolean);
