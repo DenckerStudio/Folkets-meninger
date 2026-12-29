@@ -1,7 +1,6 @@
-import Link from 'next/link';
 import { LandingSectionContainer } from '@/components/landing-section-container';
+import { TrustDocNav } from '@/components/trust/trust-doc-nav';
 import { isStemmePlusProductPaused } from '@/lib/product/flags';
-import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
 type TrustDocLayoutProps = {
@@ -28,26 +27,15 @@ function TrustDocHeroBand({
   hideStemmePlusLink: boolean;
 }) {
   return (
-    <div className="border-b border-[#00205b]/10 bg-[#f7f8fb]/90 pb-10 pt-6">
+    <div className="border-b border-border bg-gradient-to-b from-muted/50 to-background pb-8 pt-6 dark:from-muted/30">
       <LandingSectionContainer>
         <div className="mx-auto max-w-3xl">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand">{eyebrow}</p>
           <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">{title}</h1>
           <p className="mt-4 text-lg leading-relaxed text-muted-foreground">{description}</p>
-          <nav
-            aria-label={relatedNavAriaLabel}
-            className="mt-6 flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium text-brand"
-          >
-            {hideStemmePlusLink ? null : (
-              <Link href={routes.stemmePlus} className="hover:text-brand/80">Stemme+</Link>
-            )}
-            <Link href={routes.personvern} className="hover:text-brand/80">Personvern og infrastruktur</Link>
-            <Link href={routes.omMetode} className="hover:text-brand/80">Metode for avstemninger</Link>
-            <Link href={routes.omAi} className="hover:text-brand/80">AI og modeller</Link>
-            <Link href={routes.omOss} className="hover:text-brand/80">Om oss</Link>
-            <Link href={routes.faq} className="hover:text-brand/80">Vanlige spørsmål</Link>
-            <Link href={routes.innspill} className="hover:text-brand/80">Gi innspill</Link>
-          </nav>
+          <div className="mt-8">
+            <TrustDocNav ariaLabel={relatedNavAriaLabel} hideStemmePlusLink={hideStemmePlusLink} />
+          </div>
         </div>
       </LandingSectionContainer>
     </div>
@@ -74,7 +62,7 @@ export async function TrustDocLayout({
       />
       <LandingSectionContainer>
         <div className="mx-auto max-w-3xl pt-10">
-          <div className="space-y-6 text-muted-foreground">{children}</div>
+          <div className="space-y-8 text-muted-foreground">{children}</div>
         </div>
       </LandingSectionContainer>
     </div>

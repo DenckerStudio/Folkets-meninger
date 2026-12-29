@@ -56,7 +56,7 @@ export async function POST(request: Request) {
     const userRate = await checkRateLimit(`stemme-plus-donate:user:${user.id}`, 5, 60_000);
     if (!userRate.ok) {
       return NextResponse.json(
-        { error: 'Du har sendt for mange donasjonsforespørsler. Vent litt.' },
+        { error: 'Du har sendt for mange betalingsforespørsler. Vent litt.' },
         { status: 429, headers: { 'Retry-After': String(userRate.retryAfterSeconds) } },
       );
     }

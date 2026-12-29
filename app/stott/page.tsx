@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { StottDonationClient } from '@/components/donations/stott-donation-client';
-import { TrustDocLayout } from '@/components/trust/trust-doc-layout';
+import { StottPageLayout } from '@/components/stott/stott-page-layout';
 import { isPublicDonationsEnabled } from '@/lib/product/flags';
 import { buildPageMetadata } from '@/lib/seo/metadata';
 import { routes } from '@/lib/routes';
@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export const metadata = buildPageMetadata({
   title: 'Støtt Folkets Meninger',
   description:
-    'Frivillig støtte til driften av nettstedet. Gir ikke abonnement eller ekstra stemme.',
+    'Frivillig støtte til driften av nettstedet. Gir ikke abonnement, ekstra stemme eller betalte funksjoner.',
   canonicalPath: routes.stott,
 });
 
@@ -35,12 +35,8 @@ export default async function StottPage({
   const donateReturn = resolveDonateReturn(params.donate);
 
   return (
-    <TrustDocLayout
-      eyebrow="Støtte"
-      title="Støtt Folkets Meninger"
-      description="Frivillig støtte til driften via Stripe. Pengene går til drift — det opprettes ikke abonnement eller ekstra stemme."
-    >
+    <StottPageLayout>
       <StottDonationClient donateReturn={donateReturn} />
-    </TrustDocLayout>
+    </StottPageLayout>
   );
 }
