@@ -29,6 +29,7 @@ type AdminHindsightPanelProps = {
   tool?: Pick<AdminOpsToolConfig, 'label' | 'toolName' | 'description'>;
   /** Standard `/api/admin/hindsight` — overstyres i E2E. */
   apiBase?: string;
+  hideHeading?: boolean;
 };
 
 const DEFAULT_HEADING = {
@@ -38,7 +39,11 @@ const DEFAULT_HEADING = {
     'Søk i og legg til felles AI-minne for drift, produkt og redaksjon — kun for administratorer.',
 };
 
-export function AdminHindsightPanel({ tool, apiBase = '/api/admin/hindsight' }: AdminHindsightPanelProps) {
+export function AdminHindsightPanel({
+  tool,
+  apiBase = '/api/admin/hindsight',
+  hideHeading = false,
+}: AdminHindsightPanelProps) {
   const heading = tool ?? DEFAULT_HEADING;
   const searchParams = useSearchParams();
   const memoryFocusId = searchParams.get('minne')?.trim() ?? '';
@@ -237,28 +242,37 @@ export function AdminHindsightPanel({ tool, apiBase = '/api/admin/hindsight' }: 
       ? 'Utilgjengelig'
       : 'Ukjent status';
 
+  const controlPlaneLink = (
+    <a
+      href={adminUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      data-testid="admin-hindsight-control-plane-link"
+      className={cn(
+        'inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-muted/50',
+        VURDER_FOCUS_RING,
+      )}
+    >
+      <ExternalLink className="h-4 w-4" aria-hidden />
+      Åpne Control Plane
+    </a>
+  );
+
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">
-            {heading.label} ({heading.toolName})
-          </h2>
-          <p className="text-sm text-muted-foreground">{heading.description}</p>
+    <div className="space-y-8" data-testid="admin-hindsight-panel">
+      {hideHeading ? (
+        <div className="flex flex-wrap justify-end">{controlPlaneLink}</div>
+      ) : (
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">
+              {heading.label} ({heading.toolName})
+            </h2>
+            <p className="text-sm text-muted-foreground">{heading.description}</p>
+          </div>
+          {controlPlaneLink}
         </div>
-        <a
-          href={adminUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={cn(
-            'inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-muted/50',
-            VURDER_FOCUS_RING,
-          )}
-        >
-          <ExternalLink className="h-4 w-4" aria-hidden />
-          Åpne Control Plane
-        </a>
-      </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatusCard title="Helse" value={healthLabel} variant={health?.ok ? 'ok' : 'warn'} />
