@@ -96,9 +96,11 @@ export function ResearchHubNav({
     if (!nav) return;
     const el = nav.querySelector<HTMLElement>('[data-research-hub-tab-active="true"]');
     if (!el) return;
-    el.scrollIntoView({
-      inline: 'center',
-      block: 'nearest',
+    const targetLeft = el.offsetLeft - (nav.clientWidth - el.offsetWidth) / 2;
+    const maxLeft = Math.max(0, nav.scrollWidth - nav.clientWidth);
+    const nextLeft = Math.min(maxLeft, Math.max(0, targetLeft));
+    nav.scrollTo({
+      left: nextLeft,
       behavior: reducedMotion ? 'auto' : 'smooth',
     });
   }, [active, reducedMotion]);

@@ -240,36 +240,59 @@ export function OppfangetInteresseSignalerPanel({
       ) : null}
 
       {showTopics ? (
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-left text-sm">
+        <div className="w-full min-w-0">
+          <table className="w-full table-fixed text-left text-xs sm:text-sm">
             <caption className="sr-only">Temaer etter interessescore i siste kjøring</caption>
+            <colgroup>
+              <col className="w-[2.25rem]" />
+              <col className="w-[20%]" />
+              <col className="w-[3.25rem]" />
+              <col className="w-[4.5rem]" />
+              <col className="w-[19%]" />
+              <col className="w-[17%]" />
+              <col className="w-[22%]" />
+            </colgroup>
             <thead>
               <tr className="border-b border-border text-muted-foreground">
-                <th scope="col" className="px-2 py-2 font-medium">#</th>
-                <th scope="col" className="px-2 py-2 font-medium">Tema</th>
-                <th scope="col" className="px-2 py-2 font-medium">Score</th>
-                <th scope="col" className="px-2 py-2 font-medium">Endring siste døgn</th>
-                <th scope="col" className="px-2 py-2 font-medium">Bluesky</th>
-                <th scope="col" className="px-2 py-2 font-medium">Nyheter</th>
-                <th scope="col" className="px-2 py-2 font-medium">Fag/etat</th>
+                <th scope="col" className="px-1.5 py-2 font-medium sm:px-2">
+                  #
+                </th>
+                <th scope="col" className="px-1.5 py-2 font-medium sm:px-2">
+                  Tema
+                </th>
+                <th scope="col" className="px-1.5 py-2 font-medium sm:px-2">
+                  Score
+                </th>
+                <th scope="col" className="px-1.5 py-2 font-medium leading-snug sm:px-2">
+                  Δ døgn
+                </th>
+                <th scope="col" className="px-1.5 py-2 font-medium leading-snug sm:px-2">
+                  Bluesky
+                </th>
+                <th scope="col" className="px-1.5 py-2 font-medium leading-snug sm:px-2">
+                  Nyheter
+                </th>
+                <th scope="col" className="px-1.5 py-2 font-medium leading-snug sm:px-2">
+                  Fag/etat
+                </th>
               </tr>
             </thead>
             <tbody>
               {run.topics.map((topic) => (
                 <tr key={topic.topic} className="border-b border-border/60" data-testid="oppfanget-interesse-topic-row">
-                  <td className="px-2 py-2 tabular-nums text-muted-foreground">{topic.rank}</td>
-                  <td className="px-2 py-2 text-foreground">{topic.topic}</td>
-                  <td className="px-2 py-2 tabular-nums">{topic.interestScore}</td>
-                  <td className="px-2 py-2">
+                  <td className="px-1.5 py-2 tabular-nums text-muted-foreground sm:px-2">{topic.rank}</td>
+                  <td className="break-words px-1.5 py-2 text-foreground sm:px-2">{topic.topic}</td>
+                  <td className="px-1.5 py-2 tabular-nums sm:px-2">{topic.interestScore}</td>
+                  <td className="px-1.5 py-2 sm:px-2">
                     <DeltaBadge value={topic.trend.interestScoreDelta} />
                   </td>
-                  <td className="px-2 py-2 tabular-nums text-muted-foreground">
-                    {topic.blueskyPosts} innlegg · {topic.blueskyEngagement} engasjement
+                  <td className="break-words px-1.5 py-2 tabular-nums text-muted-foreground sm:px-2">
+                    {topic.blueskyPosts} innl. · {topic.blueskyEngagement} eng.
                   </td>
-                  <td className="px-2 py-2 tabular-nums text-muted-foreground">
-                    {topic.newsItems} artikler · {topic.newsSources} kilder
+                  <td className="break-words px-1.5 py-2 tabular-nums text-muted-foreground sm:px-2">
+                    {topic.newsItems} art. · {topic.newsSources} k.
                   </td>
-                  <td className="px-2 py-2 text-xs text-muted-foreground">
+                  <td className="break-words px-1.5 py-2 text-xs leading-snug text-muted-foreground sm:px-2">
                     {formatSectorSourceCounts(topic)}
                   </td>
                 </tr>

@@ -3,7 +3,15 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useState, useTransition } from 'react';
-import { ArrowDownRight, ArrowRight, ArrowUpRight, CheckCircle2, Loader2, Scale } from 'lucide-react';
+import {
+  ArrowDownRight,
+  ArrowRight,
+  ArrowUpRight,
+  CheckCircle2,
+  ChevronDown,
+  Loader2,
+  Scale,
+} from 'lucide-react';
 import { AdminBackLink } from '@/admin-components/admin-app-shell';
 import { EditorialInsightQuickDraftButtons } from '@/components/admin/editorial-insight/editorial-insight-quick-draft-buttons';
 import { PublicSiteLink } from '@/components/admin/public-site-link';
@@ -141,11 +149,15 @@ export default function AdminArgumentkartClient({ initialView, embeddedInShell =
 
       {embeddedInShell ? (
         <details
-          className="rounded-xl border border-border bg-muted/30 text-sm leading-relaxed text-foreground"
+          className="group rounded-xl border border-border bg-muted/30 text-sm leading-relaxed text-foreground"
           data-testid="argumentkart-guide-collapsible"
         >
-          <summary className="cursor-pointer list-none px-4 py-3 font-semibold text-foreground marker:content-none [&::-webkit-details-marker]:hidden">
-            Slik bruker du argumentkartet
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 font-semibold text-foreground marker:content-none [&::-webkit-details-marker]:hidden">
+            <span>Slik bruker du argumentkartet</span>
+            <ChevronDown
+              className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
+              aria-hidden
+            />
           </summary>
           <div className="space-y-3 border-t border-border px-4 pb-4 pt-3">{ARGUMENTKART_GUIDE}</div>
         </details>

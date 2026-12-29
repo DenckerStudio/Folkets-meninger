@@ -73,6 +73,10 @@ function formatAsOfDate(value: string): string {
   }).format(d);
 }
 
+export function oppfangetHasScale(row: OppfangetClusterRow): boolean {
+  return Boolean(row.scale?.value);
+}
+
 export function formatOppfangetScale(row: OppfangetClusterRow): string {
   if (!row.scale?.value) return '—';
   const unit = row.scale.unit ?? '';
@@ -283,25 +287,29 @@ function OppfangetClusterDesktopCard({
             <StatusBadge row={row} />
           </div>
           <dl className="grid gap-3 text-xs sm:grid-cols-2 xl:grid-cols-3">
-            <div>
-              <dt className="font-medium text-muted-foreground">Kilder</dt>
-              <dd className="mt-0.5">
-                <SourcesList row={row} />
-              </dd>
-            </div>
+            {row.sources.length > 0 ? (
+              <div>
+                <dt className="font-medium text-muted-foreground">Kilder</dt>
+                <dd className="mt-0.5">
+                  <SourcesList row={row} />
+                </dd>
+              </div>
+            ) : null}
             <div>
               <dt className="font-medium text-muted-foreground">Dato</dt>
               <dd className="mt-0.5">
                 <DesktopDateLines firstSeenAt={row.firstSeenAt} lastSeenAt={row.lastSeenAt} />
               </dd>
             </div>
-            <div>
-              <dt className="font-medium text-muted-foreground">Skala</dt>
-              <dd className="mt-0.5 break-words">
-                {formatOppfangetScale(row)}
-                {row.scale?.sourceUrl ? <ScaleSourceLink url={row.scale.sourceUrl} /> : null}
-              </dd>
-            </div>
+            {oppfangetHasScale(row) ? (
+              <div>
+                <dt className="font-medium text-muted-foreground">Skala</dt>
+                <dd className="mt-0.5 break-words">
+                  {formatOppfangetScale(row)}
+                  {row.scale?.sourceUrl ? <ScaleSourceLink url={row.scale.sourceUrl} /> : null}
+                </dd>
+              </div>
+            ) : null}
             {sensitiveLabel ? (
               <div>
                 <dt className="font-medium text-muted-foreground">Sensitivt tema</dt>
@@ -323,10 +331,7 @@ function OppfangetClusterDesktopCard({
             devPreview={devPreview}
           />
         </div>
-        <div className="w-full shrink-0 lg:w-auto lg:min-w-[8.5rem]">
-          <p className="mb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground lg:text-right">
-            Handlinger
-          </p>
+        <div className="flex w-full shrink-0 justify-end lg:w-auto lg:min-w-[8.5rem]">
           <ResearchRowActions
             clusterId={row.id}
             variant="table-compact"
@@ -542,27 +547,31 @@ export function OppfangetMobileCards({
               <StatusBadge row={row} />
             </div>
             <dl className="mt-3 space-y-2 text-xs">
-              <div>
-                <dt className="font-medium text-muted-foreground">Kilder</dt>
-                <dd className="mt-0.5">
-                  <SourcesList row={row} mobile />
-                </dd>
-              </div>
+              {row.sources.length > 0 ? (
+                <div>
+                  <dt className="font-medium text-muted-foreground">Kilder</dt>
+                  <dd className="mt-0.5">
+                    <SourcesList row={row} mobile />
+                  </dd>
+                </div>
+              ) : null}
               <div>
                 <dt className="font-medium text-muted-foreground">Dato</dt>
                 <dd className="mt-0.5">
                   <MobileDateLines firstSeenAt={row.firstSeenAt} lastSeenAt={row.lastSeenAt} />
                 </dd>
               </div>
-              <div>
-                <dt className="font-medium text-muted-foreground">Skala</dt>
-                <dd className="mt-0.5 break-words">
-                  {formatOppfangetScale(row)}
-                  {row.scale?.sourceUrl ? (
-                    <ScaleSourceLink url={row.scale.sourceUrl} mobile />
-                  ) : null}
-                </dd>
-              </div>
+              {oppfangetHasScale(row) ? (
+                <div>
+                  <dt className="font-medium text-muted-foreground">Skala</dt>
+                  <dd className="mt-0.5 break-words">
+                    {formatOppfangetScale(row)}
+                    {row.scale?.sourceUrl ? (
+                      <ScaleSourceLink url={row.scale.sourceUrl} mobile />
+                    ) : null}
+                  </dd>
+                </div>
+              ) : null}
               {sensitiveLabel ? (
                 <div>
                   <dt className="font-medium text-muted-foreground">Sensitivt tema</dt>

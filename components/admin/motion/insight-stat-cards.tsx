@@ -35,7 +35,7 @@ export function ResearchInsightStatCards({
       className={cn(
         'w-full gap-2.5',
         variant === 'grid'
-          ? 'grid grid-cols-2 gap-2.5 lg:flex lg:flex-nowrap lg:overflow-visible'
+          ? 'grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6'
           : 'flex flex-col',
         className,
       )}
@@ -45,7 +45,7 @@ export function ResearchInsightStatCards({
         return (
           <div
             key={insight.id}
-            className="min-w-0 rounded-xl border border-border bg-card p-3 transition-[border-color] duration-150 hover:border-border/80 motion-reduce:transition-none"
+            className="flex min-h-full min-w-0 flex-col rounded-xl border border-border bg-card p-3 transition-[border-color] duration-150 hover:border-border/80 motion-reduce:transition-none"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
