@@ -18,7 +18,13 @@ import {
   AI_RELEVANCE_BATCH_SIZE,
   mergeAiRelevanceBatchIds,
 } from '@/lib/admin/research/sakssok/ai-relevance-merge';
-import { isBareTitleArgument } from '@/lib/admin/research/sakssok/argument-quote';
+import {
+  argumentQuoteDedupeKey,
+  isBareTitleArgument,
+} from '@/lib/admin/research/sakssok/argument-quote';
+import { propositionAnchoredInSearch } from '@/lib/admin/research/sakssok/proposition-anchor';
+
+export { propositionAnchoredInSearch } from '@/lib/admin/research/sakssok/proposition-anchor';
 
 let aiChain: Promise<void> = Promise.resolve();
 
@@ -433,12 +439,16 @@ export function buildExtractedArgumentsFromLlmRows(
   options: { title?: string } = {},
 ): ExtractedSourceArgument[] {
   const out: ExtractedSourceArgument[] = [];
+  const seen = new Set<string>();
   const title = options.title ?? '';
   for (const row of rows) {
     const quote = typeof row.quote === 'string' ? row.quote.trim() : '';
     if (!quote || quote.length < 25) continue;
     if (isBareTitleArgument(quote, title, source)) continue;
     if (!quoteInSource(quote, source)) continue;
+    const dedupeKey = argumentQuoteDedupeKey(quote);
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
     const stance = parseAiArgumentStance(typeof row.stance === 'string' ? row.stance : '');
     if (!stance) continue;
     let holder: string | undefined;
@@ -453,18 +463,6 @@ export function buildExtractedArgumentsFromLlmRows(
     });
   }
   return out.slice(0, 6);
-}
-
-function propositionTopicHay(problemStatement: string): string {
-  return problemStatement.toLowerCase();
-}
-
-function termAppearsInProposition(proposition: string, term: string): boolean {
-  const prop = proposition.toLowerCase();
-  const t = term.toLowerCase();
-  if (prop.includes(t)) return true;
-  if (t.length >= 6 && prop.includes(t.slice(0, t.length - 1))) return true;
-  return false;
 }
 
 const SEARCH_QUESTION_LEAD_RE =
@@ -504,42 +502,6 @@ export function fallbackArgumentProposition(problemStatement: string): string {
   return `For eller mot: ${core}?`;
 }
 
-export function propositionAnchoredInSearch(
-  proposition: string,
-  problemStatement: string,
-  _sourceTitles: string[] = [],
-): boolean {
-  const trimmed = proposition.trim();
-  if (trimmed.length < 10) return false;
-  const anchorHay = propositionTopicHay(problemStatement);
-  const terms = meaningfulQueryTerms(problemStatement).filter((t) => t.length >= 4);
-  if (terms.length === 0) return trimmed.length >= 12;
-  const hits = terms.filter((t) => termAppearsInProposition(trimmed, t));
-  if (hits.length < 1) return false;
-  const stop = new Set([
-    'bør',
-    'skal',
-    'burde',
-    'for',
-    'eller',
-    'mot',
-    'være',
-    'skulle',
-    'eller',
-  ]);
-  const extraWords = trimmed
-    .toLowerCase()
-    .replace(/[?!.:,«»"']/g, ' ')
-    .split(/\s+/)
-    .filter((w) => w.length >= 6 && !stop.has(w));
-  const foreign = extraWords.filter(
-    (w) => !anchorHay.includes(w) && !anchorHay.includes(w.slice(0, Math.max(5, w.length - 2))),
-  );
-  const problemWordCount = problemStatement.trim().split(/\s+/).filter(Boolean).length;
-  const foreignLimit = problemWordCount <= 3 ? 1 : 3;
-  return foreign.length <= foreignLimit;
-}
-
 export async function proposeArgumentPropositionWithLocalAi(input: {
   problemStatement: string;
   sourceTitles: string[];
@@ -564,7 +526,7 @@ Svar KUN med JSON: {"proposition": "..."}`;
       const p = typeof parsed.proposition === 'string' ? parsed.proposition.trim() : '';
       if (p.length < 12 || p.length > 160) return null;
       const withQ = p.endsWith('?') ? p : `${p}?`;
-      return propositionAnchoredInSearch(withQ, input.problemStatement, titles) ? withQ : null;
+      return propositionAnchoredInSearch(withQ, input.problemStatement) ? withQ : null;
     } catch {
       return null;
     }

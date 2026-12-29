@@ -32,14 +32,19 @@ export function parseStortingetDocumentDateFromHtml(html: string): string | null
   return null;
 }
 
-/** Signaturdato og nevnte datoer i dokumenttekst (siste treff prioriteres for signatur). */
+const SIGNATURE_DATE_RE =
+  /\b(?:oslo,?\s+)?(?:i\s+[\wæøåÆØÅ\- ]+komiteen,?\s+)?den\s+(\d{1,2})\.\s*(januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember)\s+(\d{4})\b/giu;
+
+/**
+ * Kun tydelig merket signatur-/komite­dato (ikke vilkårlige datoer i brødtekst).
+ * Bruker siste signaturtreff når flere (typisk komitéens avslutning).
+ */
 export function extractIsoDateFromNorwegianDocumentText(text: string): string | null {
   const decoded = decodeHtmlEntities(text);
   const matches: string[] = [];
-  const re =
-    /\b(?:den\s+)?(\d{1,2})\.\s*(januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember)\s+(\d{4})\b/giu;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(decoded)) !== null) {
+  SIGNATURE_DATE_RE.lastIndex = 0;
+  while ((m = SIGNATURE_DATE_RE.exec(decoded)) !== null) {
     const month = NORWEGIAN_MONTHS[m[2]!.toLowerCase()];
     if (!month) continue;
     const iso = isoFromParts(Number(m[3]), month, Number(m[1]));

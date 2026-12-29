@@ -4,6 +4,10 @@ import { safeFetch } from '@/lib/admin/fetch/safe-fetch';
 import { parseExternalArticleHtml } from '@/lib/blog/post-update-html-article';
 import { decodeHtmlEntities } from '@/lib/blog/post-update-document-ref';
 import { extractIsoDateFromNorwegianDocumentText } from '@/lib/admin/research/sakssok/document-date';
+import {
+  isStortingetReferatPublication,
+  prepareStortingetReferatSourceText,
+} from '@/lib/admin/research/sakssok/stortinget-referat';
 import { exportIdFromPublicationUrl } from '@/lib/stortinget-publication-url';
 import { fetchPublikasjonHtml } from '@/lib/stortinget-publikasjon';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
@@ -75,12 +79,25 @@ function mergeReadablePage(
   return { text: primary, unreadable: false, strategy };
 }
 
-export function stortingetReferatPageIsAgendaOnly(text: string): boolean {
-  const norm = decodeHtmlEntities(text).toLowerCase();
-  if (!norm.includes('referat') && !norm.includes('møte')) return false;
-  if (stortingetPublicationHasSubstance(text)) return false;
-  if (norm.includes('innstilling') || norm.includes('representantforslag')) return false;
-  return text.length < 2_500;
+function applyReferatDebateSlice(
+  url: string,
+  base: {
+    text: string;
+    unreadable: boolean;
+    note?: string;
+    strategy: string;
+    documentDate?: string | null;
+  },
+): typeof base {
+  if (!isStortingetReferatPublication(url, base.text)) return base;
+  const prep = prepareStortingetReferatSourceText(url, base.text);
+  return {
+    ...base,
+    text: prep.text,
+    unreadable: base.unreadable || prep.unreadable,
+    note: prep.note ?? base.note,
+    strategy: prep.unreadable ? 'stortinget_referat_debate' : `${base.strategy}+referat_debate`,
+  };
 }
 
 async function fetchStortingetPublicationText(
@@ -97,14 +114,13 @@ async function fetchStortingetPublicationText(
   if (exportId) {
     const pub = await fetchPublikasjonHtml(exportId);
     if (pub?.plainText?.trim()) {
-      const documentDate =
-        pub.documentDate ?? extractIsoDateFromNorwegianDocumentText(pub.plainText);
-      return {
+      const documentDate = pub.documentDate ?? null;
+      return applyReferatDebateSlice(url, {
         text: pub.plainText.slice(0, 80_000),
         unreadable: false,
         strategy: 'stortinget_api_html',
         documentDate,
-      };
+      });
     }
   }
 
@@ -112,17 +128,19 @@ async function fetchStortingetPublicationText(
   const allPage = await fetchPageText(allUrl);
   const mergedAll = mergeReadablePage(hit, allPage, 'stortinget_all=true');
   if (!mergedAll.unreadable && stortingetPublicationHasSubstance(mergedAll.text)) {
-    return mergedAll;
+    return applyReferatDebateSlice(url, { ...mergedAll, documentDate: null });
   }
 
   if (allUrl !== url) {
     const defaultPage = await fetchPageText(url);
     const mergedDefault = mergeReadablePage(hit, defaultPage, 'stortinget_default');
-    if (!mergedDefault.unreadable) return mergedDefault;
+    if (!mergedDefault.unreadable) {
+      return applyReferatDebateSlice(url, { ...mergedDefault, documentDate: null });
+    }
   }
 
-  if (!mergedAll.unreadable) return mergedAll;
-  return { ...mergedAll, documentDate: null };
+  if (!mergedAll.unreadable) return applyReferatDebateSlice(url, { ...mergedAll, documentDate: null });
+  return applyReferatDebateSlice(url, { ...mergedAll, documentDate: null });
 }
 
 async function fetchPdfText(
@@ -178,7 +196,7 @@ async function fetchPdfText(
       text: text.slice(0, 80_000),
       unreadable: false,
       strategy: 'pdf_parse',
-      documentDate: extractIsoDateFromNorwegianDocumentText(text),
+      documentDate: null,
     };
   } catch (error) {
     const note = error instanceof Error ? error.message : 'PDF-lesing feilet';
@@ -253,17 +271,6 @@ export async function fetchSakssokSourceFullText(
 
   if (STORTINGET_PUBLICATION_PATH.test(url) || /\.stortinget\.no/i.test(hit.domain)) {
     const st = await fetchStortingetPublicationText(url, hit);
-    if (stortingetReferatPageIsAgendaOnly(st.text)) {
-      return {
-        url,
-        title: hit.title,
-        text: st.text,
-        unreadable: true,
-        note: 'Referat-side uten debattekst — prøv innstilling eller representantforslag',
-        strategy: 'stortinget_referat_agenda',
-        documentDate: st.documentDate ?? null,
-      };
-    }
     return {
       url,
       title: hit.title,

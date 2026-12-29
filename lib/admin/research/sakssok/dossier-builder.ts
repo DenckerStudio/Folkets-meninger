@@ -14,6 +14,7 @@ import {
   proposeArgumentPropositionWithLocalAi,
   writeStatusSummaryWithLocalAi,
 } from '@/lib/admin/research/sakssok/local-ai';
+import { argumentQuoteDedupeKey } from '@/lib/admin/research/sakssok/argument-quote';
 import { enrichHitForArgumentExtraction } from '@/lib/admin/research/sakssok/search-sources';
 import type {
   SakssokArgumentExtractionDiagnostic,
@@ -99,6 +100,7 @@ export async function collectArgumentsFromSources(
 }> {
   const rawFor: SakssokClaim[] = [];
   const rawAgainst: SakssokClaim[] = [];
+  const seenArgumentKeys = new Set<string>();
   const pool = hits
     .filter((h) => (h.bodyText ?? h.snippet).trim().length >= 100)
     .slice(0, 12);
@@ -138,6 +140,9 @@ export async function collectArgumentsFromSources(
       }
       for (const arg of fromAi.arguments) {
         const text = clipAtSentenceBoundary(decodeHtmlEntities(arg.quote), 320);
+        const dedupeKey = argumentQuoteDedupeKey(text);
+        if (seenArgumentKeys.has(dedupeKey)) continue;
+        seenArgumentKeys.add(dedupeKey);
         const claim = claimFromHit(enriched, text, arg.holder);
         if (arg.stance === 'for') {
           rawFor.push(claim);

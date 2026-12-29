@@ -37,4 +37,11 @@ assert.equal(
   '2026-12-15',
 );
 
+assert.equal(
+  extractIsoDateFromNorwegianDocumentText(
+    'Rapport datert 15. desember 2022. Møte 16. mars 2022 ble nevnt i teksten.',
+  ),
+  null,
+);
+
 console.log('lib/admin/research/sakssok/document-date.test.ts: ok');
