@@ -246,7 +246,7 @@ export function scoreLovdataRowRelevance(
     queryDriven ||
     (meaningfulQueryTerms(searchQuery).length <= 1 && conceptScore.score >= 0.35);
 
-  if (vehicleHint && !vehicleContext && hintTitleBest < 0.35) {
+  if (vehicleHint && !vehicleContext && conceptScore.matchedDistinctive < 1) {
     keep = hintDriven;
   }
 
