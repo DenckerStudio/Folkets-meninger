@@ -15,6 +15,11 @@ import {
   writeStatusSummaryWithLocalAi,
 } from '@/lib/admin/research/sakssok/local-ai';
 import { enrichHitForArgumentExtraction } from '@/lib/admin/research/sakssok/search-sources';
+import type {
+  SakssokArgumentExtractionDiagnostic,
+  SakssokSourceFetchDiagnostic,
+} from '@/lib/admin/research/sakssok/schema';
+import { decodeHtmlEntities } from '@/lib/blog/post-update-document-ref';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
 import type { SakssokClaim, SakssokDossier } from '@/lib/admin/research/sakssok/schema';
 import {
@@ -84,11 +89,13 @@ export async function collectArgumentsFromSources(
   hits: SakssokSourceHit[],
   problemStatement: string,
   argumentProposition: string,
+  options: { fetchDiagnostics?: SakssokSourceFetchDiagnostic[] } = {},
 ): Promise<{
   rawFor: SakssokClaim[];
   rawAgainst: SakssokClaim[];
   extractionUnavailable: boolean;
   sourcesFailedCount: number;
+  extractionDiagnostic: SakssokArgumentExtractionDiagnostic;
 }> {
   const rawFor: SakssokClaim[] = [];
   const rawAgainst: SakssokClaim[] = [];
@@ -98,12 +105,24 @@ export async function collectArgumentsFromSources(
   let extractionUnavailable = false;
   let sourcesFailedCount = 0;
   let attemptedSources = 0;
+  let sourcesWithText = 0;
+  let emptyExtractions = 0;
+  let skippedUnreadable = 0;
+  let extractedFor = 0;
+  let extractedAgainst = 0;
 
   for (const hit of pool) {
-    const enriched = await enrichHitForArgumentExtraction(hit);
-    const source = enriched.bodyText ?? enriched.snippet;
+    const enriched = await enrichHitForArgumentExtraction(hit, {
+      fetchDiagnostics: options.fetchDiagnostics,
+    });
+    if (enriched.unreadable) {
+      skippedUnreadable += 1;
+      continue;
+    }
+    const source = decodeHtmlEntities(enriched.bodyText ?? enriched.snippet);
     if (source.trim().length < 80) continue;
     attemptedSources += 1;
+    sourcesWithText += 1;
 
     const fromAi = await extractArgumentsFromSourceWithRetry({
       problemStatement,
@@ -113,12 +132,20 @@ export async function collectArgumentsFromSources(
     });
 
     if (fromAi.kind === 'ok') {
-      if (fromAi.arguments.length === 0) continue;
+      if (fromAi.arguments.length === 0) {
+        emptyExtractions += 1;
+        continue;
+      }
       for (const arg of fromAi.arguments) {
-        const text = clipAtSentenceBoundary(arg.quote, 320);
+        const text = clipAtSentenceBoundary(decodeHtmlEntities(arg.quote), 320);
         const claim = claimFromHit(enriched, text, arg.holder);
-        if (arg.stance === 'for') rawFor.push(claim);
-        else rawAgainst.push(claim);
+        if (arg.stance === 'for') {
+          rawFor.push(claim);
+          extractedFor += 1;
+        } else {
+          rawAgainst.push(claim);
+          extractedAgainst += 1;
+        }
       }
       continue;
     }
@@ -135,7 +162,27 @@ export async function collectArgumentsFromSources(
     extractionUnavailable = true;
   }
 
-  return { rawFor, rawAgainst, extractionUnavailable, sourcesFailedCount };
+  let extractionNote: string | null = null;
+  if (emptyExtractions > 0 && extractedFor + extractedAgainst === 0 && !extractionUnavailable) {
+    extractionNote = `Lokal AI fant ingen argumenter i ${emptyExtractions} kilder med lesbar tekst.`;
+  }
+
+  return {
+    rawFor,
+    rawAgainst,
+    extractionUnavailable,
+    sourcesFailedCount,
+    extractionDiagnostic: {
+      attempted_sources: attemptedSources,
+      sources_with_text: sourcesWithText,
+      extracted_for: extractedFor,
+      extracted_against: extractedAgainst,
+      empty_extractions: emptyExtractions,
+      failed_extractions: sourcesFailedCount,
+      skipped_unreadable: skippedUnreadable,
+      note: extractionNote,
+    },
+  };
 }
 
 export async function buildDossierFromHits(input: {
@@ -145,6 +192,7 @@ export async function buildDossierFromHits(input: {
   relevanceProfile: SakssokRelevanceProfile;
   englishQueries?: string[];
   englishTerms?: string[];
+  fetchDiagnostics?: SakssokSourceFetchDiagnostic[];
   /** Treff allerede filtrert av lokal AI — ikke kjør strengt emnefilter på nytt. */
   hitsPreFilteredForDossier?: boolean;
 }): Promise<SakssokDossier> {
@@ -179,8 +227,18 @@ export async function buildDossierFromHits(input: {
   const argumentProposition =
     propositionFromAi ?? fallbackArgumentProposition(input.problemStatement);
 
-  const { rawFor, rawAgainst, extractionUnavailable, sourcesFailedCount } =
-    await collectArgumentsFromSources(relevantHits, input.problemStatement, argumentProposition);
+  const {
+    rawFor,
+    rawAgainst,
+    extractionUnavailable,
+    sourcesFailedCount,
+    extractionDiagnostic,
+  } = await collectArgumentsFromSources(
+    relevantHits,
+    input.problemStatement,
+    argumentProposition,
+    { fetchDiagnostics: input.fetchDiagnostics },
+  );
 
   const argumentsFor = verifiedClaims(rawFor.filter((c) => isKnownIsoDate(c.date))).slice(0, 6);
   const argumentsAgainst = verifiedClaims(
@@ -201,7 +259,7 @@ export async function buildDossierFromHits(input: {
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, 14);
 
-  let argumentsExtractionNote: string | null = null;
+  let argumentsExtractionNote: string | null = extractionDiagnostic.note ?? null;
   if (
     extractionUnavailable &&
     argumentsFor.length === 0 &&
@@ -210,11 +268,18 @@ export async function buildDossierFromHits(input: {
   ) {
     argumentsExtractionNote =
       'Argumenter for og mot kunne ikke hentes ut (lokal AI var utilgjengelig eller svarte ikke).';
-  } else if (sourcesFailedCount > 0) {
+  } else if (sourcesFailedCount > 0 && !argumentsExtractionNote) {
     argumentsExtractionNote =
       sourcesFailedCount === 1
         ? 'Lokal AI feilet for 1 kilde ved argumentuttrekk.'
         : `Lokal AI feilet for ${sourcesFailedCount} kilder ved argumentuttrekk.`;
+  } else if (
+    argumentsFor.length === 0 &&
+    argumentsAgainst.length === 0 &&
+    extractionDiagnostic.empty_extractions > 0 &&
+    !argumentsExtractionNote
+  ) {
+    argumentsExtractionNote = `Ingen argumenter hentet ut (${extractionDiagnostic.empty_extractions} kilder ga tomt svar; ${extractionDiagnostic.skipped_unreadable} uleselige).`;
   }
 
   const missingCounterpart =
@@ -269,6 +334,10 @@ export async function buildDossierFromHits(input: {
     ...(claimsWithoutDate.length > 0 ? { claims_without_date: claimsWithoutDate } : {}),
     argument_proposition: argumentProposition,
     ...(argumentsExtractionNote ? { arguments_extraction_note: argumentsExtractionNote } : {}),
+    ...(input.fetchDiagnostics && input.fetchDiagnostics.length > 0
+      ? { fetch_diagnostics: input.fetchDiagnostics.slice(0, 40) }
+      : {}),
+    argument_extraction: extractionDiagnostic,
     gaps,
     missing_counterpart: missingCounterpart,
     generated_at: new Date().toISOString(),

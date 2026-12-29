@@ -531,7 +531,9 @@ export function propositionAnchoredInSearch(
   const foreign = extraWords.filter(
     (w) => !anchorHay.includes(w) && !anchorHay.includes(w.slice(0, Math.max(5, w.length - 2))),
   );
-  return foreign.length <= 3;
+  const problemWordCount = problemStatement.trim().split(/\s+/).filter(Boolean).length;
+  const foreignLimit = problemWordCount <= 3 ? 1 : 3;
+  return foreign.length <= foreignLimit;
 }
 
 export async function proposeArgumentPropositionWithLocalAi(input: {
@@ -542,7 +544,8 @@ export async function proposeArgumentPropositionWithLocalAi(input: {
   const titles = input.sourceTitles.slice(0, 8).map((t) => t.slice(0, 120));
   return withSerializedAi(async () => {
     const prompt = `Formuler ÉTT kort ja/nei-spørsmål på bokmål (maks 110 tegn) som argumenter for/mot kan vurderes mot.
-Spørsmålet skal være nøytralt og tett på søketemaet — ikke legg til nye premisser, løsninger eller detaljer som ikke finnes i søket eller kildetitlene.
+Spørsmålet skal være nøytralt og dekke brukerens søketema — ikke snevre inn til ett delaspekt fra en enkelt kildetittel (f.eks. ikke «tunge lastebiler» når brukeren skrev «bompenger»).
+Ikke legg til nye premisser, løsninger eller detaljer som ikke finnes i søket.
 Bruk «bør …?» der det passer. Ikke finn på egen policy utover temaet.
 
 Søket: «${input.problemStatement.slice(0, 280)}»

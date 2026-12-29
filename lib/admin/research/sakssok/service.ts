@@ -15,6 +15,7 @@ import {
   runSubSearch,
 } from '@/lib/admin/research/sakssok/search-sources';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
+import type { SakssokSourceFetchDiagnostic } from '@/lib/admin/research/sakssok/schema';
 import { englishQueriesForDossierFilter } from '@/lib/admin/research/sakssok/english-filter-terms';
 import { buildAiRelevanceCandidateHits } from '@/lib/admin/research/sakssok/hit-relevance';
 import {
@@ -266,6 +267,7 @@ async function runSakssokDossierJobBody(
     subSearches = row.sub_searches.map((s) => sakssokSubSearchSchema.parse(s));
     runtime.subSearches = subSearches;
     const allHits: SakssokSourceHit[] = [];
+    const fetchDiagnostics: SakssokSourceFetchDiagnostic[] = [];
     let completed = 0;
     const loadNotes: string[] = [];
     const jobStart = Date.now();
@@ -319,6 +321,7 @@ async function runSakssokDossierJobBody(
       const enriched = await enrichHitsWithPageText(result.hits, {
         maxFetches,
         problemProfile: searchCtx.problemProfile,
+        fetchDiagnostics,
       });
       allHits.push(...enriched);
       completed += 1;
@@ -390,6 +393,7 @@ async function runSakssokDossierJobBody(
       relevanceProfile: searchCtx.problemProfile,
       englishQueries: englishForFilter,
       hitsPreFilteredForDossier,
+      fetchDiagnostics,
     });
     sakssokLogTiming('dossier_build', dossierStart, {
       arguments_for: dossier.arguments_for.length,
