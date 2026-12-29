@@ -1,7 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ClipboardCheck } from 'lucide-react';
 import { EditorialQueueSection } from '@/components/admin/editorial-queue-section';
 import { GodkjenningReviewPane } from '@/components/admin/godkjenning-review-pane';
@@ -69,6 +70,14 @@ export default function AdminGodkjenningClient({
     router.refresh();
   };
 
+  const vekkerklokkeFilterHref = useMemo(() => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('type', 'vekkerklokke-rapport');
+    params.delete('item');
+    const qs = params.toString();
+    return qs ? `${pathname}?${qs}` : pathname;
+  }, [pathname, searchParams]);
+
   return (
     <div className="min-w-0 space-y-6" data-testid="admin-godkjenning-page">
       <div>
@@ -79,6 +88,15 @@ export default function AdminGodkjenningClient({
         <p className="mt-1 text-sm text-muted-foreground">
           Én samlet liste med forhåndsvisning, intern faktakvittering og hurtigredigering. Ingenting
           publiseres uten at du godkjenner manuelt i CMS, Postiz eller Listmonk.
+        </p>
+        <p className="mt-2">
+          <Link
+            href={vekkerklokkeFilterHref}
+            className="text-sm font-medium text-brand underline-offset-4 hover:underline"
+            data-testid="godkjenning-link-vekkerklokke"
+          >
+            Rapportutkast (vekkerklokke)
+          </Link>
         </p>
       </div>
       <FilterTokenBar

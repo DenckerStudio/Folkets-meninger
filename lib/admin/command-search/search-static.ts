@@ -1,4 +1,8 @@
-import { adminCommandActions, adminHubSections } from '@/lib/admin/nav';
+import {
+  adminCommandActions,
+  adminHubCommandSearchExtras,
+  adminHubSections,
+} from '@/lib/admin/nav';
 import {
   ADMIN_COMMAND_SEARCH_LIMIT_PER_GROUP,
   type AdminCommandSearchHit,
@@ -9,9 +13,12 @@ function matchesStatic(label: string, query: string): boolean {
 }
 
 export function searchAdminCommandPages(query: string): AdminCommandSearchHit[] {
-  const navItems = adminHubSections.flatMap((section) =>
-    section.items.filter((item) => item.href && item.status === 'active'),
-  );
+  const navItems = [
+    ...adminHubSections.flatMap((section) =>
+      section.items.filter((item) => item.href && item.status === 'active'),
+    ),
+    ...adminHubCommandSearchExtras.filter((item) => item.href && item.status === 'active'),
+  ];
 
   return navItems
     .filter(

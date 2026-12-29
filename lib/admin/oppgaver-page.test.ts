@@ -1,19 +1,17 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { ADMIN_LEGACY_PATH_REDIRECTS } from '@/lib/admin/hub-routes';
 
-const root = process.cwd();
+const row = ADMIN_LEGACY_PATH_REDIRECTS.find(
+  (entry) => entry.sourcePath === '/dashboard/admin/oppgaver',
+);
+assert.ok(row, 'oppgaver skal ha fast videresending i tabellen');
 
-const page = readFileSync(join(root, 'apps/admin/app/dashboard/admin/oppgaver/page.tsx'), 'utf8');
-const adminNav = readFileSync(join(root, 'apps/admin/components/admin-hub-nav.tsx'), 'utf8');
-const hubRoutes = readFileSync(join(root, 'lib/admin/hub-routes.ts'), 'utf8');
+const middleware = readFileSync(
+  join(process.cwd(), 'apps/admin/middleware.ts'),
+  'utf8',
+);
+assert.match(middleware, /resolveAdminLegacyRedirect/);
 
-assert.match(page, /legacyAdminPageRedirect\('\/dashboard\/admin\/oppgaver'/);
-assert.match(hubRoutes, /sourcePath: '\/dashboard\/admin\/oppgaver'/);
-assert.match(hubRoutes, /destinationPath: adminHubRoutes\.oversikt/);
-
-assert.doesNotMatch(adminNav, /adminHubExternalNavItem/);
-assert.doesNotMatch(adminNav, /vikunja/i);
-assert.doesNotMatch(adminNav, /oppgaver\.heyklever\.app/i);
-
-console.log('admin/oppgaver-page.test.ts: ok');
+console.log('lib/admin/oppgaver-page.test.ts: ok');

@@ -40,6 +40,26 @@ export type AdminHubNavSection = {
   items: AdminNavItem[];
 };
 
+/** Sider som ikke vises i sidemenyen, men skal være søkbare i Cmd+K. */
+export const adminHubCommandSearchExtras: AdminNavItem[] = [
+  {
+    id: 'vekkerklokke-rapport',
+    title: 'Rapportutkast (vekkerklokke)',
+    description: 'Utkast til Stortingsrapport — sendes kun manuelt av Mathias',
+    href: adminHubRoutes.innhold.vekkerklokkeRapporter,
+    icon: Radar,
+    status: 'active',
+  },
+  {
+    id: 'argumentkart',
+    title: 'Argumentkart',
+    description: 'Ukentlige argumentoversikter per tema',
+    href: adminHubRoutes.data.researchArgumentkart,
+    icon: Scale,
+    status: 'active',
+  },
+];
+
 /** Toppnivå i sidemenyen — én kilde for sidebar, mobilmeny og kommandomeny. */
 export const adminHubSections: AdminHubNavSection[] = [
   {
@@ -63,19 +83,19 @@ export const adminHubSections: AdminHubNavSection[] = [
         status: 'active',
       },
       {
-        id: 'drift-og-helse',
-        title: 'Drift og helse',
-        description: 'Oppetid, feil, n8n, server, GPU og lokal AI',
-        href: adminHubRoutes.driftOgHelse,
-        icon: Activity,
-        status: 'active',
-      },
-      {
         id: 'redaksjonsinnsikt',
         title: 'Hva lurer folk på?',
         description: 'Mest lest, søk og Formbricks — lag redaksjonelle utkast',
         href: adminHubRoutes.innsikt,
         icon: Sparkles,
+        status: 'active',
+      },
+      {
+        id: 'drift-og-helse',
+        title: 'Drift og helse',
+        description: 'Oppetid, feil, n8n, server, GPU og lokal AI',
+        href: adminHubRoutes.driftOgHelse,
+        icon: Activity,
         status: 'active',
       },
     ],
@@ -84,14 +104,6 @@ export const adminHubSections: AdminHubNavSection[] = [
     id: 'publisering',
     label: 'Publisering',
     items: [
-      {
-        id: 'publiseringsstudio',
-        title: 'Publiseringsstudio',
-        description: 'Samlet utkast: blogg, SoMe, nyhetsbrev, Ord vs. handling og Om FM',
-        href: adminHubRoutes.innhold.publiseringsstudio,
-        icon: Megaphone,
-        status: 'active',
-      },
       {
         id: 'godkjenning',
         title: 'Utkastkø',
@@ -102,6 +114,14 @@ export const adminHubSections: AdminHubNavSection[] = [
         badgeCountKey: 'godkjenning_pending',
       },
       {
+        id: 'publiseringsstudio',
+        title: 'Publiseringsstudio',
+        description: 'Samlet utkast: blogg, SoMe, nyhetsbrev, Ord vs. handling og Om FM',
+        href: adminHubRoutes.innhold.publiseringsstudio,
+        icon: Megaphone,
+        status: 'active',
+      },
+      {
         id: 'redaksjonell-kalender',
         title: 'Redaksjonell kalender',
         description: 'Blogg, nyhetsbrev og sosiale medier på tvers av kanaler',
@@ -109,19 +129,11 @@ export const adminHubSections: AdminHubNavSection[] = [
         icon: CalendarDays,
         status: 'active',
       },
-      {
-        id: 'vekkerklokke-rapport',
-        title: 'Rapportutkast (vekkerklokke)',
-        description: 'Utkast til Stortingsrapport — sendes kun manuelt av Mathias',
-        href: adminHubRoutes.innhold.vekkerklokkeRapporter,
-        icon: Radar,
-        status: 'active',
-      },
     ],
   },
   {
-    id: 'saker',
-    label: 'Saker og avstemninger',
+    id: 'saker-research',
+    label: 'Saker og research',
     items: [
       {
         id: 'sak-avstemning',
@@ -147,26 +159,12 @@ export const adminHubSections: AdminHubNavSection[] = [
         icon: BookOpen,
         status: 'active',
       },
-    ],
-  },
-  {
-    id: 'research',
-    label: 'Research',
-    items: [
       {
         id: 'research',
         title: 'Research',
         description: 'Saker og aksjoner vi har fanget opp',
         href: adminHubRoutes.data.research,
         icon: Radar,
-        status: 'active',
-      },
-      {
-        id: 'argumentkart',
-        title: 'Argumentkart',
-        description: 'Ukentlige argumentoversikter per tema',
-        href: adminHubRoutes.data.researchArgumentkart,
-        icon: Scale,
         status: 'active',
       },
       {
@@ -181,7 +179,7 @@ export const adminHubSections: AdminHubNavSection[] = [
   },
   {
     id: 'brukere',
-    label: 'Brukere og henvendelser',
+    label: 'Brukere',
     items: [
       {
         id: 'brukere',
@@ -223,7 +221,10 @@ export const adminHubSections: AdminHubNavSection[] = [
 ];
 
 /** Flatt liste for bakoverkompatible tester. */
-export const adminNavItems: AdminNavItem[] = adminHubSections.flatMap((section) => section.items);
+export const adminNavItems: AdminNavItem[] = [
+  ...adminHubSections.flatMap((section) => section.items),
+  ...adminHubCommandSearchExtras,
+];
 
 export const adminHubNavItem: AdminNavItem = adminHubSections[0]!.items[0]!;
 
@@ -266,6 +267,14 @@ export function resolveAdminHeaderTitle(pathname: string, search = ''): string {
     }
   }
 
+  for (const item of adminHubCommandSearchExtras) {
+    if (!item.href) continue;
+    const { path: hrefPath } = splitAdminNavHref(item.href);
+    if (path === hrefPath || path.startsWith(`${hrefPath}/`)) {
+      return item.title;
+    }
+  }
+
   if (best) return best.title;
 
   if (path.startsWith(adminHubRoutes.innhold.publiseringsstudio)) {
@@ -290,6 +299,18 @@ export function adminNavIsActive(pathname: string, href: string, search = ''): b
   }
 
   if (hrefPath === adminHubRoutes.godkjenning) {
+    if (
+      normPath === adminHubRoutes.innhold.vekkerklokkeRapporter ||
+      normPath.startsWith(`${adminHubRoutes.innhold.vekkerklokkeRapporter}/`)
+    ) {
+      return true;
+    }
+    if (
+      normPath === adminHubRoutes.godkjenning &&
+      currentQuery.get('type') === 'vekkerklokke-rapport'
+    ) {
+      return true;
+    }
     return normPath === adminHubRoutes.godkjenning;
   }
 
@@ -308,8 +329,9 @@ export function adminNavIsActive(pathname: string, href: string, search = ''): b
   if (hrefPath === adminHubRoutes.data.research) {
     return (
       normPath === hrefPath ||
-      (normPath.startsWith(`${hrefPath}/`) &&
-        normPath !== adminHubRoutes.data.researchArgumentkart)
+      normPath.startsWith(`${hrefPath}/`) ||
+      normPath === adminHubRoutes.data.researchArgumentkart ||
+      normPath.startsWith(`${adminHubRoutes.data.researchArgumentkart}/`)
     );
   }
 
@@ -328,6 +350,18 @@ export function adminCommandActions(): Array<{
       label: 'Gå til utkastkøen',
       href: adminHubRoutes.godkjenning,
       keywords: ['vurder', 'innboks', 'utkast', 'godkjenning'],
+    },
+    {
+      id: 'cmd-vekkerklokke',
+      label: 'Rapportutkast (vekkerklokke)',
+      href: adminHubRoutes.innhold.vekkerklokkeRapporter,
+      keywords: ['vekkerklokke', 'rapport', 'stortingsrapport', 'utkast'],
+    },
+    {
+      id: 'cmd-argumentkart',
+      label: 'Argumentkart',
+      href: adminHubRoutes.data.researchArgumentkart,
+      keywords: ['argument', 'kart', 'research', 'tema'],
     },
     {
       id: 'cmd-redaksjonsinnsikt',

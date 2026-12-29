@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type { NextConfig } from 'next';
+import { buildFmAdminLegacyNextRedirects } from './legacy-next-redirects';
 
 const repoRoot = path.join(__dirname, '..', '..');
 
@@ -30,6 +31,9 @@ const nextConfig: NextConfig = {
         ],
       },
     ];
+  },
+  async redirects() {
+    return buildFmAdminLegacyNextRedirects();
   },
   images: {
     remotePatterns: [

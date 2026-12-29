@@ -9,6 +9,8 @@ const N8N_RUN_STATUS_NB: Record<string, string> = {
   waiting: 'Venter',
   canceled: 'Avbrutt',
   cancelled: 'Avbrutt',
+  crashed: 'Krasjet',
+  new: 'Ny',
 };
 
 export function formatN8nExecutionStatusLabel(status: string | null | undefined): string {

@@ -30,10 +30,14 @@ const sectionLabels = adminHubSections.map((s) => s.label);
 assert.deepEqual(sectionLabels, [
   'Oversikt',
   'Publisering',
-  'Saker og avstemninger',
-  'Research',
-  'Brukere og henvendelser',
+  'Saker og research',
+  'Brukere',
 ]);
+
+assert.ok(!adminHubSections.flatMap((s) => s.items).some((item) => item.id === 'vekkerklokke-rapport'));
+assert.ok(!adminHubSections.flatMap((s) => s.items).some((item) => item.id === 'argumentkart'));
+assert.ok(flatIds.includes('vekkerklokke-rapport'));
+assert.ok(flatIds.includes('argumentkart'));
 
 const kalender = adminNavItems.find((item) => item.id === 'redaksjonell-kalender');
 assert.ok(kalender);
@@ -74,7 +78,14 @@ assert.equal(
     adminHubRoutes.data.researchArgumentkart,
     adminHubRoutes.data.research,
   ),
-  false,
+  true,
+);
+assert.equal(
+  adminNavIsActive(
+    adminHubRoutes.innhold.vekkerklokkeRapporter,
+    adminHubRoutes.godkjenning,
+  ),
+  true,
 );
 
 console.log('admin/nav.test.ts: ok');

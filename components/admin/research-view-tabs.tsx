@@ -26,6 +26,7 @@ export function ResearchViewTabs({
     `${adminHubRoutes.data.research}?verktoy=ai-minne`,
     devPreview,
   );
+  const argumentkartHref = adminHubRoutes.data.researchArgumentkart;
 
   return (
     <nav className="flex flex-wrap gap-2" aria-label="Research-visninger">
@@ -77,6 +78,16 @@ export function ResearchViewTabs({
         aria-current={active === 'ai-minne' ? 'page' : undefined}
       >
         AI-minne
+      </Link>
+      <Link
+        href={argumentkartHref}
+        className={cn(
+          tabClass,
+          'border-dashed border-border bg-card text-foreground hover:bg-muted',
+        )}
+        data-testid="research-link-argumentkart"
+      >
+        Argumentkart
       </Link>
     </nav>
   );

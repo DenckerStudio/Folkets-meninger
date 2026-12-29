@@ -9,6 +9,8 @@ assert.equal(formatN8nExecutionStatusLabel('error'), 'Feilet');
 assert.equal(formatN8nExecutionStatusLabel('running'), 'Kjører');
 assert.equal(formatN8nExecutionStatusLabel('waiting'), 'Venter');
 assert.equal(formatN8nExecutionStatusLabel('canceled'), 'Avbrutt');
+assert.equal(formatN8nExecutionStatusLabel('crashed'), 'Krasjet');
+assert.equal(formatN8nExecutionStatusLabel('new'), 'Ny');
 assert.equal(formatN8nExecutionStatusLabel('weird'), 'weird');
 
 assert.equal(
