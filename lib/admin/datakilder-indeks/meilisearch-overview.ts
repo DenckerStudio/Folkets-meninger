@@ -68,6 +68,7 @@ export async function loadDatakilderIndeksMeilisearchOverview(): Promise<Datakil
         numberOfDocuments: 0,
         isIndexing: false,
         updatedAt: null,
+        statsLoadFailed: true,
       });
       continue;
     }
@@ -80,6 +81,7 @@ export async function loadDatakilderIndeksMeilisearchOverview(): Promise<Datakil
       numberOfDocuments: statsRes.data.numberOfDocuments ?? 0,
       isIndexing: Boolean(statsRes.data.isIndexing),
       updatedAt,
+      statsLoadFailed: false,
     });
   }
 

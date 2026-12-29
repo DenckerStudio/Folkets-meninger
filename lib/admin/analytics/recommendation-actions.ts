@@ -283,9 +283,9 @@ function mapTrendActions(
 function mapErrorLikeActions(publicPath: string | null): RecommendationMappedAction[] {
   const actions: RecommendationMappedAction[] = [
     {
-      type: 'stat_tab',
+      type: 'link',
       label: 'Se feil',
-      tab: 'ytelse-seo',
+      href: `${adminHubRoutes.driftOgHelse}#admin-drift-glitchtip`,
       variant: 'primary',
     },
   ];

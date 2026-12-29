@@ -25,7 +25,7 @@ test.describe('Admin drift og helse', () => {
     await expect(page.getByTestId('admin-drift-glitchtip-issue-issue-e2e-1')).toBeVisible();
     await page.getByRole('button', { name: 'Marker løst' }).first().click();
     await expect(page.getByTestId('admin-drift-n8n-row-wf-sync-1')).toBeVisible();
-    await expect(page.getByTestId('admin-drift-local-ai')).toContainText('Kø sammendrag');
+    await expect(page.getByTestId('admin-drift-local-ai')).toContainText('Kø AI-sammendrag');
 
     const excluded = await request.post(
       `/api/e2e/drift/n8n/workflows/${adminDriftE2eExcludedWorkflowId}/rerun`,

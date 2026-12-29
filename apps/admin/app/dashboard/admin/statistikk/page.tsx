@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { AdminBackLink } from '@/admin-components/admin-app-shell';
 import AdminStatistikkClient from './admin-statistikk-client';
+import { AdminPhase3HubLinks } from '@/components/admin/admin-phase3-hub-links';
 import { PageHeader } from '@/components/page-header';
 import { requireAdminPage } from '@/lib/admin/gate';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
@@ -17,6 +18,10 @@ export default async function AdminStatistikkPage({
   const resolved = await searchParams;
   const faneRaw = Array.isArray(resolved.fane) ? resolved.fane[0] : resolved.fane;
   const verktoyRaw = Array.isArray(resolved.verktoy) ? resolved.verktoy[0] : resolved.verktoy;
+
+  if (faneRaw?.trim() === 'feil') {
+    redirect(`${adminHubRoutes.driftOgHelse}#admin-drift-glitchtip`);
+  }
 
   if (faneRaw?.trim() === 'verktoy' || verktoyRaw?.trim()) {
     const params = new URLSearchParams();
@@ -36,8 +41,9 @@ export default async function AdminStatistikkPage({
       <PageHeader
         as="h1"
         title="Statistikk"
-        description="Trafikk, engasjement, ytelse og eksport — uten driftverktøy (se Drift og helse)."
+        description="Trafikk, engasjement, ytelse og eksport — uten driftverktøy."
       />
+      <AdminPhase3HubLinks current="statistikk" />
       <AdminStatistikkClient umamiAdminUrl={umamiAdminUrl} initialTabId={initialTab} />
     </div>
   );

@@ -135,6 +135,7 @@ export const adminDriftE2eLocalAi: DriftLocalAiPayload = {
   ],
   summaryQueuePending: 3,
   embeddingQueuePending: 7,
+  pipelineHealthError: false,
   canRescoreInbox: true,
 };
 

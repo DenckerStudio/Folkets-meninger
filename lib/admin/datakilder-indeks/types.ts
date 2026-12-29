@@ -46,6 +46,8 @@ export type MeilisearchIndexOverviewRow = {
   numberOfDocuments: number;
   isIndexing: boolean;
   updatedAt: string | null;
+  /** true når statistikk for denne indeksen ikke kunne hentes */
+  statsLoadFailed: boolean;
 };
 
 export type DatakilderIndeksMeilisearchPayload =
