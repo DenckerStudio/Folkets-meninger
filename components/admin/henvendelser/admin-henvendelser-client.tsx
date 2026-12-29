@@ -6,7 +6,6 @@ import { Inbox, Lightbulb, Mail, ShieldAlert } from 'lucide-react';
 import { formatWhen } from '@/components/appens-fremtid/format';
 import { AdminAnimatedTabs } from '@/components/admin/animated/admin-animated-tabs';
 import { AdminEmptyState } from '@/components/admin/animated/admin-empty-state';
-import { AdminAnimatedGroup } from '@/components/admin/animated/animated-group';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import {
