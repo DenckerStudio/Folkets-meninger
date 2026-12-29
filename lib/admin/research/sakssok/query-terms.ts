@@ -85,7 +85,7 @@ export function createRelevanceProfile(input: {
     documentFrequencies,
     corpusSize,
     subjectConceptIds,
-    subjectMatter: buildSubjectMatterProfile(input.query),
+    subjectMatter: buildSubjectMatterProfile(input.query, input.corpusHays),
   };
 }
 

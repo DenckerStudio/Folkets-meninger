@@ -15,6 +15,7 @@ import {
   runSubSearch,
 } from '@/lib/admin/research/sakssok/search-sources';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
+import { mergeEnglishTermsForDossierFilter } from '@/lib/admin/research/sakssok/english-filter-terms';
 import {
   filterHitsByLocalAiRelevance,
   proposeSubSearchesWithLocalAi,
@@ -275,14 +276,16 @@ export async function runSakssokDossierJob(dossierId: string): Promise<void> {
         excerpt: (h.bodyText ?? h.snippet).slice(0, 400),
       })),
     });
-    if (aiRelevant) {
-      hitsForDossier = mergedHits.filter((h) => aiRelevant.has(h.id));
+    if (aiRelevant.kind === 'ok') {
+      hitsForDossier = mergedHits.filter((h) => aiRelevant.relevantIds.has(h.id));
       sakssokLogTiming('ai_relevance', aiStart, {
         kept: hitsForDossier.length,
         total: mergedHits.length,
       });
+    } else if (aiRelevant.kind === 'failed') {
+      sakssokLog('ai_relevance_failed', { total: mergedHits.length });
     } else {
-      sakssokLog('ai_relevance_skipped', { configured: false });
+      sakssokLog('ai_relevance_unconfigured', {});
     }
 
     const dossierStart = Date.now();
@@ -291,7 +294,10 @@ export async function runSakssokDossierJob(dossierId: string): Promise<void> {
       hits: hitsForDossier,
       loadNotes,
       relevanceProfile: searchCtx.problemProfile,
-      englishTerms: searchCtx.legalHints.englishTerms,
+      englishTerms: mergeEnglishTermsForDossierFilter(
+        searchCtx.legalHints.englishTerms,
+        searchCtx.eurLexEnglishQueries,
+      ),
     });
     sakssokLogTiming('dossier_build', dossierStart, {
       arguments_for: dossier.arguments_for.length,

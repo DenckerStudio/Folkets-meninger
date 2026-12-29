@@ -20,18 +20,33 @@ function subjectForProfile(profile: SakssokRelevanceProfile) {
 }
 
 /** Strengere filter for synlige seksjoner (posisjoner, argumenter, tidslinje for nyheter). */
+function effectiveDossierRelevanceScore(
+  haystack: string,
+  profile: SakssokRelevanceProfile,
+): number {
+  const subject = subjectForProfile(profile);
+  const base = textRelevanceScore(haystack, profile);
+  if (haystackMatchesSubjectMatter(haystack, subject)) {
+    return Math.max(base, 0.4);
+  }
+  return base;
+}
+
 export function passesDossierSectionRelevance(
   haystack: string,
   profile: SakssokRelevanceProfile,
 ): boolean {
   const subject = subjectForProfile(profile);
   if (!haystackMatchesSubjectMatter(haystack, subject)) return false;
-  const score = textRelevanceScore(haystack, profile);
-  return (
-    passesRelevanceThreshold(haystack, profile) &&
-    passesAuthorityRelevance(haystack, profile) &&
-    score >= 0.35
-  );
+  const subjectMatched = true;
+  const conceptOk =
+    passesRelevanceThreshold(haystack, profile) ||
+    subjectMatched;
+  const score = effectiveDossierRelevanceScore(haystack, profile);
+  const authorityOk =
+    passesAuthorityRelevance(haystack, profile) ||
+    subjectMatched;
+  return conceptOk && authorityOk && score >= 0.35;
 }
 
 export function passesLovdataDossierRelevance(

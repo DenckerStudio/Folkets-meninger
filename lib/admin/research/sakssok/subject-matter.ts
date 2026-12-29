@@ -2,40 +2,60 @@ import { GENERIC_SEARCH_TERMS } from '@/lib/admin/research/sakssok/relevance-sco
 import { escapeRegExp, expandNorwegianToken, haystackContainsVariant } from '@/lib/admin/research/sakssok/norwegian-query';
 import { meaningfulQueryTerms } from '@/lib/admin/research/sakssok/query-terms';
 
-/** Alene ikke nok til å anse et treff som relevant for problemstillingen. */
-export const BROAD_SUBJECT_TOKENS = new Set([
-  'bil',
-  'biler',
-  'kjøretøy',
-  'tesla',
+/** Støynøkler som aldri alene gjør et treff relevant (uavhengig av emne). */
+export const STRUCTURAL_BROAD_TOKENS = new Set([
   'eu',
   'eus',
   'norge',
   'norsk',
   'norske',
   'norges',
-  'kjøring',
-  'transport',
-  'energi',
-  'reklame',
-  'fossil',
-  'forbud',
   'mot',
   'med',
-  'motstand',
-  'kritikk',
 ]);
+
+const DEFAULT_CORPUS_BROAD_RATIO = 0.11;
+
+export function corpusBroadTokens(
+  corpusHays: string[],
+  queryTokens: string[],
+  minDocFreqRatio = DEFAULT_CORPUS_BROAD_RATIO,
+): Set<string> {
+  const broad = new Set<string>();
+  const corpusSize = Math.max(corpusHays.length, 1);
+  for (const token of queryTokens) {
+    if (token.length < 4) continue;
+    let docs = 0;
+    for (const hay of corpusHays) {
+      if (haystackIncludesFlexible(hay, token)) docs += 1;
+    }
+    if (docs / corpusSize >= minDocFreqRatio) broad.add(token);
+  }
+  return broad;
+}
+
+function isBroadToken(
+  token: string,
+  corpusBroad: Set<string>,
+): boolean {
+  return STRUCTURAL_BROAD_TOKENS.has(token) || corpusBroad.has(token);
+}
 
 export type SubjectMatterProfile = {
   problemStatement: string;
   primaryTokens: string[];
   matchVariants: string[][];
+  corpusBroadTokens: Set<string>;
 };
 
-export function buildSubjectMatterProfile(problemStatement: string): SubjectMatterProfile {
+export function buildSubjectMatterProfile(
+  problemStatement: string,
+  corpusHays: string[] = [],
+): SubjectMatterProfile {
   const tokens = meaningfulQueryTerms(problemStatement);
+  const corpusBroad = corpusBroadTokens(corpusHays, tokens);
   const primaryTokens = tokens.filter(
-    (t) => !BROAD_SUBJECT_TOKENS.has(t) && !GENERIC_SEARCH_TERMS.has(t),
+    (t) => !isBroadToken(t, corpusBroad) && !GENERIC_SEARCH_TERMS.has(t),
   );
 
   const seeds =
@@ -64,7 +84,12 @@ export function buildSubjectMatterProfile(problemStatement: string): SubjectMatt
     problemStatement,
     primaryTokens: seeds,
     matchVariants,
+    corpusBroadTokens: corpusBroad,
   };
+}
+
+export function isBroadSubjectToken(token: string, subject: SubjectMatterProfile): boolean {
+  return isBroadToken(token, subject.corpusBroadTokens);
 }
 
 export function haystackIncludesFlexible(haystack: string, token: string): boolean {
@@ -112,13 +137,13 @@ export function haystackMatchesSubjectMatter(
   const hay = haystack.trim();
   if (!hay) return false;
 
-  const specificTokens = subject.primaryTokens.filter((t) => !BROAD_SUBJECT_TOKENS.has(t));
+  const specificTokens = subject.primaryTokens.filter((t) => !isBroadSubjectToken(t, subject));
   const specificHits = specificTokens.filter((t) => tokenMatches(hay, t));
 
   if (specificTokens.length > 0 && specificHits.length === 0) {
     for (const variants of subject.matchVariants) {
       const specificVariants = variants.filter(
-        (v) => !BROAD_SUBJECT_TOKENS.has(v) && v.length >= 4,
+        (v) => !isBroadSubjectToken(v, subject) && v.length >= 4,
       );
       if (specificVariants.some((v) => tokenMatches(hay, v))) {
         specificHits.push(specificVariants[0]!);
@@ -134,10 +159,19 @@ export function haystackMatchesSubjectMatter(
 
   if (specificHits.length === 0) return false;
 
-  const broadOnly = subject.primaryTokens.filter((t) => BROAD_SUBJECT_TOKENS.has(t));
+  const broadOnly = subject.primaryTokens.filter((t) => isBroadSubjectToken(t, subject));
   if (broadOnly.length > 0 && specificTokens.length > 0) {
     const broadHit = broadOnly.some((t) => haystackIncludesFlexible(hay, t));
     if (broadHit && specificHits.length === 0) return false;
+  }
+
+  const anchorTokens = subject.primaryTokens
+    .filter((t) => !isBroadSubjectToken(t, subject) && t.length >= 7)
+    .sort((a, b) => b.length - a.length)
+    .slice(0, 3);
+  if (anchorTokens.length > 0) {
+    const anchorHit = anchorTokens.some((t) => tokenMatches(hay, t));
+    if (!anchorHit) return false;
   }
 
   return true;

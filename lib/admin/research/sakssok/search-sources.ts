@@ -359,6 +359,9 @@ export async function runSubSearch(
             sakssokLog('eurlex_ai_query', { query_len: fallbackQuery.length });
           }
         }
+        if (fallbackQuery.trim()) {
+          ctx.eurLexEnglishQueries.push(fallbackQuery.trim());
+        }
         const eur = await searchEurLexForEosReferences(eosRefs, fallbackQuery, {
           norwegianRankTerms: meaningfulQueryTerms(searchQuery),
           englishRankTerms: hints.englishTerms,

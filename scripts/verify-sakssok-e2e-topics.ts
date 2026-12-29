@@ -13,6 +13,7 @@ import {
   runSubSearch,
 } from '@/lib/admin/research/sakssok/search-sources';
 import { dedupeHitsByNormalizedTitle } from '@/lib/admin/research/fagmedier/title-dedupe';
+import { mergeEnglishTermsForDossierFilter } from '@/lib/admin/research/sakssok/english-filter-terms';
 import { filterHitsByLocalAiRelevance } from '@/lib/admin/research/sakssok/local-ai';
 import { isAnswerLlmConfigured } from '@/lib/blog/answer-llm';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
@@ -61,14 +62,17 @@ async function runTopic(problem: string) {
       excerpt: (h.bodyText ?? h.snippet).slice(0, 400),
     })),
   });
-  if (aiRelevant) {
-    merged = merged.filter((h) => aiRelevant.has(h.id));
+  if (aiRelevant.kind === 'ok') {
+    merged = merged.filter((h) => aiRelevant.relevantIds.has(h.id));
   }
   const dossier = await buildDossierFromHits({
     problemStatement: problem,
     hits: merged,
     relevanceProfile: ctx.problemProfile,
-    englishTerms: ctx.legalHints.englishTerms,
+    englishTerms: mergeEnglishTermsForDossierFilter(
+      ctx.legalHints.englishTerms,
+      ctx.eurLexEnglishQueries,
+    ),
   });
   return {
     duration_ms: Date.now() - started,

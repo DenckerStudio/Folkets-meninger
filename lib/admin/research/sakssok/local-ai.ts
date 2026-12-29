@@ -6,6 +6,14 @@ import {
 import { expandNorwegianToken } from '@/lib/admin/research/sakssok/norwegian-query';
 import { meaningfulQueryTerms } from '@/lib/admin/research/sakssok/query-terms';
 import { normalizeSubSearchQuery, normalizeSubSearchRows } from '@/lib/admin/research/sakssok/sub-search-normalize';
+import {
+  holderAppearsInSource,
+  parseAiArgumentStance,
+} from '@/lib/admin/research/sakssok/argument-stance';
+import {
+  AI_RELEVANCE_BATCH_SIZE,
+  mergeAiRelevanceBatchIds,
+} from '@/lib/admin/research/sakssok/ai-relevance-merge';
 
 let aiChain: Promise<void> = Promise.resolve();
 
@@ -272,37 +280,66 @@ Eksempel: automated driving type approval. Ingen forklaring.`;
   });
 }
 
-export async function filterHitsByLocalAiRelevance(input: {
+export type AiHitRelevanceResult =
+  | { kind: 'unconfigured' }
+  | { kind: 'failed' }
+  | { kind: 'ok'; relevantIds: Set<string> };
+
+async function filterHitBatchByLocalAi(input: {
   problemStatement: string;
   hits: Array<{ id: string; title: string; excerpt: string }>;
-}): Promise<Set<string> | null> {
-  if (!isAnswerLlmConfigured() || input.hits.length === 0) return null;
-  const slice = input.hits.slice(0, 28);
-  return withSerializedAi(async () => {
-    const lines = slice.map(
-      (h, i) => `${i + 1}. id=${h.id}\n   Tittel: ${h.title.slice(0, 160)}\n   ${h.excerpt.replace(/\s+/g, ' ').slice(0, 240)}`,
-    );
-    const prompt = `Problem: «${input.problemStatement.slice(0, 280)}»
+}): Promise<Set<string> | 'failed' | 'invalid_only'> {
+  const lines = input.hits.map(
+    (h, i) =>
+      `${i + 1}. id=${h.id}\n   Tittel: ${h.title.slice(0, 160)}\n   ${h.excerpt.replace(/\s+/g, ' ').slice(0, 240)}`,
+  );
+  const prompt = `Problem: «${input.problemStatement.slice(0, 280)}»
 Velg kilder som tydelig handler om problemstillingen (ikke bare deler ett ord som «biler» eller «EU»).
 Svar KUN med JSON: {"relevant_ids": ["id1","id2"]} — bruk id-verdiene fra listen.
 Kilder:
 ${lines.join('\n')}`;
-    try {
-      const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 45_000 });
-      const jsonMatch = raw.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) return null;
-      const parsed = JSON.parse(jsonMatch[0]) as { relevant_ids?: unknown };
-      if (!Array.isArray(parsed.relevant_ids)) return null;
-      const ids = new Set<string>();
-      for (const entry of parsed.relevant_ids) {
-        if (typeof entry === 'string' && entry.trim()) ids.add(entry.trim());
-      }
-      if (ids.size === 0) return null;
-      const known = new Set(slice.map((h) => h.id));
-      return new Set([...ids].filter((id) => known.has(id)));
-    } catch {
-      return null;
+  try {
+    const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 45_000 });
+    const jsonMatch = raw.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) return 'failed';
+    const parsed = JSON.parse(jsonMatch[0]) as { relevant_ids?: unknown };
+    if (!Array.isArray(parsed.relevant_ids)) return 'failed';
+    const modelIds: string[] = [];
+    for (const entry of parsed.relevant_ids) {
+      if (typeof entry === 'string' && entry.trim()) modelIds.push(entry.trim());
     }
+    const merged = mergeAiRelevanceBatchIds({
+      batchIds: input.hits.map((h) => h.id),
+      modelIds,
+    });
+    if (merged === 'invalid_only') return 'invalid_only';
+    return merged;
+  } catch {
+    return 'failed';
+  }
+}
+
+export async function filterHitsByLocalAiRelevance(input: {
+  problemStatement: string;
+  hits: Array<{ id: string; title: string; excerpt: string }>;
+}): Promise<AiHitRelevanceResult> {
+  if (!isAnswerLlmConfigured()) return { kind: 'unconfigured' };
+  if (input.hits.length === 0) return { kind: 'ok', relevantIds: new Set() };
+
+  return withSerializedAi(async () => {
+    const relevantIds = new Set<string>();
+    for (let i = 0; i < input.hits.length; i += AI_RELEVANCE_BATCH_SIZE) {
+      const batch = input.hits.slice(i, i + AI_RELEVANCE_BATCH_SIZE);
+      const batchResult = await filterHitBatchByLocalAi({
+        problemStatement: input.problemStatement,
+        hits: batch,
+      });
+      if (batchResult === 'failed' || batchResult === 'invalid_only') {
+        return { kind: 'failed' } as const;
+      }
+      for (const id of batchResult) relevantIds.add(id);
+    }
+    return { kind: 'ok', relevantIds } as const;
   });
 }
 
@@ -320,14 +357,44 @@ function quoteInSource(quote: string, sourceText: string): boolean {
   return norm(sourceText).includes(norm(q));
 }
 
+export type SourceArgumentsExtraction =
+  | { kind: 'unconfigured' }
+  | { kind: 'failed' }
+  | { kind: 'ok'; arguments: ExtractedSourceArgument[] };
+
+export function buildExtractedArgumentsFromLlmRows(
+  rows: Array<{ quote?: string; stance?: string; holder?: string }>,
+  source: string,
+): ExtractedSourceArgument[] {
+  const out: ExtractedSourceArgument[] = [];
+  for (const row of rows) {
+    const quote = typeof row.quote === 'string' ? row.quote.trim() : '';
+    if (!quote || quote.length < 25) continue;
+    if (!quoteInSource(quote, source)) continue;
+    const stance = parseAiArgumentStance(typeof row.stance === 'string' ? row.stance : '');
+    if (!stance) continue;
+    let holder: string | undefined;
+    if (typeof row.holder === 'string' && row.holder.trim()) {
+      const candidate = row.holder.trim().slice(0, 80);
+      if (holderAppearsInSource(candidate, source)) holder = candidate;
+    }
+    out.push({
+      quote: quote.slice(0, 400),
+      stance,
+      ...(holder ? { holder } : {}),
+    });
+  }
+  return out.slice(0, 6);
+}
+
 export async function extractArgumentsFromSourceWithLocalAi(input: {
   problemStatement: string;
   title: string;
   sourceText: string;
-}): Promise<ExtractedSourceArgument[] | null> {
-  if (!isAnswerLlmConfigured()) return null;
+}): Promise<SourceArgumentsExtraction> {
+  if (!isAnswerLlmConfigured()) return { kind: 'unconfigured' };
   const source = input.sourceText.trim().slice(0, 12_000);
-  if (source.length < 80) return null;
+  if (source.length < 80) return { kind: 'ok', arguments: [] };
   return withSerializedAi(async () => {
     const prompt = `Du leser en kilde om: «${input.problemStatement.slice(0, 220)}».
 Tittel: ${input.title.slice(0, 180)}
@@ -343,30 +410,17 @@ ${source}`;
     try {
       const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 55_000 });
       const jsonMatch = raw.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) return null;
+      if (!jsonMatch) return { kind: 'failed' } as const;
       const parsed = JSON.parse(jsonMatch[0]) as {
         arguments?: Array<{ quote?: string; stance?: string; holder?: string }>;
       };
-      if (!Array.isArray(parsed.arguments)) return null;
-      const out: ExtractedSourceArgument[] = [];
-      for (const row of parsed.arguments) {
-        const quote = typeof row.quote === 'string' ? row.quote.trim() : '';
-        if (!quote || quote.length < 25) continue;
-        if (!quoteInSource(quote, source)) continue;
-        const stanceRaw = typeof row.stance === 'string' ? row.stance.toLowerCase() : '';
-        const stance: ExtractedSourceArgument['stance'] =
-          stanceRaw === 'against' || stanceRaw === 'mot' ? 'against' : 'for';
-        out.push({
-          quote: quote.slice(0, 400),
-          stance,
-          ...(typeof row.holder === 'string' && row.holder.trim()
-            ? { holder: row.holder.trim().slice(0, 80) }
-            : {}),
-        });
-      }
-      return out.length > 0 ? out.slice(0, 6) : null;
+      if (!Array.isArray(parsed.arguments)) return { kind: 'failed' } as const;
+      return {
+        kind: 'ok',
+        arguments: buildExtractedArgumentsFromLlmRows(parsed.arguments, source),
+      } as const;
     } catch {
-      return null;
+      return { kind: 'failed' } as const;
     }
   });
 }

@@ -9,6 +9,7 @@ import {
   filterHitsForDossier,
   haystackForHit,
 } from '@/lib/admin/research/sakssok/hit-relevance';
+import { classifyCueArgumentStance } from '@/lib/admin/research/sakssok/argument-stance';
 import {
   extractArgumentsFromSourceWithLocalAi,
   writeStatusSummaryWithLocalAi,
@@ -78,7 +79,7 @@ function pickRegulationHit(
   return best;
 }
 
-async function collectArgumentsFromSources(
+export async function collectArgumentsFromSources(
   hits: SakssokSourceHit[],
   problemStatement: string,
   profile: SakssokRelevanceProfile,
@@ -97,8 +98,9 @@ async function collectArgumentsFromSources(
       sourceText: source,
     });
 
-    if (fromAi && fromAi.length > 0) {
-      for (const arg of fromAi) {
+    if (fromAi.kind === 'ok') {
+      if (fromAi.arguments.length === 0) continue;
+      for (const arg of fromAi.arguments) {
         const text = clipAtSentenceBoundary(arg.quote, 320);
         const claim = claimFromHit(hit, text, arg.holder);
         if (arg.stance === 'for') rawFor.push(claim);
@@ -107,10 +109,15 @@ async function collectArgumentsFromSources(
       continue;
     }
 
-    const excerpt = extractArgumentExcerpt(source, profile, 300);
-    if (!excerpt) continue;
-    const claim = claimFromHit(hit, excerpt);
-    rawFor.push(claim);
+    if (fromAi.kind === 'failed' || fromAi.kind === 'unconfigured') {
+      const excerpt = extractArgumentExcerpt(source, profile, 300);
+      if (!excerpt) continue;
+      const stance = classifyCueArgumentStance(excerpt);
+      if (!stance) continue;
+      const claim = claimFromHit(hit, excerpt);
+      if (stance === 'for') rawFor.push(claim);
+      else rawAgainst.push(claim);
+    }
   }
 
   return { rawFor, rawAgainst };
