@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import {
+  blogComposePendingTimeoutMs,
   mergeBlogComposeReceipt,
   resolveBlogIngestComposeDisposition,
   someDraftAllowsBlogBackgroundCompose,
   someDraftAllowsQualityRefreshThreadRegen,
   someDraftProtectedFromAutoThreadOverwrite,
+  someDraftQualityRefreshShouldSkipEntirely,
 } from '@/lib/admin/publishing-studio/some-motor/some-draft-auto-guard';
 import type { SomeDraftRow } from '@/lib/admin/publishing-studio/service';
 
@@ -67,12 +69,19 @@ assert.equal(
   false,
 );
 
-assert.equal(
-  someDraftAllowsQualityRefreshThreadRegen(
-    draftRow({ internalFactReceipt: { blogComposeStatus: 'pending' } }),
-  ),
-  false,
-);
+const pendingFresh = draftRow({
+  internalFactReceipt: { blogComposeStatus: 'pending' },
+  updatedAt: new Date().toISOString(),
+});
+assert.equal(someDraftQualityRefreshShouldSkipEntirely(pendingFresh), true);
+assert.equal(someDraftAllowsQualityRefreshThreadRegen(pendingFresh), false);
+
+const pendingStale = draftRow({
+  internalFactReceipt: { blogComposeStatus: 'pending' },
+  updatedAt: new Date(Date.now() - blogComposePendingTimeoutMs() - 60_000).toISOString(),
+});
+assert.equal(someDraftQualityRefreshShouldSkipEntirely(pendingStale), false);
+assert.equal(someDraftAllowsQualityRefreshThreadRegen(pendingStale), true);
 
 const merged = mergeBlogComposeReceipt(
   { cmsId: 'cms-1', threadManuallyEdited: true },

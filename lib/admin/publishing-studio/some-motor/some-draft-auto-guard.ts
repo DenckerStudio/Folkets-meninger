@@ -6,6 +6,15 @@ export type BlogSomeComposeReceiptStatus = 'pending' | 'ready' | 'failed';
 
 export type BlogIngestComposeDisposition = 'duplicate' | 'composing' | 'retry';
 
+const DEFAULT_BLOG_COMPOSE_PENDING_TIMEOUT_MS = 30 * 60 * 1000;
+
+export function blogComposePendingTimeoutMs(): number {
+  const raw = process.env.SOME_BLOG_COMPOSE_PENDING_TIMEOUT_MS?.trim();
+  if (!raw) return DEFAULT_BLOG_COMPOSE_PENDING_TIMEOUT_MS;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : DEFAULT_BLOG_COMPOSE_PENDING_TIMEOUT_MS;
+}
+
 export function blogComposeStatusFromReceipt(
   receipt: Record<string, unknown> | null | undefined,
 ): BlogSomeComposeReceiptStatus | null {
@@ -51,8 +60,22 @@ export function someDraftAllowsBlogBackgroundCompose(draft: SomeDraftRow): boole
   return status === 'pending' || status === 'failed';
 }
 
-export function someDraftAllowsQualityRefreshThreadRegen(draft: SomeDraftRow): boolean {
+/** Ingest pågår — ikke rør utkastet (heller ikke quality_gate) før timeout. */
+export function someDraftQualityRefreshShouldSkipEntirely(
+  draft: SomeDraftRow,
+  now = new Date(),
+): boolean {
+  if (blogComposeStatusFromReceipt(draft.internalFactReceipt ?? {}) !== 'pending') return false;
+  const updatedMs = Date.parse(draft.updatedAt);
+  if (!Number.isFinite(updatedMs)) return true;
+  return now.getTime() - updatedMs < blogComposePendingTimeoutMs();
+}
+
+export function someDraftAllowsQualityRefreshThreadRegen(
+  draft: SomeDraftRow,
+  now = new Date(),
+): boolean {
   if (someDraftProtectedFromAutoThreadOverwrite(draft)) return false;
-  if (blogComposeStatusFromReceipt(draft.internalFactReceipt ?? {}) === 'pending') return false;
+  if (someDraftQualityRefreshShouldSkipEntirely(draft, now)) return false;
   return true;
 }

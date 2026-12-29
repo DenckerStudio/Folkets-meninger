@@ -20,7 +20,10 @@ import {
   prepareAdminSomeQualityRefresh,
   refreshSomeDraftQualityFields,
 } from '@/lib/admin/publishing-studio/some-motor/admin-some-quality-refresh';
-import { someDraftProtectedFromAutoThreadOverwrite } from '@/lib/admin/publishing-studio/some-motor/some-draft-auto-guard';
+import {
+  someDraftProtectedFromAutoThreadOverwrite,
+  someDraftQualityRefreshShouldSkipEntirely,
+} from '@/lib/admin/publishing-studio/some-motor/some-draft-auto-guard';
 import { createSomeDraftQualityEnvironment } from '@/lib/admin/publishing-studio/some-motor/some-draft-source-loader';
 import { buildPublishChannelPlanFromDraft } from '@/lib/admin/publishing-studio/some-motor/thread-publish-sync';
 import {
@@ -133,6 +136,7 @@ export async function handleSomeQualityRefreshPost(
 
   let updated = 0;
   for (const draft of batch) {
+    if (someDraftQualityRefreshShouldSkipEntirely(draft)) continue;
     const fields = await refreshSomeDraftQualityFields(draft, qualityContext, environment);
     if (!fields) continue;
     const protectedDraft = someDraftProtectedFromAutoThreadOverwrite(draft);
