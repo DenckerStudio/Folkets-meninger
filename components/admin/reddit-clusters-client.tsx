@@ -3,10 +3,9 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ExternalLink, Layers, Radar } from 'lucide-react';
+import { ExternalLink, Layers } from 'lucide-react';
 import { AdminBackLink } from '@/components/admin/admin-back-link';
 import { RedditLearningStatsPanel } from '@/components/admin/reddit-learning-stats-panel';
-import { ResearchViewTabs } from '@/components/admin/research-view-tabs';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import type { RedditSignalSubreddit } from '@/lib/admin/oppfanget/types';
 import {
@@ -230,15 +229,16 @@ export default function RedditClustersClient({
   initialFilters,
   learningStats,
   devPreview,
-  spikeBadgeActive,
   researchTopicsByCluster = {},
+  hideLegacyRedditUi = false,
 }: {
   initialData: RedditClusterListResponse;
   initialFilters: RedditClusterListFilters;
   learningStats: RedditLearningStatsResponse;
   devPreview?: string;
-  spikeBadgeActive?: boolean;
   researchTopicsByCluster?: Record<string, ResearchTopicSnapshot>;
+  /** Skjul subreddit-statistikk og eldre Reddit-sjargong i UI. */
+  hideLegacyRedditUi?: boolean;
 }) {
   const router = useRouter();
   const [isListPending, startListTransition] = useTransition();
@@ -311,50 +311,43 @@ export default function RedditClustersClient({
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6">
-      <AdminBackLink />
-      <div className="space-y-3">
-        <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
-          <Radar className="h-6 w-6 text-brand" aria-hidden />
-          Research
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Temaklynger fra interessesignaler (cluster_id fra arbeidsflyt). Kun for intern bruk.
+    <div className="space-y-6">
+      {!hideLegacyRedditUi ? <AdminBackLink /> : null}
+      {initialData.previewFixture ? (
+        <p className="text-xs text-amber-700 dark:text-amber-400">
+          Forhåndsvisning med fixture-data (kun utvikling).
         </p>
-        <ResearchViewTabs
-          active="temaer"
-          spikeBadgeActive={spikeBadgeActive}
-          devPreview={devPreview}
-        />
-        {initialData.previewFixture ? (
-          <p className="text-xs text-amber-700 dark:text-amber-400">
-            Forhåndsvisning med fixture-data (kun utvikling).
-          </p>
-        ) : null}
-      </div>
+      ) : null}
 
-      <RedditLearningStatsPanel data={learningStats} />
+      {!hideLegacyRedditUi ? <RedditLearningStatsPanel data={learningStats} /> : null}
 
       <section className="rounded-xl border border-border bg-card p-4">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
           <Layers className="h-4 w-4 text-brand" aria-hidden />
           Temaklynger
         </h2>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="block text-sm">
-            <span className={labelClass}>Subreddit</span>
-            <select
-              className={cn(fieldClass, 'mt-1')}
-              value={subreddit}
-              onChange={(e) => setSubreddit(e.target.value as RedditSignalSubreddit | '')}
-            >
-              {SUBREDDIT_OPTIONS.map((o) => (
-                <option key={o.label} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </label>
+        <div
+          className={cn(
+            'mt-3 grid gap-3 sm:grid-cols-2',
+            hideLegacyRedditUi ? 'lg:grid-cols-3' : 'lg:grid-cols-4',
+          )}
+        >
+          {hideLegacyRedditUi ? null : (
+            <label className="block text-sm">
+              <span className={labelClass}>Subreddit</span>
+              <select
+                className={cn(fieldClass, 'mt-1')}
+                value={subreddit}
+                onChange={(e) => setSubreddit(e.target.value as RedditSignalSubreddit | '')}
+              >
+                {SUBREDDIT_OPTIONS.map((o) => (
+                  <option key={o.label} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="block text-sm">
             <span className={labelClass}>Tema</span>
             <input
@@ -407,11 +400,12 @@ export default function RedditClustersClient({
           ) : null}
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
-          Viser {initialData.filteredTotal} av {initialData.totalClusters} klynger
-          {initialData.unclusteredCount > 0
-            ? ` (${initialData.unclusteredCount} signaler uten cluster_id er ikke med her)`
-            : null}
-          .
+          Viser {initialData.filteredTotal} av {initialData.totalClusters} temaklynger
+          {hideLegacyRedditUi
+            ? '.'
+            : initialData.unclusteredCount > 0
+              ? ` (${initialData.unclusteredCount} signaler uten klynge er ikke med her).`
+              : '.'}
         </p>
       </section>
 
@@ -441,7 +435,7 @@ export default function RedditClustersClient({
         <EmptyState
           icon={<Layers className="h-8 w-8 text-muted-foreground" aria-hidden />}
           title="Ingen temaklynger"
-          description="Når innlegg har cluster_id fra arbeidsflyten, grupperes de her."
+          description="Når n8n har gruppert interessesignaler i temaklynger, vises de her."
         />
       ) : (
         <div className="space-y-4" aria-busy={isListPending}>

@@ -60,6 +60,9 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
   if (isSakssokE2eMode()) {
     if (pathname === '/e2e/admin-sakssok') return true;
   }
+  if (process.env.FM_ADMIN_RESEARCH_TABS_E2E === '1' && pathname === '/e2e/admin-research-tabs') {
+    return true;
+  }
   if (isAdminDatakilderIndeksE2eMode()) {
     if (pathname === '/e2e/admin-datakilder-indeks') return true;
     if (pathname.startsWith('/api/e2e/datakilder-indeks/')) return true;

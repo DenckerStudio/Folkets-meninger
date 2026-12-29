@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { ResearchViewTabs } from '@/components/admin/research-view-tabs';
+import { SakssokSourceOverview } from '@/components/admin/motion/sakssok-source-overview';
 import { cn } from '@/lib/utils';
 import { buildDefaultSubSearches } from '@/lib/admin/research/sakssok/sub-searches';
 import type { SakssokSubSearch } from '@/lib/admin/research/sakssok/schema';
@@ -156,9 +156,8 @@ export function ResearchSakssokClient({ initialRows, feedStatus, fagmedierMissin
 
   return (
     <div className="space-y-8">
-      <ResearchViewTabs active="sakssok" />
       <header className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Sakssøk</h1>
+        <h2 className="text-xl font-semibold tracking-tight">Sakssøk</h2>
         <p className="text-muted-foreground max-w-3xl text-sm">
           Skriv et problem og få en lagret saksmappe med kilder fra Stortinget, Lovdata, EU/EØS,
           regjeringen, nyhetsoverskrifter og fagmedier. Lokale modeller tolker ikke retten — vurder
@@ -342,31 +341,7 @@ export function ResearchSakssokClient({ initialRows, feedStatus, fagmedierMissin
             <p className="text-muted-foreground text-sm">Velg eller start et sakssøk.</p>
           )}
 
-          <section className="rounded-xl border border-dashed border-border bg-card p-4">
-            <h3 className="font-medium">Fagmedier og etatskilder</h3>
-            {fagmedierMissing ? (
-              <p className="text-muted-foreground mt-2 text-sm">
-                Tabellen <code>folkets_fagmedier</code> er ikke tilgjengelig ennå — visningen oppdateres
-                når n8n har opprettet datakontrakten.
-              </p>
-            ) : null}
-            <ul className="mt-3 space-y-2 text-sm" data-testid="sakssok-feed-health">
-              {feedStatus.map((row) => (
-                <li key={`${row.kilde}-${row.omrade}`} className="flex flex-wrap gap-2">
-                  <span className="font-medium">{row.kilde}</span>
-                  <span className="text-muted-foreground">{row.omrade}</span>
-                  <span>{row.kildetype}</span>
-                  <span
-                    className={cn(
-                      row.status === 'ok' ? 'text-brand' : 'text-destructive',
-                    )}
-                  >
-                    {row.status}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <SakssokSourceOverview rows={feedStatus} tableMissing={fagmedierMissing} />
         </div>
       </div>
     </div>

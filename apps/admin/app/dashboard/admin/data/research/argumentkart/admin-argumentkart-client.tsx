@@ -88,9 +88,10 @@ function DeltaBadge({ delta }: { delta: number }) {
 
 type Props = {
   initialView: AdminResearchArgumentMapsView;
+  embeddedInShell?: boolean;
 };
 
-export default function AdminArgumentkartClient({ initialView }: Props) {
+export default function AdminArgumentkartClient({ initialView, embeddedInShell = false }: Props) {
   const router = useRouter();
   const view = initialView;
   const [compareIds, setCompareIds] = useState<string[]>([]);
@@ -124,13 +125,17 @@ export default function AdminArgumentkartClient({ initialView }: Props) {
 
   return (
     <div className="space-y-6">
-      <AdminBackLink />
+      {!embeddedInShell ? <AdminBackLink /> : null}
       <div className="flex items-start gap-3">
         <Scale className="mt-1 h-6 w-6 shrink-0 text-brand" aria-hidden />
         <PageHeader
           as="h2"
-          title="Argumentkart"
-          description="Ukentlige oversikter over argumenter for og mot per tema, basert på kilder og kommentarer."
+          title={embeddedInShell ? 'Ukentlig kart' : 'Argumentkart'}
+          description={
+            embeddedInShell
+              ? 'Velg tema og uke for å lese argumenter for og mot.'
+              : 'Ukentlige oversikter over argumenter for og mot per tema, basert på kilder og kommentarer.'
+          }
         />
       </div>
 

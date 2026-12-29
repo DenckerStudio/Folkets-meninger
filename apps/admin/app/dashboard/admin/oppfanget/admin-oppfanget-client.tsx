@@ -2,9 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2, Radar } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { AdminBackLink } from '@/admin-components/admin-app-shell';
-import { ResearchViewTabs } from '@/components/admin/research-view-tabs';
 import { ResearchWebhookNotice } from '@/components/admin/research-webhook-notice';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import {
@@ -105,40 +104,6 @@ function useDebouncedValue<T>(value: T, delayMs: number): T {
     return () => clearTimeout(timer);
   }, [value, delayMs]);
   return debounced;
-}
-
-function OppfangetPageHeader({
-  previewMock,
-  spikeBadgeActive = false,
-  devPreview,
-}: {
-  previewMock?: boolean;
-  spikeBadgeActive?: boolean;
-  devPreview?: string;
-}) {
-  return (
-    <div>
-      <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
-        <Radar className="h-6 w-6 text-brand" aria-hidden />
-        Research
-      </h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Saker og aksjoner vi har fanget opp, med kilder. Tall og kilder er ikke verifisert her.
-      </p>
-      <div className="mt-3">
-        <ResearchViewTabs
-          active="oppfanget"
-          spikeBadgeActive={spikeBadgeActive}
-          devPreview={devPreview}
-        />
-      </div>
-      {previewMock ? (
-        <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
-          Forhåndsvisning med mock-data (kun utvikling).
-        </p>
-      ) : null}
-    </div>
-  );
 }
 
 export default function AdminOppfangetClient({
@@ -294,11 +259,6 @@ export default function AdminOppfangetClient({
   if (tableMissing && data) {
     return (
       <div className="space-y-6" lang="nb-NO">
-        <OppfangetPageHeader
-          previewMock={data.previewMock}
-          spikeBadgeActive={spikeBadgeActive}
-          devPreview={devPreview}
-        />
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-foreground">
           <p className="font-medium">Database ikke klar</p>
           <p className="mt-1 text-muted-foreground">{data.tableMissingMessage}</p>
@@ -310,11 +270,6 @@ export default function AdminOppfangetClient({
 
   return (
     <div className="space-y-6" lang="nb-NO">
-      <OppfangetPageHeader
-        previewMock={data?.previewMock}
-        spikeBadgeActive={spikeBadgeActive}
-        devPreview={devPreview}
-      />
       {!mockMode ? (
         <ResearchWebhookNotice
           configured={researchWebhooksConfigured}

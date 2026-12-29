@@ -14,7 +14,7 @@ import {
 import { loadRedditSpikeBadgeForAdmin } from '@/lib/reddit-signals/spike-badge-server';
 import { listRedditSignalsForAdmin } from '@/lib/reddit-signals/service';
 import RedditClustersClient from '@/components/admin/reddit-clusters-client';
-import { ResearchViewTabs } from '@/components/admin/research-view-tabs';
+import { ResearchLayoutShell } from '@/components/admin/research-layout-shell';
 import { expireStaleResearchBriefsThrottled } from '@/lib/admin/research/expire-stale-throttled';
 import { enrichOppfangetListResponse } from '@/lib/admin/research/opfanget-pipeline';
 import { getLatestResearchBriefsByClusterIds } from '@/lib/admin/research/service';
@@ -28,15 +28,14 @@ import {
 import { routes } from '@/lib/routes';
 import { getServerSupabase } from '@/lib/supabase-server';
 import { ResearchSakssokClient } from '@/components/admin/research-sakssok-client';
-import {
-  loadFagmedierFeedStatusForAdmin,
-} from '@/lib/admin/research/fagmedier/service';
+import { loadFagmedierFeedStatusForAdmin } from '@/lib/admin/research/fagmedier/service';
 import { listSakssokDossiers } from '@/lib/admin/research/sakssok/service';
 import {
   sakssokE2eDossier,
   sakssokE2eFactReceipt,
   SAKSSOK_E2E_PROBLEM,
 } from '@/lib/admin/research/sakssok/e2e-fixture';
+import { resolveResearchHubTab } from '@/lib/admin/research/hub-tab';
 
 export const dynamic = 'force-dynamic';
 
@@ -53,6 +52,9 @@ export default async function AdminResearchPage({ searchParams }: PageProps) {
 
   const params = await searchParams;
   const preview = typeof params.preview === 'string' ? params.preview : undefined;
+  const spikeBadge = await loadRedditSpikeBadgeForAdmin(preview);
+  const spikeBadgeActive = spikeBadge !== null && spikeBadge.items.length > 0;
+  const activeTab = resolveResearchHubTab(params);
 
   if (isSakssokView(params)) {
     const feed = await loadFagmedierFeedStatusForAdmin();
@@ -76,23 +78,22 @@ export default async function AdminResearchPage({ searchParams }: PageProps) {
           },
         ]
       : await listSakssokDossiers(30).catch(() => []);
-  return (
-    <ResearchSakssokClient
-      initialRows={initialRows}
-      feedStatus={feed.rows.map((row) => ({
-        kilde: row.kilde,
-        omrade: row.omrade,
-        kildetype: row.kildetype,
-        status: row.status,
-        feilmelding: row.feilmelding,
-      }))}
-      fagmedierMissing={feed.tableMissing}
-    />
-  );
+    return (
+      <ResearchLayoutShell active="sakssok" spikeBadgeActive={spikeBadgeActive} devPreview={preview}>
+        <ResearchSakssokClient
+          initialRows={initialRows}
+          feedStatus={feed.rows.map((row) => ({
+            kilde: row.kilde,
+            omrade: row.omrade,
+            kildetype: row.kildetype,
+            status: row.status,
+            feilmelding: row.feilmelding,
+          }))}
+          fagmedierMissing={feed.tableMissing}
+        />
+      </ResearchLayoutShell>
+    );
   }
-
-  const spikeBadge = await loadRedditSpikeBadgeForAdmin(preview);
-  const spikeBadgeActive = spikeBadge !== null && spikeBadge.items.length > 0;
 
   if (isRedditTemaerView(params)) {
     const clusterFilters = parseRedditClusterFilters(params);
@@ -127,14 +128,16 @@ export default async function AdminResearchPage({ searchParams }: PageProps) {
             loadErrorMessage: 'Kunne ikke hente statistikk akkurat nå.',
           };
     return (
-      <RedditClustersClient
-        initialData={clusterData}
-        initialFilters={clusterFilters}
-        learningStats={learningStats}
-        devPreview={preview}
-        spikeBadgeActive={spikeBadgeActive}
-        researchTopicsByCluster={researchTopicsByCluster}
-      />
+      <ResearchLayoutShell active="temaer" spikeBadgeActive={spikeBadgeActive} devPreview={preview}>
+        <RedditClustersClient
+          initialData={clusterData}
+          initialFilters={clusterFilters}
+          learningStats={learningStats}
+          devPreview={preview}
+          researchTopicsByCluster={researchTopicsByCluster}
+          hideLegacyRedditUi
+        />
+      </ResearchLayoutShell>
     );
   }
 
@@ -146,15 +149,40 @@ export default async function AdminResearchPage({ searchParams }: PageProps) {
       redditSignalIds: signalData.rows.map((row) => row.id),
     });
     return (
-      <RedditSignalsClient
-        initialData={signalData}
-        initialFilters={signalFilters}
+      <ResearchLayoutShell
+        active="oppfanget"
+        spikeBadgeActive={spikeBadgeActive}
         devPreview={preview}
-        spikeBadge={spikeBadge}
-        researchTopicsBySignalId={byRedditSignalId}
-        researchWebhooksConfigured={isResearchWebhookConfigured()}
-        missingResearchWebhookEnvKeys={getMissingResearchWebhookEnvKeys()}
-      />
+        description="Interessesignaler (skjult visning — URL beholdes for bokmerker)."
+      >
+        <RedditSignalsClient
+          initialData={signalData}
+          initialFilters={signalFilters}
+          devPreview={preview}
+          spikeBadge={spikeBadge}
+          researchTopicsBySignalId={byRedditSignalId}
+          researchWebhooksConfigured={isResearchWebhookConfigured()}
+          missingResearchWebhookEnvKeys={getMissingResearchWebhookEnvKeys()}
+          hideLegacyRedditUi
+          embeddedInShell
+        />
+      </ResearchLayoutShell>
+    );
+  }
+
+  const initialOpsTab = readOpsToolTabParam('research', params);
+  const aiMinneActive = activeTab === 'ai-minne';
+
+  if (aiMinneActive) {
+    return (
+      <ResearchLayoutShell active="ai-minne" spikeBadgeActive={spikeBadgeActive} devPreview={preview}>
+        <AdminPlacementOpsToolsSection
+          placement="research"
+          title="AI-minne (Hindsight)"
+          description="Søk i og legg til felles AI-minne for produkt og redaksjon."
+          initialTabId={initialOpsTab}
+        />
+      </ResearchLayoutShell>
     );
   }
 
@@ -179,16 +207,13 @@ export default async function AdminResearchPage({ searchParams }: PageProps) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const initialOpsTab = readOpsToolTabParam('research', params);
-  const aiMinneActive = initialOpsTab === 'ai-minne';
-
   return (
-    <div className="space-y-8">
-      {aiMinneActive ? (
-        <div className="space-y-2">
-          <ResearchViewTabs active="ai-minne" spikeBadgeActive={spikeBadgeActive} devPreview={preview} />
-        </div>
-      ) : null}
+    <ResearchLayoutShell
+      active="oppfanget"
+      spikeBadgeActive={spikeBadgeActive}
+      devPreview={preview}
+      previewMock={initialData.previewMock}
+    >
       <AdminOppfangetClient
         initialData={initialData}
         initialFilters={filters}
@@ -201,12 +226,6 @@ export default async function AdminResearchPage({ searchParams }: PageProps) {
         missingResearchWebhookEnvKeys={missingResearchWebhookEnvKeys}
         spikeBadgeActive={spikeBadgeActive}
       />
-      <AdminPlacementOpsToolsSection
-        placement="research"
-        title="AI-minne (Hindsight)"
-        description="Søk i og legg til felles AI-minne for produkt og redaksjon."
-        initialTabId={initialOpsTab}
-      />
-    </div>
+    </ResearchLayoutShell>
   );
 }

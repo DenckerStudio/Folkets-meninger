@@ -1,4 +1,5 @@
 import AdminArgumentkartClient from './admin-argumentkart-client';
+import { ResearchLayoutShell } from '@/components/admin/research-layout-shell';
 import { requireAdminPage } from '@/lib/admin/gate';
 import {
   adminArgumentMapsNotReady,
@@ -35,5 +36,9 @@ export default async function AdminResearchArgumentkartPage({ searchParams }: Pa
     view = adminArgumentMapsNotReady;
   }
 
-  return <AdminArgumentkartClient initialView={view} />;
+  return (
+    <ResearchLayoutShell active="argumentkart">
+      <AdminArgumentkartClient initialView={view} embeddedInShell />
+    </ResearchLayoutShell>
+  );
 }
