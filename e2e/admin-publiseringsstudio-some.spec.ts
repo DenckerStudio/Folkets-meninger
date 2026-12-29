@@ -15,30 +15,43 @@ test.describe('Publiseringsstudio SoMe lagring og Postiz', () => {
         await route.continue();
         return;
       }
-      const body = route.request().postDataJSON() as { body_text?: string };
+      const body = route.request().postDataJSON() as {
+        body_text?: string;
+        thread_parts?: Array<{ partIndex: number; bodyText: string }>;
+      };
+      const threadParts =
+        body.thread_parts?.map((p) => ({
+          partIndex: p.partIndex,
+          bodyText: p.bodyText,
+        })) ?? [];
+      const bodyText =
+        threadParts[0]?.bodyText ?? body.body_text ?? 'E2E-test: Stortingssak med full setning.';
+      const draftBase = {
+        id: DRAFT_ID,
+        channel: 'x',
+        workflowStatus: 'godkjent',
+        bodyText,
+        linkUrl: 'https://www.folkets-meninger.no/saker/e2e-demo',
+        hashtags: ['#folketsmeninger'],
+        relatedKind: 'sak',
+        relatedId: 'e2e-demo',
+        relatedTitle: 'E2E demo-sak',
+        scheduledAt: null,
+        postizDraftRef: null,
+        generationFingerprint: 'sak:e2e-demo:vote:2026-12-27',
+        autoSourceKind: 'stortinget_activity',
+        internalFactReceipt: { sources: [] },
+        caseKey: 'sak:e2e-demo',
+        threadParts:
+          threadParts.length > 0 ? threadParts : [{ partIndex: 0, bodyText }],
+        qualityGate: { ok: true, reasons: [] },
+        updatedAt: '2026-12-27T12:05:00.000Z',
+        createdAt: '2026-12-27T12:00:00.000Z',
+      };
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          draft: {
-            id: DRAFT_ID,
-            channel: 'x',
-            workflowStatus: 'godkjent',
-            bodyText: body.body_text ?? 'E2E-test: Stortingssak med full setning.',
-            linkUrl: 'https://www.folkets-meninger.no/saker/e2e-demo',
-            hashtags: ['#folketsmeninger'],
-            relatedKind: 'sak',
-            relatedId: 'e2e-demo',
-            relatedTitle: 'E2E demo-sak',
-            scheduledAt: null,
-            postizDraftRef: null,
-            generationFingerprint: 'sak:e2e-demo:vote:2026-12-27',
-            autoSourceKind: 'stortinget_activity',
-            internalFactReceipt: { sources: [] },
-            updatedAt: '2026-12-27T12:05:00.000Z',
-            createdAt: '2026-12-27T12:00:00.000Z',
-          },
-        }),
+        body: JSON.stringify({ draft: draftBase }),
       });
     });
 
@@ -69,6 +82,9 @@ test.describe('Publiseringsstudio SoMe lagring og Postiz', () => {
               generationFingerprint: 'sak:e2e-demo:vote:2026-12-27',
               autoSourceKind: 'stortinget_activity',
               internalFactReceipt: { sources: [] },
+              caseKey: 'sak:e2e-demo',
+              threadParts: [{ partIndex: 0, bodyText: 'E2E etter lagring.' }],
+              qualityGate: { ok: true, reasons: [] },
               updatedAt: '2026-12-27T12:06:00.000Z',
               createdAt: '2026-12-27T12:00:00.000Z',
             },
