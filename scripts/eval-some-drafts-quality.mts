@@ -179,7 +179,13 @@ async function main(): Promise<void> {
   const refreshReady = results.filter((r) => r.refreshReady).length;
   const failed = results.length - gatesPassed;
 
-  const examples = results.filter((r) => r.refreshReady).slice(0, 3);
+  const examples = results
+    .filter((r) => r.refreshReady)
+    .filter((r) => {
+      const p2 = r.threadParts[1]?.bodyText ?? '';
+      return p2.length > 0 && !/^Representantforslag om/i.test(p2);
+    })
+    .slice(0, 3);
 
   const lines: string[] = [
     `# SoMe-eval (refresh-pipeline): ${results.length} utkast`,
