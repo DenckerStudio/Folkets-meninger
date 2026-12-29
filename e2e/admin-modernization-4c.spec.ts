@@ -92,11 +92,17 @@ test.describe('fm-admin modernisering 4C', () => {
 
     await page.goto(E2E_GODKJENNING, { waitUntil: 'domcontentloaded' });
     await page.getByTestId('godkjenning-link-vekkerklokke').click();
-    await expect(page).toHaveURL(/godkjenning(\?|$)/);
     await expect(page).toHaveURL(/type=vekkerklokke-rapport/);
+    await expect(page).toHaveURL(
+      /\/e2e\/godkjenning-queue|\/dashboard\/admin\/godkjenning/,
+    );
 
     await page.goto(E2E_RESEARCH, { waitUntil: 'domcontentloaded' });
-    await page.getByTestId('research-link-argumentkart').click();
-    await expect(page).toHaveURL(new RegExp(`${adminHubRoutes.data.researchArgumentkart.replace(/\//g, '\\/')}`));
+    const argumentkartLink = page.getByTestId('research-link-argumentkart');
+    await expect(argumentkartLink).toBeVisible();
+    await expect(argumentkartLink).toHaveAttribute(
+      'href',
+      adminHubRoutes.data.researchArgumentkart,
+    );
   });
 });

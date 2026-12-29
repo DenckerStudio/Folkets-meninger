@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ClipboardCheck } from 'lucide-react';
 import { EditorialQueueSection } from '@/components/admin/editorial-queue-section';
 import { GodkjenningReviewPane } from '@/components/admin/godkjenning-review-pane';
@@ -11,11 +11,7 @@ import {
   GODKJENNING_QUEUE_FILTER_OPTIONS,
   godkjenningQueueTypeFilterParam,
 } from '@/lib/admin/godkjenning/inbox-mapping';
-import {
-  godkjenningHref,
-  parseGodkjenningType,
-  type GodkjenningInboxType,
-} from '@/lib/admin/hub-routes';
+import { parseGodkjenningType, type GodkjenningInboxType } from '@/lib/admin/hub-routes';
 import {
   defaultGodkjenningClientApiPaths,
   type GodkjenningClientApiPaths,
@@ -74,6 +70,14 @@ export default function AdminGodkjenningClient({
     router.refresh();
   };
 
+  const vekkerklokkeFilterHref = useMemo(() => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('type', 'vekkerklokke-rapport');
+    params.delete('item');
+    const qs = params.toString();
+    return qs ? `${pathname}?${qs}` : pathname;
+  }, [pathname, searchParams]);
+
   return (
     <div className="min-w-0 space-y-6" data-testid="admin-godkjenning-page">
       <div>
@@ -87,7 +91,7 @@ export default function AdminGodkjenningClient({
         </p>
         <p className="mt-2">
           <Link
-            href={godkjenningHref('vekkerklokke-rapport')}
+            href={vekkerklokkeFilterHref}
             className="text-sm font-medium text-brand underline-offset-4 hover:underline"
             data-testid="godkjenning-link-vekkerklokke"
           >
