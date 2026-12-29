@@ -41,16 +41,20 @@ async function run() {
     propositionAnchoredInSearch(
       'Bør Tesla FSD godkjennes i Norge?',
       'Tesla FSD godkjenning i Norge',
-      ['Grønt lys for delvis selvkjørende Teslaer i EU'],
     ),
   );
   assert.equal(
     propositionAnchoredInSearch(
       'Bør selvkjørende biler tillates i EU uten felles ansvar for ulykker?',
       'Selvkjørende biler i EU',
-      [],
     ),
     false,
+  );
+  assert.ok(
+    propositionAnchoredInSearch(
+      'Bør det innføres et forbud mot reklame for fossil energi?',
+      'fossilreklame',
+    ),
   );
 
   const relevanceBatch = ['det:1', 'det:2', 'relax:3', 'relax:4'];

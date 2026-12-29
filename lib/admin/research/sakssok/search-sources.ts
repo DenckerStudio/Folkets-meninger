@@ -33,7 +33,11 @@ import {
 } from '@/lib/admin/research/sakssok/search-context';
 import type { FagmedierArticleRow } from '@/lib/admin/research/fagmedier/service';
 import { loadRssHeadlinesForSakssok } from '@/lib/admin/research/fagmedier/service';
-import { fetchPageText } from '@/lib/admin/crawl4ai/fetch-page';
+import {
+  enrichHitBodyFromFullTextFetch,
+  stortingetPublicationHasSubstance,
+  type SakssokSourceFetchDiagnostic,
+} from '@/lib/admin/research/sakssok/source-fulltext';
 import { searchAgencyPagesViaSearxng } from '@/lib/admin/research/sakssok/searxng-supplement';
 import type { SakssokSubSearch, SakssokSubSearchId } from '@/lib/admin/research/sakssok/schema';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
@@ -52,7 +56,12 @@ async function searchStortingetBundle(
   query: string,
   profile: SakssokRelevanceProfile,
 ): Promise<SakssokSourceHit[]> {
-  const hybrid = await searchStortingetSources(query, { limit: 10 });
+  const queries = [query, `${query} innstilling`, `${query} representantforslag`];
+  const hybridBuckets: Awaited<ReturnType<typeof searchStortingetSources>> = [];
+  for (const q of [...new Set(queries.map((s) => s.trim()).filter(Boolean))]) {
+    hybridBuckets.push(...(await searchStortingetSources(q, { limit: 8 })));
+  }
+  const hybrid = hybridBuckets;
   const meili = await meilisearchMultiSearch([
     { indexUid: 'stortinget_issues', q: query, limit: 8 },
     { indexUid: 'stortinget_hearings', q: query, limit: 6 },
@@ -423,6 +432,7 @@ export async function enrichHitsWithPageText(
   options: {
     maxFetches?: number;
     problemProfile?: SakssokRelevanceProfile;
+    fetchDiagnostics?: SakssokSourceFetchDiagnostic[];
   } = {},
 ): Promise<SakssokSourceHit[]> {
   const cap = options.maxFetches ?? 6;
@@ -448,13 +458,12 @@ export async function enrichHitsWithPageText(
       continue;
     }
     fetched += 1;
-    const page = await fetchPageText(hit.url);
+    const { hit: enriched, diagnostic } = await enrichHitBodyFromFullTextFetch(hit);
+    options.fetchDiagnostics?.push(diagnostic);
     byUrl.set(hit.url, {
-      ...hit,
-      bodyText: page.unreadable ? hit.snippet : page.text || hit.snippet,
-      unreadable: page.unreadable,
-      snippet: page.unreadable
-        ? `${hit.snippet} (Teksten kunne ikke leses${page.note ? `: ${page.note}` : ''})`
+      ...enriched,
+      snippet: enriched.unreadable
+        ? `${hit.snippet} (Teksten kunne ikke leses${diagnostic.note ? `: ${diagnostic.note}` : ''})`
         : hit.snippet,
     });
   }
@@ -465,26 +474,30 @@ export async function enrichHitsWithPageText(
 }
 
 export function hitNeedsFullTextForArguments(hit: SakssokSourceHit): boolean {
-  if (hit.sourceType !== 'fagmedium') return false;
   if (hit.unreadable) return false;
   const body = (hit.bodyText ?? hit.snippet).trim();
-  if (body.length >= 1_400) return false;
-  const title = hit.title.trim();
-  if (!title) return body.length < 900;
-  return body.length < Math.max(500, title.length + 80);
+  if (hit.sourceType === 'fagmedium') {
+    if (body.length >= 1_400) return false;
+    const title = hit.title.trim();
+    if (!title) return body.length < 900;
+    return body.length < Math.max(500, title.length + 80);
+  }
+  if (hit.sourceType === 'stortinget') {
+    if (body.length < 400) return true;
+    return !stortingetPublicationHasSubstance(body);
+  }
+  if (hit.sourceType === 'regjeringen' || hit.sourceType === 'web' || hit.sourceType === 'media') {
+    return body.length < 500;
+  }
+  return false;
 }
 
 export async function enrichHitForArgumentExtraction(
   hit: SakssokSourceHit,
+  options: { fetchDiagnostics?: SakssokSourceFetchDiagnostic[] } = {},
 ): Promise<SakssokSourceHit> {
   if (!hitNeedsFullTextForArguments(hit)) return hit;
-  const page = await fetchPageText(hit.url);
-  if (page.unreadable || !page.text?.trim()) {
-    return { ...hit, unreadable: page.unreadable };
-  }
-  return {
-    ...hit,
-    bodyText: page.text,
-    unreadable: false,
-  };
+  const { hit: enriched, diagnostic } = await enrichHitBodyFromFullTextFetch(hit);
+  options.fetchDiagnostics?.push(diagnostic);
+  return enriched;
 }

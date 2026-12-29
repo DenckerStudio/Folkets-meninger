@@ -18,6 +18,13 @@ import {
   AI_RELEVANCE_BATCH_SIZE,
   mergeAiRelevanceBatchIds,
 } from '@/lib/admin/research/sakssok/ai-relevance-merge';
+import {
+  argumentQuoteDedupeKey,
+  isBareTitleArgument,
+} from '@/lib/admin/research/sakssok/argument-quote';
+import { propositionAnchoredInSearch } from '@/lib/admin/research/sakssok/proposition-anchor';
+
+export { propositionAnchoredInSearch } from '@/lib/admin/research/sakssok/proposition-anchor';
 
 let aiChain: Promise<void> = Promise.resolve();
 
@@ -429,12 +436,19 @@ export type SourceArgumentsExtraction =
 export function buildExtractedArgumentsFromLlmRows(
   rows: Array<{ quote?: string; stance?: string; holder?: string }>,
   source: string,
+  options: { title?: string } = {},
 ): ExtractedSourceArgument[] {
   const out: ExtractedSourceArgument[] = [];
+  const seen = new Set<string>();
+  const title = options.title ?? '';
   for (const row of rows) {
     const quote = typeof row.quote === 'string' ? row.quote.trim() : '';
     if (!quote || quote.length < 25) continue;
+    if (isBareTitleArgument(quote, title, source)) continue;
     if (!quoteInSource(quote, source)) continue;
+    const dedupeKey = argumentQuoteDedupeKey(quote);
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
     const stance = parseAiArgumentStance(typeof row.stance === 'string' ? row.stance : '');
     if (!stance) continue;
     let holder: string | undefined;
@@ -449,18 +463,6 @@ export function buildExtractedArgumentsFromLlmRows(
     });
   }
   return out.slice(0, 6);
-}
-
-function propositionTopicHay(problemStatement: string, sourceTitles: string[]): string {
-  return `${problemStatement} ${sourceTitles.join(' ')}`.toLowerCase();
-}
-
-function termAppearsInProposition(proposition: string, term: string): boolean {
-  const prop = proposition.toLowerCase();
-  const t = term.toLowerCase();
-  if (prop.includes(t)) return true;
-  if (t.length >= 6 && prop.includes(t.slice(0, t.length - 1))) return true;
-  return false;
 }
 
 const SEARCH_QUESTION_LEAD_RE =
@@ -500,40 +502,6 @@ export function fallbackArgumentProposition(problemStatement: string): string {
   return `For eller mot: ${core}?`;
 }
 
-export function propositionAnchoredInSearch(
-  proposition: string,
-  problemStatement: string,
-  sourceTitles: string[] = [],
-): boolean {
-  const trimmed = proposition.trim();
-  if (trimmed.length < 10) return false;
-  const anchorHay = propositionTopicHay(problemStatement, sourceTitles);
-  const terms = meaningfulQueryTerms(problemStatement).filter((t) => t.length >= 4);
-  if (terms.length === 0) return trimmed.length >= 12;
-  const hits = terms.filter((t) => termAppearsInProposition(trimmed, t));
-  if (hits.length < 1) return false;
-  const stop = new Set([
-    'bør',
-    'skal',
-    'burde',
-    'for',
-    'eller',
-    'mot',
-    'være',
-    'skulle',
-    'eller',
-  ]);
-  const extraWords = trimmed
-    .toLowerCase()
-    .replace(/[?!.:,«»"']/g, ' ')
-    .split(/\s+/)
-    .filter((w) => w.length >= 6 && !stop.has(w));
-  const foreign = extraWords.filter(
-    (w) => !anchorHay.includes(w) && !anchorHay.includes(w.slice(0, Math.max(5, w.length - 2))),
-  );
-  return foreign.length <= 3;
-}
-
 export async function proposeArgumentPropositionWithLocalAi(input: {
   problemStatement: string;
   sourceTitles: string[];
@@ -542,7 +510,8 @@ export async function proposeArgumentPropositionWithLocalAi(input: {
   const titles = input.sourceTitles.slice(0, 8).map((t) => t.slice(0, 120));
   return withSerializedAi(async () => {
     const prompt = `Formuler ÉTT kort ja/nei-spørsmål på bokmål (maks 110 tegn) som argumenter for/mot kan vurderes mot.
-Spørsmålet skal være nøytralt og tett på søketemaet — ikke legg til nye premisser, løsninger eller detaljer som ikke finnes i søket eller kildetitlene.
+Spørsmålet skal være nøytralt og dekke brukerens søketema — ikke snevre inn til ett delaspekt fra en enkelt kildetittel (f.eks. ikke «tunge lastebiler» når brukeren skrev «bompenger»).
+Ikke legg til nye premisser, løsninger eller detaljer som ikke finnes i søket.
 Bruk «bør …?» der det passer. Ikke finn på egen policy utover temaet.
 
 Søket: «${input.problemStatement.slice(0, 280)}»
@@ -557,7 +526,7 @@ Svar KUN med JSON: {"proposition": "..."}`;
       const p = typeof parsed.proposition === 'string' ? parsed.proposition.trim() : '';
       if (p.length < 12 || p.length > 160) return null;
       const withQ = p.endsWith('?') ? p : `${p}?`;
-      return propositionAnchoredInSearch(withQ, input.problemStatement, titles) ? withQ : null;
+      return propositionAnchoredInSearch(withQ, input.problemStatement) ? withQ : null;
     } catch {
       return null;
     }
@@ -653,7 +622,7 @@ async function extractArgumentRowsFromSourceWithLocalAi(
 Tittel: ${input.title.slice(0, 180)}
 
 Finn konkrete argumenter FOR og MOT spørsmålet i teksten. Hvert argument må være EKSAKT sitat (1–2 setninger) kopiert ordrett fra teksten.
-Ikke ta med rene fakta, tidslinjer, tekniske presiseringer eller beskrivelser uten normativt innhold.
+Ikke bruk dokumenttittelen eller overskrifter som argument. Ikke ta med rene fakta, tidslinjer, tekniske presiseringer eller beskrivelser uten normativt innhold.
 
 Svar KUN med JSON:
 {"arguments": [{"quote":"...", "stance":"for"|"against", "holder":"navn eller parti om kjent"}]}
@@ -672,7 +641,7 @@ ${source}`;
         arguments?: Array<{ quote?: string; stance?: string; holder?: string }>;
       };
       if (!Array.isArray(parsed.arguments)) return 'failed';
-      return buildExtractedArgumentsFromLlmRows(parsed.arguments, source);
+      return buildExtractedArgumentsFromLlmRows(parsed.arguments, source, { title: input.title });
     } catch {
       return 'failed';
     }

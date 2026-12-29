@@ -113,7 +113,6 @@ export function ResearchSakssokClient({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           problem_statement: problem,
-          sub_searches: active?.sub_searches,
         }),
       });
       const json = (await res.json()) as { dossier?: DossierRow; message?: string };

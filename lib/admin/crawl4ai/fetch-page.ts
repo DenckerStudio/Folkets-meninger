@@ -1,3 +1,4 @@
+import { decodeHtmlEntities } from '@/lib/blog/post-update-document-ref';
 import { assertSafeFetchUrl } from '@/lib/admin/fetch/safe-url';
 import { safeFetch } from '@/lib/admin/fetch/safe-fetch';
 
@@ -159,14 +160,12 @@ function extractCrawlMarkdown(record: Record<string, unknown>): string {
 }
 
 function stripHtml(html: string): string {
-  return html
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return decodeHtmlEntities(
+    html
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim(),
+  );
 }
