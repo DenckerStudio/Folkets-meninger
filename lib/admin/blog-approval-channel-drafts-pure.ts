@@ -71,11 +71,12 @@ export {
 } from '@/lib/admin/publishing-studio/newsletter-blog-append';
 
 export {
-  extractIngestBlogUrls,
-  holdingBlogItemAlreadyInWeeklyBody,
+  extractStoredWeeklyBlogUrls,
+  recordBlogItemUrlInWeeklySources,
   validateWeeklySourcesBlogUrls,
+  weeklyBlogUrlsIncludeItemUrl,
   WEEKLY_INGEST_BLOG_URLS_MAX,
-} from '@/lib/admin/publishing-studio/newsletter-ingest-dedupe';
+} from '@/lib/admin/publishing-studio/newsletter-blog-url-dedupe';
 
 export function blogApprovalSomeFingerprint(
   slug: string,

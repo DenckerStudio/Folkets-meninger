@@ -2,15 +2,7 @@ import 'server-only';
 
 import { logPostgrestError } from '@/lib/admin/postgrest-error';
 import { automaticNewsletterUpdatedBy } from '@/lib/admin/publishing-studio/newsletter-automatic-patch';
-import type { ClosedBlogApprovalHolding } from '@/lib/admin/publishing-studio/newsletter-holding-consume';
-import {
-  buildReopenFactReceiptAfterFailedIngest,
-  logHoldingConsumeFailure,
-} from '@/lib/admin/publishing-studio/newsletter-holding-consume';
-import {
-  canFoldBlogHoldingIntoWeeklyIngest,
-  isNewsletterWorkflowOpenForContentPatch,
-} from '@/lib/admin/publishing-studio/newsletter-draft-target';
+import { isNewsletterWorkflowOpenForContentPatch } from '@/lib/admin/publishing-studio/newsletter-draft-target';
 import {
   rawItemsFromNewsletterDbRow,
   rowHasNullishItems,
@@ -191,94 +183,4 @@ export async function patchNewsletterDraftOptimistic(args: {
     status: 409,
     error: 'Nyhetsbrevutkastet ble endret av noen andre — prøv igjen.',
   };
-}
-
-export async function closeBlogApprovalHoldingForWeeklyIngest(args: {
-  target: { id: string; updatedAt: string; workflowStatus: string };
-  weeklyDraftId: string | null;
-}): Promise<
-  | { ok: true; closed: ClosedBlogApprovalHolding }
-  | { ok: false; status: 409 | 404 | 503; error: string }
-> {
-  const readBefore = await readNewsletterDraftWithRawById(args.target.id);
-  if (!readBefore.ok) {
-    return { ok: false, status: readBefore.status, error: readBefore.error };
-  }
-
-  const previousWorkflowStatus = readBefore.row.workflowStatus;
-  const previousInternalFactReceipt = { ...readBefore.row.internalFactReceipt };
-  const itemsRawClosed = readBefore.row.itemsRaw;
-
-  const patched = await patchNewsletterDraftOptimistic({
-    target: {
-      id: args.target.id,
-      updatedAt: args.target.updatedAt,
-      workflowStatus: args.target.workflowStatus,
-    },
-    actorUserId: null,
-    allowCloseToStatus: 'avvist',
-    buildPatch: (fresh) => {
-      if (!canFoldBlogHoldingIntoWeeklyIngest(fresh)) return null;
-      return {
-        workflow_status: 'avvist',
-        internal_fact_receipt: {
-          ...fresh.internalFactReceipt,
-          consumedByWeeklyIngest: args.weeklyDraftId,
-          consumedAt: new Date().toISOString(),
-        },
-      };
-    },
-  });
-
-  if (!patched.ok) {
-    logHoldingConsumeFailure(
-      'close-holding',
-      `id=${args.target.id} status=${patched.status} ${patched.error}`,
-    );
-    return patched;
-  }
-
-  return {
-    ok: true,
-    closed: {
-      id: patched.draft.id,
-      updatedAtAfterClose: patched.draft.updatedAt,
-      workflowStatusAfterClose: patched.draft.workflowStatus,
-      itemsRaw: itemsRawClosed,
-      previousWorkflowStatus,
-      previousInternalFactReceipt,
-    },
-  };
-}
-
-export async function reopenBlogApprovalHoldingAfterFailedIngest(
-  closed: ClosedBlogApprovalHolding,
-): Promise<{ ok: boolean; error?: string }> {
-  const service = getServiceSupabase();
-  const { data, error } = await service
-    .from('publishing_newsletter_drafts')
-    .update({
-      workflow_status: closed.previousWorkflowStatus,
-      internal_fact_receipt: buildReopenFactReceiptAfterFailedIngest(
-        closed.previousInternalFactReceipt,
-      ),
-      updated_by: null,
-    })
-    .eq('id', closed.id)
-    .eq('updated_at', closed.updatedAtAfterClose)
-    .eq('workflow_status', 'avvist')
-    .select('id')
-    .maybeSingle();
-
-  if (error) {
-    logPostgrestError('[admin/newsletter] reopen holding after failed ingest', error);
-    logHoldingConsumeFailure('reopen-holding', `id=${closed.id} ${error.message}`);
-    return { ok: false, error: error.message };
-  }
-  if (!data) {
-    const message = 'Holdingen ble endret før gjenåpning — elementer kan trenge manuell sjekk.';
-    logHoldingConsumeFailure('reopen-holding', `id=${closed.id} conflict`);
-    return { ok: false, error: message };
-  }
-  return { ok: true };
 }

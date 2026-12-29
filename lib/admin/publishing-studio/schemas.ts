@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { PUBLISHING_SOME_CHANNELS, normalizeHashtags } from '@/lib/admin/publishing-studio/channels';
 import { PUBLISHING_WORKFLOW_STATUSES } from '@/lib/admin/publishing-studio/draft-state';
 import { PUBLISHING_WORKFLOW_STATUSES_CLIENT } from '@/lib/admin/publishing-studio/workflow-patch';
-import { validateWeeklySourcesBlogUrls } from '@/lib/admin/publishing-studio/newsletter-ingest-dedupe';
+import { validateWeeklySourcesBlogUrls } from '@/lib/admin/publishing-studio/newsletter-blog-url-dedupe';
 
 const clientWorkflowStatusSchema = z.enum(PUBLISHING_WORKFLOW_STATUSES_CLIENT);
 

@@ -2,11 +2,18 @@ import { APP_TIME_ZONE } from '@/lib/format/date';
 import { addOsloCalendarDays, startOfIsoWeekOslo } from '@/lib/admin/redaksjonell-kalender/oslo-week';
 import {
   formatUtcDateYmd,
+  isBlogApprovalHoldingFingerprint,
   normalizeWeeklyNewsletterWeekFingerprint,
 } from '@/lib/admin/publishing-studio/newsletter-week';
 import { isoWeekFromWeekStart } from '@/lib/research/argument-maps/iso-week';
 
 const ISO_WEEK_KEY_RE = /^(\d{4})-W(\d{2})$/;
+
+export function holdingFingerprintWeekSortKey(fingerprint: string | null | undefined): string {
+  if (!fingerprint?.trim() || !isBlogApprovalHoldingFingerprint(fingerprint)) return '';
+  const week = fingerprint.replace(/^blog_approval_newsletter_week:/, '');
+  return week.trim();
+}
 
 export function normalizePlainIsoWeekKey(weekKey: string): string {
   return normalizeWeeklyNewsletterWeekFingerprint(weekKey).replace(/^weekly_newsletter:/, '');

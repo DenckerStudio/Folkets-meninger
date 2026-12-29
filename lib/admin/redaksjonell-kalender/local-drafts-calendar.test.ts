@@ -54,6 +54,7 @@ const newsletterDraft: NewsletterDraftRow = {
   introText: '',
   bodyHtml: '',
   weeklySources: null,
+  storedWeeklyBlogUrls: [],
   items: [],
   scheduledAt: null,
   listmonkCampaignRef: null,

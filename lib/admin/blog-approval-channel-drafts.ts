@@ -17,8 +17,9 @@ import {
   isOpenBlogApprovalHoldingTarget,
   isOpenWeeklyNewsletterTarget,
   mergeRawNewsletterItems,
-  newsletterBodyHtmlContainsBlogSlug,
   nextIsoWeekKeyAfter,
+  recordBlogItemUrlInWeeklySources,
+  weeklyBlogUrlsIncludeItemUrl,
   shouldRouteBlogApprovalToNextWeekHolding,
   weeklyNewsletterFingerprintForWeek,
 } from '@/lib/admin/blog-approval-channel-drafts-pure';
@@ -413,21 +414,23 @@ export async function addBlogPostToNewsletterDraft(args: {
   const target = targetWeekly ?? targetHolding;
 
   if (target) {
-    const slugForDedupe = slug;
-    const htmlHasSlug = newsletterBodyHtmlContainsBlogSlug(target.row.bodyHtml, slugForDedupe);
-    const mergedPreview = mergeRawNewsletterItems(target.itemsRaw, item);
-    if (!mergedPreview.added && htmlHasSlug) {
-      const links = newsletterDraftLinks(target.row.id);
+    if (
+      targetWeekly &&
+      weeklyBlogUrlsIncludeItemUrl(targetWeekly.row.storedWeeklyBlogUrls, item)
+    ) {
+      const links = newsletterDraftLinks(targetWeekly.row.id);
       return {
         ok: true,
         created: false,
         workflowStatus: 'til_godkjenning',
-        draftId: target.row.id,
+        draftId: targetWeekly.row.id,
         godkjenningUrl: links.godkjenningUrl,
         adminUrl: links.adminUrl,
         message: 'Blogginnlegget ligger allerede i nyhetsbrevutkastet.',
       };
     }
+
+    const mergedPreview = mergeRawNewsletterItems(target.itemsRaw, item);
 
     const patched = await patchNewsletterDraftOptimistic({
       target: {
@@ -447,7 +450,7 @@ export async function addBlogPostToNewsletterDraft(args: {
         if (!built.added && built.alreadyInHtml) {
           return null;
         }
-        return {
+        const patch: Record<string, unknown> = {
           items: built.items,
           body_html: built.bodyHtml,
           internal_fact_receipt: appendBlogApprovalFactReceipt(
@@ -455,6 +458,13 @@ export async function addBlogPostToNewsletterDraft(args: {
             blogMeta,
           ),
         };
+        if (isOpenWeeklyNewsletterTarget(fresh)) {
+          patch.weekly_sources = recordBlogItemUrlInWeeklySources(
+            { ...(fresh.weeklySources ?? {}), blog_urls: fresh.storedWeeklyBlogUrls },
+            item.url,
+          );
+        }
+        return patch;
       },
     });
 
@@ -464,8 +474,9 @@ export async function addBlogPostToNewsletterDraft(args: {
 
     const links = newsletterDraftLinks(patched.draft.id);
     const duplicateInDraft =
-      !mergedPreview.added &&
-      newsletterBodyHtmlContainsBlogSlug(patched.draft.bodyHtml, slugForDedupe);
+      targetWeekly &&
+      weeklyBlogUrlsIncludeItemUrl(patched.draft.storedWeeklyBlogUrls, item) &&
+      !mergedPreview.added;
     return {
       ok: true,
       created: false,

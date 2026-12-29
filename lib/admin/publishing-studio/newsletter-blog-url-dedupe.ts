@@ -1,9 +1,4 @@
-import { escapeNewsletterHtml } from '@/lib/admin/publishing-studio/newsletter-draft-html';
-import {
-  blogSlugFromNewsletterItem,
-  newsletterBodyHtmlContainsBlogSlug,
-  normalizeNewsletterItemUrl,
-} from '@/lib/admin/publishing-studio/newsletter-items-raw';
+import { normalizeNewsletterItemUrl } from '@/lib/admin/publishing-studio/newsletter-items-raw';
 
 export const WEEKLY_INGEST_BLOG_URLS_MAX = 48;
 
@@ -36,7 +31,7 @@ export function validateWeeklySourcesBlogUrls(raw: unknown): string | null {
   return null;
 }
 
-export function extractIngestBlogUrls(weeklySources: unknown): string[] {
+export function extractStoredWeeklyBlogUrls(weeklySources: unknown): string[] {
   if (!weeklySources || typeof weeklySources !== 'object' || Array.isArray(weeklySources)) {
     return [];
   }
@@ -52,38 +47,27 @@ export function extractIngestBlogUrls(weeklySources: unknown): string[] {
   return out;
 }
 
-function bodyHtmlContainsNormalizedUrl(bodyHtml: string, url: string): boolean {
-  const normalized = normalizeNewsletterItemUrl(url);
+export function weeklyBlogUrlsIncludeItemUrl(
+  blogUrls: string[],
+  item: { url: string },
+): boolean {
+  const normalized = normalizeNewsletterItemUrl(item.url);
   if (!normalized) return false;
-  return bodyHtml.includes(normalized) || bodyHtml.includes(`${normalized}/`);
+  return blogUrls.includes(normalized);
 }
 
-export function newsletterBodyHtmlContainsBlogTitle(bodyHtml: string, title: string): boolean {
-  const trimmed = title.trim();
-  if (!trimmed) return false;
-  const escaped = escapeNewsletterHtml(trimmed);
-  return (
-    bodyHtml.includes(escaped) ||
-    bodyHtml.includes(`<strong>${escaped}</strong>`) ||
-    bodyHtml.includes(`>${escaped}<`)
-  );
-}
-
-export function holdingBlogItemAlreadyInWeeklyBody(input: {
-  bodyHtml: string;
-  item: { id: string; title: string; url: string };
-  ingestBlogUrls: string[];
-}): boolean {
-  const slug = blogSlugFromNewsletterItem(input.item);
-  if (slug && newsletterBodyHtmlContainsBlogSlug(input.bodyHtml, slug)) return true;
-  const itemUrl = normalizeNewsletterItemUrl(input.item.url);
-  if (
-    itemUrl &&
-    input.ingestBlogUrls.includes(itemUrl) &&
-    bodyHtmlContainsNormalizedUrl(input.bodyHtml, itemUrl)
-  ) {
-    return true;
+export function recordBlogItemUrlInWeeklySources(
+  weeklySources: unknown,
+  itemUrl: string,
+): Record<string, unknown> {
+  const base =
+    weeklySources && typeof weeklySources === 'object' && !Array.isArray(weeklySources)
+      ? { ...(weeklySources as Record<string, unknown>) }
+      : {};
+  const urls = extractStoredWeeklyBlogUrls(base);
+  const normalized = normalizeNewsletterItemUrl(itemUrl);
+  if (normalized && !urls.includes(normalized)) {
+    urls.push(normalized);
   }
-  if (newsletterBodyHtmlContainsBlogTitle(input.bodyHtml, input.item.title)) return true;
-  return false;
+  return { ...base, blog_urls: urls };
 }

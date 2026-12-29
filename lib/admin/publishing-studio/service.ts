@@ -8,25 +8,14 @@ import {
   resolveWorkflowStatus,
   type PublishingWorkflowStatus,
 } from '@/lib/admin/publishing-studio/draft-state';
-import { insertNewsletterHtmlBlock, renderNewsletterBlogItemBlock } from '@/lib/admin/publishing-studio/newsletter-draft-html';
-import type { ClosedBlogApprovalHolding } from '@/lib/admin/publishing-studio/newsletter-holding-consume';
-import {
-  logHoldingConsumeFailure,
-  mergeClosedHoldingItemsRaw,
-  sortOpenHoldingRowsForIngest,
-} from '@/lib/admin/publishing-studio/newsletter-holding-consume';
-import { extractIngestBlogUrls, holdingBlogItemAlreadyInWeeklyBody } from '@/lib/admin/publishing-studio/newsletter-ingest-dedupe';
-import {
-  canFoldBlogHoldingIntoWeeklyIngest,
-  draftHasIngestedWeeklyContent,
-} from '@/lib/admin/publishing-studio/newsletter-draft-target';
+import { extractStoredWeeklyBlogUrls } from '@/lib/admin/publishing-studio/newsletter-blog-url-dedupe';
+import { ingestWeeklyNewsletterFromOpsWithRepo } from '@/lib/admin/publishing-studio/newsletter-weekly-ingest';
 import {
   rawItemsFromNewsletterDbRow,
   rowHasNullishItems,
   type NewsletterDraftDbRow,
 } from '@/lib/admin/publishing-studio/newsletter-row-read';
 import { normalizeWeeklyNewsletterWeekFingerprint } from '@/lib/admin/publishing-studio/newsletter-week';
-import { dedupeRawNewsletterItems } from '@/lib/admin/publishing-studio/newsletter-items-raw';
 import { parseWeeklySourcesFromStorage } from '@/lib/admin/publishing-studio/weekly-newsletter/normalize-weekly-sources';
 import type { WeeklyNewsletterSources } from '@/lib/admin/publishing-studio/weekly-newsletter/types';
 import {
@@ -69,6 +58,7 @@ export type NewsletterDraftRow = {
   introText: string;
   bodyHtml: string;
   weeklySources: WeeklyNewsletterSources | null;
+  storedWeeklyBlogUrls: string[];
   items: NewsletterDraftItem[];
   scheduledAt: string | null;
   listmonkCampaignRef: string | null;
@@ -175,7 +165,7 @@ function parseWeeklySources(raw: unknown): WeeklyNewsletterSources | null {
   return parseWeeklySourcesFromStorage(raw);
 }
 
-function parseNewsletterRow(raw: Record<string, unknown>): NewsletterDraftRow {
+export function parseNewsletterRow(raw: Record<string, unknown>): NewsletterDraftRow {
   const factRaw = raw.internal_fact_receipt;
   const internalFactReceipt =
     factRaw && typeof factRaw === 'object' && !Array.isArray(factRaw)
@@ -191,6 +181,7 @@ function parseNewsletterRow(raw: Record<string, unknown>): NewsletterDraftRow {
     introText: String(raw.intro_text ?? ''),
     bodyHtml: typeof raw.body_html === 'string' ? raw.body_html : '',
     weeklySources: parseWeeklySources(raw.weekly_sources),
+    storedWeeklyBlogUrls: extractStoredWeeklyBlogUrls(raw.weekly_sources),
     items: parseNewsletterItems(raw.items),
     scheduledAt: typeof raw.scheduled_at === 'string' ? raw.scheduled_at : null,
     listmonkCampaignRef:
@@ -662,164 +653,6 @@ export async function updateNewsletterDraftForAdmin(
 
 export { normalizeWeeklyNewsletterWeekFingerprint } from '@/lib/admin/publishing-studio/newsletter-week';
 
-function appendHoldingBlogBlocksToWeeklyBody(
-  bodyHtml: string,
-  holdingItemsRaw: unknown,
-  ingestBlogUrls: string[],
-): string {
-  let out = bodyHtml;
-  if (!Array.isArray(holdingItemsRaw)) return out;
-  for (const entry of holdingItemsRaw) {
-    if (!entry || typeof entry !== 'object') continue;
-    const row = entry as { id: string; title: string; url: string; kind: string; teaser?: string };
-    if (row.kind !== 'blog') continue;
-    if (
-      holdingBlogItemAlreadyInWeeklyBody({
-        bodyHtml: out,
-        item: row,
-        ingestBlogUrls,
-      })
-    ) {
-      continue;
-    }
-    const block = renderNewsletterBlogItemBlock({
-      id: row.id,
-      kind: 'blog',
-      title: row.title,
-      url: row.url,
-      teaser: row.teaser ?? null,
-      eventDate: null,
-    });
-    out = insertNewsletterHtmlBlock(out, block);
-  }
-  return out;
-}
-
-async function listOpenBlogApprovalHoldingTargets(): Promise<
-  | {
-      ok: true;
-      rows: Array<{
-        id: string;
-        updatedAt: string;
-        workflowStatus: string;
-        generationFingerprint: string | null;
-      }>;
-    }
-  | { ok: false; error: string }
-> {
-  const service = getServiceSupabase();
-  const { data, error } = await service
-    .from('publishing_newsletter_drafts')
-    .select(NEWSLETTER_SELECT)
-    .like('generation_fingerprint', 'blog_approval_newsletter_week:%')
-    .neq('workflow_status', 'avvist');
-
-  if (error) {
-    logPostgrestError('[ops/publishing-studio] list blog approval holdings', error);
-    return { ok: false, error: error.message };
-  }
-
-  const eligible = (data ?? [])
-    .map((row) => {
-      const dbRow = row as NewsletterDraftDbRow;
-      if (rowHasNullishItems(dbRow)) return null;
-      const parsed = parseNewsletterRow(row as Record<string, unknown>);
-      if (!canFoldBlogHoldingIntoWeeklyIngest(parsed)) return null;
-      return {
-        id: parsed.id,
-        updatedAt: parsed.updatedAt,
-        workflowStatus: parsed.workflowStatus,
-        generationFingerprint: parsed.generationFingerprint,
-      };
-    })
-    .filter((row): row is NonNullable<typeof row> => Boolean(row));
-
-  return { ok: true, rows: sortOpenHoldingRowsForIngest(eligible) };
-}
-
-async function closeOpenHoldingsForWeeklyIngest(): Promise<
-  | { ok: true; closed: ClosedBlogApprovalHolding[]; mergedItems: unknown; warnings: string[] }
-  | { ok: false; error: string; closed: ClosedBlogApprovalHolding[] }
-> {
-  const listing = await listOpenBlogApprovalHoldingTargets();
-  if (!listing.ok) {
-    return { ok: false, error: listing.error, closed: [] };
-  }
-
-  const { closeBlogApprovalHoldingForWeeklyIngest } = await import(
-    '@/lib/admin/publishing-studio/newsletter-concurrency'
-  );
-
-  const closed: ClosedBlogApprovalHolding[] = [];
-  const warnings: string[] = [];
-
-  const { readNewsletterDraftWithRawById } = await import(
-    '@/lib/admin/publishing-studio/newsletter-concurrency'
-  );
-
-  for (const row of listing.rows) {
-    let target = {
-      id: row.id,
-      updatedAt: row.updatedAt,
-      workflowStatus: row.workflowStatus,
-    };
-
-    let closedRow: ClosedBlogApprovalHolding | null = null;
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      const result = await closeBlogApprovalHoldingForWeeklyIngest({
-        target,
-        weeklyDraftId: null,
-      });
-      if (result.ok) {
-        closedRow = result.closed;
-        break;
-      }
-      if (result.status !== 409) {
-        warnings.push(`${row.id}: ${result.error}`);
-        logHoldingConsumeFailure('ingest-close-skipped', `${row.id} ${result.error}`);
-        break;
-      }
-
-      const reloaded = await readNewsletterDraftWithRawById(row.id);
-      if (!reloaded.ok || !canFoldBlogHoldingIntoWeeklyIngest(reloaded.row)) {
-        warnings.push(`${row.id}: ${result.error}`);
-        logHoldingConsumeFailure('ingest-close-conflict', `${row.id} ${result.error}`);
-        break;
-      }
-      target = {
-        id: reloaded.row.id,
-        updatedAt: reloaded.row.updatedAt,
-        workflowStatus: reloaded.row.workflowStatus,
-      };
-    }
-
-    if (closedRow) {
-      closed.push(closedRow);
-    }
-  }
-
-  return {
-    ok: true,
-    closed,
-    mergedItems: dedupeRawNewsletterItems(mergeClosedHoldingItemsRaw(closed)),
-    warnings,
-  };
-}
-
-async function reopenHoldingsAfterFailedWeeklyIngest(
-  closed: ClosedBlogApprovalHolding[],
-): Promise<void> {
-  const { reopenBlogApprovalHoldingAfterFailedIngest } = await import(
-    '@/lib/admin/publishing-studio/newsletter-concurrency'
-  );
-  for (const row of closed) {
-    const reopened = await reopenBlogApprovalHoldingAfterFailedIngest(row);
-    if (!reopened.ok) {
-      logHoldingConsumeFailure('reopen-after-failed-ingest', `${row.id} ${reopened.error ?? ''}`);
-    }
-  }
-}
-
 export async function ingestWeeklyNewsletterFromOps(input: {
   name: string;
   subject: string;
@@ -833,174 +666,11 @@ export async function ingestWeeklyNewsletterFromOps(input: {
   | { status: 'duplicate'; draft: NewsletterDraftRow; tableMissing: false }
   | { status: 'error'; draft: null; tableMissing: boolean; error: string }
 > {
-  const fingerprint = normalizeWeeklyNewsletterWeekFingerprint(input.weekKey);
-  if (!fingerprint) {
-    return { status: 'error', draft: null, tableMissing: false, error: 'week_key er tom.' };
-  }
-
-  const service = getServiceSupabase();
-
-  const { data: existingRow, error: lookupError } = await service
-    .from('publishing_newsletter_drafts')
-    .select(NEWSLETTER_SELECT)
-    .eq('generation_fingerprint', fingerprint)
-    .neq('workflow_status', 'avvist')
-    .maybeSingle();
-
-  if (lookupError) {
-    logPostgrestError('[ops/publishing-studio] weekly newsletter lookup', lookupError);
-    return {
-      status: 'error',
-      draft: null,
-      tableMissing: isTableMissing(lookupError),
-      error: lookupError.message,
-    };
-  }
-  if (existingRow) {
-    const existing = parseNewsletterRow(existingRow as Record<string, unknown>);
-    if (draftHasIngestedWeeklyContent(existing)) {
-      return {
-        status: 'duplicate',
-        draft: existing,
-        tableMissing: false,
-      };
-    }
-  }
-
-  const ingestBlogUrls = extractIngestBlogUrls(input.weeklySources);
-  const holdingsClose = await closeOpenHoldingsForWeeklyIngest();
-  if (!holdingsClose.ok) {
-    return {
-      status: 'error',
-      draft: null,
-      tableMissing: false,
-      error: holdingsClose.error,
-    };
-  }
-
-  const closedHoldings = holdingsClose.closed;
-  const mergedItems = holdingsClose.mergedItems;
-  const bodyHtml = appendHoldingBlogBlocksToWeeklyBody(
-    input.bodyHtml,
-    mergedItems,
-    ingestBlogUrls,
+  const { createSupabaseNewsletterDraftRepo } = await import(
+    '@/lib/admin/publishing-studio/newsletter-draft-repo'
   );
-
-  if (existingRow) {
-    const existing = parseNewsletterRow(existingRow as Record<string, unknown>);
-    const { patchNewsletterDraftOptimistic } = await import(
-      '@/lib/admin/publishing-studio/newsletter-concurrency'
-    );
-    const patched = await patchNewsletterDraftOptimistic({
-      target: {
-        id: existing.id,
-        updatedAt: existing.updatedAt,
-        workflowStatus: existing.workflowStatus,
-      },
-      actorUserId: null,
-      buildPatch: (fresh) => {
-        if (draftHasIngestedWeeklyContent(fresh)) return null;
-        return {
-          draft_name: input.name.trim(),
-          subject: input.subject.trim(),
-          preheader: input.preheader.trim(),
-          intro_text: input.preheader.trim(),
-          body_html: bodyHtml,
-          weekly_sources: input.weeklySources ?? {},
-          items: mergedItems,
-          internal_fact_receipt: input.internalFactReceipt,
-        };
-      },
-    });
-
-    if (!patched.ok) {
-      await reopenHoldingsAfterFailedWeeklyIngest(closedHoldings);
-      const { data: raced } = await service
-        .from('publishing_newsletter_drafts')
-        .select(NEWSLETTER_SELECT)
-        .eq('generation_fingerprint', fingerprint)
-        .neq('workflow_status', 'avvist')
-        .maybeSingle();
-      if (raced) {
-        const racedDraft = parseNewsletterRow(raced as Record<string, unknown>);
-        if (draftHasIngestedWeeklyContent(racedDraft)) {
-          return { status: 'duplicate', draft: racedDraft, tableMissing: false };
-        }
-      }
-      return {
-        status: 'error',
-        draft: null,
-        tableMissing: false,
-        error: patched.error,
-      };
-    }
-
-    return {
-      status: 'created',
-      draft: patched.draft,
-      tableMissing: false,
-    };
-  }
-
-  const insertPayload = {
-    draft_name: input.name.trim(),
-    subject: input.subject.trim(),
-    preheader: input.preheader.trim(),
-    intro_text: input.preheader.trim(),
-    body_html: bodyHtml,
-    weekly_sources: input.weeklySources ?? {},
-    items: mergedItems,
-    workflow_status: 'til_godkjenning',
-    generation_fingerprint: fingerprint,
-    internal_fact_receipt: input.internalFactReceipt,
-    scheduled_at: null,
-    created_by: null,
-    updated_by: null,
-  };
-
-  const { data, error } = await service
-    .from('publishing_newsletter_drafts')
-    .insert(insertPayload)
-    .select(NEWSLETTER_SELECT)
-    .single();
-
-  if (error) {
-    if (error.code === '23505') {
-      const { data: raced } = await service
-        .from('publishing_newsletter_drafts')
-        .select(NEWSLETTER_SELECT)
-        .eq('generation_fingerprint', fingerprint)
-        .neq('workflow_status', 'avvist')
-        .maybeSingle();
-      if (raced) {
-        const racedDraft = parseNewsletterRow(raced as Record<string, unknown>);
-        if (draftHasIngestedWeeklyContent(racedDraft)) {
-          await reopenHoldingsAfterFailedWeeklyIngest(closedHoldings);
-          return {
-            status: 'duplicate',
-            draft: racedDraft,
-            tableMissing: false,
-          };
-        }
-      }
-    }
-    await reopenHoldingsAfterFailedWeeklyIngest(closedHoldings);
-    logPostgrestError('[ops/publishing-studio] weekly newsletter ingest', error);
-    return {
-      status: 'error',
-      draft: null,
-      tableMissing: isTableMissing(error),
-      error: error.message,
-    };
-  }
-
-  const created = parseNewsletterRow(data as Record<string, unknown>);
-
-  return {
-    status: 'created',
-    draft: created,
-    tableMissing: false,
-  };
+  const repo = createSupabaseNewsletterDraftRepo(parseNewsletterRow);
+  return ingestWeeklyNewsletterFromOpsWithRepo(repo, input);
 }
 
 export async function getNewsletterDraftByFingerprint(fingerprint: string): Promise<{
