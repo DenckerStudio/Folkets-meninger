@@ -19,6 +19,8 @@ type AdminOpsToolsTabPanelProps = {
   /** Query-nøkkel for valgt fane (standard `verktoy`). */
   queryKey?: string;
   ariaLabel?: string;
+  hindsightApiBase?: string;
+  hideHindsightHeading?: boolean;
 };
 
 export function AdminOpsToolsTabPanel({
@@ -26,6 +28,8 @@ export function AdminOpsToolsTabPanel({
   initialTabId,
   queryKey = 'verktoy',
   ariaLabel = 'Driftsverktøy',
+  hindsightApiBase,
+  hideHindsightHeading = false,
 }: AdminOpsToolsTabPanelProps) {
   const tablistId = useId();
   const router = useRouter();
@@ -112,7 +116,11 @@ export function AdminOpsToolsTabPanel({
         ) : activeTool.panelKind === 'shlink' ? (
           <AdminShlinkPanel tool={activeTool} />
         ) : activeTool.panelKind === 'hindsight' ? (
-          <AdminHindsightPanel tool={activeTool} />
+          <AdminHindsightPanel
+            tool={activeTool}
+            apiBase={hindsightApiBase}
+            hideHeading={hideHindsightHeading}
+          />
         ) : (
           <AdminOpsToolPanel tool={activeTool} />
         )}
