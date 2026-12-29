@@ -41,6 +41,24 @@ export function MarkdownLite({ source, className }: { source: string; className?
       blocks.push('<div class="h-2" aria-hidden="true"></div>');
       continue;
     }
+    if (trimmed.startsWith('### ')) {
+      blocks.push(
+        `<h4 class="mt-3 text-sm font-semibold text-foreground">${inlineMarkdown(trimmed.slice(4))}</h4>`,
+      );
+      continue;
+    }
+    if (trimmed.startsWith('## ')) {
+      blocks.push(
+        `<h3 class="mt-3 text-sm font-semibold text-foreground">${inlineMarkdown(trimmed.slice(3))}</h3>`,
+      );
+      continue;
+    }
+    if (trimmed.startsWith('# ')) {
+      blocks.push(
+        `<h2 class="mt-3 text-base font-semibold text-foreground">${inlineMarkdown(trimmed.slice(2))}</h2>`,
+      );
+      continue;
+    }
     blocks.push(`<p class="leading-relaxed">${inlineMarkdown(trimmed)}</p>`);
   }
   flushList();
