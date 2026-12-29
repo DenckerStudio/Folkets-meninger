@@ -182,28 +182,8 @@ export async function createPollThresholdOneClickDraft(args: {
     });
 
     if (!ops.ok) {
-      if (ops.error_code === 'poll_exists' && ops.poll_id) {
-        const receiptSaved = await savePollAdminDraftReceipt({
-          pollId: ops.poll_id,
-          candidateId: row.id,
-          receipt: factReceipt,
-        });
-        if (!receiptSaved.ok) {
-          return { ok: false, status: 500, error: receiptSaved.error };
-        }
-        const linked = await linkCandidateToPoll(service, row.id, ops.poll_id);
-        if (!linked.ok) {
-          return { ok: false, status: 500, error: linked.error };
-        }
-        return {
-          ok: true,
-          created: false,
-          pollId: ops.poll_id,
-          issueId: issueId.trim(),
-          adminUrl: routes.adminSakPoll(issueId.trim()),
-          godkjenningUrl: godkjenningHref('avstemningsutkast', { pollId: ops.poll_id }),
-          message: ops.message,
-        };
+      if (ops.error_code === 'poll_exists') {
+        return { ok: false, status: 409, error: ops.message };
       }
       return { ok: false, status: sakPollDraftOpsHttpStatus(ops), error: ops.message };
     }

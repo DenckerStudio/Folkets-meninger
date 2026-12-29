@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 const root = join(import.meta.dirname, '../../..');
 const migration = readFileSync(
-  join(root, 'supabase/migrations/20261228143000_poll_admin_draft_receipts.sql'),
+  join(root, 'supabase/migrations/20261229020000_poll_admin_draft_receipts.sql'),
   'utf8',
 );
 
