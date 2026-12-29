@@ -4,6 +4,7 @@ import {
   type SakssokSubSearch,
 } from '@/lib/admin/research/sakssok/schema';
 import { buildDefaultSubSearches, mergeSubSearchOverrides } from '@/lib/admin/research/sakssok/sub-searches';
+import { normalizeSubSearchRows } from '@/lib/admin/research/sakssok/sub-search-normalize';
 import { buildDossierFromHits } from '@/lib/admin/research/sakssok/dossier-builder';
 import { buildSakssokFactReceipt, formatSakssokFactReceipt } from '@/lib/admin/research/sakssok/fact-receipt';
 import { dedupeHitsByNormalizedTitle } from '@/lib/admin/research/fagmedier/title-dedupe';
@@ -132,8 +133,12 @@ export async function createSakssokDossier(input: {
   const statement = input.problemStatement.trim();
   const defaults = buildDefaultSubSearches(statement);
   const aiSubs = await proposeSubSearchesWithLocalAi(statement);
-  const withAi = aiSubs ? mergeSubSearchOverrides(defaults, aiSubs) : defaults;
-  const subSearches = mergeSubSearchOverrides(withAi, input.subSearches);
+  const withAi = aiSubs
+    ? mergeSubSearchOverrides(defaults, aiSubs)
+    : defaults;
+  const subSearches = normalizeSubSearchRows(
+    mergeSubSearchOverrides(withAi, input.subSearches),
+  );
   const supabase = getServiceSupabase();
   const { data, error } = await supabase
     .from('research_sakssok_dossiers')
@@ -211,7 +216,12 @@ export async function runSakssokDossierJob(dossierId: string): Promise<void> {
       });
       const result = await runSubSearch(sub, searchCtx);
       if (result.error) loadNotes.push(result.error);
-      const enriched = await enrichHitsWithPageText(result.hits, { maxFetches: 4 });
+      const maxFetches =
+        sub.id === 'argumenter' ? 10 : sub.id === 'stortinget' ? 7 : sub.id === 'myndighet' ? 6 : 5;
+      const enriched = await enrichHitsWithPageText(result.hits, {
+        maxFetches,
+        problemProfile: searchCtx.problemProfile,
+      });
       allHits.push(...enriched);
       completed += 1;
       const status = result.error && enriched.length === 0 ? 'failed' : 'done';
@@ -236,6 +246,7 @@ export async function runSakssokDossierJob(dossierId: string): Promise<void> {
       problemStatement: row.problem_statement,
       hits: mergedHits,
       loadNotes,
+      relevanceProfile: searchCtx.problemProfile,
     });
     sakssokDossierSchema.parse(dossier);
     const receipt = formatSakssokFactReceipt(

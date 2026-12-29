@@ -5,6 +5,7 @@ import {
 } from '@/lib/admin/research/sakssok/schema';
 import { expandNorwegianToken } from '@/lib/admin/research/sakssok/norwegian-query';
 import { meaningfulQueryTerms } from '@/lib/admin/research/sakssok/query-terms';
+import { normalizeSubSearchQuery, normalizeSubSearchRows } from '@/lib/admin/research/sakssok/sub-search-normalize';
 
 let aiChain: Promise<void> = Promise.resolve();
 
@@ -46,7 +47,7 @@ Hver query skal være kort (maks 12 ord) og fokusere på problemet — ikke legg
         return found;
       });
       if (merged.some((r) => r === null)) return null;
-      return (merged as NonNullable<(typeof merged)[number]>[]).map((row) => ({
+      const mapped = (merged as NonNullable<(typeof merged)[number]>[]).map((row) => ({
         id: row.id as SakssokSubSearch['id'],
         label:
           row.id === 'gjeldende_rett'
@@ -58,10 +59,11 @@ Hver query skal være kort (maks 12 ord) og fokusere på problemet — ikke legg
                 : row.id === 'eu_eos'
                   ? 'EU/EØS'
                   : 'Argumenter for og mot',
-        query: row.query!.trim().slice(0, 200),
+        query: normalizeSubSearchQuery(row.query!),
         enabled: row.enabled !== false,
         status: 'pending' as const,
       }));
+      return normalizeSubSearchRows(mapped);
     } catch {
       return null;
     }
@@ -224,6 +226,7 @@ export function validateStatusSummaryAgainstSources(input: {
 }): boolean {
   const summary = input.summary.trim();
   if (summary.length < 20) return false;
+  if (/\bsøksmålet\b/i.test(summary)) return false;
   const hay = input.sourceHaystacks.join('\n').toLowerCase();
   const numbers = summary.match(/\d+/g) ?? [];
   for (const num of numbers) {
@@ -257,6 +260,7 @@ export async function writeStatusSummaryWithLocalAi(input: {
   if (!isAnswerLlmConfigured()) return null;
   return withSerializedAi(async () => {
     const prompt = `Skriv én kort setning på bokmål (maks 220 tegn) som oppsummerer et sakssøk.
+Ikke bruk ordet «Søksmålet» eller «søksmålet». Start heller med hva kildene viser om problemet.
 Ikke tolk lovtekst. Ikke skriv «AI». Bare faktapresis status.
 Problem: ${input.problemStatement.slice(0, 200)}
 Verifiserte påstander: ${input.verifiedCount}. Unike kilder: ${input.sourceCount}.`;
