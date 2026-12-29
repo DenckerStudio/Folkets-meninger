@@ -11,87 +11,124 @@ import { mirrorBodyTextFromThreadParts } from '@/lib/admin/publishing-studio/som
 const LLM_UNAVAILABLE =
   'Lokal AI er ikke tilgjengelig for trådbygging — utkastet kan ikke markeres publiseringsklart.';
 
-export async function composeSomeThreadWithOptionalLlm(
-  input: ComposeThreadInput & {
-    channel: PublishingSomeChannel;
-    relatedTitle?: string | null;
-  },
-): Promise<ComposeThreadResult> {
-  if (!isAnswerLlmConfigured()) {
-    return { ok: false, parts: [], flagReason: LLM_UNAVAILABLE };
-  }
+type LlmThreadInput = ComposeThreadInput & {
+  channel: PublishingSomeChannel;
+  relatedTitle?: string | null;
+};
 
-  const prompt = [
+function buildThreadPrompt(input: LlmThreadInput, gateRetryReasons?: string[]): string {
+  const lines = [
     'Du skriver en SoMe-tråd på bokmål for Folkets Meninger (2–3 korte innlegg).',
     'Kun fakta fra kilden. Ingen overskrifter, ingen «Kilder:», ingen redaksjonelle merknader.',
     'Hvert innlegg skal være en eller to fullstendige setninger med punktum til slutt.',
-    'Dekk hvem som foreslår eller åpner høring, hva det gjelder, dato/frist, og motpart/utfall når det finnes.',
+    'Del 1: hvem foreslår eller åpner høring, og hva det gjelder.',
+    'Senere deler: frist/behandling, innstilling eller annen ny fakta — ikke gjenta del 1.',
     'Svar med JSON-array med 2 eller 3 strenger (kun tekst, ingen nummerering).',
     '',
     `Kanal: ${input.channel}`,
     `Tittel: ${input.relatedTitle ?? '—'}`,
-    '',
-    'Kilde:',
-    input.corpus.slice(0, 12_000),
-  ].join('\n');
+  ];
+  if (gateRetryReasons?.length) {
+    lines.push(
+      '',
+      'Forrige forsøk bestod ikke kvalitetssperren. Rett dette:',
+      ...gateRetryReasons.map((r) => `- ${r}`),
+    );
+  }
+  lines.push('', 'Kilde:', input.corpus.slice(0, 12_000));
+  return lines.join('\n');
+}
+
+async function generateThreadPartsFromLlm(
+  input: LlmThreadInput,
+  gateRetryReasons?: string[],
+): Promise<
+  | { ok: true; parts: Array<{ partIndex: number; bodyText: string }> }
+  | { ok: false; flagReason: string }
+> {
+  const prompt = buildThreadPrompt(input, gateRetryReasons);
+  const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 55_000 });
+  const match = raw.match(/\[[\s\S]*\]/);
+  if (!match) {
+    return {
+      ok: false,
+      flagReason: 'Lokal AI returnerte ikke en gyldig tråd — prøv på nytt.',
+    };
+  }
+  const parsed = JSON.parse(match[0]) as unknown;
+  if (!Array.isArray(parsed) || parsed.length < 2) {
+    return { ok: false, flagReason: 'Lokal AI returnerte for få tråddeler.' };
+  }
+  const parts = parsed
+    .filter((line): line is string => typeof line === 'string')
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .slice(0, 3)
+    .map((bodyText, partIndex) => ({ partIndex, bodyText }));
+
+  if (parts.length < 2) {
+    return { ok: false, flagReason: 'Lokal AI returnerte for få tråddeler.' };
+  }
+  return { ok: true, parts };
+}
+
+async function gateGeneratedThread(
+  input: LlmThreadInput,
+  parts: Array<{ partIndex: number; bodyText: string }>,
+): Promise<{ ok: boolean; reasons: string[] }> {
+  const link = input.linkUrl?.trim() ?? '';
+  let linkReachable: boolean | null = null;
+  if (link) {
+    const check = await verifySomeLinkShowsArticle(link);
+    linkReachable = check.ok;
+  }
+
+  const bodyText = mirrorBodyTextFromThreadParts(parts);
+  const gate = runSomeQualityGates({
+    channel: input.channel,
+    bodyText,
+    linkUrl: input.linkUrl,
+    hashtags: input.hashtags,
+    threadParts: parts,
+    generationFingerprint: input.generationFingerprint,
+    internalFactReceipt: input.internalFactReceipt,
+    sourceCorpus: input.corpus,
+    relatedTitle: input.relatedTitle ?? null,
+    linkReachable,
+    skipSubstanceCheck: false,
+  });
+  return { ok: gate.ok, reasons: gate.reasons };
+}
+
+export async function composeSomeThreadWithOptionalLlm(input: LlmThreadInput): Promise<ComposeThreadResult> {
+  if (!isAnswerLlmConfigured()) {
+    return { ok: false, parts: [], flagReason: LLM_UNAVAILABLE };
+  }
 
   try {
-    const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 55_000 });
-    const match = raw.match(/\[[\s\S]*\]/);
-    if (!match) {
-      return {
-        ok: false,
-        parts: [],
-        flagReason: 'Lokal AI returnerte ikke en gyldig tråd — prøv på nytt.',
-      };
-    }
-    const parsed = JSON.parse(match[0]) as unknown;
-    if (!Array.isArray(parsed) || parsed.length < 2) {
-      return {
-        ok: false,
-        parts: [],
-        flagReason: 'Lokal AI returnerte for få tråddeler.',
-      };
-    }
-    const parts = parsed
-      .filter((line): line is string => typeof line === 'string')
-      .map((line) => line.replace(/\s+/g, ' ').trim())
-      .filter(Boolean)
-      .slice(0, 3)
-      .map((bodyText, partIndex) => ({ partIndex, bodyText }));
+    const first = await generateThreadPartsFromLlm(input);
+    if (!first.ok) return { ok: false, parts: [], flagReason: first.flagReason };
 
-    if (parts.length < 2) {
-      return { ok: false, parts: [], flagReason: 'Lokal AI returnerte for få tråddeler.' };
-    }
+    let parts = first.parts;
+    let gate = await gateGeneratedThread(input, parts);
 
-    const link = input.linkUrl?.trim() ?? '';
-    let linkReachable: boolean | null = null;
-    if (link) {
-      const check = await verifySomeLinkShowsArticle(link);
-      linkReachable = check.ok;
-    }
-
-    const bodyText = mirrorBodyTextFromThreadParts(parts);
-    const gate = runSomeQualityGates({
-      channel: input.channel,
-      bodyText,
-      linkUrl: input.linkUrl,
-      hashtags: input.hashtags,
-      threadParts: parts,
-      generationFingerprint: input.generationFingerprint,
-      internalFactReceipt: input.internalFactReceipt,
-      sourceCorpus: input.corpus,
-      relatedTitle: input.relatedTitle ?? null,
-      linkReachable,
-      skipSubstanceCheck: false,
-    });
     if (!gate.ok) {
+      const retry = await generateThreadPartsFromLlm(input, gate.reasons.slice(0, 6));
+      if (retry.ok) {
+        const retryGate = await gateGeneratedThread(input, retry.parts);
+        if (retryGate.ok) {
+          return { ok: true, parts: retry.parts, flagReason: null };
+        }
+        gate = retryGate;
+        parts = retry.parts;
+      }
       return {
         ok: false,
         parts: [],
-        flagReason: gate.reasons[0] ?? 'Tråden bestod ikke kvalitetssperren etter AI-generering.',
+        flagReason: gate.reasons.join(' ') || 'Tråden bestod ikke kvalitetssperren etter AI-generering.',
       };
     }
+
     return { ok: true, parts, flagReason: null };
   } catch {
     return {

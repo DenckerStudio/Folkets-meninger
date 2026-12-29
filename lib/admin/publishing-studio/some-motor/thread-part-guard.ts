@@ -1,8 +1,5 @@
 import { splitSentences } from '@/lib/admin/publishing-studio/some-motor/text-complete';
 
-const TITLE_PREFIX_RE =
-  /^(representantforslag|høring|folk lurer på|stortinget|regjeringen|frp|mdg)\b/i;
-
 function normalizeTokens(text: string): string[] {
   return text
     .toLowerCase()
@@ -55,7 +52,11 @@ export function threadPartLooksLikeTitleOnly(partText: string, relatedTitle?: st
     if (normPart === normTitle) return true;
     if (normPart.startsWith(normTitle) && t.length < title.length + 80) return true;
   }
-  if (TITLE_PREFIX_RE.test(t) && splitSentences(t).length <= 1 && t.length < 120) {
+  const sentences = splitSentences(t);
+  if (sentences.length <= 1 && t.length < 50 && !/\b(foreslår|tilrår|frist|behandling|vedtak|åpnet|høring)\b/i.test(t)) {
+    return true;
+  }
+  if (/^#{1,6}\s/.test(t) || /^[A-ZÆØÅ][^.!?]{0,55}:$/.test(t.trim())) {
     return true;
   }
   return false;

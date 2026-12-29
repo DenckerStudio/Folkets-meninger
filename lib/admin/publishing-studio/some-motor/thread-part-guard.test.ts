@@ -9,6 +9,16 @@ assert.equal(
   threadPartLooksLikeTitleOnly('Representantforslag om å forby jakt på ekorn', 'Representantforslag om å forby jakt på ekorn'),
   true,
 );
+assert.equal(
+  threadPartLooksLikeTitleOnly(
+    'MDG-representanter foreslår et forbud mot reklame for fossil energi, fossildrevne biler, cruise- og flyreiser.',
+  ),
+  false,
+);
+assert.equal(
+  threadPartLooksLikeTitleOnly('Stortinget skal behandle saken 7. januar 2027.'),
+  false,
+);
 
 const part1 =
   'MDG-representanter foreslår at ekorn tas ut av listen over jaktbare arter. Komiteen tilrår endring innen 1. april 2028.';

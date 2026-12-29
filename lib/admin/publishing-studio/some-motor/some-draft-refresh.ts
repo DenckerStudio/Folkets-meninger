@@ -17,6 +17,33 @@ export type SomeDraftRefreshResult = {
   body_text: string;
 };
 
+function preservedThreadParts(draft: SomeDraftRow): Array<{ partIndex: number; bodyText: string }> {
+  return draft.threadParts.length > 0 ? draft.threadParts : [];
+}
+
+function preservedBodyText(
+  draft: SomeDraftRow,
+  threadParts: Array<{ partIndex: number; bodyText: string }>,
+): string {
+  return mirrorBodyTextFromThreadParts(threadParts) || draft.bodyText;
+}
+
+function appendRegenNoteToGate(
+  quality_gate: Record<string, unknown>,
+  note: string | null,
+): Record<string, unknown> {
+  if (!note) return quality_gate;
+  const reasons = Array.isArray((quality_gate as { reasons?: string[] }).reasons)
+    ? [...((quality_gate as { reasons: string[] }).reasons ?? [])]
+    : [];
+  const merged = `Trådregenerering: ${note}`;
+  if (!reasons.includes(merged)) reasons.push(merged);
+  return {
+    ...quality_gate,
+    reasons,
+  };
+}
+
 export async function rebuildSomeDraftQualityFields(
   draft: SomeDraftRow,
   context: SomeDraftQualityContext,
@@ -32,7 +59,10 @@ export async function rebuildSomeDraftQualityFields(
   const manualThread = isThreadManuallyEdited(draft.internalFactReceipt);
   const regenerate = options.regenerateThread !== false && !manualThread;
 
-  let threadParts = draft.threadParts;
+  let threadParts = preservedThreadParts(draft);
+  let bodyText = preservedBodyText(draft, threadParts);
+  let regenNote: string | null = null;
+
   if (regenerate && corpus.trim().length > 0) {
     const composed = await composeSomeThreadWithOptionalLlm({
       channel: draft.channel as PublishingSomeChannel,
@@ -46,14 +76,13 @@ export async function rebuildSomeDraftQualityFields(
     });
     if (composed.ok && composed.parts.length >= 2) {
       threadParts = composed.parts;
-    } else if (!manualThread) {
-      threadParts = [];
+      bodyText = mirrorBodyTextFromThreadParts(threadParts);
+    } else {
+      threadParts = preservedThreadParts(draft);
+      bodyText = preservedBodyText(draft, threadParts);
+      regenNote = composed.flagReason ?? 'Kunne ikke regenerere tråd med lokal AI.';
     }
   }
-
-  const bodyText = manualThread
-    ? mirrorBodyTextFromThreadParts(threadParts) || draft.bodyText
-    : mirrorBodyTextFromThreadParts(threadParts);
 
   const fields = await buildSomeDraftStorageQualityFieldsAsync({
     channel: draft.channel,
@@ -72,10 +101,14 @@ export async function rebuildSomeDraftQualityFields(
     fetchImpl: options.fetchImpl,
   });
 
+  const quality_gate = regenNote
+    ? appendRegenNoteToGate(fields.quality_gate, regenNote)
+    : fields.quality_gate;
+
   return {
     case_key: fields.case_key,
-    thread_parts: fields.thread_parts,
-    quality_gate: fields.quality_gate,
+    thread_parts: threadParts,
+    quality_gate,
     body_text: bodyText,
   };
 }

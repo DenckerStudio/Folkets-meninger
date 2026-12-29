@@ -98,6 +98,7 @@ export async function handleCaseSuggestionsGet(
 export async function handleSomeQualityRefreshPost(
   deps: Pick<PublishingStudioApiDeps, 'requireAdmin' | 'serviceRoleConfigured' | 'listSome' | 'updateSome'>,
   actorUserId: string,
+  options?: { limit?: number; offset?: number },
 ): Promise<{ status: number; body: JsonBody }> {
   const auth = await deps.requireAdmin();
   if (!auth.ok) return { status: auth.status, body: { error: auth.error } };
@@ -120,8 +121,13 @@ export async function handleSomeQualityRefreshPost(
   const { environment } = await prepareAdminSomeQualityRefresh();
   const qualityContext = buildSomeDraftQualityContext(drafts, environment, jobChannelRows);
 
+  const limit = Math.min(Math.max(options?.limit ?? 6, 1), 12);
+  const offset = Math.max(options?.offset ?? 0, 0);
+  const batch = drafts.slice(offset, offset + limit);
+  const nextOffset = offset + batch.length < drafts.length ? offset + batch.length : null;
+
   let updated = 0;
-  for (const draft of drafts) {
+  for (const draft of batch) {
     const fields = await refreshSomeDraftQualityFields(draft, qualityContext, environment);
     if (!fields) continue;
     const result = await deps.updateSome(
@@ -138,7 +144,10 @@ export async function handleSomeQualityRefreshPost(
     if (result.draft) updated += 1;
   }
 
-  return { status: 200, body: { ok: true, updatedCount: updated } };
+  return {
+    status: 200,
+    body: { ok: true, updatedCount: updated, total: drafts.length, nextOffset },
+  };
 }
 
 export async function handlePublishJobsGet(

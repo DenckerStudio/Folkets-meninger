@@ -171,13 +171,22 @@ async function main(): Promise<void> {
     `**Kvalitetssperre bestått:** ${gatesPassed} · **Publiseringsklar (sperre + tråd ≥2):** ${refreshReady} · **Avvist:** ${failed}`,
     `**Duplikat samme kanal:** ${results.filter((r) => r.duplicateChannel).length}`,
     ``,
-    `| # | Kanal | Tittel | Sperre | Deler | case_key |`,
-    `|---|-------|--------|--------|-------|----------|`,
+    `| # | Kanal | Tittel | Sperre | Deler | Første sperregrunn |`,
+    `|---|-------|--------|--------|-------|-------------------|`,
     ...results.map(
       (r) =>
-        `| ${r.index} | ${r.channel} | ${(r.title ?? '—').replace(/\|/g, '/').slice(0, 36)} | ${r.gateOk ? 'ok' : r.gateReasons[0]?.slice(0, 44) ?? 'feil'} | ${r.parts} | ${r.caseKey ?? '—'} |`,
+        `| ${r.index} | ${r.channel} | ${(r.title ?? '—').replace(/\|/g, '/').slice(0, 32)} | ${r.gateOk ? 'ok' : 'feil'} | ${r.parts} | ${(r.gateOk ? '—' : r.gateReasons.join(' · ')).replace(/\|/g, '/').slice(0, 80)} |`,
     ),
     ``,
+    `## Sperregrunner (alle avviste, verbatim)`,
+    ``,
+    ...results
+      .filter((r) => !r.gateOk)
+      .flatMap((r) => [
+        `### Utkast #${r.index} (${r.channel})`,
+        ...r.gateReasons.map((reason) => `- ${reason}`),
+        '',
+      ]),
     `## Eksempeltråder (komplette, verbatim fra eval)`,
     ``,
   ];

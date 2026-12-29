@@ -80,7 +80,7 @@ test.describe('Publiseringsstudio SoMe lagring og Postiz', () => {
     await page.goto(E2E_PATH);
     await expect(page.getByTestId('publiseringsstudio-some-e2e')).toBeVisible();
 
-    const bodyField = page.getByLabel('Tekst');
+    const bodyField = page.getByLabel('Del 1');
     await bodyField.fill('E2E etter lagring.');
 
     await page.getByRole('button', { name: 'Lagre utkast' }).click();

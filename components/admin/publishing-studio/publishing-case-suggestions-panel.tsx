@@ -62,16 +62,36 @@ export function PublishingCaseSuggestionsPanel() {
 
   const refreshQuality = async () => {
     setMessage('');
-    const res = await fetch('/api/admin/publishing-studio/some-drafts/refresh-quality', {
-      method: 'POST',
-    });
-    const json = (await res.json()) as { updatedCount?: number; error?: string };
-    if (!res.ok) {
-      setMessage(json.error ?? 'Kunne ikke oppdatere kvalitetssperrer.');
-      return;
+    let offset = 0;
+    let totalUpdated = 0;
+    let total = 0;
+    try {
+      for (;;) {
+        const res = await fetch(
+          `/api/admin/publishing-studio/some-drafts/refresh-quality?limit=6&offset=${offset}`,
+          { method: 'POST' },
+        );
+        const json = (await res.json()) as {
+          updatedCount?: number;
+          error?: string;
+          total?: number;
+          nextOffset?: number | null;
+        };
+        if (!res.ok) {
+          setMessage(json.error ?? 'Kunne ikke oppdatere kvalitetssperrer.');
+          return;
+        }
+        totalUpdated += json.updatedCount ?? 0;
+        total = json.total ?? total;
+        if (json.nextOffset == null) break;
+        offset = json.nextOffset;
+        setMessage(`Oppdaterer kvalitetssperrer … ${offset}/${total}`);
+      }
+      setMessage(`Oppdaterte kvalitetssperre på ${totalUpdated} av ${total || totalUpdated} utkast.`);
+      await load();
+    } catch {
+      setMessage('Kunne ikke oppdatere kvalitetssperrer — nettverksfeil.');
     }
-    setMessage(`Oppdaterte kvalitetssperre på ${json.updatedCount ?? 0} utkast.`);
-    await load();
   };
 
   const cancelJob = async (jobId: string) => {

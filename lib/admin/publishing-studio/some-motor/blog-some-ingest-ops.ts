@@ -1,6 +1,7 @@
 import type { PublishingSomeChannel } from '@/lib/admin/publishing-studio/channels';
 import { resolveSomeCaseKey } from '@/lib/admin/publishing-studio/some-motor/case-key';
-import { composeSomeThreadParts, threadPartsToPrimaryBody } from '@/lib/admin/publishing-studio/some-motor/compose-thread';
+import { threadPartsToPrimaryBody } from '@/lib/admin/publishing-studio/some-motor/compose-thread';
+import { composeSomeThreadWithOptionalLlm } from '@/lib/admin/publishing-studio/some-motor/compose-thread-llm';
 import { blogChannelGenerationFingerprint } from '@/lib/admin/publishing-studio/some-motor/generation-fingerprint';
 import { buildBlogSomeBundle } from '@/lib/admin/publishing-studio/some-motor/blog-some-corpus';
 import { buildCorpusMapForIssueIds } from '@/lib/admin/publishing-studio/some-motor/issue-corpus';
@@ -77,16 +78,18 @@ export async function ingestBlogSomeDraftFromOps(
   const short = await createShlinkShortUrlSequential(publicUrl, { tags: ['some', 'blog'] });
   if (short.ok) linkUrl = short.shortUrl.shortUrl;
 
-  const threadResult = composeSomeThreadParts({
+  const threadResult = await composeSomeThreadWithOptionalLlm({
     channel,
     corpus,
     lead: suggestedLead,
     linkUrl,
     hashtags: ['#FolketsMeninger'],
+    generationFingerprint: blogChannelGenerationFingerprint({ fingerprint: `blog:${slug}` }, channel),
     internalFactReceipt: {
       cmsId: body.cms_id,
       sources: [{ url: publicUrl, label: 'Blogg' }],
     },
+    relatedTitle: body.title,
   });
   if (!threadResult.ok) {
     return {

@@ -184,6 +184,15 @@ export function runSomeQualityGates(input: SomeQualityGateContext): SomeQualityG
     sourceCorpus: input.sourceCorpus,
   });
 
+  if (!input.skipSubstanceCheck) {
+    const combinedThread = parts
+      .map((p) => p.bodyText.replace(/\s+/g, ' ').trim())
+      .filter(Boolean)
+      .join(' ');
+    const thin = rejectThinOrUnclearSomePost(combinedThread, input.relatedTitle);
+    if (thin) pushReason(reasons, thin);
+  }
+
   const earlierPartTexts: string[] = [];
   for (const part of parts) {
     const partText = part.bodyText.replace(/\s+/g, ' ').trim();
@@ -191,10 +200,6 @@ export function runSomeQualityGates(input: SomeQualityGateContext): SomeQualityG
     if (!partText || !isPublishingReadySomeBody(partText)) {
       pushReason(reasons, `${label} er ufullstendig.`);
       continue;
-    }
-    if (!input.skipSubstanceCheck) {
-      const thin = rejectThinOrUnclearSomePost(partText, input.relatedTitle);
-      if (thin) pushReason(reasons, `${label}: ${thin}`);
     }
     if (!isSentenceUsableForThread(partText)) {
       pushReason(reasons, `${label} inneholder ugyldig eller intern tekst.`);

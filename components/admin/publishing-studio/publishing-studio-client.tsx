@@ -760,8 +760,7 @@ export function PublishingStudioClient({
                             htmlFor={`some-thread-${part.partIndex}`}
                             className="text-xs font-medium text-muted-foreground"
                           >
-                            Tråddel {index + 1}
-                            {index === 0 ? ' (speiles i brødtekst-feltet ved lagring)' : ''}
+                            Del {index + 1}
                           </label>
                           <Textarea
                             id={index === 0 ? 'some-body' : `some-thread-${part.partIndex}`}

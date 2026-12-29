@@ -32,6 +32,14 @@ assert.match(splitSentences(relativesAi)[1] ?? '', /7\. januar 2027\./);
 assert.equal(isPublishingReadySomeBody('Planlagt votering 7.'), false);
 assert.equal(isPublishingReadySomeBody('høringsfrist 7.'), false);
 assert.equal(isPublishingReadySomeBody('Votering 7. januar 2027.'), true);
+assert.equal(
+  isPublishingReadySomeBody('Fristen for å sende inn skriftlige innspill til høringen er 12. januar 2027 kl. 23.59.'),
+  true,
+);
+assert.deepEqual(
+  splitSentences('Fristen er 12. januar 2027 kl. 23.59.'),
+  ['Fristen er 12. januar 2027 kl. 23.59.'],
+);
 
 const linkUrl = 'https://www.folkets-meninger.no/sak/103102';
 const composedLengthX = (body: string) =>
