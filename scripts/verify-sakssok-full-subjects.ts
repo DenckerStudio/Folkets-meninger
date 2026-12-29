@@ -94,6 +94,7 @@ function buildJobContext(
     problemProfile,
     newsContext: [],
     legalHints,
+    eurLexEnglishQueries: [],
   };
 }
 
