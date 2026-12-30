@@ -23,32 +23,102 @@ export type StrictArgumentJudgmentResult = {
   judgments: StrictArgumentJudgment[];
 };
 
+export type JudgmentContext = {
+  proposition: string;
+  specific_subject: string;
+  scope: string;
+};
+
+const STRICT_JUDGMENT_CHUNK_SIZE = 12;
+
+export function buildJudgmentContextPrompt(input: {
+  problemStatement: string;
+  argumentProposition: string;
+  title: string;
+  sourceExcerpt: string;
+}): string {
+  return `Formuler proposisjon, specific subject og virkeområde for et ja/nei-spørsmål.
+
+Ikke bare en bred kategori (f.eks. «avgift på engangsplastposer i butikk», ikke plast generelt; «offentlig tilskuddsordning for fjernvarme», ikke generell energipolitikk).
+Virkeområde: hva tiltaket i praksis regulerer eller rammer.
+
+Brukerens søk: «${input.problemStatement.slice(0, 200)}»
+Spørsmål: «${input.argumentProposition.slice(0, 200)}»
+Kilde: ${input.title.slice(0, 120)}
+
+Kontekst fra kilden (utdrag):
+${input.sourceExcerpt.slice(0, 4_000)}
+
+Svar KUN med JSON:
+{"proposition":"...","specific_subject":"...","scope":"..."}`;
+}
+
+export function parseJudgmentContextJson(raw: string): JudgmentContext | null {
+  const jsonMatch = raw.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) return null;
+  let parsed: { proposition?: string; specific_subject?: string; scope?: string };
+  try {
+    parsed = JSON.parse(jsonMatch[0]) as typeof parsed;
+  } catch {
+    return null;
+  }
+  const proposition =
+    typeof parsed.proposition === 'string' ? parsed.proposition.trim().slice(0, 220) : '';
+  const specific_subject =
+    typeof parsed.specific_subject === 'string'
+      ? parsed.specific_subject.trim().slice(0, 220)
+      : '';
+  const scope = typeof parsed.scope === 'string' ? parsed.scope.trim().slice(0, 220) : '';
+  if (!proposition || !specific_subject) return null;
+  return { proposition, specific_subject, scope };
+}
+
 export function buildStrictArgumentJudgmentPrompt(input: {
   problemStatement: string;
   argumentProposition: string;
   title: string;
   candidates: ArgumentJudgmentCandidate[];
+  context?: JudgmentContext;
   sourceExcerpt?: string;
-  continueSameSource?: boolean;
 }): string {
   const lines = input.candidates.map(
     (arg, i) =>
       `${i + 1}. [utkast:${arg.stance}] ${arg.quote.slice(0, 320)}${arg.holder ? ` (${arg.holder})` : ''}`,
   );
+
+  const contextBlock = input.context
+    ? `Allerede fastlagt (bruk i alle vurderinger):
+- Proposisjon: «${input.context.proposition}»
+- Specific subject: «${input.context.specific_subject}»
+- Virkeområde: «${input.context.scope || 'se spørsmål'}»
+
+`
+    : '';
+
+  const step1 = input.context
+    ? ''
+    : `Steg 1 (i JSON-feltene): Formuler den konkrete ja/nei-proposisjonen, det spesifikke subjectet brukeren spør om (forankret i søket og spørsmålet under, ikke i generiske ord i sitatene), og virkeområde — ikke bare den brede kategorien (f.eks. «avgift på engangsplastposer i butikk», ikke plast generelt; «offentlig tilskuddsordning for fjernvarme», ikke generell energipolitikk). Virkeområde: hva tiltaket i praksis regulerer eller rammer.
+
+`;
+
+  const jsonShape = input.context
+    ? '{"judgments":[{"n":1,"addresses_proposition":true|false,"stance":"for"|"against"|"none"}]}'
+    : '{"proposition":"...","specific_subject":"...","scope":"...","judgments":[{"n":1,"addresses_proposition":true|false,"stance":"for"|"against"|"none"}]}';
+
   return `Du skal vurdere om sitater er reelle argumenter for/mot en konkret proposisjon.
 
-Steg 1 (i JSON-feltene): Formuler den konkrete ja/nei-proposisjonen, det spesifikke subjectet og virkeområde (hva tiltaket regulerer) — ikke bare en bred kategori (f.eks. «avgift på engangsplastposer i butikk», ikke plast generelt; «offentlig tilskuddsordning for fjernvarme», ikke generell energipolitikk).
-
-Steg 2: Vurder hvert sitat isolert mot specific_subject og virkeområde fra Steg 1 — ikke en bredere kategori.
+${contextBlock}${step1}Steg 2: Vurder hvert sitat isolert (andre sitater påvirker ikke).
 Sett addresses_proposition=true bare når sitatets hovedpoeng er et normativt argument for eller mot nettopp den proposisjonen/subjectet.
 Sett addresses_proposition=false og stance="none" for:
-- utsagn om en bredere kategori enn subjectet (hele en produkt- eller teknologiklasse når spørsmålet er godkjenning av ett konkret system/produkt)
+- utsagn om en bredere kategori enn subjectet (generelle førerstøttesystemer eller «slike systemer» når subject er godkjenning av ett konkret produkt eller én navngitt løsning)
 - bakgrunnsfakta, rene tekniske forklaringer eller tidslinjer
-- normativ ros eller kritikk av noe annet enn subject/virkeområdet (f.eks. veistandard uten stilling til finansierings- eller innkrevingsordningen spørsmålet gjelder)
+- normativ ros eller kritikk av noe annet enn subject eller virkeområdet (f.eks. veinytte eller trygghetsgevinst uten stilling til finansierings- eller innkrevingsordningen spørsmålet gjelder)
 
-Sett addresses_proposition=true når sitatet tar stilling til subject-ordningen selv: nødvendighet, rimelighet, legitimitet, utforming, innkreving eller praktiske reguleringer som er del av ordningen (f.eks. passeringstider knyttet til innkreving) — selv om infrastruktur også nevnes i samme setning.
+Sett addresses_proposition=true når sitatet tar stilling til subject-ordningen selv: nødvendighet, rimelighet, legitimitet, utforming, innkreving eller praktiske reguleringer som er del av ordningen (f.eks. tids- eller passeringregler knyttet til ordningen) — selv om infrastruktur også nevnes i samme setning.
+Når sitatet knytter innkreving/betaling til uferdig leveranse, urimelig belastning eller tap av legitimitet for ordningen, er det addresses_proposition=true (ikke bare omtale av veistandard).
 
-Sett også addresses_proposition=true ved normative konsekvensargument: argumenter om hvordan vedtak eller avslag påvirker aktører eller kanaler innenfor virkeområdet (f.eks. at sponsing eller synlighet er verdifull eller trues), når poenget er en konsekvens av selve tiltaket — ikke generell bakgrunn uten kobling til tiltaket. I en forbud-debatt: «denne sponsingen»/«den er … verdifull» om synlighet eller sponsing regnes som konsekvensargument.
+Sett også addresses_proposition=true ved normative konsekvensargument: argumenter om hvordan vedtak eller avslag påvirker aktører, kommunikasjonskanaler eller finansiering av lovlig virksomhet innenfor virkeområdet, når poenget er en direkte konsekvens av selve tiltaket — ikke generell bakgrunn uten kobling til tiltaket.
+Sett addresses_proposition=true når sitatet avviser et forbud eller restriksjon på markedsføring ved å vise til verdi av lovlig informasjon, synlighet eller inntekter til frivillige aktiviteter som tiltaket ville begrense.
 
 Når addresses_proposition=true: stance="for" eller "against" relativt til ja-svar på proposisjonen. Ellers stance="none".
 Oppgi alltid ett judgment-objekt per sitatnummer n i listen.
@@ -56,9 +126,9 @@ Oppgi alltid ett judgment-objekt per sitatnummer n i listen.
 Brukerens søk: «${input.problemStatement.slice(0, 200)}»
 Spørsmål: «${input.argumentProposition.slice(0, 200)}»
 Kilde: ${input.title.slice(0, 120)}
-${input.sourceExcerpt ? `\nKontekst fra kilden (utdrag):\n${input.sourceExcerpt.slice(0, 2_000)}\n` : ''}${input.continueSameSource ? 'Sitatene er fortsettelse fra samme kilde og debatt; pronomen viser til samme tema.\n' : ''}
+${input.sourceExcerpt ? `\nKontekst fra kilden (utdrag):\n${input.sourceExcerpt.slice(0, 4_000)}\n` : ''}
 Svar KUN med JSON:
-{"proposition":"...","specific_subject":"...","judgments":[{"n":1,"addresses_proposition":true|false,"stance":"for"|"against"|"none"}]}
+${jsonShape}
 
 Sitater:
 ${lines.join('\n')}`;
@@ -67,12 +137,14 @@ ${lines.join('\n')}`;
 export function parseStrictArgumentJudgmentJson(
   raw: string,
   candidateCount: number,
+  contextFixed?: boolean,
 ): StrictArgumentJudgmentResult | null {
   const jsonMatch = raw.match(/\{[\s\S]*\}/);
   if (!jsonMatch) return null;
   let parsed: {
     proposition?: string;
     specific_subject?: string;
+    scope?: string;
     judgments?: Array<{
       n?: number;
       addresses_proposition?: boolean;
@@ -91,6 +163,7 @@ export function parseStrictArgumentJudgmentJson(
     typeof parsed.specific_subject === 'string'
       ? parsed.specific_subject.trim().slice(0, 220)
       : '';
+  const scope = typeof parsed.scope === 'string' ? parsed.scope.trim().slice(0, 220) : undefined;
   const judgments: StrictArgumentJudgment[] = [];
   for (const row of parsed.judgments) {
     const n = typeof row.n === 'number' ? row.n : Number(row.n);
@@ -102,7 +175,10 @@ export function parseStrictArgumentJudgmentJson(
     judgments.push({ n, addresses_proposition, stance });
   }
   if (judgments.length === 0) return null;
-  return { proposition, specific_subject, judgments };
+  if (contextFixed) {
+    return { proposition: '', specific_subject: '', judgments };
+  }
+  return { proposition, specific_subject, scope, judgments };
 }
 
 export function applyStrictArgumentJudgments(
@@ -133,25 +209,24 @@ export async function judgeArgumentsWithStrictLocalAi(
 ): Promise<ArgumentJudgmentCandidate[]> {
   if (input.candidates.length === 0) return [];
 
-  const candidateCount = input.candidates.length;
-  const chunkSize = 4;
   const sourceExcerpt = input.sourceText.trim().slice(0, 12_000);
+  const promptSourceExcerpt =
+    sourceExcerpt.length > 900 ? sourceExcerpt : undefined;
+  let sharedContext: JudgmentContext | undefined;
   const allJudgments: StrictArgumentJudgment[] = [];
-  let lastProposition = '';
-  let lastSubject = '';
 
-  for (let offset = 0; offset < candidateCount; offset += chunkSize) {
-    const chunk = input.candidates.slice(offset, offset + chunkSize);
+  for (let offset = 0; offset < input.candidates.length; offset += STRICT_JUDGMENT_CHUNK_SIZE) {
+    const chunk = input.candidates.slice(offset, offset + STRICT_JUDGMENT_CHUNK_SIZE);
     const prompt = buildStrictArgumentJudgmentPrompt({
       problemStatement: input.problemStatement,
       argumentProposition: input.argumentProposition,
       title: input.title,
       candidates: chunk,
-      sourceExcerpt: offset === 0 ? sourceExcerpt : undefined,
-      continueSameSource: offset > 0,
+      context: sharedContext,
+      sourceExcerpt: promptSourceExcerpt,
     });
-    let numPredict = Math.min(1_600, 400 + chunk.length * 120);
-    let chunkParsed: StrictArgumentJudgmentResult | null = null;
+    const numPredict = Math.min(1_200, 200 + chunk.length * 80);
+    let parsed: StrictArgumentJudgmentResult | null = null;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const raw = await generateWithAnswerLlm(prompt, {
         timeoutMs: 90_000,
@@ -160,32 +235,31 @@ export async function judgeArgumentsWithStrictLocalAi(
         numPredict,
         fetchImpl: llm.fetchImpl,
       });
-      chunkParsed = parseStrictArgumentJudgmentJson(raw, chunk.length);
-      if (
-        chunkParsed &&
-        chunkParsed.judgments.length >= chunk.length &&
-        new Set(chunkParsed.judgments.map((j) => j.n)).size >= chunk.length
-      ) {
-        break;
-      }
-      numPredict = Math.min(2_000, numPredict + 400);
+      parsed = parseStrictArgumentJudgmentJson(raw, chunk.length, Boolean(sharedContext));
+      if (parsed && parsed.judgments.length >= 1) break;
     }
-    if (!chunkParsed) return [];
-    lastProposition = chunkParsed.proposition || lastProposition;
-    lastSubject = chunkParsed.specific_subject || lastSubject;
-    for (const j of chunkParsed.judgments) {
+    if (!parsed) continue;
+
+    if (!sharedContext) {
+      sharedContext = {
+        proposition: parsed.proposition.trim() || input.argumentProposition.slice(0, 220),
+        specific_subject: parsed.specific_subject.trim() || input.problemStatement.slice(0, 220),
+        scope: parsed.scope?.trim() ?? '',
+      };
+    }
+
+    for (const j of parsed.judgments) {
       allJudgments.push({ ...j, n: offset + j.n });
     }
   }
 
-  const parsed: StrictArgumentJudgmentResult = {
-    proposition: lastProposition,
-    specific_subject: lastSubject,
+  if (allJudgments.length === 0) return [];
+
+  const merged: StrictArgumentJudgmentResult = {
+    proposition: sharedContext?.proposition ?? input.argumentProposition.slice(0, 220),
+    specific_subject: sharedContext?.specific_subject ?? input.problemStatement.slice(0, 220),
+    scope: sharedContext?.scope,
     judgments: allJudgments,
   };
-  return applyStrictArgumentJudgments(
-    input.candidates,
-    parsed,
-    input.sourceText.trim().slice(0, 12_000),
-  );
+  return applyStrictArgumentJudgments(input.candidates, merged, sourceExcerpt);
 }

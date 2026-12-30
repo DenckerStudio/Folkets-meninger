@@ -137,6 +137,33 @@
       "quote": "Dei som betalar bompengar på E6 mellom Ulsberg og Melhus, har verken fått ferdig veg eller ei rimeleg bompengebelastning. Det rammar pendlarar og næringstransport, og det skapar heilt forståeleg frustrasjon lokalt."
     },
     {
+      "id": "bompenger-keep-mot-e16-nytte",
+      "problem_statement": "bompenger",
+      "argument_proposition": "Er du for eller mot bompenger?",
+      "title": "Innst. 281 S",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "Nytten beboerne får av nye E16, står ikke i forhold til den økonomiske belastningen de blir pålagt."
+    },
+    {
+      "id": "bompenger-keep-mot-times-nn",
+      "problem_statement": "bompenger",
+      "argument_proposition": "Er du for eller mot bompenger?",
+      "title": "Innst. 281 S",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "Omvendt timesregistrering vil heller ikke løse problemet for beboerne på Sollihøgda når hverdagen består av nødvendige reiser i begge retninger."
+    },
+    {
+      "id": "bompenger-keep-mot-belastning",
+      "problem_statement": "bompenger",
+      "argument_proposition": "Er du for eller mot bompenger?",
+      "title": "Innst. 281 S",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "Det vises også til at den samlede bompengebelastningen i området oppleves som høy, særlig for pendlere og næringstransport."
+    },
+    {
       "id": "fossil-for-1",
       "problem_statement": "forbud mot fossilreklame",
       "argument_proposition": "Bør det innføres forbud mot reklame for fossil energi?",
