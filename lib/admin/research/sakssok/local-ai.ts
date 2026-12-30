@@ -603,6 +603,7 @@ Tittel: ${input.title.slice(0, 180)}
 Finn konkrete argumenter FOR og MOT spørsmålet i teksten. Hvert argument må være EKSAKT sitat (1–2 setninger) kopiert ordrett fra teksten.
 Hvert argument må direkte gjelde spørsmålet og kjernesubjectet — ikke generelle omtaler av noe annet tema i kilden.
 Ikke bruk dokumenttittelen eller overskrifter som argument. Ikke ta med rene fakta, tidslinjer, tekniske presiseringer eller beskrivelser uten normativt innhold.
+I komiteinnstillinger: ikke anta at «flertallet» alltid er stance «for» eller «mindretallet» «against» — vurder hvert sitat relativt til spørsmålet (f.eks. flertall som vil begrense jakt er «against» om spørsmålet er for mer ulvejakt).
 
 Svar KUN med JSON:
 {"arguments": [{"quote":"...", "stance":"for"|"against", "holder":"navn eller parti om kjent"}]}

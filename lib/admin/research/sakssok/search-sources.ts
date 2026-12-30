@@ -75,20 +75,34 @@ function stortingetHybridQueries(
   const core = meaningfulQueryTerms(problemStatement).filter((t) => t.length >= 3);
   const problem = problemStatement.trim();
   const sub = subQuery.trim();
-  const seeds = [problem, sub, ...core];
+  const expansion = ctx.problemExtraTerms
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 4);
+  const seeds = [problem, sub, ...core, ...expansion];
   const needles = publicationSearchNeedles(
     problemStatement,
     ctx.problemExtraTerms,
     ctx.corpusVocabulary,
   );
-  const extras = [...core, ...needles].flatMap((t) => [
+  const expansionHybrids = expansion.flatMap((t) => [
+    t,
+    `${t} innstilling`,
+    `${t} representantforslag`,
+  ]);
+  const extras = [...core, ...needles, ...expansion].flatMap((t) => [
     `${t} innstilling`,
     `${t} representantforslag`,
     `${t} dokument 8`,
     `${t} skriftlig spørsmål`,
     `dokument 15 ${t}`,
   ]);
-  return [...new Set([...seeds, ...extras, ...needles].map((s) => s.trim()).filter((s) => s.length >= 3))];
+  const ordered = [
+    ...seeds,
+    ...expansionHybrids,
+    ...extras,
+    ...needles,
+  ];
+  return [...new Set(ordered.map((s) => s.trim()).filter((s) => s.length >= 3))];
 }
 
 async function resolveStortingetSporsmalHits(

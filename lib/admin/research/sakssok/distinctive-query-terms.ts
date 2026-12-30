@@ -1,5 +1,8 @@
 import { GENERIC_SEARCH_TERMS } from '@/lib/admin/research/sakssok/relevance-scoring';
-import { STRUCTURAL_BROAD_TOKENS } from '@/lib/admin/research/sakssok/subject-matter';
+import {
+  corpusBroadTokens,
+  STRUCTURAL_BROAD_TOKENS,
+} from '@/lib/admin/research/sakssok/subject-matter';
 
 /** Ord som gir for mange treff i skriftlig-spørsmål DB-fallback. */
 export const SPORSMAL_DB_BROAD_TERMS = new Set([
@@ -29,6 +32,55 @@ export function isBroadSearchToken(token: string): boolean {
   const t = token.trim().toLowerCase();
   if (t.length < 3) return true;
   return SPORSMAL_DB_BROAD_TERMS.has(t);
+}
+
+/** Ord som ofte matcher tusenvis av saker/innstillinger uten emnebinding. */
+export const SAK_LISTING_LOW_SIGNAL_TERMS = new Set([
+  'forbud',
+  'forby',
+  'forbyr',
+  'regulering',
+  'regulere',
+  'regulerer',
+  'endring',
+  'endringer',
+  'endringar',
+  'innføre',
+  'innfore',
+  'innføring',
+  'forslag',
+  'forslaget',
+  'vedtak',
+  'merknader',
+  'merknad',
+  'jakt',
+  'jakta',
+  'jakt på',
+  'lovendring',
+  'lovforslag',
+]);
+
+export function isSakListingLowSignalTerm(token: string): boolean {
+  const t = token.trim().toLowerCase();
+  if (!t) return true;
+  if (isBroadSearchToken(t)) return true;
+  if (SAK_LISTING_LOW_SIGNAL_TERMS.has(t)) return true;
+  if (t.length <= 4 && SAK_LISTING_LOW_SIGNAL_TERMS.has(t)) return true;
+  return false;
+}
+
+/** Filtrer søkenåler for sak-rangering — ekskluder generiske og korpus-«brede» ord. */
+export function filterSakScoringNeedles(needles: string[], corpusHays: string[] = []): string[] {
+  const corpusBroad = corpusBroadTokens(corpusHays);
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of needles) {
+    const t = raw.trim().toLowerCase();
+    if (!t || seen.has(t) || isSakListingLowSignalTerm(t) || corpusBroad.has(t)) continue;
+    seen.add(t);
+    out.push(t);
+  }
+  return out;
 }
 
 export function distinctiveSearchTerms(terms: string[]): string[] {

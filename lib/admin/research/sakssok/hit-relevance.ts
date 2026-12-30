@@ -227,7 +227,11 @@ const AI_RELEVANCE_CANDIDATE_CAP = 120;
 export function buildAiRelevanceCandidateHits(
   hits: SakssokSourceHit[],
   profile: SakssokRelevanceProfile,
-  options: { englishQueries?: string[]; englishTerms?: string[] } = {},
+  options: {
+    englishQueries?: string[];
+    englishTerms?: string[];
+    logOmissions?: boolean;
+  } = {},
 ): { deterministic: SakssokSourceHit[]; candidates: SakssokSourceHit[] } {
   const deterministic = filterHitsForDossier(hits, profile, options);
   const deterministicIds = new Set(deterministic.map((h) => h.id));
@@ -253,6 +257,12 @@ export function buildAiRelevanceCandidateHits(
       }
       continue;
     }
+    if (isStortingetPublicationHit(hit)) {
+      if (passesStortingetDossierRelevance(hit, profile)) {
+        scoredExtras.push({ hit, score: textRelevanceScore(hay, profile) + 0.2 });
+      }
+      continue;
+    }
     if (haystackMatchesSubjectMatterRelaxed(hay, subject)) {
       scoredExtras.push({ hit, score: textRelevanceScore(hay, profile) });
     }
@@ -268,6 +278,9 @@ export function buildAiRelevanceCandidateHits(
     if (seen.has(hit.id)) continue;
     seen.add(hit.id);
     candidates.push(hit);
+  }
+  if (options.logOmissions !== false) {
+    logAiRelevanceCandidateOmissions(hits, candidates, profile, options);
   }
   return { deterministic, candidates };
 }
@@ -300,7 +313,9 @@ export function logAiRelevanceCandidateOmissions(
     if (hit.sourceType === 'lovdata') reason = 'lovdata_miss';
     else if (hit.sourceType === 'eurlex') reason = 'eurlex_miss';
     else if (deterministicIds.has(hit.id)) reason = 'duplicate_id';
-    else if (!haystackMatchesSubjectMatterRelaxed(hay, subject)) reason = 'relaxed_subject_miss';
+    else if (isStortingetPublicationHit(hit) && passesStortingetDossierRelevance(hit, profile)) {
+      reason = 'candidate_cap';
+    } else if (!haystackMatchesSubjectMatterRelaxed(hay, subject)) reason = 'relaxed_subject_miss';
     sakssokLog('ai_relevance_candidate_omitted', {
       reason,
       url: hit.url,
@@ -332,6 +347,9 @@ export function filterHitsForDossier(
     }
     if (hit.sourceType === 'lovdata') {
       return passesLovdataDossierRelevance(hit, profile);
+    }
+    if (isStortingetPublicationHit(hit)) {
+      return passesStortingetDossierRelevance(hit, profile);
     }
     return passesDossierSectionRelevance(haystackForHit(hit), profile);
   });

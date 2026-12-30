@@ -94,7 +94,7 @@ Sett addresses_proposition=true når sitatet:
 - argumenterer med konsekvenser, risiko, trygghet eller byrde som følger av vedtak eller avslag om subject, for aktører innenfor virkeområdet (inkludert generelle risikovurderinger som normativ grunn til å avvise eller begrense subject);
 - avviser subject ved å vise til verdi eller nødvendighet av kanaler, ordninger eller inntekter som subject ville innskrenke eller fjerne.
 
-Når addresses_proposition=true: stance="for" eller "against" relativt til ja-svar på proposisjonen. Ellers stance="none".
+Når addresses_proposition=true: stance="for" eller "against" relativt til ja-svar på proposisjonen — ikke etikett som komiteens «flertall»/«mindretall» uten å lese innholdet mot spørsmålet. Ellers stance="none".
 Oppgi alltid ett judgment-objekt per sitatnummer n i listen.
 
 Brukerens søk: «${input.problemStatement.slice(0, 200)}»

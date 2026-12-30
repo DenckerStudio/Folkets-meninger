@@ -1,4 +1,7 @@
-import { distinctiveSearchTerms } from '@/lib/admin/research/sakssok/distinctive-query-terms';
+import {
+  distinctiveSearchTerms,
+  filterSakScoringNeedles,
+} from '@/lib/admin/research/sakssok/distinctive-query-terms';
 import { haystackContainsVariant } from '@/lib/admin/research/sakssok/norwegian-query';
 import { expandCompoundMorphologyStems } from '@/lib/admin/research/sakssok/norwegian-query';
 import { sakssokLog } from '@/lib/admin/research/sakssok/run-log';
@@ -51,49 +54,95 @@ export function publicationSearchNeedles(
   return [...needles];
 }
 
-/** Needles for sak-scoring: minst ett distinkt emneord må treffe listingen. */
+/** Nåler for sak-rangering (distinkte gir boost, ikke hard filter). */
 export function sakDistinctiveScoringNeedles(
   profile: SakssokRelevanceProfile,
   problemStatement: string,
   extraTerms: string[],
   corpusVocabulary: Set<string>,
+  corpusHays: string[] = [],
 ): { distinctive: string[]; auxiliary: string[] } {
-  const auxiliary = publicationSearchNeedles(problemStatement, extraTerms, corpusVocabulary);
+  const rawAuxiliary = publicationSearchNeedles(problemStatement, extraTerms, corpusVocabulary);
+  const auxiliary = filterSakScoringNeedles(rawAuxiliary, corpusHays);
   const subjectVariants = profile.concepts
     .filter((c) => c.distinctive && profile.subjectConceptIds.has(c.id))
     .flatMap((c) => c.variants.map((v) => v.toLowerCase()));
-  const distinctive = distinctiveSearchTerms([...subjectVariants, ...auxiliary]);
+  const distinctive = filterSakScoringNeedles(
+    distinctiveSearchTerms([...subjectVariants, ...rawAuxiliary]),
+    corpusHays,
+  );
   return {
-    distinctive: distinctive.length > 0 ? distinctive : auxiliary.filter((n) => n.length >= 6),
+    distinctive:
+      distinctive.length > 0
+        ? distinctive
+        : auxiliary.filter((n) => n.length >= 6),
     auxiliary,
   };
 }
 
-export function scoreSakListingForNeedles(
-  sak: Pick<StortingetSak, 'tittel' | 'korttittel' | 'emne_liste'>,
-  needles: { distinctive: string[]; auxiliary: string[] },
-): number {
-  const hay = [
+export function buildSakScoringHaystack(
+  sak: Pick<StortingetSak, 'tittel' | 'korttittel' | 'emne_liste' | 'henvisning'>,
+  detail?: Pick<
+    StortingetSakDetail,
+    | 'tittel'
+    | 'korttittel'
+    | 'emne_liste'
+    | 'innstillingstekst'
+    | 'kortvedtak'
+    | 'parentestekst'
+  > | null,
+): string {
+  return [
     sak.tittel,
     sak.korttittel,
+    sak.henvisning,
+    detail?.tittel,
+    detail?.korttittel,
+    detail?.innstillingstekst,
+    detail?.kortvedtak,
+    detail?.parentestekst,
     ...(sak.emne_liste?.map((e) => e.navn) ?? []),
+    ...(detail?.emne_liste?.map((e) => e.navn) ?? []),
   ]
+    .filter((part) => typeof part === 'string' && part.trim().length > 0)
     .join('\n')
     .toLowerCase();
-  if (needles.distinctive.length > 0) {
-    let distinctiveHits = 0;
-    for (const needle of needles.distinctive) {
-      if (haystackContainsVariant(hay, needle)) distinctiveHits += 1;
-    }
-    if (distinctiveHits === 0) return 0;
+}
+
+export function countDistinctiveNeedleHits(
+  hay: string,
+  distinctive: string[],
+): number {
+  let hits = 0;
+  for (const needle of distinctive) {
+    if (haystackContainsVariant(hay, needle)) hits += 1;
   }
-  let score = 0;
+  return hits;
+}
+
+export function scoreSakHaystackForNeedles(
+  hay: string,
+  needles: { distinctive: string[]; auxiliary: string[] },
+): number {
+  if (needles.auxiliary.length === 0 && needles.distinctive.length === 0) return 0;
+  let auxiliaryScore = 0;
   for (const needle of needles.auxiliary) {
     if (haystackContainsVariant(hay, needle)) {
-      score += needle.length >= 6 ? 2 : 1;
+      auxiliaryScore += needle.length >= 6 ? 2 : 1;
     }
   }
-  return score;
+  const distinctiveHits = countDistinctiveNeedleHits(hay, needles.distinctive);
+  const distinctiveBoost = distinctiveHits * 4;
+  if (auxiliaryScore === 0 && distinctiveHits === 0) return 0;
+  return auxiliaryScore + distinctiveBoost;
+}
+
+/** @deprecated Bruk scoreSakHaystackForNeedles(buildSakScoringHaystack(...)). */
+export function scoreSakListingForNeedles(
+  sak: Pick<StortingetSak, 'tittel' | 'korttittel' | 'emne_liste' | 'henvisning'>,
+  needles: { distinctive: string[]; auxiliary: string[] },
+): number {
+  return scoreSakHaystackForNeedles(buildSakScoringHaystack(sak), needles);
 }
 
 export type StortingetSakRetrievalDeps = {
@@ -149,20 +198,29 @@ export async function searchStortingetPublicationsViaSaker(input: {
   ctx?: SakssokJobSearchContext;
   deps?: StortingetSakRetrievalDeps;
 }): Promise<SakssokSourceHit[]> {
+  const corpusHays = input.profile.corpusHays ?? [];
   const scoringNeedles = sakDistinctiveScoringNeedles(
     input.profile,
     input.problemStatement,
     input.extraTerms,
     input.corpusVocabulary,
+    corpusHays,
   );
-  if (scoringNeedles.auxiliary.length === 0) return [];
+  if (scoringNeedles.auxiliary.length === 0 && scoringNeedles.distinctive.length === 0) {
+    return [];
+  }
 
   const deps: StortingetSakRetrievalDeps = input.deps ?? {
     fetchSakerListe: fetchSakerListeForSession,
     fetchSakDetail: (id) => getSakDetail(id, { nextRevalidateSeconds: 3600 }),
   };
 
-  const scored: Array<{ sak: StortingetSak; score: number; session: string }> = [];
+  const listingScored: Array<{
+    sak: StortingetSak;
+    listingScore: number;
+    listingDistinctiveHits: number;
+    session: string;
+  }> = [];
   for (const session of recentStortingetSessionIds(3)) {
     const liste = input.ctx
       ? await cachedStortingetSakerListe(input.ctx, session, () =>
@@ -170,19 +228,34 @@ export async function searchStortingetPublicationsViaSaker(input: {
         )
       : await deps.fetchSakerListe(session);
     for (const sak of liste) {
-      const score = scoreSakListingForNeedles(sak, scoringNeedles);
-      if (score <= 0) continue;
-      scored.push({ sak, score, session });
+      const listingHay = buildSakScoringHaystack(sak);
+      const listingDistinctiveHits = countDistinctiveNeedleHits(
+        listingHay,
+        scoringNeedles.distinctive,
+      );
+      const listingScore = scoreSakHaystackForNeedles(listingHay, scoringNeedles);
+      if (listingScore <= 0) continue;
+      if (listingDistinctiveHits === 0) {
+        sakssokLog('stortinget_sak_distinctive_listing_miss', {
+          sak_id: sak.id,
+          session,
+          listing_score: listingScore,
+          korttittel: sak.korttittel?.slice(0, 100) ?? sak.tittel?.slice(0, 100) ?? '',
+        });
+      }
+      listingScored.push({ sak, listingScore, listingDistinctiveHits, session });
     }
   }
-  scored.sort((a, b) => b.score - a.score);
+  listingScored.sort((a, b) => b.listingScore - a.listingScore);
 
-  const hits: SakssokSourceHit[] = [];
-  const seenUrls = new Set<string>();
-  const maxSaker = input.maxSaker ?? 14;
-  const maxHits = input.maxHits ?? 12;
-
-  for (const entry of scored.slice(0, maxSaker)) {
+  const LISTING_SHORTLIST = 52;
+  const detailScored: Array<{
+    sak: StortingetSak;
+    detail: StortingetSakDetail;
+    score: number;
+    session: string;
+  }> = [];
+  for (const entry of listingScored.slice(0, LISTING_SHORTLIST)) {
     const detail = input.ctx
       ? await cachedStortingetSakDetail(input.ctx, String(entry.sak.id), () =>
           deps.fetchSakDetail(String(entry.sak.id)),
@@ -192,10 +265,44 @@ export async function searchStortingetPublicationsViaSaker(input: {
       sakssokLog('stortinget_sak_detail_missing', {
         sak_id: entry.sak.id,
         session: entry.session,
-        score: entry.score,
+        score: entry.listingScore,
       });
       continue;
     }
+    const detailHay = buildSakScoringHaystack(entry.sak, detail);
+    const detailDistinctiveHits = countDistinctiveNeedleHits(detailHay, scoringNeedles.distinctive);
+    const score = scoreSakHaystackForNeedles(detailHay, scoringNeedles);
+    if (score <= 0) {
+      if (entry.listingDistinctiveHits === 0) {
+        sakssokLog('stortinget_sak_gate_excluded', {
+          reason: 'zero_score_after_detail',
+          sak_id: entry.sak.id,
+          session: entry.session,
+          listing_score: entry.listingScore,
+        });
+      }
+      continue;
+    }
+    if (entry.listingDistinctiveHits === 0 && detailDistinctiveHits > 0) {
+      sakssokLog('stortinget_sak_detail_distinctive_rescue', {
+        sak_id: entry.sak.id,
+        session: entry.session,
+        score,
+        detail_distinctive_hits: detailDistinctiveHits,
+      });
+    }
+    detailScored.push({ sak: entry.sak, detail, score, session: entry.session });
+  }
+  detailScored.sort((a, b) => b.score - a.score);
+  const scored = detailScored;
+
+  const hits: SakssokSourceHit[] = [];
+  const seenUrls = new Set<string>();
+  const maxSaker = input.maxSaker ?? 14;
+  const maxHits = input.maxHits ?? 12;
+
+  for (const entry of scored.slice(0, maxSaker)) {
+    const { sak, detail } = entry;
     const refs = detail.publikasjon_referanse_liste ?? [];
     for (const ref of refs) {
       const url = ref.lenke_url?.trim();
@@ -206,12 +313,12 @@ export async function searchStortingetPublicationsViaSaker(input: {
         ref.lenke_tekst?.trim() ||
         detail.korttittel ||
         detail.tittel ||
-        entry.sak.korttittel ||
-        entry.sak.tittel;
+        sak.korttittel ||
+        sak.tittel;
       const snippet = [
         detail.korttittel ?? detail.tittel,
         detail.emne_liste?.map((e) => e.navn).join(', '),
-        entry.sak.henvisning,
+        sak.henvisning,
       ]
         .filter(Boolean)
         .join(' · ');
