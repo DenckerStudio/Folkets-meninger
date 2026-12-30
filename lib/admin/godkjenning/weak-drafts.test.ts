@@ -17,6 +17,34 @@ assert.equal(
   true,
 );
 
+assert.equal(
+  classifySomeDraftWeak({
+    bodyText: 'Manuelt utkast med standard tom quality_gate.',
+    channel: 'bluesky',
+    relatedId: null,
+    qualityGate: {},
+  }).weak,
+  false,
+);
+
+const unrelatedDupes = markDuplicateSomeWeakDrafts([
+  {
+    id: 'u1',
+    bodyText: 'Første fri tekst',
+    channel: 'bluesky',
+    relatedId: null,
+    qualityGate: {},
+  },
+  {
+    id: 'u2',
+    bodyText: 'Annen fri tekst',
+    channel: 'bluesky',
+    relatedId: null,
+    qualityGate: {},
+  },
+]);
+assert.equal(unrelatedDupes.size, 0);
+
 const dupes = markDuplicateSomeWeakDrafts([
   {
     id: 'a',

@@ -1,4 +1,7 @@
-import { isSomeQualityGatePassed } from '@/lib/admin/publishing-studio/some-motor/quality-gate-pass';
+import {
+  isSomeQualityGateExplicitlyFailed,
+  isSomeQualityGatePassed,
+} from '@/lib/admin/publishing-studio/some-motor/quality-gate-pass';
 import type { EditorialQueueItem } from '@/lib/admin/redaksjonspult/types';
 
 export type WeakDraftReason = 'empty_body' | 'quality_gate' | 'duplicate';
@@ -22,7 +25,7 @@ function isEmptyBody(text: string | null | undefined): boolean {
 export function classifySomeDraftWeak(draft: SomeDraftWeakInput): WeakDraftClassification {
   const reasons: WeakDraftReason[] = [];
   if (isEmptyBody(draft.bodyText)) reasons.push('empty_body');
-  if (!isSomeQualityGatePassed(draft.qualityGate)) reasons.push('quality_gate');
+  if (isSomeQualityGateExplicitlyFailed(draft.qualityGate)) reasons.push('quality_gate');
   return { weak: reasons.length > 0, reasons };
 }
 
@@ -51,7 +54,8 @@ export function markDuplicateSomeWeakDrafts<T extends SomeDraftWeakInput & { id:
 ): Map<string, WeakDraftClassification> {
   const byKey = new Map<string, T[]>();
   for (const draft of drafts) {
-    const related = draft.relatedId?.trim() || '_none';
+    const related = draft.relatedId?.trim();
+    if (!related) continue;
     const key = `${draft.channel}:${related}`;
     const bucket = byKey.get(key) ?? [];
     bucket.push(draft);

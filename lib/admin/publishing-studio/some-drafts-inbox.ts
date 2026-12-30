@@ -24,6 +24,7 @@ export const SOME_DRAFTS_STATUS_FILTER_LABELS: Record<SomeDraftsStatusFilter, st
   godkjent: 'Godkjent',
   scheduled: 'Planlagt',
   avvist: 'Avvist',
+  arkivert: 'Arkivert fra kø',
 };
 
 export const SOME_DRAFTS_PLATFORM_FILTER_OPTIONS: SomeDraftsPlatformFilter[] = [
