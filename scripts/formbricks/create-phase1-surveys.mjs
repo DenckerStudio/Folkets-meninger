@@ -191,11 +191,16 @@ async function upsertSurvey(def, actionClassForTrigger, languageSettings) {
 
   if (existing?.id && !forceUpdate) {
     const full = await management(`/api/v1/management/surveys/${encodeURIComponent(existing.id)}`);
-    console.log(`Hopper over eksisterende undersøkelse (bruk --update): ${def.name}`);
+    if (dryRun) {
+      console.log(`[dry-run] Ville hoppe over: ${def.name} (bruk --update for å endre)`);
+    } else {
+      console.log(`Hopper over eksisterende undersøkelse (bruk --update): ${def.name}`);
+    }
     return {
       surveyId: existing.id,
       questions: mapQuestionsFromExisting(full, def),
       updated: false,
+      skipped: true,
     };
   }
 
@@ -220,13 +225,14 @@ async function upsertSurvey(def, actionClassForTrigger, languageSettings) {
   }
 
   if (dryRun) {
-    console.log(
-      `[dry-run] ${existing?.id && forceUpdate ? 'Oppdatere' : existing?.id ? 'Hoppe over' : 'Opprette'}: ${def.name} (status ${body.status})`,
-    );
+    const verb =
+      existing?.id && forceUpdate ? 'Ville oppdatere' : existing?.id ? 'Ville hoppe over' : 'Ville opprette';
+    console.log(`[dry-run] ${verb}: ${def.name} (status ${body.status})`);
     return {
       surveyId: existing?.id ?? 'dry-run-survey',
       questions: questionMap,
       updated: Boolean(existing?.id && forceUpdate),
+      skipped: false,
     };
   }
 
@@ -259,8 +265,21 @@ async function closeEnpsSurvey(name) {
   console.log(`Avsluttet undersøkelse ${target.id} (${target.name}).`);
 }
 
+function surveyOutcomeVerb(result) {
+  if (dryRun) {
+    if (result.skipped) return 'Ville hoppe over';
+    if (result.updated) return 'Ville oppdatere';
+    return 'Ville opprette';
+  }
+  if (result.skipped) return 'Hopper over';
+  if (result.updated) return 'Oppdatert';
+  return 'Opprettet';
+}
+
 async function main() {
-  await assertTargetSurveysWritableBeforeWrites();
+  if (forceUpdate) {
+    await assertTargetSurveysWritableBeforeWrites();
+  }
 
   const languageSettings = await resolveNbSurveyLanguageSettings(management, workspaceId);
   if (dryRun) {
@@ -282,19 +301,19 @@ async function main() {
   );
 
   const first = await upsertSurvey(spec.surveys.firstVotePopup, firstAction, languageSettings);
-  console.log(`${first.updated ? 'Oppdatert' : 'Opprettet'} firstVotePopup`, first.surveyId);
+  console.log(`${surveyOutcomeVerb(first)} firstVotePopup`, first.surveyId);
   if (!dryRun) {
     writeManifest({ firstVotePopup: { surveyId: first.surveyId } });
   }
 
   const blog = await upsertSurvey(spec.surveys.blogInline, null, languageSettings);
-  console.log(`${blog.updated ? 'Oppdatert' : 'Opprettet'} blogInline`, blog.surveyId);
+  console.log(`${surveyOutcomeVerb(blog)} blogInline`, blog.surveyId);
   if (!dryRun) {
     writeManifest({ blogInline: { surveyId: blog.surveyId, questions: blog.questions } });
   }
 
   const search = await upsertSurvey(spec.surveys.searchInline, null, languageSettings);
-  console.log(`${search.updated ? 'Oppdatert' : 'Opprettet'} searchInline`, search.surveyId);
+  console.log(`${surveyOutcomeVerb(search)} searchInline`, search.surveyId);
   if (!dryRun) {
     writeManifest({ searchInline: { surveyId: search.surveyId, questions: search.questions } });
   }

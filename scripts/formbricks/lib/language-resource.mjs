@@ -1,7 +1,7 @@
 const NB_MANUAL_SETUP_MESSAGE =
-  'Fant ingen norsk (nb/no) språkressurs på eksisterende undersøkelser i workspace. ' +
-  'Sett norsk bokmål som standardspråk i Formbricks, eller opprett minst én undersøkelse med nb i languages[], ' +
-  'før du kjører skriptet. Språk-API (/management/languages) finnes ikke på Formbricks 6.2.0-instansen vår.';
+  'Fant ingen norsk språkressurs på languages[] til noen eksisterende undersøkelse i workspace. ' +
+  'Koble norsk bokmål (nb / nb-NO) til minst én undersøkelse i Formbricks — skriptet kopierer languages[] derfra. ' +
+  'Workspace-standard alene er ikke nok. Språk-API (/management/languages) finnes ikke på Formbricks 6.2.0-instansen vår.';
 
 function readSurveyRows(data) {
   if (Array.isArray(data)) return data;
@@ -9,14 +9,21 @@ function readSurveyRows(data) {
   return [];
 }
 
-function languageCodeMatches(lang) {
-  if (!lang || typeof lang !== 'object') return false;
-  const code = lang.code;
-  const alias = lang.alias;
-  return code === 'no' || code === 'nb' || alias === 'nb' || alias === 'no';
+const NORWEGIAN_LANGUAGE_CODES = new Set(['nb', 'no', 'nb-no', 'no-no']);
+
+function normalizeLanguageCode(value) {
+  if (typeof value !== 'string') return '';
+  return value.trim().toLowerCase();
 }
 
-function pickNbLanguageEntry(survey) {
+export function languageCodeMatches(lang) {
+  if (!lang || typeof lang !== 'object') return false;
+  const code = normalizeLanguageCode(lang.code);
+  const alias = normalizeLanguageCode(lang.alias);
+  return NORWEGIAN_LANGUAGE_CODES.has(code) || NORWEGIAN_LANGUAGE_CODES.has(alias);
+}
+
+export function pickNbLanguageEntry(survey) {
   const rows = survey?.languages;
   if (!Array.isArray(rows)) return null;
   for (const entry of rows) {

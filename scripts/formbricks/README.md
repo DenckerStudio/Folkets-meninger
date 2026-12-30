@@ -23,7 +23,7 @@ Formbricks 6.2.0 på vår instans har ikke `/management/languages`. Skriptet **k
 
 Knappetekster på spørsmål: `buttonLabel` **Send** / **Tilbake** (siste = Send). `singleUse`: `{ enabled: false, isEncrypted: true }`.
 
-`--dry-run` validerer og logger planlagte endringer uten POST/PUT eller manifest-skriving. Før første skriving sjekkes at ingen målundersøkelse har aktiv status (kun `draft` / `paused` tillates for `--update`).
+`--dry-run` validerer og logger planlagte endringer uten POST/PUT eller manifest-skriving («Ville opprette» / «Ville oppdatere»). Med `--update` sjekkes at ingen målundersøkelse har aktiv status før skriving (kun `draft` / `paused` tillates).
 
 ### Validering
 
