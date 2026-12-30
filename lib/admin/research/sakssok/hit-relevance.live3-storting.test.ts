@@ -8,6 +8,7 @@ import {
   filterSourceHits,
   filterStortingetPublicationsAfterEnrich,
   passesStortingetDossierRelevance,
+  passesStortingetFetchedBodyRelevance,
   stortingetPublicationNeedsDeferredRelevance,
 } from '@/lib/admin/research/sakssok/hit-relevance';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
@@ -127,5 +128,50 @@ assert.deepEqual(
   bompengerKept.map((h) => h.id),
   ['innst240'],
 );
+
+const ulvProfile = createRelevanceProfile({
+  corpusHays: [],
+  query: 'ulvejakt',
+});
+
+const innst115Ulve: SakssokSourceHit = {
+  id: 'innst115s',
+  title: 'Innst. 115 S (2026-2027) - stortinget.no',
+  url: 'https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2026-2027/inns-202627-115s/',
+  domain: 'stortinget.no',
+  snippet: 'Du bruker en gammel nettleser.',
+  bodyText: `Komiteen viser til lovforslag 343 L og 436 L om rovvilt og ulv.
+Flertallet mener lisensfelling og begrenset ulvejakt er nødvendig for å beskytte tamrein og sau.
+Ulvebestanden har økt, og flere grupper peker på konflikter mellom ulv og næringsinteresser.
+Mindretallet vil styrke vernet av ulv og redusere kvoten for felte ulver i utmark.`,
+  sourceType: 'stortinget',
+  publishedAt: null,
+};
+
+assert.ok(passesStortingetFetchedBodyRelevance(innst115Ulve.bodyText!, ulvProfile));
+assert.ok(passesStortingetDossierRelevance(innst115Ulve, ulvProfile));
+
+const ulvKept = filterStortingetPublicationsAfterEnrich(
+  [innst115Ulve, offTopicPensjon],
+  ulvProfile,
+);
+assert.deepEqual(
+  ulvKept.map((h) => h.id),
+  ['innst115s'],
+);
+
+const ulvStemOnlyBody =
+  `${'Lovforslag 343 L og 436 L om rovvilt og forvaltning. '.repeat(12)}` +
+  'Lisensfelling av ulv i Hedmark og Trøndelag. Bestandsmål for ulv i norsk utmark. '.repeat(
+    6,
+  );
+const innst115Stem: SakssokSourceHit = {
+  ...innst115Ulve,
+  id: 'innst115s-stem',
+  bodyText: ulvStemOnlyBody,
+};
+assert.ok(!ulvStemOnlyBody.includes('ulvejakt'));
+assert.ok(passesStortingetFetchedBodyRelevance(ulvStemOnlyBody, ulvProfile));
+assert.ok(passesStortingetDossierRelevance(innst115Stem, ulvProfile));
 
 console.log('lib/admin/research/sakssok/hit-relevance.live3-storting.test.ts: ok');

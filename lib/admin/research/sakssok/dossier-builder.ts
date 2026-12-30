@@ -16,6 +16,7 @@ import {
 } from '@/lib/admin/research/sakssok/local-ai';
 import { argumentQuoteDedupeKey } from '@/lib/admin/research/sakssok/argument-quote';
 import { presentSourceHit } from '@/lib/admin/research/sakssok/source-hit-presentation';
+import { canonicalSakssokSourceUrl } from '@/lib/admin/research/sakssok/source-url-canonical';
 import { enrichHitForArgumentExtraction } from '@/lib/admin/research/sakssok/search-sources';
 import type {
   SakssokArgumentExtractionDiagnostic,
@@ -58,7 +59,7 @@ function claimFromHit(
   const holder = holderOverride?.trim() || extractPositionHolderLabel(text);
   const base = {
     text: text.trim(),
-    url: hit.url,
+    url: canonicalSakssokSourceUrl(hit.url) || hit.url,
     date: resolveHitIsoDate(hit, { bodyText: sourceText }),
     source_label: holder ? `${holder} · ${sourceLabelForHit(hit)}` : sourceLabelForHit(hit),
     holder_kind: holderKindForHit(hit),

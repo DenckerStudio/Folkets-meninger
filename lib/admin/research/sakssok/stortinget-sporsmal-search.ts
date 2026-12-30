@@ -2,10 +2,15 @@ import { meilisearchSearch, type MeilisearchRequestResult } from '@/lib/meilisea
 import { meilisearchIndexUid } from '@/lib/meilisearch/config';
 import { meiliHitToPublicHit } from '@/lib/meilisearch/map-documents';
 import { parseMeiliDocumentId } from '@/lib/meilisearch/types';
-import { meaningfulQueryTerms } from '@/lib/admin/research/sakssok/query-terms';
+import { distinctiveSearchTerms } from '@/lib/admin/research/sakssok/distinctive-query-terms';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
+import {
+  rankSporsmalDatabaseRows,
+  type SporsmalDbRow,
+} from '@/lib/admin/research/sakssok/stortinget-sporsmal-db-rank';
 import { getServiceSupabase } from '@/lib/supabase';
 import { stortingetSkriftligSporsmalPublicUrl } from '@/lib/stortinget-sporsmal/public-url';
+import { meaningfulQueryTerms } from '@/lib/admin/research/sakssok/query-terms';
 
 export function extractDocument15NumberRefs(text: string): string[] {
   const refs = new Set<string>();
@@ -99,50 +104,49 @@ async function searchSporsmalInMeili(query: string, limit: number): Promise<Saks
   return hits;
 }
 
-function scoreSporsmalRow(
-  row: { title: string; question_text: string; answer_text: string | null },
-  terms: string[],
-): number {
-  const hay = `${row.title}\n${row.question_text}\n${row.answer_text ?? ''}`.toLowerCase();
-  let score = 0;
-  for (const term of terms) {
-    if (term.length < 3) continue;
-    if (hay.includes(term.toLowerCase())) score += 1;
-  }
-  return score;
-}
-
-async function searchSporsmalInDatabase(query: string, limit: number): Promise<SakssokSourceHit[]> {
-  const terms = sporsmalSearchTerms(query, '').slice(0, 8);
-  if (terms.length === 0) return [];
+async function fetchSporsmalRowsForTerm(term: string): Promise<SporsmalDbRow[]> {
+  const safe = term.replace(/[%_]/g, '').slice(0, 40);
+  if (safe.length < 3) return [];
   const supabase = getServiceSupabase();
-  const orFilters = terms
-    .map((t) => t.replace(/[%_]/g, '').slice(0, 40))
-    .filter((t) => t.length >= 3)
-  const orClause = orFilters
-    .flatMap((t) => [
-      `title.ilike.%${t}%`,
-      `question_text.ilike.%${t}%`,
-      `answer_text.ilike.%${t}%`,
-    ])
-    .join(',');
-  if (!orClause) return [];
+  const orClause = [
+    `title.ilike.%${safe}%`,
+    `question_text.ilike.%${safe}%`,
+    `answer_text.ilike.%${safe}%`,
+  ].join(',');
   const { data, error } = await supabase
     .from('stortinget_sporsmal')
     .select('id, title, question_text, answer_text, datert_dato')
     .eq('sporsmal_type', 'skriftlig')
     .or(orClause)
-    .order('datert_dato', { ascending: false })
-    .limit(Math.max(limit * 4, 24));
+    .limit(120);
   if (error || !data) return [];
-  const scored = data
-    .map((row) => ({
-      row: row as Parameters<typeof rowToHit>[0],
-      score: scoreSporsmalRow(row as Parameters<typeof scoreSporsmalRow>[0], terms),
-    }))
-    .filter((entry) => entry.score > 0)
-    .sort((a, b) => b.score - a.score);
-  return scored.slice(0, limit).map((entry) => rowToHit(entry.row));
+  return data as SporsmalDbRow[];
+}
+
+async function searchSporsmalInDatabase(query: string, limit: number): Promise<SakssokSourceHit[]> {
+  const distinctive = distinctiveSearchTerms(sporsmalSearchTerms(query, ''));
+  if (distinctive.length === 0) return [];
+
+  const byId = new Map<number, SporsmalDbRow>();
+  for (const ref of extractDocument15NumberRefs(query)) {
+    const num = ref.split(':')[1]?.trim();
+    if (!num) continue;
+    for (const row of await fetchSporsmalRowsForTerm(`15:${num}`)) {
+      byId.set(row.id, row);
+    }
+    for (const row of await fetchSporsmalRowsForTerm(num)) {
+      byId.set(row.id, row);
+    }
+  }
+
+  for (const term of distinctive.slice(0, 8)) {
+    for (const row of await fetchSporsmalRowsForTerm(term)) {
+      byId.set(row.id, row);
+    }
+  }
+
+  const ranked = rankSporsmalDatabaseRows([...byId.values()], query, limit);
+  return ranked.map((row) => rowToHit(row));
 }
 
 export async function searchStortingetSporsmalHits(

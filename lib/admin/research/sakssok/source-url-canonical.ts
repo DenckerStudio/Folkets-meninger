@@ -8,14 +8,19 @@ export function canonicalSakssokSourceUrl(url: string): string {
     const parsed = new URL(raw);
     parsed.hash = '';
     parsed.hostname = parsed.hostname.toLowerCase().replace(/^www\./, '');
-    if (parsed.searchParams.has('all')) {
-      parsed.searchParams.delete('all');
+    parsed.searchParams.delete('all');
+    if (parsed.searchParams.get('m') === '0') {
+      parsed.searchParams.delete('m');
     }
     parsed.searchParams.sort();
     const qs = parsed.searchParams.toString();
     return `${parsed.origin}${parsed.pathname}${qs ? `?${qs}` : ''}`;
   } catch {
-    return raw.toLowerCase().replace(/\?all=true(&|$)/i, '').replace(/[?&]$/, '');
+    return raw
+      .toLowerCase()
+      .replace(/\?all=true(&|$)/i, '?')
+      .replace(/([?&])m=0(&|$)/gi, '$1')
+      .replace(/[?&]$/, '');
   }
 }
 

@@ -7,11 +7,16 @@ import {
   textRelevanceScore,
   type SakssokRelevanceProfile,
 } from '@/lib/admin/research/sakssok/query-terms';
+import { escapeRegExp, haystackContainsVariant } from '@/lib/admin/research/sakssok/norwegian-query';
+import { scoreHaystackWithConcepts } from '@/lib/admin/research/sakssok/relevance-scoring';
 import {
   buildSubjectMatterProfile,
+  compoundParaphraseMatch,
   haystackMatchesAnyEurLexEnglishQuery,
   haystackMatchesSubjectMatter,
   haystackMatchesSubjectMatterRelaxed,
+  isBroadSubjectToken,
+  subjectMatterMatchScore,
 } from '@/lib/admin/research/sakssok/subject-matter';
 
 export function haystackForHit(hit: SakssokSourceHit): string {
@@ -46,6 +51,85 @@ export function isStortingetSubstantivePublicationUrl(url: string): boolean {
   );
 }
 
+function countTokenOccurrencesInHaystack(haystack: string, token: string): number {
+  const variant = token.toLowerCase();
+  if (variant.length < 3) return 0;
+  const re = new RegExp(`(?:^|[^a-zæøå])${escapeRegExp(variant)}(?:[^a-zæøå]|$)`, 'gi');
+  return haystack.match(re)?.length ?? 0;
+}
+
+/** Sammensatte søkeord kan omtales med stammen i fulltekst (f.eks. «ulv» i innstilling om ulvejakt). */
+function distinctiveCompoundPrefixOccurrences(haystack: string, token: string): number {
+  if (token.length < 6) return 0;
+  let best = 0;
+  for (let prefixLen = Math.min(5, token.length - 2); prefixLen >= 3; prefixLen -= 1) {
+    const prefix = token.slice(0, prefixLen).toLowerCase();
+    if (prefix.length < 3) continue;
+    const count = countTokenOccurrencesInHaystack(haystack, prefix);
+    if (count > best) best = count;
+  }
+  return best;
+}
+
+/** Etter fulltekst: hold dokumenter der emnet faktisk diskuteres (tetthet av distinkte query-ord). */
+export function passesStortingetFetchedBodyRelevance(
+  body: string,
+  profile: SakssokRelevanceProfile,
+): boolean {
+  const text = body.trim();
+  if (text.length < 280) return false;
+
+  const subject = subjectForProfile(profile);
+  if (haystackMatchesSubjectMatterRelaxed(text, subject)) return true;
+  if (subjectMatterMatchScore(text, subject) >= 0.16) return true;
+
+  const subjectDistinctive = profile.concepts.filter(
+    (c) => c.distinctive && profile.subjectConceptIds.has(c.id),
+  );
+  let occurrenceWeight = 0;
+  let matchedDistinctiveConcepts = 0;
+  for (const concept of subjectDistinctive) {
+    let conceptMatched = false;
+    for (const variant of concept.variants) {
+      if (variant.length < 3) continue;
+      if (!haystackContainsVariant(text, variant)) continue;
+      conceptMatched = true;
+      occurrenceWeight += Math.min(5, countTokenOccurrencesInHaystack(text, variant));
+    }
+    if (conceptMatched) matchedDistinctiveConcepts += 1;
+  }
+
+  for (const token of subject.primaryTokens) {
+    if (isBroadSubjectToken(token, subject)) continue;
+    if (profile.subjectConceptIds.size > 0 && !profile.subjectConceptIds.has(token)) continue;
+    const prefixHits = distinctiveCompoundPrefixOccurrences(text, token);
+    if (prefixHits >= 2) {
+      occurrenceWeight += Math.min(6, prefixHits);
+      matchedDistinctiveConcepts += 1;
+      continue;
+    }
+    if (token.length < 7) continue;
+    if (!compoundParaphraseMatch(text, token)) continue;
+    occurrenceWeight += Math.min(4, countTokenOccurrencesInHaystack(text, token));
+    matchedDistinctiveConcepts += 1;
+  }
+
+  if (subjectDistinctive.length >= 2) {
+    if (matchedDistinctiveConcepts >= 2) return true;
+    if (matchedDistinctiveConcepts >= 1 && occurrenceWeight >= 4) return true;
+  } else if (matchedDistinctiveConcepts >= 1 && occurrenceWeight >= 2) {
+    return true;
+  }
+
+  const conceptScore = scoreHaystackWithConcepts(
+    text,
+    profile.concepts,
+    profile.documentFrequencies,
+    profile.corpusSize,
+  );
+  return conceptScore.matchedDistinctive >= 1 && conceptScore.score >= 0.42;
+}
+
 /** Storting: emne kan stå i snippet/fulltekst — ikke bare korttittel som «Innst. 120 S». */
 export function passesStortingetDossierRelevance(
   hit: SakssokSourceHit,
@@ -57,6 +141,7 @@ export function passesStortingetDossierRelevance(
   if (haystackMatchesSubjectMatterRelaxed(hay, subject)) return true;
   const body = hit.bodyText?.trim() ?? '';
   if (body.length >= 80 && haystackMatchesSubjectMatterRelaxed(body, subject)) return true;
+  if (passesStortingetFetchedBodyRelevance(body, profile)) return true;
   return false;
 }
 
