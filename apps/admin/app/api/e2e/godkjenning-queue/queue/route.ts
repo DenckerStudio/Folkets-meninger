@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { assertGodkjenningQueueE2eApiEnabled } from '@/lib/admin/godkjenning/e2e-api-guard';
+import { godkjenningHref } from '@/lib/admin/hub-routes';
 import { e2eListGodkjenningArchived } from '@/lib/admin/godkjenning/e2e-archive-store';
 import { e2eListGodkjenningQueueItems } from '@/lib/admin/godkjenning/e2e-queue-store';
 import type { EditorialQueueItem } from '@/lib/admin/redaksjonspult/types';
@@ -32,8 +33,9 @@ export async function GET(request: Request) {
         sourceCount: 0,
         factReceiptReadiness: 'mangler',
         priority: 0,
-        reviewHref: '',
+        reviewHref: godkjenningHref('alle', { item: row.itemKey }),
         hint: row.reason,
+        canRestoreFromQueueArchive: true,
       };
     });
     return NextResponse.json({
