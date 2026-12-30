@@ -4,28 +4,39 @@ import { listPublishedBlogPosts } from '@/lib/blog/service';
 import { routes, PUBLIC_APP_URL } from '@/lib/routes';
 import { getPollTotals } from '@/lib/polls/service';
 import { getServiceSupabase } from '@/lib/supabase';
+import { logPostgrestError } from '@/lib/admin/postgrest-error';
 import { evaluateFreshness } from '@/lib/freshness/evaluate';
 import { loadFreshnessFactsForStortingetIssue } from '@/lib/freshness/load-facts';
-import { buildSomeMotorStortingetActivityCandidates } from '@/lib/admin/publishing-studio/some-motor/stortinget-activity-candidates';
-import { readSomeMotorFreshnessConfig } from '@/lib/admin/publishing-studio/some-motor/config';
 import type { BlogPostPick, PollPickRow, StortingPickRow } from '@/lib/admin/nyhetsbrev/select-content';
 import type { NyhetsbrevWeekWindow } from '@/lib/admin/nyhetsbrev/window';
 import { loadNyhetsbrevWeekStats } from '@/lib/admin/nyhetsbrev/weekly-stats';
 import type { NyhetsbrevWeekStats } from '@/lib/admin/nyhetsbrev/types';
+import { NyhetsbrevSourceLoadError } from '@/lib/admin/nyhetsbrev/load-errors';
+import { filterRecentlyVotedFromSaksgang } from '@/lib/weekly-overview';
+import type { StortingetSakDetail } from '@/lib/stortinget';
+import { formatNorwegianDateForDisplay } from '@/lib/format/date';
+import { formatStortingVoteTeaser } from '@/lib/admin/nyhetsbrev/storting-vote-teaser';
 
 const STALE_DAYS = 90;
 
 export async function loadNyhetsbrevBlogPicks(window: NyhetsbrevWeekWindow): Promise<BlogPostPick[]> {
-  const posts = await listPublishedBlogPosts(40).catch(() => []);
+  let posts: Awaited<ReturnType<typeof listPublishedBlogPosts>>;
+  try {
+    posts = await listPublishedBlogPosts(80);
+  } catch {
+    throw new NyhetsbrevSourceLoadError('Kunne ikke hente blogginnlegg fra CMS.');
+  }
+
   return posts
     .map((post) => ({
       id: post.slug,
       slug: post.slug,
       title: post.title,
-      publishedAtIso: post.published_at ?? post.updated_at ?? new Date(0).toISOString(),
+      publishedAtIso: post.published_at ?? post.updated_at ?? '',
       url: `${PUBLIC_APP_URL}${routes.bloggPost(post.slug)}`,
     }))
     .filter((post) => {
+      if (!post.publishedAtIso) return false;
       const published = new Date(post.publishedAtIso);
       return (
         !Number.isNaN(published.getTime()) &&
@@ -35,45 +46,93 @@ export async function loadNyhetsbrevBlogPicks(window: NyhetsbrevWeekWindow): Pro
     });
 }
 
-export async function loadNyhetsbrevPollPicks(window: NyhetsbrevWeekWindow): Promise<PollPickRow[]> {
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return [];
+async function loadPollIdsWithVotesInWindow(window: NyhetsbrevWeekWindow): Promise<Set<string>> {
   const service = getServiceSupabase();
-  const { data } = await service
-    .from('polls')
-    .select('id, title, status, created_at, stortinget_issue_id, track')
-    .in('status', ['open', 'closed'])
-    .order('created_at', { ascending: false })
-    .limit(40);
+  const { data, error } = await service
+    .from('poll_votes')
+    .select('poll_id')
+    .gte('created_at', window.start.toISOString())
+    .lte('created_at', window.end.toISOString())
+    .limit(5000);
+  if (error) {
+    logPostgrestError('[admin/nyhetsbrev] poll_votes window', error);
+    throw new NyhetsbrevSourceLoadError('Kunne ikke hente avstemninger med aktivitet i perioden.');
+  }
+  return new Set((data ?? []).map((row) => String(row.poll_id)));
+}
 
-  const rows = data ?? [];
+export async function loadNyhetsbrevPollPicks(window: NyhetsbrevWeekWindow): Promise<PollPickRow[]> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+    throw new NyhetsbrevSourceLoadError('Supabase service role mangler.');
+  }
+  const service = getServiceSupabase();
+  const votesInWindow = await loadPollIdsWithVotesInWindow(window);
+
+  const [createdRes, openRes] = await Promise.all([
+    service
+      .from('polls')
+      .select('id, title, status, created_at, stortinget_issue_id, track')
+      .in('status', ['open', 'closed'])
+      .gte('created_at', window.start.toISOString())
+      .lte('created_at', window.end.toISOString()),
+    service
+      .from('polls')
+      .select('id, title, status, created_at, stortinget_issue_id, track')
+      .eq('status', 'open')
+      .order('created_at', { ascending: false })
+      .limit(120),
+  ]);
+
+  if (createdRes.error || openRes.error) {
+    logPostgrestError('[admin/nyhetsbrev] polls query', createdRes.error ?? openRes.error);
+    throw new NyhetsbrevSourceLoadError('Kunne ikke hente avstemninger.');
+  }
+
+  type PollRow = NonNullable<typeof createdRes.data>[number];
+  const byId = new Map<string, PollRow>();
+  for (const row of [...(createdRes.data ?? []), ...(openRes.data ?? [])]) {
+    byId.set(String(row.id), row);
+  }
+
   const out: PollPickRow[] = [];
-  for (const row of rows) {
+  for (const row of byId.values()) {
     const id = String(row.id);
-    const pollId = id;
+    const createdAtIso = String(row.created_at ?? '');
+    const created = new Date(createdAtIso);
+    const createdInWindow =
+      !Number.isNaN(created.getTime()) &&
+      created.getTime() >= window.start.getTime() &&
+      created.getTime() <= window.end.getTime();
+    const hadVotesInWindow = votesInWindow.has(id);
+    if (!createdInWindow && !hadVotesInWindow) continue;
+
     const issueId =
       typeof row.stortinget_issue_id === 'string' ? row.stortinget_issue_id.trim() : null;
     const url = issueId
       ? `${PUBLIC_APP_URL}${routes.sak(issueId)}`
       : `${PUBLIC_APP_URL}${routes.avstemninger}`;
-    const totals = await getPollTotals(pollId).catch(() => null);
+
+    const totals = await getPollTotals(id).catch(() => null);
     const total = totals?.total ?? 0;
     const ja = totals?.ja ?? 0;
     const nei = totals?.nei ?? 0;
     const blank = totals?.blank ?? 0;
+
     out.push({
       id,
       title: String(row.title ?? 'Avstemning').trim() || 'Avstemning',
       status: String(row.status ?? ''),
-      createdAtIso: String(row.created_at ?? ''),
+      createdAtIso,
       issueId,
       url,
       totalVotes: total,
       jaPercent: total > 0 ? Math.round((ja / total) * 100) : null,
       neiPercent: total > 0 ? Math.round((nei / total) * 100) : null,
       blankPercent: total > 0 ? Math.round((blank / total) * 100) : null,
+      votesInWindow: hadVotesInWindow,
     });
   }
-  void window;
+
   return out;
 }
 
@@ -83,42 +142,57 @@ async function isIssueStale(issueId: string, now: Date): Promise<boolean> {
   return decision.reason === 'stale_no_exception';
 }
 
-export async function loadNyhetsbrevStortingPicks(now: Date): Promise<StortingPickRow[]> {
-  const config = readSomeMotorFreshnessConfig();
-  const candidates = await buildSomeMotorStortingetActivityCandidates(now, config);
-  const out: StortingPickRow[] = [];
+export async function loadNyhetsbrevStortingPicks(
+  window: NyhetsbrevWeekWindow,
+  now: Date,
+): Promise<StortingPickRow[]> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+    throw new NyhetsbrevSourceLoadError('Supabase service role mangler.');
+  }
 
-  for (const candidate of candidates) {
-    const issueId = candidate.issueId ?? candidate.relatedId;
-    if (!issueId) continue;
-    if (await isIssueStale(issueId, now)) continue;
-    const verifiedDates = Array.isArray(candidate.factReceipt.verifiedDates)
-      ? candidate.factReceipt.verifiedDates
-      : [];
-    const firstDate = verifiedDates[0];
-    const firstValue = typeof firstDate?.value === 'string' ? firstDate.value : '';
-    const activityAtIso = firstValue.includes('T')
-      ? firstValue
-      : `${firstValue || now.toISOString().slice(0, 10)}T12:00:00.000Z`;
-    const milestone = candidate.sakMilestone ?? '';
-    const importanceScore =
-      milestone.startsWith('vote:') ? 100 : milestone.startsWith('soon:') ? 80 : 50;
-    const firstSource = Array.isArray(candidate.factReceipt.sources)
-      ? candidate.factReceipt.sources[0]
-      : null;
-    const reason =
-      (typeof firstDate?.label === 'string' ? firstDate.label : null) ??
-      (typeof firstSource?.label === 'string' ? firstSource.label : null) ??
-      'Aktivitet på Stortinget';
+  const service = getServiceSupabase();
+  const { data, error } = await service
+    .from('stortinget_issues')
+    .select('id, title, detail_json')
+    .eq('ferdigbehandlet', true)
+    .not('detail_json', 'is', null)
+    .order('last_updated_at', { ascending: false, nullsFirst: false })
+    .limit(200);
+
+  if (error) {
+    logPostgrestError('[admin/nyhetsbrev] stortinget issues', error);
+    throw new NyhetsbrevSourceLoadError('Kunne ikke hente Storting-saker.');
+  }
+
+  const issueRows = (data ?? []) as Array<{
+    id: string;
+    title: string | null;
+    detail_json: unknown;
+  }>;
+  const voted = filterRecentlyVotedFromSaksgang(issueRows, {
+    pastStart: window.start,
+    now: window.end,
+  });
+  const issueById = new Map(issueRows.map((row) => [String(row.id), row]));
+
+  const out: StortingPickRow[] = [];
+  for (const row of voted) {
+    if (await isIssueStale(row.id, now)) continue;
+    const detail = issueById.get(row.id)?.detail_json as StortingetSakDetail | null | undefined;
+    const voteTeaser = formatStortingVoteTeaser(detail);
+    if (!voteTeaser) continue;
+
+    const activityAtIso = row.votedAt.toISOString();
     out.push({
-      issueId,
-      title: candidate.relatedTitle?.trim() || `Sak ${issueId}`,
-      url: candidate.canonicalUrl,
-      reasonLabel: reason,
+      issueId: row.id,
+      title: row.title?.trim() || `Sak ${row.id}`,
+      url: `${PUBLIC_APP_URL}${routes.sak(row.id)}`,
+      reasonLabel: `${formatNorwegianDateForDisplay(activityAtIso)}: ${voteTeaser}`,
       activityAtIso,
-      importanceScore,
+      importanceScore: 100,
     });
   }
+
   return out;
 }
 

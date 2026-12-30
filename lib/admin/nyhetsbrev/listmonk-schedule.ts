@@ -1,12 +1,16 @@
 import {
-  resolveListmonkApiBase,
-  resolveListmonkAuthHeader,
-} from '@/lib/admin/redaksjonell-kalender/channel-env';
-import { createListmonkDraftCampaign } from '@/lib/admin/publishing-studio/weekly-newsletter/listmonk-client';
+  cancelListmonkCampaign,
+  createListmonkNewsletterDraftCampaign,
+  setListmonkCampaignScheduled,
+  updateListmonkCampaignContent,
+} from '@/lib/admin/nyhetsbrev/listmonk-campaign';
+import { resolveListmonkNewsletterListConfig } from '@/lib/admin/nyhetsbrev/listmonk-config';
 
 export type ListmonkScheduleResult =
   | { ok: true; campaignId: number; scheduledAtIso: string }
   | { ok: false; error: string; status: number };
+
+export type ListmonkPersistCampaignRef = (campaignId: number) => Promise<boolean>;
 
 export async function createOrScheduleListmonkNewsletter(input: {
   existingCampaignRef: string | null;
@@ -14,11 +18,11 @@ export async function createOrScheduleListmonkNewsletter(input: {
   subject: string;
   bodyHtml: string;
   scheduledAtIso: string;
+  persistCampaignRef: ListmonkPersistCampaignRef;
 }): Promise<ListmonkScheduleResult> {
-  const base = resolveListmonkApiBase();
-  const auth = resolveListmonkAuthHeader();
-  if (!base || !auth) {
-    return { ok: false, error: 'Listmonk API er ikke konfigurert.', status: 503 };
+  const config = resolveListmonkNewsletterListConfig();
+  if (!config.ok) {
+    return { ok: false, error: config.error, status: config.status };
   }
 
   let campaignId: number | null = null;
@@ -29,52 +33,42 @@ export async function createOrScheduleListmonkNewsletter(input: {
   }
 
   if (campaignId == null) {
-    const created = await createListmonkDraftCampaign({
+    const created = await createListmonkNewsletterDraftCampaign({
       name: input.name,
       subject: input.subject,
-      body: input.bodyHtml,
+      bodyHtml: input.bodyHtml,
     });
     if (!created.ok) {
       return { ok: false, error: created.error, status: created.status };
     }
     campaignId = created.campaignId;
+    const stored = await input.persistCampaignRef(campaignId);
+    if (!stored) {
+      return {
+        ok: false,
+        error: 'Listmonk-kampanje ble opprettet, men lokal referanse kunne ikke lagres.',
+        status: 502,
+      };
+    }
   }
 
-  const url = `${base.replace(/\/+$/, '')}/api/campaigns/${campaignId}`;
-  const payload = {
-    send_at: input.scheduledAtIso,
-    status: 'scheduled',
-    subject: input.subject.slice(0, 240),
-    body: input.bodyHtml,
-  };
-
-  const res = await fetch(url, {
-    method: 'PUT',
-    headers: {
-      Authorization: auth,
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(payload),
+  const updated = await updateListmonkCampaignContent({
+    campaignId,
+    name: input.name,
+    subject: input.subject,
+    bodyHtml: input.bodyHtml,
+    sendAtIso: input.scheduledAtIso,
   });
-
-  if (!res.ok) {
-    return {
-      ok: false,
-      error: `Listmonk avviste planlegging (HTTP ${res.status}).`,
-      status: res.status,
-    };
+  if (!updated.ok) {
+    return { ok: false, error: updated.error, status: updated.status };
   }
 
-  const json = (await res.json().catch(() => null)) as { data?: { status?: string } } | null;
-  const status = json?.data?.status?.toLowerCase() ?? 'scheduled';
-  if (status !== 'scheduled' && status !== 'draft') {
-    return {
-      ok: false,
-      error: `Listmonk returnerte uventet status «${status}».`,
-      status: 409,
-    };
+  const scheduled = await setListmonkCampaignScheduled(campaignId);
+  if (!scheduled.ok) {
+    return { ok: false, error: scheduled.error, status: scheduled.status };
   }
 
   return { ok: true, campaignId, scheduledAtIso: input.scheduledAtIso };
 }
+
+export { cancelListmonkCampaign };

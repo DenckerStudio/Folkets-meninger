@@ -7,7 +7,10 @@ import { renderNyhetsbrevBodyHtml } from '@/lib/admin/nyhetsbrev/build-html';
 import { parseNyhetsbrevItems, parseNyhetsbrevWeeklySources } from '@/lib/admin/nyhetsbrev/parse';
 
 const NEWSLETTER_SELECT =
-  'id, workflow_status, draft_name, subject, preheader, intro_text, body_html, weekly_sources, items, scheduled_at, listmonk_campaign_ref, generation_fingerprint, internal_fact_receipt, created_at, updated_at';
+  'id, workflow_status, draft_name, subject, preheader, intro_text, body_html, weekly_sources, items, scheduled_at, listmonk_campaign_ref, generation_fingerprint, internal_fact_receipt, approved_by, approved_at, created_at, updated_at';
+
+const EDITABLE_STATUSES = new Set(['til_godkjenning', 'draft']);
+const APPROVABLE_STATUSES = new Set(['til_godkjenning', 'draft']);
 
 export type NyhetsbrevDraftRow = {
   id: string;
@@ -22,9 +25,16 @@ export type NyhetsbrevDraftRow = {
   scheduledAt: string | null;
   listmonkCampaignRef: string | null;
   generationFingerprint: string | null;
+  approvedBy: string | null;
+  approvedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
+
+export type FingerprintLookupResult =
+  | { status: 'found'; row: NyhetsbrevDraftRow }
+  | { status: 'none' }
+  | { status: 'error'; error: string };
 
 function parseRow(raw: Record<string, unknown>): NyhetsbrevDraftRow {
   return {
@@ -42,6 +52,8 @@ function parseRow(raw: Record<string, unknown>): NyhetsbrevDraftRow {
       typeof raw.listmonk_campaign_ref === 'string' ? raw.listmonk_campaign_ref : null,
     generationFingerprint:
       typeof raw.generation_fingerprint === 'string' ? raw.generation_fingerprint : null,
+    approvedBy: typeof raw.approved_by === 'string' ? raw.approved_by : null,
+    approvedAt: typeof raw.approved_at === 'string' ? raw.approved_at : null,
     createdAt: String(raw.created_at ?? ''),
     updatedAt: String(raw.updated_at ?? ''),
   };
@@ -49,19 +61,19 @@ function parseRow(raw: Record<string, unknown>): NyhetsbrevDraftRow {
 
 export async function findNyhetsbrevDraftByFingerprint(
   fingerprint: string,
-): Promise<NyhetsbrevDraftRow | null> {
+): Promise<FingerprintLookupResult> {
   const service = getServiceSupabase();
   const { data, error } = await service
     .from('publishing_newsletter_drafts')
     .select(NEWSLETTER_SELECT)
     .eq('generation_fingerprint', fingerprint)
-    .neq('workflow_status', 'avvist')
     .maybeSingle();
   if (error) {
     logPostgrestError('[admin/nyhetsbrev] fingerprint lookup', error);
-    return null;
+    return { status: 'error', error: error.message };
   }
-  return data ? parseRow(data as Record<string, unknown>) : null;
+  if (!data) return { status: 'none' };
+  return { status: 'found', row: parseRow(data as Record<string, unknown>) };
 }
 
 export async function insertNyhetsbrevAutoDraft(input: {
@@ -74,7 +86,11 @@ export async function insertNyhetsbrevAutoDraft(input: {
   items: NyhetsbrevDraftItem[];
   weeklySources: NyhetsbrevWeeklySources;
   internalFactReceipt: Record<string, unknown>;
-}): Promise<{ ok: true; draftId: string } | { ok: false; error?: string }> {
+}): Promise<
+  | { ok: true; draftId: string }
+  | { ok: false; duplicate: true; draftId?: string }
+  | { ok: false; duplicate: false; error: string }
+> {
   const service = getServiceSupabase();
   const { data, error } = await service
     .from('publishing_newsletter_drafts')
@@ -94,8 +110,15 @@ export async function insertNyhetsbrevAutoDraft(input: {
     .single();
 
   if (error) {
+    if (error.code === '23505') {
+      const existing = await findNyhetsbrevDraftByFingerprint(input.fingerprint);
+      if (existing.status === 'found') {
+        return { ok: false, duplicate: true, draftId: existing.row.id };
+      }
+      return { ok: false, duplicate: true };
+    }
     logPostgrestError('[admin/nyhetsbrev] insert auto draft', error);
-    return { ok: false, error: error.message };
+    return { ok: false, duplicate: false, error: error.message };
   }
   return { ok: true, draftId: String(data.id) };
 }
@@ -151,6 +174,23 @@ export async function listNyhetsbrevHistory(limit = 20): Promise<NyhetsbrevDraft
     .filter((row) => row.weeklySources != null);
 }
 
+export async function persistNyhetsbrevListmonkCampaignRef(
+  id: string,
+  campaignRef: string,
+): Promise<boolean> {
+  const service = getServiceSupabase();
+  const { error } = await service
+    .from('publishing_newsletter_drafts')
+    .update({ listmonk_campaign_ref: campaignRef })
+    .eq('id', id)
+    .in('workflow_status', [...APPROVABLE_STATUSES, 'godkjent']);
+  if (error) {
+    logPostgrestError('[admin/nyhetsbrev] persist listmonk ref', error);
+    return false;
+  }
+  return true;
+}
+
 export async function updateNyhetsbrevDraftContent(
   id: string,
   patch: {
@@ -161,13 +201,17 @@ export async function updateNyhetsbrevDraftContent(
     bodyHtml?: string;
   },
   actorUserId: string,
-): Promise<{ ok: true; row: NyhetsbrevDraftRow } | { ok: false; error: string }> {
+  expectedUpdatedAt: string,
+): Promise<{ ok: true; row: NyhetsbrevDraftRow } | { ok: false; error: string; status: number }> {
   const existing = await getNyhetsbrevDraft(id);
   if (!existing?.weeklySources) {
-    return { ok: false, error: 'Fant ikke nyhetsbrev-utkastet.' };
+    return { ok: false, error: 'Fant ikke nyhetsbrev-utkastet.', status: 404 };
   }
-  if (!['til_godkjenning', 'draft'].includes(existing.workflowStatus)) {
-    return { ok: false, error: 'Utkastet kan ikke redigeres i denne statusen.' };
+  if (!EDITABLE_STATUSES.has(existing.workflowStatus)) {
+    return { ok: false, error: 'Utkastet kan ikke redigeres i denne statusen.', status: 409 };
+  }
+  if (existing.updatedAt !== expectedUpdatedAt) {
+    return { ok: false, error: 'Utkastet er endret — last inn på nytt før du lagrer.', status: 409 };
   }
 
   const items = patch.items ?? existing.items;
@@ -192,30 +236,57 @@ export async function updateNyhetsbrevDraftContent(
       updated_by: actorUserId,
     })
     .eq('id', id)
+    .eq('updated_at', expectedUpdatedAt)
+    .in('workflow_status', [...EDITABLE_STATUSES])
     .select(NEWSLETTER_SELECT)
     .maybeSingle();
 
-  if (error || !data) {
+  if (error) {
     logPostgrestError('[admin/nyhetsbrev] update content', error);
-    return { ok: false, error: 'Kunne ikke lagre endringer.' };
+    return { ok: false, error: 'Kunne ikke lagre endringer.', status: 500 };
+  }
+  if (!data) {
+    return { ok: false, error: 'Utkastet er endret — last inn på nytt før du lagrer.', status: 409 };
   }
   return { ok: true, row: parseRow(data as Record<string, unknown>) };
 }
 
-export async function rejectNyhetsbrevDraft(id: string, actorUserId: string): Promise<boolean> {
+export async function claimNyhetsbrevDraftForApproval(input: {
+  id: string;
+  expectedUpdatedAt: string;
+  actorUserId: string;
+}): Promise<{ ok: true; row: NyhetsbrevDraftRow } | { ok: false; error: string; status: number }> {
   const service = getServiceSupabase();
-  const { error } = await service
+  const nowIso = new Date().toISOString();
+  const { data, error } = await service
     .from('publishing_newsletter_drafts')
-    .update({ workflow_status: 'avvist', updated_by: actorUserId })
-    .eq('id', id);
+    .update({
+      workflow_status: 'godkjent',
+      approved_by: input.actorUserId,
+      approved_at: nowIso,
+      updated_by: input.actorUserId,
+    })
+    .eq('id', input.id)
+    .eq('updated_at', input.expectedUpdatedAt)
+    .in('workflow_status', [...APPROVABLE_STATUSES])
+    .select(NEWSLETTER_SELECT)
+    .maybeSingle();
+
   if (error) {
-    logPostgrestError('[admin/nyhetsbrev] reject', error);
-    return false;
+    logPostgrestError('[admin/nyhetsbrev] claim approve', error);
+    return { ok: false, error: 'Kunne ikke låse utkastet for godkjenning.', status: 500 };
   }
-  return true;
+  if (!data) {
+    return {
+      ok: false,
+      error: 'Utkastet er allerede godkjent, avvist eller endret av noen andre.',
+      status: 409,
+    };
+  }
+  return { ok: true, row: parseRow(data as Record<string, unknown>) };
 }
 
-export async function approveNyhetsbrevDraft(input: {
+export async function finalizeNyhetsbrevApproval(input: {
   id: string;
   actorUserId: string;
   scheduledAtIso: string;
@@ -230,10 +301,89 @@ export async function approveNyhetsbrevDraft(input: {
       listmonk_campaign_ref: input.listmonkCampaignRef,
       updated_by: input.actorUserId,
     })
-    .eq('id', input.id);
+    .eq('id', input.id)
+    .eq('workflow_status', 'godkjent');
   if (error) {
-    logPostgrestError('[admin/nyhetsbrev] approve', error);
+    logPostgrestError('[admin/nyhetsbrev] finalize approve', error);
     return false;
   }
   return true;
+}
+
+export async function revertNyhetsbrevApprovalClaim(
+  id: string,
+  actorUserId: string,
+): Promise<void> {
+  const service = getServiceSupabase();
+  const { error } = await service
+    .from('publishing_newsletter_drafts')
+    .update({
+      workflow_status: 'til_godkjenning',
+      approved_by: null,
+      approved_at: null,
+      updated_by: actorUserId,
+    })
+    .eq('id', id)
+    .eq('workflow_status', 'godkjent');
+  if (error) {
+    logPostgrestError('[admin/nyhetsbrev] revert approve claim', error);
+  }
+}
+
+export async function rejectNyhetsbrevDraft(
+  id: string,
+  actorUserId: string,
+): Promise<{ ok: true } | { ok: false; error: string; status: number; needsListmonkCancel?: boolean }> {
+  const existing = await getNyhetsbrevDraft(id);
+  if (!existing) {
+    return { ok: false, error: 'Fant ikke utkastet.', status: 404 };
+  }
+
+  if (existing.workflowStatus === 'scheduled' && existing.listmonkCampaignRef) {
+    return {
+      ok: false,
+      error: 'Planlagt nyhetsbrev må kanselleres i Listmonk før avvisning.',
+      status: 409,
+      needsListmonkCancel: true,
+    };
+  }
+
+  if (!EDITABLE_STATUSES.has(existing.workflowStatus) && existing.workflowStatus !== 'godkjent') {
+    return { ok: false, error: 'Utkastet kan ikke avvises i denne statusen.', status: 409 };
+  }
+
+  const service = getServiceSupabase();
+  const { error } = await service
+    .from('publishing_newsletter_drafts')
+    .update({ workflow_status: 'avvist', updated_by: actorUserId })
+    .eq('id', id)
+    .in('workflow_status', [...EDITABLE_STATUSES, 'godkjent']);
+  if (error) {
+    logPostgrestError('[admin/nyhetsbrev] reject', error);
+    return { ok: false, error: 'Kunne ikke avvise utkastet.', status: 500 };
+  }
+  return { ok: true };
+}
+
+export async function rejectNyhetsbrevDraftAfterListmonkCancel(
+  id: string,
+  actorUserId: string,
+): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
+  const service = getServiceSupabase();
+  const { data, error } = await service
+    .from('publishing_newsletter_drafts')
+    .update({
+      workflow_status: 'avvist',
+      scheduled_at: null,
+      updated_by: actorUserId,
+    })
+    .eq('id', id)
+    .eq('workflow_status', 'scheduled')
+    .select('id')
+    .maybeSingle();
+  if (error || !data) {
+    logPostgrestError('[admin/nyhetsbrev] reject after cancel', error);
+    return { ok: false, error: 'Kunne ikke avvise etter Listmonk-kansellering.', status: 500 };
+  }
+  return { ok: true };
 }

@@ -25,6 +25,7 @@ export type PollPickRow = {
   neiPercent: number | null;
   blankPercent: number | null;
   totalVotes: number;
+  votesInWindow?: boolean;
 };
 
 export type StortingPickRow = {
@@ -73,9 +74,8 @@ export function selectPollsForNewsletter(
       !Number.isNaN(created.getTime()) &&
       created.getTime() >= window.start.getTime() &&
       created.getTime() <= window.end.getTime();
-    const active = row.status === 'open';
-    const hasTotals = row.totalVotes >= MIN_PUBLIC_AGGREGATE_N;
-    return hasTotals && (createdInWindow || active);
+    const activityInWindow = createdInWindow || row.votesInWindow === true;
+  return activityInWindow;
   });
   return inWindow
     .sort((a, b) => scorePollForNewsletter(b) - scorePollForNewsletter(a))
@@ -118,10 +118,10 @@ export function buildNewsletterItemsFromPicks(input: {
     if (poll.jaPercent != null) parts.push(`Ja ${poll.jaPercent} %`);
     if (poll.neiPercent != null) parts.push(`Nei ${poll.neiPercent} %`);
     if (poll.blankPercent != null) parts.push(`Blank ${poll.blankPercent} %`);
-  const teaser =
+    const teaser =
       poll.totalVotes >= MIN_PUBLIC_AGGREGATE_N
         ? `${poll.totalVotes.toLocaleString('nb-NO')} stemmer (${parts.join(', ')}). ${POLL_STATS_DISCLAIMER}`
-        : null;
+        : 'Ny eller aktiv avstemning — les og stem i appen.';
     items.push({
       id: `poll:${poll.id}`,
       kind: 'poll',

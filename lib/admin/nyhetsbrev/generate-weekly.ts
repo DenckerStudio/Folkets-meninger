@@ -15,9 +15,11 @@ import {
   loadNyhetsbrevStortingPicks,
   loadNyhetsbrevStats,
 } from '@/lib/admin/nyhetsbrev/load-sources';
+import { NyhetsbrevSourceLoadError } from '@/lib/admin/nyhetsbrev/load-errors';
 import { verifyNyhetsbrevItemLinks, nyhetsbrevLinkChecksBlocking } from '@/lib/admin/nyhetsbrev/link-check';
 import { collectItemTitlesForIntro, draftNyhetsbrevIntroText } from '@/lib/admin/nyhetsbrev/intro-llm';
-import { buildNyhetsbrevWeekWindow } from '@/lib/admin/nyhetsbrev/window';
+import { guardNyhetsbrevIntroText } from '@/lib/admin/nyhetsbrev/intro-guard';
+import { buildNyhetsbrevWeekWindow, nyhetsbrevGenerationFridayInstant } from '@/lib/admin/nyhetsbrev/window';
 import { defaultNyhetsbrevSubject, renderNyhetsbrevBodyHtml } from '@/lib/admin/nyhetsbrev/build-html';
 import { NYHETSBREV_SCHEMA_VERSION, type NyhetsbrevWeeklySources } from '@/lib/admin/nyhetsbrev/types';
 import {
@@ -37,22 +39,39 @@ export async function generateWeeklyNyhetsbrevDraft(now = new Date()): Promise<G
   }
 
   const window = buildNyhetsbrevWeekWindow(now);
+  const generationFriday = nyhetsbrevGenerationFridayInstant(window);
   const fingerprint = normalizeWeeklyNewsletterWeekFingerprint(window.weekKey);
   if (!fingerprint) {
     return { status: 'error', error: 'Kunne ikke bygge ukenøkkel.' };
   }
 
   const existing = await findNyhetsbrevDraftByFingerprint(fingerprint);
-  if (existing) {
-    return { status: 'duplicate', draftId: existing.id };
+  if (existing.status === 'error') {
+    return { status: 'error', error: existing.error };
+  }
+  if (existing.status === 'found') {
+    return { status: 'duplicate', draftId: existing.row.id };
   }
 
-  const [blogsRaw, pollsRaw, sakerRaw, stats] = await Promise.all([
-    loadNyhetsbrevBlogPicks(window),
-    loadNyhetsbrevPollPicks(window),
-    loadNyhetsbrevStortingPicks(now),
-    loadNyhetsbrevStats(window),
-  ]);
+  const sourceWarnings: string[] = [];
+  let blogsRaw: Awaited<ReturnType<typeof loadNyhetsbrevBlogPicks>>;
+  let pollsRaw: Awaited<ReturnType<typeof loadNyhetsbrevPollPicks>>;
+  let sakerRaw: Awaited<ReturnType<typeof loadNyhetsbrevStortingPicks>>;
+  let stats: Awaited<ReturnType<typeof loadNyhetsbrevStats>>;
+
+  try {
+    [blogsRaw, pollsRaw, sakerRaw, stats] = await Promise.all([
+      loadNyhetsbrevBlogPicks(window),
+      loadNyhetsbrevPollPicks(window),
+      loadNyhetsbrevStortingPicks(window, now),
+      loadNyhetsbrevStats(window),
+    ]);
+  } catch (err) {
+    if (err instanceof NyhetsbrevSourceLoadError) {
+      return { status: 'error', error: err.message };
+    }
+    return { status: 'error', error: 'Kunne ikke laste innhold til nyhetsbrev.' };
+  }
 
   const blogs = selectBlogPostsForNewsletter(blogsRaw, window);
   const polls = selectPollsForNewsletter(pollsRaw, window);
@@ -64,6 +83,7 @@ export async function generateWeeklyNyhetsbrevDraft(now = new Date()): Promise<G
   if (broken.length > 0) {
     const brokenIds = new Set(broken.map((row) => row.itemId));
     items = items.filter((item) => item.kind === 'stats' || !brokenIds.has(item.id));
+    sourceWarnings.push(`${broken.length} element(er) droppet pga. ødelagte lenker.`);
   }
 
   if (items.filter((item) => item.kind !== 'stats').length === 0) {
@@ -71,26 +91,38 @@ export async function generateWeeklyNyhetsbrevDraft(now = new Date()): Promise<G
   }
 
   const blocks = buildBlocksFromItems(items);
-  const intro = await draftNyhetsbrevIntroText({
+  const introDraft = await draftNyhetsbrevIntroText({
     windowLabel: window.label,
     stats,
     itemTitles: collectItemTitlesForIntro(items),
   });
+
+  const introGuard = guardNyhetsbrevIntroText({
+    text: introDraft.text,
+    stats,
+    allowedNumbers: [],
+  });
+  const introText = introGuard.ok ? introGuard.text : '';
+  if (!introGuard.ok) {
+    sourceWarnings.push('AI-innledning ble fjernet fordi den ikke passerte faktasjekk.');
+  }
 
   const weeklySources: NyhetsbrevWeeklySources = {
     schemaVersion: NYHETSBREV_SCHEMA_VERSION,
     windowStartIso: window.start.toISOString(),
     windowEndIso: window.end.toISOString(),
     windowLabel: window.label,
+    generationFridayIso: generationFriday.toISOString(),
     blocks,
     stats,
-    introSource: intro.source,
+    introSource: introGuard.ok && introText ? introDraft.source : 'none',
     generator: 'fm-admin-weekly-auto',
+    sourceWarnings: sourceWarnings.length > 0 ? sourceWarnings : undefined,
   };
 
   const subject = defaultNyhetsbrevSubject(window.label);
   const bodyHtml = renderNyhetsbrevBodyHtml({
-    introText: intro.text,
+    introText,
     blocks,
     items,
   });
@@ -100,7 +132,7 @@ export async function generateWeeklyNyhetsbrevDraft(now = new Date()): Promise<G
     draftName: `Ukentlig nyhetsbrev ${window.label}`,
     subject,
     preheader: `Oppsummering for ${window.label}`,
-    introText: intro.text,
+    introText,
     bodyHtml,
     items,
     weeklySources,
@@ -108,10 +140,17 @@ export async function generateWeeklyNyhetsbrevDraft(now = new Date()): Promise<G
       stats,
       linkChecks,
       generatedAt: now.toISOString(),
+      sourceWarnings,
     },
   });
 
   if (!saved.ok) {
+    if (saved.duplicate && saved.draftId) {
+      return { status: 'duplicate', draftId: saved.draftId };
+    }
+    if (saved.duplicate) {
+      return { status: 'error', error: 'Utkast for denne uken finnes allerede.' };
+    }
     return { status: 'error', error: saved.error ?? 'Kunne ikke lagre utkast.' };
   }
 

@@ -2,27 +2,50 @@ import { z } from 'zod';
 import { authorizeSomeMotorGenerateRequest } from '@/lib/admin/publishing-studio/motor-auth';
 import { generateWeeklyNyhetsbrevDraft } from '@/lib/admin/nyhetsbrev/generate-weekly';
 import {
-  approveNyhetsbrevDraft,
+  claimNyhetsbrevDraftForApproval,
+  finalizeNyhetsbrevApproval,
   getNyhetsbrevDraft,
   listNyhetsbrevHistory,
   listOpenAutoNyhetsbrevDraft,
+  persistNyhetsbrevListmonkCampaignRef,
   rejectNyhetsbrevDraft,
+  rejectNyhetsbrevDraftAfterListmonkCancel,
+  revertNyhetsbrevApprovalClaim,
   updateNyhetsbrevDraftContent,
 } from '@/lib/admin/nyhetsbrev/service';
 import { loadNewsletterSendSettings, updateNewsletterSendSettings } from '@/lib/admin/nyhetsbrev/settings';
 import { planNyhetsbrevSendAt } from '@/lib/admin/nyhetsbrev/send-plan';
 import { verifyNyhetsbrevItemLinks, nyhetsbrevLinkChecksBlocking } from '@/lib/admin/nyhetsbrev/link-check';
-import { createOrScheduleListmonkNewsletter } from '@/lib/admin/nyhetsbrev/listmonk-schedule';
+import {
+  cancelListmonkCampaign,
+  createOrScheduleListmonkNewsletter,
+} from '@/lib/admin/nyhetsbrev/listmonk-schedule';
 import { renderNyhetsbrevBodyHtml } from '@/lib/admin/nyhetsbrev/build-html';
-import type { NyhetsbrevDraftItem } from '@/lib/admin/nyhetsbrev/types';
+import type { NyhetsbrevDraftItem, NyhetsbrevWeeklySources } from '@/lib/admin/nyhetsbrev/types';
+import { nyhetsbrevGenerationFridayInstant } from '@/lib/admin/nyhetsbrev/window';
+import { nyhetsbrevItemsMissingRequiredLinks } from '@/lib/admin/nyhetsbrev/draft-validation';
 import { getServiceSupabase } from '@/lib/supabase';
 import { PUBLIC_APP_URL, routes } from '@/lib/routes';
 import { listPublishedBlogPosts } from '@/lib/blog/service';
 
+const itemSchema = z.object({
+  id: z.string().min(1).max(120),
+  kind: z.enum(['blog', 'sak', 'poll', 'stats', 'custom']),
+  blockId: z.enum(['blogg', 'avstemninger', 'stortinget', 'tall']),
+  title: z.string().min(1).max(300),
+  url: z.string().max(2000),
+  teaser: z.string().max(2000).nullable().optional(),
+  eventDate: z.string().max(80).nullable().optional(),
+  meta: z
+    .record(z.string(), z.union([z.string(), z.number(), z.null()]))
+    .optional(),
+});
+
 const patchSchema = z.object({
+  expected_updated_at: z.string().min(1),
   subject: z.string().min(4).max(200).optional(),
   intro_text: z.string().max(4000).optional(),
-  items: z.array(z.object({}).passthrough()).optional(),
+  items: z.array(itemSchema).optional(),
   blocks: z
     .array(
       z.object({
@@ -35,7 +58,12 @@ const patchSchema = z.object({
 });
 
 const approveSchema = z.object({
+  expected_updated_at: z.string().min(1),
   confirm_late_send: z.boolean().optional(),
+});
+
+const rejectSchema = z.object({
+  confirm_listmonk_cancel: z.boolean().optional(),
 });
 
 const settingsSchema = z.object({
@@ -51,6 +79,19 @@ const searchSchema = z.object({
 export type AdminGate = () => Promise<
   { ok: true; userId: string } | { ok: false; status: number; error: string }
 >;
+
+function resolveDraftGenerationFriday(sources: NyhetsbrevWeeklySources): Date {
+  if (sources.generationFridayIso) {
+    return new Date(sources.generationFridayIso);
+  }
+  const windowStart = new Date(sources.windowStartIso);
+  return nyhetsbrevGenerationFridayInstant({
+    start: windowStart,
+    end: new Date(sources.windowEndIso),
+    label: sources.windowLabel,
+    weekKey: 'legacy',
+  });
+}
 
 export async function handleNyhetsbrevWeeklyGeneratePost(
   request: Request,
@@ -84,7 +125,15 @@ export async function handleNyhetsbrevCurrentGet(
     listNyhetsbrevHistory(12),
     loadNewsletterSendSettings(),
   ]);
-  const sendPlan = planNyhetsbrevSendAt(new Date(), settings);
+
+  const sendPlan =
+    draft?.weeklySources != null
+      ? planNyhetsbrevSendAt(
+          new Date(),
+          settings,
+          resolveDraftGenerationFriday(draft.weeklySources),
+        )
+      : null;
 
   return {
     status: 200,
@@ -125,8 +174,9 @@ export async function handleNyhetsbrevPatch(
       weeklySources,
     },
     auth.userId,
+    parsed.data.expected_updated_at,
   );
-  if (!updated.ok) return { status: 409, body: { error: updated.error } };
+  if (!updated.ok) return { status: updated.status, body: { error: updated.error } };
   return { status: 200, body: { ok: true, draft: updated.row } };
 }
 
@@ -141,11 +191,15 @@ export async function handleNyhetsbrevApprovePost(
   const parsed = approveSchema.safeParse(json);
   if (!parsed.success) return { status: 400, body: { error: 'Ugyldig payload' } };
 
-  const draft = await getNyhetsbrevDraft(id);
-  if (!draft?.weeklySources) return { status: 404, body: { error: 'Fant ikke utkastet.' } };
+  const preview = await getNyhetsbrevDraft(id);
+  if (!preview?.weeklySources) return { status: 404, body: { error: 'Fant ikke utkastet.' } };
 
   const settings = await loadNewsletterSendSettings();
-  const sendPlan = planNyhetsbrevSendAt(new Date(), settings);
+  let sendPlan = planNyhetsbrevSendAt(
+    new Date(),
+    settings,
+    resolveDraftGenerationFriday(preview.weeklySources),
+  );
   if (sendPlan.requiresConfirm && !parsed.data.confirm_late_send) {
     return {
       status: 409,
@@ -154,6 +208,36 @@ export async function handleNyhetsbrevApprovePost(
         sendPlan,
         requiresConfirm: true,
       },
+    };
+  }
+
+  const claimed = await claimNyhetsbrevDraftForApproval({
+    id,
+    expectedUpdatedAt: parsed.data.expected_updated_at,
+    actorUserId: auth.userId,
+  });
+  if (!claimed.ok) {
+    return { status: claimed.status, body: { error: claimed.error } };
+  }
+
+  const draft = claimed.row;
+  if (!draft.weeklySources) {
+    await revertNyhetsbrevApprovalClaim(id, auth.userId);
+    return { status: 500, body: { error: 'Utkast mangler kilde-metadata.' } };
+  }
+
+  sendPlan = planNyhetsbrevSendAt(
+    new Date(),
+    settings,
+    resolveDraftGenerationFriday(draft.weeklySources),
+  );
+
+  const missingLinks = nyhetsbrevItemsMissingRequiredLinks(draft.items);
+  if (missingLinks.length > 0) {
+    await revertNyhetsbrevApprovalClaim(id, auth.userId);
+    return {
+      status: 409,
+      body: { error: 'Minst ett element mangler lenke.', missingLinks },
     };
   }
 
@@ -166,6 +250,7 @@ export async function handleNyhetsbrevApprovePost(
   const linkChecks = await verifyNyhetsbrevItemLinks(draft.items);
   const broken = nyhetsbrevLinkChecksBlocking(linkChecks);
   if (broken.length > 0) {
+    await revertNyhetsbrevApprovalClaim(id, auth.userId);
     return { status: 409, body: { error: 'Minst én lenke er utilgjengelig.', brokenLinks: broken } };
   }
 
@@ -175,31 +260,84 @@ export async function handleNyhetsbrevApprovePost(
     subject: draft.subject,
     bodyHtml,
     scheduledAtIso: sendPlan.scheduledAtIso,
+    persistCampaignRef: async (campaignId) =>
+      persistNyhetsbrevListmonkCampaignRef(id, String(campaignId)),
   });
+
   if (!listmonk.ok) {
+    await revertNyhetsbrevApprovalClaim(id, auth.userId);
     return { status: listmonk.status, body: { error: listmonk.error } };
   }
 
-  const ok = await approveNyhetsbrevDraft({
+  const finalized = await finalizeNyhetsbrevApproval({
     id,
     actorUserId: auth.userId,
     scheduledAtIso: sendPlan.scheduledAtIso,
     listmonkCampaignRef: String(listmonk.campaignId),
   });
-  if (!ok) return { status: 500, body: { error: 'Kunne ikke lagre godkjenning.' } };
+  if (!finalized) {
+    return {
+      status: 500,
+      body: {
+        error:
+          'Listmonk-kampanje ble planlagt, men lokal status kunne ikke lagres. Sjekk Listmonk manuelt.',
+        campaignId: listmonk.campaignId,
+      },
+    };
+  }
 
   return { status: 200, body: { ok: true, sendPlan, campaignId: listmonk.campaignId } };
 }
 
 export async function handleNyhetsbrevRejectPost(
   id: string,
+  request: Request,
   requireAdmin: AdminGate,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   const auth = await requireAdmin();
   if (!auth.ok) return { status: auth.status, body: { error: auth.error } };
-  const ok = await rejectNyhetsbrevDraft(id, auth.userId);
-  if (!ok) return { status: 500, body: { error: 'Kunne ikke avvise utkastet.' } };
-  return { status: 200, body: { ok: true } };
+
+  const json = await request.json().catch(() => ({}));
+  const parsed = rejectSchema.safeParse(json);
+  if (!parsed.success) return { status: 400, body: { error: 'Ugyldig payload' } };
+
+  const existing = await getNyhetsbrevDraft(id);
+  if (!existing) return { status: 404, body: { error: 'Fant ikke utkastet.' } };
+
+  if (existing.workflowStatus === 'scheduled' && existing.listmonkCampaignRef) {
+    if (!parsed.data.confirm_listmonk_cancel) {
+      return {
+        status: 409,
+        body: {
+          error: 'Bekreft at planlagt Listmonk-kampanje skal kanselleres.',
+          requiresListmonkCancel: true,
+        },
+      };
+    }
+    const campaignId = Number.parseInt(existing.listmonkCampaignRef, 10);
+    if (!Number.isFinite(campaignId)) {
+      return { status: 409, body: { error: 'Ugyldig Listmonk-referanse.' } };
+    }
+    const cancelled = await cancelListmonkCampaign(campaignId);
+    if (!cancelled.ok) {
+      return { status: cancelled.status, body: { error: cancelled.error } };
+    }
+    const rejected = await rejectNyhetsbrevDraftAfterListmonkCancel(id, auth.userId);
+    if (!rejected.ok) return { status: rejected.status, body: { error: rejected.error } };
+    return { status: 200, body: { ok: true, draft: null } };
+  }
+
+  const result = await rejectNyhetsbrevDraft(id, auth.userId);
+  if (!result.ok) {
+    return {
+      status: result.status,
+      body: {
+        error: result.error,
+        requiresListmonkCancel: result.needsListmonkCancel ?? false,
+      },
+    };
+  }
+  return { status: 200, body: { ok: true, draft: null } };
 }
 
 export async function handleNyhetsbrevSettingsPatch(

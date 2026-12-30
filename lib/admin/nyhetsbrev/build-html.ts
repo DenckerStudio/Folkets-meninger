@@ -16,13 +16,34 @@ function asBlogNewsletterItem(item: NyhetsbrevDraftItem): NewsletterDraftItem {
   };
 }
 
+function renderBlogBlock(item: NyhetsbrevDraftItem): string {
+  const title = escapeNewsletterHtml(item.title.trim());
+  const url = escapeNewsletterHtml(item.url.trim());
+  const date = item.eventDate?.trim()
+    ? `<p style="margin:0 0 6px;font-size:13px;color:#64748b;">Publisert ${escapeNewsletterHtml(item.eventDate.trim())}</p>`
+    : '';
+  const teaser = item.teaser?.trim()
+    ? `<p style="margin:0 0 8px;font-size:15px;line-height:1.55;color:#334155;">${escapeNewsletterHtml(item.teaser.trim())}</p>`
+    : '';
+  return `<section style="margin:0 0 20px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;">
+  ${date}
+  <p style="margin:0 0 8px;font-size:16px;line-height:1.35;color:#0f172a;"><strong>${title}</strong></p>
+  ${teaser}
+  <p style="margin:0;"><a href="${url}" style="color:#1d4ed8;">Les blogginnlegget</a></p>
+</section>`;
+}
+
 function renderPollBlock(item: NyhetsbrevDraftItem): string {
   const title = escapeNewsletterHtml(item.title.trim());
   const url = escapeNewsletterHtml(item.url.trim());
+  const date = item.eventDate?.trim()
+    ? `<p style="margin:0 0 6px;font-size:13px;color:#64748b;">${escapeNewsletterHtml(item.eventDate.trim())}</p>`
+    : '';
   const teaser = item.teaser?.trim()
     ? `<p style="margin:0 0 8px;font-size:15px;line-height:1.55;color:#334155;">${escapeNewsletterHtml(item.teaser.trim())}</p>`
     : '';
   return `<section style="margin:0 0 16px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;">
+  ${date}
   <p style="margin:0 0 6px;font-size:16px;line-height:1.35;color:#0f172a;"><strong>${title}</strong></p>
   ${teaser}
   <p style="margin:0;"><a href="${url}" style="color:#1d4ed8;">Se avstemningen</a></p>
@@ -64,6 +85,7 @@ function renderBlockSection(block: NyhetsbrevBlockMeta, items: NyhetsbrevDraftIt
     .map((item) => {
       switch (item.kind) {
         case 'blog':
+          return renderBlogBlock(item);
         case 'custom':
           return renderNewsletterBlogItemBlock(asBlogNewsletterItem(item));
         case 'poll':

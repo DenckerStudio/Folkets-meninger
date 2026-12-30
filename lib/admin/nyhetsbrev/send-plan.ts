@@ -59,40 +59,48 @@ function osloInstant(year: number, month: number, day: number, hour: number, min
   return guess;
 }
 
-function addOsloDays(date: Date, days: number): { year: number; month: number; day: number } {
-  const anchor = new Date(date.getTime());
+function addOsloDays(parts: { year: number; month: number; day: number }, days: number): {
+  year: number;
+  month: number;
+  day: number;
+} {
+  const anchor = osloInstant(parts.year, parts.month, parts.day, 12, 0);
   anchor.setUTCDate(anchor.getUTCDate() + days);
   const p = readOsloParts(anchor);
   return { year: p.year, month: p.month, day: p.day };
 }
 
-function nextFridayFrom(parts: { year: number; month: number; day: number; weekday: number }): {
-  year: number;
-  month: number;
-  day: number;
-} {
-  const daysUntilFriday = (4 - parts.weekday + 7) % 7 || 7;
-  return addOsloDays(osloInstant(parts.year, parts.month, parts.day, 12, 0), daysUntilFriday);
-}
-
+/**
+ * Planlegger sending for utkastets genereringsfredag (Europe/Oslo).
+ * Etter fredagsslottet samme uke kreves bekreftelse → neste fredag kl. sendetid.
+ */
 export function planNyhetsbrevSendAt(
   now = new Date(),
   settings: NewsletterSendSettings,
+  draftGenerationFriday: Date,
 ): NyhetsbrevSendPlan {
-  const parts = readOsloParts(now);
-  const todaySend = osloInstant(parts.year, parts.month, parts.day, settings.sendHour, settings.sendMinute);
-  const beforeSlot = now.getTime() < todaySend.getTime();
+  const fridayParts = readOsloParts(draftGenerationFriday);
+  const draftFridaySend = osloInstant(
+    fridayParts.year,
+    fridayParts.month,
+    fridayParts.day,
+    settings.sendHour,
+    settings.sendMinute,
+  );
 
-  if (beforeSlot) {
+  if (now.getTime() <= draftFridaySend.getTime()) {
     return {
-      scheduledAtIso: todaySend.toISOString(),
-      labelNb: formatNorwegianDateTimeForDisplay(todaySend),
+      scheduledAtIso: draftFridaySend.toISOString(),
+      labelNb: formatNorwegianDateTimeForDisplay(draftFridaySend),
       requiresConfirm: false,
       approveMode: 'same_day',
     };
   }
 
-  const nextFriday = nextFridayFrom(parts);
+  const nextFriday = addOsloDays(
+    { year: fridayParts.year, month: fridayParts.month, day: fridayParts.day },
+    7,
+  );
   const nextSend = osloInstant(
     nextFriday.year,
     nextFriday.month,

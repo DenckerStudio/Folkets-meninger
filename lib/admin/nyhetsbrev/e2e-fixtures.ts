@@ -43,6 +43,7 @@ export const E2E_NYHETSBREV_WEEKLY_SOURCES: NyhetsbrevWeeklySources = {
   windowStartIso: stats.windowStartIso,
   windowEndIso: stats.windowEndIso,
   windowLabel: '19. desember 2026 kl. 08:00–26. desember 2026 kl. 08:00',
+  generationFridayIso: '2026-12-26T07:00:00.000Z',
   blocks: [
     { id: 'blogg', title: 'Ukens blogginnlegg', itemIds: ['blog:e2e-post'] },
     { id: 'avstemninger', title: 'Nye og aktive avstemninger', itemIds: ['poll:e2e-poll'] },

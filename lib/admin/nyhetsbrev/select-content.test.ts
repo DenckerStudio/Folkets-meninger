@@ -49,11 +49,37 @@ const polls = selectPollsForNewsletter(
       jaPercent: 40,
       neiPercent: 35,
       blankPercent: 25,
+      votesInWindow: true,
+    },
+    {
+      id: 'p-low',
+      title: 'Lav',
+      status: 'open',
+      createdAtIso: '2026-11-01T10:00:00.000Z',
+      issueId: null,
+      url: 'https://example.test/avstemninger',
+      totalVotes: 2,
+      jaPercent: null,
+      neiPercent: null,
+      blankPercent: null,
+      votesInWindow: true,
+    },
+    {
+      id: 'p-stale',
+      title: 'Stale',
+      status: 'open',
+      createdAtIso: '2026-11-01T10:00:00.000Z',
+      issueId: null,
+      url: 'https://example.test/avstemninger',
+      totalVotes: 50,
+      jaPercent: 40,
+      neiPercent: 35,
+      blankPercent: 25,
     },
   ],
   window,
 );
-assert.equal(polls.length, 1);
+assert.equal(polls.length, 2);
 
 const saker = selectStortingSakerForNewsletter([
   {

@@ -34,10 +34,13 @@ export type NyhetsbrevWeeklySources = {
   windowStartIso: string;
   windowEndIso: string;
   windowLabel: string;
+  /** Fredag 08:00 (Oslo) for utkastets uke — brukes ved sendeplanlegging. */
+  generationFridayIso: string;
   blocks: NyhetsbrevBlockMeta[];
   stats: NyhetsbrevWeekStats;
   introSource: 'ai' | 'none';
   generator: 'fm-admin-weekly-auto';
+  sourceWarnings?: string[];
 };
 
 export type NyhetsbrevApproveMode = 'same_day' | 'next_friday';

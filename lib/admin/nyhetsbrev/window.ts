@@ -73,6 +73,16 @@ export type NyhetsbrevWeekWindow = {
   weekKey: string;
 };
 
+function addOsloCalendarDays(
+  parts: Pick<OsloParts, 'year' | 'month' | 'day'>,
+  deltaDays: number,
+): Pick<OsloParts, 'year' | 'month' | 'day'> {
+  const anchor = osloCalendarAnchor(parts.year, parts.month, parts.day, 12, 0);
+  anchor.setUTCDate(anchor.getUTCDate() + deltaDays);
+  const p = readOsloParts(anchor);
+  return { year: p.year, month: p.month, day: p.day };
+}
+
 function latestFridayEightBefore(now: Date): Date {
   const parts = readOsloParts(now);
   let daysSinceFriday = (parts.weekday - FRIDAY_INDEX + 7) % 7;
@@ -84,10 +94,23 @@ function latestFridayEightBefore(now: Date): Date {
       daysSinceFriday = 7;
     }
   }
-  const fridayDay = parts.day - daysSinceFriday;
-  const fridayMonth = parts.month;
-  const fridayYear = parts.year;
-  return osloCalendarAnchor(fridayYear, fridayMonth, fridayDay, GENERATOR_HOUR, GENERATOR_MINUTE);
+  const friday = addOsloCalendarDays(parts, -daysSinceFriday);
+  return osloCalendarAnchor(
+    friday.year,
+    friday.month,
+    friday.day,
+    GENERATOR_HOUR,
+    GENERATOR_MINUTE,
+  );
+}
+
+export function nyhetsbrevGenerationFridayInstant(window: NyhetsbrevWeekWindow): Date {
+  const startParts = readOsloParts(window.start);
+  const friday = addOsloCalendarDays(
+    { year: startParts.year, month: startParts.month, day: startParts.day },
+    7,
+  );
+  return osloCalendarAnchor(friday.year, friday.month, friday.day, GENERATOR_HOUR, GENERATOR_MINUTE);
 }
 
 /** Forrige fredag 08:00 (Europe/Oslo) til `now` — brukes for ukentlig innhold. */

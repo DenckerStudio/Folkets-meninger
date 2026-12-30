@@ -68,6 +68,16 @@ export function NyhetsbrevAdminClient({
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const [lateConfirmOpen, setLateConfirmOpen] = useState(false);
 
+  const isDirty = useMemo(() => {
+    if (!draft?.weeklySources || !sources) return false;
+    return (
+      subject !== draft.subject ||
+      intro !== draft.introText ||
+      JSON.stringify(items) !== JSON.stringify(draft.items) ||
+      JSON.stringify(sources.blocks) !== JSON.stringify(draft.weeklySources.blocks)
+    );
+  }, [draft, sources, subject, intro, items]);
+
   const reload = useCallback(async () => {
     setLoading(true);
   setMessage(null);
@@ -96,6 +106,11 @@ export function NyhetsbrevAdminClient({
         setIntro(json.draft.introText);
         setItems(json.draft.items);
         setSources(json.draft.weeklySources);
+      } else {
+        setSubject('');
+        setIntro('');
+        setItems([]);
+        setSources(null);
       }
     } finally {
       setLoading(false);
@@ -106,8 +121,10 @@ export function NyhetsbrevAdminClient({
     void reload();
   }, [reload]);
 
-  const saveDraft = useCallback(async () => {
-    if (!draft?.id || !sources) return;
+  const saveDraft = useCallback(async (): Promise<
+    { ok: true; updatedAt: string } | { ok: false }
+  > => {
+    if (!draft?.id || !sources) return { ok: false };
     setBusy(true);
     setMessage(null);
     try {
@@ -115,23 +132,32 @@ export function NyhetsbrevAdminClient({
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
+          expected_updated_at: draft.updatedAt,
           subject,
           intro_text: intro,
           items,
           blocks: sources.blocks,
         }),
       });
-      const json = (await res.json()) as { error?: string };
+      const json = (await res.json()) as { error?: string; draft?: NyhetsbrevDraftRow };
       if (!res.ok) {
         setMessage(json.error ?? 'Kunne ikke lagre.');
-        return;
+        return { ok: false };
+      }
+      const nextUpdatedAt = json.draft?.updatedAt ?? draft.updatedAt;
+      if (json.draft) {
+        setDraft(json.draft);
+        setSubject(json.draft.subject);
+        setIntro(json.draft.introText);
+        setItems(json.draft.items);
+        setSources(json.draft.weeklySources);
       }
       setMessage('Lagret.');
-      await reload();
+      return { ok: true, updatedAt: nextUpdatedAt };
     } finally {
       setBusy(false);
     }
-  }, [draft?.id, sources, subject, intro, items, paths, reload]);
+  }, [draft, sources, subject, intro, items, paths]);
 
   const removeItem = (id: string) => {
     if (!sources) return;
@@ -205,13 +231,22 @@ export function NyhetsbrevAdminClient({
 
   const approve = async (confirmLate = false) => {
     if (!draft?.id) return;
+    let expectedUpdatedAt = draft.updatedAt;
+    if (isDirty) {
+      const saved = await saveDraft();
+      if (!saved.ok) return;
+      expectedUpdatedAt = saved.updatedAt;
+    }
     setBusy(true);
     setMessage(null);
     try {
       const res = await fetch(paths.approve(draft.id), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ confirm_late_send: confirmLate }),
+        body: JSON.stringify({
+          expected_updated_at: expectedUpdatedAt,
+          confirm_late_send: confirmLate,
+        }),
       });
       const json = (await res.json()) as {
         error?: string;
@@ -239,13 +274,22 @@ export function NyhetsbrevAdminClient({
     if (!draft?.id) return;
     setBusy(true);
     try {
-      const res = await fetch(paths.reject(draft.id), { method: 'POST' });
-      const json = (await res.json()) as { error?: string };
+      const res = await fetch(paths.reject(draft.id), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const json = (await res.json()) as { error?: string; draft?: null };
       if (!res.ok) {
         setMessage(json.error ?? 'Kunne ikke avvise.');
         return;
       }
       setMessage('Utkast avvist.');
+      setDraft(null);
+      setItems([]);
+      setSources(null);
+      setSubject('');
+      setIntro('');
       await reload();
     } finally {
       setBusy(false);
