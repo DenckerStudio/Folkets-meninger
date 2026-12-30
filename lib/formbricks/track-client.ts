@@ -70,6 +70,7 @@ export function trackFormbricksAction(code: FormbricksActionCode): void {
 
     try {
       const mod = await import('@formbricks/js');
+      if (!(await mayFireAutomaticAction(code))) return;
       await mod.default.track(code);
     } catch {
       // SDK-feil skal ikke påvirke kjerneflyt

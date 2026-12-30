@@ -15,7 +15,7 @@ export function FormbricksConsentSettings() {
       description="Anonyme spørreundersøkelser på nettstedet, uten kobling til e-post eller konto."
     >
       <p className="text-sm text-muted-foreground">
-        Når dette er på, kan vi vise korte undersøkelser og inline tilbakemelding etter lesing eller søk.
+        Når dette er på, kan vi vise korte undersøkelser og tilbakemeldingsskjema på siden etter lesing eller søk.
         Du kan når som helst slå det av. Se også{' '}
         <Link href={routes.personvern} className="font-medium text-brand hover:underline">
           personvernerklæringen

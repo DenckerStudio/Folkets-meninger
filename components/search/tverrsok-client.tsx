@@ -100,7 +100,7 @@ export function TverrsokClient() {
   const visibleHits = filterTverrsokHitsByKind(hits, kindFilter);
 
   useEffect(() => {
-    if (loading || debounced.length < 2 || mode === 'disabled') {
+    if (loading || debounced.length < 2 || mode === 'disabled' || mode === 'error') {
       setSearchFeedbackOpen(false);
       return undefined;
     }

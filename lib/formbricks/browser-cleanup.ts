@@ -3,9 +3,15 @@
 import { FORMBRICKS_BROWSER_STORAGE_PREFIXES } from '@/lib/formbricks/consent';
 
 const FORMBRICKS_COOKIE_NAME_FRAGMENTS = ['formbricks', 'fb-'] as const;
+const FORMBRICKS_SESSION_PREFIXES = ['formbricks', 'fb-'] as const;
 
 function canUseDomStorage(): boolean {
   return typeof window !== 'undefined';
+}
+
+function keyMatchesFormbricksVendor(key: string): boolean {
+  const lower = key.toLowerCase();
+  return FORMBRICKS_BROWSER_STORAGE_PREFIXES.some((prefix) => lower.startsWith(prefix));
 }
 
 /** Removes Formbricks keys from localStorage (not fm-formbricks consent keys). */
@@ -16,12 +22,27 @@ export function clearFormbricksVendorLocalStorage(): void {
     for (let i = 0; i < window.localStorage.length; i += 1) {
       const key = window.localStorage.key(i);
       if (!key) continue;
+      if (keyMatchesFormbricksVendor(key)) toRemove.push(key);
+    }
+    for (const key of toRemove) window.localStorage.removeItem(key);
+  } catch {
+    // ignore
+  }
+}
+
+export function clearFormbricksVendorSessionStorage(): void {
+  if (!canUseDomStorage()) return;
+  try {
+    const toRemove: string[] = [];
+    for (let i = 0; i < window.sessionStorage.length; i += 1) {
+      const key = window.sessionStorage.key(i);
+      if (!key) continue;
       const lower = key.toLowerCase();
-      if (FORMBRICKS_BROWSER_STORAGE_PREFIXES.some((prefix) => lower.startsWith(prefix))) {
+      if (FORMBRICKS_SESSION_PREFIXES.some((prefix) => lower.startsWith(prefix))) {
         toRemove.push(key);
       }
     }
-    for (const key of toRemove) window.localStorage.removeItem(key);
+    for (const key of toRemove) window.sessionStorage.removeItem(key);
   } catch {
     // ignore
   }
@@ -62,4 +83,12 @@ export function removeFormbricksSurveyDom(): void {
       node.remove();
     });
   }
+}
+
+/** Full vendor cleanup (local + session + cookies + DOM). Does not touch fm-formbricks consent. */
+export function clearFormbricksVendorClientState(): void {
+  removeFormbricksSurveyDom();
+  clearFormbricksVendorLocalStorage();
+  clearFormbricksVendorSessionStorage();
+  clearFormbricksCookies();
 }

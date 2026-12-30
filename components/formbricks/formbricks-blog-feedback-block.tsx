@@ -5,8 +5,9 @@ import { useFormbricksConsent } from '@/hooks/use-formbricks-consent';
 import { createFormbricksDisplay, submitFormbricksClientResponse } from '@/lib/formbricks/client-response';
 import { getPhase1InlineSurvey, isPhase1InlineSurveyConfigured } from '@/lib/formbricks/phase1-config';
 import {
-  clampFormbricksInlineFreeText,
   FORMBRICKS_INLINE_FREE_TEXT_MAX_LENGTH,
+  limitFormbricksInlineFreeTextLength,
+  prepareFormbricksInlineFreeTextForSubmit,
 } from '@/lib/formbricks/meta-url';
 import { cn } from '@/lib/utils';
 
@@ -95,7 +96,7 @@ export function FormbricksBlogFeedbackBlock({ slug, articleEndRef, forceVisible 
         [survey.questions.useful]: useful,
         [survey.questions.balanced]: balanced,
         ...(missing.trim()
-          ? { [survey.questions.missing]: clampFormbricksInlineFreeText(missing) }
+          ? { [survey.questions.missing]: prepareFormbricksInlineFreeTextForSubmit(missing) }
           : {}),
       },
       finished: true,
@@ -159,7 +160,7 @@ export function FormbricksBlogFeedbackBlock({ slug, articleEndRef, forceVisible 
           id="formbricks-blog-missing"
           value={missing}
           onChange={(event) =>
-            setMissing(clampFormbricksInlineFreeText(event.target.value))
+            setMissing(limitFormbricksInlineFreeTextLength(event.target.value))
           }
           maxLength={FORMBRICKS_INLINE_FREE_TEXT_MAX_LENGTH}
           rows={3}

@@ -139,7 +139,7 @@ export async function POST(request: Request) {
       message: 'Stemme registrert anonymt',
       totals: redactPollTotalsForViewer(totals, isPollVotingOpen(poll), true),
       userVote: choice,
-      isFirstVote: priorVoteCount === 0,
+      isFirstVote: priorVoteCount !== null && priorVoteCount === 0,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : '';

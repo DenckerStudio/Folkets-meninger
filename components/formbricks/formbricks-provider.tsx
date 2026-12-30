@@ -8,10 +8,8 @@ import {
   FORMBRICKS_FEEDBACK_CONSENT_STORAGE_KEY,
   hasFormbricksFeedbackConsent,
 } from '@/lib/formbricks/consent';
-import {
-  ensureFormbricksInitialized,
-  teardownFormbricksClientAfterConsentRevoked,
-} from '@/lib/formbricks/bootstrap';
+import { ensureFormbricksInitialized } from '@/lib/formbricks/bootstrap';
+import { runFormbricksConsentRevocationReload } from '@/lib/formbricks/consent-lifecycle';
 import { isFormbricksEnabled } from '@/lib/formbricks/flags';
 import { pathnameBlocksFormbricksEntirely } from '@/lib/formbricks/suppression';
 
@@ -28,10 +26,8 @@ function FormbricksSetup() {
     const onStorage = (event: StorageEvent) => {
       if (event.key !== FORMBRICKS_FEEDBACK_CONSENT_STORAGE_KEY) return;
       if (!isFormbricksEnabled() || pathnameBlocksFormbricksEntirely(pathname)) return;
-      if (event.newValue === 'granted') {
-        void ensureFormbricksInitialized();
-      } else {
-        void teardownFormbricksClientAfterConsentRevoked();
+      if (event.newValue === 'denied') {
+        runFormbricksConsentRevocationReload();
       }
     };
     window.addEventListener('storage', onStorage);

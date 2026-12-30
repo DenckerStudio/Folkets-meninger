@@ -15,7 +15,14 @@ export function sanitizeUrlForFormbricksMeta(raw?: string): string | undefined {
 
 export const FORMBRICKS_INLINE_FREE_TEXT_MAX_LENGTH = 500;
 
-export function clampFormbricksInlineFreeText(value: string): string {
+/** Kapper lengde uten å fjerne mellomrom mens brukeren skriver. */
+export function limitFormbricksInlineFreeTextLength(value: string): string {
+  if (value.length <= FORMBRICKS_INLINE_FREE_TEXT_MAX_LENGTH) return value;
+  return value.slice(0, FORMBRICKS_INLINE_FREE_TEXT_MAX_LENGTH);
+}
+
+/** Kun ved innsending: trim og kap. */
+export function prepareFormbricksInlineFreeTextForSubmit(value: string): string {
   const trimmed = value.trim();
   if (trimmed.length <= FORMBRICKS_INLINE_FREE_TEXT_MAX_LENGTH) return trimmed;
   return trimmed.slice(0, FORMBRICKS_INLINE_FREE_TEXT_MAX_LENGTH);

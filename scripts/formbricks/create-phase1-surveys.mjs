@@ -4,12 +4,21 @@
  * Idempotent: slår opp på key/navn før create. Persisterer manifest inkrementelt.
  *
  *   node scripts/formbricks/create-phase1-surveys.mjs
+ *   node scripts/formbricks/create-phase1-surveys.mjs --update
  *   node scripts/formbricks/create-phase1-surveys.mjs --close-enps
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { randomBytes } from 'node:crypto';
+
+import { validateSurveyTrigger } from './lib/formbricks-62-validation.mjs';
+import { resolveNbSurveyLanguageSettings } from './lib/language-resource.mjs';
+import {
+  buildSurveyBody,
+  mapQuestionsFromExisting,
+  surveyInWorkspace,
+  triggerFromActionClass,
+} from './lib/survey-body.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const specPath = path.join(root, 'scripts/formbricks/phase1-surveys.json');
@@ -35,10 +44,6 @@ if (!workspaceId) {
 }
 
 const spec = JSON.parse(fs.readFileSync(specPath, 'utf8'));
-
-function localId() {
-  return randomBytes(12).toString('hex').slice(0, 24);
-}
 
 function defaultManifest() {
   return {
@@ -97,68 +102,13 @@ async function management(pathname, { method = 'GET', body } = {}) {
   return json?.data ?? json;
 }
 
-function surveyPresentationFields() {
-  return {
-    recontactDays: 14,
-    displayOption: 'displayOnce',
-    displayLimit: 1,
-    delay: 0,
-    languages: [
-      {
-        default: true,
-        enabled: true,
-        language: { code: 'no', alias: 'nb', label: { default: 'Norsk bokmål' } },
-      },
-    ],
-  };
-}
-
-function surveyButtonLabels() {
-  return {
-    confirmButtonLabel: { default: 'Neste' },
-    backButtonLabel: { default: 'Tilbake' },
-    finishButtonLabel: { default: 'Ferdig' },
-    requiredLabel: { default: 'Påkrevd' },
-  };
-}
-
-function buildQuestion(q) {
-  const id = localId();
-  if (q.type === 'openText') {
-    return {
-      id,
-      type: 'openText',
-      headline: { default: q.headline },
-      required: q.required === true,
-      placeholder: { default: q.placeholder || '' },
-      subheader: { default: '' },
-      inputType: 'text',
-      buttonLabel: { default: 'Neste' },
-    };
-  }
-  const choiceIds = (q.choices || []).map(() => localId());
-  return {
-    id,
-    type: q.type,
-    headline: { default: q.headline },
-    required: q.required !== false,
-    choices: (q.choices || []).map((label, index) => ({
-      id: choiceIds[index],
-      label: { default: label },
-    })),
-    buttonLabel: { default: 'Neste' },
-  };
-}
-
 async function listActionClasses() {
   const data = await management(`/api/v1/management/action-classes?limit=200`);
-  return Array.isArray(data) ? data : [];
+  return (Array.isArray(data) ? data : []).filter((row) => surveyInWorkspace(row, workspaceId));
 }
 
 async function resolveActionClass(code, description) {
-  const existing = (await listActionClasses()).find(
-    (row) => row?.key === code || row?.name === code,
-  );
+  const existing = (await listActionClasses()).find((row) => row?.key === code || row?.name === code);
   if (existing?.id) return existing;
 
   try {
@@ -179,85 +129,24 @@ async function resolveActionClass(code, description) {
   }
 }
 
-function triggerFromActionClass(actionClass) {
-  return {
-    actionClass: {
-      id: actionClass.id,
-      name: actionClass.name,
-      key: actionClass.key ?? actionClass.name,
-      type: actionClass.type ?? 'code',
-      workspaceId: actionClass.workspaceId ?? workspaceId,
-      description: actionClass.description ?? '',
-    },
-    enabled: true,
-  };
-}
-
 async function listSurveys() {
   const data = await management('/api/v1/management/surveys?limit=250');
-  return Array.isArray(data) ? data : [];
+  return (Array.isArray(data) ? data : []).filter((row) => surveyInWorkspace(row, workspaceId));
 }
 
 async function findSurveyByName(name) {
   return (await listSurveys()).find((row) => row?.name === name) ?? null;
 }
 
-function buildSurveyBody(def, actionClassForTrigger) {
-  const questions = def.questions.map((q) => {
-    const built = buildQuestion(q);
-    return { key: q.id, built };
-  });
-  const endingId = localId();
-  const body = {
-    name: def.name,
-    status: def.status || 'draft',
-    type: def.type === 'link' ? 'link' : 'app',
-    workspaceId,
-    ...surveyButtonLabels(),
-    ...surveyPresentationFields(),
-    questions: questions.map((row) => row.built),
-    endings: [
-      {
-        id: endingId,
-        type: 'endScreen',
-        headline: { default: 'Takk for tilbakemeldingen!' },
-        subheader: { default: 'Svaret hjelper oss å forbedre Folkets Meninger.' },
-        buttonLabel: { default: 'Lukk' },
-      },
-    ],
-    welcomeCard: { enabled: false },
-    hiddenFields: { enabled: false, fieldIds: [] },
-    triggers: [],
-    singleUse: { enabled: true, isEncrypted: true },
-  };
+const UPDATABLE_SURVEY_STATUSES = new Set(['draft', 'paused']);
 
-  if (def.trigger?.action && actionClassForTrigger) {
-    body.triggers = [triggerFromActionClass(actionClassForTrigger)];
-  }
-
-  const questionMap = {};
-  for (const row of questions) {
-    questionMap[row.key] = row.built.id;
-  }
-  return { body, questionMap };
-}
-
-function mapQuestionsFromExisting(survey, def) {
-  const map = {};
-  const rows = Array.isArray(survey?.questions) ? survey.questions : [];
-  def.questions.forEach((q, index) => {
-    const id = rows[index]?.id;
-    if (typeof id === 'string') map[q.id] = id;
-  });
-  return map;
-}
-
-async function upsertSurvey(def, actionClassForTrigger) {
+async function upsertSurvey(def, actionClassForTrigger, languageSettings) {
   const existing = await findSurveyByName(def.name);
+  const defWithWorkspace = { ...def, workspaceId };
 
   if (existing?.id && !forceUpdate) {
     const full = await management(`/api/v1/management/surveys/${encodeURIComponent(existing.id)}`);
-    console.log(`Hopper over eksisterende undersøkelse (bruk --update for å overskrive): ${def.name}`);
+    console.log(`Hopper over eksisterende undersøkelse (bruk --update): ${def.name}`);
     return {
       surveyId: existing.id,
       questions: mapQuestionsFromExisting(full, def),
@@ -265,7 +154,25 @@ async function upsertSurvey(def, actionClassForTrigger) {
     };
   }
 
-  const { body, questionMap } = buildSurveyBody(def, actionClassForTrigger);
+  let existingFull = null;
+  if (existing?.id) {
+    existingFull = await management(`/api/v1/management/surveys/${encodeURIComponent(existing.id)}`);
+    if (!UPDATABLE_SURVEY_STATUSES.has(existingFull?.status)) {
+      throw new Error(
+        `--update avslått: «${def.name}» har status ${existingFull?.status}. Pause eller fullfør manuelt først.`,
+      );
+    }
+  }
+
+  const { body, questionMap } = buildSurveyBody(defWithWorkspace, {
+    actionClassForTrigger,
+    existingSurvey: existingFull,
+    languageSettings,
+  });
+
+  if (body.triggers?.[0]) {
+    validateSurveyTrigger(body.triggers[0]);
+  }
 
   if (existing?.id && forceUpdate) {
     await management(`/api/v1/management/surveys/${encodeURIComponent(existing.id)}`, {
@@ -282,8 +189,7 @@ async function upsertSurvey(def, actionClassForTrigger) {
 }
 
 async function closeEnpsSurvey(name) {
-  const list = await listSurveys();
-  const target = list.find(
+  const target = (await listSurveys()).find(
     (row) => typeof row?.name === 'string' && row.name.toLowerCase().includes(name.toLowerCase()),
   );
   if (!target?.id) {
@@ -298,35 +204,38 @@ async function closeEnpsSurvey(name) {
 }
 
 async function main() {
-  const actionByCode = {};
+  const languageSettings = await resolveNbSurveyLanguageSettings(management, workspaceId);
+  if (!languageSettings) {
+    console.warn(
+      'Fant ikke/klarte ikke å opprette nb-språkressurs — surveys opprettes uten languages[]. Sett workspace default language til norsk bokmål i Formbricks.',
+    );
+  }
+
   for (const action of spec.actions) {
     const row = await resolveActionClass(action.name, action.description);
-    actionByCode[action.name] = row;
+    if (spec.surveys.firstVotePopup.trigger?.action === action.name) {
+      const trigger = triggerFromActionClass(row);
+      validateSurveyTrigger(trigger);
+    }
     console.log(`Handlingsklasse ok: ${action.name} (${row.id})`);
   }
 
-  const firstAction = actionByCode[spec.surveys.firstVotePopup.trigger?.action];
-  const first = await upsertSurvey(spec.surveys.firstVotePopup, firstAction);
+  const firstAction = await resolveActionClass(
+    spec.surveys.firstVotePopup.trigger?.action,
+    'first_poll_voted',
+  );
+
+  const first = await upsertSurvey(spec.surveys.firstVotePopup, firstAction, languageSettings);
   console.log(`${first.updated ? 'Oppdatert' : 'Opprettet'} firstVotePopup`, first.surveyId);
   writeManifest({ firstVotePopup: { surveyId: first.surveyId } });
 
-  const blog = await upsertSurvey(spec.surveys.blogInline, null);
+  const blog = await upsertSurvey(spec.surveys.blogInline, null, languageSettings);
   console.log(`${blog.updated ? 'Oppdatert' : 'Opprettet'} blogInline`, blog.surveyId);
-  writeManifest({
-    blogInline: {
-      surveyId: blog.surveyId,
-      questions: blog.questions,
-    },
-  });
+  writeManifest({ blogInline: { surveyId: blog.surveyId, questions: blog.questions } });
 
-  const search = await upsertSurvey(spec.surveys.searchInline, null);
+  const search = await upsertSurvey(spec.surveys.searchInline, null, languageSettings);
   console.log(`${search.updated ? 'Oppdatert' : 'Opprettet'} searchInline`, search.surveyId);
-  writeManifest({
-    searchInline: {
-      surveyId: search.surveyId,
-      questions: search.questions,
-    },
-  });
+  writeManifest({ searchInline: { surveyId: search.surveyId, questions: search.questions } });
 
   if (closeEnps) {
     await closeEnpsSurvey(spec.optionalCloseEnpsSurveyName || 'eNPS');

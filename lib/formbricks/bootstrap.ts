@@ -1,11 +1,6 @@
 'use client';
 
 import type formbricksType from '@formbricks/js';
-import {
-  clearFormbricksCookies,
-  clearFormbricksVendorLocalStorage,
-  removeFormbricksSurveyDom,
-} from '@/lib/formbricks/browser-cleanup';
 import { hasFormbricksFeedbackConsent } from '@/lib/formbricks/consent';
 import {
   getFormbricksPublicAppUrl,
@@ -27,6 +22,15 @@ function consentAllowsFormbricksInit(): boolean {
   if (typeof window === 'undefined') return false;
   if (pathnameBlocksFormbricksEntirely(window.location.pathname)) return false;
   return hasFormbricksFeedbackConsent();
+}
+
+export function bumpFormbricksInitGeneration(): void {
+  initGeneration += 1;
+}
+
+export function resetFormbricksClientState(): void {
+  isReady = false;
+  readyPromise = null;
 }
 
 function loadLegacyCoreScript(appUrl: string, generation: number): Promise<void> {
@@ -102,15 +106,13 @@ export function ensureFormbricksInitialized(): Promise<boolean> {
     try {
       await loadLegacyCoreScript(appUrl, generation);
       if (!consentAllowsFormbricksInit() || generation !== initGeneration) {
-        isReady = false;
-        readyPromise = null;
+        resetFormbricksClientState();
         return false;
       }
       const mod = await import('@formbricks/js');
       const formbricks = mod.default as typeof formbricksType;
       if (!consentAllowsFormbricksInit() || generation !== initGeneration) {
-        isReady = false;
-        readyPromise = null;
+        resetFormbricksClientState();
         return false;
       }
       const setupConfig = workspaceId
@@ -126,45 +128,10 @@ export function ensureFormbricksInitialized(): Promise<boolean> {
       if (!isReady) readyPromise = null;
       return isReady;
     } catch {
-      isReady = false;
-      readyPromise = null;
+      resetFormbricksClientState();
       return false;
     }
   })();
 
   return readyPromise;
-}
-
-export function resetFormbricksClientForConsentRevoked(): void {
-  void teardownFormbricksClientAfterConsentRevoked();
-}
-
-/** Full teardown: close UI, logout SDK, clear vendor storage/cookies. */
-export async function teardownFormbricksClientAfterConsentRevoked(): Promise<void> {
-  initGeneration += 1;
-  isReady = false;
-  readyPromise = null;
-
-  removeFormbricksSurveyDom();
-
-  if (typeof window !== 'undefined' && window.formbricks) {
-    try {
-      await window.formbricks.logout();
-    } catch {
-      // ignore
-    }
-    try {
-      const mod = await import('@formbricks/js');
-      await mod.default.logout();
-    } catch {
-      // ignore
-    }
-  }
-
-  clearFormbricksVendorLocalStorage();
-  clearFormbricksCookies();
-
-  if (typeof window !== 'undefined') {
-    window.formbricks = undefined;
-  }
 }

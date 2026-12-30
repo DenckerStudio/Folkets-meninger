@@ -92,7 +92,10 @@ test.describe('Formbricks fase 1', () => {
     expect(await formbricksStorageKeys(page)).toContain('formbricks-test-key');
     await page.goto('/personvern#tilbakemeldingsundersokelser');
     await page.getByTestId('personvern-formbricks-consent').scrollIntoViewIfNeeded();
-    await page.getByTestId('formbricks-consent-controls').getByRole('button', { name: 'Av' }).click();
+    await Promise.all([
+      page.waitForLoadState('load'),
+      page.getByTestId('formbricks-consent-controls').getByRole('button', { name: 'Av' }).click(),
+    ]);
     expect(await formbricksStorageKeys(page)).toEqual([]);
     await expect(page.locator('#formbricks-modal')).toHaveCount(0);
   });

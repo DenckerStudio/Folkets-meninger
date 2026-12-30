@@ -1,13 +1,18 @@
 #!/usr/bin/env node
 /**
  * Sletter Formbricks-enkeltresponser eldre enn 12 måneder (management API).
- * Kjør som planlagt jobb — aldri logg FORMBRICKS_API_KEY.
+ * Paginerer alltid skip=0 etter sletting.
  *
  *   node scripts/formbricks/purge-responses-older-than-12m.mjs --dry-run
  */
+import { PAGE_SIZE } from './lib/purge-old-responses-core.mjs';
+
 const dryRun = process.argv.includes('--dry-run');
 const appUrl = (process.env.FORMBRICKS_APP_URL || 'https://svar.heyklever.app').replace(/\/+$/, '');
 const apiKey = process.env.FORMBRICKS_API_KEY?.trim();
+const workspaceId =
+  process.env.FORMBRICKS_WORKSPACE_ID?.trim() ||
+  process.env.FORMBRICKS_ENVIRONMENT_ID?.trim();
 const twelveMonthsMs = 365 * 24 * 60 * 60 * 1000;
 const cutoff = Date.now() - twelveMonthsMs;
 
@@ -28,18 +33,26 @@ async function management(pathname, { method = 'GET' } = {}) {
   return text ? JSON.parse(text) : null;
 }
 
-async function listSurveys() {
-  const json = await management('/api/v1/management/surveys?limit=250');
+function readRows(json) {
   const rows = json?.data ?? json;
   return Array.isArray(rows) ? rows : [];
 }
 
-async function listResponses(surveyId, skip = 0) {
-  const json = await management(
-    `/api/v1/management/responses?surveyId=${encodeURIComponent(surveyId)}&limit=100&skip=${skip}`,
+function surveyInWorkspace(survey) {
+  if (!workspaceId) return true;
+  return !survey?.workspaceId || survey.workspaceId === workspaceId;
+}
+
+async function listSurveys() {
+  return readRows(await management('/api/v1/management/surveys?limit=250'));
+}
+
+async function listResponsesFirstPage(surveyId) {
+  return readRows(
+    await management(
+      `/api/v1/management/responses?surveyId=${encodeURIComponent(surveyId)}&limit=${PAGE_SIZE}&skip=0`,
+    ),
   );
-  const rows = json?.data ?? json;
-  return Array.isArray(rows) ? rows : [];
 }
 
 async function deleteResponse(responseId) {
@@ -49,6 +62,35 @@ async function deleteResponse(responseId) {
   });
 }
 
+function responseCreatedMs(row) {
+  if (typeof row.createdAt === 'string') return Date.parse(row.createdAt);
+  return Number(row.createdAt);
+}
+
+async function purgeSurvey(surveyId) {
+  let deleted = 0;
+  let scanned = 0;
+
+  for (;;) {
+    const page = await listResponsesFirstPage(surveyId);
+    if (!page.length) break;
+
+    let deletedThisPass = 0;
+    for (const row of page) {
+      scanned += 1;
+      const created = responseCreatedMs(row);
+      if (!Number.isFinite(created) || created >= cutoff) continue;
+      await deleteResponse(row.id);
+      deleted += 1;
+      deletedThisPass += 1;
+    }
+
+    if (deletedThisPass === 0) break;
+  }
+
+  return { deleted, scanned };
+}
+
 async function main() {
   const surveys = await listSurveys();
   let deleted = 0;
@@ -56,26 +98,15 @@ async function main() {
 
   for (const survey of surveys) {
     if (!survey?.id || !survey?.name?.startsWith('FM fase 1')) continue;
-    let skip = 0;
-    for (;;) {
-      const page = await listResponses(survey.id, skip);
-      if (!page.length) break;
-      for (const row of page) {
-        scanned += 1;
-        const created =
-          typeof row.createdAt === 'string' ? Date.parse(row.createdAt) : Number(row.createdAt);
-        if (!Number.isFinite(created) || created >= cutoff) continue;
-        await deleteResponse(row.id);
-        deleted += 1;
-      }
-      if (page.length < 100) break;
-      skip += 100;
-    }
+    if (!surveyInWorkspace(survey)) continue;
+    const result = await purgeSurvey(survey.id);
+    deleted += result.deleted;
+    scanned += result.scanned;
   }
 
   console.log(
     dryRun
-      ? `[dry-run] Ville slette ${deleted} av ${scanned} skannede svar eldre enn 12 måneder.`
+      ? `[dry-run] Ville slette ${deleted} svar (skannet ${scanned}) eldre enn 12 måneder.`
       : `Slettet ${deleted} svar (skannet ${scanned}).`,
   );
 }

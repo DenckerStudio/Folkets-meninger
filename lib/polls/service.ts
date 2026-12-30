@@ -426,8 +426,8 @@ export async function getUserHasVotedOnPolls(
   );
 }
 
-export async function countUserPollVoteReceipts(userId: string): Promise<number> {
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return 0;
+export async function countUserPollVoteReceipts(userId: string): Promise<number | null> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return null;
   const service = getServiceSupabase();
   const { count, error } = await service
     .from('poll_vote_receipts')
@@ -435,7 +435,7 @@ export async function countUserPollVoteReceipts(userId: string): Promise<number>
     .eq('user_id', userId);
   if (error) {
     console.error('[polls] countUserPollVoteReceipts failed', error);
-    return 0;
+    return null;
   }
   return count ?? 0;
 }

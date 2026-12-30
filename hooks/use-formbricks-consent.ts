@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import {
   FORMBRICKS_CONSENT_CHANGED_EVENT,
   FORMBRICKS_FEEDBACK_CONSENT_STORAGE_KEY,
@@ -10,10 +10,11 @@ import {
   writeFormbricksFeedbackConsent,
 } from '@/lib/formbricks/consent';
 import { readFirstVoteSurveySampleIncluded } from '@/lib/formbricks/first-vote';
+import { ensureFormbricksInitialized } from '@/lib/formbricks/bootstrap';
 import {
-  ensureFormbricksInitialized,
-  teardownFormbricksClientAfterConsentRevoked,
-} from '@/lib/formbricks/bootstrap';
+  reloadForFormbricksReconsent,
+  runFormbricksConsentRevocationReload,
+} from '@/lib/formbricks/consent-lifecycle';
 import { isFormbricksEnabled } from '@/lib/formbricks/flags';
 
 function subscribeConsent(onStoreChange: () => void) {
@@ -38,28 +39,24 @@ function readConsentSnapshot(): FormbricksFeedbackConsentState {
 export function useFormbricksConsent() {
   const consent = useSyncExternalStore(subscribeConsent, readConsentSnapshot, () => null);
 
-  useEffect(() => {
-    if (!isFormbricksEnabled()) return;
-    if (consent === 'granted') {
-      readFirstVoteSurveySampleIncluded();
-      void ensureFormbricksInitialized();
-      return;
-    }
-    if (consent === 'denied') {
-      void teardownFormbricksClientAfterConsentRevoked();
-    }
-  }, [consent]);
-
   const applyConsent = useCallback((value: FormbricksFeedbackConsent) => {
+    const previous = readFormbricksFeedbackConsent();
     writeFormbricksFeedbackConsent(value);
-    if (value === 'granted') {
-      readFirstVoteSurveySampleIncluded();
-      if (isFormbricksEnabled()) {
-        void ensureFormbricksInitialized();
-      }
+
+    if (value === 'denied') {
+      runFormbricksConsentRevocationReload();
       return;
     }
-    void teardownFormbricksClientAfterConsentRevoked();
+
+    readFirstVoteSurveySampleIncluded();
+    if (!isFormbricksEnabled()) return;
+
+    if (previous === 'denied') {
+      reloadForFormbricksReconsent();
+      return;
+    }
+
+    void ensureFormbricksInitialized();
   }, []);
 
   return { consent, applyConsent, enabled: isFormbricksEnabled() };

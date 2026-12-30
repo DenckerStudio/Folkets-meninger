@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  clampFormbricksInlineFreeText,
+  prepareFormbricksInlineFreeTextForSubmit,
   sanitizeUrlForFormbricksMeta,
 } from '@/lib/formbricks/meta-url';
 import {
@@ -24,7 +24,7 @@ function sanitizeResponseData(data: Record<string, string>): Record<string, stri
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(data)) {
     if (typeof value !== 'string') continue;
-    out[key] = clampFormbricksInlineFreeText(value);
+    out[key] = prepareFormbricksInlineFreeTextForSubmit(value);
   }
   return out;
 }

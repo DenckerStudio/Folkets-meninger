@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  clampFormbricksInlineFreeText,
   FORMBRICKS_INLINE_FREE_TEXT_MAX_LENGTH,
+  limitFormbricksInlineFreeTextLength,
+  prepareFormbricksInlineFreeTextForSubmit,
   sanitizeUrlForFormbricksMeta,
 } from '@/lib/formbricks/meta-url';
 
@@ -14,7 +15,15 @@ test('sanitizeUrlForFormbricksMeta strips query and hash', () => {
   );
 });
 
-test('clampFormbricksInlineFreeText respects max length', () => {
+test('limitFormbricksInlineFreeTextLength keeps interior spaces', () => {
+  assert.equal(limitFormbricksInlineFreeTextLength('Dette er en test'), 'Dette er en test');
+});
+
+test('prepareFormbricksInlineFreeTextForSubmit trims on submit', () => {
+  assert.equal(prepareFormbricksInlineFreeTextForSubmit('  hei  '), 'hei');
   const long = 'a'.repeat(FORMBRICKS_INLINE_FREE_TEXT_MAX_LENGTH + 20);
-  assert.equal(clampFormbricksInlineFreeText(long).length, FORMBRICKS_INLINE_FREE_TEXT_MAX_LENGTH);
+  assert.equal(
+    prepareFormbricksInlineFreeTextForSubmit(long).length,
+    FORMBRICKS_INLINE_FREE_TEXT_MAX_LENGTH,
+  );
 });
