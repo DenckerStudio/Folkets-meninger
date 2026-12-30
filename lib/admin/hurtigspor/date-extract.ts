@@ -93,10 +93,9 @@ export function extractVerbatimLeadSentence(text: string, eventKind: string): st
   if (eventKind === 'ferdig_votering') {
     patterns.push(/\bvedtatt\b/i, /\bforkastet\b/i, /\benstemmig\b/i);
   }
-  for (const sentence of sentences) {
-    if (patterns.some((p) => p.test(sentence))) {
-      return sentence.trim();
-    }
+  const matching = sentences.filter((sentence) => patterns.some((p) => p.test(sentence)));
+  if (matching.length > 0) {
+    return matching.sort((a, b) => a.length - b.length)[0]?.trim() ?? null;
   }
   return sentences[0]?.trim() ?? null;
 }
