@@ -26,6 +26,7 @@ export const adminHubRoutes = {
     begreper: routes.adminGlossary,
     publiseringsstudio: routes.adminPubliseringsstudio,
     hurtigspor: routes.adminHurtigspor,
+    nyhetsbrev: `${routes.admin}/innhold/nyhetsbrev`,
     /** Kanonisk — Ord vs. handling vises i Publiseringsstudio. */
     ordVsHandling: `${routes.adminPubliseringsstudio}?fane=ord-vs-handling`,
     /** Kanonisk — Om FM-forslag vises i Publiseringsstudio. */

@@ -2,7 +2,10 @@ import {
   resolveListmonkApiBase,
   resolveListmonkAuthHeader,
 } from '@/lib/admin/redaksjonell-kalender/channel-env';
-import { fetchJsonWithTimeout } from '@/lib/admin/redaksjonell-kalender/http';
+import {
+  LISTMONK_NEWSLETTER_TEMPLATE_ID,
+  resolveListmonkNewsletterListConfig,
+} from '@/lib/admin/nyhetsbrev/listmonk-config';
 
 export type ListmonkDraftCreateInput = {
   name: string;
@@ -14,39 +17,12 @@ export type ListmonkDraftCreateResult =
   | { ok: true; campaignId: number; status: 'draft' }
   | { ok: false; error: string; status: number };
 
-type ListmonkListsResponse = {
-  data?: {
-    results?: Array<{ id: number }>;
-  };
-};
-
 type ListmonkCampaignCreateResponse = {
   data?: {
     id?: number;
     status?: string;
   };
 };
-
-async function resolveDefaultListIds(): Promise<number[]> {
-  const fromEnv = process.env.LISTMONK_NEWSLETTER_LIST_IDS?.trim();
-  if (fromEnv) {
-    return fromEnv
-      .split(',')
-      .map((part) => Number.parseInt(part.trim(), 10))
-      .filter((id) => Number.isFinite(id) && id > 0);
-  }
-
-  const base = resolveListmonkApiBase();
-  const auth = resolveListmonkAuthHeader();
-  if (!base || !auth) return [];
-
-  const url = `${base.replace(/\/+$/, '')}/api/lists?per_page=1`;
-  const json = await fetchJsonWithTimeout<ListmonkListsResponse>(url, {
-    headers: { Authorization: auth, Accept: 'application/json' },
-  });
-  const id = json.data?.results?.[0]?.id;
-  return typeof id === 'number' ? [id] : [];
-}
 
 /** Oppretter kun kampanje med status draft — aldri send. */
 export async function createListmonkDraftCampaign(
@@ -58,24 +34,20 @@ export async function createListmonkDraftCampaign(
     return { ok: false, error: 'Listmonk API er ikke konfigurert.', status: 503 };
   }
 
-  const lists = await resolveDefaultListIds();
-  if (lists.length === 0) {
-    return { ok: false, error: 'Fant ingen Listmonk-liste for utkast.', status: 503 };
-  }
-
-  const fromEmail = process.env.LISTMONK_FROM_EMAIL?.trim();
-  if (!fromEmail) {
-    return { ok: false, error: 'LISTMONK_FROM_EMAIL må settes for API-utkast.', status: 503 };
+  const listConfig = resolveListmonkNewsletterListConfig();
+  if (!listConfig.ok) {
+    return { ok: false, error: listConfig.error, status: listConfig.status };
   }
 
   const payload = {
     name: input.name.slice(0, 200),
     subject: input.subject.slice(0, 240),
-    lists,
+    lists: listConfig.listIds,
     type: 'regular',
     content_type: 'html',
+    template_id: LISTMONK_NEWSLETTER_TEMPLATE_ID,
     body: input.body,
-    from_email: fromEmail,
+    from_email: listConfig.fromEmail,
     status: 'draft' as const,
   };
 

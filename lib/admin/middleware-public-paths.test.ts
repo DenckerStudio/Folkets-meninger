@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { isFmAdminMiddlewarePublicPath } from '@/lib/admin/middleware-public-paths';
 
 assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/publishing-studio/some-motor/generate'), true);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/nyhetsbrev/weekly-generate'), true);
 assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/publishing-studio/some-motor/generate/extra'), false);
 
 process.env.FM_PUBLISHING_STUDIO_E2E_SOME = '1';

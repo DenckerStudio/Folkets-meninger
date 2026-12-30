@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   Lightbulb,
   ListChecks,
+  Mail,
   Megaphone,
   Bell,
   Zap,
@@ -137,6 +138,14 @@ export const adminHubSections: AdminHubNavSection[] = [
         description: 'Primærkilde til kort nyhet (blogg + SoMe), skygge som standard',
         href: adminHubRoutes.innhold.hurtigspor,
         icon: Zap,
+        status: 'active',
+      },
+      {
+        id: 'nyhetsbrev',
+        title: 'Nyhetsbrev',
+        description: 'Ukentlig nyhetsbrev med godkjenning og Listmonk-planlegging',
+        href: adminHubRoutes.innhold.nyhetsbrev,
+        icon: Mail,
         status: 'active',
       },
       {
