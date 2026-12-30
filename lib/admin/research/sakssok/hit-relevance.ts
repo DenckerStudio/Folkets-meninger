@@ -8,6 +8,7 @@ import {
   type SakssokRelevanceProfile,
 } from '@/lib/admin/research/sakssok/query-terms';
 import { escapeRegExp, haystackContainsVariant } from '@/lib/admin/research/sakssok/norwegian-query';
+import { sakssokLog } from '@/lib/admin/research/sakssok/run-log';
 import { scoreHaystackWithConcepts } from '@/lib/admin/research/sakssok/relevance-scoring';
 import {
   buildSubjectMatterProfile,
@@ -172,10 +173,35 @@ export function filterStortingetPublicationsAfterEnrich(
   hits: SakssokSourceHit[],
   profile: SakssokRelevanceProfile,
 ): SakssokSourceHit[] {
-  return hits.filter((hit) => {
-    if (!isStortingetPublicationHit(hit)) return true;
-    return passesStortingetDossierRelevance(hit, profile);
-  });
+  return filterStortingetPublicationsAfterEnrichWithLog(hits, profile, { logDrops: false });
+}
+
+export function filterStortingetPublicationsAfterEnrichWithLog(
+  hits: SakssokSourceHit[],
+  profile: SakssokRelevanceProfile,
+  options: { logDrops?: boolean } = {},
+): SakssokSourceHit[] {
+  const logDrops = options.logDrops !== false;
+  const kept: SakssokSourceHit[] = [];
+  for (const hit of hits) {
+    if (!isStortingetPublicationHit(hit)) {
+      kept.push(hit);
+      continue;
+    }
+    if (passesStortingetDossierRelevance(hit, profile)) {
+      kept.push(hit);
+      continue;
+    }
+    if (logDrops) {
+      sakssokLog('stortinget_publication_dropped', {
+        reason: 'post_enrich_relevance',
+        url: hit.url,
+        title: hit.title.slice(0, 120),
+        body_chars: bodyTextForRelevance(hit).length,
+      });
+    }
+  }
+  return kept;
 }
 
 export function passesLovdataDossierRelevance(

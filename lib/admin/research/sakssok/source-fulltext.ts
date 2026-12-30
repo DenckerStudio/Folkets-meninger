@@ -14,7 +14,7 @@ import {
 } from '@/lib/admin/research/sakssok/stortinget-body-text';
 import type { SakssokRelevanceProfile } from '@/lib/admin/research/sakssok/query-terms';
 import { exportIdFromPublicationUrl } from '@/lib/stortinget-publication-url';
-import { fetchPublikasjonHtml, fetchPublikasjonPdfBytes } from '@/lib/stortinget-publikasjon';
+import { fetchPublikasjonHtml } from '@/lib/stortinget-publikasjon';
 import { presentSourceHit } from '@/lib/admin/research/sakssok/source-hit-presentation';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
 import type { SakssokSourceFetchDiagnostic } from '@/lib/admin/research/sakssok/schema';
@@ -185,25 +185,6 @@ async function parsePdfBufferToText(buffer: Buffer): Promise<{
   return { text, unreadable: false };
 }
 
-async function fetchStortingetPublikasjonPdf(
-  exportId: string,
-): Promise<{
-  text: string;
-  unreadable: boolean;
-  note?: string;
-  strategy: string;
-}> {
-  const buffer = await fetchPublikasjonPdfBytes(exportId);
-  if (!buffer) {
-    return { text: '', unreadable: true, note: 'PDF ikke tilgjengelig', strategy: 'stortinget_pdf_export' };
-  }
-  const parsed = await parsePdfBufferToText(buffer);
-  return {
-    ...parsed,
-    strategy: parsed.unreadable ? 'stortinget_pdf_export' : 'stortinget_pdf_export',
-  };
-}
-
 async function fetchStortingetPublicationText(
   url: string,
   hit: SakssokSourceHit,
@@ -224,10 +205,6 @@ async function fetchStortingetPublicationText(
       let strategy = 'stortinget_api_html';
       if (relevanceProfile && haystackLacksDistinctiveSubjectTerms(text, relevanceProfile)) {
         const pdfParts: string[] = [];
-        const pdf = await fetchStortingetPublikasjonPdf(exportId);
-        if (!pdf.unreadable && pdf.text.trim().length >= 80) {
-          pdfParts.push(pdf.text);
-        }
         for (const extra of await fetchSupplementalPdfTexts(pub.html, url, hit)) {
           pdfParts.push(extra.text);
         }
@@ -245,7 +222,7 @@ async function fetchStortingetPublicationText(
         ) {
           if (haystackLacksDistinctiveSubjectTerms(text, relevanceProfile)) {
             text = capStortingetRelevanceText(mergedPdf);
-            strategy = pdfParts.length > 1 ? 'stortinget_pdf_linked' : 'stortinget_pdf_export';
+            strategy = 'stortinget_pdf_linked';
           } else {
             text = capStortingetRelevanceText(`${text}\n\n${mergedPdf}`);
             strategy = 'stortinget_api_html+pdf_supplement';

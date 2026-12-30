@@ -1,9 +1,15 @@
 import { escapeRegExp, haystackContainsVariant } from '@/lib/admin/research/sakssok/norwegian-query';
 import type { SakssokRelevanceProfile } from '@/lib/admin/research/sakssok/query-terms';
+import {
+  filterStortingetPublicationsAfterEnrichWithLog,
+  isStortingetPublicationHit,
+} from '@/lib/admin/research/sakssok/hit-relevance';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
 import { extractRelevantExcerpt } from '@/lib/admin/research/sakssok/excerpt-extract';
+import { isStortingetReferatPublication } from '@/lib/admin/research/sakssok/stortinget-referat';
 
-export const SAKSSOK_LLM_BODY_MAX_CHARS = 80_000;
+/** Må matche `local-ai.ts` kildeutdrag (12_000). */
+export const SAKSSOK_LLM_BODY_MAX_CHARS = 12_000;
 export const SAKSSOK_STORTINGET_RELEVANCE_MAX_CHARS = 2_500_000;
 
 export function haystackLacksDistinctiveSubjectTerms(
@@ -127,11 +133,54 @@ export function applyBodyTextWindowsForLlm(
 ): SakssokSourceHit[] {
   return hits.map((hit) => {
     const full = hit.bodyTextFull?.trim() || hit.bodyText?.trim();
-    if (!full) return hit;
-    if (full.length <= SAKSSOK_LLM_BODY_MAX_CHARS && !hit.bodyTextFull) return hit;
+    if (!full) {
+      const next = { ...hit };
+      delete next.bodyTextFull;
+      return next;
+    }
+    const needsWindow =
+      Boolean(hit.bodyTextFull) ||
+      full.length > SAKSSOK_LLM_BODY_MAX_CHARS ||
+      isStortingetReferatPublication(hit.url, full);
+    if (!needsWindow) {
+      const next = { ...hit, bodyText: full };
+      delete next.bodyTextFull;
+      return next;
+    }
     const windowed = extractDistinctiveTermWindows(full, profile, SAKSSOK_LLM_BODY_MAX_CHARS);
     const next: SakssokSourceHit = { ...hit, bodyText: windowed };
     delete next.bodyTextFull;
     return next;
   });
+}
+
+export function postProcessStortingetEnrichedHits(
+  hits: SakssokSourceHit[],
+  profile: SakssokRelevanceProfile,
+): SakssokSourceHit[] {
+  const publications: SakssokSourceHit[] = [];
+  const windowCandidates: SakssokSourceHit[] = [];
+  const rest: SakssokSourceHit[] = [];
+
+  for (const hit of hits) {
+    if (isStortingetPublicationHit(hit)) {
+      publications.push(hit);
+      continue;
+    }
+    const full = hit.bodyTextFull?.trim() || hit.bodyText?.trim() || '';
+    if (isStortingetReferatPublication(hit.url, full)) {
+      windowCandidates.push(hit);
+      continue;
+    }
+    rest.push(hit);
+  }
+
+  const keptPublications = filterStortingetPublicationsAfterEnrichWithLog(publications, profile, {
+    logDrops: true,
+  });
+  const windowed = applyBodyTextWindowsForLlm(
+    [...keptPublications, ...windowCandidates],
+    profile,
+  );
+  return [...rest, ...windowed];
 }

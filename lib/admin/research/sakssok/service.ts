@@ -9,7 +9,6 @@ import { buildDossierFromHits } from '@/lib/admin/research/sakssok/dossier-build
 import {
   buildAiRelevanceCandidateHits,
   filterHitsForDossier,
-  filterStortingetPublicationsAfterEnrich,
 } from '@/lib/admin/research/sakssok/hit-relevance';
 import { buildSakssokFactReceipt, formatSakssokFactReceipt } from '@/lib/admin/research/sakssok/fact-receipt';
 import { dedupeHitsByNormalizedTitle } from '@/lib/admin/research/fagmedier/title-dedupe';
@@ -20,7 +19,7 @@ import {
   runSubSearch,
 } from '@/lib/admin/research/sakssok/search-sources';
 import { presentSourceHit } from '@/lib/admin/research/sakssok/source-hit-presentation';
-import { applyBodyTextWindowsForLlm } from '@/lib/admin/research/sakssok/stortinget-body-text';
+import { postProcessStortingetEnrichedHits } from '@/lib/admin/research/sakssok/stortinget-body-text';
 import {
   canonicalSakssokSourceUrl,
   pickPreferredDuplicateHit,
@@ -336,16 +335,10 @@ async function runSakssokDossierJobBody(
         problemProfile: searchCtx.problemProfile,
         fetchDiagnostics,
       });
-      const enriched =
-        sub.id === 'stortinget'
-          ? applyBodyTextWindowsForLlm(
-              filterStortingetPublicationsAfterEnrich(
-                fetchedHits,
-                searchCtx.problemProfile,
-              ),
-              searchCtx.problemProfile,
-            )
-          : fetchedHits;
+      const enriched = postProcessStortingetEnrichedHits(
+        fetchedHits,
+        searchCtx.problemProfile,
+      );
       allHits.push(...enriched);
       completed += 1;
       const status = result.error && enriched.length === 0 ? 'failed' : 'done';

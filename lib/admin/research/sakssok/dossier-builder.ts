@@ -92,7 +92,10 @@ export async function collectArgumentsFromSources(
   hits: SakssokSourceHit[],
   problemStatement: string,
   argumentProposition: string,
-  options: { fetchDiagnostics?: SakssokSourceFetchDiagnostic[] } = {},
+  options: {
+    fetchDiagnostics?: SakssokSourceFetchDiagnostic[];
+    problemProfile?: SakssokRelevanceProfile;
+  } = {},
 ): Promise<{
   rawFor: SakssokClaim[];
   rawAgainst: SakssokClaim[];
@@ -118,6 +121,7 @@ export async function collectArgumentsFromSources(
   for (const hit of pool) {
     const enriched = await enrichHitForArgumentExtraction(hit, {
       fetchDiagnostics: options.fetchDiagnostics,
+      problemProfile: options.problemProfile,
     });
     if (enriched.unreadable) {
       skippedUnreadable += 1;
@@ -245,7 +249,10 @@ export async function buildDossierFromHits(input: {
     relevantHits,
     input.problemStatement,
     argumentProposition,
-    { fetchDiagnostics: input.fetchDiagnostics },
+    {
+      fetchDiagnostics: input.fetchDiagnostics,
+      problemProfile: input.relevanceProfile,
+    },
   );
 
   const argumentsFor = verifiedClaims(rawFor).slice(0, 6);

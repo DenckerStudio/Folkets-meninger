@@ -96,7 +96,7 @@ export function buildSearchConcepts(
     const base = token.toLowerCase();
     if (base.length < 3 || seen.has(base)) continue;
     seen.add(base);
-    const morphology = expandCompoundMorphologyStems(base);
+    const morphology = expandCompoundMorphologyStems(base, corpusVocabulary);
     const variants = [
       ...new Set([...expandNorwegianToken(base, { corpusVocabulary }), ...morphology]),
     ].filter((v) => v === base || v.length >= 5 || morphology.includes(v));
