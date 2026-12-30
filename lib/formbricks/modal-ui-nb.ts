@@ -1,8 +1,9 @@
 'use client';
 
 import {
-  BRANDING_POWERED_BY_TEXT_NODE_EN,
-  BRANDING_POWERED_BY_TEXT_NODE_NB,
+  BRANDING_POWERED_BY_TRIM_EN,
+  BRANDING_POWERED_BY_TRIM_NB,
+  FORMBRICKS_BRANDING_PART_SELECTOR,
   FORMBRICKS_MODAL_ROOT_SELECTOR,
   FORMBRICKS_UI_ARIA_NB,
   translateFormbricksUiLiteral,
@@ -25,17 +26,23 @@ function findModalRoots(): Element[] {
   return Array.from(document.querySelectorAll(FORMBRICKS_MODAL_ROOT_SELECTOR));
 }
 
-function localizeFormbricksBranding(root: Element): void {
-  for (const paragraph of root.querySelectorAll('p')) {
-    const formbricksSpan = paragraph.querySelector('b span, span');
-    if (formbricksSpan?.textContent?.trim() !== 'Formbricks') continue;
+function replaceTrimmedTextInNode(node: Node, trimmedEn: string, trimmedNb: string): void {
+  if (node.nodeType !== DOM_TEXT_NODE) return;
+  const raw = node.textContent ?? '';
+  const trimmed = raw.trim();
+  if (trimmed !== trimmedEn) return;
+  const leading = raw.match(/^\s*/)?.[0] ?? '';
+  const trailing = raw.match(/\s*$/)?.[0] ?? '';
+  node.textContent = `${leading}${trimmedNb}${trailing}`;
+}
 
-    for (const node of paragraph.childNodes) {
-      if (node.nodeType !== DOM_TEXT_NODE) continue;
-      if (node.textContent === BRANDING_POWERED_BY_TEXT_NODE_EN) {
-        node.textContent = BRANDING_POWERED_BY_TEXT_NODE_NB;
-        break;
-      }
+function localizeFormbricksBranding(root: Element): void {
+  for (const branding of root.querySelectorAll(FORMBRICKS_BRANDING_PART_SELECTOR)) {
+    const walker = document.createTreeWalker(branding, DOM_FILTER_SHOW_TEXT);
+    let textNode = walker.nextNode();
+    while (textNode) {
+      replaceTrimmedTextInNode(textNode, BRANDING_POWERED_BY_TRIM_EN, BRANDING_POWERED_BY_TRIM_NB);
+      textNode = walker.nextNode();
     }
   }
 }
