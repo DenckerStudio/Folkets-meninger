@@ -5,7 +5,7 @@ import { join } from 'node:path';
 const root = join(import.meta.dirname, '../..');
 const migrationPath = join(
   root,
-  'supabase/migrations/20261230180000_godkjenning_queue_archive.sql',
+  'supabase/migrations/20261230203000_godkjenning_queue_archive.sql',
 );
 const sql = readFileSync(migrationPath, 'utf8');
 

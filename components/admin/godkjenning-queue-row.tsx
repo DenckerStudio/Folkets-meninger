@@ -83,17 +83,31 @@ export function GodkjenningQueueRow({
       </div>
       <div className="flex shrink-0 items-center gap-1">
         {archiveMode ? (
-          <button
-            type="button"
-            onClick={onRestore}
-            className={cn(
-              'inline-flex min-h-11 items-center justify-center rounded-xl bg-brand px-3 text-sm font-medium text-brand-foreground hover:opacity-90',
-              VURDER_FOCUS_RING,
-            )}
-            data-testid={`godkjenning-restore-${item.key.replaceAll(':', '--')}`}
-          >
-            Gjenopprett
-          </button>
+          item.canRestoreFromQueueArchive && onRestore ? (
+            <button
+              type="button"
+              onClick={onRestore}
+              className={cn(
+                'inline-flex min-h-11 items-center justify-center rounded-xl bg-brand px-3 text-sm font-medium text-brand-foreground hover:opacity-90',
+                VURDER_FOCUS_RING,
+              )}
+              data-testid={`godkjenning-restore-${item.key.replaceAll(':', '--')}`}
+            >
+              Gjenopprett
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onApprove}
+              className={cn(
+                'inline-flex min-h-11 items-center justify-center rounded-xl bg-brand px-3 text-sm font-medium text-brand-foreground hover:opacity-90',
+                VURDER_FOCUS_RING,
+              )}
+              data-testid={`godkjenning-archive-open-${item.key.replaceAll(':', '--')}`}
+            >
+              Åpne
+            </button>
+          )
         ) : (
           <button
             type="button"
@@ -128,8 +142,11 @@ export function GodkjenningQueueRow({
             {!archiveMode && onArchive ? (
               <DropdownMenuItem onSelect={onArchive}>Arkiver</DropdownMenuItem>
             ) : null}
-            {archiveMode && onRestore ? (
+            {archiveMode && item.canRestoreFromQueueArchive && onRestore ? (
               <DropdownMenuItem onSelect={onRestore}>Angre / Gjenopprett</DropdownMenuItem>
+            ) : null}
+            {archiveMode && !item.canRestoreFromQueueArchive && onApprove ? (
+              <DropdownMenuItem onSelect={onApprove}>Åpne</DropdownMenuItem>
             ) : null}
           </DropdownMenuContent>
         </DropdownMenu>

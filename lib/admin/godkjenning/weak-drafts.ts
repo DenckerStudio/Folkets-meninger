@@ -82,13 +82,37 @@ export function weakDraftSectionLabel(count: number): string {
   return `Svake utkast (${count})`;
 }
 
-export function partitionWeakEditorialQueueItems(items: EditorialQueueItem[]): {
+export function buildSomeDraftWeakClassifications(
+  drafts: Array<SomeDraftWeakInput & { id: string }>,
+): Map<string, WeakDraftClassification> {
+  const duplicateMarks = markDuplicateSomeWeakDrafts(drafts);
+  const result = new Map<string, WeakDraftClassification>();
+  for (const draft of drafts) {
+    const base = classifySomeDraftWeak(draft);
+    const dup = duplicateMarks.get(draft.id);
+    const reasons = [...new Set([...base.reasons, ...(dup?.reasons ?? [])])];
+    result.set(draft.id, { weak: reasons.length > 0, reasons });
+  }
+  return result;
+}
+
+export function partitionWeakEditorialQueueItems(
+  items: EditorialQueueItem[],
+  options?: { someWeakByContentId?: Map<string, WeakDraftClassification> },
+): {
   strong: EditorialQueueItem[];
   weak: EditorialQueueItem[];
 } {
   const strong: EditorialQueueItem[] = [];
   const weak: EditorialQueueItem[] = [];
   for (const item of items) {
+    if (item.contentType === 'some-utkast') {
+      const someClass = options?.someWeakByContentId?.get(item.contentId);
+      if (someClass?.weak) {
+        weak.push(item);
+        continue;
+      }
+    }
     const classification = classifyEditorialQueueItemWeak(item);
     if (classification.weak) weak.push(item);
     else strong.push(item);

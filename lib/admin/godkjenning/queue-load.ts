@@ -6,13 +6,18 @@ import {
   getGodkjenningQueueAutoArchiveDays,
   listArchivedGodkjenningQueueItems,
   loadActiveGodkjenningArchiveKeys,
+  loadLastRestoredAtByItemKey,
 } from '@/lib/admin/godkjenning/archive-service';
 import {
   editorialQueueItemEligibleForArchiveView,
   editorialQueueItemNeedsOwnerApproval,
   filterEditorialQueueNeedingOwnerApproval,
 } from '@/lib/admin/godkjenning/queue-approval';
-import { partitionWeakEditorialQueueItems } from '@/lib/admin/godkjenning/weak-drafts';
+import {
+  buildSomeDraftWeakClassifications,
+  partitionWeakEditorialQueueItems,
+} from '@/lib/admin/godkjenning/weak-drafts';
+import { godkjenningHref } from '@/lib/admin/hub-routes';
 import { autoArchiveReasonForDays } from '@/lib/admin/godkjenning/queue-settings';
 import {
   mergeFilterAndSort,
@@ -21,6 +26,7 @@ import {
 import { fetchEditorialQueueItems } from '@/lib/admin/redaksjonspult/fetch-queue';
 import type { EditorialQueueContentType, EditorialQueueItem } from '@/lib/admin/redaksjonspult/types';
 import { listSomeDraftsForAdmin, listNewsletterDraftsForAdmin } from '@/lib/admin/publishing-studio/service';
+import { publishingSomeDraftInGodkjenningQueue } from '@/lib/admin/publishing-studio/workflow-patch';
 
 export type GodkjenningQueueView = 'pending' | 'archive';
 
@@ -43,10 +49,14 @@ function filterOutArchivedKeys(
 
 async function buildAutoArchiveMetaByKey(
   items: EditorialQueueItem[],
+  restoredAtByKey: Map<string, string>,
 ): Promise<Map<string, AutoArchiveCandidateMeta>> {
   const meta = new Map<string, AutoArchiveCandidateMeta>();
   for (const item of items) {
-    meta.set(item.key, { queuedAt: item.updatedAt });
+    meta.set(item.key, {
+      updatedAt: item.updatedAt,
+      lastRestoredAt: restoredAtByKey.get(item.key) ?? null,
+    });
   }
 
   const [someList, newsletterList] = await Promise.all([
@@ -59,7 +69,9 @@ async function buildAutoArchiveMetaByKey(
       const key = `some-utkast:${draft.id}`;
       if (!meta.has(key)) continue;
       meta.set(key, {
-        queuedAt: draft.createdAt ?? draft.updatedAt,
+        createdAt: draft.createdAt,
+        updatedAt: draft.updatedAt,
+        lastRestoredAt: restoredAtByKey.get(key) ?? null,
         workflowStatus: draft.workflowStatus,
         autoSourceKind: draft.autoSourceKind,
         generationFingerprint: draft.generationFingerprint,
@@ -73,7 +85,9 @@ async function buildAutoArchiveMetaByKey(
       const key = `nyhetsbrev-utkast:${draft.id}`;
       if (!meta.has(key)) continue;
       meta.set(key, {
-        queuedAt: draft.createdAt ?? draft.updatedAt,
+        createdAt: draft.createdAt,
+        updatedAt: draft.updatedAt,
+        lastRestoredAt: restoredAtByKey.get(key) ?? null,
         workflowStatus: draft.workflowStatus,
         generationFingerprint: draft.generationFingerprint,
         scheduledAt: draft.scheduledAt,
@@ -86,21 +100,28 @@ async function buildAutoArchiveMetaByKey(
 
 export async function runLazyGodkjenningAutoArchive(
   items: EditorialQueueItem[],
-): Promise<{ archivedCount: number; archivedKeys: string[] }> {
+): Promise<{ archivedCount: number; archivedKeys: string[]; archiveDays: number }> {
   const archiveDays = await getGodkjenningQueueAutoArchiveDays();
-  const metaByKey = await buildAutoArchiveMetaByKey(items);
+  const [activeArchiveKeys, restoredAtByKey] = await Promise.all([
+    loadActiveGodkjenningArchiveKeys(),
+    loadLastRestoredAtByItemKey(),
+  ]);
+  const metaByKey = await buildAutoArchiveMetaByKey(items, restoredAtByKey);
   const candidates = listAutoArchiveCandidates(
     items
       .filter((item) => editorialQueueItemNeedsOwnerApproval(item))
       .map((item) => ({
         item,
-        meta: metaByKey.get(item.key) ?? { queuedAt: item.updatedAt },
+        meta: metaByKey.get(item.key) ?? {
+          updatedAt: item.updatedAt,
+          lastRestoredAt: restoredAtByKey.get(item.key) ?? null,
+        },
       })),
-    { archiveDays },
+    { archiveDays, activeArchiveKeys },
   );
 
   if (candidates.length === 0) {
-    return { archivedCount: 0, archivedKeys: [] };
+    return { archivedCount: 0, archivedKeys: [], archiveDays };
   }
 
   const reason = autoArchiveReasonForDays(archiveDays);
@@ -114,7 +135,7 @@ export async function runLazyGodkjenningAutoArchive(
     });
     if (result.ok) archivedKeys.push(item.key);
   }
-  return { archivedCount: archivedKeys.length, archivedKeys };
+  return { archivedCount: archivedKeys.length, archivedKeys, archiveDays };
 }
 
 export async function loadGodkjenningQueueResponse(input: {
@@ -143,6 +164,7 @@ export async function loadGodkjenningQueueResponse(input: {
 
   if (input.view === 'archive') {
     const archiveRows = await listArchivedGodkjenningQueueItems(120);
+    const tableKeys = new Set(archiveRows.map((row) => row.itemKey));
     const fromTable: EditorialQueueItem[] = archiveRows.map((row) => ({
       key: row.itemKey,
       contentType: row.contentType as EditorialQueueContentType,
@@ -156,10 +178,14 @@ export async function loadGodkjenningQueueResponse(input: {
       sourceCount: 0,
       factReceiptReadiness: 'mangler',
       priority: 0,
-      reviewHref: '',
+      reviewHref: godkjenningHref('alle', { item: row.itemKey }),
       hint: row.archivedReason,
+      canRestoreFromQueueArchive: true,
     }));
-    const archiveItems = filtered.filter((item) => editorialQueueItemEligibleForArchiveView(item));
+    const archiveItems = filtered
+      .filter((item) => editorialQueueItemEligibleForArchiveView(item))
+      .filter((item) => !tableKeys.has(item.key))
+      .map((item) => ({ ...item, canRestoreFromQueueArchive: false }));
     return {
       items: [...fromTable, ...archiveItems],
       weakItems: [],
@@ -171,7 +197,26 @@ export async function loadGodkjenningQueueResponse(input: {
   }
 
   const needingApproval = filterEditorialQueueNeedingOwnerApproval(filtered);
-  const { strong, weak } = partitionWeakEditorialQueueItems(needingApproval);
+  const someStudio = await listSomeDraftsForAdmin().catch(() => ({
+    drafts: [],
+    tableMissing: true,
+  }));
+  const someWeakByContentId = someStudio.tableMissing
+    ? new Map()
+    : buildSomeDraftWeakClassifications(
+        someStudio.drafts
+          .filter((draft) => publishingSomeDraftInGodkjenningQueue(draft))
+          .map((draft) => ({
+            id: draft.id,
+            bodyText: draft.bodyText,
+            channel: draft.channel,
+            relatedId: draft.relatedId,
+            qualityGate: draft.qualityGate,
+          })),
+      );
+  const { strong, weak } = partitionWeakEditorialQueueItems(needingApproval, {
+    someWeakByContentId,
+  });
 
   return {
     items: strong,

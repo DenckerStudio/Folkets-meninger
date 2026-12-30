@@ -44,6 +44,20 @@ function reviewHref(key: string): string {
   return godkjenningHref('alle', { item: key });
 }
 
+function laterIso(...candidates: Array<string | null | undefined>): string {
+  let bestMs = Number.NaN;
+  let bestIso = new Date().toISOString();
+  for (const iso of candidates) {
+    const ms = Date.parse(iso ?? '');
+    if (!Number.isFinite(ms)) continue;
+    if (!Number.isFinite(bestMs) || ms > bestMs) {
+      bestMs = ms;
+      bestIso = iso!;
+    }
+  }
+  return bestIso;
+}
+
 function blogStatus(row: BlogDraftReviewItem, expired: boolean): EditorialQueueStatus {
   if (expired) return 'utløpt';
   if (row.reviewState === 'avvist') return 'avvist';
@@ -162,7 +176,6 @@ export async function fetchEditorialQueueItems(
     items.push(mapBlogRow(row, type, true));
   }
 
-  if (!approvalQueueOnly) {
   for (const pkg of debate.packages) {
     for (const draft of pkg.drafts) {
       if (draft.review_status !== 'draft') continue;
@@ -188,7 +201,6 @@ export async function fetchEditorialQueueItems(
         hint: pkg.topic_title ?? pkg.signal_title ?? null,
       });
     }
-  }
   }
 
   for (const row of issues) {
@@ -374,7 +386,7 @@ export async function fetchEditorialQueueItems(
   if (!someStudio.tableMissing) {
     for (const draft of someStudio.drafts) {
       if (!publishingSomeDraftInGodkjenningQueue(draft)) continue;
-      const updatedAt = draft.updatedAt;
+      const updatedAt = laterIso(draft.createdAt, draft.updatedAt);
       const status: EditorialQueueStatus = 'til_vurdering';
       const key = editorialQueueItemKey('some-utkast', draft.id);
       items.push({
@@ -402,7 +414,7 @@ export async function fetchEditorialQueueItems(
   if (!newsletterStudio.tableMissing) {
     for (const draft of newsletterStudio.drafts) {
       if (!publishingNewsletterDraftInGodkjenningQueue(draft)) continue;
-      const updatedAt = draft.updatedAt;
+      const updatedAt = laterIso(draft.createdAt, draft.updatedAt);
       const status: EditorialQueueStatus = 'til_vurdering';
       const key = editorialQueueItemKey('nyhetsbrev-utkast', draft.id);
       const newsletterFactParsed = parseEditorialFactReceipt(
@@ -432,10 +444,9 @@ export async function fetchEditorialQueueItems(
     }
   }
 
-  if (!approvalQueueOnly) {
-    const pollDrafts = await listPollDraftsForQueue();
-    for (const poll of pollDrafts) {
-      const updatedAt = poll.updatedAt ?? poll.createdAt ?? new Date().toISOString();
+  const pollDrafts = await listPollDraftsForQueue();
+  for (const poll of pollDrafts) {
+    const updatedAt = laterIso(poll.createdAt, poll.updatedAt);
       const status: EditorialQueueStatus = 'utkast';
       const sourceCount = (poll.sourceUrls ?? []).filter(
         (entry) => typeof entry.url === 'string' && entry.url.trim().length > 0,
@@ -461,7 +472,6 @@ export async function fetchEditorialQueueItems(
             ? 'Formbricks (godkjent utkast)'
             : null,
       });
-    }
   }
 
   return items;

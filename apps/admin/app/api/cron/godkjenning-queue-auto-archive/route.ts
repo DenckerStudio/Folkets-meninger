@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { fetchEditorialQueueItems } from '@/lib/admin/redaksjonspult/fetch-queue';
-import { getGodkjenningQueueAutoArchiveDays } from '@/lib/admin/godkjenning/archive-service';
 import { runLazyGodkjenningAutoArchive } from '@/lib/admin/godkjenning/queue-load';
 import { verifyCronAuth } from '@/lib/cron-auth-verify';
 
@@ -18,12 +17,16 @@ export async function POST(request: Request) {
     includeAvvistBlog: false,
     approvalQueueOnly: true,
   });
-  const archiveDays = await getGodkjenningQueueAutoArchiveDays();
   const result = await runLazyGodkjenningAutoArchive(items);
+
+  console.info('[godkjenning-queue-auto-archive]', {
+    archiveDays: result.archiveDays,
+    archivedCount: result.archivedCount,
+  });
 
   return NextResponse.json({
     ok: true,
-    archiveDays,
+    archiveDays: result.archiveDays,
     archivedCount: result.archivedCount,
     archivedKeys: result.archivedKeys,
   });

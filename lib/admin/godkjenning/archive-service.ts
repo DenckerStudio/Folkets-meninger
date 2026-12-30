@@ -39,6 +39,32 @@ export async function getGodkjenningQueueAutoArchiveDays(): Promise<number> {
   return parseGodkjenningQueueAutoArchiveDays(data?.value);
 }
 
+/** Siste gjenopprettelsestid per utkastnøkkel (kun rader med restored_at). */
+export async function loadLastRestoredAtByItemKey(): Promise<Map<string, string>> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return new Map();
+  const service = getServiceSupabase();
+  const { data, error } = await service
+    .from('godkjenning_queue_archive')
+    .select('item_key, restored_at')
+    .not('restored_at', 'is', null);
+
+  if (error) {
+    logPostgrestError('[godkjenning/archive] restored_at', error);
+    return new Map();
+  }
+
+  const out = new Map<string, string>();
+  for (const row of data ?? []) {
+    const key = String(row.item_key);
+    const restored = String(row.restored_at);
+    const prev = out.get(key);
+    if (!prev || Date.parse(restored) > Date.parse(prev)) {
+      out.set(key, restored);
+    }
+  }
+  return out;
+}
+
 export async function loadActiveGodkjenningArchiveKeys(): Promise<Set<string>> {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return new Set();
   const service = getServiceSupabase();

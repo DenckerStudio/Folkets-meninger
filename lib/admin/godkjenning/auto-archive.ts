@@ -7,8 +7,11 @@ import { editorialQueueItemNeedsOwnerApproval } from '@/lib/admin/godkjenning/qu
 import type { EditorialQueueItem } from '@/lib/admin/redaksjonspult/types';
 
 export type AutoArchiveCandidateMeta = {
-  /** ISO — når utkastet kom i kø (fallback updatedAt). */
-  queuedAt: string;
+  /** @deprecated Bruk resolveAutoArchiveQueuedAt. */
+  queuedAt?: string;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+  lastRestoredAt?: string | null;
   workflowStatus?: string | null;
   /** publishing_some_drafts.auto_source_kind */
   autoSourceKind?: string | null;
@@ -21,11 +24,32 @@ export type AutoArchiveExclusionReason =
   | 'too_young'
   | 'scheduled_or_approved'
   | 'hurtigspor_hold'
-  | 'weekly_newsletter';
+  | 'weekly_newsletter'
+  | 'future_scheduled'
+  | 'active_archive_row';
 
 export function isWeeklyNewsletterFingerprint(fingerprint: string | null | undefined): boolean {
   const fp = fingerprint?.trim() ?? '';
   return fp.startsWith('weekly_newsletter:');
+}
+
+export function resolveAutoArchiveQueuedAt(
+  item: EditorialQueueItem,
+  meta: AutoArchiveCandidateMeta,
+): string {
+  const candidates: number[] = [];
+  for (const iso of [
+    meta.createdAt,
+    meta.updatedAt,
+    meta.queuedAt,
+    item.updatedAt,
+    meta.lastRestoredAt,
+  ]) {
+    const ms = Date.parse(iso ?? '');
+    if (Number.isFinite(ms)) candidates.push(ms);
+  }
+  if (candidates.length === 0) return item.updatedAt;
+  return new Date(Math.max(...candidates)).toISOString();
 }
 
 export function shouldExcludeFromAutoArchive(
@@ -34,11 +58,19 @@ export function shouldExcludeFromAutoArchive(
   options: {
     now: Date;
     archiveDays: number;
+    activeArchiveKeys?: Set<string>;
   },
 ): AutoArchiveExclusionReason | null {
+  if (options.activeArchiveKeys?.has(item.key)) return 'active_archive_row';
   if (!editorialQueueItemNeedsOwnerApproval(item)) return 'not_pending';
 
-  const queuedMs = Date.parse(meta.queuedAt);
+  const scheduledMs = Date.parse(meta.scheduledAt ?? '');
+  if (Number.isFinite(scheduledMs) && scheduledMs > options.now.getTime()) {
+    return 'future_scheduled';
+  }
+
+  const queuedAt = resolveAutoArchiveQueuedAt(item, meta);
+  const queuedMs = Date.parse(queuedAt);
   if (!Number.isFinite(queuedMs)) return 'too_young';
 
   const ageMs = options.now.getTime() - queuedMs;
@@ -69,15 +101,21 @@ export function listAutoArchiveCandidates(
   options: {
     now?: Date;
     archiveDays?: number;
+    activeArchiveKeys?: Set<string>;
   } = {},
 ): EditorialQueueItem[] {
   const now = options.now ?? new Date();
   const archiveDays =
     options.archiveDays ?? parseGodkjenningQueueAutoArchiveDays(null);
+  const activeArchiveKeys = options.activeArchiveKeys ?? new Set<string>();
 
   const out: EditorialQueueItem[] = [];
   for (const row of rows) {
-    const exclusion = shouldExcludeFromAutoArchive(row.item, row.meta, { now, archiveDays });
+    const exclusion = shouldExcludeFromAutoArchive(row.item, row.meta, {
+      now,
+      archiveDays,
+      activeArchiveKeys,
+    });
     if (!exclusion) out.push(row.item);
   }
   return out;

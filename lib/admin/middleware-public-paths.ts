@@ -26,6 +26,7 @@ export const FM_ADMIN_MIDDLEWARE_PUBLIC_API_PATHS = [
   '/api/admin/publishing-studio/some-motor/generate',
   '/api/internal/admin-notifications/notify',
   '/api/admin/nyhetsbrev/weekly-generate',
+  '/api/cron/godkjenning-queue-auto-archive',
 ] as const;
 
 export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
@@ -35,6 +36,7 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
   if (pathname === '/api/admin/publishing-studio/some-motor/generate') return true;
   if (pathname === '/api/internal/admin-notifications/notify') return true;
   if (pathname === '/api/admin/nyhetsbrev/weekly-generate') return true;
+  if (pathname === '/api/cron/godkjenning-queue-auto-archive') return true;
   if (process.env.FM_PUBLISHING_STUDIO_E2E_PAGE === '1' && pathname === '/e2e/publiseringsstudio-tabs') {
     return true;
   }

@@ -17,7 +17,7 @@ export function editorialQueueStatusNeedsOwnerApproval(
     case 'nyhetsbrev-utkast':
       return status === 'til_vurdering';
     case 'avstemningsutkast':
-      return status === 'til_vurdering';
+      return status === 'til_vurdering' || status === 'utkast';
     case 'sammendrag':
     case 'oversettelse':
     case 'innspill-forslag':
@@ -27,7 +27,7 @@ export function editorialQueueStatusNeedsOwnerApproval(
     case 'vekkerklokke-rapport':
       return status === 'utkast';
     case 'debattutkast':
-      return false;
+      return status === 'utkast';
     default: {
       const unreachable: never = contentType;
       return unreachable;

@@ -38,11 +38,20 @@ assert.equal(
   true,
 );
 
+assert.equal(
+  editorialQueueItemNeedsOwnerApproval(stub({ contentType: 'debattutkast', status: 'utkast' })),
+  true,
+);
+assert.equal(
+  editorialQueueItemNeedsOwnerApproval(stub({ contentType: 'avstemningsutkast', status: 'utkast' })),
+  true,
+);
+
 const filtered = filterEditorialQueueNeedingOwnerApproval([
   stub({ contentType: 'blogginnlegg', status: 'utkast' }),
   stub({ contentType: 'some-utkast', status: 'til_vurdering' }),
+  stub({ contentType: 'debattutkast', status: 'utkast' }),
 ]);
-assert.equal(filtered.length, 1);
-assert.equal(filtered[0]?.contentType, 'some-utkast');
+assert.equal(filtered.length, 2);
 
 console.log('lib/admin/godkjenning/queue-approval.test.ts: ok');

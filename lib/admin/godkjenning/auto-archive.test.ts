@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   isWeeklyNewsletterFingerprint,
+  resolveAutoArchiveQueuedAt,
   shouldExcludeFromAutoArchive,
 } from '@/lib/admin/godkjenning/auto-archive';
 import type { EditorialQueueItem } from '@/lib/admin/redaksjonspult/types';
@@ -29,7 +30,7 @@ assert.equal(isWeeklyNewsletterFingerprint('weekly_newsletter:2026-W01'), true);
 assert.equal(
   shouldExcludeFromAutoArchive(
     baseItem,
-    { queuedAt: '2020-01-01T00:00:00.000Z', generationFingerprint: 'weekly_newsletter:2026-W01' },
+    { generationFingerprint: 'weekly_newsletter:2026-W01', updatedAt: '2020-01-01T00:00:00.000Z' },
     { now, archiveDays: 7 },
   ),
   'weekly_newsletter',
@@ -43,7 +44,7 @@ assert.equal(
       key: 'some-utkast:1',
     },
     {
-      queuedAt: new Date(now.getTime() - 5 * 60 * 1000).toISOString(),
+      updatedAt: new Date(now.getTime() - 5 * 60 * 1000).toISOString(),
       autoSourceKind: 'blog_approval',
     },
     { now, archiveDays: 7 },
@@ -54,10 +55,62 @@ assert.equal(
 assert.equal(
   shouldExcludeFromAutoArchive(
     baseItem,
-    { queuedAt: '2020-01-01T00:00:00.000Z', workflowStatus: 'godkjent' },
+    { updatedAt: '2020-01-01T00:00:00.000Z', workflowStatus: 'godkjent' },
     { now, archiveDays: 7 },
   ),
   'scheduled_or_approved',
+);
+
+assert.equal(
+  shouldExcludeFromAutoArchive(
+    baseItem,
+    {
+      updatedAt: '2020-01-01T00:00:00.000Z',
+      scheduledAt: '2030-01-01T00:00:00.000Z',
+    },
+    { now, archiveDays: 7 },
+  ),
+  'future_scheduled',
+);
+
+assert.equal(
+  shouldExcludeFromAutoArchive(
+    baseItem,
+    { updatedAt: '2020-01-01T00:00:00.000Z' },
+    { now, archiveDays: 7, activeArchiveKeys: new Set([baseItem.key]) },
+  ),
+  'active_archive_row',
+);
+
+assert.equal(
+  shouldExcludeFromAutoArchive(
+    baseItem,
+    { updatedAt: '2020-01-01T00:00:00.000Z' },
+    { now, archiveDays: 7 },
+  ),
+  null,
+);
+
+assert.equal(
+  shouldExcludeFromAutoArchive(
+    baseItem,
+    {
+      createdAt: '2020-01-01T00:00:00.000Z',
+      updatedAt: '2020-01-01T00:00:00.000Z',
+      lastRestoredAt: '2026-01-09T12:00:00.000Z',
+    },
+    { now, archiveDays: 7 },
+  ),
+  'too_young',
+);
+
+assert.equal(
+  resolveAutoArchiveQueuedAt(baseItem, {
+    createdAt: '2020-01-01T00:00:00.000Z',
+    updatedAt: '2025-06-01T00:00:00.000Z',
+    lastRestoredAt: '2026-01-01T00:00:00.000Z',
+  }),
+  '2026-01-01T00:00:00.000Z',
 );
 
 console.log('lib/admin/godkjenning/auto-archive.test.ts: ok');
