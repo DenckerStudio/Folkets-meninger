@@ -1,4 +1,5 @@
 import { stortingetRowToSourceDocument } from '@/lib/admin/hurtigspor/parsers/stortinget-feed';
+import { stortingetPublicSakUrl } from '@/lib/admin/hurtigspor/stortinget-public-url';
 import type { HurtigsporSourceDocument, HurtigsporSourceKind } from '@/lib/admin/hurtigspor/types';
 import { getSakDetailForVerification } from '@/lib/stortinget';
 import { fetchSakerForSessionVerification } from '@/lib/blog/post-update-stortinget-saker-fetch';
@@ -6,38 +7,51 @@ import {
   fetchSakVoteringerForVerification,
   isLawWholeVotering,
 } from '@/lib/stortinget-voteringer';
-import { stortingetUrl, type StortingetFormat } from '@/lib/stortinget-utils';
+import { STORTINGET_LATEST_SESSION_ID } from '@/lib/stortinget-config';
 import type { SakVotering } from '@/lib/alignment/types';
 
-const DEFAULT_SESSION = '2024-2025';
+const BUDGET_OR_RAMME_RE = /\b(statsbudsjett|rammeområde|innst\.\s*\d+\s+s)\b/i;
 
 export type StortingetPollDeps = {
   fetchImpl?: typeof fetch;
   sessionId?: string;
 };
 
+function resolveStortingetSessionId(override?: string): string {
+  return (
+    override?.trim() ||
+    process.env.STORTINGET_SESSION_ID?.trim() ||
+    process.env.STORTINGET_LATEST_SESSION_ID?.trim() ||
+    STORTINGET_LATEST_SESSION_ID
+  );
+}
+
+function sakIdNumber(sakId: string): number {
+  const n = Number.parseInt(sakId, 10);
+  return Number.isFinite(n) ? n : 0;
+}
+
 /**
  * Leser ferdigbehandlede lovsaker direkte fra data.stortinget.no (ingen fm-web DB).
+ * Cursor er høyeste behandlede sak-id; alle saker med høyere id polles.
  */
 export async function pollStortingetApiDocuments(
   detectedAtIso: string,
   sinceSakId: string | null,
   deps: StortingetPollDeps = {},
 ): Promise<HurtigsporSourceDocument[]> {
-  const sessionId =
-    deps.sessionId ?? process.env.STORTINGET_SESSION_ID?.trim() ?? DEFAULT_SESSION;
+  const sessionId = resolveStortingetSessionId(deps.sessionId);
   const saker = await fetchSakerForSessionVerification(sessionId);
-  const sorted = saker.slice().sort((a, b) => String(b.id).localeCompare(String(a.id)));
+  const cursorNum = sinceSakId ? sakIdNumber(sinceSakId) : 0;
+
+  const candidates = saker
+    .filter((sak) => sakIdNumber(String(sak.id)) > cursorNum)
+    .sort((a, b) => sakIdNumber(String(a.id)) - sakIdNumber(String(b.id)));
 
   const out: HurtigsporSourceDocument[] = [];
-  let pastCursor = sinceSakId === null;
 
-  for (const sak of sorted) {
+  for (const sak of candidates) {
     const sakId = String(sak.id);
-    if (!pastCursor) {
-      if (sakId === sinceSakId) pastCursor = true;
-      continue;
-    }
     const doc = await buildStortingetSourceFromApi(sakId, detectedAtIso);
     if (doc) out.push(doc);
     if (out.length >= 15) break;
@@ -53,34 +67,41 @@ async function buildStortingetSourceFromApi(
   const detail = await getSakDetailForVerification(sakId);
   if (!detail || detail.ferdigbehandlet !== true) return null;
 
+  const title = detail.tittel?.trim() ?? '';
+  const henvisning = detail.henvisning?.trim() ?? '';
+  if (BUDGET_OR_RAMME_RE.test(title) || BUDGET_OR_RAMME_RE.test(henvisning)) return null;
+  if (!/\blov\b/i.test(title) && !/\bL\b|\bLS\b/.test(henvisning)) return null;
+
   const voteringResult = await fetchSakVoteringerForVerification(sakId);
   const voteringer = voteringResult.ok ? voteringResult.data : [];
   const lawWhole = voteringer.find((v) => isLawWholeVotering(v) && voteringDecided(v));
-  const finished = pickFinishedLawVote(voteringer);
-  const primary = lawWhole ?? finished;
-  if (!primary) return null;
+  if (!lawWhole || lawWhole.vedtatt !== true) {
+    return null;
+  }
 
-  const resultText = formatVoteringResultLine(primary);
+  const resultText = formatVoteringResultLine(lawWhole);
   if (!resultText) return null;
 
   const kortvedtak =
     typeof detail.kortvedtak === 'string' && detail.kortvedtak.trim()
       ? detail.kortvedtak.trim()
       : '';
-  const bodyText = [detail.tittel, kortvedtak, resultText, detail.vedtakstekst ?? '']
-    .filter(Boolean)
-    .join('\n\n');
+  const vedtakstekst =
+    typeof detail.vedtakstekst === 'string' && detail.vedtakstekst.trim()
+      ? detail.vedtakstekst.trim()
+      : '';
 
-  const sourceUrl = stortingetUrl('/eksport/sak', {
-    sakid: sakId,
-    format: 'json' satisfies StortingetFormat,
-  });
+  const bodyParts = [title, kortvedtak, vedtakstekst, resultText].filter(Boolean);
+  const bodyText = bodyParts.join('\n\n');
+  if (bodyText.length < 24) return null;
+
+  const sourceUrl = stortingetPublicSakUrl(sakId);
 
   const row = {
     sakId,
-    title: detail.tittel?.trim() ?? `Sak ${sakId}`,
+    title: title || `Sak ${sakId}`,
     resultText,
-    decidedAtIso: voteringTimeIso(primary),
+    decidedAtIso: voteringTimeIso(lawWhole),
     sourceUrl,
     bodyText,
   };
@@ -94,15 +115,16 @@ export function matchedDedupeSourcesForStortinget(
   return eventKind === 'lov_vedtatt' ? ['stortinget', 'lovdata'] : ['stortinget'];
 }
 
-function pickFinishedLawVote(voteringer: SakVotering[]): SakVotering | null {
-  const candidates = voteringer.filter((v) => voteringDecided(v));
-  const law = candidates.filter((v) => isLawWholeVotering(v));
-  if (law.length > 0) return law[law.length - 1];
-  return candidates.length > 0 ? candidates[candidates.length - 1] : null;
-}
-
-function voteringDecided(v: SakVotering): boolean {
-  return (v.antall_for ?? 0) + (v.antall_mot ?? 0) > 0;
+/** Eksportert for enhetstester. */
+export function voteringDecided(v: SakVotering): boolean {
+  const forCount = v.antall_for ?? 0;
+  const motCount = v.antall_mot ?? 0;
+  if (forCount + motCount > 0) return true;
+  if (forCount < 0 || motCount < 0) {
+    const label = `${v.votering_tema ?? ''} ${v.votering_resultat_type_tekst ?? ''}`;
+    return v.vedtatt === true && /\benstemmig\b/i.test(label);
+  }
+  return false;
 }
 
 function formatVoteringResultLine(v: SakVotering): string | null {

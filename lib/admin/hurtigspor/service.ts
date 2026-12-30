@@ -402,6 +402,10 @@ export async function tickHurtigsporHeldItems(options: {
       const pub = await publishHurtigsporItem({
         content,
         factReceiptText: JSON.stringify(fresh.internalFactReceipt, null, 2),
+        shouldAbort: async () => {
+          const again = await getHurtigsporItem(item.id);
+          return !again || again.stopRequested;
+        },
       });
       if (!pub.ok) {
         await patchItemState(item.id, 'held', 'failed', {
@@ -568,6 +572,10 @@ export async function publishHurtigsporItemNow(itemId: string): Promise<{ ok: bo
     const pub = await publishHurtigsporItem({
       content,
       factReceiptText: JSON.stringify(fresh.internalFactReceipt, null, 2),
+      shouldAbort: async () => {
+        const again = await getHurtigsporItem(itemId);
+        return !again || again.stopRequested;
+      },
     });
     if (!pub.ok) {
       await patchItemState(itemId, 'held', 'failed', { failure_reason: pub.error });

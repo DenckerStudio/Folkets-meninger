@@ -1,7 +1,9 @@
 import { classifyPrimarySourceText } from '@/lib/admin/hurtigspor/classify';
 import { parseFeedItems } from '@/lib/admin/hurtigspor/parsers/xml-text';
+import { stripTrackingParamsFromSourceUrl } from '@/lib/admin/hurtigspor/source-url';
 import { extractFactsFromSourceText } from '@/lib/admin/hurtigspor/source-facts';
 import type { HurtigsporEventKind, HurtigsporSourceDocument } from '@/lib/admin/hurtigspor/types';
+import { extractVisibleTextFromHtml } from '@/lib/blog/post-update-html-article';
 
 /** Regjeringen.no – alle departementers pressemeldinger. */
 export const REGJERINGEN_JD_PRESS_RSS_URL =
@@ -42,7 +44,7 @@ export function buildRegjeringenSourceDocument(input: {
   return {
     schema: 'fm-hurtigspor-source-v1',
     sourceKind: 'regjeringen_rss',
-    sourceUrl: input.sourceUrl,
+    sourceUrl: stripTrackingParamsFromSourceUrl(input.sourceUrl),
     title: input.title.trim(),
     bodyText: input.bodyText.trim(),
     publishedAtIso: input.publishedAtIso,
@@ -52,14 +54,9 @@ export function buildRegjeringenSourceDocument(input: {
   };
 }
 
+/** Kun artikkeltekst fra pressemeldingssider (ikke meny, footer, relatert, JSON). */
 export function htmlToPlainArticleText(html: string): string {
-  const stripped = html
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return stripped;
+  return extractVisibleTextFromHtml(html);
 }
 
 function normalizePubDate(value: string | null): string | null {

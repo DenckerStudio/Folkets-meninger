@@ -13,6 +13,10 @@ import type {
   HurtigsporSourceDocument,
 } from '@/lib/admin/hurtigspor/types';
 import { verifyVerbatimFactsInOutput } from '@/lib/admin/hurtigspor/content/verbatim-check';
+import { buildDualLinkSomeText } from '@/lib/admin/hurtigspor/some-text';
+import { normalizeBlogSlug } from '@/lib/blog/slug';
+
+const PUBLIC_BLOG_BASE = 'https://www.folkets-meninger.no/blogg';
 
 export type BuildFromSingleSourceResult =
   | { ok: true; content: HurtigsporGeneratedContent; templateText: string }
@@ -88,7 +92,7 @@ function buildDeterministicTemplate(doc: HurtigsporSourceDocument):
     return { ok: false, reason: 'Fant ingen ordrett setning å bygge fra.' };
   }
 
-  const blogTitle = doc.title.trim().slice(0, 120);
+  const blogTitle = formatBlogTitle(doc.title);
   const lines = [lead, `Kilde: [primærkilde](${doc.sourceUrl})`];
   const sakUrl = sakUrlIfIdInSource(doc);
   if (sakUrl) {
@@ -97,9 +101,28 @@ function buildDeterministicTemplate(doc: HurtigsporSourceDocument):
 
   const blogBodyMd = lines.join('\n\n');
   const blogExcerpt = firstSentenceSafe(lead).slice(0, 220);
-  const someLine = `${blogTitle} ${doc.sourceUrl}`;
+  const predictedSlug =
+    normalizeBlogSlug(blogTitle).slice(0, 80) || `hurtigspor-${Date.now()}`;
+  const predictedBlogUrl = `${PUBLIC_BLOG_BASE}/${predictedSlug}`;
+  const someLine = buildDualLinkSomeText({
+    title: blogTitle,
+    primaryUrl: doc.sourceUrl,
+    blogUrl: predictedBlogUrl,
+  });
 
   return { ok: true, blogTitle, blogExcerpt, blogBodyMd, someLine };
+}
+
+function formatBlogTitle(title: string): string {
+  const trimmed = title.trim();
+  const max = 200;
+  if (trimmed.length <= max) return trimmed;
+  const slice = trimmed.slice(0, max);
+  const lastSpace = slice.lastIndexOf(' ');
+  if (lastSpace > max * 0.5) {
+    return `${slice.slice(0, lastSpace)}…`;
+  }
+  return `${slice.trimEnd()}…`;
 }
 
 function sakUrlIfIdInSource(doc: HurtigsporSourceDocument): string | null {

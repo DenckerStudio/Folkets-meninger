@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildHurtigsporContentFromSingleSource } from '@/lib/admin/hurtigspor/content/single-source-build';
-import { classifyRegjeringenPressText, buildRegjeringenSourceDocument } from '@/lib/admin/hurtigspor/parsers/regjeringen-rss';
+import {
+  classifyRegjeringenPressText,
+  buildRegjeringenSourceDocument,
+  htmlToPlainArticleText,
+} from '@/lib/admin/hurtigspor/parsers/regjeringen-rss';
 import { publishingBlockedByShadowOrKill } from '@/lib/admin/hurtigspor/state-machine';
 import { publishTickBlocked } from '@/lib/admin/hurtigspor/service-logic';
 
@@ -15,13 +19,31 @@ function load(name: string): string {
 const bevapningUrl =
   'https://www.regjeringen.no/no/aktuelt/lovfester-generell-bevapning-av-politiet/id3198626/';
 const inndragningUrl =
-  'https://www.regjeringen.no/no/aktuelt/mer-effektive-inndragningsregler-settes-i-kraft-fra-arsskiftet/id3197000/';
+  'https://www.regjeringen.no/no/aktuelt/mer-effektive-inndragningsregler-settes-i-kraft-fra-arsskiftet/id3198556/';
 const handelsskikkUrl =
-  'https://www.regjeringen.no/no/aktuelt/endringer-i-lov-om-god-handelsskikk/id3190000/';
+  'https://www.regjeringen.no/no/dokumenter/endringer-i-lov-om-god-handelsskikk-i-dagligvarekjeden-mv/id3197705/';
 
 const detectedAt = '2026-12-30T08:00:00.000Z';
 
+const bevapningHtml = load('bevapning-regjeringen-2026-12-30.html');
+const bevapningExtracted = htmlToPlainArticleText(bevapningHtml);
+assert.match(bevapningExtracted, /1\.?\s*januar\s+2027\s+lovfestes/i);
+assert.doesNotMatch(bevapningExtracted, /Kommunal- og distriktsdepartementet Tema/);
+assert.doesNotMatch(bevapningExtracted, /EØS/);
+assert.doesNotMatch(bevapningExtracted, /Startlån/);
+
 const bevapningBody = load('bevapning-regjeringen-2026-12-30.txt');
+const bevapningFromPage = buildRegjeringenSourceDocument({
+  title: 'Lovfester generell bevæpning av politiet',
+  sourceUrl: bevapningUrl,
+  bodyText: `${'Lovfester generell bevæpning av politiet'}\n\n${bevapningExtracted}`,
+  publishedAtIso: '2026-12-30T07:43:00.000Z',
+  detectedAtIso: detectedAt,
+  eventKind: 'lov_ikrafttredelse',
+});
+const bevapningFromPageBuilt = buildHurtigsporContentFromSingleSource(bevapningFromPage);
+assert.equal(bevapningFromPageBuilt.ok, true);
+
 const bevapningKind = classifyRegjeringenPressText('Lovfester generell bevæpning av politiet', bevapningBody);
 assert.equal(bevapningKind, 'lov_ikrafttredelse');
 const bevapningDoc = buildRegjeringenSourceDocument({
@@ -38,9 +60,11 @@ if (bevapningBuilt.ok) {
   assert.match(bevapningBuilt.content.blogBodyMd, /1\.?\s*januar\s+2027/i);
   assert.match(bevapningBuilt.content.blogBodyMd, /lovfestes/i);
   assert.doesNotMatch(bevapningBuilt.content.blogBodyMd, /har besluttet/i);
+  assert.match(bevapningBuilt.content.xText, /folkets-meninger\.no\/blogg/);
+  assert.match(bevapningBuilt.content.xText, /regjeringen\.no/);
 }
 
-const inndragningBody = load('inndragning-regjeringen-2025-12-28.txt');
+const inndragningBody = load('inndragning-regjeringen-2026-12-28.txt');
 const inndragningKind = classifyRegjeringenPressText(
   'Mer effektive inndragningsregler settes i kraft fra årsskiftet',
   inndragningBody,
@@ -50,7 +74,7 @@ const inndragningDoc = buildRegjeringenSourceDocument({
   title: 'Mer effektive inndragningsregler settes i kraft fra årsskiftet',
   sourceUrl: inndragningUrl,
   bodyText: inndragningBody,
-  publishedAtIso: '2025-12-28T07:03:00.000Z',
+  publishedAtIso: '2026-12-28T07:03:00.000Z',
   detectedAtIso: detectedAt,
   eventKind: inndragningKind!,
 });
@@ -59,12 +83,12 @@ assert.equal(inndragningBuilt.ok, false);
 
 const handelsskikkBody = load('handelsskikk-delt-ikraft-2026.txt');
 const handelsskikkKind = classifyRegjeringenPressText(
-  'Endringer i lov om god handelsskikk og markedsmanipulasjon',
+  'Endringer i lov om god handelsskikk i dagligvarekjeden mv.',
   handelsskikkBody,
 );
 assert.equal(handelsskikkKind, 'lov_ikrafttredelse');
 const handelsskikkDoc = buildRegjeringenSourceDocument({
-  title: 'Endringer i lov om god handelsskikk og markedsmanipulasjon',
+  title: 'Endringer i lov om god handelsskikk i dagligvarekjeden mv.',
   sourceUrl: handelsskikkUrl,
   bodyText: handelsskikkBody,
   publishedAtIso: null,

@@ -15,7 +15,6 @@ export type IkraftExtraction =
   | { ok: false; reason: string };
 
 export function extractIkraftDateBoundToPhrase(text: string): IkraftExtraction {
-  const lower = text.toLowerCase();
   if (/\bdelt ikraftsetting\b/i.test(text)) {
     return { ok: false, reason: 'Delt ikraftsetting — krever manuell vurdering.' };
   }
@@ -81,6 +80,40 @@ export function extractIkraftDateBoundToPhrase(text: string): IkraftExtraction {
   return { ok: true, dateText: unique[0] };
 }
 
+function isFragmentLeadSentence(sentence: string): boolean {
+  const t = sentence.trim();
+  if (t.length < 8) return true;
+  if (/^\d{1,4}\/\d{4}\b/.test(t)) return true;
+  if (/^\d+-\d+\s+fra\b/i.test(t)) return true;
+  if (/^\d+[.)]\s/.test(t) && !/\b(lovfestes|vedtatt|trer i kraft|settes i kraft)\b/i.test(t)) {
+    return true;
+  }
+  if (/^[a-zæøå]/.test(t) && !/^«/.test(t)) return true;
+  return false;
+}
+
+function scoreLeadSentence(sentence: string, eventKind: string): number {
+  let score = 0;
+  const hasYearDate = NB_DATE_WITH_YEAR_RE.test(sentence);
+  NB_DATE_WITH_YEAR_RE.lastIndex = 0;
+
+  if (eventKind === 'lov_ikrafttredelse') {
+    if (hasYearDate) score += 12;
+    if (/^\d{1,2}\.?\s*(?:januar|februar)/i.test(sentence.trim())) score += 6;
+    if (/\blovfestes\b/i.test(sentence)) score += 10;
+    if (/\b(settes i kraft|trer i kraft)\b/i.test(sentence)) score += 8;
+    if (/\bnå\b/i.test(sentence)) score -= 4;
+    if (/^fakta om\b/i.test(sentence.trim())) score -= 8;
+  }
+  if (eventKind === 'lov_vedtatt' || eventKind === 'ferdig_votering') {
+    if (/\bvedtatt\b/i.test(sentence)) score += 8;
+    if (/\benstemmig\b/i.test(sentence)) score += 6;
+    if (/\bloven i sin helhet\b/i.test(sentence)) score += 4;
+  }
+  score += Math.min(Math.floor(sentence.length / 35), 6);
+  return score;
+}
+
 export function extractVerbatimLeadSentence(text: string, eventKind: string): string | null {
   const sentences = splitSentences(text);
   const patterns: RegExp[] = [];
@@ -88,19 +121,28 @@ export function extractVerbatimLeadSentence(text: string, eventKind: string): st
     patterns.push(/\blovfestes\b/i, /\bsettes i kraft\b/i, /\btrer i kraft\b/i);
   }
   if (eventKind === 'lov_vedtatt') {
-    patterns.push(/\bvedtatt\b/i, /\blovfestes\b/i);
+    patterns.push(/\bvedtatt\b/i, /\blovfestes\b/i, /\bloven i sin helhet\b/i);
   }
   if (eventKind === 'ferdig_votering') {
     patterns.push(/\bvedtatt\b/i, /\bforkastet\b/i, /\benstemmig\b/i);
   }
-  const matching = sentences.filter((sentence) => patterns.some((p) => p.test(sentence)));
+
+  const matching = sentences.filter(
+    (sentence) =>
+      patterns.some((p) => p.test(sentence)) && !isFragmentLeadSentence(sentence),
+  );
   if (matching.length > 0) {
-    return matching.sort((a, b) => a.length - b.length)[0]?.trim() ?? null;
+    const best = matching
+      .map((sentence) => ({ sentence, score: scoreLeadSentence(sentence, eventKind) }))
+      .sort((a, b) => b.score - a.score || a.sentence.length - b.sentence.length)[0];
+    return best?.sentence.trim() ?? null;
   }
-  return sentences[0]?.trim() ?? null;
+
+  const fallback = sentences.find((s) => !isFragmentLeadSentence(s));
+  return fallback?.trim() ?? null;
 }
 
-/** Deler på setningsgrenser uten å splitte på «1.» i datoer eller «mv.». */
+/** Deler på setningsgrenser uten å splitte på datoer, nr., mv. osv. */
 export function splitSentences(text: string): string[] {
   const normalized = text.replace(/\s+/g, ' ').trim();
   if (!normalized) return [];
@@ -109,21 +151,38 @@ export function splitSentences(text: string): string[] {
   for (let i = 0; i < normalized.length; i++) {
     const ch = normalized[i];
     if (ch !== '.' && ch !== '!' && ch !== '?') continue;
-    const windowBefore = normalized.slice(Math.max(0, i - 10), i);
-    const after = normalized.slice(i + 1, i + 8);
-    if (/\bmv\.?$/i.test(windowBefore)) continue;
-    if (/\bbl\.a\.?$/i.test(windowBefore)) continue;
-    if (/bl$/i.test(windowBefore.trimEnd()) && /^a[.\s]/i.test(after)) continue;
-  const trimmedAfter = after.trimStart();
-    if (/\d$/.test(windowBefore.trimEnd()) && /^(?:januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember)\b/i.test(trimmedAfter)) {
+    const windowBefore = normalized.slice(Math.max(0, i - 14), i);
+    const after = normalized.slice(i + 1, i + 12);
+    const trimmedBeforeEnd = windowBefore.trimEnd();
+
+    if (/\bmv\.?$/i.test(trimmedBeforeEnd)) continue;
+    if (/\bbl\.a\.?$/i.test(trimmedBeforeEnd)) continue;
+    if (/\bf\.eks\.?$/i.test(trimmedBeforeEnd)) continue;
+    if (/\bosv\.?$/i.test(trimmedBeforeEnd)) continue;
+    if (/\b(stk|pkt|evt)\.?$/i.test(trimmedBeforeEnd)) continue;
+    if (/\bnr\.?\d*$/i.test(trimmedBeforeEnd)) continue;
+    if (/\bnr\.?$/i.test(trimmedBeforeEnd)) continue;
+    if (/bl$/i.test(trimmedBeforeEnd) && /^a[.\s]/i.test(after)) continue;
+
+    const trimmedAfter = after.trimStart();
+    if (
+      /\d$/.test(trimmedBeforeEnd) &&
+      /^(?:januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember)\b/i.test(
+        trimmedAfter,
+      )
+    ) {
+      continue;
+    }
+    if (/\d{1,2}\.$/.test(trimmedBeforeEnd) && /^\s*\d{1,2}\./.test(after)) {
       continue;
     }
     if (
-      /\d$/.test(windowBefore.trimEnd()) &&
+      /\d$/.test(trimmedBeforeEnd) &&
       /^\.\s*\d{1,2}\.\s*(?:januar|februar)/i.test(`.${after}`)
     ) {
       continue;
     }
+
     const segment = normalized.slice(start, i + 1).trim();
     if (segment.length > 0) parts.push(segment);
     start = i + 1;

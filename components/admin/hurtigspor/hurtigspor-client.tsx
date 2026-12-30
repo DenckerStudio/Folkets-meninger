@@ -1,5 +1,6 @@
 'use client';
 
+import type React from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -249,6 +250,33 @@ function MarkdownPreview({ md }: { md: string }) {
   );
 }
 
+function formatReceiptValue(value: unknown): React.ReactNode {
+  if (value === null || value === undefined) return '—';
+  if (typeof value === 'boolean') return value ? 'ja' : 'nei';
+  if (typeof value === 'number' || typeof value === 'string') return String(value);
+  if (Array.isArray(value)) {
+    return value.map((entry, index) => (
+      <span key={index}>
+        {index > 0 ? ', ' : null}
+        {formatReceiptValue(entry)}
+      </span>
+    ));
+  }
+  if (typeof value === 'object') {
+    return (
+      <ul className="mt-1 space-y-1 pl-3">
+        {Object.entries(value as Record<string, unknown>).map(([nestedKey, nestedValue]) => (
+          <li key={nestedKey}>
+            <span className="font-medium text-foreground">{nestedKey}: </span>
+            <span className="text-muted-foreground">{formatReceiptValue(nestedValue)}</span>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  return String(value);
+}
+
 function FactReceiptView({ receipt }: { receipt: Record<string, unknown> }) {
   const entries = Object.entries(receipt).filter(([k]) => k !== 'schema');
   if (entries.length === 0) {
@@ -259,7 +287,7 @@ function FactReceiptView({ receipt }: { receipt: Record<string, unknown> }) {
       {entries.map(([key, value]) => (
         <div key={key}>
           <dt className="font-medium text-foreground">{key}</dt>
-          <dd className="text-muted-foreground break-words">{String(value)}</dd>
+          <dd className="text-muted-foreground break-words">{formatReceiptValue(value)}</dd>
         </div>
       ))}
     </dl>

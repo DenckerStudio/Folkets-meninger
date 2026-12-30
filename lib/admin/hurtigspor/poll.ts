@@ -27,6 +27,7 @@ import {
   matchedDedupeSourcesForStortinget,
   pollStortingetApiDocuments,
 } from '@/lib/admin/hurtigspor/poll-stortinget-api';
+import { stripTrackingParamsFromSourceUrl } from '@/lib/admin/hurtigspor/source-url';
 import { maybeSendShadowDigest } from '@/lib/admin/hurtigspor/digest';
 import { getServiceSupabase } from '@/lib/supabase';
 
@@ -67,8 +68,13 @@ export async function runHurtigsporPoll(
     const cursor = await readSourceCursor('stortinget');
     const polled = await pollStortingetApiDocuments(detectedAtIso, cursor);
     documents.push(...polled);
-    const lastId = polled[0]?.facts.stortingSakId ?? cursor;
-    if (lastId) await writeSourceCursor('stortinget', lastId);
+    const cursorNum = cursor ? Number.parseInt(cursor, 10) : 0;
+    let maxId = Number.isFinite(cursorNum) ? cursorNum : 0;
+    for (const doc of polled) {
+      const id = Number.parseInt(doc.facts.stortingSakId ?? '', 10);
+      if (Number.isFinite(id)) maxId = Math.max(maxId, id);
+    }
+    if (maxId > 0) await writeSourceCursor('stortinget', String(maxId));
   }
 
   let detected = 0;
@@ -148,7 +154,7 @@ async function discoverRegjeringenDocuments(
     out.push(
       buildRegjeringenSourceDocument({
         title: entry.title,
-        sourceUrl: entry.link,
+        sourceUrl: stripTrackingParamsFromSourceUrl(entry.link),
         bodyText,
         publishedAtIso: entry.pubDate ?? extractPublishedIsoFromPage(pageText),
         detectedAtIso,

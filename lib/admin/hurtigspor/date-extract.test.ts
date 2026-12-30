@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   extractIkraftDateBoundToPhrase,
+  extractVerbatimLeadSentence,
   firstSentenceSafe,
   splitSentences,
 } from '@/lib/admin/hurtigspor/date-extract';
@@ -22,5 +23,17 @@ assert.equal(sentences.length, 1);
 const dateSentence =
   'Regjeringen orienterer om saken. 1.januar 2027 lovfestes ordningen om generell bevæpning.';
 assert.equal(firstSentenceSafe(dateSentence).includes('1.januar'), false);
+
+const leadSource =
+  'Etter forslag lovfestes nå ordningen fra nyttår. 1.januar 2027 lovfestes ordningen om generell bevæpning av politiet.';
+assert.match(
+  extractVerbatimLeadSentence(leadSource, 'lov_ikrafttredelse') ?? '',
+  /1\.?\s*januar\s+2027.*lovfestes/i,
+);
+
+assert.equal(extractVerbatimLeadSentence('229/2026 ble vedtatt i dag.', 'lov_vedtatt'), null);
+
+const nrSentence = 'Endringen gjelder pkt. 3 i forskriften. Neste avsnitt her.';
+assert.equal(splitSentences(nrSentence).length, 2);
 
 console.log('lib/admin/hurtigspor/date-extract.test.ts: ok');

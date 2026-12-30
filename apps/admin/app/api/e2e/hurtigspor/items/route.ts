@@ -1,9 +1,22 @@
 import type { HurtigsporItemRow, HurtigsporSettingsRow } from '@/lib/admin/hurtigspor/types';
 import { isHurtigsporE2eMode } from '@/lib/admin/hurtigspor/e2e-mode';
+import { buildDualLinkSomeText } from '@/lib/admin/hurtigspor/some-text';
+
+const primaryUrl =
+  'https://www.regjeringen.no/no/aktuelt/lovfester-generell-bevapning-av-politiet/id3198626/';
+const blogUrl = 'https://www.folkets-meninger.no/blogg/lovfester-generell-bevapning-av-politiet';
+const blogTitle = 'Lovfester generell bevæpning av politiet';
+const lead =
+  '1.januar 2027 lovfestes ordningen om generell bevæpning av politiet. Politiet skal i alminnelighet være bevæpnet med skytevåpen i tjenesten.';
+const somePreview = buildDualLinkSomeText({
+  title: blogTitle,
+  primaryUrl,
+  blogUrl,
+});
 
 const mockSettings: HurtigsporSettingsRow = {
   shadowMode: true,
-  killSwitch: true,
+  killSwitch: false,
   holdMinutes: 15,
   dailyCap: 4,
   quietStartLocal: '23:00',
@@ -22,11 +35,10 @@ const mockItem: HurtigsporItemRow = {
   sourceDocument: {
     schema: 'fm-hurtigspor-source-v1',
     sourceKind: 'regjeringen_rss',
-    sourceUrl: 'https://www.regjeringen.no/no/aktuelt/vapen-blir-hovedregel-for-politiet/id3086787/',
-    title: 'Våpen blir hovedregel for politiet',
-    bodyText:
-      'Regjeringen ikraftsetter endringer i politiloven. Endringene trer i kraft 1. januar 2027.',
-    publishedAtIso: '2026-12-30T07:30:00.000Z',
+    sourceUrl: primaryUrl,
+    title: blogTitle,
+    bodyText: `${blogTitle}\n\n${lead}`,
+    publishedAtIso: '2026-12-30T07:43:00.000Z',
     detectedAtIso: '2026-12-30T07:54:00.000Z',
     eventKind: 'lov_ikrafttredelse',
     facts: {
@@ -40,19 +52,29 @@ const mockItem: HurtigsporItemRow = {
   matchedDedupeSources: [],
   generatedContent: {
     schema: 'fm-hurtigspor-content-v1',
-    blogTitle: 'Våpen blir hovedregel for politiet',
-    blogExcerpt: 'Regjeringen har besluttet at endringer i politiloven trer i kraft 1. januar 2027.',
-    blogBodyMd:
-      'Regjeringen har besluttet at endringer i politiloven trer i kraft 1. januar 2027.\n\nKilde: [primærkilde](https://www.regjeringen.no/no/aktuelt/vapen-blir-hovedregel-for-politiet/id3086787/)',
-    xText: 'Våpen blir hovedregel for politiet https://www.regjeringen.no/no/aktuelt/vapen-blir-hovedregel-for-politiet/id3086787/',
-    blueskyText: 'Våpen blir hovedregel for politiet https://www.regjeringen.no/no/aktuelt/vapen-blir-hovedregel-for-politiet/id3086787/',
+    blogTitle,
+    blogExcerpt: lead,
+    blogBodyMd: `${lead}\n\nKilde: [primærkilde](${primaryUrl})`,
+    xText: somePreview,
+    blueskyText: somePreview,
     usedAiSmoothing: false,
     templateFallback: true,
-    primarySourceUrl:
-      'https://www.regjeringen.no/no/aktuelt/vapen-blir-hovedregel-for-politiet/id3086787/',
+    primarySourceUrl: primaryUrl,
     optionalSakUrl: null,
   },
-  internalFactReceipt: { schema: 'fm-hurtigspor-fact-receipt-v1' },
+  internalFactReceipt: {
+    schema: 'fm-hurtigspor-fact-receipt-v1',
+    sourceKind: 'regjeringen_rss',
+    sourceUrl: primaryUrl,
+    eventKind: 'lov_ikrafttredelse',
+    verbatimCheckOk: true,
+    factsFromSourceOnly: {
+      ikraftDato: '1. januar 2027',
+      actor: 'regjering',
+      lawRef: 'politiloven',
+    },
+    generatedAt: '2026-12-30T08:00:00.000Z',
+  },
   heldUntil: '2026-12-30T08:09:00.000Z',
   shadowRun: true,
   stopRequested: false,
@@ -65,7 +87,7 @@ const mockItem: HurtigsporItemRow = {
   mediaBenchmarks: [
     {
       outlet: 'VG',
-      title: 'Våpen blir hovedregel for politiet',
+      title: blogTitle,
       url: 'https://www.vg.no/nyheter/i/example',
       publishedAtIso: '2026-12-30T07:54:00.000Z',
     },
