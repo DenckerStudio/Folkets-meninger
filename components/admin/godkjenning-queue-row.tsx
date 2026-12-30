@@ -13,15 +13,10 @@ import {
   type EditorialQueueContentType,
   type EditorialQueueItem,
 } from '@/lib/admin/redaksjonspult/types';
-import { contentTypeIcon } from '@/lib/admin/godkjenning/queue-icons';
 import { formatQueueAgeLabel } from '@/lib/admin/godkjenning/queue-age';
+import { QueueContentTypeIcon } from '@/lib/admin/godkjenning/queue-content-type-icon';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { cn } from '@/lib/utils';
-
-function QueueContentTypeIcon({ type }: { type: EditorialQueueContentType }) {
-  const Icon = contentTypeIcon(type);
-  return <Icon className="h-5 w-5" aria-hidden />;
-}
 
 type GodkjenningQueueRowProps = {
   item: EditorialQueueItem;
