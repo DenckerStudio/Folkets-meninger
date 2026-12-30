@@ -1,5 +1,5 @@
 /**
- * Live4 + holdout argument judgment eval — kjør mot ekte Ollama når ANSWER_LLM_* er satt.
+ * Live4 + holdout + e2e argument judgment eval — kjør mot ekte Ollama når ANSWER_LLM_* er satt.
  * npm run eval:sakssok-arguments
  */
 import assert from 'node:assert/strict';
@@ -13,9 +13,11 @@ import {
 } from '@/lib/admin/research/sakssok/argument-strict-judgment';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+const FIXTURE_DIR = join(__dirname, 'fixtures');
 const FIXTURE_PATHS = [
-  join(__dirname, 'fixtures/live4-argument-judgment-eval.json'),
-  join(__dirname, 'fixtures/holdout-argument-judgment-eval.json'),
+  join(FIXTURE_DIR, 'live4-argument-judgment-eval.json'),
+  join(FIXTURE_DIR, 'holdout-argument-judgment-eval.json'),
+  join(FIXTURE_DIR, 'e2e-argument-judgment-eval.json'),
 ];
 
 type EvalCase = {
@@ -28,27 +30,37 @@ type EvalCase = {
   quote: string;
 };
 
-type GroupContext = {
+type SourceGroup = {
   problem_statement: string;
   argument_proposition: string;
   title: string;
-  source_text: string;
+  source_text?: string;
+  source_file?: string;
 };
 
 type EvalFile = {
   suite?: string;
-  group_contexts?: GroupContext[];
+  source_groups?: SourceGroup[];
   cases: EvalCase[];
 };
 
-function lookupGroupSource(contexts: GroupContext[] | undefined, head: EvalCase): string {
+function resolveGroupSource(fixturesDir: string, group: SourceGroup | undefined): string {
+  if (!group) return '';
+  if (group.source_text?.trim()) return group.source_text.trim();
+  if (group.source_file?.trim()) {
+    return readFileSync(join(fixturesDir, group.source_file.trim()), 'utf8').trim();
+  }
+  return '';
+}
+
+function lookupGroupSource(contexts: SourceGroup[] | undefined, head: EvalCase): string {
   const row = contexts?.find(
     (c) =>
       c.problem_statement === head.problem_statement &&
       c.argument_proposition === head.argument_proposition &&
       c.title === head.title,
   );
-  return row?.source_text?.trim() ?? '';
+  return resolveGroupSource(FIXTURE_DIR, row);
 }
 
 function groupKey(c: EvalCase): string {
@@ -62,20 +74,28 @@ function topicKey(c: EvalCase): string {
   if (p.includes('fossil')) return 'fossilreklame';
   if (p.includes('mobilforbud')) return 'mobilforbud';
   if (p.includes('eiendomsskatt')) return 'eiendomsskatt';
-  if (p.includes('ulve')) return 'ulvejakt';
+  if (p.includes('ulve') || p.includes('ulv')) return 'ulvejakt';
+  if (p.includes('moms') && p.includes('elbil')) return 'moms-elbil';
+  if (p.includes('sentralisering') && p.includes('politi')) return 'politi';
   return c.problem_statement.slice(0, 40);
 }
+
+type SuiteResult = {
+  correct: number;
+  total: number;
+  recall: number;
+  precision: number;
+  topicScores: Record<string, { correct: number; total: number; score: number }>;
+  failures: string[];
+  positives: { kept: number; total: number };
+  negatives: { correctlyDropped: number; total: number; falsePositives: string[] };
+};
 
 async function runSuite(
   label: string,
   cases: EvalCase[],
-  groupContexts?: GroupContext[],
-): Promise<{
-  correct: number;
-  total: number;
-  topicScores: Record<string, { correct: number; total: number; score: number }>;
-  failures: string[];
-}> {
+  sourceGroups?: SourceGroup[],
+): Promise<SuiteResult> {
   const groups = new Map<string, EvalCase[]>();
   for (const c of cases) {
     const key = groupKey(c);
@@ -86,6 +106,11 @@ async function runSuite(
 
   let correct = 0;
   let total = 0;
+  let posTotal = 0;
+  let posKeptCorrect = 0;
+  let negTotal = 0;
+  let negDroppedCorrect = 0;
+  const falsePositives: string[] = [];
   const failures: string[] = [];
   const byTopic = new Map<string, { correct: number; total: number }>();
 
@@ -95,9 +120,8 @@ async function runSuite(
       quote: c.quote,
       stance: c.draft_stance,
     }));
-    const prefix = lookupGroupSource(groupContexts, head);
-    const quoteBlock = groupCases.map((c) => c.quote).join('\n');
-    const sourceText = [prefix, quoteBlock].filter((s) => s.length > 0).join('\n\n');
+    const sourceBody = lookupGroupSource(sourceGroups, head);
+    const sourceText = sourceBody.length > 0 ? sourceBody : groupCases.map((c) => c.quote).join('\n');
     const kept = await judgeArgumentsWithStrictLocalAi({
       problemStatement: head.problem_statement,
       argumentProposition: head.argument_proposition,
@@ -112,6 +136,14 @@ async function runSuite(
       const key = topicKey(c);
       const bucket = byTopic.get(key) ?? { correct: 0, total: 0 };
       bucket.total += 1;
+      if (c.expect_keep) {
+        posTotal += 1;
+        if (gotKeep) posKeptCorrect += 1;
+      } else {
+        negTotal += 1;
+        if (!gotKeep) negDroppedCorrect += 1;
+        else falsePositives.push(c.id);
+      }
       if (gotKeep === c.expect_keep) {
         correct += 1;
         bucket.correct += 1;
@@ -124,22 +156,74 @@ async function runSuite(
     }
   }
 
+  const recall = posTotal > 0 ? posKeptCorrect / posTotal : 1;
+  const precision =
+    negTotal > 0 ? negDroppedCorrect / negTotal : posKeptCorrect > 0 ? 1 : 1;
+
   const topicScores = Object.fromEntries(
     [...byTopic.entries()].map(([k, v]) => [
       k,
       { correct: v.correct, total: v.total, score: v.total > 0 ? v.correct / v.total : 0 },
     ]),
   );
-  return { correct, total, topicScores, failures };
+  return {
+    correct,
+    total,
+    recall,
+    precision,
+    topicScores,
+    failures,
+    positives: { kept: posKeptCorrect, total: posTotal },
+    negatives: { correctlyDropped: negDroppedCorrect, total: negTotal, falsePositives },
+  };
+}
+
+function checkAcceptance(
+  suites: Record<string, SuiteResult>,
+): { ok: boolean; messages: string[] } {
+  const messages: string[] = [];
+  let ok = true;
+
+  const live4 = suites.live4;
+  if (live4) {
+    const tesla = live4.topicScores.tesla;
+    if (!tesla || tesla.correct < 7) {
+      ok = false;
+      messages.push(
+        `live4 Tesla must be 7/7 (got ${tesla ? `${tesla.correct}/${tesla.total}` : 'missing'})`,
+      );
+    }
+    if (live4.correct < 25) {
+      ok = false;
+      messages.push(`live4 score must be ≥25/26 (got ${live4.correct}/${live4.total})`);
+    }
+  }
+
+  const holdout = suites.holdout;
+  if (holdout) {
+    if (holdout.recall < 0.9) {
+      ok = false;
+      messages.push(
+        `holdout recall must be ≥90% (got ${(holdout.recall * 100).toFixed(1)}% on ${holdout.positives.kept}/${holdout.positives.total} keepers)`,
+      );
+    }
+    if (holdout.negatives.falsePositives.length > 0) {
+      ok = false;
+      messages.push(
+        `holdout must have no false positives on drops (got ${holdout.negatives.falsePositives.join(', ')})`,
+      );
+    }
+  }
+
+  return { ok, messages };
 }
 
 async function runLiveEval(): Promise<void> {
-  const suites: Array<{ label: string; cases: EvalCase[]; groupContexts?: GroupContext[] }> =
-    [];
+  const suites: Array<{ label: string; cases: EvalCase[]; sourceGroups?: SourceGroup[] }> = [];
   for (const path of FIXTURE_PATHS) {
     const raw = JSON.parse(readFileSync(path, 'utf8')) as EvalFile;
-    const label = raw.suite ?? (path.includes('holdout') ? 'holdout' : 'live4');
-    suites.push({ label, cases: raw.cases, groupContexts: raw.group_contexts });
+    const label = raw.suite ?? (path.includes('holdout') ? 'holdout' : path.includes('e2e') ? 'e2e' : 'live4');
+    suites.push({ label, cases: raw.cases, sourceGroups: raw.source_groups });
   }
 
   const config = resolveAnswerLlmConfig();
@@ -148,12 +232,14 @@ async function runLiveEval(): Promise<void> {
     baseUrl: config?.baseUrl,
     suites: {} as Record<string, unknown>,
   };
+  const suiteResults: Record<string, SuiteResult> = {};
 
-  for (const { label, cases, groupContexts } of suites) {
-    const result = await runSuite(label, cases, groupContexts);
+  for (const { label, cases, sourceGroups } of suites) {
+    const result = await runSuite(label, cases, sourceGroups);
+    suiteResults[label] = result;
     const score = result.total > 0 ? result.correct / result.total : 0;
     console.log(
-      `sakssok-argument-judgment eval [${label}]: ${result.correct}/${result.total} (${(score * 100).toFixed(1)}%)`,
+      `sakssok-argument-judgment eval [${label}]: ${result.correct}/${result.total} (${(score * 100).toFixed(1)}%) recall=${(result.recall * 100).toFixed(1)}% precision(drops)=${(result.precision * 100).toFixed(1)}%`,
     );
     for (const [topic, v] of Object.entries(result.topicScores)) {
       console.log(`  ${topic}: ${v.correct}/${v.total}`);
@@ -166,24 +252,48 @@ async function runLiveEval(): Promise<void> {
       correct: result.correct,
       total: result.total,
       score,
+      recall: result.recall,
+      precisionOnDrops: result.precision,
       topicScores: result.topicScores,
+      positives: result.positives,
+      negatives: result.negatives,
       failures: result.failures,
     };
   }
 
+  const acceptance = checkAcceptance(suiteResults);
+  (reports as { acceptance?: unknown }).acceptance = {
+    ok: acceptance.ok,
+    messages: acceptance.messages,
+  };
+  if (!acceptance.ok) {
+    console.error('ACCEPTANCE FAILED:');
+    for (const m of acceptance.messages) console.error(`  - ${m}`);
+  } else {
+    console.log('ACCEPTANCE: ok (live4 ≥25/26 + Tesla 7/7; holdout recall ≥90% and no drop false positives)');
+  }
+
   mkdirSync('/opt/cursor/artifacts', { recursive: true });
-  writeFileSync('/opt/cursor/artifacts/sakssok-argument-judgment-eval.json', JSON.stringify(reports, null, 2));
+  writeFileSync(
+    '/opt/cursor/artifacts/sakssok-argument-judgment-eval.json',
+    JSON.stringify(reports, null, 2),
+  );
+
+  if (!acceptance.ok) {
+    process.exit(1);
+  }
 }
 
 function runOfflineParseSmoke(): void {
   const sample = JSON.stringify({
     proposition: 'Bør plastposeavgift innføres i dagligvarehandelen?',
     specific_subject: 'Plastposeavgift i dagligvare',
-    judgments: [{ n: 1, addresses_proposition: false, stance: 'none' }],
+    judgments: [{ n: 1, argument_relevance: 'none', stance: 'none' }],
   });
   const parsed = parseStrictArgumentJudgmentJson(sample, 1);
   assert.ok(parsed);
   assert.equal(parsed!.judgments[0]?.addresses_proposition, false);
+  assert.equal(parsed!.judgments[0]?.argument_relevance, 'none');
   console.log('argument-judgment.live4-eval.ts: offline parse ok (set ANSWER_LLM_URL for live eval)');
 }
 

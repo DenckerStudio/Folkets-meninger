@@ -1,17 +1,53 @@
 {
   "schema": "fm-sakssok-argument-judgment-eval-v1",
-  "group_contexts": [
+  "source_groups": [
     {
       "problem_statement": "Tesla FSD godkjenning i Norge",
       "argument_proposition": "Bør Tesla FSD godkjennes i Norge?",
       "title": "Avanserte førerstøttesystemer",
-      "source_text": "Artikkelen omtaler godkjenning av et navngitt, leverandørspesifikt automatiseringsprodukt i Norge, ikke generelle førerstøttesystemer i abstrakt."
+      "source_file": "sources/tesla-vegvesen.txt"
+    },
+    {
+      "problem_statement": "Tesla FSD godkjenning i Norge",
+      "argument_proposition": "Bør Tesla FSD godkjennes i Norge?",
+      "title": "EU godkjenner Teslas selvkjørings-system",
+      "source_file": "sources/tesla-eu-motor.txt"
     },
     {
       "problem_statement": "bompenger",
       "argument_proposition": "Er du for eller mot bompenger?",
       "title": "Innst. 281 S",
-      "source_text": "Innstillingen vurderer bompengefinansiering og praktiske ordninger knyttet til innkreving, inkludert omvendt timesregel og timesregistrering, i forhold til beboere og trafikanter."
+      "source_file": "sources/bompenger-innst281.txt"
+    },
+    {
+      "problem_statement": "bompenger",
+      "argument_proposition": "Er du for eller mot bompenger?",
+      "title": "Innst. 218 S",
+      "source_file": "sources/bompenger-innst218.txt"
+    },
+    {
+      "problem_statement": "bompenger",
+      "argument_proposition": "Er du for eller mot bompenger?",
+      "title": "Innst. 240 S",
+      "source_file": "sources/bompenger-innst240.txt"
+    },
+    {
+      "problem_statement": "bompenger",
+      "argument_proposition": "Er du for eller mot bompenger?",
+      "title": "Stortingsreferat 28.04.2026",
+      "source_file": "sources/bompenger-referat-280426.txt"
+    },
+    {
+      "problem_statement": "forbud mot fossilreklame",
+      "argument_proposition": "Bør det innføres forbud mot reklame for fossil energi?",
+      "title": "Dokument 8:12 S",
+      "source_file": "live-fetch/dok8-default.txt"
+    },
+    {
+      "problem_statement": "forbud mot fossilreklame",
+      "argument_proposition": "Bør det innføres forbud mot reklame for fossil energi?",
+      "title": "Innst. 120 S",
+      "source_file": "sources/fossil-innst120.txt"
     }
   ],
   "cases": [

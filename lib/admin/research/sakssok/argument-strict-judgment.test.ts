@@ -26,22 +26,30 @@ const parsed = parseStrictArgumentJudgmentJson(
     proposition: 'Bør Tesla FSD godkjennes i Norge?',
     specific_subject: 'Godkjenning av Tesla FSD i Norge',
     judgments: [
-      { n: 1, addresses_proposition: false, stance: 'none' },
-      { n: 2, addresses_proposition: true, stance: 'against' },
+      { n: 1, argument_relevance: 'none', stance: 'none' },
+      { n: 2, argument_relevance: 'direct', stance: 'against' },
+      { n: 3, argument_relevance: 'indirect', stance: 'for' },
     ],
   }),
-  2,
+  3,
 );
 assert.ok(parsed);
 const kept = applyStrictArgumentJudgments(
   [
     { quote: 'Generelle førerstøttesystemer kan være nyttige.', stance: 'for' },
     { quote: 'EU bør ikke godkjenne FSD uten klare krav.', stance: 'against' },
+    { quote: 'Høy fart svekker kravene til førersikkerhet ved automatikk.', stance: 'against' },
   ],
   parsed!,
   'EU bør ikke godkjenne FSD uten klare krav.',
 );
-assert.equal(kept.length, 1);
-assert.equal(kept[0]?.stance, 'against');
+assert.equal(kept.length, 2);
+assert.deepEqual(
+  kept.map((k) => k.quote),
+  [
+    'EU bør ikke godkjenne FSD uten klare krav.',
+    'Høy fart svekker kravene til førersikkerhet ved automatikk.',
+  ],
+);
 
 console.log('argument-strict-judgment.test.ts: ok');
