@@ -29,6 +29,38 @@ function agendaOnlyLine(line: string): boolean {
   return false;
 }
 
+/** Hopp over lang agenda/talerliste før første faktiske debatttale. */
+export function referatDebateStartOffset(text: string): number {
+  const markers: number[] = [];
+  for (const re of [SPEAKER_LINE_RE, SPEAKER_LINE_ALT_RE]) {
+    re.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text)) !== null) {
+      if (typeof m.index === 'number') markers.push(m.index);
+    }
+  }
+  if (markers.length > 0) {
+    const first = Math.min(...markers);
+    if (first >= 1_200) return first;
+    return 0;
+  }
+  const debattIdx = text.toLowerCase().search(/\bdebatt\b/u);
+  if (debattIdx >= 800) return debattIdx;
+  const talerIdx = text.toLowerCase().indexOf('taler:');
+  if (talerIdx >= 0 && talerIdx < 8_000) {
+    const after = text.slice(talerIdx);
+    for (const re of [SPEAKER_LINE_RE, SPEAKER_LINE_ALT_RE]) {
+      re.lastIndex = 0;
+      const m = re.exec(after);
+      if (m && typeof m.index === 'number' && m.index > 0) {
+        const abs = talerIdx + m.index;
+        if (abs >= 1_200) return abs;
+      }
+    }
+  }
+  return 0;
+}
+
 function collectSpeechSpans(text: string): string[] {
   const spans: string[] = [];
   const markers: number[] = [];
@@ -58,7 +90,8 @@ export function extractStortingetReferatDebateText(rawText: string): {
   hasDebate: boolean;
   debateChars: number;
 } {
-  const text = decodeHtmlEntities(rawText).replace(/\r\n/g, '\n');
+  const normalized = decodeHtmlEntities(rawText).replace(/\r\n/g, '\n');
+  const text = normalized.slice(referatDebateStartOffset(normalized));
   const speechSpans = collectSpeechSpans(text);
   let debate = speechSpans.join('\n\n').trim();
 

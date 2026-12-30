@@ -1,0 +1,77 @@
+{
+  "schema": "fm-sakssok-argument-judgment-holdout-v1",
+  "suite": "holdout",
+  "group_contexts": [
+    {
+      "problem_statement": "ulvejakt lisensfelling",
+      "argument_proposition": "Bør det innføres friere jakt på ulv?",
+      "title": "Nationen – Argumenter for friere jakt",
+      "source_text": "Teksten samler argumenter i debatten om friere jakt. Utsagn om risiko for mennesker, husdyr og trygghet i utmark presenteres som normative motargumenter mot å liberalisere jaktreglene."
+    }
+  ],
+  "cases": [
+    {
+      "id": "mobilforbud-keep-for",
+      "problem_statement": "mobilforbud i skolen",
+      "argument_proposition": "Bør mobiltelefoner forbys på skolen i undervisningstiden?",
+      "title": "Utdanningsdirektoratet om digital disiplin",
+      "expect_keep": true,
+      "draft_stance": "for",
+      "quote": "Skolen trenger tydelige rammer slik at undervisningen ikke avbrytes av varsler og spill."
+    },
+    {
+      "id": "mobilforbud-drop-nei-sosialt",
+      "problem_statement": "mobilforbud i skolen",
+      "argument_proposition": "Bør mobiltelefoner forbys på skolen i undervisningstiden?",
+      "title": "Utdanningsdirektoratet om digital disiplin",
+      "expect_keep": false,
+      "draft_stance": "against",
+      "quote": "Gode relasjoner mellom lærere og elever er en forutsetning for læring i alle fag."
+    },
+    {
+      "id": "eiendomsskatt-keep-mot",
+      "problem_statement": "eiendomsskatt",
+      "argument_proposition": "Er du for eller mot eiendomsskatt?",
+      "title": "Høring om kommunale avgifter",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "En ytterligere skatt på bolig vil ramme folk med lav inntekt og tynn økonomisk margin hardest."
+    },
+    {
+      "id": "eiendomsskatt-drop-ja-vei",
+      "problem_statement": "eiendomsskatt",
+      "argument_proposition": "Er du for eller mot eiendomsskatt?",
+      "title": "Høring om kommunale avgifter",
+      "expect_keep": false,
+      "draft_stance": "for",
+      "quote": "Kommunen må prioritere vedlikehold av veinettet for å sikre framkommelighet for innbyggerne."
+    },
+    {
+      "id": "ulvejakt-keep-mot-safety-1",
+      "problem_statement": "ulvejakt lisensfelling",
+      "argument_proposition": "Bør det innføres friere jakt på ulv?",
+      "title": "Nationen – Argumenter for friere jakt",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "Ulven har gjennom historien vært oppfattet som et skadedyr som potensielt kan være farlig for mennesker."
+    },
+    {
+      "id": "ulvejakt-keep-mot-safety-2",
+      "problem_statement": "ulvejakt lisensfelling",
+      "argument_proposition": "Bør det innføres friere jakt på ulv?",
+      "title": "Nationen – Argumenter for friere jakt",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "Både barn og mindre husdyr kan være ofre for ulveangrep når ulven tør å komme nær bebyggelse."
+    },
+    {
+      "id": "ulvejakt-keep-mot-safety-3",
+      "problem_statement": "ulvejakt lisensfelling",
+      "argument_proposition": "Bør det innføres friere jakt på ulv?",
+      "title": "Nationen – Argumenter for friere jakt",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "Voksne, med eller uten hund, kan føle seg ofte truet av ulven når de ferdes i utmark."
+    }
+  ]
+}

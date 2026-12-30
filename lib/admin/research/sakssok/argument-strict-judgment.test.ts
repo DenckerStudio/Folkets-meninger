@@ -1,8 +1,25 @@
 import assert from 'node:assert/strict';
 import {
   applyStrictArgumentJudgments,
+  buildStrictArgumentJudgmentPrompt,
   parseStrictArgumentJudgmentJson,
+  STRICT_JUDGMENT_PROMPT_FORBIDDEN_TOKENS,
 } from '@/lib/admin/research/sakssok/argument-strict-judgment';
+
+const samplePrompt = buildStrictArgumentJudgmentPrompt({
+  problemStatement: 'eksempel søk',
+  argumentProposition: 'Skal tiltak X innføres?',
+  title: 'Kilde A',
+  candidates: [{ quote: 'Sitat om tiltaket.', stance: 'for' }],
+});
+const lowerPrompt = samplePrompt.toLowerCase();
+for (const token of STRICT_JUDGMENT_PROMPT_FORBIDDEN_TOKENS) {
+  assert.equal(
+    lowerPrompt.includes(token),
+    false,
+    `prompt must not contain topic token: ${token}`,
+  );
+}
 
 const parsed = parseStrictArgumentJudgmentJson(
   JSON.stringify({

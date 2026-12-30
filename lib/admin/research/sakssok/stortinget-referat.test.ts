@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {
   extractStortingetReferatDebateText,
   isStortingetReferatPublication,
+  referatDebateStartOffset,
 } from '@/lib/admin/research/sakssok/stortinget-referat';
 
 const url =
@@ -25,5 +26,11 @@ const roleDebate = extractStortingetReferatDebateText(roleLead);
 assert.equal(roleDebate.hasDebate, true);
 assert.ok(roleDebate.text.includes('Peter Frølich'));
 assert.ok(roleDebate.text.includes('komiteens leder'));
+
+const speakerList = `${'Representant A (Ap)\n'.repeat(400)}Taler:\nKari Nordmann (SV) [ 10:01:00 ]: Vi kan ikke godta forslaget.\n`;
+assert.ok(referatDebateStartOffset(speakerList) >= 1_200);
+const listDebate = extractStortingetReferatDebateText(speakerList);
+assert.ok(listDebate.text.includes('Kari Nordmann'));
+assert.equal(listDebate.text.includes('Representant A (Ap)'), false);
 
 console.log('lib/admin/research/sakssok/stortinget-referat.test.ts: ok');
