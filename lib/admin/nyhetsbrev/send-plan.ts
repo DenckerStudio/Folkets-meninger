@@ -141,3 +141,29 @@ export function isNyhetsbrevSendAtInFuture(scheduledAtIso: string, now = new Dat
   const t = new Date(scheduledAtIso).getTime();
   return Number.isFinite(t) && t > now.getTime();
 }
+
+export function validateNyhetsbrevSendPlanBeforeListmonk(
+  sendPlan: NyhetsbrevSendPlan,
+  confirmLateSend: boolean,
+  now = new Date(),
+):
+  | { ok: true }
+  | { ok: false; error: string; status: number; requiresConfirm?: boolean; sendPlan?: NyhetsbrevSendPlan } {
+  if (sendPlan.requiresConfirm && !confirmLateSend) {
+    return {
+      ok: false,
+      error: 'Bekreft sen utsendelse.',
+      status: 409,
+      requiresConfirm: true,
+      sendPlan,
+    };
+  }
+  if (!isNyhetsbrevSendAtInFuture(sendPlan.scheduledAtIso, now)) {
+    return {
+      ok: false,
+      error: 'Beregnet sendetidspunkt er i fortiden. Bekreft neste fredag eller velg et fremtidig tidspunkt.',
+      status: 409,
+    };
+  }
+  return { ok: true };
+}

@@ -179,16 +179,23 @@ export async function persistNyhetsbrevListmonkCampaignRef(
   campaignRef: string,
 ): Promise<boolean> {
   const service = getServiceSupabase();
-  const { error } = await service
+  const { data, error } = await service
     .from('publishing_newsletter_drafts')
     .update({ listmonk_campaign_ref: campaignRef })
     .eq('id', id)
-    .in('workflow_status', [...APPROVABLE_STATUSES, 'godkjent']);
+    .eq('workflow_status', 'godkjent')
+    .select('id')
+    .maybeSingle();
   if (error) {
     logPostgrestError('[admin/nyhetsbrev] persist listmonk ref', error);
     return false;
   }
-  return true;
+  return Boolean(data);
+}
+
+export async function isNyhetsbrevDraftInApprovalFlight(id: string): Promise<boolean> {
+  const row = await getNyhetsbrevDraft(id);
+  return row?.workflowStatus === 'godkjent';
 }
 
 export async function updateNyhetsbrevDraftContent(

@@ -7,6 +7,7 @@ import {
   getNyhetsbrevDraft,
   listNyhetsbrevHistory,
   listOpenAutoNyhetsbrevDraft,
+  isNyhetsbrevDraftInApprovalFlight,
   persistNyhetsbrevListmonkCampaignRef,
   rejectNyhetsbrevDraftAsEditable,
   rejectNyhetsbrevDraftAfterListmonkCancel,
@@ -15,7 +16,6 @@ import {
   updateNyhetsbrevDraftContent,
 } from '@/lib/admin/nyhetsbrev/service';
 import { loadNewsletterSendSettings, updateNewsletterSendSettings } from '@/lib/admin/nyhetsbrev/settings';
-import { planNyhetsbrevSendAt } from '@/lib/admin/nyhetsbrev/send-plan';
 import { verifyNyhetsbrevItemLinks, nyhetsbrevLinkChecksBlocking } from '@/lib/admin/nyhetsbrev/link-check';
 import {
   cancelListmonkCampaign,
@@ -25,7 +25,10 @@ import { renderNyhetsbrevBodyHtml } from '@/lib/admin/nyhetsbrev/build-html';
 import type { NyhetsbrevDraftItem, NyhetsbrevWeeklySources } from '@/lib/admin/nyhetsbrev/types';
 import { nyhetsbrevGenerationFridayInstant } from '@/lib/admin/nyhetsbrev/window';
 import { classifyNyhetsbrevReject } from '@/lib/admin/nyhetsbrev/reject-policy';
-import { isNyhetsbrevSendAtInFuture } from '@/lib/admin/nyhetsbrev/send-plan';
+import {
+  planNyhetsbrevSendAt,
+  validateNyhetsbrevSendPlanBeforeListmonk,
+} from '@/lib/admin/nyhetsbrev/send-plan';
 import { nyhetsbrevItemsMissingRequiredLinks } from '@/lib/admin/nyhetsbrev/draft-validation';
 import { getServiceSupabase } from '@/lib/supabase';
 import { PUBLIC_APP_URL, routes } from '@/lib/routes';
@@ -223,19 +226,6 @@ export async function handleNyhetsbrevApprovePost(
     return { status: 500, body: { error: 'Utkast mangler kilde-metadata.' } };
   }
 
-  sendPlan = planNyhetsbrevSendAt(
-    new Date(),
-    settings,
-    resolveDraftGenerationFriday(draft.weeklySources),
-  );
-  if (!isNyhetsbrevSendAtInFuture(sendPlan.scheduledAtIso)) {
-    await revertNyhetsbrevApprovalClaim(id, auth.userId);
-    return {
-      status: 409,
-      body: { error: 'Beregnet sendetidspunkt er i fortiden. Prøv igjen eller kontakt drift.' },
-    };
-  }
-
   const missingLinks = nyhetsbrevItemsMissingRequiredLinks(draft.items);
   if (missingLinks.length > 0) {
     await revertNyhetsbrevApprovalClaim(id, auth.userId);
@@ -258,6 +248,26 @@ export async function handleNyhetsbrevApprovePost(
     return { status: 409, body: { error: 'Minst én lenke er utilgjengelig.', brokenLinks: broken } };
   }
 
+  const confirmLate = parsed.data.confirm_late_send === true;
+  sendPlan = planNyhetsbrevSendAt(
+    new Date(),
+    settings,
+    resolveDraftGenerationFriday(draft.weeklySources),
+  );
+  const sendGate = validateNyhetsbrevSendPlanBeforeListmonk(sendPlan, confirmLate);
+  if (!sendGate.ok) {
+    await revertNyhetsbrevApprovalClaim(id, auth.userId);
+    return {
+      status: sendGate.status,
+      body: {
+        error: sendGate.error,
+        ...(sendGate.requiresConfirm
+          ? { requiresConfirm: true, sendPlan: sendGate.sendPlan }
+          : {}),
+      },
+    };
+  }
+
   const listmonk = await createOrScheduleListmonkNewsletter({
     existingCampaignRef: draft.listmonkCampaignRef,
     name: draft.draftName || draft.subject,
@@ -266,10 +276,13 @@ export async function handleNyhetsbrevApprovePost(
     scheduledAtIso: sendPlan.scheduledAtIso,
     persistCampaignRef: async (campaignId) =>
       persistNyhetsbrevListmonkCampaignRef(id, String(campaignId)),
+    isApprovalClaimActive: () => isNyhetsbrevDraftInApprovalFlight(id),
   });
 
   if (!listmonk.ok) {
-    await revertNyhetsbrevApprovalClaim(id, auth.userId);
+    if (await isNyhetsbrevDraftInApprovalFlight(id)) {
+      await revertNyhetsbrevApprovalClaim(id, auth.userId);
+    }
     return { status: listmonk.status, body: { error: listmonk.error } };
   }
 
@@ -332,7 +345,12 @@ export async function handleNyhetsbrevRejectPost(
     }
     const cancelled = await cancelListmonkCampaign(campaignId);
     if (!cancelled.ok) {
-      return { status: cancelled.status, body: { error: cancelled.error } };
+      return {
+        status: cancelled.status,
+        body: {
+          error: `${cancelled.error} Listmonk-referansen (${existing.listmonkCampaignRef}) er beholdt i utkastet.`,
+        },
+      };
     }
     const rejected =
       existing.workflowStatus === 'scheduled'

@@ -3,6 +3,7 @@ import {
   isNyhetsbrevSendAtInFuture,
   nextFutureNyhetsbrevSendInstant,
   planNyhetsbrevSendAt,
+  validateNyhetsbrevSendPlanBeforeListmonk,
 } from '@/lib/admin/nyhetsbrev/send-plan';
 
 const draftFriday = new Date('2026-12-26T07:00:00.000Z');
@@ -30,5 +31,13 @@ const sendInstant = nextFutureNyhetsbrevSendInstant(
   draftFriday,
 );
 assert.ok(sendInstant.getTime() > new Date('2027-01-09T12:00:00.000Z').getTime());
+
+const gate = validateNyhetsbrevSendPlanBeforeListmonk(longAfter, true);
+assert.equal(gate.ok, true);
+const needsConfirm = validateNyhetsbrevSendPlanBeforeListmonk(longAfter, false);
+assert.equal(needsConfirm.ok, false);
+if (!needsConfirm.ok) {
+  assert.equal(needsConfirm.requiresConfirm, true);
+}
 
 console.log('lib/admin/nyhetsbrev/send-plan.test.ts: ok');
