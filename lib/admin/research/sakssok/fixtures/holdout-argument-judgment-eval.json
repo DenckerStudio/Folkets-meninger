@@ -1,0 +1,56 @@
+{
+  "schema": "fm-sakssok-argument-judgment-holdout-v1",
+  "suite": "holdout",
+  "source_groups": [
+    {
+      "problem_statement": "mobilforbud i skolen",
+      "argument_proposition": "Bør mobiltelefoner forbys på skolen i undervisningstiden?",
+      "title": "Utdanningsdirektoratet om digital disiplin",
+      "source_file": "sources/holdout-mobilforbud.txt"
+    },
+    {
+      "problem_statement": "eiendomsskatt",
+      "argument_proposition": "Er du for eller mot eiendomsskatt?",
+      "title": "Høring om kommunale avgifter",
+      "source_file": "sources/holdout-eiendomsskatt.txt"
+    }
+  ],
+  "cases": [
+    {
+      "id": "mobilforbud-keep-for",
+      "problem_statement": "mobilforbud i skolen",
+      "argument_proposition": "Bør mobiltelefoner forbys på skolen i undervisningstiden?",
+      "title": "Utdanningsdirektoratet om digital disiplin",
+      "expect_keep": true,
+      "draft_stance": "for",
+      "quote": "Skolen trenger tydelige rammer slik at undervisningen ikke avbrytes av varsler og spill."
+    },
+    {
+      "id": "mobilforbud-drop-nei-sosialt",
+      "problem_statement": "mobilforbud i skolen",
+      "argument_proposition": "Bør mobiltelefoner forbys på skolen i undervisningstiden?",
+      "title": "Utdanningsdirektoratet om digital disiplin",
+      "expect_keep": false,
+      "draft_stance": "against",
+      "quote": "Gode relasjoner mellom lærere og elever er en forutsetning for læring i alle fag."
+    },
+    {
+      "id": "eiendomsskatt-keep-mot",
+      "problem_statement": "eiendomsskatt",
+      "argument_proposition": "Er du for eller mot eiendomsskatt?",
+      "title": "Høring om kommunale avgifter",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "En ytterligere skatt på bolig vil ramme folk med lav inntekt og tynn økonomisk margin hardest."
+    },
+    {
+      "id": "eiendomsskatt-drop-ja-vei",
+      "problem_statement": "eiendomsskatt",
+      "argument_proposition": "Er du for eller mot eiendomsskatt?",
+      "title": "Høring om kommunale avgifter",
+      "expect_keep": false,
+      "draft_stance": "for",
+      "quote": "Kommunen må prioritere vedlikehold av veinettet for å sikre framkommelighet for innbyggerne."
+    }
+  ]
+}

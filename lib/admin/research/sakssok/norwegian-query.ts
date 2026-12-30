@@ -88,6 +88,15 @@ export function expandNorwegianToken(token: string, options: ExpandTokenOptions 
     out.add('selvkorende');
   }
 
+  if (base.length >= 6 && base.endsWith('er')) {
+    const ar = `${base.slice(0, -2)}ar`;
+    if (ar.length >= MIN_VARIANT_LENGTH) out.add(ar);
+  }
+  if (base.length >= 6 && base.endsWith('ar')) {
+    const er = `${base.slice(0, -2)}er`;
+    if (er.length >= MIN_VARIANT_LENGTH) out.add(er);
+  }
+
   if (base.endsWith('ning') && base.length >= 8) {
     const stem = base.slice(0, -4);
     if (stem.length >= MIN_STEM_LENGTH) {

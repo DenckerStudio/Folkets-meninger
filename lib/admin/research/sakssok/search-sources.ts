@@ -24,6 +24,8 @@ import {
   filterSourceHits,
   stortingetPublicationNeedsDeferredRelevance,
 } from '@/lib/admin/research/sakssok/hit-relevance';
+import { searchStortingetSporsmalHits } from '@/lib/admin/research/sakssok/stortinget-sporsmal-search';
+import { presentSourceHit } from '@/lib/admin/research/sakssok/source-hit-presentation';
 import { englishQueriesForDossierFilter } from '@/lib/admin/research/sakssok/english-filter-terms';
 import { sakssokLog, sakssokLogTiming } from '@/lib/admin/research/sakssok/run-log';
 import {
@@ -65,35 +67,55 @@ function stortingetHybridQueries(problemStatement: string, subQuery: string): st
     `${t} innstilling`,
     `${t} representantforslag`,
     `${t} dokument 8`,
+    `${t} skriftlig spørsmål`,
+    `dokument 15 ${t}`,
   ]);
   return [...new Set([...seeds, ...extras].map((s) => s.trim()).filter((s) => s.length >= 3))];
+}
+
+async function resolveStortingetSporsmalHits(
+  ctx: SakssokJobSearchContext,
+  problemStatement: string,
+  query: string,
+): Promise<SakssokSourceHit[]> {
+  if (!ctx.stortingetSporsmalHits) {
+    ctx.stortingetSporsmalHits = searchStortingetSporsmalHits(problemStatement, query, {
+      limit: 8,
+    });
+  }
+  return ctx.stortingetSporsmalHits;
 }
 
 async function searchStortingetBundle(
   query: string,
   profile: SakssokRelevanceProfile,
   problemStatement: string,
+  ctx: SakssokJobSearchContext,
 ): Promise<SakssokSourceHit[]> {
   const queries = stortingetHybridQueries(problemStatement, query);
   const hybridBuckets: Awaited<ReturnType<typeof searchStortingetSources>> = [];
   for (const q of queries) {
     hybridBuckets.push(...(await searchStortingetSources(q, { limit: 8 })));
   }
+  const sporsmal = await resolveStortingetSporsmalHits(ctx, problemStatement, query);
   const hybrid = hybridBuckets;
   const meiliQ = problemStatement.trim() || query;
   const meili = await meilisearchMultiSearch([
     { indexUid: 'stortinget_issues', q: meiliQ, limit: 8 },
     { indexUid: 'stortinget_hearings', q: meiliQ, limit: 6 },
   ]);
-  const hits: SakssokSourceHit[] = hybrid.map((row, index) => ({
+  const hits: SakssokSourceHit[] = [
+    ...sporsmal,
+    ...hybrid.map((row, index) => ({
     id: `st:${row.url}:${index}`,
     title: row.title,
     url: row.url,
     domain: row.domain,
     snippet: row.snippet,
     publishedAt: row.publishedAt ?? null,
-    sourceType: 'stortinget',
-  }));
+    sourceType: 'stortinget' as const,
+  })),
+  ];
   if (meili.ok && Array.isArray(meili.data?.results)) {
     for (const result of meili.data.results ?? []) {
       for (const hit of result.hits ?? []) {
@@ -263,7 +285,7 @@ function dedupeHits(hits: SakssokSourceHit[]): SakssokSourceHit[] {
     const key = hit.url.trim().toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push(hit);
+    out.push(presentSourceHit(hit));
   }
   return out;
 }
@@ -305,19 +327,21 @@ export async function runSubSearch(
           ctx.corpusVocabulary,
           { resultLimit: 32, maxPerDocument: 1 },
         );
-        hits = lov.map((row) => ({
-          id: row.id,
-          title: [row.title, row.paragraph_display ?? row.paragraph, row.paragraph_heading]
-            .filter(Boolean)
-            .join(' · ')
-            .trim(),
-          url: row.lovdata_url ?? `https://lovdata.no/dokument/${row.dokid ?? row.document_id}`,
-          domain: 'lovdata.no',
-          snippet: row.excerpt,
-          publishedAt: row.last_change_in_force ?? row.date_in_force,
-          sourceType: 'lovdata',
-          bodyText: row.excerpt,
-        }));
+        hits = lov.map((row) =>
+          presentSourceHit({
+            id: row.id,
+            title: [row.title, row.paragraph_display ?? row.paragraph, row.paragraph_heading]
+              .filter(Boolean)
+              .join(' · ')
+              .trim(),
+            url: row.lovdata_url ?? `https://lovdata.no/dokument/${row.dokid ?? row.document_id}`,
+            domain: 'lovdata.no',
+            snippet: row.excerpt,
+            publishedAt: row.last_change_in_force ?? row.date_in_force,
+            sourceType: 'lovdata',
+            bodyText: row.excerpt,
+          }),
+        );
         hits = await optionallyRerankHits(ctx.problemStatement, hits);
         hits = hits.slice(0, 8);
         break;
@@ -358,7 +382,7 @@ export async function runSubSearch(
         break;
       }
       case 'stortinget':
-        hits = await searchStortingetBundle(searchQuery, ctx.problemProfile, ctx.problemStatement);
+        hits = await searchStortingetBundle(searchQuery, ctx.problemProfile, ctx.problemStatement, ctx);
         break;
       case 'eu_eos': {
         const legalQueries = deriveLegalSearchQueries({
@@ -387,16 +411,18 @@ export async function runSubSearch(
         const eosRefs = collectEosRefsWithContext(lov);
         const eosHits = lov
           .filter((row) => row.eos_references.length > 0)
-          .map((row) => ({
-            id: `eos:${row.id}`,
-            title: `${row.title} (EØS-referanser)`,
-            url: row.lovdata_url ?? `https://lovdata.no/dokument/${row.dokid}`,
-            domain: 'lovdata.no',
-            snippet: row.eos_references.join('; ').slice(0, 320),
-            publishedAt: row.last_change_in_force,
-            sourceType: 'lovdata' as const,
-            bodyText: row.excerpt,
-          }));
+          .map((row) =>
+            presentSourceHit({
+              id: `eos:${row.id}`,
+              title: `${row.title} (EØS-referanser)`,
+              url: row.lovdata_url ?? `https://lovdata.no/dokument/${row.dokid}`,
+              domain: 'lovdata.no',
+              snippet: row.eos_references.join('; ').slice(0, 320),
+              publishedAt: row.last_change_in_force,
+              sourceType: 'lovdata' as const,
+              bodyText: row.excerpt,
+            }),
+          );
         const fallbackPlan = englishEurLexFallbackPlan(hints);
         let fallbackQuery = 'skip' in fallbackPlan ? '' : fallbackPlan.query;
         if (!fallbackQuery.trim()) {
@@ -439,6 +465,7 @@ export async function runSubSearch(
           searchQuery,
           ctx.problemProfile,
           ctx.problemStatement,
+          ctx,
         );
         const mediaHits = fagmedierRowsToHits({
           articles: ctx.fagmedierArticles,

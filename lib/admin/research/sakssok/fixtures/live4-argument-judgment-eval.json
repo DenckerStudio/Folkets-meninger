@@ -1,0 +1,289 @@
+{
+  "schema": "fm-sakssok-argument-judgment-eval-v1",
+  "source_groups": [
+    {
+      "problem_statement": "Tesla FSD godkjenning i Norge",
+      "argument_proposition": "Bør Tesla FSD godkjennes i Norge?",
+      "title": "Avanserte førerstøttesystemer",
+      "source_file": "sources/tesla-vegvesen.txt"
+    },
+    {
+      "problem_statement": "Tesla FSD godkjenning i Norge",
+      "argument_proposition": "Bør Tesla FSD godkjennes i Norge?",
+      "title": "EU godkjenner Teslas selvkjørings-system",
+      "source_file": "sources/tesla-eu-motor.txt"
+    },
+    {
+      "problem_statement": "bompenger",
+      "argument_proposition": "Er du for eller mot bompenger?",
+      "title": "Innst. 281 S",
+      "source_file": "sources/bompenger-innst281.txt"
+    },
+    {
+      "problem_statement": "bompenger",
+      "argument_proposition": "Er du for eller mot bompenger?",
+      "title": "Innst. 218 S",
+      "source_file": "sources/bompenger-innst218.txt"
+    },
+    {
+      "problem_statement": "bompenger",
+      "argument_proposition": "Er du for eller mot bompenger?",
+      "title": "Innst. 240 S",
+      "source_file": "sources/bompenger-innst240.txt"
+    },
+    {
+      "problem_statement": "bompenger",
+      "argument_proposition": "Er du for eller mot bompenger?",
+      "title": "Stortingsreferat 28.04.2026",
+      "source_file": "sources/bompenger-referat-280426.txt"
+    },
+    {
+      "problem_statement": "forbud mot fossilreklame",
+      "argument_proposition": "Bør det innføres forbud mot reklame for fossil energi?",
+      "title": "Dokument 8:12 S",
+      "source_file": "live-fetch/dok8-default.txt"
+    },
+    {
+      "problem_statement": "forbud mot fossilreklame",
+      "argument_proposition": "Bør det innføres forbud mot reklame for fossil energi?",
+      "title": "Innst. 120 S",
+      "source_file": "sources/fossil-innst120.txt"
+    }
+  ],
+  "cases": [
+    {
+      "id": "tesla-vegvesen-for-1",
+      "problem_statement": "Tesla FSD godkjenning i Norge",
+      "argument_proposition": "Bør Tesla FSD godkjennes i Norge?",
+      "title": "Avanserte førerstøttesystemer",
+      "expect_keep": false,
+      "draft_stance": "for",
+      "quote": "Likevel mener mange at slike systemer kan bidra positivt til trafikksikkerheten dersom de brukes riktig."
+    },
+    {
+      "id": "tesla-vegvesen-for-2",
+      "problem_statement": "Tesla FSD godkjenning i Norge",
+      "argument_proposition": "Bør Tesla FSD godkjennes i Norge?",
+      "title": "Avanserte førerstøttesystemer",
+      "expect_keep": false,
+      "draft_stance": "for",
+      "quote": "Systemene kan bidra til å forebygge at bilen kommer i kritiske situasjoner."
+    },
+    {
+      "id": "tesla-vegvesen-mot-1",
+      "problem_statement": "Tesla FSD godkjenning i Norge",
+      "argument_proposition": "Bør Tesla FSD godkjennes i Norge?",
+      "title": "Avanserte førerstøttesystemer",
+      "expect_keep": false,
+      "draft_stance": "against",
+      "quote": "Førerstøttesystemene kan gi økt risiko i trafikken hvis sjåføren overvurderer systemets evner eller bruker det feil."
+    },
+    {
+      "id": "tesla-vegvesen-mot-2",
+      "problem_statement": "Tesla FSD godkjenning i Norge",
+      "argument_proposition": "Bør Tesla FSD godkjennes i Norge?",
+      "title": "Avanserte førerstøttesystemer",
+      "expect_keep": false,
+      "draft_stance": "against",
+      "quote": "Det er også usikkert hvordan systemene påvirker sjåførens ferdigheter over tid."
+    },
+    {
+      "id": "tesla-vegvesen-mot-3",
+      "problem_statement": "Tesla FSD godkjenning i Norge",
+      "argument_proposition": "Bør Tesla FSD godkjennes i Norge?",
+      "title": "Avanserte førerstøttesystemer",
+      "expect_keep": false,
+      "draft_stance": "against",
+      "quote": "De kan gjøre sjåføren mindre oppmerksom og dårligere rustet til å gripe inn i situasjoner når systemet ikke takler trafikksituasjonen."
+    },
+    {
+      "id": "tesla-vegvesen-mot-4",
+      "problem_statement": "Tesla FSD godkjenning i Norge",
+      "argument_proposition": "Bør Tesla FSD godkjennes i Norge?",
+      "title": "Avanserte førerstøttesystemer",
+      "expect_keep": false,
+      "draft_stance": "against",
+      "quote": "Unntakene tillater at sjåfør kan ta hendene fra rattet utenfor motorvei og motorveiliknende strekninger, i mer komplekse trafikkmiljøer med myke trafikanter."
+    },
+    {
+      "id": "tesla-motor-mot",
+      "problem_statement": "Tesla FSD godkjenning i Norge",
+      "argument_proposition": "Bør Tesla FSD godkjennes i Norge?",
+      "title": "EU godkjenner Teslas selvkjørings-system",
+      "expect_keep": false,
+      "draft_stance": "against",
+      "quote": "Blant annet har representanter fra Frankrike og Sverige uttrykt bekymring knyttet til fart og førersikkerhet."
+    },
+    {
+      "id": "bompenger-road-e6",
+      "problem_statement": "bompenger",
+      "argument_proposition": "Er du for eller mot bompenger?",
+      "title": "Innst. 218 S",
+      "expect_keep": false,
+      "draft_stance": "for",
+      "quote": "E6 Ulsberg–Melhus er en viktig del av hovedtransportåren mellom Oslo og Trondheim og er et helt sentralt prosjekt for trafikksikkerhet, framkommelighet og regional utvikling i Trøndelag."
+    },
+    {
+      "id": "bompenger-road-e16-1",
+      "problem_statement": "bompenger",
+      "argument_proposition": "Er du for eller mot bompenger?",
+      "title": "Innst. 281 S",
+      "expect_keep": false,
+      "draft_stance": "for",
+      "quote": "Ny E16 under Sollihøgda fjerner en flaskehals på strekningen og gir en mer effektiv og forutsigbar vei."
+    },
+    {
+      "id": "bompenger-road-e16-2",
+      "problem_statement": "bompenger",
+      "argument_proposition": "Er du for eller mot bompenger?",
+      "title": "Innst. 281 S",
+      "expect_keep": false,
+      "draft_stance": "for",
+      "quote": "Ny E16 vil ikke minst gi en tryggere vei."
+    },
+    {
+      "id": "bompenger-keep-for-1",
+      "problem_statement": "bompenger",
+      "argument_proposition": "Er du for eller mot bompenger?",
+      "title": "Innst. 281 S",
+      "expect_keep": true,
+      "draft_stance": "for",
+      "quote": "Bompenger er nødvendig for å realisere viktige samferdselsprosjekter, men at den samlede bompengebelastningen ikke må bli urimelig."
+    },
+    {
+      "id": "bompenger-keep-for-2",
+      "problem_statement": "bompenger",
+      "argument_proposition": "Er du for eller mot bompenger?",
+      "title": "Innst. 281 S",
+      "expect_keep": true,
+      "draft_stance": "for",
+      "quote": "Omvendt timesregel kan være et hensiktsmessig tiltak for å flytte trafikk over på ny vei, samtidig som det vil komme både innbyggere og næringsliv som ikke bruker den gamle traseen til gjennomfart, til gode."
+    },
+    {
+      "id": "bompenger-keep-for-3",
+      "problem_statement": "bompenger",
+      "argument_proposition": "Er du for eller mot bompenger?",
+      "title": "Innst. 240 S",
+      "expect_keep": true,
+      "draft_stance": "for",
+      "quote": "Bompenger er et viktig virkemiddel for å få realisert viktige samferdselsprosjekt,"
+    },
+    {
+      "id": "bompenger-keep-mot-1",
+      "problem_statement": "bompenger",
+      "argument_proposition": "Er du for eller mot bompenger?",
+      "title": "Stortingsreferat 28.04.2026",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "Det resulterer i at innbyggerne som betaler på bommen i Hofstad, opplever at de betaler for en uferdig vei. Dette er med på å rokke ved bompengesystemets legitimitet."
+    },
+    {
+      "id": "bompenger-keep-mot-nn",
+      "problem_statement": "bompenger",
+      "argument_proposition": "Er du for eller mot bompenger?",
+      "title": "Stortingsreferat 28.04.2026",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "Dei som betalar bompengar på E6 mellom Ulsberg og Melhus, har verken fått ferdig veg eller ei rimeleg bompengebelastning. Det rammar pendlarar og næringstransport, og det skapar heilt forståeleg frustrasjon lokalt."
+    },
+    {
+      "id": "bompenger-keep-mot-e16-nytte",
+      "problem_statement": "bompenger",
+      "argument_proposition": "Er du for eller mot bompenger?",
+      "title": "Innst. 281 S",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "Nytten beboerne får av nye E16, står ikke i forhold til den økonomiske belastningen de blir pålagt."
+    },
+    {
+      "id": "bompenger-keep-mot-times-nn",
+      "problem_statement": "bompenger",
+      "argument_proposition": "Er du for eller mot bompenger?",
+      "title": "Innst. 281 S",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "Omvendt timesregistrering vil heller ikke løse problemet for beboerne på Sollihøgda når hverdagen består av nødvendige reiser i begge retninger."
+    },
+    {
+      "id": "bompenger-keep-mot-belastning",
+      "problem_statement": "bompenger",
+      "argument_proposition": "Er du for eller mot bompenger?",
+      "title": "Innst. 281 S",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "Det vises også til at den samlede bompengebelastningen i området oppleves som høy, særlig for pendlere og næringstransport."
+    },
+    {
+      "id": "fossil-for-1",
+      "problem_statement": "forbud mot fossilreklame",
+      "argument_proposition": "Bør det innføres forbud mot reklame for fossil energi?",
+      "title": "Dokument 8:12 S",
+      "expect_keep": true,
+      "draft_stance": "for",
+      "quote": "Formålet bryter altså grunnleggende med Norges klimaforpliktelser i Parisavtalen."
+    },
+    {
+      "id": "fossil-for-2",
+      "problem_statement": "forbud mot fossilreklame",
+      "argument_proposition": "Bør det innføres forbud mot reklame for fossil energi?",
+      "title": "Dokument 8:12 S",
+      "expect_keep": true,
+      "draft_stance": "for",
+      "quote": "Det er alvorlig dersom nordmenn blir villedet om virksomheten til landets største selskap, som også er majoritetseid av staten."
+    },
+    {
+      "id": "fossil-mot-1",
+      "problem_statement": "forbud mot fossilreklame",
+      "argument_proposition": "Bør det innføres forbud mot reklame for fossil energi?",
+      "title": "Innst. 120 S",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "Et forbud mot fossil reklame vil ikke ha noen målrettet effekt på energibruken, men vil derimot legge begrensninger på private selskapers mulighet til å kommunisere om egen virksomhet."
+    },
+    {
+      "id": "fossil-mot-2",
+      "problem_statement": "forbud mot fossilreklame",
+      "argument_proposition": "Bør det innføres forbud mot reklame for fossil energi?",
+      "title": "Innst. 120 S",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "Å innføre et reklameforbud mot produkter og tjenester som er fossildrevne, vil derfor nærmest bety et prinsipielt reklameforbud, mot reklame for alt fra legemidler og mat til boliger og forsvarsmateriell."
+    },
+    {
+      "id": "fossil-mot-sponsor-olje",
+      "problem_statement": "forbud mot fossilreklame",
+      "argument_proposition": "Bør det innføres forbud mot reklame for fossil energi?",
+      "title": "Innst. 120 S",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "Denne sponsingen er verdifull for oljeselskapene, siden de slik blir mer kjent, både som potensiell arbeidsgiver eller forretningspartner, eller som leverandør."
+    },
+    {
+      "id": "fossil-mot-sponsor-forening",
+      "problem_statement": "forbud mot fossilreklame",
+      "argument_proposition": "Bør det innføres forbud mot reklame for fossil energi?",
+      "title": "Innst. 120 S",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "Den er også verdifull for foreningene, som kan arrangere viktige aktiviteter, som idrettsarrangementer for barn og ungdom."
+    },
+    {
+      "id": "fossil-mot-3",
+      "problem_statement": "forbud mot fossilreklame",
+      "argument_proposition": "Bør det innføres forbud mot reklame for fossil energi?",
+      "title": "Innst. 120 S",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "Et generelt forbud mot reklame for fossil energi, fossildrevne biler, fly- og cruisereiser vil være et inngripende tiltak med svært usikker klimaeffekt."
+    },
+    {
+      "id": "fossil-mot-4",
+      "problem_statement": "forbud mot fossilreklame",
+      "argument_proposition": "Bør det innføres forbud mot reklame for fossil energi?",
+      "title": "Innst. 120 S",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "Det er lite konstruktivt å møte en av Norges viktigste næringer med stadig nye forbud, og viser til olje- og gassnæringens betydning for arbeidsplasser og verdiskaping."
+    }
+  ]
+}

@@ -46,7 +46,8 @@
     "eval:rag:run6": "npx tsx evals/rag/scripts/run-faithfulness-run6.ts",
     "typecheck:evals": "tsc -p tsconfig.evals.json",
     "check:n8n-workflows": "npx tsx lib/n8n/workflow-source.test.ts",
-    "test:unit": "npm run check:n8n-workflows && node scripts/run-unit-tests.mjs"
+    "test:unit": "npm run check:n8n-workflows && node scripts/run-unit-tests.mjs",
+    "eval:sakssok-arguments": "npx tsx lib/admin/research/sakssok/argument-judgment.live4-eval.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.71",
@@ -60,6 +61,7 @@
     "@hookform/resolvers": "^5.2.1",
     "@hugeicons/core-free-icons": "^4.3.2",
     "@hugeicons/react": "^1.1.10",
+    "@napi-rs/canvas": "^1.2.1",
     "@paper-design/shaders-react": "^0.0.78",
     "@radix-ui/react-hover-card": "^1.1.17",
     "@sentry/nextjs": "^9.47.2",
@@ -77,6 +79,7 @@
     "date-fns": "^4.1.0",
     "gsap": "^3.15.0",
     "ipaddr.js": "^2.5.0",
+    "linkedom": "^0.18.12",
     "lucide-react": "^0.553.0",
     "motion": "^12.35.2",
     "next": "^15.5.28",

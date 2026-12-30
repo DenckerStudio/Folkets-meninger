@@ -32,8 +32,18 @@ const mixed = buildStatusSummaryFromArgumentBalance({
   verifiedCount: 7,
   sourceCount: 12,
 });
-assert.match(mixed, /2 verifiserte argumenter for og 5 mot/);
+assert.match(mixed, /2 verifiserte argumenter for og 5 verifiserte argumenter mot/);
 assert.match(mixed, /ulike syn/);
+
+const singleFor = buildStatusSummaryFromArgumentBalance({
+  problemStatement: 'test',
+  argumentsFor: 1,
+  argumentsAgainst: 3,
+  verifiedCount: 4,
+  sourceCount: 5,
+});
+assert.match(singleFor, /1 verifisert argument for/);
+assert.doesNotMatch(singleFor, /1 verifiserte argumenter for/);
 
 const forOnly = buildStatusSummaryFromArgumentBalance({
   problemStatement: 'bompenger',

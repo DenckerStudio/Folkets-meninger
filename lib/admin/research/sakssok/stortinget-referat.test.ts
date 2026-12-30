@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {
   extractStortingetReferatDebateText,
   isStortingetReferatPublication,
+  referatDebateStartOffset,
 } from '@/lib/admin/research/sakssok/stortinget-referat';
 
 const url =
@@ -25,5 +26,24 @@ const roleDebate = extractStortingetReferatDebateText(roleLead);
 assert.equal(roleDebate.hasDebate, true);
 assert.ok(roleDebate.text.includes('Peter Frølich'));
 assert.ok(roleDebate.text.includes('komiteens leder'));
+
+const speakerList = `${'Representant A (Ap)\n'.repeat(400)}Taler:\nKari Nordmann (SV) [ 10:01:00 ]: Vi kan ikke godta forslaget.\n`;
+assert.ok(referatDebateStartOffset(speakerList) >= 1_200);
+const listDebate = extractStortingetReferatDebateText(speakerList);
+assert.ok(listDebate.text.includes('Kari Nordmann'));
+assert.equal(listDebate.text.includes('Representant A (Ap)'), false);
+
+const plainTime =
+  'Taler:\nIngrid Heggø (A) 12:03:44: (ordførar for saka) Vi foreslår en moderat eiendomsskatt.\nOle Berg (H) [ 12:08:01 ]: Komiteen er skeptisk.\n';
+const plainDebate = extractStortingetReferatDebateText(plainTime);
+assert.equal(plainDebate.hasDebate, true);
+assert.ok(plainDebate.text.includes('Ingrid Heggø'));
+assert.ok(plainDebate.text.includes('ordførar for saka'));
+assert.ok(referatDebateStartOffset(plainTime) < plainTime.indexOf('Vi foreslår'));
+
+const flattened =
+  'Taler: Ingrid Heggø (A) 12:03:44: (ordførar) Dette er første innlegg. Marian Hussein (SV) [ 12:05:00 ]: Oppfølging.\n';
+const flatDebate = extractStortingetReferatDebateText(flattened);
+assert.ok(flatDebate.text.includes('første innlegg'));
 
 console.log('lib/admin/research/sakssok/stortinget-referat.test.ts: ok');

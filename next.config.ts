@@ -21,7 +21,7 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  serverExternalPackages: ['capjs-core', 'esbuild'],
+  serverExternalPackages: ['@napi-rs/canvas', 'capjs-core', 'esbuild'],
   async headers() {
     return [
       {

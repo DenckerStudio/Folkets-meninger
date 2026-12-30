@@ -1,9 +1,5 @@
+import { expandNorwegianToken } from '@/lib/admin/research/sakssok/norwegian-query';
 import { meaningfulQueryTerms } from '@/lib/admin/research/sakssok/query-terms';
-
-const TOPIC_SYNONYM_PHRASES: Record<string, string[]> = {
-  fossilreklame: ['fossil', 'reklame', 'fossil energi', 'fossilreklame'],
-  bompenger: ['bompenge', 'bompenger', 'veipakke'],
-};
 
 const PROPOSITION_GENERIC_WORDS = new Set([
   'bør',
@@ -39,14 +35,17 @@ export function expandTopicTermsForProposition(problemStatement: string): string
   const terms = new Set<string>(meaningfulQueryTerms(problemStatement));
   for (const token of core.split(/[^a-zæøå0-9]+/i).filter((t) => t.length >= 4)) {
     terms.add(token);
-  }
-  for (const [key, phrases] of Object.entries(TOPIC_SYNONYM_PHRASES)) {
-    if (core.includes(key) || terms.has(key)) {
-      for (const p of phrases) terms.add(p);
+    for (const v of expandNorwegianToken(token)) {
+      if (v.length >= 4) terms.add(v);
     }
-  }
-  if (/fossil/i.test(core) && /reklame/i.test(core)) {
-    TOPIC_SYNONYM_PHRASES.fossilreklame.forEach((p) => terms.add(p));
+    if (token.length >= 10) {
+      for (let i = 5; i <= token.length - 5; i += 1) {
+        const left = token.slice(0, i);
+        const right = token.slice(i);
+        if (left.length >= 5) terms.add(left);
+        if (right.length >= 5) terms.add(right);
+      }
+    }
   }
   return [...terms];
 }

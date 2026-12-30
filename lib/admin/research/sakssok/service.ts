@@ -19,6 +19,7 @@ import {
   enrichHitsWithPageText,
   runSubSearch,
 } from '@/lib/admin/research/sakssok/search-sources';
+import { presentSourceHit } from '@/lib/admin/research/sakssok/source-hit-presentation';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
 import type { SakssokSourceFetchDiagnostic } from '@/lib/admin/research/sakssok/schema';
 import { englishQueriesForDossierFilter } from '@/lib/admin/research/sakssok/english-filter-terms';
@@ -478,7 +479,7 @@ function dedupeHits(hits: SakssokSourceHit[]): SakssokSourceHit[] {
     const key = hit.url.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push(hit);
+    out.push(presentSourceHit(hit));
   }
   return out;
 }

@@ -74,6 +74,8 @@ export async function generateWithAnswerLlm(
     fetchImpl?: typeof fetch;
     timeoutMs?: number;
     formatJson?: boolean;
+    temperature?: number;
+    numPredict?: number;
   } = {},
 ): Promise<string> {
   const config = resolveAnswerLlmConfig();
@@ -92,7 +94,8 @@ export async function generateWithAnswerLlm(
         model: config.model,
         prompt,
         think: config.think,
-        numPredict: config.numPredict,
+        numPredict: options.numPredict ?? config.numPredict,
+        temperature: options.temperature,
         formatJson: options.formatJson,
       }),
     ),

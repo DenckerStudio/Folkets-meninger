@@ -10,6 +10,7 @@ import {
 } from '@/lib/admin/research/sakssok/stortinget-referat';
 import { exportIdFromPublicationUrl } from '@/lib/stortinget-publication-url';
 import { fetchPublikasjonHtml } from '@/lib/stortinget-publikasjon';
+import { presentSourceHit } from '@/lib/admin/research/sakssok/source-hit-presentation';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
 import type { SakssokSourceFetchDiagnostic } from '@/lib/admin/research/sakssok/schema';
 
@@ -179,6 +180,18 @@ async function fetchPdfText(
     if (buffer.length < 32) {
       return { text: '', unreadable: true, note: 'Tom PDF', strategy: 'pdf_empty' };
     }
+    const { ensurePdfDomMatrixPolyfill } = await import(
+      '@/lib/admin/fetch/pdf-dommatrix-polyfill'
+    );
+    const matrixOk = await ensurePdfDomMatrixPolyfill();
+    if (!matrixOk) {
+      return {
+        text: hit.snippet ?? '',
+        unreadable: true,
+        note: 'PDF-tolkning utilgjengelig (DOMMatrix)',
+        strategy: 'pdf_no_dommatrix',
+      };
+    }
     const { PDFParse } = await import('pdf-parse');
     const parser = new PDFParse({ data: buffer });
     const parsed = await parser.getText();
@@ -321,11 +334,11 @@ export async function enrichHitBodyFromFullTextFetch(
 
   if (page.unreadable || chars < 40) {
     return {
-      hit: {
+      hit: presentSourceHit({
         ...hit,
         unreadable: page.unreadable || chars < 40,
         ...(page.note && hit.snippet ? { snippet: `${hit.snippet} (${page.note})` } : {}),
-      },
+      }),
       diagnostic,
     };
   }
@@ -337,12 +350,13 @@ export async function enrichHitBodyFromFullTextFetch(
     null;
 
   return {
-    hit: {
+    hit: presentSourceHit({
       ...hit,
+      title: page.title || hit.title,
       bodyText: decodeHtmlEntities(page.text),
       unreadable: false,
       ...(publishedAt ? { publishedAt } : {}),
-    },
+    }),
     diagnostic,
   };
 }

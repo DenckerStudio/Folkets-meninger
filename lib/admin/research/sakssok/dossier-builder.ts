@@ -15,6 +15,7 @@ import {
   buildStatusSummaryFromArgumentBalance,
 } from '@/lib/admin/research/sakssok/local-ai';
 import { argumentQuoteDedupeKey } from '@/lib/admin/research/sakssok/argument-quote';
+import { presentSourceHit } from '@/lib/admin/research/sakssok/source-hit-presentation';
 import { enrichHitForArgumentExtraction } from '@/lib/admin/research/sakssok/search-sources';
 import type {
   SakssokArgumentExtractionDiagnostic,
@@ -201,9 +202,10 @@ export async function buildDossierFromHits(input: {
   /** Treff allerede filtrert av lokal AI — ikke kjør strengt emnefilter på nytt. */
   hitsPreFilteredForDossier?: boolean;
 }): Promise<SakssokDossier> {
+  const normalizedHits = input.hits.map(presentSourceHit);
   const relevantHits = input.hitsPreFilteredForDossier
-    ? input.hits
-    : filterHitsForDossier(input.hits, input.relevanceProfile, {
+    ? normalizedHits
+    : filterHitsForDossier(normalizedHits, input.relevanceProfile, {
         englishQueries: input.englishQueries ?? [],
         englishTerms: input.englishTerms ?? [],
       });

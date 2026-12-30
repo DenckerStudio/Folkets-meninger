@@ -22,6 +22,8 @@ import {
   argumentQuoteDedupeKey,
   isBareTitleArgument,
 } from '@/lib/admin/research/sakssok/argument-quote';
+import { judgeArgumentsWithStrictLocalAi } from '@/lib/admin/research/sakssok/argument-strict-judgment';
+import { formatPropositionSubjectHint } from '@/lib/admin/research/sakssok/proposition-subject';
 import { propositionAnchoredInSearch } from '@/lib/admin/research/sakssok/proposition-anchor';
 
 export { propositionAnchoredInSearch } from '@/lib/admin/research/sakssok/proposition-anchor';
@@ -555,6 +557,7 @@ export function applyArgumentVerificationItems(
 
 export async function verifyExtractedArgumentsWithLocalAi(input: {
   proposition: string;
+  problemStatement: string;
   title: string;
   sourceText: string;
   arguments: ExtractedSourceArgument[];
@@ -563,45 +566,19 @@ export async function verifyExtractedArgumentsWithLocalAi(input: {
   if (!isAnswerLlmConfigured() || input.arguments.length === 0) return input.arguments;
   const source = input.sourceText.trim().slice(0, 12_000);
   return withSerializedAi(async () => {
-    const lines = input.arguments.map(
-      (arg, i) =>
-        `${i + 1}. [${arg.stance}] ${arg.quote.slice(0, 280)}${arg.holder ? ` (${arg.holder})` : ''}`,
-    );
-    const prompt = `Spørsmål: «${input.proposition.slice(0, 180)}»
-Kilde: ${input.title.slice(0, 120)}
-
-Vurder hvert sitat: Er det et faktisk argument om spørsmålet (ikke bare beskrivelse/teknisk forklaring/fakta)?
-Klassifiser stance relativt til spørsmålet: "for" (støtter ja-svar), "against" (støtter nei-svar), "drop" (uklar eller irrelevant).
-
-Svar KUN med JSON:
-{"items":[{"n":1,"stance":"for"|"against"|"drop"}]}
-
-Sitater:
-${lines.join('\n')}`;
     try {
-      const raw = await generateWithAnswerLlm(prompt, {
-        timeoutMs: 35_000,
-        formatJson: true,
-        fetchImpl: input.llm?.fetchImpl,
-      });
-      const jsonMatch = raw.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) return input.arguments;
-      const parsed = JSON.parse(jsonMatch[0]) as {
-        items?: Array<{ n?: number; stance?: string }>;
-      };
-      if (!Array.isArray(parsed.items)) return input.arguments;
-      const normalized: Array<{ n: number; stance: 'for' | 'against' | 'drop' }> = [];
-      for (const item of parsed.items) {
-        const n = typeof item.n === 'number' ? item.n : Number(item.n);
-        if (!Number.isFinite(n) || n < 1 || n > input.arguments.length) continue;
-        const s = (item.stance ?? '').toString().trim().toLowerCase();
-        if (s === 'for' || s === 'against' || s === 'drop') {
-          normalized.push({ n, stance: s });
-        }
-      }
-      return applyArgumentVerificationItems(input.arguments, normalized, source);
+      return await judgeArgumentsWithStrictLocalAi(
+        {
+          problemStatement: input.problemStatement,
+          argumentProposition: input.proposition,
+          title: input.title,
+          sourceText: source,
+          candidates: input.arguments,
+        },
+        input.llm ?? {},
+      );
     } catch {
-      return input.arguments;
+      return [];
     }
   });
 }
@@ -617,11 +594,14 @@ async function extractArgumentRowsFromSourceWithLocalAi(
 ): Promise<ExtractedSourceArgument[] | 'failed'> {
   const source = input.sourceText.trim().slice(0, 12_000);
   return withSerializedAi(async () => {
+    const subjectHint = formatPropositionSubjectHint(input.problemStatement);
     const prompt = `Spørsmål å vurdere argumenter mot: «${input.argumentProposition.slice(0, 200)}»
+Kjernesubject fra brukerens søk: ${subjectHint}
 (Bakgrunn: ${input.problemStatement.slice(0, 160)})
 Tittel: ${input.title.slice(0, 180)}
 
 Finn konkrete argumenter FOR og MOT spørsmålet i teksten. Hvert argument må være EKSAKT sitat (1–2 setninger) kopiert ordrett fra teksten.
+Hvert argument må direkte gjelde spørsmålet og kjernesubjectet — ikke generelle omtaler av noe annet tema i kilden.
 Ikke bruk dokumenttittelen eller overskrifter som argument. Ikke ta med rene fakta, tidslinjer, tekniske presiseringer eller beskrivelser uten normativt innhold.
 
 Svar KUN med JSON:
@@ -633,6 +613,7 @@ ${source}`;
       const raw = await generateWithAnswerLlm(prompt, {
         timeoutMs: 55_000,
         formatJson: true,
+        temperature: 0,
         fetchImpl: llm.fetchImpl,
       });
       const jsonMatch = raw.match(/\{[\s\S]*\}/);
@@ -667,6 +648,7 @@ export async function extractArgumentsFromSourceWithLocalAi(
 
   const verified = await verifyExtractedArgumentsWithLocalAi({
     proposition: input.argumentProposition,
+    problemStatement: input.problemStatement,
     title: input.title,
     sourceText: source,
     arguments: firstPass,
@@ -685,6 +667,16 @@ export async function extractArgumentsFromSourceWithRetry(
   return extractArgumentsFromSourceWithLocalAi(input, llm);
 }
 
+function verifiedArgumentsPhrase(count: number, direction: 'for' | 'mot'): string {
+  if (count === 1) return `1 verifisert argument ${direction}`;
+  return `${count} verifiserte argumenter ${direction}`;
+}
+
+function verifiedStatementsPhrase(count: number): string {
+  if (count === 1) return '1 verifisert utsagn';
+  return `${count} verifiserte utsagn`;
+}
+
 export function buildStatusSummaryFromArgumentBalance(input: {
   problemStatement: string;
   argumentsFor: number;
@@ -696,15 +688,15 @@ export function buildStatusSummaryFromArgumentBalance(input: {
   const forN = input.argumentsFor;
   const againstN = input.argumentsAgainst;
   if (forN > 0 && againstN > 0) {
-    return `Kildene viser ulike syn på «${topic}» (${forN} verifiserte argumenter for og ${againstN} mot).`;
+    return `Kildene viser ulike syn på «${topic}» (${verifiedArgumentsPhrase(forN, 'for')} og ${verifiedArgumentsPhrase(againstN, 'mot')}).`;
   }
   if (forN > 0 && againstN === 0) {
-    return `Kildene underbygger hovedsakelig syn som taler for «${topic}» (${forN} verifiserte argumenter for; ingen mot i mappen).`;
+    return `Kildene underbygger hovedsakelig syn som taler for «${topic}» (${verifiedArgumentsPhrase(forN, 'for')}; ingen mot i mappen).`;
   }
   if (againstN > 0 && forN === 0) {
-    return `Kildene underbygger hovedsakelig syn som taler mot «${topic}» (${againstN} verifiserte argumenter mot; ingen for i mappen).`;
+    return `Kildene underbygger hovedsakelig syn som taler mot «${topic}» (${verifiedArgumentsPhrase(againstN, 'mot')}; ingen for i mappen).`;
   }
-  return `Kilder om «${topic}» gir ${input.verifiedCount} verifiserte utsagn fra ${input.sourceCount} relevante kilder — sjekk lovutdrag og lenker før publisering.`;
+  return `Kilder om «${topic}» gir ${verifiedStatementsPhrase(input.verifiedCount)} fra ${input.sourceCount} relevante kilder — sjekk lovutdrag og lenker før publisering.`;
 }
 
 export async function writeStatusSummaryWithLocalAi(input: {

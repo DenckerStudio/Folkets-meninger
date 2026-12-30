@@ -2,10 +2,29 @@ import { decodeHtmlEntities } from '@/lib/blog/post-update-document-ref';
 import { exportIdFromPublicationUrl } from '@/lib/stortinget-publication-url';
 
 const REFERAT_PATH = /\/Referater\//i;
-const SPEAKER_LINE_RE =
-  /(?:^|\n)(?:[A-ZÆØÅ][\wæøåÆØÅéè\- ]{1,55})\s+\((?:A|Ap|H|FrP|SV|Sp|V|R|MDG|KrF|RV|PF)\)(?:\s*\[\s*\d{1,2}:\d{2}(?::\d{2})?\s*\])?(?:\s*\([^)]{2,90}\))?\s*:/gmu;
-const SPEAKER_LINE_ALT_RE =
-  /(?:^|\n)\((?:A|Ap|H|FrP|SV|Sp|V|R|MDG|KrF|RV|PF)\)\s+[A-ZÆØÅ][\wæøåÆØÅéè\- ]{1,55}(?:\s*\[\s*\d{1,2}:\d{2}(?::\d{2})?\s*\])?(?:\s*\([^)]{2,90}\))?\s*:/gmu;
+const PARTY = '(?:A|Ap|H|FrP|SV|Sp|V|R|MDG|KrF|RV|PF)';
+const SPEAKER_TIME_BRACKET = String.raw`(?:\s*\[\s*\d{1,2}:\d{2}(?::\d{2})?\s*\])?`;
+const SPEAKER_TIME_PLAIN = String.raw`(?:\s+\d{1,2}:\d{2}:\d{2})?`;
+const SPEAKER_ROLE = String.raw`(?:\s*\([^)]{2,90}\))?`;
+const SPEAKER_LINE_RE = new RegExp(
+  `(?:^|\\n)(?:[A-ZÆØÅ][\\wæøåÆØÅéè\\- ]{1,55})\\s+\\(${PARTY}\\)${SPEAKER_TIME_BRACKET}${SPEAKER_ROLE}\\s*:`,
+  'gmu',
+);
+const SPEAKER_LINE_PLAIN_TIME_RE = new RegExp(
+  `(?:^|\\n)(?:[A-ZÆØÅ][\\wæøåÆØÅéè\\- ]{1,55})\\s+\\(${PARTY}\\)${SPEAKER_TIME_PLAIN}${SPEAKER_ROLE}\\s*:`,
+  'gmu',
+);
+const SPEAKER_LINE_ALT_RE = new RegExp(
+  `(?:^|\\n)\\(${PARTY}\\)\\s+[A-ZÆØÅ][\\wæøåÆØÅéè\\- ]{1,55}${SPEAKER_TIME_BRACKET}${SPEAKER_ROLE}\\s*:`,
+  'gmu',
+);
+
+const SPEAKER_LINE_PATTERNS = [SPEAKER_LINE_RE, SPEAKER_LINE_PLAIN_TIME_RE, SPEAKER_LINE_ALT_RE];
+
+/** Flattened referater har ofte «Taler: Navn (A) 12:03:44:» uten linjeskift etter Taler:. */
+function normalizeReferatSpeakerBreaks(text: string): string {
+  return text.replace(/Taler:\s+/gi, 'Taler:\n');
+}
 
 export function isStortingetReferatPublication(url: string, text?: string): boolean {
   const id = exportIdFromPublicationUrl(url);
@@ -29,10 +48,43 @@ function agendaOnlyLine(line: string): boolean {
   return false;
 }
 
+/** Hopp over lang agenda/talerliste før første faktiske debatttale. */
+export function referatDebateStartOffset(text: string): number {
+  const prepared = normalizeReferatSpeakerBreaks(text);
+  const markers: number[] = [];
+  for (const re of SPEAKER_LINE_PATTERNS) {
+    re.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(prepared)) !== null) {
+      if (typeof m.index === 'number') markers.push(m.index);
+    }
+  }
+  if (markers.length > 0) {
+    const first = Math.min(...markers);
+    if (first >= 1_200) return first;
+    return 0;
+  }
+  const debattIdx = prepared.toLowerCase().search(/\bdebatt\b/u);
+  if (debattIdx >= 800) return debattIdx;
+  const talerIdx = prepared.toLowerCase().indexOf('taler:');
+  if (talerIdx >= 0 && talerIdx < 8_000) {
+    const after = prepared.slice(talerIdx);
+    for (const re of SPEAKER_LINE_PATTERNS) {
+      re.lastIndex = 0;
+      const m = re.exec(after);
+      if (m && typeof m.index === 'number' && m.index > 0) {
+        const abs = talerIdx + m.index;
+        if (abs >= 1_200) return abs;
+      }
+    }
+  }
+  return 0;
+}
+
 function collectSpeechSpans(text: string): string[] {
   const spans: string[] = [];
   const markers: number[] = [];
-  for (const re of [SPEAKER_LINE_RE, SPEAKER_LINE_ALT_RE]) {
+  for (const re of SPEAKER_LINE_PATTERNS) {
     re.lastIndex = 0;
     let m: RegExpExecArray | null;
     while ((m = re.exec(text)) !== null) {
@@ -58,7 +110,10 @@ export function extractStortingetReferatDebateText(rawText: string): {
   hasDebate: boolean;
   debateChars: number;
 } {
-  const text = decodeHtmlEntities(rawText).replace(/\r\n/g, '\n');
+  const normalized = normalizeReferatSpeakerBreaks(
+    decodeHtmlEntities(rawText).replace(/\r\n/g, '\n'),
+  );
+  const text = normalized.slice(referatDebateStartOffset(normalized));
   const speechSpans = collectSpeechSpans(text);
   let debate = speechSpans.join('\n\n').trim();
 

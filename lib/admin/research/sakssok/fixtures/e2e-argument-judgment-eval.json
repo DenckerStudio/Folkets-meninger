@@ -1,0 +1,233 @@
+{
+  "schema": "fm-sakssok-argument-judgment-e2e-v1",
+  "suite": "e2e",
+  "source_groups": [
+    {
+      "problem_statement": "moms på elbil",
+      "argument_proposition": "Bør momsfritak for elbil fjernes eller innskrenkes?",
+      "title": "Regjeringens avgiftsforslag for elbil",
+      "source_file": "sources/e2e-moms-elbil.txt"
+    },
+    {
+      "problem_statement": "sentralisering av politiet",
+      "argument_proposition": "Bør politidistriktene sentraliseres mer?",
+      "title": "Justisdepartementet – politireform",
+      "source_file": "sources/e2e-politi-sentralisering.txt"
+    },
+    {
+      "problem_statement": "ulvejakt lisensfelling",
+      "argument_proposition": "Bør det innføres friere jakt på ulv?",
+      "title": "Nationen – Argumenter for friere jakt",
+      "source_file": "sources/e2e-ulve-nationen.txt"
+    }
+  ],
+  "cases": [
+    {
+      "id": "moms-keep-mot-momsfritak",
+      "problem_statement": "moms på elbil",
+      "argument_proposition": "Bør momsfritak for elbil fjernes eller innskrenkes?",
+      "title": "Regjeringens avgiftsforslag for elbil",
+      "expect_keep": true,
+      "draft_stance": "for",
+      "quote": "momsfritak ikke lenger er et viktig klimapolitisk virkemiddel"
+    },
+    {
+      "id": "moms-keep-for-subsidier",
+      "problem_statement": "moms på elbil",
+      "argument_proposition": "Bør momsfritak for elbil fjernes eller innskrenkes?",
+      "title": "Regjeringens avgiftsforslag for elbil",
+      "expect_keep": true,
+      "draft_stance": "for",
+      "quote": "Vi reduserer subsidiene til elbiler, som i stor grad også er omfordelende"
+    },
+    {
+      "id": "moms-keep-mot-elbilister",
+      "problem_statement": "moms på elbil",
+      "argument_proposition": "Bør momsfritak for elbil fjernes eller innskrenkes?",
+      "title": "Regjeringens avgiftsforslag for elbil",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "elbilister fortsatt bør belønnes fordi lading og batteriproduksjon gir samfunnskostnader"
+    },
+    {
+      "id": "moms-keep-for-merverdi",
+      "problem_statement": "moms på elbil",
+      "argument_proposition": "Bør momsfritak for elbil fjernes eller innskrenkes?",
+      "title": "Regjeringens avgiftsforslag for elbil",
+      "expect_keep": true,
+      "draft_stance": "for",
+      "quote": "Tiltaket om høyere merverdiavgift vil treffe nye kjøpere hardest"
+    },
+    {
+      "id": "moms-keep-mot-andel",
+      "problem_statement": "moms på elbil",
+      "argument_proposition": "Bør momsfritak for elbil fjernes eller innskrenkes?",
+      "title": "Regjeringens avgiftsforslag for elbil",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "elbilandelen i salget allerede er over 90 prosent"
+    },
+    {
+      "id": "moms-keep-for-omstilling",
+      "problem_statement": "moms på elbil",
+      "argument_proposition": "Bør momsfritak for elbil fjernes eller innskrenkes?",
+      "title": "Regjeringens avgiftsforslag for elbil",
+      "expect_keep": true,
+      "draft_stance": "for",
+      "quote": "debatt handler om hvor aggressiv omstillingen bør være framover"
+    },
+    {
+      "id": "moms-drop-varebiler",
+      "problem_statement": "moms på elbil",
+      "argument_proposition": "Bør momsfritak for elbil fjernes eller innskrenkes?",
+      "title": "Regjeringens avgiftsforslag for elbil",
+      "expect_keep": false,
+      "draft_stance": "against",
+      "quote": "reduksjon i engangsavgiftene på noen dieseldrevne varebiler"
+    },
+    {
+      "id": "moms-keep-for-modning",
+      "problem_statement": "moms på elbil",
+      "argument_proposition": "Bør momsfritak for elbil fjernes eller innskrenkes?",
+      "title": "Regjeringens avgiftsforslag for elbil",
+      "expect_keep": true,
+      "draft_stance": "for",
+      "quote": "elbilparken har nådd et annet modningsnivå"
+    },
+    {
+      "id": "politi-keep-mot-lokalt-1",
+      "problem_statement": "sentralisering av politiet",
+      "argument_proposition": "Bør politidistriktene sentraliseres mer?",
+      "title": "Justisdepartementet – politireform",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "Vi skal ha mer lokalt, tilstedeværende politi som kjenner nærmiljøet"
+    },
+    {
+      "id": "politi-keep-mot-lokalt-2",
+      "problem_statement": "sentralisering av politiet",
+      "argument_proposition": "Bør politidistriktene sentraliseres mer?",
+      "title": "Justisdepartementet – politireform",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "Vi skal ha mer lokalt, tilstedeværende politi som bygger tillit"
+    },
+    {
+      "id": "politi-keep-for-effektiv",
+      "problem_statement": "sentralisering av politiet",
+      "argument_proposition": "Bør politidistriktene sentraliseres mer?",
+      "title": "Justisdepartementet – politireform",
+      "expect_keep": true,
+      "draft_stance": "for",
+      "quote": "mer effektiv ressursbruk og felles operative kapasiteter"
+    },
+    {
+      "id": "politi-keep-for-organisert",
+      "problem_statement": "sentralisering av politiet",
+      "argument_proposition": "Bør politidistriktene sentraliseres mer?",
+      "title": "Justisdepartementet – politireform",
+      "expect_keep": true,
+      "draft_stance": "for",
+      "quote": "spesialenheter må samles for å bekjeme organisert kriminalitet"
+    },
+    {
+      "id": "politi-keep-mot-hovedkontor",
+      "problem_statement": "sentralisering av politiet",
+      "argument_proposition": "Bør politidistriktene sentraliseres mer?",
+      "title": "Justisdepartementet – politireform",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "uten at det i seg selv er et argument mot lokal tilstedeværelse"
+    },
+    {
+      "id": "politi-keep-mot-rekruttering",
+      "problem_statement": "sentralisering av politiet",
+      "argument_proposition": "Bør politidistriktene sentraliseres mer?",
+      "title": "Justisdepartementet – politireform",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "rekruttering og boligmarked i distriktene som forutsetning"
+    },
+    {
+      "id": "politi-keep-for-it",
+      "problem_statement": "sentralisering av politiet",
+      "argument_proposition": "Bør politidistriktene sentraliseres mer?",
+      "title": "Justisdepartementet – politireform",
+      "expect_keep": true,
+      "draft_stance": "for",
+      "quote": "felles hovedkontor gir bedre IT-drift"
+    },
+    {
+      "id": "politi-drop-slå-sammen",
+      "problem_statement": "sentralisering av politiet",
+      "argument_proposition": "Bør politidistriktene sentraliseres mer?",
+      "title": "Justisdepartementet – politireform",
+      "expect_keep": false,
+      "draft_stance": "for",
+      "quote": "forslag om å slå sammen flere politidistrikt"
+    },
+    {
+      "id": "politi-drop-digital",
+      "problem_statement": "sentralisering av politiet",
+      "argument_proposition": "Bør politidistriktene sentraliseres mer?",
+      "title": "Justisdepartementet – politireform",
+      "expect_keep": false,
+      "draft_stance": "for",
+      "quote": "digital kriminalitet på tvers av distrikter"
+    },
+    {
+      "id": "ulv-keep-mot-safety-1",
+      "problem_statement": "ulvejakt lisensfelling",
+      "argument_proposition": "Bør det innføres friere jakt på ulv?",
+      "title": "Nationen – Argumenter for friere jakt",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "potensielt kan være farlig for mennesker"
+    },
+    {
+      "id": "ulv-keep-mot-safety-2",
+      "problem_statement": "ulvejakt lisensfelling",
+      "argument_proposition": "Bør det innføres friere jakt på ulv?",
+      "title": "Nationen – Argumenter for friere jakt",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "Både barn og mindre husdyr kan være ofre for ulveangrep"
+    },
+    {
+      "id": "ulv-keep-mot-safety-3",
+      "problem_statement": "ulvejakt lisensfelling",
+      "argument_proposition": "Bør det innføres friere jakt på ulv?",
+      "title": "Nationen – Argumenter for friere jakt",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "kan føle seg ofte truet av ulven når de ferdes i utmark"
+    },
+    {
+      "id": "ulv-drop-truet-art",
+      "problem_statement": "ulvejakt lisensfelling",
+      "argument_proposition": "Bør det innføres friere jakt på ulv?",
+      "title": "Nationen – Argumenter for friere jakt",
+      "expect_keep": false,
+      "draft_stance": "against",
+      "quote": "Ulven er listed som truet i Norge"
+    },
+    {
+      "id": "ulv-drop-turisme",
+      "problem_statement": "ulvejakt lisensfelling",
+      "argument_proposition": "Bør det innføres friere jakt på ulv?",
+      "title": "Nationen – Argumenter for friere jakt",
+      "expect_keep": false,
+      "draft_stance": "for",
+      "quote": "ulvesporet øker interessen for naturopplevelser"
+    },
+    {
+      "id": "ulv-drop-kompensasjon",
+      "problem_statement": "ulvejakt lisensfelling",
+      "argument_proposition": "Bør det innføres friere jakt på ulv?",
+      "title": "Nationen – Argumenter for friere jakt",
+      "expect_keep": false,
+      "draft_stance": "against",
+      "quote": "etterlyser kompensasjonsordninger for tilfelle av sauetap"
+    }
+  ]
+}

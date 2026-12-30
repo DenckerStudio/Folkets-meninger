@@ -47,9 +47,11 @@ async function run() {
     ],
   });
   const verifyJson = JSON.stringify({
-    items: [
-      { n: 1, stance: 'for' },
-      { n: 2, stance: 'against' },
+    proposition: 'Bør fossilreklame forbys?',
+    specific_subject: 'Forbud mot reklame for fossil energi',
+    judgments: [
+      { n: 1, addresses_proposition: true, stance: 'for' },
+      { n: 2, addresses_proposition: true, stance: 'against' },
     ],
   });
 

@@ -19,6 +19,7 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  serverExternalPackages: ['@napi-rs/canvas'],
   output: 'standalone',
   outputFileTracingRoot: repoRoot,
   transpilePackages: ['motion'],

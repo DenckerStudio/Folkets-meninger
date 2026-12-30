@@ -1,0 +1,7 @@
+Avanserte førerstøttesystemer og godkjenning av Tesla Full Self-Driving (Supervised) i Norge
+
+Statens vegvesen beskriver hvordan avanserte førerstøttesystemer fungerer, og hvilke krav som stilles til godkjenning av konkrete produkter som Teslas FSD i norsk trafikk. Det er særskilt fokus på om sjåføren fortsatt har ansvar når bilen støtter kjøringen.
+
+Likevel mener mange at slike systemer kan bidra positivt til trafikksikkerheten dersom de brukes riktig. Systemene kan bidra til å forebygge at bilen kommer i kritiske situasjoner. Førerstøttesystemene kan gi økt risiko i trafikken hvis sjåføren overvurderer systemets evner eller bruker det feil. Det er også usikkert hvordan systemene påvirker sjåførens ferdigheter over tid. De kan gjøre sjåføren mindre oppmerksom og dårligere rustet til å gripe inn i situasjoner når systemet ikke takler trafikksituasjonen.
+
+Unntakene tillater at sjåfør kan ta hendene fra rattet utenfor motorvei og motorveiliknende strekninger, i mer komplekse trafikkmiljøer med myke trafikanter. Vegvesenet understreker at dette ikke er det samme som en full godkjenning av FSD i alle norske forhold, men illustrerer hvor strengt regime som gjelder.
