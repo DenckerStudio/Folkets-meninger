@@ -57,7 +57,9 @@ export function ProductTour({
   const [target, setTarget] = useState<Rect | null>(null);
   const [popoverSize, setPopoverSize] = useState({ width: 320, height: 200 });
   const popoverRef = useRef<HTMLDivElement>(null);
-  const step = steps[index];
+  const activeIndex =
+    steps.length === 0 ? 0 : Math.min(index, Math.max(0, steps.length - 1));
+  const step = steps[activeIndex];
   const finishRef = useRef(onComplete);
   const skipRef = useRef(onSkip);
   const releaseScrollRef = useRef<(() => void) | null>(null);
@@ -79,6 +81,7 @@ export function ProductTour({
   }, []);
 
   const skipCurrentStep = useCallback(() => {
+    setTarget(null);
     setIndex((value) => {
       if (value >= steps.length - 1) {
         finishRef.current();
@@ -86,7 +89,7 @@ export function ProductTour({
       }
       return value + 1;
     });
-  }, []);
+  }, [steps.length]);
 
   useFocusTrap(true, popoverRef, () => endTour('skip'));
 
@@ -108,7 +111,6 @@ export function ProductTour({
 
   useLayoutEffect(() => {
     if (!step) return;
-    setTarget(null);
     if (pathBase !== step.pathname) {
       router.replace(productTourPathForStep(step), { scroll: false });
       return;
@@ -183,12 +185,6 @@ export function ProductTour({
   }, [endTour, steps.length]);
 
   useEffect(() => {
-    if (steps.length > 0 && index >= steps.length) {
-      setIndex(0);
-    }
-  }, [index, steps.length]);
-
-  useEffect(() => {
     if (!step?.optional || target) return;
     const timer = window.setTimeout(() => skipCurrentStep(), 280);
     return () => window.clearTimeout(timer);
@@ -199,11 +195,12 @@ export function ProductTour({
   }
 
   const advance = () => {
-    if (index >= steps.length - 1) {
+    setTarget(null);
+    if (activeIndex >= steps.length - 1) {
       endTour('complete');
       return;
     }
-    const next = steps[index + 1];
+    const next = steps[activeIndex + 1];
     if (next.pathname !== pathBase) {
       setIndex((value) => value + 1);
       return;
@@ -211,7 +208,7 @@ export function ProductTour({
     setIndex((value) => value + 1);
   };
 
-  const isLast = index === steps.length - 1;
+  const isLast = activeIndex === steps.length - 1;
   const placement =
     isMobile && step.id === 'profil'
       ? 'bottom'
@@ -286,7 +283,7 @@ export function ProductTour({
           }}
         >
           <p className="text-xs font-semibold uppercase tracking-wide text-brand">
-            Steg {index + 1} av {steps.length}
+            Steg {activeIndex + 1} av {steps.length}
           </p>
           <h2 id="product-tour-title" className="mt-1.5 text-lg font-bold tracking-tight text-foreground">
             {step.title}
@@ -299,11 +296,11 @@ export function ProductTour({
             role="progressbar"
             aria-valuemin={1}
             aria-valuemax={steps.length}
-            aria-valuenow={index + 1}
+            aria-valuenow={activeIndex + 1}
           >
             <div
               className="h-full rounded-full bg-brand transition-[width] duration-300 motion-reduce:transition-none"
-              style={{ width: `${((index + 1) / steps.length) * 100}%` }}
+              style={{ width: `${((activeIndex + 1) / steps.length) * 100}%` }}
             />
           </div>
           <div className="mt-4 flex items-center justify-between gap-3">
@@ -311,14 +308,15 @@ export function ProductTour({
               Hopp over
             </Button>
             <div className="flex gap-2">
-              {index > 0 ? (
+              {activeIndex > 0 ? (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   className="rounded-xl"
                   onClick={() => {
-                    const prev = steps[index - 1];
+                    setTarget(null);
+                    const prev = steps[activeIndex - 1];
                     if (prev.pathname !== pathBase) {
                       router.replace(preserveTourQuery(productTourPathForStep(prev)), { scroll: false });
                     }
