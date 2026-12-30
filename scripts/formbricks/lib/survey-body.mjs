@@ -12,7 +12,6 @@ export function surveyPresentationFields(languageSettings) {
     displayLimit: 1,
     delay: 0,
     singleUse: { enabled: false, isEncrypted: true },
-    backButtonLabel: { default: 'Tilbake' },
   };
   if (languageSettings) {
     return { ...base, languages: languageSettings };
@@ -23,6 +22,7 @@ export function surveyPresentationFields(languageSettings) {
 export function buildQuestion(q, { existingId, isLast }) {
   const id = existingId ?? localId();
   const buttonLabel = { default: isLast ? 'Send' : 'Neste' };
+  const backButtonLabel = { default: 'Tilbake' };
   if (q.type === 'openText') {
     return {
       id,
@@ -33,6 +33,7 @@ export function buildQuestion(q, { existingId, isLast }) {
       subheader: { default: '' },
       inputType: 'text',
       buttonLabel,
+      backButtonLabel,
     };
   }
   const choiceIds = (q.choices || []).map(() => localId());
@@ -46,6 +47,7 @@ export function buildQuestion(q, { existingId, isLast }) {
       label: { default: label },
     })),
     buttonLabel,
+    backButtonLabel,
   };
 }
 
@@ -80,7 +82,6 @@ export function buildSurveyBody(def, { actionClassForTrigger, existingSurvey, la
         type: 'endScreen',
         headline: { default: 'Takk for tilbakemeldingen!' },
         subheader: { default: 'Svaret hjelper oss å forbedre Folkets Meninger.' },
-        buttonLabel: { default: 'Lukk' },
       },
     ],
     welcomeCard: { enabled: false },
