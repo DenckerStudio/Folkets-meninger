@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   FM_ADMIN_NOTIFY_HEADER,
+  safeEqualAdminNotifySecret,
   verifyInternalAdminNotifyAuth,
 } from '@/lib/admin/notifications/internal-notify-auth';
 
@@ -23,6 +24,9 @@ const bad = verifyInternalAdminNotifyAuth(
 );
 assert.equal(bad.ok, false);
 if (!bad.ok) assert.equal(bad.status, 401);
+
+assert.equal(safeEqualAdminNotifySecret('short', 'much-longer-wrong-key'), false);
+assert.equal(safeEqualAdminNotifySecret('notify-test-key', 'notify-test-key'), true);
 
 const good = verifyInternalAdminNotifyAuth(
   new Request('http://localhost', { headers: { [FM_ADMIN_NOTIFY_HEADER]: 'notify-test-key' } }),
