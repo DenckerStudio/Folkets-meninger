@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { ProductTour } from '@/components/onboarding/product-tour';
 import { useDashboardNavOptional } from '@/components/dashboard/dashboard-nav-context';
 import { useAuth } from '@/hooks/use-auth';
+import { useFormbricksTransientSuppression } from '@/hooks/use-formbricks-transient-suppression';
 import type { SignupUsagePurpose } from '@/lib/onboarding/signup-profile-config';
 import { clearPersistedTourIndex } from '@/lib/onboarding/product-tour-session';
 import {
@@ -50,6 +51,9 @@ export function ProductTourHost() {
   const replaying = replayNonce > 0;
   const tourActive = requested || replaying;
   const hostVisible = isProductTourHostPath(pathname ?? '', tourActive);
+  const open = hostVisible && !loading && !!user && !dismissed && tourActive;
+
+  useFormbricksTransientSuppression('tour', open);
 
   useEffect(() => {
     if (!user) return;
@@ -91,8 +95,6 @@ export function ProductTourHost() {
     window.addEventListener(PRODUCT_TOUR_EVENT, onStart);
     return () => window.removeEventListener(PRODUCT_TOUR_EVENT, onStart);
   }, [pathname, requested, router]);
-
-  const open = hostVisible && !loading && !!user && !dismissed && tourActive;
 
   const clearTourQuery = useCallback(() => {
     if (!requested) return;

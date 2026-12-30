@@ -11,6 +11,14 @@ export const PRIVACY_PROCESSING_TABLE = [
     retention: 'Til du sletter kontoen',
   },
   {
+    purpose: 'Tilbakemeldingsundersøkelser (korte spørreundersøkelser og inline tilbakemelding)',
+    data:
+      'Svar du velger å sende, historikk for om undersøkelser er vist i nettleseren, og vanlig nettlesermetadata (for eksempel side-URL og user agent) via vårt eget undersøkelsesverktøy (Formbricks) på vår server i Norge. Vi sender ikke bruker-ID, e-post eller kobling til konto',
+    legalBasis: 'Samtykke (art. 6(1)(a))',
+    retention:
+      'Enkeltstående svar slettes senest etter 12 måneder; vi bruker utelukkende aggregert innsikt i drift',
+  },
+  {
     purpose: 'Anonym besøksstatistikk (drift og forbedring)',
     data:
       'Aggregert sidebruk (sti uten søkestreng), henvisning/kanal, anonymiserte besøksstrømmer (funneler) og tekniske feilkoder — via egen analyse, self-hostet Umami og self-hostet Rybbit på våre servere i Norge, uten tredjeparts annonsenettverk og uten analyse-informasjonskapsler. Session replay i Rybbit maskerer automatisk skjemafelt, stemmer, holdninger, valgomat og meninger før opptak. Vi måler ikke innlogging, Min side eller andre sider med persondata eller id-er i URL-en der det er praktisk',
@@ -93,7 +101,11 @@ export const PRIVACY_COMPLAINT =
   'Du kan klage til Datatilsynet dersom du mener at behandlingen av dine personopplysninger er i strid med personvernregelverket.';
 
 export const PRIVACY_COOKIES =
-  'Vi bruker informasjonskapsler som er nødvendige for innlogging, og lokal lagring for tema, omvisning, utkast, konsekvenskalkulator og chat-samtaler i nettleseren. Besøksstatistikk med Umami og Rybbit er cookieless for analyse (ingen analysekapsler eller persistente identifikatorer fra disse tjenestene) og kjører på våre egne servere i Norge — ikke hos Google Analytics eller annonseplattformer. Umami lagrer ikke IP-adresser og identifiserer ikke enkeltpersoner. Rybbit kan bruke session replay med streng masking av politisk innhold og skjemafelt (se avsnittet om Rybbit under).';
+  'Vi bruker informasjonskapsler som er nødvendige for innlogging, og lokal lagring for tema, omvisning, utkast, konsekvenskalkulator, valg om tilbakemeldingsundersøkelser og chat-samtaler i nettleseren. Tilbakemeldingsverktøyet Formbricks startes bare når du har samtykket. Besøksstatistikk med Umami og Rybbit er cookieless for analyse (ingen analysekapsler eller persistente identifikatorer fra disse tjenestene) og kjører på våre egne servere i Norge — ikke hos Google Analytics eller annonseplattformer. Umami lagrer ikke IP-adresser og identifiserer ikke enkeltpersoner. Rybbit kan bruke session replay med streng masking av politisk innhold, tilbakemeldingsundersøkelser og skjemafelt (se avsnittet om Rybbit under).';
+
+/** Formbricks (tilbakemeldingsundersøkelser) — kort avsnitt på personvernsiden. */
+export const PRIVACY_FORMBRICKS_SURVEYS =
+  'Når du samtykker, kan vi vise korte tilbakemeldingsundersøkelser og små skjema på siden (for eksempel etter at du har lest en bloggartikkel eller brukt tverrsøk). Undersøkelsene lagres og behandles med vårt eget undersøkelsesverktøy (Formbricks) på vår egen server i Norge — ikke hos en ekstern skyleverandør for dette formålet. Vi sender ikke bruker-ID, e-post eller kobling til kontoen din. Vi sender bare hvilken side du var på, uten søkeord eller andre parametere i nettadressen. Svarene kan inneholde valgene du sender inn og valgfri kort fritekst (inntil fem hundre tegn) — ikke skriv personopplysninger. Formålet er å forbedre innhold og funksjoner (samtykke, GDPR art. 6(1)(a)). Enkeltstående svar slettes senest tolv måneder etter at de ble gitt. I daglig drift ser vi bare sammenstilte tall og tema. Du må være minst seksten år for å bruke nettstedet (se aldersgrense). Du kan trekke samtykket tilbake når som helst på personvernsiden (valg om tilbakemeldingsundersøkelser), under Min side → Innstillinger → Personvern når du er innlogget, eller ved å velge «Nei takk» i banneret. Behandlingsansvarlig er ENK Dencker (organisasjonsnummer 934 538 498), jf. avsnitt om behandlingsansvarlig.';
 
 /** Beskriver Rybbit (sidevisning, funneler, maskert session replay) i personvernerklæringen. */
 export const PRIVACY_RYBBIT_ANALYTICS =
