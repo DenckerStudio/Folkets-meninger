@@ -2,6 +2,10 @@
  * Delbar logikk for fm-admin service worker (testes her; speiles i public/sw.js).
  */
 
+import { varslerFallbackPathForNotificationId } from '@/lib/admin/notifications/mark-read-client';
+
+export const FM_ADMIN_NAVIGATE_MESSAGE_TYPE = 'fm-admin:navigate';
+
 export type PushPayloadData = {
   id?: string;
   url?: string | null;
@@ -61,11 +65,47 @@ export function resolveNotificationClickPath(
   href: string | null | undefined,
   origin: string,
 ): string {
-  if (typeof href !== 'string' || !isSafeAdminNotificationRelativeUrl(href, origin)) {
-    return '/dashboard/admin/varsler';
-  }
-  return href.trim();
+  return resolveNotificationClickTarget({ url: href }, origin);
 }
+
+export type NotificationClickData = {
+  url?: string | null;
+  id?: string;
+};
+
+export function resolveNotificationClickTarget(
+  data: NotificationClickData | null | undefined,
+  origin: string,
+): string {
+  const url = data?.url;
+  if (typeof url === 'string' && isSafeAdminNotificationRelativeUrl(url, origin)) {
+    return url.trim();
+  }
+  return varslerFallbackPathForNotificationId(data?.id);
+}
+
+export function resolveNotificationClickAbsoluteUrl(
+  data: NotificationClickData | null | undefined,
+  origin: string,
+): string {
+  const path = resolveNotificationClickTarget(data, origin);
+  return new URL(path, origin).href;
+}
+
+export function buildFmAdminNavigateMessage(
+  path: string,
+  notificationId?: string,
+): { type: typeof FM_ADMIN_NAVIGATE_MESSAGE_TYPE; url: string; notificationId?: string } {
+  const message: {
+    type: typeof FM_ADMIN_NAVIGATE_MESSAGE_TYPE;
+    url: string;
+    notificationId?: string;
+  } = { type: FM_ADMIN_NAVIGATE_MESSAGE_TYPE, url: path };
+  const id = notificationId?.trim();
+  if (id) message.notificationId = id;
+  return message;
+}
+
 
 export function parsePushEventPayload(raw: unknown, origin: string): ParsedPushPayload | null {
   if (raw == null || typeof raw !== 'object') return null;

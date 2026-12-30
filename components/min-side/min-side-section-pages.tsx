@@ -170,6 +170,7 @@ export function MinSideInnstillingerPage({
           as="h2"
           title="Innstillinger"
           description="Preferanser, varsler og personvern på ett sted."
+          tourMobileId="profil"
         />
 
         <nav className="flex flex-wrap gap-2" aria-label="Innstillingsseksjoner">

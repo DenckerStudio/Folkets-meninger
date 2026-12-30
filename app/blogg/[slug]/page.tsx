@@ -39,8 +39,7 @@ import { absoluteUrl, buildPageMetadata, truncateDescription } from '@/lib/seo/m
 import { blogGenerateStaticParams } from '@/lib/blog/route-segment';
 import { routes } from '@/lib/routes';
 import { NewsletterForm } from '@/components/newsletter-form';
-import { FormbricksContentView } from '@/components/formbricks/formbricks-content-view';
-import { FORMBRICKS_ACTION_BLOGG_READ } from '@/lib/formbricks/actions';
+import { BlogFormbricksPhase1 } from '@/components/formbricks/blog-formbricks-phase1';
 import { ContentListenPlayer } from '@/components/audio/content-listen-player';
 import { GlossaryPublicScope } from '@/components/glossary/glossary-public-scope';
 import { GlossaryRichText } from '@/components/glossary/glossary-rich-text';
@@ -122,7 +121,6 @@ export default async function BlogPostPage({ params }: PageProps) {
   return (
     <GlossaryPublicScope>
     <LandingSectionContainer>
-      <FormbricksContentView action={FORMBRICKS_ACTION_BLOGG_READ} />
       <JsonLd
         data={[
           blogArticleJsonLd({ ...post, updated_at: displayUpdatedAt }),
@@ -220,6 +218,7 @@ export default async function BlogPostPage({ params }: PageProps) {
               className="lg:hidden"
             />
             <BlogAuthorBox post={post} />
+            <BlogFormbricksPhase1 slug={post.slug} />
           </div>
 
           <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start" data-landing-section>

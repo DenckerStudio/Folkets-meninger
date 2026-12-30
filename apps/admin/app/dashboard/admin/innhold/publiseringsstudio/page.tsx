@@ -98,12 +98,14 @@ export default async function AdminPubliseringsstudioPage({
   const resolved = await searchParams;
 
   return (
-    <div className="space-y-6" lang="nb-NO">
+    <div className="space-y-6 max-md:space-y-3" lang="nb-NO">
       <AdminBackLink />
       <PageHeader
         as="h2"
         title="Publiseringsstudio"
         description="Planlegg blogg, SoMe og nyhetsbrev som utkast. Godkjenning skjer i utkastkøen — ingenting sendes automatisk."
+        hideDescriptionOnMobile
+        className="max-md:space-y-1"
       />
       <Suspense
         fallback={<p className="text-sm text-muted-foreground">Laster publiseringsstudio …</p>}

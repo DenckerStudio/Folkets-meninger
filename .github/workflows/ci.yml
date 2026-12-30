@@ -194,6 +194,9 @@ jobs:
           echo "NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL" >> "$GITHUB_ENV"
           echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY" >> "$GITHUB_ENV"
           echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_FORMBRICKS_APP_URL=$NEXT_PUBLIC_FORMBRICKS_APP_URL" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_FORMBRICKS_WORKSPACE_ID=$NEXT_PUBLIC_FORMBRICKS_WORKSPACE_ID" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_FM_FORMBRICKS_PHASE1_E2E=$NEXT_PUBLIC_FM_FORMBRICKS_PHASE1_E2E" >> "$GITHUB_ENV"
       - run: npm ci --ignore-scripts
       - run: npm run build
       - name: Install Playwright Chromium
@@ -205,8 +208,10 @@ jobs:
           set +a
           export PORT=3000
           export FM_GLOSSARY_E2E_PAGE=1
+          export NEXT_PUBLIC_FM_FORMBRICKS_PHASE1_E2E=1
           export FM_BLOG_UPDATES_E2E_PAGE=1
           export FM_PUBLIC_DONATIONS_ENABLED=1
+          export NEXT_PUBLIC_FORMBRICKS_WORKSPACE_ID=e2e-formbricks-workspace
           npm run start &
           npx --yes wait-on@8.0.1 -t 120000 http://127.0.0.1:3000
           npx playwright test e2e/smoke.spec.ts --grep "landing page loads|om-oss page loads|faq page loads|horinger list page loads|public avstemninger page loads|cron endpoint rejects"
@@ -219,6 +224,8 @@ jobs:
           npx playwright test e2e/site-logo-visibility.spec.ts
           npx playwright test e2e/public-mobile-nav.spec.ts
           npx playwright test e2e/blogg-hydration.spec.ts
+          npx playwright test e2e/onboarding-profile-tour.spec.ts
+          npx playwright test e2e/formbricks-phase1.spec.ts
           npx playwright test e2e/sak-share-single-entry.spec.ts
           CI=1 FM_PWA_E2E_REUSE_SERVER=1 npm run test:e2e:pwa-offline
       - name: fm-admin build og Playwright (publiseringsstudio-faner)
@@ -226,6 +233,7 @@ jobs:
           FM_PUBLISHING_STUDIO_E2E_PAGE: '1'
           FM_ADMIN_NAV_E2E: '1'
           FM_PUBLISHING_STUDIO_E2E_SOME: '1'
+          FM_PUBLISHING_STUDIO_E2E_SOME_INBOX: '1'
           FM_PUBLISHING_STUDIO_E2E_PUBLISH: '1'
           FM_PUBLISHING_STUDIO_E2E_FLOW: '1'
           FM_FORMBRICKS_E2E: '1'
@@ -253,6 +261,7 @@ jobs:
           export FM_PUBLISHING_STUDIO_E2E_PAGE=1
           export FM_ADMIN_NAV_E2E=1
           export FM_PUBLISHING_STUDIO_E2E_SOME=1
+          export FM_PUBLISHING_STUDIO_E2E_SOME_INBOX=1
           export FM_PUBLISHING_STUDIO_E2E_PUBLISH=1
           export FM_PUBLISHING_STUDIO_E2E_FLOW=1
           export FM_FORMBRICKS_E2E=1
@@ -280,6 +289,7 @@ jobs:
           cd ../..
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_PUBLISHING_STUDIO_E2E_PAGE=1 npx playwright test e2e/admin-publiseringsstudio-tabs.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_PUBLISHING_STUDIO_E2E_SOME=1 npx playwright test e2e/admin-publiseringsstudio-some.spec.ts
+          PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_PUBLISHING_STUDIO_E2E_SOME_INBOX=1 npx playwright test e2e/admin-publiseringsstudio-some-inbox.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_PUBLISHING_STUDIO_E2E_PUBLISH=1 npx playwright test e2e/admin-publiseringsstudio-publish-modal.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_PUBLISHING_STUDIO_E2E_FLOW=1 npx playwright test e2e/admin-publiseringsstudio-flow.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_NAV_E2E=1 npx playwright test e2e/admin-nav-restructure.spec.ts

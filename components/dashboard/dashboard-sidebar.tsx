@@ -14,6 +14,7 @@ import {
 import { isHrefHiddenForGuest } from '@/lib/public-pages/guest-nav-visibility';
 import { KontaktOssSidebarButton } from '@/components/contact/kontakt-oss-sidebar-button';
 import { TverrsokSearchNavLink } from '@/components/search/tverrsok-search-nav-link';
+import { dataTourIdForNavHref } from '@/lib/onboarding/nav-tour-ids';
 import { dashboardSidebarNavItems, type SiteNavLinkItem } from '@/lib/site-nav-links';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
@@ -67,7 +68,7 @@ export default function DashboardSidebar({
       <Link
         href={item.href}
         onClick={onNavigate}
-        data-tour={item.href === routes.saker ? 'saker' : undefined}
+        data-tour={dataTourIdForNavHref(item.href)}
         className={linkClassName}
         aria-current={active ? 'page' : undefined}
         aria-label={!isDrawer && collapsed ? item.title : undefined}

@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function TverrsokPage() {
   return (
     <div className="space-y-6">
-      <header className="space-y-1">
+      <header className="space-y-1" data-tour-mobile="sok">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Søk</h1>
         <p className="text-sm text-muted-foreground">
           Finn saker, spørsmål, blogginnlegg og medieopptredener fra ett sted.

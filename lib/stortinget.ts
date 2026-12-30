@@ -167,7 +167,12 @@ export async function getVoteTotalsForIssues(
 }
 
 export async function getSaker(
-  opts?: { nextRevalidateSeconds?: number; includeAll?: boolean; forceRefresh?: boolean },
+  opts?: {
+    nextRevalidateSeconds?: number;
+    includeAll?: boolean;
+    forceRefresh?: boolean;
+    allowBuildDb?: boolean;
+  },
 ): Promise<SakListItem[]> {
   try {
     const { getSakerWithCache } = await import('./stortinget-saker-cache');
@@ -175,6 +180,7 @@ export async function getSaker(
       includeAll: opts?.includeAll,
       preferDb: true,
       forceRefresh: opts?.forceRefresh === true,
+      allowBuildDb: opts?.allowBuildDb,
     });
   } catch (error) {
     console.error('Error fetching saker:', error);

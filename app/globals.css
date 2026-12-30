@@ -391,4 +391,10 @@ html[data-site-chrome-variant='app'] {
   html.motion-reduce .civic-ring {
     animation: none;
   }
+
+  /* fm-admin list reveal: første mal skal ikke henge i «hidden» ved SSR/hydrering. */
+  [data-admin-animated-group] > li.admin-animated-group__item {
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }

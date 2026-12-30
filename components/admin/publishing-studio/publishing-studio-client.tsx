@@ -1,20 +1,36 @@
 'use client';
 
-import { useCallback, useId, useMemo, useState } from 'react';
+import { useCallback, useId, useMemo, useRef, useState } from 'react';
 import { BlogDraftReview } from '@/components/admin/blog-draft-review';
 import { AboutBlogAdminPanels } from '@/components/admin/about-blog-admin-panels';
 import { OrdVsHandlingClient } from '@/components/admin/ord-vs-handling/ord-vs-handling-client';
 import { WeeklyNewsletterBuilder } from '@/components/admin/publishing-studio/weekly-newsletter-builder';
-import { ExternalLink, Loader2, Plus, Sparkles, XCircle } from 'lucide-react';
-import { RedaksjonspultFaktakvitteringPanel } from '@/components/admin/redaksjonspult-faktakvittering-panel';
+import { ExternalLink, Loader2, Plus, Sparkles } from 'lucide-react';
 import { usePublishingStudioTab } from '@/components/admin/publishing-studio/use-publishing-studio-tab';
 import { PublishingIntegrationStatusBanner } from '@/components/admin/publishing-studio/integration-status-banner';
+import {
+  SomeDraftEditorPanel,
+  type SomeDraftFormState,
+} from '@/components/admin/publishing-studio/some-draft-editor-panel';
+import { StudioActionStatus } from '@/components/admin/publishing-studio/studio-action-status';
+import { StudioMobileCollapsible } from '@/components/admin/publishing-studio/studio-mobile-collapsible';
 import { NewsletterEmailPreview } from '@/components/admin/publishing-studio/newsletter-email-preview';
 import { WeeklyHtmlSandboxPreview } from '@/components/admin/publishing-studio/weekly-html-sandbox-preview';
-import { SomeChannelPreviewCard } from '@/components/admin/publishing-studio/some-channel-preview';
 import { WorkflowStatusBadge } from '@/components/admin/publishing-studio/workflow-status-badge';
 import { PublishingCaseSuggestionsPanel } from '@/components/admin/publishing-studio/publishing-case-suggestions-panel';
+import { SomePublishModal } from '@/components/admin/publishing-studio/some-publish-modal';
+import { SomeDraftsInbox } from '@/components/admin/publishing-studio/some-drafts-inbox';
+import {
+  classifyAllSomeDrafts,
+  resolveDraftCaseKey,
+} from '@/lib/admin/publishing-studio/some-case-inbox';
+import {
+  compareDraftCanonicalPreference,
+  groupSomeDraftsIntoCaseSuggestions,
+  type SomeCaseSuggestion,
+} from '@/lib/admin/publishing-studio/case-suggestions';
 import { ShortLinkCopyButton } from '@/components/admin/publishing-studio/short-link-copy-button';
+import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { publishingDraftApprovedForExternalSync } from '@/lib/admin/publishing-studio/draft-state';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
 import { Button } from '@/components/ui/button';
@@ -24,7 +40,6 @@ import Link from 'next/link';
 import {
   PUBLISHING_STUDIO_UI_SOME_CHANNELS,
   PUBLISHING_SOME_CHANNELS,
-  SOME_CHANNEL_LABELS,
   isPublishingStudioUiSomeChannel,
   checkSomeHashtags,
   checkSomeLinkUrl,
@@ -124,6 +139,17 @@ export function PublishingStudioClient({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [messageTone, setMessageTone] = useState<'success' | 'error' | 'info'>('info');
+  const [someSheetOpen, setSomeSheetOpen] = useState(false);
+  const listScrollYRef = useRef(0);
+  const draftFormCacheRef = useRef<Map<string, SomeDraftFormState>>(new Map());
+  const [caseSuggestionsCount, setCaseSuggestionsCount] = useState(0);
+  const [publishModalSuggestion, setPublishModalSuggestion] = useState<SomeCaseSuggestion | null>(
+    null,
+  );
+  const [undoArchiveBatch, setUndoArchiveBatch] = useState<
+    Array<{ id: string; workflowStatus: SomeDraftRow['workflowStatus'] }>
+  | null>(null);
+  const [archiveUndoMessage, setArchiveUndoMessage] = useState<string | null>(null);
 
   const setStudioMessage = useCallback((text: string | null, tone: 'success' | 'error' | 'info') => {
     setMessage(text);
@@ -147,6 +173,25 @@ export function PublishingStudioClient({
     () => someDrafts.find((draft) => draft.id === selectedSomeId) ?? null,
     [someDrafts, selectedSomeId],
   );
+
+  const caseDraftsForSelected = useMemo(() => {
+    if (!selectedSome) return [] as SomeDraftRow[];
+    const caseKey = resolveDraftCaseKey(selectedSome);
+    const activeDrafts = someDrafts.filter((d) => d.workflowStatus !== 'avvist');
+    const { classifications } = classifyAllSomeDrafts(activeDrafts);
+    const candidates = activeDrafts.filter(
+      (d) =>
+        resolveDraftCaseKey(d) === caseKey && !classifications.get(d.id)?.superficial,
+    );
+    const byChannel = new Map<PublishingSomeChannel, SomeDraftRow>();
+    for (const draft of candidates) {
+      const current = byChannel.get(draft.channel);
+      if (!current || compareDraftCanonicalPreference(current, draft) > 0) {
+        byChannel.set(draft.channel, draft);
+      }
+    }
+    return [...byChannel.values()].sort((a, b) => a.channel.localeCompare(b.channel));
+  }, [selectedSome, someDrafts]);
   const selectedNewsletter = useMemo(
     () => newsletterDrafts.find((draft) => draft.id === selectedNewsletterId) ?? null,
     [newsletterDrafts, selectedNewsletterId],
@@ -196,6 +241,96 @@ export function PublishingStudioClient({
       relatedId: draft.relatedId ?? '',
     });
   }, []);
+
+  const someFormDirty = useMemo(() => {
+    if (!selectedSome) return false;
+    const formTags = someForm.hashtagsText.split(/\s+/).filter(Boolean).join(' ');
+    const draftTags = selectedSome.hashtags.join(' ');
+    const formScheduled = fromLocalInputValue(someForm.scheduledAtLocal);
+    const draftScheduled = selectedSome.scheduledAt ?? null;
+    const threadEqual =
+      JSON.stringify(someForm.threadParts) ===
+      JSON.stringify(
+        selectedSome.threadParts.length > 0
+          ? [...selectedSome.threadParts].sort((a, b) => a.partIndex - b.partIndex)
+          : [{ partIndex: 0, bodyText: selectedSome.bodyText }],
+      );
+    return (
+      someForm.channel !== selectedSome.channel ||
+      !threadEqual ||
+      (someForm.linkUrl ?? '') !== (selectedSome.linkUrl ?? '') ||
+      formTags !== draftTags ||
+      (someForm.relatedTitle ?? '') !== (selectedSome.relatedTitle ?? '') ||
+      someForm.relatedKind !== selectedSome.relatedKind ||
+      (someForm.relatedId ?? '') !== (selectedSome.relatedId ?? '') ||
+      (formScheduled ?? null) !== (draftScheduled ?? null)
+    );
+  }, [selectedSome, someForm]);
+
+  const openSomeSheetIfMobile = useCallback(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setSomeSheetOpen(true);
+    }
+  }, []);
+
+  const handleSomeDraftSelect = useCallback(
+    (draft: SomeDraftRow) => {
+      if (selectedSomeId && selectedSomeId !== draft.id) {
+        draftFormCacheRef.current.set(selectedSomeId, someForm);
+      }
+      listScrollYRef.current = typeof window !== 'undefined' ? window.scrollY : 0;
+      setSelectedSomeId(draft.id);
+      const cached = draftFormCacheRef.current.get(draft.id);
+      if (cached) setSomeForm(cached);
+      else syncSomeForm(draft);
+      openSomeSheetIfMobile();
+    },
+    [openSomeSheetIfMobile, selectedSomeId, someForm, syncSomeForm],
+  );
+
+  const caseSuggestionForSelected = useMemo(() => {
+    if (!selectedSome) return null;
+    const caseKey = resolveDraftCaseKey(selectedSome);
+    const forCase = someDrafts.filter(
+      (d) => d.workflowStatus !== 'avvist' && resolveDraftCaseKey(d) === caseKey,
+    );
+    return groupSomeDraftsIntoCaseSuggestions(forCase).find((row) => row.caseKey === caseKey) ?? null;
+  }, [selectedSome, someDrafts]);
+
+  const openManualPublishForCase = useCallback(() => {
+    if (!caseSuggestionForSelected) {
+      setStudioMessage('Fant ingen publiserbar sak for valgt utkast.', 'error');
+      return;
+    }
+    const confirmed = window.confirm(
+      'Manuell publisering til X og/eller Bluesky. Ingenting sendes før du bekrefter i dialogen — ingen auto-publisering.',
+    );
+    if (!confirmed) return;
+    setSomeSheetOpen(false);
+    setPublishModalSuggestion(caseSuggestionForSelected);
+  }, [caseSuggestionForSelected, setStudioMessage]);
+
+  const handleSomeSheetOpenChange = useCallback(
+    (open: boolean) => {
+      if (open) {
+        listScrollYRef.current = typeof window !== 'undefined' ? window.scrollY : 0;
+        setSomeSheetOpen(true);
+        return;
+      }
+      if (someFormDirty) {
+        const confirmClose = window.confirm(
+          'Du har ulagrede endringer. Vil du lukke uten å lagre?',
+        );
+        if (!confirmClose) return;
+      }
+      setSomeSheetOpen(false);
+      const y = listScrollYRef.current;
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: y, left: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+      });
+    },
+    [someFormDirty],
+  );
 
   const syncNewsletterForm = useCallback((draft: NewsletterDraftRow | null) => {
     if (!draft) return;
@@ -267,12 +402,120 @@ export function PublishingStudioClient({
         if (listJson.drafts[0]) {
           setSelectedSomeId(listJson.drafts[0].id);
           syncSomeForm(listJson.drafts[0]);
+          openSomeSheetIfMobile();
         }
       }
       setStudioMessage(
         `SoMe-motor ferdig: ${json.createdCount ?? 0} nye utkast, ${json.skippedCount ?? 0} hoppet over (ingen auto-publisering).`,
         'success',
       );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const archiveWeakSomeDrafts = async (ids: string[]) => {
+    if (ids.length === 0) return;
+    const eligible = ids.filter((id) => {
+      const draft = someDrafts.find((d) => d.id === id);
+      return (
+        draft &&
+        (draft.workflowStatus === 'draft' || draft.workflowStatus === 'til_godkjenning')
+      );
+    });
+    if (eligible.length === 0) return;
+
+    const previousStatus = eligible.map((id) => {
+      const draft = someDrafts.find((d) => d.id === id)!;
+      return { id, workflowStatus: draft.workflowStatus };
+    });
+
+    setBusy(true);
+    setStudioMessage(null, 'info');
+    setUndoArchiveBatch(null);
+    setArchiveUndoMessage(null);
+    let archived = 0;
+    let failed = 0;
+    const succeeded = new Set<string>();
+    try {
+      for (const id of eligible) {
+        const res = await fetch(
+          `/api/admin/publishing-studio/some-drafts/${encodeURIComponent(id)}`,
+          {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ workflow_status: 'avvist' }),
+          },
+        );
+        if (!res.ok) {
+          failed += 1;
+          continue;
+        }
+        archived += 1;
+        succeeded.add(id);
+      }
+      if (succeeded.size > 0) {
+        setSomeDrafts((prev) =>
+          prev.map((d) =>
+            succeeded.has(d.id) ? { ...d, workflowStatus: 'avvist' as const } : d,
+          ),
+        );
+        if (selectedSomeId && succeeded.has(selectedSomeId)) {
+          setSelectedSomeId(null);
+          setSomeSheetOpen(false);
+        }
+        const restored = previousStatus.filter((item) => succeeded.has(item.id));
+        setUndoArchiveBatch(restored);
+        setArchiveUndoMessage(
+          failed > 0
+            ? `${archived} utkast arkivert. ${failed} ble ikke endret.`
+            : `${archived} utkast arkivert.`,
+        );
+      } else if (failed > 0) {
+        setArchiveUndoMessage(`${failed} utkast ble ikke arkivert.`);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const undoWeakArchive = async () => {
+    if (!undoArchiveBatch?.length) return;
+    setBusy(true);
+    const restoredIds = new Set<string>();
+    let refused = 0;
+    try {
+      for (const item of undoArchiveBatch) {
+        const res = await fetch(`/api/admin/publishing-studio/some-drafts/${encodeURIComponent(item.id)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ workflow_status: item.workflowStatus }),
+        });
+        if (!res.ok) {
+          refused += 1;
+          continue;
+        }
+        restoredIds.add(item.id);
+      }
+      if (restoredIds.size > 0) {
+        setSomeDrafts((prev) =>
+          prev.map((d) => {
+            const restore = undoArchiveBatch.find(
+              (item) => item.id === d.id && restoredIds.has(item.id),
+            );
+            return restore ? { ...d, workflowStatus: restore.workflowStatus } : d;
+          }),
+        );
+      }
+      setUndoArchiveBatch(null);
+      setArchiveUndoMessage(
+        refused > 0
+          ? `${restoredIds.size} gjenopprettet. ${refused} ble ikke angret på server.`
+          : 'Arkivering angret.',
+      );
+      if (restoredIds.size > 0 && refused === 0) {
+        window.setTimeout(() => setArchiveUndoMessage(null), 3_500);
+      }
     } finally {
       setBusy(false);
     }
@@ -298,6 +541,7 @@ export function PublishingStudioClient({
       }
       setSomeDrafts((prev) => prev.filter((d) => d.id !== selectedSome.id));
       setSelectedSomeId(null);
+      setSomeSheetOpen(false);
       setStudioMessage('Utkastet er avvist og skjules fra listen.', 'success');
     } finally {
       setBusy(false);
@@ -345,6 +589,7 @@ export function PublishingStudioClient({
       setSomeDrafts((prev) => [json.data!.draft!, ...prev]);
       setSelectedSomeId(json.data.draft.id);
       syncSomeForm(json.data.draft);
+      openSomeSheetIfMobile();
       setStudioMessage('SoMe-utkast opprettet.', 'success');
     } catch {
       setStudioMessage('Kunne ikke opprette SoMe-utkast — nettverksfeil. Prøv igjen.', 'error');
@@ -452,14 +697,14 @@ export function PublishingStudioClient({
     }
   };
 
-  const saveSomeDraft = async () => {
+  const saveSomeDraft = async (): Promise<boolean> => {
     if (!selectedSome) {
       setStudioMessage('Velg et utkast før du lagrer.', 'error');
-      return;
+      return false;
     }
     if (!linkCheck.ok) {
       setStudioMessage(linkCheck.message, 'error');
-      return;
+      return false;
     }
     const scheduledAt = fromLocalInputValue(someForm.scheduledAtLocal);
     if (someForm.scheduledAtLocal.trim() && !scheduledAt) {
@@ -467,7 +712,7 @@ export function PublishingStudioClient({
         'Planlagt tid er ugyldig. Velg dato og klokkeslett på nytt (Europe/Oslo).',
         'error',
       );
-      return;
+      return false;
     }
     setBusy(true);
     setStudioMessage(null, 'info');
@@ -496,18 +741,27 @@ export function PublishingStudioClient({
       const json = await readPublishingStudioJson<{ draft?: SomeDraftRow; error?: string }>(res);
       if (!json.ok || !json.data?.draft) {
         setStudioMessage(json.error ?? 'Kunne ikke lagre SoMe-utkast.', 'error');
-        return;
+        return false;
       }
       setSomeDrafts((prev) =>
         prev.map((d) => (d.id === json.data!.draft!.id ? json.data!.draft! : d)),
       );
       syncSomeForm(json.data.draft);
+      draftFormCacheRef.current.delete(json.data.draft.id);
       setStudioMessage('SoMe-utkast lagret.', 'success');
+      return true;
     } catch {
       setStudioMessage('Kunne ikke lagre SoMe-utkast — nettverksfeil. Prøv igjen.', 'error');
+      return false;
     } finally {
       setBusy(false);
     }
+  };
+
+  const saveAndSubmitSomeForApproval = async () => {
+    const saved = await saveSomeDraft();
+    if (!saved) return;
+    await submitSomeForApproval();
   };
 
   const createNewsletterDraft = async () => {
@@ -585,7 +839,7 @@ export function PublishingStudioClient({
   };
 
   return (
-    <div className="space-y-6" lang="nb-NO">
+    <div className="space-y-6 max-md:space-y-3" lang="nb-NO">
       <PublishingIntegrationStatusBanner capabilities={capabilities} />
 
       <div
@@ -605,7 +859,7 @@ export function PublishingStudioClient({
               aria-selected={selected}
               onClick={() => setTab(id)}
               className={cn(
-                'inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg px-3 py-2.5 text-sm font-medium',
+                'inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg px-3 py-2.5 text-sm font-medium max-md:min-h-10 max-md:px-2.5 max-md:py-2',
                 VURDER_FOCUS_RING,
                 selected
                   ? 'bg-card text-brand shadow-sm'
@@ -652,349 +906,173 @@ export function PublishingStudioClient({
           reopenableDrafts={weeklyReopenableDrafts}
         />
       ) : tab === 'some' ? (
-        <section className="grid gap-6 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]" aria-labelledby={`${tablistId}-some`}>
-          <div className="space-y-3">
-            <h3 id={`${tablistId}-some`} className="text-base font-semibold text-foreground">
-              Dine SoMe-utkast
-            </h3>
-            {someTableMissing ? (
-              <p className="text-sm text-muted-foreground">
-                Tabellen for SoMe-utkast mangler (venter på database-migrering).
-              </p>
-            ) : null}
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11 w-full justify-start gap-2"
-              disabled={busy || someTableMissing}
-              onClick={() => void createSomeDraft()}
-            >
-              <Plus className="size-4" aria-hidden />
-              Nytt utkast
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              className="min-h-11 w-full justify-start gap-2"
-              disabled={busy || someTableMissing}
-              onClick={() => void runSomeMotor()}
-            >
-              <Sparkles className="size-4" aria-hidden />
-              Generer forslag (X + Bluesky)
-            </Button>
-            <p className="text-xs text-muted-foreground">
-              Motoren lager kun lokale utkast. Postiz får innlegg først når du selv trykker «Send som
-              utkast til Postiz».
-            </p>
-            <ul className="space-y-2">
-              {someDrafts.map((draft) => (
-                <li key={draft.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedSomeId(draft.id);
-                      syncSomeForm(draft);
-                    }}
-                    className={cn(
-                      'w-full rounded-lg border px-3 py-3 text-left text-sm',
-                      selectedSomeId === draft.id
-                        ? 'border-brand/40 bg-brand/5'
-                        : 'border-border bg-card hover:bg-muted/40',
-                      VURDER_FOCUS_RING,
-                    )}
+        <section
+          className="space-y-3 lg:grid lg:grid-cols-[minmax(0,min(22rem,100%))_minmax(0,1fr)] lg:gap-6 lg:space-y-0"
+          aria-labelledby={`${tablistId}-some`}
+        >
+          <div className="min-w-0 space-y-3">
+            <SomeDraftsInbox
+              drafts={someDrafts}
+              selectedId={selectedSomeId}
+              onSelect={handleSomeDraftSelect}
+              onArchiveWeakDrafts={archiveWeakSomeDrafts}
+              archiveBusy={busy}
+              headerSlot={
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <h3
+                      id={`${tablistId}-some`}
+                      className="text-base font-semibold text-foreground max-md:text-[0.9375rem]"
+                    >
+                      SoMe-utkast per sak
+                    </h3>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="min-h-10 shrink-0 gap-1.5"
+                      disabled={busy || someTableMissing}
+                      data-testid="some-drafts-new-button"
+                      onClick={() => void createSomeDraft()}
+                    >
+                      <Plus className="size-4" aria-hidden />
+                      Nytt utkast
+                    </Button>
+                  </div>
+                  {someTableMissing ? (
+                    <p className="text-sm text-muted-foreground">
+                      Tabellen for SoMe-utkast mangler (venter på database-migrering).
+                    </p>
+                  ) : null}
+                  <StudioMobileCollapsible
+                    title="Generer forslag (X + Bluesky)"
+                    defaultOpen={false}
+                    testId="some-motor-collapsible"
                   >
-                    <p className="font-medium text-foreground">
-                      {SOME_CHANNEL_LABELS[draft.channel]}
-                      {draft.relatedTitle ? ` · ${draft.relatedTitle}` : ''}
-                    </p>
-                    <p className="mt-1 line-clamp-2 text-muted-foreground">
-                      {draft.bodyText || 'Tomt utkast'}
-                    </p>
-                  </button>
-                </li>
-              ))}
-            </ul>
+                    <div className="space-y-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        className="min-h-11 w-full justify-start gap-2"
+                        disabled={busy || someTableMissing}
+                        onClick={() => void runSomeMotor()}
+                      >
+                        <Sparkles className="size-4" aria-hidden />
+                        Kjør motoren
+                      </Button>
+                      <p className="text-xs text-muted-foreground">
+                        Motoren lager kun lokale utkast. Ingen automatisk publisering til Postiz.
+                      </p>
+                    </div>
+                  </StudioMobileCollapsible>
+                </>
+              }
+            />
+            {!someTableMissing ? (
+              <StudioMobileCollapsible
+                className="lg:hidden"
+                title="Autopublisering (prøve) og planlagte innlegg"
+                count={caseSuggestionsCount}
+                defaultOpen={false}
+                testId="some-case-suggestions-mobile"
+              >
+                <PublishingCaseSuggestionsPanel onSummaryChange={setCaseSuggestionsCount} />
+              </StudioMobileCollapsible>
+            ) : null}
           </div>
 
-          <div className="space-y-6">
-            {!someTableMissing ? <PublishingCaseSuggestionsPanel /> : null}
+          <div className="hidden space-y-6 lg:block">
+            {!someTableMissing ? (
+              <StudioMobileCollapsible
+                title="Autopublisering (prøve) og planlagte innlegg"
+                count={caseSuggestionsCount}
+                defaultOpen={false}
+                testId="some-case-suggestions-desktop"
+              >
+                <PublishingCaseSuggestionsPanel onSummaryChange={setCaseSuggestionsCount} />
+              </StudioMobileCollapsible>
+            ) : null}
             {!selectedSome ? (
               <p className="text-sm text-muted-foreground">
                 Velg et utkast eller opprett et nytt for å begynne.
               </p>
             ) : (
-              <>
-                <WorkflowStatusBadge
-                  status={selectedSome.workflowStatus}
-                  scheduledAt={selectedSome.scheduledAt}
-                />
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div className="space-y-4">
-                    <div className="space-y-2">
-                      <label htmlFor="some-channel" className="text-sm font-medium text-foreground">
-                        Kanal
-                      </label>
-                      <select
-                        id="some-channel"
-                        className="flex min-h-11 w-full rounded-md border border-border bg-background px-3 text-sm"
-                        value={someForm.channel}
-                        onChange={(event) =>
-                          setSomeForm((prev) => ({
-                            ...prev,
-                            channel: event.target.value as PublishingSomeChannel,
-                          }))
-                        }
-                      >
-                        {someChannelOptions.map((channel) => (
-                          <option key={channel} value={channel}>
-                            {SOME_CHANNEL_LABELS[channel]}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="space-y-3">
-                      <p className="text-sm font-medium text-foreground">Tråd (publiseres som skrevet)</p>
-                      {someForm.threadParts.map((part, index) => (
-                        <div key={part.partIndex} className="space-y-2">
-                          <label
-                            htmlFor={index === 0 ? 'some-body' : `some-thread-${part.partIndex}`}
-                            className="text-xs font-medium text-muted-foreground"
-                          >
-                            Del {index + 1}
-                          </label>
-                          <Textarea
-                            id={index === 0 ? 'some-body' : `some-thread-${part.partIndex}`}
-                            rows={index === 0 ? 6 : 5}
-                            value={part.bodyText}
-                            onChange={(event) =>
-                              setSomeForm((prev) => {
-                                const threadParts = prev.threadParts.map((p, i) =>
-                                  i === index ? { ...p, bodyText: event.target.value } : p,
-                                );
-                                const bodyText =
-                                  index === 0
-                                    ? event.target.value
-                                    : (threadParts[0]?.bodyText ?? prev.bodyText);
-                                return { ...prev, threadParts, bodyText };
-                              })
-                            }
-                          />
-                        </div>
-                      ))}
-                    </div>
-                    <div className="space-y-2">
-                      <label htmlFor="some-link" className="text-sm font-medium text-foreground">
-                        Lenke til sak eller artikkel
-                      </label>
-                      <Input
-                        id="some-link"
-                        value={someForm.linkUrl}
-                        onChange={(event) =>
-                          setSomeForm((prev) => ({ ...prev, linkUrl: event.target.value }))
-                        }
-                        placeholder={`${PUBLIC_APP_URL}/blogg/…`}
-                      />
-                      <p
-                        className={cn(
-                          'text-xs',
-                          linkCheck.ok ? 'text-muted-foreground' : 'text-destructive',
-                        )}
-                      >
-                        {linkCheck.message}
-                      </p>
-                      <ShortLinkCopyButton
-                        longUrl={someForm.linkUrl}
-                        tags={['some', 'publiseringsstudio']}
-                        disabled={busy || !linkCheck.ok}
-                        onShortUrl={(shortUrl) =>
-                          setSomeForm((prev) => ({ ...prev, linkUrl: shortUrl }))
-                        }
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <label htmlFor="some-tags" className="text-sm font-medium text-foreground">
-                        Emneknagger
-                      </label>
-                      <Input
-                        id="some-tags"
-                        value={someForm.hashtagsText}
-                        onChange={(event) =>
-                          setSomeForm((prev) => ({ ...prev, hashtagsText: event.target.value }))
-                        }
-                        placeholder="#folketsmeninger #stortinget"
-                      />
-                      <p
-                        className={cn(
-                          'text-xs',
-                          hashtagCheck.ok ? 'text-muted-foreground' : 'text-destructive',
-                        )}
-                      >
-                        {hashtagCheck.message}
-                      </p>
-                    </div>
-                    {postizCalendarConfigured && somePostsTodayOslo >= 1 ? (
-                      <p className="text-sm text-muted-foreground">
-                        {somePostsTodayOslo === 1
-                          ? 'Det finnes allerede 1 SoMe-innlegg publisert eller planlagt i dag (Europe/Oslo). Standardforslag er i morgen kl. 08:00.'
-                          : `Det finnes allerede ${somePostsTodayOslo} SoMe-innlegg publisert eller planlagt i dag (Europe/Oslo). Standardforslag er i morgen kl. 08:00.`}
-                      </p>
-                    ) : null}
-                    <div className="space-y-2">
-                      <label htmlFor="some-schedule" className="text-sm font-medium text-foreground">
-                        Planlagt tid (Europe/Oslo)
-                      </label>
-                      <Input
-                        id="some-schedule"
-                        type="datetime-local"
-                        value={someForm.scheduledAtLocal}
-                        onChange={(event) =>
-                          setSomeForm((prev) => ({
-                            ...prev,
-                            scheduledAtLocal: event.target.value,
-                          }))
-                        }
-                      />
-                    </div>
-                    <h4 className="text-sm font-medium text-foreground">Kobling til innhold</h4>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      <Input
-                        aria-label="Koblingstype"
-                        value={someForm.relatedKind ?? ''}
-                        placeholder="blog eller sak"
-                        onChange={(event) => {
-                          const value = event.target.value.trim();
-                          setSomeForm((prev) => ({
-                            ...prev,
-                            relatedKind: value === 'blog' || value === 'sak' ? value : null,
-                          }));
-                        }}
-                      />
-                      <Input
-                        aria-label="Koblings-id"
-                        value={someForm.relatedId}
-                        onChange={(event) =>
-                          setSomeForm((prev) => ({ ...prev, relatedId: event.target.value }))
-                        }
-                      />
-                    </div>
-                    <Input
-                      aria-label="Tittel på koblet innhold"
-                      value={someForm.relatedTitle}
-                      onChange={(event) =>
-                        setSomeForm((prev) => ({ ...prev, relatedTitle: event.target.value }))
-                      }
-                    />
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        className="min-h-11"
-                        disabled={busy || someTableMissing}
-                        onClick={() => void saveSomeDraft()}
-                      >
-                        {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-                        Lagre utkast
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        className="min-h-11"
-                        disabled={
-                          busy ||
-                          someTableMissing ||
-                          selectedSome?.workflowStatus === 'til_godkjenning' ||
-                          selectedSome?.workflowStatus === 'godkjent'
-                        }
-                        onClick={() => void submitSomeForApproval()}
-                      >
-                        Send til utkastkø
-                      </Button>
-                      {selectedSome?.workflowStatus === 'til_godkjenning' ? (
-                        <Link
-                          href={`${adminHubRoutes.godkjenning}?type=publisering&item=${encodeURIComponent(`some-utkast:${selectedSome.id}`)}`}
-                          className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm font-medium text-brand hover:bg-muted"
-                        >
-                          Åpne i utkastkøen
-                        </Link>
-                      ) : null}
-                      {capabilities.some.postizSyncAvailable ? (
-                        <>
-                          <Button
-                            type="button"
-                            className="min-h-11"
-                            disabled={busy || someTableMissing || !someExternallyApproved}
-                            onClick={() => void sendSomeDraftToPostiz()}
-                          >
-                            Send som utkast til Postiz
-                          </Button>
-                        </>
-                      ) : (
-                        <p className="text-xs text-destructive">
-                          Postiz-synk mangler — sett POSTIZ_API_URL eller POSTIZ_ADMIN_URL,
-                          POSTIZ_API_KEY og POSTIZ_INTEGRATION_ID_* i miljøet.
-                        </p>
-                      )}
-                      {capabilities.some.postizAdminUrl ? (
-                        <a
-                          href={capabilities.some.postizAdminUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border px-4 text-sm font-medium text-foreground hover:bg-muted"
-                        >
-                          Åpne Postiz
-                          <ExternalLink className="size-4" aria-hidden />
-                        </a>
-                      ) : null}
-                    </div>
-                    {message ? (
-                      <StudioActionStatus
-                        message={message}
-                        tone={messageTone}
-                        className="md:hidden"
-                      />
-                    ) : null}
-                    {!someExternallyApproved ? (
-                      <p className="text-xs text-muted-foreground">
-                        Postiz-knappene aktiveres etter godkjenning i{' '}
-                        <Link href={adminHubRoutes.godkjenning} className="text-brand underline">
-                          utkastkøen
-                        </Link>
-                        .
-                      </p>
-                    ) : (
-                      <p className="text-xs text-muted-foreground">
-                        Ingenting sendes til Postiz uten at du trykker en av Postiz-knappene over.
-                        Standard er utkast — planlegging krever eget valg.
-                      </p>
-                    )}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="min-h-11 gap-2 text-destructive hover:text-destructive"
-                      disabled={busy || someTableMissing}
-                      onClick={() => void rejectSomeDraft()}
-                    >
-                      <XCircle className="size-4" aria-hidden />
-                      Avvis utkast
-                    </Button>
-                    <div className="border-t border-border pt-4">
-                      <h4 className="text-sm font-semibold text-foreground">Intern faktakvittering</h4>
-                      <RedaksjonspultFaktakvitteringPanel
-                        parsed={selectedSomeFactReceipt}
-                        className="mt-3"
-                      />
-                    </div>
-                  </div>
-                  <SomeChannelPreviewCard
-                    channel={someForm.channel}
-                    composedText={composedSome}
-                    lengthStatus={lengthInfo.status}
-                    length={lengthInfo.length}
-                    limit={lengthInfo.limit}
-                  />
-                </div>
-              </>
+              <SomeDraftEditorPanel
+                selectedSome={selectedSome}
+                caseChannelDrafts={caseDraftsForSelected}
+                onSelectCaseChannelDraft={handleSomeDraftSelect}
+                someForm={someForm}
+                setSomeForm={setSomeForm}
+                someChannelOptions={someChannelOptions}
+                composedSome={composedSome}
+                lengthInfo={lengthInfo}
+                linkCheck={linkCheck}
+                hashtagCheck={hashtagCheck}
+                selectedSomeFactReceipt={selectedSomeFactReceipt}
+                busy={busy}
+                someTableMissing={someTableMissing}
+                someExternallyApproved={someExternallyApproved}
+                capabilities={capabilities}
+                somePostsTodayOslo={somePostsTodayOslo}
+                postizCalendarConfigured={postizCalendarConfigured}
+                message={message}
+                messageTone={messageTone}
+                onSave={() => void saveSomeDraft()}
+                onSubmitForApproval={() => void submitSomeForApproval()}
+                onSaveAndSubmit={() => void saveAndSubmitSomeForApproval()}
+                onPublishCase={openManualPublishForCase}
+                onSendToPostiz={() => void sendSomeDraftToPostiz()}
+                onReject={() => void rejectSomeDraft()}
+              />
             )}
           </div>
+
+          <Sheet open={someSheetOpen} onOpenChange={handleSomeSheetOpenChange}>
+            <SheetContent
+              side="bottom"
+              className="z-[60] max-h-[min(92dvh,48rem)] gap-0 overflow-hidden p-0 pb-[calc(var(--admin-mobile-bottom-nav-height,3.5rem)+env(safe-area-inset-bottom))] lg:hidden"
+              data-testid="some-draft-editor-sheet"
+            >
+              <div className="max-h-[inherit] overflow-y-auto overscroll-contain px-4 pb-4 pt-2">
+                {selectedSome ? (
+                  <SomeDraftEditorPanel
+                    selectedSome={selectedSome}
+                    caseChannelDrafts={caseDraftsForSelected}
+                    onSelectCaseChannelDraft={handleSomeDraftSelect}
+                    someForm={someForm}
+                    setSomeForm={setSomeForm}
+                    someChannelOptions={someChannelOptions}
+                    composedSome={composedSome}
+                    lengthInfo={lengthInfo}
+                    linkCheck={linkCheck}
+                    hashtagCheck={hashtagCheck}
+                    selectedSomeFactReceipt={selectedSomeFactReceipt}
+                    busy={busy}
+                    someTableMissing={someTableMissing}
+                    someExternallyApproved={someExternallyApproved}
+                    capabilities={capabilities}
+                    somePostsTodayOslo={somePostsTodayOslo}
+                    postizCalendarConfigured={postizCalendarConfigured}
+                    message={message}
+                    messageTone={messageTone}
+                    collapsibleExtras
+                    compactActions
+                    dropdownInSheet
+                    onSave={() => void saveSomeDraft()}
+                    onSubmitForApproval={() => void submitSomeForApproval()}
+                    onSaveAndSubmit={() => void saveAndSubmitSomeForApproval()}
+                    onPublishCase={openManualPublishForCase}
+                    onSendToPostiz={() => void sendSomeDraftToPostiz()}
+                    onReject={() => void rejectSomeDraft()}
+                  />
+                ) : (
+                  <p className="py-8 text-sm text-muted-foreground">
+                    Velg et utkast i listen for å redigere.
+                  </p>
+                )}
+              </div>
+            </SheetContent>
+          </Sheet>
         </section>
       ) : (
         <section
@@ -1335,6 +1413,33 @@ export function PublishingStudioClient({
           </div>
         </section>
       )}
+
+      <SomePublishModal
+        open={publishModalSuggestion !== null}
+        suggestion={publishModalSuggestion}
+        onClose={() => setPublishModalSuggestion(null)}
+        onPublished={() => setStudioMessage('Publiseringsjobb opprettet (manuell flyt).', 'success')}
+      />
+      {archiveUndoMessage ? (
+        <div
+          className="pointer-events-auto fixed bottom-[calc(var(--admin-mobile-bottom-nav-height,3.5rem)+0.75rem)] left-1/2 z-[85] flex max-w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm shadow-lg lg:bottom-6"
+          role="status"
+          data-testid="some-drafts-archive-undo"
+        >
+          <span className="text-foreground">{archiveUndoMessage}</span>
+          {undoArchiveBatch && undoArchiveBatch.length > 0 ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-9"
+              onClick={() => void undoWeakArchive()}
+            >
+              Angre
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -1395,34 +1500,6 @@ function BlogShortLinkField() {
   );
 }
 
-function StudioActionStatus({
-  message,
-  tone,
-  className,
-}: {
-  message: string;
-  tone: 'success' | 'error' | 'info';
-  className?: string;
-}) {
-  return (
-    <p
-      className={cn(
-        'rounded-lg border px-3 py-2 text-sm',
-        tone === 'error'
-          ? 'border-destructive/40 bg-destructive/10 text-destructive'
-          : tone === 'success'
-            ? 'border-border bg-muted/40 text-foreground'
-            : 'border-border text-muted-foreground',
-        className,
-      )}
-      role="status"
-      aria-live="polite"
-      data-testid="publiseringsstudio-action-status"
-    >
-      {message}
-    </p>
-  );
-}
 
 async function readPublishingStudioJson<T>(
   res: Response,

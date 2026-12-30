@@ -10,7 +10,7 @@ export default function PubliseringsstudioPublishModalE2ePage() {
 
   return (
     <div className="p-4" data-testid="publiseringsstudio-publish-modal-e2e">
-      <PublishingCaseSuggestionsPanel />
+      <PublishingCaseSuggestionsPanel enableCasePublishList />
     </div>
   );
 }

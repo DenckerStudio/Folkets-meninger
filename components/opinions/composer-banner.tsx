@@ -6,6 +6,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { FORMBRICKS_ACTION_OPINION_SUBMITTED } from '@/lib/formbricks/actions';
 import { trackFormbricksAction } from '@/lib/formbricks/track-client';
+import { useFormbricksTransientSuppression } from '@/hooks/use-formbricks-transient-suppression';
 import { ComposerStemmeAssists } from '@/components/opinions/composer-stemme-assists';
 import { OpinionPointsEditor } from '@/components/opinions/opinion-points-editor';
 import { SakPicker } from '@/components/opinions/sak-picker';
@@ -59,6 +60,10 @@ export function ComposerBanner({ sakOptions, initialIssueId = null, initialExpan
   const [error, setError] = useState('');
   const [pointsError, setPointsError] = useState('');
   const [busy, setBusy] = useState(false);
+  useFormbricksTransientSuppression(
+    'writing',
+    busy || (expanded && Boolean(title.trim() || body.trim())),
+  );
   const [draftReady, setDraftReady] = useState(false);
   const editedRef = useRef(false);
   const publishedRef = useRef(false);

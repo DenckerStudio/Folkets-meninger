@@ -30,7 +30,6 @@ export type AdminAnimatedGroupProps = {
   'data-testid'?: string;
 };
 
-/** Delvis synlig start — aldri opacity 0 (mobil/SSR). */
 const itemVariants: Record<AdminAnimatedGroupPreset, Variants> = {
   fade: {
     hidden: { opacity: 0.72, y: 6 },
@@ -49,10 +48,42 @@ function motionChildKey(child: React.ReactNode, index: number): string {
   return `admin-animated-item-${index}`;
 }
 
-function renderItems(
+function renderStaticItems(
+  children: ReactNode,
+  asList: boolean,
+  className?: string,
+  ariaBusy?: boolean,
+  dataTestId?: string,
+) {
+  const childArray = React.Children.toArray(children);
+  if (asList) {
+    return (
+      <ul
+        className={cn(className)}
+        aria-busy={ariaBusy}
+        data-testid={dataTestId}
+        data-admin-animated-group=""
+      >
+        {childArray.map((child, index) => (
+          <li key={motionChildKey(child, index)} className="admin-animated-group__item">
+            {child}
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  return (
+    <div className={cn(className)} aria-busy={ariaBusy} data-testid={dataTestId}>
+      {childArray.map((child, index) => (
+        <React.Fragment key={motionChildKey(child, index)}>{child}</React.Fragment>
+      ))}
+    </div>
+  );
+}
+
+function renderMotionItems(
   children: ReactNode,
   preset: AdminAnimatedGroupPreset,
-  reducedMotion: boolean,
   maxAnimatedItems: number,
   asList: boolean,
 ) {
@@ -60,15 +91,16 @@ function renderItems(
   const childArray = React.Children.toArray(children);
 
   return childArray.map((child, index) => {
-    const animate = !reducedMotion && index < maxAnimatedItems;
+    const animate = index < maxAnimatedItems;
     const MotionItem = asList ? motion.li : motion.div;
     const key = motionChildKey(child, index);
     return (
       <MotionItem
         key={key}
+        className={asList ? 'admin-animated-group__item' : undefined}
         variants={animate ? variants : undefined}
         initial={animate ? 'hidden' : false}
-        animate={animate ? 'visible' : undefined}
+        animate="visible"
       >
         {child}
       </MotionItem>
@@ -86,8 +118,13 @@ export function AdminAnimatedGroup({
   'data-testid': dataTestId,
 }: AdminAnimatedGroupProps) {
   const reducedMotion = useReducedMotion() === true;
-  const stagger = reducedMotion ? 0 : ADMIN_LIST_STAGGER_SECONDS;
+  const skipMotion = reducedMotion;
 
+  if (skipMotion) {
+    return renderStaticItems(children, list, className, ariaBusy, dataTestId);
+  }
+
+  const stagger = ADMIN_LIST_STAGGER_SECONDS;
   const containerVariants: Variants = {
     hidden: {},
     visible: {
@@ -99,13 +136,14 @@ export function AdminAnimatedGroup({
     return (
       <motion.ul
         className={cn(className)}
-        initial={reducedMotion ? false : 'hidden'}
+        initial="hidden"
         animate="visible"
         variants={containerVariants}
         aria-busy={ariaBusy}
         data-testid={dataTestId}
+        data-admin-animated-group=""
       >
-        {renderItems(children, preset, reducedMotion, maxAnimatedItems, true)}
+        {renderMotionItems(children, preset, maxAnimatedItems, true)}
       </motion.ul>
     );
   }
@@ -113,13 +151,13 @@ export function AdminAnimatedGroup({
   return (
     <motion.div
       className={cn(className)}
-      initial={reducedMotion ? false : 'hidden'}
+      initial="hidden"
       animate="visible"
       variants={containerVariants}
       aria-busy={ariaBusy}
       data-testid={dataTestId}
     >
-      {renderItems(children, preset, reducedMotion, maxAnimatedItems, false)}
+      {renderMotionItems(children, preset, maxAnimatedItems, false)}
     </motion.div>
   );
 }

@@ -1,14 +1,26 @@
 import type { User } from '@supabase/supabase-js';
-import { isAiChatEnabledPublic } from '@/lib/product/flags';
-import { pollBallotSlugPhrase } from '@/lib/polls/ballot-buttons';
+import {
+  PRODUCT_TOUR_EVENT,
+  PRODUCT_TOUR_QUERY,
+  PRODUCT_TOUR_STORAGE_KEY,
+} from '@/lib/onboarding/tour-constants';
+export {
+  PRODUCT_TOUR_EVENT,
+  PRODUCT_TOUR_QUERY,
+  PRODUCT_TOUR_STORAGE_KEY,
+} from '@/lib/onboarding/tour-constants';
+export {
+  PRODUCT_TOUR_STEPS,
+  visibleProductTourSteps,
+  productTourPathForStep,
+  type ProductTourPlacement,
+  type ProductTourStep,
+  type ProductTourStepId,
+} from '@/lib/onboarding/product-tour-config';
 
 /** Post-signup onboarding wizard and optional product tour for Folkets Meninger. */
 
 export const ONBOARDING_PATH = '/auth/onboarding';
-
-export const PRODUCT_TOUR_STORAGE_KEY = 'fm.product-tour.completed';
-export const PRODUCT_TOUR_QUERY = 'tour';
-export const PRODUCT_TOUR_EVENT = 'fm:start-product-tour';
 
 export const ONBOARDING_META_KEYS = {
   pending: 'onboarding_pending',
@@ -17,7 +29,7 @@ export const ONBOARDING_META_KEYS = {
   tourCompleted: 'onboarding_tour_completed',
 } as const;
 
-export type OnboardingStepId = 'welcome' | 'interests' | 'fylke';
+export type OnboardingStepId = 'welcome' | 'profile';
 
 export type OnboardingStep = {
   id: OnboardingStepId;
@@ -34,23 +46,15 @@ export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
     label: 'Velkommen',
     title: 'Velkommen til Folkets Meninger',
     description:
-      'To korte steg – velg hjertesakene dine og fylket ditt. Du kan endre alt senere på Min side.',
+      'Et valgfritt spørsmålssett hjelper oss å tilpasse innholdet. Du kan hoppe over alt og endre svar senere på Min side.',
   },
   {
-    id: 'interests',
+    id: 'profile',
     index: 2,
-    label: 'Hjertesaker',
-    title: 'Hva bryr du deg om?',
+    label: 'Profil',
+    title: 'Tilpass opplevelsen',
     description:
-      'Velg saksområdene du vil følge. Vi bruker dem til å varsle deg når nye saker treffer hjertesakene dine.',
-  },
-  {
-    id: 'fylke',
-    index: 3,
-    label: 'Fylke',
-    title: 'Hvor i landet er du?',
-    description:
-      'Fylket gir deg lokale tall i avstemninger. Det er valgfritt, og du kan la det stå tomt.',
+      'Noen svar knyttes til kontoen din for personalisering. Andre brukes bare anonymt i statistikk — uten kobling til deg.',
   },
 ] as const;
 
@@ -107,10 +111,8 @@ export function getOnboardingStep(id: OnboardingStepId): OnboardingStep {
 export function nextOnboardingStepId(id: OnboardingStepId): OnboardingStepId | null {
   switch (id) {
     case 'welcome':
-      return 'interests';
-    case 'interests':
-      return 'fylke';
-    case 'fylke':
+      return 'profile';
+    case 'profile':
       return null;
     default: {
       const exhaustive: never = id;
@@ -123,10 +125,8 @@ export function previousOnboardingStepId(id: OnboardingStepId): OnboardingStepId
   switch (id) {
     case 'welcome':
       return null;
-    case 'interests':
+    case 'profile':
       return 'welcome';
-    case 'fylke':
-      return 'interests';
     default: {
       const exhaustive: never = id;
       throw new Error(`Unknown onboarding step: ${exhaustive}`);
@@ -203,57 +203,4 @@ export function onboardingPathWithNext(nextPath: string): string {
 export function utforskWithTour(startTour = true): string {
   if (!startTour) return '/dashboard/saker';
   return `/dashboard/saker?${PRODUCT_TOUR_QUERY}=1`;
-}
-
-/* -------------------------------------------------------------------------- */
-/* Optional product tour                                                      */
-/* -------------------------------------------------------------------------- */
-
-export type ProductTourStepId = 'saker' | 'reels' | 'varsler' | 'stemme';
-
-export type ProductTourPlacement = 'right' | 'left' | 'bottom' | 'top';
-
-export type ProductTourStep = {
-  id: ProductTourStepId;
-  title: string;
-  body: string;
-  selector: string;
-  placement: ProductTourPlacement;
-  /** Open the dashboard nav drawer before highlighting (mobile). */
-  openNav: boolean;
-};
-
-export const PRODUCT_TOUR_STEPS: readonly ProductTourStep[] = [
-  {
-    id: 'saker',
-    title: 'Saker',
-    body: 'Her finner du lovforslag og representantforslag fra Stortinget. Åpne en sak for å lese, følge og stemme.',
-    selector: '[data-tour="saker"]',
-    placement: 'right',
-    openNav: true,
-  },
-  {
-    id: 'varsler',
-    title: 'Varsler',
-    body: 'Bjella samler varsler om hjertesakene og emnene dine, så du ikke går glipp av en sak som betyr noe for deg.',
-    selector: '[data-tour="varsler"]',
-    placement: 'bottom',
-    openNav: false,
-  },
-  {
-    id: 'stemme',
-    title: 'Stemme+ chat',
-    body: 'Den glødende knappen åpner Stemme+-chatten. Der kan du spørre om saker og få kilder – med din egen nøkkel.',
-    selector: '[data-chat-orb]',
-    placement: 'left',
-    openNav: false,
-  },
-] as const;
-
-/** Tour steps that match current product flags (f.eks. uten chat når AI-chat er av). */
-export function visibleProductTourSteps(): readonly ProductTourStep[] {
-  if (isAiChatEnabledPublic()) {
-    return PRODUCT_TOUR_STEPS;
-  }
-  return PRODUCT_TOUR_STEPS.filter((step) => step.id !== 'stemme');
 }

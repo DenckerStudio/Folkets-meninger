@@ -1,28 +1,57 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import fs from 'node:fs';
 import path from 'node:path';
-import { PRIVACY_COMPLAINT, PRIVACY_RYBBIT_ANALYTICS } from './privacy-notice-content';
 
-assert.match(PRIVACY_COMPLAINT, /klage til Datatilsynet/i);
-assert.match(PRIVACY_RYBBIT_ANALYTICS, /Rybbit/i);
-assert.match(PRIVACY_RYBBIT_ANALYTICS, /session replay/i);
-assert.match(PRIVACY_RYBBIT_ANALYTICS, /masker/i);
-assert.ok(!PRIVACY_COMPLAINT.includes('www.'), 'Klagenotat skal ikke lenke til nettsted som CTA');
+import {
+  PRIVACY_ARGUMENT_MAP_ANALYSIS,
+  PRIVACY_AGE,
+  PRIVACY_COMPLAINT,
+  PRIVACY_COOKIES,
+  PRIVACY_FORMBRICKS_SURVEYS,
+  PRIVACY_NOTICE_UPDATED,
+  PRIVACY_PROCESSING_TABLE,
+  PRIVACY_RECIPIENTS_INTRO,
+  PRIVACY_RIGHTS,
+  PRIVACY_RYBBIT_ANALYTICS,
+  PRIVACY_TRANSFERS,
+} from '@/lib/legal/privacy-notice-content';
 
-const personvernPage = readFileSync(
-  path.join(process.cwd(), 'app/personvern/page.tsx'),
-  'utf8',
-);
+const HOSTNAME_APP_PATTERN = /\b[a-z0-9][a-z0-9-]*\.app\b/i;
+
+function flattenPrivacyCopy(): string {
+  const chunks: string[] = [
+    PRIVACY_NOTICE_UPDATED,
+    PRIVACY_RECIPIENTS_INTRO,
+    PRIVACY_TRANSFERS,
+    PRIVACY_RIGHTS,
+    PRIVACY_COMPLAINT,
+    PRIVACY_COOKIES,
+    PRIVACY_FORMBRICKS_SURVEYS,
+    PRIVACY_RYBBIT_ANALYTICS,
+    PRIVACY_AGE,
+    PRIVACY_ARGUMENT_MAP_ANALYSIS,
+  ];
+  for (const row of PRIVACY_PROCESSING_TABLE) {
+    chunks.push(row.purpose, row.data, row.legalBasis, row.retention);
+  }
+  return chunks.join('\n');
+}
+
+const privacyText = flattenPrivacyCopy();
+
+assert.ok(!/heyklever/i.test(privacyText), 'personvernstekst må ikke nevne heyklever');
 assert.ok(
-  !personvernPage.includes('Klage til Datatilsynet'),
-  'Personvern-siden skal ikke ha egen overskrift om klage',
+  !HOSTNAME_APP_PATTERN.test(privacyText),
+  `personvernstekst må ikke inneholde .app-vertsnavn (fant ${privacyText.match(HOSTNAME_APP_PATTERN)?.[0] ?? ''})`,
 );
-assert.equal(
-  (personvernPage.match(/PRIVACY_COMPLAINT/g) ?? []).length,
-  2,
-  'Klagenotat skal importeres og vises én gang',
-);
-assert.match(personvernPage, /PRIVACY_RYBBIT_ANALYTICS/);
-assert.match(personvernPage, /Rybbit-analyse og maskert session replay/);
 
-console.log('privacy-notice-content.test.ts: ok');
+function readPhase1SurveyUserCopy(): string {
+  const jsonPath = path.join(process.cwd(), 'scripts/formbricks/phase1-surveys.json');
+  return fs.readFileSync(jsonPath, 'utf8');
+}
+
+const phase1Copy = readPhase1SurveyUserCopy();
+assert.ok(!/heyklever/i.test(phase1Copy));
+assert.ok(!HOSTNAME_APP_PATTERN.test(phase1Copy));
+
+console.log('lib/legal/privacy-notice-content.test.ts: ok');

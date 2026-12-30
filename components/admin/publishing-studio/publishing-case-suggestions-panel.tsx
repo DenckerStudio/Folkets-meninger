@@ -25,7 +25,16 @@ type ScheduledJob = {
   scheduledAt: string | null;
 };
 
-export function PublishingCaseSuggestionsPanel() {
+type Props = {
+  onSummaryChange?: (count: number) => void;
+  /** Kun E2E/harness — hovedstudio bruker sak-innboks for publisering. */
+  enableCasePublishList?: boolean;
+};
+
+export function PublishingCaseSuggestionsPanel({
+  onSummaryChange,
+  enableCasePublishList = false,
+}: Props) {
   const [suggestions, setSuggestions] = useState<SomeCaseSuggestion[]>([]);
   const [jobs, setJobs] = useState<ScheduledJob[]>([]);
   const [modalSuggestion, setModalSuggestion] = useState<SomeCaseSuggestion | null>(null);
@@ -36,6 +45,10 @@ export function PublishingCaseSuggestionsPanel() {
     () => expandStoredTrialPicksForDisplay(trialPickRows, suggestions),
     [trialPickRows, suggestions],
   );
+
+  useEffect(() => {
+    onSummaryChange?.(suggestions.length + jobs.length + trialPickItems.length);
+  }, [jobs.length, onSummaryChange, suggestions.length, trialPickItems.length]);
 
   const load = useCallback(async () => {
     const [sRes, jRes] = await Promise.all([
@@ -124,57 +137,69 @@ export function PublishingCaseSuggestionsPanel() {
   };
 
   return (
-    <div className="space-y-6" data-testid="publishing-case-suggestions">
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" className="min-h-11" onClick={() => void refreshQuality()}>
-          Oppdater kvalitetssperrer på utkast
-        </Button>
-      </div>
-      {message ? (
-        <p className="text-sm text-muted-foreground" role="status">
-          {message}
-        </p>
+    <div className="space-y-4" data-testid="publishing-case-suggestions">
+      <details className="rounded-lg border border-border bg-muted/20">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center px-3 py-2 text-sm font-medium text-foreground [&::-webkit-details-marker]:hidden">
+          Oppdater kvalitetssperrer
+        </summary>
+        <div className="space-y-2 border-t border-border px-3 pb-3 pt-2">
+          <Button type="button" variant="outline" className="min-h-11" onClick={() => void refreshQuality()}>
+            Kjør oppdatering
+          </Button>
+          {message ? (
+            <p className="text-sm text-muted-foreground" role="status">
+              {message}
+            </p>
+          ) : null}
+        </div>
+      </details>
+
+      {enableCasePublishList ? (
+        <section className="space-y-3" data-testid="publishing-case-publish-list">
+          <h3 className="text-base font-semibold text-foreground">Publiser per sak</h3>
+          <ul className="space-y-2">
+            {suggestions.map((s) => (
+              <li
+                key={s.caseKey}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3"
+              >
+                <div>
+                  <p className="font-medium text-foreground">{someCaseSuggestionDisplayTitle(s)}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {s.threadPartsCount > 1 ? `${s.threadPartsCount} tråddeler · ` : ''}
+                    {s.qualityOk ? 'Klar' : `Sperret: ${s.qualityReasons[0] ?? 'ukjent'}`}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  className="min-h-11"
+                  onClick={() => setModalSuggestion(s)}
+                  data-testid={`open-publish-modal-${s.caseKey}`}
+                >
+                  Publiser…
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
-      <section className="space-y-3">
-        <h3 className="text-base font-semibold text-foreground">Ett forslag per sak</h3>
-        <ul className="space-y-2">
-          {suggestions.map((s) => (
-            <li
-              key={s.caseKey}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3"
-            >
-              <div>
-                <p className="font-medium text-foreground">{someCaseSuggestionDisplayTitle(s)}</p>
-                <p className="text-xs text-muted-foreground">
-                  {s.threadPartsCount > 1 ? `${s.threadPartsCount} tråddeler · ` : ''}
-                  {s.qualityOk ? 'Klar etter sperrer' : `Sperret: ${s.qualityReasons[0] ?? 'ukjent'}`}
-                </p>
-              </div>
-              <Button
-                type="button"
-                className="min-h-11"
-                onClick={() => setModalSuggestion(s)}
-                data-testid={`open-publish-modal-${s.caseKey}`}
-              >
-                Publiser…
-              </Button>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="space-y-3" data-testid="publishing-trial-picks">
-        <h3 className="text-base font-semibold text-foreground">Foreslått for autopublisering (prøve)</h3>
+      <details
+        className="rounded-lg border border-border bg-muted/20"
+        data-testid="publishing-trial-picks"
+      >
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm font-medium text-foreground [&::-webkit-details-marker]:hidden">
+          Foreslått for autopublisering (prøve)
+          {trialPickItems.length > 0 ? (
+            <span className="text-xs font-normal text-muted-foreground">({trialPickItems.length})</span>
+          ) : null}
+        </summary>
+        <div className="space-y-3 border-t border-border px-3 pb-3 pt-2">
         <p className="text-sm text-muted-foreground">
-          Daglige utvalg fra <code className="text-xs">publishing_some_trial_picks</code> (autopublisering
-          er av; kun synlighet for admin).
+          Daglige utvalg fra redaksjonens prøveordning (autopublisering er av; kun synlighet for admin).
         </p>
         {trialPickItems.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Ingen prøveutvalg ennå. n8n kan kjøre daglig utvelgelse mot{' '}
-            <code className="text-xs">/api/ops/publishing-studio/trial-selection</code>.
-          </p>
+          <p className="text-sm text-muted-foreground">Ingen prøveutvalg ennå.</p>
         ) : (
           <ul className="space-y-2 text-sm text-muted-foreground">
             {trialPickItems.map((item, index) => (
@@ -209,13 +234,12 @@ export function PublishingCaseSuggestionsPanel() {
             ))}
           </ul>
         )}
-      </section>
+        </div>
+      </details>
 
+      {jobs.length > 0 ? (
       <section className="space-y-3">
         <h3 className="text-base font-semibold text-foreground">Planlagte innlegg</h3>
-        {jobs.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Ingen aktive jobber.</p>
-        ) : (
           <ul className="space-y-2">
             {jobs.map((job) => (
               <li
@@ -260,8 +284,8 @@ export function PublishingCaseSuggestionsPanel() {
               </li>
             ))}
           </ul>
-        )}
       </section>
+      ) : null}
 
       <SomePublishModal
         open={modalSuggestion !== null}

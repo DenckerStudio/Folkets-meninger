@@ -13,6 +13,7 @@ type ProfileMenuAvatarTriggerProps = {
 export function ProfileMenuAvatarTrigger({ user, className }: ProfileMenuAvatarTriggerProps) {
   return (
     <span
+      data-tour-mobile="profil"
       className={cn(
         'inline-flex h-11 w-11 items-center justify-center rounded-full ring-offset-background transition-shadow hover:ring-2 hover:ring-brand/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         className,

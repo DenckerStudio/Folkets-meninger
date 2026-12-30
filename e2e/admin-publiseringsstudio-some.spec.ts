@@ -99,12 +99,14 @@ test.describe('Publiseringsstudio SoMe lagring og Postiz', () => {
     const bodyField = page.getByLabel('Del 1');
     await bodyField.fill('E2E etter lagring.');
 
-    await page.getByRole('button', { name: 'Lagre utkast' }).click();
+    const desktopEditor = page.locator('.lg\\:block').getByTestId('some-draft-editor-panel');
+    await desktopEditor.getByRole('button', { name: 'Lagre utkast' }).click();
     await expect(page.getByTestId('publiseringsstudio-action-status').first()).toContainText(
       'SoMe-utkast lagret.',
     );
 
-    await page.getByRole('button', { name: 'Send som utkast til Postiz' }).click();
+    await desktopEditor.getByTestId('some-draft-editor-overflow').click();
+    await page.getByRole('menuitem', { name: 'Send som utkast til Postiz' }).click();
     await expect(page.getByTestId('publiseringsstudio-action-status').first()).toContainText(
       'Utkast sendt til Postiz',
     );
@@ -133,7 +135,7 @@ test.describe('Publiseringsstudio SoMe lagring og Postiz', () => {
 
     await page.goto(E2E_PATH);
     await page.getByLabel('Lenke til sak eller artikkel').fill('ikke-gyldig-url');
-    await page.getByRole('button', { name: 'Lagre utkast' }).click();
+    await page.locator('.lg\\:block').getByTestId('some-draft-editor-panel').getByRole('button', { name: 'Lagre utkast' }).click();
     await expect(page.getByTestId('publiseringsstudio-action-status').first()).toContainText(
       'Lenken er ikke en gyldig URL',
     );

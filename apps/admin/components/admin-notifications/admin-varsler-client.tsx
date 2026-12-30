@@ -1,18 +1,17 @@
 'use client';
 
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { ADMIN_NOTIFICATION_TYPES, type AdminNotificationType } from '@/lib/admin/notifications/types';
 import { ADMIN_NOTIFICATION_TYPE_LABELS_NB } from '@/lib/admin/notifications/labels';
 import {
+  emitAdminNotificationUnreadDelta,
+  markAdminNotificationReadOptimistic,
+} from '@/lib/admin/notifications/mark-read-client';
+import {
   isSafeAdminNotificationRelativeUrl,
   resolveAdminNotificationUrlOrigin,
 } from '@/lib/admin/notifications/sw-client';
-
-function notificationLinkOrigin(): string {
-  if (typeof window !== 'undefined') return window.location.origin;
-  return resolveAdminNotificationUrlOrigin();
-}
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
@@ -24,6 +23,24 @@ import {
   subscribeBrowserPush,
   unsubscribeBrowserPush,
 } from '@/admin-components/admin-notifications/push-subscribe';
+
+function notificationLinkOrigin(): string {
+  if (typeof window !== 'undefined') return window.location.origin;
+  return resolveAdminNotificationUrlOrigin();
+}
+
+function applyAppBadge(count: number): void {
+  if (typeof navigator === 'undefined') return;
+  const badge = navigator as Navigator & {
+    setAppBadge?: (count: number) => Promise<void>;
+    clearAppBadge?: () => Promise<void>;
+  };
+  if (count > 0 && badge.setAppBadge) {
+    void badge.setAppBadge(count);
+  } else if (badge.clearAppBadge) {
+    void badge.clearAppBadge();
+  }
+}
 
 type NotificationRow = {
   id: string;
@@ -42,7 +59,9 @@ type PreferenceRow = {
 };
 
 export function AdminVarslerClient() {
+  const router = useRouter();
   const [items, setItems] = useState<NotificationRow[]>([]);
+  const [unreadBadge, setUnreadBadge] = useState(0);
   const [preferences, setPreferences] = useState<PreferenceRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [pushEnabled, setPushEnabled] = useState(false);
@@ -59,7 +78,11 @@ export function AdminVarslerClient() {
       ]);
       if (listRes.ok) {
         const data = (await listRes.json()) as { items?: NotificationRow[] };
-        setItems(data.items ?? []);
+        const nextItems = data.items ?? [];
+        setItems(nextItems);
+        const unread = nextItems.filter((row) => !row.read_at).length;
+        setUnreadBadge(unread);
+        applyAppBadge(unread);
       }
       if (prefRes.ok) {
         const data = (await prefRes.json()) as { preferences?: PreferenceRow[] };
@@ -80,21 +103,58 @@ export function AdminVarslerClient() {
     }
   }, [load]);
 
-  const markRead = async (id: string) => {
-    await fetch('/api/admin/notifications', {
-      method: 'PATCH',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ id }),
+  const markItemReadLocally = (id: string) => {
+    setItems((prev) =>
+      prev.map((row) => (row.id === id ? { ...row, read_at: row.read_at ?? new Date().toISOString() } : row)),
+    );
+  };
+
+  const revertItemReadLocally = (id: string) => {
+    setItems((prev) => prev.map((row) => (row.id === id ? { ...row, read_at: null } : row)));
+  };
+
+  const adjustUnreadBadge = (delta: number) => {
+    setUnreadBadge((prev) => {
+      const next = Math.max(0, prev + delta);
+      applyAppBadge(next);
+      return next;
     });
-    await load();
+  };
+
+  const markRead = async (id: string) => {
+    const row = items.find((item) => item.id === id);
+    await markAdminNotificationReadOptimistic({
+      id,
+      wasUnread: Boolean(row && !row.read_at),
+      onMarkLocal: () => markItemReadLocally(id),
+      onRevertLocal: () => revertItemReadLocally(id),
+      onBadgeDelta: adjustUnreadBadge,
+    });
+  };
+
+  const openNotification = (item: NotificationRow, href: string) => {
+    void (async () => {
+      await markAdminNotificationReadOptimistic({
+        id: item.id,
+        wasUnread: !item.read_at,
+        onMarkLocal: () => markItemReadLocally(item.id),
+        onRevertLocal: () => revertItemReadLocally(item.id),
+        onBadgeDelta: adjustUnreadBadge,
+      });
+      router.push(href);
+    })();
   };
 
   const markAllRead = async () => {
+    const unreadBefore = items.filter((row) => !row.read_at).length;
     await fetch('/api/admin/notifications/mark-all-read', {
       method: 'POST',
       credentials: 'include',
     });
+    setItems((prev) => prev.map((row) => ({ ...row, read_at: row.read_at ?? new Date().toISOString() })));
+    setUnreadBadge(0);
+    applyAppBadge(0);
+    if (unreadBefore > 0) emitAdminNotificationUnreadDelta(-unreadBefore);
     await load();
   };
 
@@ -242,12 +302,13 @@ export function AdminVarslerClient() {
                     <p className="text-sm text-muted-foreground">{item.body}</p>
                     {item.url &&
                     isSafeAdminNotificationRelativeUrl(item.url, notificationLinkOrigin()) ? (
-                      <Link
-                        href={item.url}
-                        className="text-sm font-medium text-brand underline-offset-4 hover:underline"
+                      <button
+                        type="button"
+                        className="text-left text-sm font-medium text-brand underline-offset-4 hover:underline"
+                        onClick={() => openNotification(item, item.url!)}
                       >
                         Åpne
-                      </Link>
+                      </button>
                     ) : null}
                   </div>
                   {!item.read_at ? (
