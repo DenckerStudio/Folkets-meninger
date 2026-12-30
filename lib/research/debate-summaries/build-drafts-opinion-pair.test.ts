@@ -24,7 +24,9 @@ const built = buildDebateSummaryDrafts({
 assert.equal(built.folketsMeningFor.stance, 'for');
 assert.equal(built.folketsMeningImot.stance, 'imot');
 assert.notEqual(built.folketsMeningFor.title, built.folketsMeningImot.title);
-assert.match(built.folketsMeningFor.body, /Argumenter for/);
-assert.match(built.folketsMeningImot.body, /Argumenter mot/);
+assert.equal(built.blog.title, 'Formuesskatt');
+assert.doesNotMatch(built.folketsMeningFor.body, /Argumenter for/);
+assert.match(built.folketsMeningFor.body, /## For forslaget/);
+assert.match(built.folketsMeningImot.body, /## Mot forslaget/);
 
 console.log('lib/research/debate-summaries/build-drafts-opinion-pair.test.ts ok');
