@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { ExternalLink } from 'lucide-react';
@@ -14,6 +15,7 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
 
@@ -26,6 +28,20 @@ export function AdminHubNav({ navBadgeCounts = {}, cmsLink = null }: AdminHubNav
   const pathname = usePathname() ?? '';
   const searchParams = useSearchParams();
   const search = searchParams.toString();
+  const { isMobile, setOpenMobile } = useSidebar();
+
+  const navLocationRef = useRef<string | null>(null);
+  useEffect(() => {
+    const locationKey = `${pathname}?${search}`;
+    if (navLocationRef.current !== null && navLocationRef.current !== locationKey && isMobile) {
+      setOpenMobile(false);
+    }
+    navLocationRef.current = locationKey;
+  }, [isMobile, pathname, search, setOpenMobile]);
+
+  const closeMobileSidebar = () => {
+    if (isMobile) setOpenMobile(false);
+  };
 
   return (
     <SidebarContent className="gap-0">
@@ -55,7 +71,11 @@ export function AdminHubNav({ navBadgeCounts = {}, cmsLink = null }: AdminHubNav
                       tooltip={item.title}
                       className="min-h-11"
                       render={
-                        <Link href={item.href} aria-current={active ? 'page' : undefined} />
+                        <Link
+                          href={item.href}
+                          aria-current={active ? 'page' : undefined}
+                          onClick={closeMobileSidebar}
+                        />
                       }
                     >
                       <Icon className="h-4 w-4 shrink-0" aria-hidden />
@@ -95,6 +115,7 @@ export function AdminHubNav({ navBadgeCounts = {}, cmsLink = null }: AdminHubNav
                       href={cmsLink.href}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={closeMobileSidebar}
                       aria-label={
                         cmsLink.external
                           ? 'Åpne i Payload CMS (ekstern lenke)'

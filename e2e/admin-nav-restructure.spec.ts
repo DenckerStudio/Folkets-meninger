@@ -49,6 +49,7 @@ test.describe('Admin navigasjon (etter rydding)', () => {
 
     const bottomNav = page.getByTestId('admin-mobile-bottom-nav');
     await expect(bottomNav).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Toggle Sidebar' })).toHaveCount(0);
     await expect(bottomNav.getByRole('link', { name: 'Oversikt' })).toBeVisible();
     await expect(bottomNav.getByRole('link', { name: 'Utkastkø' })).toBeVisible();
     await expect(bottomNav.getByRole('link', { name: 'Publiser' })).toBeVisible();

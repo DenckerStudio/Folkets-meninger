@@ -37,5 +37,6 @@ const shell = readFileSync(join(adminRoot, 'components/admin-app-shell.tsx'), 'u
 assert.match(shell, /AdminMobileBottomNav/);
 assert.match(shell, /max-md:pb-\[calc\(var\(--admin-mobile-bottom-nav-height\)/);
 assert.match(shell, /env\(safe-area-inset-bottom\)/);
+assert.match(shell, /hidden md:contents/, 'sidemeny skal skjules under md når bunnnav er synlig');
 
 console.log('apps/admin/lib/mobile-bottom-nav.test.ts: ok');

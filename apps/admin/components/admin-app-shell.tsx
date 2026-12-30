@@ -49,7 +49,9 @@ export function AdminAppShell({
           } as React.CSSProperties
         }
       >
-        <AppSidebar variant="inset" navBadgeCounts={navBadgeCounts} cmsLink={cmsLink} />
+        <div className="hidden md:contents">
+          <AppSidebar variant="inset" navBadgeCounts={navBadgeCounts} cmsLink={cmsLink} />
+        </div>
         <SidebarInset className="min-w-0 w-full max-w-full bg-background">
           <AdminSiteHeader
             trailing={
