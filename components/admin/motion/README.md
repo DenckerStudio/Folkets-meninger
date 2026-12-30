@@ -1,6 +1,6 @@
 # Admin motion (21st.dev)
 
-Adapted UI motion for fm-admin Research. Each module header cites the 21st.dev URL; full license texts live in [`licenses/`](licenses/) (copied from the vendor archive `21st-components.tar`).
+Research-specific motion and layout. Shared 21st primitives live in [`components/motion/21st/`](../../motion/21st/README.md) (`research/` + `admin/`); this folder keeps Research-only modules and re-export stubs for `Research*` components.
 
 | File | 21st component |
 |------|----------------|

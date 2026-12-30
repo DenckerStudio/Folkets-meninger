@@ -28,8 +28,11 @@ export function BlogPostGrid({ posts }: BlogPostGridProps) {
       {posts.map((post) => {
         const excerpt = stripFixedSummaryOpening(post.excerpt);
         return (
-        <li key={post.id} data-landing-section>
-          <WebMagicCard className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#00205b]/10 bg-white shadow-sm">
+          <WebMagicCard
+            key={post.id}
+            data-landing-section
+            className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#00205b]/10 bg-white shadow-sm"
+          >
           <article className="flex h-full flex-col">
             <div className="relative aspect-[16/9] bg-[#00205b]/5">
               {post.hero_image_url ? (
@@ -70,8 +73,7 @@ export function BlogPostGrid({ posts }: BlogPostGridProps) {
             </div>
           </article>
           </WebMagicCard>
-        </li>
-      );
+        );
       })}
     </WebAnimatedGroup>
   );
