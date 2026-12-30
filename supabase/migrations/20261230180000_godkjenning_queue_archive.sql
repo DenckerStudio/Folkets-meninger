@@ -46,12 +46,12 @@ ALTER TABLE public.godkjenning_queue_archive ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS admin_hub_settings_admin_select ON public.admin_hub_settings;
 CREATE POLICY admin_hub_settings_admin_select ON public.admin_hub_settings
   FOR SELECT TO authenticated
-  USING (public.is_admin_user(auth.uid()));
+  USING (public.is_admin());
 
 DROP POLICY IF EXISTS godkjenning_queue_archive_admin_select ON public.godkjenning_queue_archive;
 CREATE POLICY godkjenning_queue_archive_admin_select ON public.godkjenning_queue_archive
   FOR SELECT TO authenticated
-  USING (public.is_admin_user(auth.uid()));
+  USING (public.is_admin());
 
 REVOKE ALL ON TABLE public.admin_hub_settings FROM PUBLIC, anon;
 REVOKE ALL ON TABLE public.godkjenning_queue_archive FROM PUBLIC, anon;
