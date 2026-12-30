@@ -3,7 +3,15 @@ import path from 'node:path';
 
 const ARTIFACT_DIR = '/opt/cursor/artifacts';
 const E2E_PATH = '/e2e/publiseringsstudio-some-inbox';
-const MAX_PAGE_HEIGHT_PX = 2500;
+const MAX_PAGE_HEIGHT_PX = 2000;
+
+async function dockTopY(page: import('@playwright/test').Page): Promise<number> {
+  const dock = page.getByTestId('admin-mobile-bottom-nav');
+  await expect(dock).toBeVisible();
+  const box = await dock.boundingBox();
+  expect(box).not.toBeNull();
+  return box!.y;
+}
 
 test.describe('Publiseringsstudio SoMe-innboks (mobil)', () => {
   test.beforeEach(() => {
@@ -13,28 +21,33 @@ test.describe('Publiseringsstudio SoMe-innboks (mobil)', () => {
     );
   });
 
-  test('390px: første skjerm, filtre, ark og redigeringsark', async ({ page }) => {
+  test('390px: første skjerm i admin-skall, filtre, ark og redigeringsark', async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(E2E_PATH, { waitUntil: 'domcontentloaded' });
 
     await expect(page.getByTestId('publiseringsstudio-some-inbox-e2e')).toBeVisible();
+    await expect(page.getByTestId('admin-mobile-bottom-nav')).toBeVisible();
+    const dockY = await dockTopY(page);
+
     const inbox = page.getByTestId('some-drafts-inbox');
     await expect(inbox).toBeVisible();
 
     const sticky = page.getByTestId('some-drafts-sticky-filters');
     const stickyBox = await sticky.boundingBox();
-    expect(stickyBox?.height ?? 999).toBeLessThan(179);
+    expect(stickyBox?.height ?? 999).toBeLessThan(182);
 
-    const draftCards = page.locator('[data-testid^="some-drafts-card-"]');
-    await expect(draftCards.first()).toBeVisible();
-    await expect(draftCards.nth(1)).toBeVisible();
+    const caseRows = page.locator('[data-testid^="some-case-inbox-row-"]');
+    await expect(caseRows.first()).toBeVisible();
+    await expect(caseRows.nth(1)).toBeVisible();
 
-    const secondCard = draftCards.nth(1);
-    const secondBox = await secondCard.boundingBox();
-    expect(secondBox).not.toBeNull();
-    if (secondBox) {
-      expect(secondBox.y + secondBox.height).toBeLessThanOrEqual(844 + 4);
+    const secondRow = caseRows.nth(1);
+    const listItem = page.locator('[data-admin-animated-group] > li').nth(1);
+    await expect(listItem).toBeVisible();
+    const itemBox = await listItem.boundingBox();
+    expect(itemBox).not.toBeNull();
+    if (itemBox) {
+      expect(itemBox.y + itemBox.height).toBeLessThanOrEqual(dockY + 2);
     }
 
     for (const platform of ['alle', 'x', 'bluesky', 'facebook', 'linkedin'] as const) {
@@ -64,7 +77,7 @@ test.describe('Publiseringsstudio SoMe-innboks (mobil)', () => {
     });
     await page.getByTestId('some-drafts-filter-status-alle').click();
 
-    await draftCards.first().click();
+    await secondRow.click();
     const sheet = page.getByTestId('some-draft-editor-sheet');
     await expect(sheet).toBeVisible();
     await expect(sheet.getByTestId('some-draft-editor-panel')).toBeVisible();
@@ -76,11 +89,10 @@ test.describe('Publiseringsstudio SoMe-innboks (mobil)', () => {
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
 
-    const visFlere = page.getByTestId('some-drafts-vis-flere-x');
-    const xGroup = page.getByTestId('some-drafts-group-x');
+    const visFlere = page.getByTestId('some-case-inbox-vis-flere');
     if (await visFlere.isVisible()) {
       await visFlere.click();
-      await expect(xGroup.locator('[data-testid^="some-drafts-card-"]')).toHaveCount(4);
+      await expect(caseRows).toHaveCount(10);
     }
 
     const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
@@ -97,15 +109,15 @@ test.describe('Publiseringsstudio SoMe-innboks (mobil)', () => {
     });
   });
 
-  test('390px: redusert bevegelse — kort fullt synlige', async ({ page }) => {
+  test('390px: redusert bevegelse — li fullt synlige', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(E2E_PATH, { waitUntil: 'domcontentloaded' });
-    const card = page.locator('[data-testid^="some-drafts-card-"]').first();
-    await expect(card).toBeVisible();
-    const opacity = await card.evaluate((el) => getComputedStyle(el).opacity);
+    const listItem = page.locator('[data-admin-animated-group] > li').first();
+    await expect(listItem).toBeVisible();
+    const opacity = await listItem.evaluate((el) => getComputedStyle(el).opacity);
     expect(Number(opacity)).toBeGreaterThanOrEqual(0.99);
-    const translate = await card.evaluate((el) => getComputedStyle(el).transform);
+    const translate = await listItem.evaluate((el) => getComputedStyle(el).transform);
     expect(translate === 'none' || translate.includes('matrix(1, 0, 0, 1, 0, 0)')).toBeTruthy();
   });
 

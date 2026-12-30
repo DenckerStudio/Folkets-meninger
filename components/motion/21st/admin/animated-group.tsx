@@ -58,9 +58,16 @@ function renderStaticItems(
   const childArray = React.Children.toArray(children);
   if (asList) {
     return (
-      <ul className={cn(className)} aria-busy={ariaBusy} data-testid={dataTestId}>
+      <ul
+        className={cn(className)}
+        aria-busy={ariaBusy}
+        data-testid={dataTestId}
+        data-admin-animated-group=""
+      >
         {childArray.map((child, index) => (
-          <li key={motionChildKey(child, index)}>{child}</li>
+          <li key={motionChildKey(child, index)} className="admin-animated-group__item">
+            {child}
+          </li>
         ))}
       </ul>
     );
@@ -90,6 +97,7 @@ function renderMotionItems(
     return (
       <MotionItem
         key={key}
+        className={asList ? 'admin-animated-group__item' : undefined}
         variants={animate ? variants : undefined}
         initial={animate ? 'hidden' : false}
         animate="visible"
@@ -133,6 +141,7 @@ export function AdminAnimatedGroup({
         variants={containerVariants}
         aria-busy={ariaBusy}
         data-testid={dataTestId}
+        data-admin-animated-group=""
       >
         {renderMotionItems(children, preset, maxAnimatedItems, true)}
       </motion.ul>

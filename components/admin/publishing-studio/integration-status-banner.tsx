@@ -63,7 +63,23 @@ function BannerBody({ capabilities }: { capabilities: PublishingStudioCapabiliti
   );
 }
 
+export function publishingIntegrationStatusHasIssue(
+  capabilities: PublishingStudioCapabilities,
+): boolean {
+  return (
+    !capabilities.storageReady ||
+    !capabilities.some.postizAdminUrl ||
+    !capabilities.newsletter.listmonkAdminUrl ||
+    !capabilities.some.postizSyncAvailable ||
+    !capabilities.newsletter.listmonkSyncAvailable
+  );
+}
+
 export function PublishingIntegrationStatusBanner({ capabilities, className }: Props) {
+  if (!publishingIntegrationStatusHasIssue(capabilities)) {
+    return null;
+  }
+
   const postizOk = Boolean(capabilities.some.postizAdminUrl);
   const listmonkOk = Boolean(capabilities.newsletter.listmonkAdminUrl);
   const compactLine = [

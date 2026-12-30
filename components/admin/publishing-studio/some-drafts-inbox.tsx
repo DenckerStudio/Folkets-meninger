@@ -1,33 +1,37 @@
 'use client';
 
 import { useMemo, useState, type ReactNode } from 'react';
-import { ChevronDown, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { AdminAnimatedGroup } from '@/components/motion/21st/admin/animated-group';
 import { SomeChannelIcon } from '@/components/admin/publishing-studio/some-channel-icon';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
+  PUBLISHING_SOME_CHANNELS,
   SOME_CHANNEL_LABELS,
   type PublishingSomeChannel,
 } from '@/lib/admin/publishing-studio/channels';
 import {
-  SOME_DRAFTS_INBOX_GROUP_COLLAPSE_DEFAULT,
-  SOME_DRAFTS_INBOX_GROUP_EXPAND_BATCH,
+  buildSomeCaseInboxRows,
+  caseRowQualityLabel,
+  classifyAllSomeDrafts,
+  filterCaseInboxRows,
+  pickPrimaryDraftForCase,
+  superficialDraftIdsToArchive,
+  visibleCaseRowSlice,
+  SOME_CASE_INBOX_VISIBLE_BATCH,
+  SOME_CASE_INBOX_VISIBLE_DEFAULT,
+  type SomeCaseInboxRow,
+} from '@/lib/admin/publishing-studio/some-case-inbox';
+import {
   SOME_DRAFTS_STATUS_FILTER_LABELS,
-  countRenderedSomeDraftCards,
   countSomeDraftsByChannel,
   filterSomeDraftsForInbox,
-  firstLineOfSomeDraftBody,
-  groupSomeDraftsByChannel,
   platformChipOrderFromDrafts,
-  someDraftDisplayStatus,
-  someDraftInboxStatusLabel,
-  someDraftSourceLabel,
-  visibleDraftsInGroup,
   type SomeDraftsPlatformFilter,
   type SomeDraftsStatusFilter,
 } from '@/lib/admin/publishing-studio/some-drafts-inbox';
 import type { SomeDraftRow } from '@/lib/admin/publishing-studio/service';
-import { formatDateTime } from '@/lib/format/date';
 import { cn } from '@/lib/utils';
 
 const STATUS_CHIP_ORDER: SomeDraftsStatusFilter[] = [
@@ -39,73 +43,64 @@ const STATUS_CHIP_ORDER: SomeDraftsStatusFilter[] = [
   'avvist',
 ];
 
-function formatDraftTimestamp(iso: string): string {
-  return formatDateTime(iso, {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+function caseRowTestId(caseKey: string): string {
+  const slug = caseKey.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '');
+  return `some-case-inbox-row-${slug || 'ukjent'}`;
 }
 
-function CompactStatusPill({ draft }: { draft: SomeDraftRow }) {
-  const status = someDraftDisplayStatus(draft);
-  const label = someDraftInboxStatusLabel(status);
-  const toneInfo =
-    status === 'til_godkjenning' ||
-    status === 'godkjent' ||
-    status === 'scheduled';
-  return (
-    <span
-      className={cn(
-        'inline-flex max-w-full shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-medium leading-tight',
-        toneInfo
-          ? 'border-brand/30 bg-brand/10 text-brand'
-          : 'border-border bg-muted/80 text-muted-foreground',
-      )}
-    >
-      {label}
-    </span>
-  );
+function channelsOnRow(row: SomeCaseInboxRow): PublishingSomeChannel[] {
+  return PUBLISHING_SOME_CHANNELS.filter((ch) => row.draftsByChannel[ch]);
 }
 
-type SomeDraftCardProps = {
-  draft: SomeDraftRow;
-  selected: boolean;
-  onSelect: (draft: SomeDraftRow) => void;
-  showChannel?: boolean;
+type SomeCaseInboxRowCardProps = {
+  row: SomeCaseInboxRow;
+  selectedCaseKey: string | null;
+  onSelectCase: (row: SomeCaseInboxRow, primary: SomeDraftRow) => void;
 };
 
-function SomeDraftCard({ draft, selected, onSelect, showChannel = false }: SomeDraftCardProps) {
-  const preview = firstLineOfSomeDraftBody(draft);
-  const source = someDraftSourceLabel(draft);
-  const updated = formatDraftTimestamp(draft.updatedAt);
+function SomeCaseInboxRowCard({ row, selectedCaseKey, onSelectCase }: SomeCaseInboxRowCardProps) {
+  const primary = pickPrimaryDraftForCase(row);
+  if (!primary) return null;
+
+  const quality = caseRowQualityLabel(row);
+  const channels = channelsOnRow(row);
+  const selected = selectedCaseKey === row.caseKey;
 
   return (
     <article
-      data-testid={`some-drafts-card-${draft.id}`}
+      data-testid={caseRowTestId(row.caseKey)}
+      data-some-case-key={row.caseKey}
       className={cn(
-        'scroll-mt-28 rounded-lg border bg-card text-sm shadow-sm transition-colors',
+        'rounded-lg border bg-card text-sm shadow-sm transition-colors',
         selected ? 'border-brand/50 bg-brand/5 ring-1 ring-brand/20' : 'border-border',
       )}
     >
       <button
         type="button"
-        className={cn('flex w-full min-h-[4.5rem] flex-col justify-center gap-0.5 px-3 py-2 text-left', 'hover:bg-muted/30')}
-        onClick={() => onSelect(draft)}
+        data-testid={`some-drafts-card-${primary.id}`}
+        className="flex w-full min-h-[4rem] flex-col justify-center gap-0.5 px-3 py-1.5 text-left hover:bg-muted/30"
+        onClick={() => onSelectCase(row, primary)}
       >
-        <span className="line-clamp-1 font-medium text-foreground">{source}</span>
-        <span className="line-clamp-1 text-xs text-muted-foreground">{preview}</span>
+        <span className="line-clamp-1 font-medium text-foreground">{row.displayTitle}</span>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
-          {showChannel ? (
+          <span className="inline-flex items-center gap-1" aria-label="Kanaler">
+            {channels.map((channel) => (
+              <SomeChannelIcon key={channel} channel={channel} size="sm" />
+            ))}
+          </span>
+          <span aria-hidden>·</span>
+          <span className={cn(quality.label === 'Klar' ? 'text-brand' : 'text-amber-800 dark:text-amber-200')}>
+            {quality.label}
+            {quality.detail ? ` — ${quality.detail}` : ''}
+          </span>
+          {row.threadPartsCount > 0 ? (
             <>
-              <span>{SOME_CHANNEL_LABELS[draft.channel]}</span>
               <span aria-hidden>·</span>
+              <span>
+                {row.threadPartsCount} tråd{row.threadPartsCount === 1 ? '' : 'deler'}
+              </span>
             </>
           ) : null}
-          <CompactStatusPill draft={draft} />
-          <span aria-hidden>·</span>
-          <time dateTime={draft.updatedAt}>{updated}</time>
         </span>
       </button>
     </article>
@@ -118,6 +113,8 @@ export type SomeDraftsInboxProps = {
   onSelect: (draft: SomeDraftRow) => void;
   headerSlot?: ReactNode;
   className?: string;
+  onArchiveWeakDrafts?: (ids: string[]) => Promise<void>;
+  archiveBusy?: boolean;
 };
 
 export function SomeDraftsInbox({
@@ -126,15 +123,37 @@ export function SomeDraftsInbox({
   onSelect,
   headerSlot,
   className,
+  onArchiveWeakDrafts,
+  archiveBusy = false,
 }: SomeDraftsInboxProps) {
   const [query, setQuery] = useState('');
   const [platformFilter, setPlatformFilter] = useState<SomeDraftsPlatformFilter>('alle');
   const [statusFilter, setStatusFilter] = useState<SomeDraftsStatusFilter>('alle');
-  const [perChannelVisible, setPerChannelVisible] = useState<
-    Partial<Record<PublishingSomeChannel, number>>
-  >({});
-  const [collapsedChannels, setCollapsedChannels] = useState<Set<PublishingSomeChannel>>(
-    () => new Set(),
+  const [showHidden, setShowHidden] = useState(false);
+  const [visibleCaseCount, setVisibleCaseCount] = useState(SOME_CASE_INBOX_VISIBLE_DEFAULT);
+
+  const selectedCaseKey = useMemo(() => {
+    if (!selectedId) return null;
+    const draft = drafts.find((d) => d.id === selectedId);
+    if (!draft) return null;
+    return draft.caseKey?.trim() || null;
+  }, [drafts, selectedId]);
+
+  const { classifications } = useMemo(() => classifyAllSomeDrafts(drafts), [drafts]);
+
+  const { rows: caseRows, superficialCount } = useMemo(
+    () => buildSomeCaseInboxRows(drafts, showHidden),
+    [drafts, showHidden],
+  );
+
+  const filteredRows = useMemo(
+    () => filterCaseInboxRows(caseRows, query, platformFilter, statusFilter),
+    [caseRows, platformFilter, query, statusFilter],
+  );
+
+  const { visible, hiddenCount, canShowFewer } = useMemo(
+    () => visibleCaseRowSlice(filteredRows, visibleCaseCount),
+    [filteredRows, visibleCaseCount],
   );
 
   const platformChipChannels = useMemo(() => platformChipOrderFromDrafts(drafts), [drafts]);
@@ -144,33 +163,33 @@ export function SomeDraftsInbox({
     [drafts, query, statusFilter],
   );
 
-  const filtered = useMemo(
-    () => filterSomeDraftsForInbox(drafts, query, platformFilter, statusFilter),
-    [drafts, platformFilter, query, statusFilter],
+  const weakIds = useMemo(
+    () => superficialDraftIdsToArchive(drafts, classifications),
+    [classifications, drafts],
   );
 
-  const groups = useMemo(() => groupSomeDraftsByChannel(filtered), [filtered]);
+  const visibleDraftCount = useMemo(() => {
+    return filteredRows.reduce((sum, row) => {
+      const visibleDrafts = row.allDrafts.filter((d) => {
+        const byFilter = filterSomeDraftsForInbox([d], query, platformFilter, statusFilter);
+        if (byFilter.length === 0) return false;
+        if (showHidden) return true;
+        return !classifications.get(d.id)?.superficial;
+      });
+      return sum + visibleDrafts.length;
+    }, 0);
+  }, [classifications, filteredRows, platformFilter, query, showHidden, statusFilter]);
 
-  const visibleCardCount = useMemo(
-    () =>
-      countRenderedSomeDraftCards({
-        filteredDrafts: filtered,
-        platformFilter,
-        groups,
-        perChannelVisible,
-        collapsedChannels,
-      }),
-    [collapsedChannels, filtered, groups, perChannelVisible, platformFilter],
-  );
-
-  const alleChannelCount = drafts.length;
+  const handleSelectCase = (row: SomeCaseInboxRow, primary: SomeDraftRow) => {
+    onSelect(primary);
+  };
 
   return (
     <section className={cn('min-w-0 space-y-2', className)} data-testid="some-drafts-inbox">
       {headerSlot}
 
       <div
-        className="sticky top-0 z-20 -mx-1 space-y-1.5 border-b border-border bg-background/95 px-1 pb-2 pt-0.5 backdrop-blur supports-[backdrop-filter]:bg-background/85"
+        className="sticky top-[var(--header-height,3rem)] z-20 -mx-1 space-y-1 border-b border-border bg-background/95 px-1 pb-1.5 pt-0 backdrop-blur supports-[backdrop-filter]:bg-background/85 max-md:top-0"
         data-testid="some-drafts-sticky-filters"
       >
         <div className="relative">
@@ -183,12 +202,12 @@ export function SomeDraftsInbox({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Søk utkast …"
-            className="min-h-10 pl-8 text-sm"
+            className="min-h-9 pl-8 text-sm"
             aria-label="Søk i SoMe-utkast"
           />
         </div>
         <div
-          className="flex gap-1.5 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex gap-1 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           role="toolbar"
           aria-label="Filtrer på kanal"
         >
@@ -196,7 +215,7 @@ export function SomeDraftsInbox({
             type="button"
             data-testid="some-drafts-filter-platform-alle"
             className={cn(
-              'shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium min-h-8',
+              'shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium min-h-8',
               platformFilter === 'alle'
                 ? 'border-brand bg-brand/10 text-brand'
                 : 'border-border bg-card text-muted-foreground',
@@ -204,7 +223,7 @@ export function SomeDraftsInbox({
             aria-pressed={platformFilter === 'alle'}
             onClick={() => setPlatformFilter('alle')}
           >
-            Alle kanaler ({alleChannelCount})
+            Alle ({drafts.length})
           </button>
           {platformChipChannels.map((platform) => {
             const active = platformFilter === platform;
@@ -215,7 +234,7 @@ export function SomeDraftsInbox({
                 type="button"
                 data-testid={`some-drafts-filter-platform-${platform}`}
                 className={cn(
-                  'shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium min-h-8',
+                  'shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium min-h-8',
                   active
                     ? 'border-brand bg-brand/10 text-brand'
                     : 'border-border bg-card text-muted-foreground',
@@ -229,7 +248,7 @@ export function SomeDraftsInbox({
           })}
         </div>
         <div
-          className="flex gap-1.5 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex gap-1 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           role="toolbar"
           aria-label="Filtrer på status"
         >
@@ -243,7 +262,7 @@ export function SomeDraftsInbox({
                   status === 'alle' ? 'some-drafts-filter-status-alle' : `some-drafts-filter-status-${status}`
                 }
                 className={cn(
-                  'shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium min-h-8',
+                  'shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium min-h-8',
                   active
                     ? 'border-brand bg-brand/10 text-brand'
                     : 'border-border bg-card text-muted-foreground',
@@ -257,129 +276,78 @@ export function SomeDraftsInbox({
           })}
         </div>
         <p className="text-[11px] text-muted-foreground" data-testid="some-drafts-counter">
-          {filtered.length === 0
-            ? 'Ingen utkast matcher filteret.'
-            : `Viser ${visibleCardCount} av ${filtered.length}`}
+          {filteredRows.length === 0
+            ? 'Ingen saker matcher filteret.'
+            : `Viser ${visible.length} av ${filteredRows.length} saker · ${visibleDraftCount} utkast`}
+          {superficialCount > 0 ? (
+            <>
+              {' · '}
+              <button
+                type="button"
+                className="font-medium text-brand hover:underline"
+                data-testid="some-drafts-toggle-hidden"
+                onClick={() => setShowHidden((v) => !v)}
+              >
+                {showHidden ? 'Skjul svake' : `Vis skjulte (${superficialCount})`}
+              </button>
+            </>
+          ) : null}
         </p>
       </div>
 
-      {filtered.length === 0 ? (
+      {weakIds.length > 0 && onArchiveWeakDrafts ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-9 w-full text-xs"
+          disabled={archiveBusy}
+          data-testid="some-drafts-archive-weak"
+          onClick={() => void onArchiveWeakDrafts(weakIds)}
+        >
+          Arkiver svake utkast ({weakIds.length})
+        </Button>
+      ) : null}
+
+      {filteredRows.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border bg-muted/20 px-4 py-8 text-center text-sm text-muted-foreground">
           Ingen SoMe-utkast å vise. Opprett et nytt eller juster søk og filtre.
         </p>
-      ) : platformFilter !== 'alle' ? (
-        <AdminAnimatedGroup list className="space-y-1.5">
-          {filtered.map((draft) => (
-            <SomeDraftCard
-              key={draft.id}
-              draft={draft}
-              selected={selectedId === draft.id}
-              onSelect={onSelect}
-              showChannel
-            />
-          ))}
-        </AdminAnimatedGroup>
       ) : (
-        <div className="space-y-4">
-          {groups.map((group) => {
-            const collapsed = collapsedChannels.has(group.channel);
-            const visibleLimit =
-              perChannelVisible[group.channel] ?? SOME_DRAFTS_INBOX_GROUP_COLLAPSE_DEFAULT;
-            const { visible, hiddenCount, canShowFewer } = visibleDraftsInGroup(
-              group.drafts,
-              visibleLimit,
-            );
-            return (
-              <section
-                key={group.channel}
-                aria-labelledby={`some-drafts-group-${group.channel}`}
-                data-testid={`some-drafts-group-${group.channel}`}
-                data-group-collapsed={collapsed ? 'true' : 'false'}
-                data-group-visible-limit={String(visibleLimit)}
-              >
-                <header
-                  id={`some-drafts-group-${group.channel}`}
-                  className="mb-1.5 flex items-center gap-1"
-                >
-                  <button
-                    type="button"
-                    className="flex min-h-9 flex-1 items-center gap-2 rounded-lg px-1 text-left hover:bg-muted/40"
-                    aria-expanded={!collapsed}
-                    data-testid={`some-drafts-toggle-group-${group.channel}`}
-                    onClick={() => {
-                      setCollapsedChannels((prev) => {
-                        const next = new Set(prev);
-                        if (next.has(group.channel)) next.delete(group.channel);
-                        else next.add(group.channel);
-                        return next;
-                      });
-                    }}
-                  >
-                    <SomeChannelIcon channel={group.channel} size="sm" />
-                    <h4 className="text-sm font-semibold text-foreground">
-                      {group.label}{' '}
-                      <span className="font-normal text-muted-foreground">({group.drafts.length})</span>
-                    </h4>
-                    <ChevronDown
-                      className={cn(
-                        'ml-auto size-4 text-muted-foreground transition-transform',
-                        collapsed && '-rotate-90',
-                      )}
-                      aria-hidden
-                    />
-                  </button>
-                </header>
-                {!collapsed ? (
-                  <>
-                    <AdminAnimatedGroup list className="space-y-1.5">
-                      {visible.map((draft) => (
-                        <SomeDraftCard
-                          key={draft.id}
-                          draft={draft}
-                          selected={selectedId === draft.id}
-                          onSelect={onSelect}
-                        />
-                      ))}
-                    </AdminAnimatedGroup>
-                    {hiddenCount > 0 ? (
-                      <button
-                        type="button"
-                        className="mt-1 min-h-10 w-full rounded-lg text-sm font-medium text-brand hover:bg-muted/40"
-                        data-testid={`some-drafts-vis-flere-${group.channel}`}
-                        onClick={() => {
-                          setPerChannelVisible((prev) => ({
-                            ...prev,
-                            [group.channel]:
-                              (prev[group.channel] ?? SOME_DRAFTS_INBOX_GROUP_COLLAPSE_DEFAULT) +
-                              SOME_DRAFTS_INBOX_GROUP_EXPAND_BATCH,
-                          }));
-                        }}
-                      >
-                        Vis flere ({hiddenCount})
-                      </button>
-                    ) : null}
-                    {canShowFewer && hiddenCount === 0 ? (
-                      <button
-                        type="button"
-                        className="mt-1 min-h-10 w-full rounded-lg text-sm font-medium text-muted-foreground hover:bg-muted/40"
-                        data-testid={`some-drafts-vis-faerre-${group.channel}`}
-                        onClick={() => {
-                          setPerChannelVisible((prev) => {
-                            const next = { ...prev };
-                            delete next[group.channel];
-                            return next;
-                          });
-                        }}
-                      >
-                        Vis færre
-                      </button>
-                    ) : null}
-                  </>
-                ) : null}
-              </section>
-            );
-          })}
-        </div>
+        <>
+          <AdminAnimatedGroup list className="space-y-1" data-testid="some-case-inbox-list">
+            {visible.map((row) => (
+              <SomeCaseInboxRowCard
+                key={row.caseKey}
+                row={row}
+                selectedCaseKey={selectedCaseKey}
+                onSelectCase={handleSelectCase}
+              />
+            ))}
+          </AdminAnimatedGroup>
+          {hiddenCount > 0 ? (
+            <button
+              type="button"
+              className="min-h-10 w-full rounded-lg text-sm font-medium text-brand hover:bg-muted/40"
+              data-testid="some-case-inbox-vis-flere"
+              onClick={() =>
+                setVisibleCaseCount((c) => c + SOME_CASE_INBOX_VISIBLE_BATCH)
+              }
+            >
+              Vis mer ({hiddenCount})
+            </button>
+          ) : null}
+          {canShowFewer && hiddenCount === 0 ? (
+            <button
+              type="button"
+              className="min-h-10 w-full rounded-lg text-sm text-muted-foreground hover:bg-muted/40"
+              data-testid="some-case-inbox-vis-faerre"
+              onClick={() => setVisibleCaseCount(SOME_CASE_INBOX_VISIBLE_DEFAULT)}
+            >
+              Vis færre
+            </button>
+          ) : null}
+        </>
       )}
     </section>
   );

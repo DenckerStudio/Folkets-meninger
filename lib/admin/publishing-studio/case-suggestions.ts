@@ -1,8 +1,10 @@
 import type { SomeDraftRow } from '@/lib/admin/publishing-studio/service';
 import { resolveCanonicalCaseKey } from '@/lib/admin/publishing-studio/some-motor/canonical-case';
 import { isSomeQualityGatePassed, qualityGateReasons } from '@/lib/admin/publishing-studio/some-motor/quality-gate-pass';
-import type { PublishingStudioUiSomeChannel } from '@/lib/admin/publishing-studio/channels';
-import { isPublishingStudioUiSomeChannel } from '@/lib/admin/publishing-studio/channels';
+import {
+  PUBLISHING_SOME_CHANNELS,
+  type PublishingSomeChannel,
+} from '@/lib/admin/publishing-studio/channels';
 import { mirrorBodyTextFromThreadParts } from '@/lib/admin/publishing-studio/some-motor/thread-publish-sync';
 
 export type SomeCaseSuggestion = {
@@ -10,7 +12,7 @@ export type SomeCaseSuggestion = {
   relatedTitle: string | null;
   relatedKind: SomeDraftRow['relatedKind'];
   relatedId: string | null;
-  draftsByChannel: Partial<Record<PublishingStudioUiSomeChannel, SomeDraftRow>>;
+  draftsByChannel: Partial<Record<PublishingSomeChannel, SomeDraftRow>>;
   qualityOk: boolean;
   qualityReasons: string[];
   threadPartsCount: number;
@@ -69,9 +71,12 @@ export function groupSomeDraftsIntoCaseSuggestions(drafts: SomeDraftRow[]): Some
     const sorted = [...rows].sort(
       (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
     );
-    const draftsByChannel: Partial<Record<PublishingStudioUiSomeChannel, SomeDraftRow>> = {};
+    const draftsByChannel: Partial<Record<PublishingSomeChannel, SomeDraftRow>> = {};
     for (const row of sorted) {
-      if (isPublishingStudioUiSomeChannel(row.channel) && !draftsByChannel[row.channel]) {
+      if (
+        (PUBLISHING_SOME_CHANNELS as readonly string[]).includes(row.channel) &&
+        !draftsByChannel[row.channel]
+      ) {
         draftsByChannel[row.channel] = row;
       }
     }

@@ -16,6 +16,7 @@ import { WeeklyHtmlSandboxPreview } from '@/components/admin/publishing-studio/w
 import { WorkflowStatusBadge } from '@/components/admin/publishing-studio/workflow-status-badge';
 import { PublishingCaseSuggestionsPanel } from '@/components/admin/publishing-studio/publishing-case-suggestions-panel';
 import { SomeDraftsInbox } from '@/components/admin/publishing-studio/some-drafts-inbox';
+import { resolveDraftCaseKey } from '@/lib/admin/publishing-studio/some-case-inbox';
 import { ShortLinkCopyButton } from '@/components/admin/publishing-studio/short-link-copy-button';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { publishingDraftApprovedForExternalSync } from '@/lib/admin/publishing-studio/draft-state';
@@ -152,6 +153,14 @@ export function PublishingStudioClient({
     () => someDrafts.find((draft) => draft.id === selectedSomeId) ?? null,
     [someDrafts, selectedSomeId],
   );
+
+  const caseDraftsForSelected = useMemo(() => {
+    if (!selectedSome) return [] as SomeDraftRow[];
+    const caseKey = resolveDraftCaseKey(selectedSome);
+    return someDrafts
+      .filter((d) => d.workflowStatus !== 'avvist' && resolveDraftCaseKey(d) === caseKey)
+      .sort((a, b) => a.channel.localeCompare(b.channel));
+  }, [selectedSome, someDrafts]);
   const selectedNewsletter = useMemo(
     () => newsletterDrafts.find((draft) => draft.id === selectedNewsletterId) ?? null,
     [newsletterDrafts, selectedNewsletterId],
@@ -340,6 +349,43 @@ export function PublishingStudioClient({
       }
       setStudioMessage(
         `SoMe-motor ferdig: ${json.createdCount ?? 0} nye utkast, ${json.skippedCount ?? 0} hoppet over (ingen auto-publisering).`,
+        'success',
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const archiveWeakSomeDrafts = async (ids: string[]) => {
+    if (ids.length === 0) return;
+    setBusy(true);
+    setStudioMessage(null, 'info');
+    try {
+      for (const id of ids) {
+        const res = await fetch(
+          `/api/admin/publishing-studio/some-drafts/${encodeURIComponent(id)}`,
+          {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ workflow_status: 'avvist' }),
+          },
+        );
+        if (!res.ok) {
+          const json = (await res.json()) as { error?: string };
+          setStudioMessage(json.error ?? 'Kunne ikke arkivere svake utkast.', 'error');
+          return;
+        }
+      }
+      const idSet = new Set(ids);
+      setSomeDrafts((prev) =>
+        prev.map((d) => (idSet.has(d.id) ? { ...d, workflowStatus: 'avvist' } : d)),
+      );
+      if (selectedSomeId && idSet.has(selectedSomeId)) {
+        setSelectedSomeId(null);
+        setSomeSheetOpen(false);
+      }
+      setStudioMessage(
+        `${ids.length} svake utkast er arkivert (kan gjenåpnes ved å vise avviste).`,
         'success',
       );
     } finally {
@@ -656,7 +702,7 @@ export function PublishingStudioClient({
   };
 
   return (
-    <div className="space-y-6" lang="nb-NO">
+    <div className="space-y-6 max-md:space-y-3" lang="nb-NO">
       <PublishingIntegrationStatusBanner capabilities={capabilities} />
 
       <div
@@ -732,14 +778,16 @@ export function PublishingStudioClient({
               drafts={someDrafts}
               selectedId={selectedSomeId}
               onSelect={handleSomeDraftSelect}
+              onArchiveWeakDrafts={archiveWeakSomeDrafts}
+              archiveBusy={busy}
               headerSlot={
                 <>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <h3
                       id={`${tablistId}-some`}
-                      className="text-base font-semibold text-foreground"
+                      className="text-base font-semibold text-foreground max-md:text-[0.9375rem]"
                     >
-                      Dine SoMe-utkast
+                      SoMe-utkast per sak
                     </h3>
                     <Button
                       type="button"
@@ -803,7 +851,7 @@ export function PublishingStudioClient({
             {!someTableMissing ? (
               <StudioMobileCollapsible
                 className="lg:hidden"
-                title="Sakforslag og planlagte innlegg"
+                title="Autopublisering (prøve) og planlagte innlegg"
                 count={caseSuggestionsCount}
                 defaultOpen={false}
                 testId="some-case-suggestions-mobile"
@@ -815,7 +863,14 @@ export function PublishingStudioClient({
 
           <div className="hidden space-y-6 lg:block">
             {!someTableMissing ? (
-              <PublishingCaseSuggestionsPanel onSummaryChange={setCaseSuggestionsCount} />
+              <StudioMobileCollapsible
+                title="Autopublisering (prøve) og planlagte innlegg"
+                count={caseSuggestionsCount}
+                defaultOpen={false}
+                testId="some-case-suggestions-desktop"
+              >
+                <PublishingCaseSuggestionsPanel onSummaryChange={setCaseSuggestionsCount} />
+              </StudioMobileCollapsible>
             ) : null}
             {!selectedSome ? (
               <p className="text-sm text-muted-foreground">
@@ -824,6 +879,8 @@ export function PublishingStudioClient({
             ) : (
               <SomeDraftEditorPanel
                 selectedSome={selectedSome}
+                caseChannelDrafts={caseDraftsForSelected}
+                onSelectCaseChannelDraft={handleSomeDraftSelect}
                 someForm={someForm}
                 setSomeForm={setSomeForm}
                 someChannelOptions={someChannelOptions}
@@ -840,6 +897,7 @@ export function PublishingStudioClient({
                 postizCalendarConfigured={postizCalendarConfigured}
                 message={message}
                 messageTone={messageTone}
+                compactActions
                 onSave={() => void saveSomeDraft()}
                 onSubmitForApproval={() => void submitSomeForApproval()}
                 onSendToPostiz={() => void sendSomeDraftToPostiz()}
@@ -858,6 +916,8 @@ export function PublishingStudioClient({
                 {selectedSome ? (
                   <SomeDraftEditorPanel
                     selectedSome={selectedSome}
+                    caseChannelDrafts={caseDraftsForSelected}
+                    onSelectCaseChannelDraft={handleSomeDraftSelect}
                     someForm={someForm}
                     setSomeForm={setSomeForm}
                     someChannelOptions={someChannelOptions}
@@ -875,6 +935,7 @@ export function PublishingStudioClient({
                     message={message}
                     messageTone={messageTone}
                     collapsibleExtras
+                    compactActions
                     onSave={() => void saveSomeDraft()}
                     onSubmitForApproval={() => void submitSomeForApproval()}
                     onSendToPostiz={() => void sendSomeDraftToPostiz()}
