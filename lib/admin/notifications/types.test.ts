@@ -19,6 +19,15 @@ const absoluteUrl = notifyAdminInputSchema.safeParse({
 });
 assert.equal(absoluteUrl.success, false);
 
+const backslashBypass = notifyAdminInputSchema.safeParse({
+  type: 'ops_error',
+  severity: 'error',
+  title: 'Driftsfeil',
+  body: 'Pipeline feilet',
+  url: '/\\evil.example',
+});
+assert.equal(backslashBypass.success, false);
+
 const badType = notifyAdminInputSchema.safeParse({
   type: 'unknown',
   severity: 'info',

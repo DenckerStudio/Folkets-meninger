@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  isSafeAdminNotificationRelativeUrl,
+  resolveAdminNotificationUrlOrigin,
+} from '@/lib/admin/notifications/sw-client';
 
 export const ADMIN_NOTIFICATION_TYPES = [
   'approval',
@@ -25,9 +29,12 @@ export const notifyAdminInputSchema = z.object({
         .string()
         .trim()
         .max(2000)
-        .refine((value) => value.startsWith('/') && !value.startsWith('//') && !value.includes('://'), {
-          message: 'url må være en relativ sti som starter med /',
-        }),
+        .refine(
+          (value) => isSafeAdminNotificationRelativeUrl(value, resolveAdminNotificationUrlOrigin()),
+          {
+            message: 'url må være en relativ sti som starter med /',
+          },
+        ),
       z.null(),
       z.literal(''),
     ])

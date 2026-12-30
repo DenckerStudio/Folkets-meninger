@@ -2,22 +2,34 @@
 const SHELL_CACHE = 'fm-admin-shell-v1';
 const SHELL_URLS = ['/offline'];
 
-function isAllowedNotificationClickUrl(href) {
+const UNSAFE_URL_CHARS = /[\u0000-\u001F\u007F\\]/;
+
+function isAllowedNotificationClickUrl(href, origin) {
   if (href == null || href === '') return false;
-  if (!href.startsWith('/')) return false;
-  if (href.startsWith('//')) return false;
-  if (href.includes('://')) return false;
-  return true;
+  if (typeof href !== 'string') return false;
+  const value = href.trim();
+  if (!value.startsWith('/')) return false;
+  if (value.startsWith('//')) return false;
+  if (value.includes('://')) return false;
+  if (UNSAFE_URL_CHARS.test(value)) return false;
+  try {
+    const resolved = new URL(value, origin);
+    if (resolved.origin !== origin) return false;
+    if (resolved.protocol !== 'http:' && resolved.protocol !== 'https:') return false;
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-function resolveNotificationClickPath(href) {
-  if (!isAllowedNotificationClickUrl(href)) {
+function resolveNotificationClickPath(href, origin) {
+  if (!isAllowedNotificationClickUrl(href, origin)) {
     return '/dashboard/admin/varsler';
   }
-  return href;
+  return href.trim();
 }
 
-function parsePushEventPayload(raw) {
+function parsePushEventPayload(raw, origin) {
   if (raw == null || typeof raw !== 'object') return null;
   const title = typeof raw.title === 'string' ? raw.title.trim() : '';
   if (!title) return null;
@@ -26,7 +38,8 @@ function parsePushEventPayload(raw) {
     if (typeof raw.data.id === 'string') data.id = raw.data.id;
     if (typeof raw.data.type === 'string') data.type = raw.data.type;
     if (raw.data.url === null || typeof raw.data.url === 'string') {
-      data.url = isAllowedNotificationClickUrl(raw.data.url) ? raw.data.url : null;
+      const url = raw.data.url;
+      data.url = isAllowedNotificationClickUrl(url, origin) ? url.trim() : null;
     }
   }
   return { title, data };
@@ -69,7 +82,7 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
   let payload = null;
   try {
-    payload = event.data ? parsePushEventPayload(event.data.json()) : null;
+    payload = event.data ? parsePushEventPayload(event.data.json(), self.location.origin) : null;
   } catch {
     payload = null;
   }
@@ -91,7 +104,7 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetPath = resolveNotificationClickPath(event.notification.data?.url);
+  const targetPath = resolveNotificationClickPath(event.notification.data?.url, self.location.origin);
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clients) => {

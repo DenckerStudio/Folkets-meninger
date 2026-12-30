@@ -13,22 +13,61 @@ export type ParsedPushPayload = {
   data: PushPayloadData;
 };
 
-export function isAllowedNotificationClickUrl(href: string | null | undefined): boolean {
-  if (href == null || href === '') return false;
-  if (!href.startsWith('/')) return false;
-  if (href.startsWith('//')) return false;
-  if (href.includes('://')) return false;
-  return true;
+const UNSAFE_URL_CHARS = /[\u0000-\u001F\u007F\\]/;
+
+export function resolveAdminNotificationUrlOrigin(): string {
+  const candidate =
+    process.env.NEXT_PUBLIC_APP_URL?.trim() || process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (candidate) {
+    try {
+      return new URL(candidate).origin;
+    } catch {
+      // fall through
+    }
+  }
+  return 'https://fm-admin.local';
 }
 
-export function resolveNotificationClickPath(href: string | null | undefined): string {
-  if (typeof href !== 'string' || !isAllowedNotificationClickUrl(href)) {
+export function isSafeAdminNotificationRelativeUrl(
+  href: string | null | undefined,
+  origin: string,
+): boolean {
+  if (href == null || href === '') return false;
+  if (typeof href !== 'string') return false;
+  const value = href.trim();
+  if (!value.startsWith('/')) return false;
+  if (value.startsWith('//')) return false;
+  if (value.includes('://')) return false;
+  if (UNSAFE_URL_CHARS.test(value)) return false;
+
+  try {
+    const resolved = new URL(value, origin);
+    if (resolved.origin !== origin) return false;
+    if (resolved.protocol !== 'http:' && resolved.protocol !== 'https:') return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function isAllowedNotificationClickUrl(
+  href: string | null | undefined,
+  origin: string,
+): boolean {
+  return isSafeAdminNotificationRelativeUrl(href, origin);
+}
+
+export function resolveNotificationClickPath(
+  href: string | null | undefined,
+  origin: string,
+): string {
+  if (typeof href !== 'string' || !isSafeAdminNotificationRelativeUrl(href, origin)) {
     return '/dashboard/admin/varsler';
   }
-  return href;
+  return href.trim();
 }
 
-export function parsePushEventPayload(raw: unknown): ParsedPushPayload | null {
+export function parsePushEventPayload(raw: unknown, origin: string): ParsedPushPayload | null {
   if (raw == null || typeof raw !== 'object') return null;
   const record = raw as Record<string, unknown>;
   const title = typeof record.title === 'string' ? record.title.trim() : '';
@@ -40,8 +79,10 @@ export function parsePushEventPayload(raw: unknown): ParsedPushPayload | null {
     const d = dataRaw as Record<string, unknown>;
     if (typeof d.id === 'string') data.id = d.id;
     if (typeof d.type === 'string') data.type = d.type;
-    if (d.url === null || typeof d.url === 'string') {
-      data.url = isAllowedNotificationClickUrl(d.url) ? d.url : null;
+    if (d.url === null) {
+      data.url = null;
+    } else if (typeof d.url === 'string') {
+      data.url = isSafeAdminNotificationRelativeUrl(d.url, origin) ? d.url.trim() : null;
     }
   }
 

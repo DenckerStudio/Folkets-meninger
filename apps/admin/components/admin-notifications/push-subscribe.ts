@@ -13,7 +13,8 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 
 export function isIosDevice(): boolean {
   if (typeof navigator === 'undefined') return false;
-  return /iphone|ipad|ipod/i.test(navigator.userAgent);
+  if (/iphone|ipad|ipod/i.test(navigator.userAgent)) return true;
+  return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
 }
 
 export function isStandaloneDisplayMode(): boolean {

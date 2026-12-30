@@ -4,6 +4,15 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { ADMIN_NOTIFICATION_TYPES, type AdminNotificationType } from '@/lib/admin/notifications/types';
 import { ADMIN_NOTIFICATION_TYPE_LABELS_NB } from '@/lib/admin/notifications/labels';
+import {
+  isSafeAdminNotificationRelativeUrl,
+  resolveAdminNotificationUrlOrigin,
+} from '@/lib/admin/notifications/sw-client';
+
+function notificationLinkOrigin(): string {
+  if (typeof window !== 'undefined') return window.location.origin;
+  return resolveAdminNotificationUrlOrigin();
+}
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
@@ -181,7 +190,7 @@ export function AdminVarslerClient() {
       <section className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6">
         <h2 className="text-lg font-semibold text-foreground">Typer</h2>
         <p className="text-sm text-muted-foreground">
-          Velg hvilke varsler du vil motta på denne enheten.
+          Velg hvilke varsler du vil motta (gjelder din bruker på tvers av enheter).
         </p>
         <ul className="space-y-3">
           {ADMIN_NOTIFICATION_TYPES.map((type) => {
@@ -231,8 +240,12 @@ export function AdminVarslerClient() {
                     </p>
                     <p className="font-medium text-foreground">{item.title}</p>
                     <p className="text-sm text-muted-foreground">{item.body}</p>
-                    {item.url ? (
-                      <Link href={item.url} className="text-sm font-medium text-brand underline-offset-4 hover:underline">
+                    {item.url &&
+                    isSafeAdminNotificationRelativeUrl(item.url, notificationLinkOrigin()) ? (
+                      <Link
+                        href={item.url}
+                        className="text-sm font-medium text-brand underline-offset-4 hover:underline"
+                      >
                         Åpne
                       </Link>
                     ) : null}
