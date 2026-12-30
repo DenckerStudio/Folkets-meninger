@@ -1,8 +1,11 @@
 import { AdminVarslerClient } from '@/admin-components/admin-notifications/admin-varsler-client';
+import { requireAdminPage } from '@/lib/admin/gate';
+import { adminHubRoutes } from '@/lib/admin/hub-routes';
 
 export const dynamic = 'force-dynamic';
 
-export default function AdminVarslerPage() {
+export default async function AdminVarslerPage() {
+  await requireAdminPage(adminHubRoutes.varsler);
   return (
     <div className="space-y-2">
       <div>
