@@ -1,8 +1,5 @@
 import { generateWithAnswerLlm } from '@/lib/blog/answer-llm';
-import {
-  formatPropositionSubjectHint,
-  quoteTouchesPropositionSubject,
-} from '@/lib/admin/research/sakssok/proposition-subject';
+import { formatPropositionSubjectHint } from '@/lib/admin/research/sakssok/proposition-subject';
 
 export type StrictJudgmentLlmOptions = {
   fetchImpl?: typeof fetch;
@@ -15,6 +12,10 @@ export type ArgumentJudgmentCandidate = {
 };
 
 export type ArgumentRelevance = 'direct' | 'indirect' | 'none';
+
+export type ClassifiedArgumentJudgmentCandidate = ArgumentJudgmentCandidate & {
+  argument_relevance: ArgumentRelevance;
+};
 
 export type StrictArgumentJudgment = {
   n: number;
@@ -38,7 +39,7 @@ export type JudgmentContext = {
 
 const STRICT_JUDGMENT_CHUNK_SIZE = 6;
 
-/** Tokens som ikke skal forekomme i judge-prompt (topic-specific skjuling). */
+/** Tokens som ikke skal forekomme i judge-prompt eller topic-spesifikk judge-kode. */
 export const STRICT_JUDGMENT_PROMPT_FORBIDDEN_TOKENS = [
   'førerstøttesystem',
   'bompenger',
@@ -61,8 +62,13 @@ export function normalizeArgumentRelevance(raw: string | undefined): ArgumentRel
   return 'none';
 }
 
-export function argumentRelevanceKeepsQuote(relevance: ArgumentRelevance): boolean {
+export function argumentRelevanceInMainLists(relevance: ArgumentRelevance): boolean {
   return relevance === 'direct' || relevance === 'indirect';
+}
+
+/** @deprecated bruk argumentRelevanceInMainLists */
+export function argumentRelevanceKeepsQuote(relevance: ArgumentRelevance): boolean {
+  return argumentRelevanceInMainLists(relevance);
 }
 
 export function buildStrictArgumentJudgmentPrompt(input: {
@@ -106,6 +112,9 @@ For hvert sitat, sett argument_relevance til én av:
 - "direct": sitatets hovedpoeng er et normativt argument for eller mot proposisjonen om specific subject.
 - "indirect": sitatet er normativt om tiltakets mål, virkninger, alternativer, omfordeling, risiko eller verdiprioriteringer som tydelig bærer på om man bør svare ja eller nei på proposisjonen om specific subject — også når formuleringen er generell, men fortsatt om samme tiltak eller samme politiske valg.
 - "none": sitatet er ikke om proposisjonen for specific subject — bakgrunnsfakta, rene prosjektbeskrivelser eller nytte uten stilling til innkreving, finansiering eller avgifter som proposisjonen handler om, generelle teknologipoeng eller risikovurderinger uten kobling til det navngitte subjectet (f.eks. bred klasse der specific subject er ett produkt), ren fakta om at noen andre har uttrykt bekymring uten egen normativ konklusjon om subjectet her, historikk/økologi uten normativ konklusjon om proposisjonen, eller andre land/andre saker uten kobling hit.
+
+«indirect» og «direct» krever normativt innhold i sitatet (stilling, advarsel, prioritering, anbefaling) — ikke bare informasjon om hva som finnes, hva andre har sagt, eller generelle muligheter uten konklusjon for specific subject.
+Når specific subject er ett navngitt produkt eller tiltak, og sitatet handler om en bred kategori uten å knytte stillingen til specific subject, skal det være «none».
 
 Verdi-, mål- og risikoutsagn som tydelig bærer på proposisjonen om specific subject skal være "direct" eller "indirect", ikke "none".
 Når sitatet er normativt om tiltakets mål, virkninger eller alternativer for specific subject, og du er i tvil mellom "indirect" og "none", velg "indirect".
@@ -165,7 +174,7 @@ export function parseStrictArgumentJudgmentJson(
     if (argument_relevance === 'none' && row.addresses_proposition === true) {
       argument_relevance = 'direct';
     }
-    const addresses_proposition = argumentRelevanceKeepsQuote(argument_relevance);
+    const addresses_proposition = argumentRelevanceInMainLists(argument_relevance);
     const s = (row.stance ?? '').toString().trim().toLowerCase();
     const stance: StrictArgumentJudgment['stance'] =
       s === 'for' || s === 'against' || s === 'none' ? s : 'none';
@@ -178,41 +187,39 @@ export function parseStrictArgumentJudgmentJson(
   return { proposition, specific_subject, scope, judgments };
 }
 
-function requiresNamedSubjectTokenAnchor(problemStatement: string): boolean {
-  return /\b(tesla|fsd)\b/iu.test(problemStatement);
+export function classifyStrictArgumentJudgments(
+  candidates: ArgumentJudgmentCandidate[],
+  result: StrictArgumentJudgmentResult,
+): ClassifiedArgumentJudgmentCandidate[] {
+  const byN = new Map(result.judgments.map((j) => [j.n, j]));
+  return candidates.map((arg, idx) => {
+    const j = byN.get(idx + 1);
+    const argument_relevance = j?.argument_relevance ?? 'none';
+    let stance: 'for' | 'against' = arg.stance;
+    if (j && (j.stance === 'for' || j.stance === 'against')) {
+      stance = j.stance;
+    }
+    return { ...arg, stance, argument_relevance };
+  });
 }
 
-function quoteAnchorsToProblemSubject(quote: string, problemStatement: string): boolean {
-  if (quoteTouchesPropositionSubject(quote, problemStatement)) return true;
-  const p = problemStatement.toLowerCase();
-  if (p.includes('bompenger') || p.includes('bompengar')) {
-    return /timesregel|timesregistrering|bompenge|innkreving|innkrev|belastning/iu.test(quote);
-  }
-  return false;
-}
-
+/** @deprecated bruk classifyStrictArgumentJudgments */
 export function applyStrictArgumentJudgments(
   candidates: ArgumentJudgmentCandidate[],
   result: StrictArgumentJudgmentResult,
-  sourceText: string,
-  problemStatement?: string,
 ): ArgumentJudgmentCandidate[] {
-  const byN = new Map(result.judgments.map((j) => [j.n, j]));
-  const out: ArgumentJudgmentCandidate[] = [];
-  const anchorProblem = problemStatement?.trim() ?? '';
-  const enforceAnchor =
-    anchorProblem.length > 0 &&
-    (requiresNamedSubjectTokenAnchor(anchorProblem) ||
-      anchorProblem.toLowerCase().includes('bompenger') ||
-      anchorProblem.toLowerCase().includes('bompengar'));
-  candidates.forEach((arg, idx) => {
-    const j = byN.get(idx + 1);
-    if (!j?.addresses_proposition) return;
-    if (j.stance !== 'for' && j.stance !== 'against') return;
-    if (enforceAnchor && !quoteAnchorsToProblemSubject(arg.quote, anchorProblem)) return;
-    out.push({ ...arg, stance: j.stance });
-  });
-  return out;
+  return classifyStrictArgumentJudgments(candidates, result)
+    .filter((c) => argumentRelevanceInMainLists(c.argument_relevance))
+    .map(({ argument_relevance: _r, ...rest }) => rest);
+}
+
+export function assertNoForbiddenJudgeTopicTokens(source: string, label: string): void {
+  const lower = source.toLowerCase();
+  for (const token of STRICT_JUDGMENT_PROMPT_FORBIDDEN_TOKENS) {
+    if (lower.includes(token.toLowerCase())) {
+      throw new Error(`${label} must not contain topic token: ${token}`);
+    }
+  }
 }
 
 export async function judgeArgumentsWithStrictLocalAi(
@@ -224,7 +231,7 @@ export async function judgeArgumentsWithStrictLocalAi(
     candidates: ArgumentJudgmentCandidate[];
   },
   llm: StrictJudgmentLlmOptions = {},
-): Promise<ArgumentJudgmentCandidate[]> {
+): Promise<ClassifiedArgumentJudgmentCandidate[]> {
   if (input.candidates.length === 0) return [];
 
   const sourceExcerpt = input.sourceText.trim().slice(0, 12_000);
@@ -265,7 +272,9 @@ export async function judgeArgumentsWithStrictLocalAi(
     }
   }
 
-  if (allJudgments.length === 0) return [];
+  if (allJudgments.length === 0) {
+    return input.candidates.map((c) => ({ ...c, argument_relevance: 'none' as const }));
+  }
 
   const merged: StrictArgumentJudgmentResult = {
     proposition: sharedContext.proposition,
@@ -273,10 +282,5 @@ export async function judgeArgumentsWithStrictLocalAi(
     scope: sharedContext.scope,
     judgments: allJudgments,
   };
-  return applyStrictArgumentJudgments(
-    input.candidates,
-    merged,
-    sourceExcerpt,
-    input.problemStatement,
-  );
+  return classifyStrictArgumentJudgments(input.candidates, merged);
 }

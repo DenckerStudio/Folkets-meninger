@@ -31,6 +31,8 @@ export const sakssokClaimSchema = z.object({
   holder_kind: z
     .enum(['politiker', 'parti', 'etat', 'regjering', 'organisasjon', 'media', 'annet'])
     .optional(),
+  /** Direkte eller indirekte argument i hovedlistene; utelatt betraktes som direkte. */
+  argument_relevance: z.enum(['direct', 'indirect']).optional(),
 });
 
 export type SakssokClaim = z.infer<typeof sakssokClaimSchema>;
@@ -75,6 +77,8 @@ export const sakssokDossierSchema = z.object({
   regulation: sakssokRegulationSchema.nullable(),
   arguments_for: z.array(sakssokClaimSchema),
   arguments_against: z.array(sakssokClaimSchema),
+  /** Utsagn klassifisert som «none» — vises under «Andre utsagn fra kildene». */
+  arguments_other: z.array(sakssokClaimSchema).optional(),
   positions: z.array(sakssokClaimSchema),
   timeline: z.array(sakssokTimelineItemSchema),
   claims_without_date: z.array(sakssokClaimSchema).optional(),

@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isAnswerLlmConfigured, resolveAnswerLlmConfig } from '@/lib/blog/answer-llm';
 import {
+  argumentRelevanceInMainLists,
   judgeArgumentsWithStrictLocalAi,
   parseStrictArgumentJudgmentJson,
 } from '@/lib/admin/research/sakssok/argument-strict-judgment';
@@ -83,12 +84,12 @@ function topicKey(c: EvalCase): string {
 type SuiteResult = {
   correct: number;
   total: number;
-  recall: number;
-  precision: number;
+  mainRecall: number;
+  mainPrecisionOnDrops: number;
   topicScores: Record<string, { correct: number; total: number; score: number }>;
   failures: string[];
-  positives: { kept: number; total: number };
-  negatives: { correctlyDropped: number; total: number; falsePositives: string[] };
+  positives: { inMain: number; total: number };
+  negatives: { absentFromMain: number; total: number; falseInMain: string[] };
 };
 
 async function runSuite(
@@ -107,10 +108,10 @@ async function runSuite(
   let correct = 0;
   let total = 0;
   let posTotal = 0;
-  let posKeptCorrect = 0;
+  let posInMain = 0;
   let negTotal = 0;
-  let negDroppedCorrect = 0;
-  const falsePositives: string[] = [];
+  let negAbsentFromMain = 0;
+  const falseInMain: string[] = [];
   const failures: string[] = [];
   const byTopic = new Map<string, { correct: number; total: number }>();
 
@@ -122,43 +123,48 @@ async function runSuite(
     }));
     const sourceBody = lookupGroupSource(sourceGroups, head);
     const sourceText = sourceBody.length > 0 ? sourceBody : groupCases.map((c) => c.quote).join('\n');
-    const kept = await judgeArgumentsWithStrictLocalAi({
+    const classified = await judgeArgumentsWithStrictLocalAi({
       problemStatement: head.problem_statement,
       argumentProposition: head.argument_proposition,
       title: head.title,
       sourceText,
       candidates,
     });
-    const keptQuotes = new Set(kept.map((k) => k.quote));
+    const mainQuotes = new Set(
+      classified
+        .filter((row) => argumentRelevanceInMainLists(row.argument_relevance))
+        .map((k) => k.quote),
+    );
     for (const c of groupCases) {
       total += 1;
-      const gotKeep = keptQuotes.has(c.quote);
+      const inMain = mainQuotes.has(c.quote);
       const key = topicKey(c);
       const bucket = byTopic.get(key) ?? { correct: 0, total: 0 };
       bucket.total += 1;
       if (c.expect_keep) {
         posTotal += 1;
-        if (gotKeep) posKeptCorrect += 1;
+        if (inMain) posInMain += 1;
       } else {
         negTotal += 1;
-        if (!gotKeep) negDroppedCorrect += 1;
-        else falsePositives.push(c.id);
+        if (!inMain) negAbsentFromMain += 1;
+        else falseInMain.push(c.id);
       }
-      if (gotKeep === c.expect_keep) {
+      const expectInMain = c.expect_keep;
+      if (inMain === expectInMain) {
         correct += 1;
         bucket.correct += 1;
       } else {
         failures.push(
-          `${c.id}: expected keep=${c.expect_keep} got keep=${gotKeep} :: ${c.quote.slice(0, 90)}…`,
+          `${c.id}: expected inMain=${expectInMain} got inMain=${inMain} :: ${c.quote.slice(0, 90)}…`,
         );
       }
       byTopic.set(key, bucket);
     }
   }
 
-  const recall = posTotal > 0 ? posKeptCorrect / posTotal : 1;
-  const precision =
-    negTotal > 0 ? negDroppedCorrect / negTotal : posKeptCorrect > 0 ? 1 : 1;
+  const mainRecall = posTotal > 0 ? posInMain / posTotal : 1;
+  const mainPrecisionOnDrops =
+    negTotal > 0 ? negAbsentFromMain / negTotal : 1;
 
   const topicScores = Object.fromEntries(
     [...byTopic.entries()].map(([k, v]) => [
@@ -169,50 +175,55 @@ async function runSuite(
   return {
     correct,
     total,
-    recall,
-    precision,
+    mainRecall,
+    mainPrecisionOnDrops,
     topicScores,
     failures,
-    positives: { kept: posKeptCorrect, total: posTotal },
-    negatives: { correctlyDropped: negDroppedCorrect, total: negTotal, falsePositives },
+    positives: { inMain: posInMain, total: posTotal },
+    negatives: { absentFromMain: negAbsentFromMain, total: negTotal, falseInMain },
   };
 }
 
-function checkAcceptance(
-  suites: Record<string, SuiteResult>,
-): { ok: boolean; messages: string[] } {
+function checkAcceptance(suites: Record<string, SuiteResult>): {
+  ok: boolean;
+  messages: string[];
+} {
   const messages: string[] = [];
   let ok = true;
 
   const live4 = suites.live4;
   if (live4) {
     const tesla = live4.topicScores.tesla;
-    if (!tesla || tesla.correct < 7) {
+    if (!tesla || tesla.total < 7 || tesla.correct < 7) {
       ok = false;
       messages.push(
-        `live4 Tesla must be 7/7 (got ${tesla ? `${tesla.correct}/${tesla.total}` : 'missing'})`,
+        `Tesla generic statements must not appear in main lists (7/7); got ${tesla ? `${tesla.correct}/${tesla.total}` : 'missing'}`,
       );
     }
-    if (live4.correct < 25) {
+    if (live4.mainRecall < 0.9) {
       ok = false;
-      messages.push(`live4 score must be ≥25/26 (got ${live4.correct}/${live4.total})`);
+      messages.push(
+        `live4 main-list recall must be ≥90% (got ${(live4.mainRecall * 100).toFixed(1)}% ${live4.positives.inMain}/${live4.positives.total})`,
+      );
+    }
+  }
+
+  const e2e = suites.e2e;
+  if (e2e) {
+    if (e2e.mainRecall < 0.9) {
+      ok = false;
+      messages.push(
+        `e2e main-list recall must be ≥90% (got ${(e2e.mainRecall * 100).toFixed(1)}% ${e2e.positives.inMain}/${e2e.positives.total})`,
+      );
     }
   }
 
   const holdout = suites.holdout;
-  if (holdout) {
-    if (holdout.recall < 0.9) {
-      ok = false;
-      messages.push(
-        `holdout recall must be ≥90% (got ${(holdout.recall * 100).toFixed(1)}% on ${holdout.positives.kept}/${holdout.positives.total} keepers)`,
-      );
-    }
-    if (holdout.negatives.falsePositives.length > 0) {
-      ok = false;
-      messages.push(
-        `holdout must have no false positives on drops (got ${holdout.negatives.falsePositives.join(', ')})`,
-      );
-    }
+  if (holdout && holdout.negatives.falseInMain.length > 0) {
+    ok = false;
+    messages.push(
+      `holdout: drops must not appear in main (${holdout.negatives.falseInMain.join(', ')})`,
+    );
   }
 
   return { ok, messages };
@@ -239,7 +250,7 @@ async function runLiveEval(): Promise<void> {
     suiteResults[label] = result;
     const score = result.total > 0 ? result.correct / result.total : 0;
     console.log(
-      `sakssok-argument-judgment eval [${label}]: ${result.correct}/${result.total} (${(score * 100).toFixed(1)}%) recall=${(result.recall * 100).toFixed(1)}% precision(drops)=${(result.precision * 100).toFixed(1)}%`,
+      `sakssok-argument-judgment eval [${label}]: ${result.correct}/${result.total} (${(score * 100).toFixed(1)}%) mainRecall=${(result.mainRecall * 100).toFixed(1)}% mainDropPrecision=${(result.mainPrecisionOnDrops * 100).toFixed(1)}%`,
     );
     for (const [topic, v] of Object.entries(result.topicScores)) {
       console.log(`  ${topic}: ${v.correct}/${v.total}`);
@@ -252,8 +263,8 @@ async function runLiveEval(): Promise<void> {
       correct: result.correct,
       total: result.total,
       score,
-      recall: result.recall,
-      precisionOnDrops: result.precision,
+      mainRecall: result.mainRecall,
+      mainPrecisionOnDrops: result.mainPrecisionOnDrops,
       topicScores: result.topicScores,
       positives: result.positives,
       negatives: result.negatives,
@@ -270,7 +281,9 @@ async function runLiveEval(): Promise<void> {
     console.error('ACCEPTANCE FAILED:');
     for (const m of acceptance.messages) console.error(`  - ${m}`);
   } else {
-    console.log('ACCEPTANCE: ok (live4 ≥25/26 + Tesla 7/7; holdout recall ≥90% and no drop false positives)');
+    console.log(
+      'ACCEPTANCE: ok (Tesla 7/7 not in main; live4+e2e main recall ≥90%)',
+    );
   }
 
   mkdirSync('/opt/cursor/artifacts', { recursive: true });

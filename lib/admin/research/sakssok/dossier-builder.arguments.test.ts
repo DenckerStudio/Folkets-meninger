@@ -20,7 +20,7 @@ async function run() {
     'EU kunngjør at Tesla får utvide FSD. '.repeat(20) +
       'Dette er beskrivende tekst uten tydelig for/mot-stilling.',
   );
-  const { rawFor, rawAgainst, extractionUnavailable } = await collectArgumentsFromSources(
+  const { rawFor, rawAgainst, rawOther, extractionUnavailable } = await collectArgumentsFromSources(
     [longNeutral],
     'Selvkjørende biler i EU',
     'Bør selvkjørende biler tillates i EU?',

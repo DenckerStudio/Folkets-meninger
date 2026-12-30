@@ -451,6 +451,28 @@ function SakssokDossierSections({
           <ClaimList claims={claims('arguments_against')} />
         </Section>
       </div>
+      {Array.isArray(dossier.arguments_other) && dossier.arguments_other.length > 0 ? (
+        <details
+          className="rounded-xl border border-border bg-card p-4"
+          data-testid="sakssok-section-other-statements"
+        >
+          <summary className="cursor-pointer min-h-11 font-medium">
+            Andre utsagn fra kildene ({dossier.arguments_other.length})
+          </summary>
+          <div className="mt-3">
+            <ClaimList
+              claims={
+                dossier.arguments_other as Array<{
+                  text: string;
+                  url: string;
+                  date: string;
+                  source_label?: string;
+                }>
+              }
+            />
+          </div>
+        </details>
+      ) : null}
       <Section title="Hvem mener hva" testId="sakssok-section-positions">
         <ClaimList claims={claims('positions')} />
       </Section>
@@ -575,7 +597,13 @@ function FactReceiptSection({ receiptRaw }: { receiptRaw: string }) {
 function ClaimList({
   claims,
 }: {
-  claims: Array<{ text: string; url: string; date: string; source_label?: string }>;
+  claims: Array<{
+    text: string;
+    url: string;
+    date: string;
+    source_label?: string;
+    argument_relevance?: 'direct' | 'indirect';
+  }>;
 }) {
   if (claims.length === 0) {
     return <p className="text-muted-foreground text-sm">Ingen funnet.</p>;
@@ -584,7 +612,17 @@ function ClaimList({
     <ul className="space-y-2 text-sm">
       {claims.map((claim) => (
         <li key={`${claim.url}-${claim.text.slice(0, 24)}`} data-testid="sakssok-claim">
-          <p>{claim.text}</p>
+          <p>
+            {claim.text}
+            {claim.argument_relevance === 'indirect' ? (
+              <span
+                className="text-muted-foreground ml-2 text-xs font-normal"
+                data-testid="sakssok-claim-indirect"
+              >
+                (indirekte)
+              </span>
+            ) : null}
+          </p>
           <Link
             href={claim.url}
             className="text-brand underline-offset-2 hover:underline"
