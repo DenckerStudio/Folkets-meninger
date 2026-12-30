@@ -1,13 +1,21 @@
 import { buildDebateSummaryDrafts } from '@/lib/research/debate-summaries/build-drafts';
 import { parseStoredDebateStandpoints } from '@/lib/research/debate-summaries/parse-stored-standpoints';
 import type { UpsertDebateSummaryBody } from '@/lib/research/debate-summaries/ops-schema';
+import {
+  buildDebateDraftRerenderPatch,
+  type DebateDraftRerenderPatch,
+} from '@/lib/research/debate-summaries/rerender-draft-patches';
 import { getServiceSupabase } from '@/lib/supabase';
 import { logPostgrestError } from '@/lib/admin/postgrest-error';
 
+export type RerenderDebateDraftEntryPreview = {
+  draft_id: string;
+  draft_kind: string;
+} & DebateDraftRerenderPatch;
+
 export type RerenderDebateDraftPackagePreview = {
   package_id: string;
-  draft_ids: string[];
-  blog_title: string;
+  drafts: RerenderDebateDraftEntryPreview[];
 };
 
 export type RerenderUnpublishedDebateDraftsResult =
@@ -61,6 +69,17 @@ function toUpsertBody(row: PackageRow, standpoints: UpsertDebateSummaryBody['sta
       ? { analyzed_comment_count: row.analyzed_comment_count }
       : {}),
   } satisfies UpsertDebateSummaryBody;
+}
+
+function patchToDbUpdate(patch: DebateDraftRerenderPatch): Record<string, unknown> {
+  const update: Record<string, unknown> = {
+    title: patch.title,
+    body_md: patch.body_md,
+  };
+  if (patch.excerpt !== undefined) update.excerpt = patch.excerpt;
+  if (patch.opinion_stance !== undefined) update.opinion_stance = patch.opinion_stance;
+  if (patch.opinion_points !== undefined) update.opinion_points = patch.opinion_points;
+  return update;
 }
 
 export async function rerenderUnpublishedDebateSummaryDrafts(args?: {
@@ -122,62 +141,24 @@ export async function rerenderUnpublishedDebateSummaryDrafts(args?: {
       sakCandidates: [],
     });
 
-    previews.push({
-      package_id: raw.id,
-      draft_ids: eligible.map((d) => String(d.id)),
-      blog_title: built.blog.title,
-    });
+    const draftPreviews: RerenderDebateDraftEntryPreview[] = [];
 
-    if (dryRun) continue;
+    for (const draft of eligible as Array<{ id: string; draft_kind: string }>) {
+      const patch = buildDebateDraftRerenderPatch(draft.draft_kind, built);
+      if (!patch) continue;
 
-    const draftRows = eligible as Array<{ id: string; draft_kind: string }>;
-    const updates: Array<{ id: string; patch: Record<string, unknown> }> = [];
+      draftPreviews.push({
+        draft_id: String(draft.id),
+        draft_kind: draft.draft_kind,
+        ...patch,
+      });
 
-    for (const draft of draftRows) {
-      switch (draft.draft_kind) {
-        case 'blog':
-          updates.push({
-            id: draft.id,
-            patch: {
-              title: built.blog.title,
-              excerpt: built.blog.excerpt,
-              body_md: built.blog.body_md,
-            },
-          });
-          break;
-        case 'folkets_mening_for':
-        case 'folkets_mening':
-          updates.push({
-            id: draft.id,
-            patch: {
-              title: built.folketsMeningFor.title,
-              body_md: built.folketsMeningFor.body,
-              opinion_stance: built.folketsMeningFor.stance,
-              opinion_points: built.folketsMeningFor.points,
-            },
-          });
-          break;
-        case 'folkets_mening_imot':
-          updates.push({
-            id: draft.id,
-            patch: {
-              title: built.folketsMeningImot.title,
-              body_md: built.folketsMeningImot.body,
-              opinion_stance: built.folketsMeningImot.stance,
-              opinion_points: built.folketsMeningImot.points,
-            },
-          });
-          break;
-        default:
-          break;
-      }
-    }
+      if (dryRun) continue;
 
-    for (const entry of updates) {
       const { error: updateError } = await service
         .from('debate_summary_drafts')
-        .update(entry.patch)
-        .eq('id', entry.id)
+        .update(patchToDbUpdate(patch))
+        .eq('id', draft.id)
         .eq('published', false)
         .in('review_status', ['draft', 'approved']);
 
@@ -186,6 +167,13 @@ export async function rerenderUnpublishedDebateSummaryDrafts(args?: {
         return { ok: false, error: 'Kunne ikke oppdatere utkast' };
       }
       updatedDraftCount += 1;
+    }
+
+    if (draftPreviews.length > 0) {
+      previews.push({
+        package_id: raw.id,
+        drafts: draftPreviews,
+      });
     }
   }
 

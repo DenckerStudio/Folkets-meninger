@@ -9,6 +9,8 @@ const rerenderSrc = readFileSync(
 assert.match(rerenderSrc, /published === false/);
 assert.match(rerenderSrc, /review_status !== 'discarded'/);
 assert.match(rerenderSrc, /dryRun !== false/);
+assert.match(rerenderSrc, /buildDebateDraftRerenderPatch/);
+assert.doesNotMatch(rerenderSrc, /case 'folkets_mening_for':[\s\S]*case 'folkets_mening':/);
 
 const routeSrc = readFileSync(
   join(

@@ -38,6 +38,13 @@ export type BuiltDebateOpinionDraft = {
   points: OpinionPoint[];
 };
 
+export type BuiltDebateLegacyFolketsMeningDraft = {
+  title: string;
+  body_md: string;
+  opinion_stance: null;
+  opinion_points: OpinionPoint[];
+};
+
 export type BuiltDebateSummaryDrafts = {
   blog: {
     title: string;
@@ -45,6 +52,8 @@ export type BuiltDebateSummaryDrafts = {
     body_md: string;
     slug: string;
   };
+  /** Ett samlet meningsutkast (eldre draft_kind folkets_mening). */
+  folketsMeningLegacy: BuiltDebateLegacyFolketsMeningDraft;
   folketsMeningFor: BuiltDebateOpinionDraft;
   folketsMeningImot: BuiltDebateOpinionDraft;
   sakKobling: {
@@ -212,12 +221,23 @@ export function buildDebateSummaryDrafts(args: {
   const body_md = blogLines.join('\n').trim();
   const excerpt = normalizeBlogExcerpt(lead);
 
+  const legacyBodyMd = padBodyToMinimum(body_md, OPINION_BODY_MIN);
+
   return {
     blog: {
       title: topicTitle,
       excerpt,
       body_md,
       slug: slugFromDebateTitle(topicTitle, args.packageId),
+    },
+    folketsMeningLegacy: {
+      title: topicTitle,
+      body_md: legacyBodyMd,
+      opinion_stance: null,
+      opinion_points: [
+        ...collectOpinionPointsForStance(grouped, 'for'),
+        ...collectOpinionPointsForStance(grouped, 'imot'),
+      ],
     },
     folketsMeningFor: {
       title: opinionTitleForStance(topicTitle, 'for'),
