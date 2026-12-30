@@ -162,6 +162,51 @@
       "expect_keep": true,
       "draft_stance": "against",
       "quote": "Et forbud mot fossil reklame vil ikke ha noen målrettet effekt på energibruken, men vil derimot legge begrensninger på private selskapers mulighet til å kommunisere om egen virksomhet."
+    },
+    {
+      "id": "fossil-mot-2",
+      "problem_statement": "forbud mot fossilreklame",
+      "argument_proposition": "Bør det innføres forbud mot reklame for fossil energi?",
+      "title": "Innst. 120 S",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "Å innføre et reklameforbud mot produkter og tjenester som er fossildrevne, vil derfor nærmest bety et prinsipielt reklameforbud, mot reklame for alt fra legemidler og mat til boliger og forsvarsmateriell."
+    },
+    {
+      "id": "fossil-mot-sponsor-olje",
+      "problem_statement": "forbud mot fossilreklame",
+      "argument_proposition": "Bør det innføres forbud mot reklame for fossil energi?",
+      "title": "Innst. 120 S",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "Denne sponsingen er verdifull for oljeselskapene, siden de slik blir mer kjent, både som potensiell arbeidsgiver eller forretningspartner, eller som leverandør."
+    },
+    {
+      "id": "fossil-mot-sponsor-forening",
+      "problem_statement": "forbud mot fossilreklame",
+      "argument_proposition": "Bør det innføres forbud mot reklame for fossil energi?",
+      "title": "Innst. 120 S",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "Den er også verdifull for foreningene, som kan arrangere viktige aktiviteter, som idrettsarrangementer for barn og ungdom."
+    },
+    {
+      "id": "fossil-mot-3",
+      "problem_statement": "forbud mot fossilreklame",
+      "argument_proposition": "Bør det innføres forbud mot reklame for fossil energi?",
+      "title": "Innst. 120 S",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "Et generelt forbud mot reklame for fossil energi, fossildrevne biler, fly- og cruisereiser vil være et inngripende tiltak med svært usikker klimaeffekt."
+    },
+    {
+      "id": "fossil-mot-4",
+      "problem_statement": "forbud mot fossilreklame",
+      "argument_proposition": "Bør det innføres forbud mot reklame for fossil energi?",
+      "title": "Innst. 120 S",
+      "expect_keep": true,
+      "draft_stance": "against",
+      "quote": "Det er lite konstruktivt å møte en av Norges viktigste næringer med stadig nye forbud, og viser til olje- og gassnæringens betydning for arbeidsplasser og verdiskaping."
     }
   ]
 }

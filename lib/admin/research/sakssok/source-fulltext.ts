@@ -1,5 +1,4 @@
 import { fetchPageText, type CrawledPage } from '@/lib/admin/crawl4ai/fetch-page';
-import { installPdfDomMatrixPolyfill } from '@/lib/admin/fetch/pdf-dommatrix-polyfill';
 import { assertSafeFetchUrl } from '@/lib/admin/fetch/safe-url';
 import { safeFetch } from '@/lib/admin/fetch/safe-fetch';
 import { parseExternalArticleHtml } from '@/lib/blog/post-update-html-article';
@@ -181,7 +180,18 @@ async function fetchPdfText(
     if (buffer.length < 32) {
       return { text: '', unreadable: true, note: 'Tom PDF', strategy: 'pdf_empty' };
     }
-    installPdfDomMatrixPolyfill();
+    const { ensurePdfDomMatrixPolyfill } = await import(
+      '@/lib/admin/fetch/pdf-dommatrix-polyfill'
+    );
+    const matrixOk = await ensurePdfDomMatrixPolyfill();
+    if (!matrixOk) {
+      return {
+        text: hit.snippet ?? '',
+        unreadable: true,
+        note: 'PDF-tolkning utilgjengelig (DOMMatrix)',
+        strategy: 'pdf_no_dommatrix',
+      };
+    }
     const { PDFParse } = await import('pdf-parse');
     const parser = new PDFParse({ data: buffer });
     const parsed = await parser.getText();

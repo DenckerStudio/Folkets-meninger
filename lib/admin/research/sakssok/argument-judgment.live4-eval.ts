@@ -46,6 +46,15 @@ async function runLiveEval(): Promise<void> {
   let correct = 0;
   let total = 0;
   const failures: string[] = [];
+  const byTopic = new Map<string, { correct: number; total: number }>();
+
+  function topicKey(c: EvalCase): string {
+    const p = c.problem_statement.toLowerCase();
+    if (p.includes('tesla') || p.includes('fsd')) return 'tesla';
+    if (p.includes('bompenger') || p.includes('bompengar')) return 'bompenger';
+    if (p.includes('fossil')) return 'fossilreklame';
+    return c.problem_statement.slice(0, 40);
+  }
 
   for (const [, cases] of groups) {
     const head = cases[0]!;
@@ -64,17 +73,28 @@ async function runLiveEval(): Promise<void> {
     for (const c of cases) {
       total += 1;
       const gotKeep = keptQuotes.has(c.quote);
+      const key = topicKey(c);
+      const bucket = byTopic.get(key) ?? { correct: 0, total: 0 };
+      bucket.total += 1;
       if (gotKeep === c.expect_keep) {
         correct += 1;
+        bucket.correct += 1;
       } else {
         failures.push(
           `${c.id}: expected keep=${c.expect_keep} got keep=${gotKeep} :: ${c.quote.slice(0, 90)}…`,
         );
       }
+      byTopic.set(key, bucket);
     }
   }
 
   const score = total > 0 ? correct / total : 0;
+  const topicScores = Object.fromEntries(
+    [...byTopic.entries()].map(([k, v]) => [
+      k,
+      { correct: v.correct, total: v.total, score: v.total > 0 ? v.correct / v.total : 0 },
+    ]),
+  );
   const config = resolveAnswerLlmConfig();
   const report = {
     model: config?.model,
@@ -82,11 +102,15 @@ async function runLiveEval(): Promise<void> {
     correct,
     total,
     score,
+    topicScores,
     failures,
   };
   mkdirSync('/opt/cursor/artifacts', { recursive: true });
   writeFileSync('/opt/cursor/artifacts/sakssok-argument-judgment-eval.json', JSON.stringify(report, null, 2));
   console.log(`sakssok-argument-judgment eval: ${correct}/${total} (${(score * 100).toFixed(1)}%)`);
+  for (const [topic, v] of Object.entries(topicScores)) {
+    console.log(`  ${topic}: ${v.correct}/${v.total}`);
+  }
   if (failures.length > 0) {
     console.log('failures:');
     for (const f of failures) console.log(`  - ${f}`);
@@ -100,8 +124,8 @@ async function runLiveEval(): Promise<void> {
 
 function runOfflineParseSmoke(): void {
   const sample = JSON.stringify({
-    proposition: 'Bør Tesla FSD godkjennes i Norge?',
-    specific_subject: 'Nasjonal godkjenning av Tesla FSD',
+    proposition: 'Bør plastposeavgift innføres i dagligvarehandelen?',
+    specific_subject: 'Plastposeavgift i dagligvare',
     judgments: [{ n: 1, addresses_proposition: false, stance: 'none' }],
   });
   const parsed = parseStrictArgumentJudgmentJson(sample, 1);
