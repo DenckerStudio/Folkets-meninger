@@ -27,7 +27,7 @@ async function run(): Promise<void> {
     editorKey: 'test-key',
     postizEnabled: true,
     deps: {
-      normalizeBlogSlug: (title) => title.toLowerCase().replace(/\s+/g, '-'),
+      normalizeBlogSlug: (title: string) => title.toLowerCase().replace(/\s+/g, '-'),
       createDraft: async () => ({
         ok: true,
         id: 'cms-1',
@@ -41,7 +41,7 @@ async function run(): Promise<void> {
         ok: true,
         shortUrl: { shortUrl: 'https://fm.no/s/abc' },
       }),
-      createPostiz: async (args) => {
+      createPostiz: async (args: { channel: string }) => {
         calls.push(`postiz:${args.channel}`);
         return { ok: true, postId: `id-${args.channel}` };
       },
@@ -59,14 +59,14 @@ async function run(): Promise<void> {
     postizEnabled: true,
     shouldAbort: async () => calls.includes('cms'),
     deps: {
-      normalizeBlogSlug: (title) => title.toLowerCase().replace(/\s+/g, '-'),
+      normalizeBlogSlug: (title: string) => title.toLowerCase().replace(/\s+/g, '-'),
       createDraft: async () => ({ ok: true, id: 'cms-2', slug: 'test-2' }),
       patchPost: async () => {
         calls.push('cms');
         return { ok: true, doc: { _status: 'published' } };
       },
       shortLink: async () => ({ ok: true, shortUrl: { shortUrl: 'https://fm.no/s/x' } }),
-      createPostiz: async (args) => {
+      createPostiz: async (args: { channel: string }) => {
         calls.push(`postiz:${args.channel}`);
         return { ok: true, postId: 'x' };
       },
