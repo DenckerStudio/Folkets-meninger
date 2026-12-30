@@ -14,6 +14,7 @@ import { isOppfangetInteresseE2eMode } from '@/lib/admin/oppfanget/interesse-sig
 import { isSakssokE2eMode } from '@/lib/admin/research/sakssok/e2e-mode';
 import { isResearchTabsE2eMode } from '@/lib/admin/research/tabs-e2e-mode';
 import { isAdminSakPoll4aE2eMode } from '@/lib/admin/sak-poll/e2e-mode';
+import { isHurtigsporE2eMode } from '@/lib/admin/hurtigspor/e2e-mode';
 
 /**
  * fm-admin middleware: paths som slipper gjennom uten innlogget admin-økt.
@@ -23,6 +24,8 @@ export const FM_ADMIN_MIDDLEWARE_PUBLIC_API_PATHS = [
   '/api/health',
   '/api/admin/ord-vs-handling/ingest',
   '/api/admin/publishing-studio/some-motor/generate',
+  '/api/admin/hurtigspor/cron/poll',
+  '/api/admin/hurtigspor/cron/tick',
   '/api/internal/admin-notifications/notify',
 ] as const;
 
@@ -31,6 +34,8 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
   if (pathname === '/api/health') return true;
   if (pathname === '/api/admin/ord-vs-handling/ingest') return true;
   if (pathname === '/api/admin/publishing-studio/some-motor/generate') return true;
+  if (pathname === '/api/admin/hurtigspor/cron/poll') return true;
+  if (pathname === '/api/admin/hurtigspor/cron/tick') return true;
   if (pathname === '/api/internal/admin-notifications/notify') return true;
   if (process.env.FM_PUBLISHING_STUDIO_E2E_PAGE === '1' && pathname === '/e2e/publiseringsstudio-tabs') {
     return true;
@@ -112,6 +117,10 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
   if (isAdminMobilePhase1E2eMode()) {
     if (pathname === '/e2e/admin-mobile-phase1') return true;
     if (pathname.startsWith('/api/e2e/mobile-phase1/')) return true;
+  }
+  if (isHurtigsporE2eMode()) {
+    if (pathname === '/e2e/admin-hurtigspor') return true;
+    if (pathname.startsWith('/api/e2e/hurtigspor/')) return true;
   }
   return false;
 }
