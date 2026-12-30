@@ -14,6 +14,7 @@ import { isOppfangetInteresseE2eMode } from '@/lib/admin/oppfanget/interesse-sig
 import { isSakssokE2eMode } from '@/lib/admin/research/sakssok/e2e-mode';
 import { isResearchTabsE2eMode } from '@/lib/admin/research/tabs-e2e-mode';
 import { isAdminSakPoll4aE2eMode } from '@/lib/admin/sak-poll/e2e-mode';
+import { isAdminNyhetsbrevE2eMode } from '@/lib/admin/nyhetsbrev/e2e-mode';
 
 /**
  * fm-admin middleware: paths som slipper gjennom uten innlogget admin-økt.
@@ -24,6 +25,7 @@ export const FM_ADMIN_MIDDLEWARE_PUBLIC_API_PATHS = [
   '/api/admin/ord-vs-handling/ingest',
   '/api/admin/publishing-studio/some-motor/generate',
   '/api/internal/admin-notifications/notify',
+  '/api/admin/nyhetsbrev/weekly-generate',
 ] as const;
 
 export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
@@ -32,6 +34,7 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
   if (pathname === '/api/admin/ord-vs-handling/ingest') return true;
   if (pathname === '/api/admin/publishing-studio/some-motor/generate') return true;
   if (pathname === '/api/internal/admin-notifications/notify') return true;
+  if (pathname === '/api/admin/nyhetsbrev/weekly-generate') return true;
   if (process.env.FM_PUBLISHING_STUDIO_E2E_PAGE === '1' && pathname === '/e2e/publiseringsstudio-tabs') {
     return true;
   }
@@ -112,6 +115,10 @@ export function isFmAdminMiddlewarePublicPath(pathname: string): boolean {
   if (isAdminMobilePhase1E2eMode()) {
     if (pathname === '/e2e/admin-mobile-phase1') return true;
     if (pathname.startsWith('/api/e2e/mobile-phase1/')) return true;
+  }
+  if (isAdminNyhetsbrevE2eMode()) {
+    if (pathname === '/e2e/admin-nyhetsbrev') return true;
+    if (pathname.startsWith('/api/e2e/nyhetsbrev/')) return true;
   }
   return false;
 }
