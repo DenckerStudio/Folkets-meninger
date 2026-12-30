@@ -5,6 +5,7 @@
  *
  *   node scripts/formbricks/create-phase1-surveys.mjs
  *   node scripts/formbricks/create-phase1-surveys.mjs --update
+ *   node scripts/formbricks/create-phase1-surveys.mjs --dry-run
  *   node scripts/formbricks/create-phase1-surveys.mjs --close-enps
  */
 import fs from 'node:fs';
@@ -26,6 +27,7 @@ const manifestPath = path.join(root, 'lib/formbricks/phase1-deployed.manifest.js
 
 const closeEnps = process.argv.includes('--close-enps');
 const forceUpdate = process.argv.includes('--update');
+const dryRun = process.argv.includes('--dry-run');
 const appUrl = (process.env.FORMBRICKS_APP_URL || 'https://svar.heyklever.app').replace(/\/+$/, '');
 const apiKey = process.env.FORMBRICKS_API_KEY?.trim();
 const workspaceId =
@@ -107,24 +109,48 @@ async function listActionClasses() {
   return (Array.isArray(data) ? data : []).filter((row) => surveyInWorkspace(row, workspaceId));
 }
 
+function normalizeActionClass(row) {
+  if (!row || typeof row !== 'object') return row;
+  if (row.type === 'code' && !('noCodeConfig' in row)) {
+    return { ...row, noCodeConfig: null };
+  }
+  return row;
+}
+
 async function resolveActionClass(code, description) {
   const existing = (await listActionClasses()).find((row) => row?.key === code || row?.name === code);
-  if (existing?.id) return existing;
+  if (existing?.id) return normalizeActionClass(existing);
+
+  if (dryRun) {
+    return normalizeActionClass({
+      id: 'dry-run-action',
+      name: code,
+      key: code,
+      type: 'code',
+      workspaceId,
+      description: description || code,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      noCodeConfig: null,
+    });
+  }
 
   try {
-    return await management('/api/v1/management/action-classes', {
-      method: 'POST',
-      body: {
-        name: code,
-        description: description || code,
-        type: 'code',
-        workspaceId,
-        key: code,
-      },
-    });
+    return normalizeActionClass(
+      await management('/api/v1/management/action-classes', {
+        method: 'POST',
+        body: {
+          name: code,
+          description: description || code,
+          type: 'code',
+          workspaceId,
+          key: code,
+        },
+      }),
+    );
   } catch (error) {
     const again = (await listActionClasses()).find((row) => row?.key === code || row?.name === code);
-    if (again?.id) return again;
+    if (again?.id) return normalizeActionClass(again);
     throw error;
   }
 }
@@ -139,6 +165,25 @@ async function findSurveyByName(name) {
 }
 
 const UPDATABLE_SURVEY_STATUSES = new Set(['draft', 'paused']);
+
+const TARGET_SURVEY_DEFS = () => [
+  spec.surveys.firstVotePopup,
+  spec.surveys.blogInline,
+  spec.surveys.searchInline,
+];
+
+async function assertTargetSurveysWritableBeforeWrites() {
+  for (const def of TARGET_SURVEY_DEFS()) {
+    const existing = await findSurveyByName(def.name);
+    if (!existing?.id) continue;
+    const full = await management(`/api/v1/management/surveys/${encodeURIComponent(existing.id)}`);
+    if (!UPDATABLE_SURVEY_STATUSES.has(full?.status)) {
+      throw new Error(
+        `Avbryter før første skriving: «${def.name}» har status «${full?.status}». Pause eller fullfør undersøkelsen før endring.`,
+      );
+    }
+  }
+}
 
 async function upsertSurvey(def, actionClassForTrigger, languageSettings) {
   const existing = await findSurveyByName(def.name);
@@ -174,6 +219,17 @@ async function upsertSurvey(def, actionClassForTrigger, languageSettings) {
     validateSurveyTrigger(body.triggers[0]);
   }
 
+  if (dryRun) {
+    console.log(
+      `[dry-run] ${existing?.id && forceUpdate ? 'Oppdatere' : existing?.id ? 'Hoppe over' : 'Opprette'}: ${def.name} (status ${body.status})`,
+    );
+    return {
+      surveyId: existing?.id ?? 'dry-run-survey',
+      questions: questionMap,
+      updated: Boolean(existing?.id && forceUpdate),
+    };
+  }
+
   if (existing?.id && forceUpdate) {
     await management(`/api/v1/management/surveys/${encodeURIComponent(existing.id)}`, {
       method: 'PUT',
@@ -204,11 +260,11 @@ async function closeEnpsSurvey(name) {
 }
 
 async function main() {
+  await assertTargetSurveysWritableBeforeWrites();
+
   const languageSettings = await resolveNbSurveyLanguageSettings(management, workspaceId);
-  if (!languageSettings) {
-    console.warn(
-      'Fant ikke/klarte ikke å opprette nb-språkressurs — surveys opprettes uten languages[]. Sett workspace default language til norsk bokmål i Formbricks.',
-    );
+  if (dryRun) {
+    console.log('[dry-run] nb-språk fra eksisterende survey:', languageSettings?.[0]?.language?.id);
   }
 
   for (const action of spec.actions) {
@@ -227,17 +283,23 @@ async function main() {
 
   const first = await upsertSurvey(spec.surveys.firstVotePopup, firstAction, languageSettings);
   console.log(`${first.updated ? 'Oppdatert' : 'Opprettet'} firstVotePopup`, first.surveyId);
-  writeManifest({ firstVotePopup: { surveyId: first.surveyId } });
+  if (!dryRun) {
+    writeManifest({ firstVotePopup: { surveyId: first.surveyId } });
+  }
 
   const blog = await upsertSurvey(spec.surveys.blogInline, null, languageSettings);
   console.log(`${blog.updated ? 'Oppdatert' : 'Opprettet'} blogInline`, blog.surveyId);
-  writeManifest({ blogInline: { surveyId: blog.surveyId, questions: blog.questions } });
+  if (!dryRun) {
+    writeManifest({ blogInline: { surveyId: blog.surveyId, questions: blog.questions } });
+  }
 
   const search = await upsertSurvey(spec.surveys.searchInline, null, languageSettings);
   console.log(`${search.updated ? 'Oppdatert' : 'Opprettet'} searchInline`, search.surveyId);
-  writeManifest({ searchInline: { surveyId: search.surveyId, questions: search.questions } });
+  if (!dryRun) {
+    writeManifest({ searchInline: { surveyId: search.surveyId, questions: search.questions } });
+  }
 
-  if (closeEnps) {
+  if (closeEnps && !dryRun) {
     await closeEnpsSurvey(spec.optionalCloseEnpsSurveyName || 'eNPS');
   }
 }

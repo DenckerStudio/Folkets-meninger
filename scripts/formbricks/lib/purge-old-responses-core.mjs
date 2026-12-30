@@ -12,29 +12,46 @@ export function isOlderThanCutoff(row, cutoffMs) {
 }
 
 /**
- * Simulerer sletting med alltid skip=0 til ingen gamle finnes på første side.
+ * Paginerer gjennom alle sider (nyeste først). I dry-run øker offset med sidestørrelse.
+ * Ved sletting: samme offset på nytt når noe ble slettet (listen krymper/rykker).
+ *
+ * @param {{ fetchPage: (offset: number) => Promise<object[]>, deleteResponse?: (id: string) => Promise<void>, cutoffMs: number, dryRun: boolean }} options
  */
-export function purgePassSimulation(pages, cutoffMs, dryRun) {
-  const queue = pages.map((rows) => [...rows]);
+export async function purgeOldResponsesPaginated(options) {
+  const { fetchPage, deleteResponse, cutoffMs, dryRun } = options;
+  let offset = 0;
   let deleted = 0;
   let scanned = 0;
 
-  while (queue.length > 0) {
-    const page = queue.shift() ?? [];
+  while (true) {
+    const page = await fetchPage(offset);
     if (!page.length) break;
+
+    if (dryRun) {
+      for (const row of page) {
+        scanned += 1;
+        if (isOlderThanCutoff(row, cutoffMs)) deleted += 1;
+      }
+      offset += page.length;
+      continue;
+    }
+
     let deletedThisPass = 0;
     for (const row of page) {
       scanned += 1;
-      if (!isOlderThanCutoff(row, cutoffMs)) continue;
-      if (!dryRun) {
-        const next = queue[0] ?? [];
-        queue[0] = next.filter((candidate) => candidate.id !== row.id);
+      if (!row?.id || !isOlderThanCutoff(row, cutoffMs)) continue;
+      if (!deleteResponse) {
+        throw new Error('deleteResponse mangler ved live purge');
       }
+      await deleteResponse(row.id);
       deleted += 1;
       deletedThisPass += 1;
     }
-    if (deletedThisPass === 0) break;
-    if (queue.length === 0) break;
+
+    if (deletedThisPass > 0) {
+      continue;
+    }
+    offset += page.length;
   }
 
   return { deleted, scanned };

@@ -17,9 +17,13 @@ Valgfritt: `--close-enps` avslutter engelsk eNPS-eksempelundersøkelse.
 
 ### Språk (norsk bokmål)
 
-Popup-tekster som «Required»/«Finish» styres av workspace-språk. Skriptet forsøker å koble en eksisterende **nb/no**-språkressurs via management API. Hvis det ikke lykkes, opprettes surveys uten `languages[]` — sett da default språk til norsk bokmål i Formbricks-grensesnittet.
+Formbricks 6.2.0 på vår instans har ikke `/management/languages`. Skriptet **kopierer `languages[]` med nb/no** fra en eksisterende undersøkelse i samme workspace (GET surveys). Uten det **stopper** skriptet med en tydelig feilmelding — sett da opp norsk bokmål manuelt i Formbricks før første kjøring.
 
-Knappetekster i undersøkelsen: `buttonLabel` **Send** / **Tilbake** på spørsmål (siste spørsmål = Send).
+`productOverwrites` settes til **Påkrevd** / **Send** der API støtter det. SDK får også `setLanguage('nb'|'no'|'nb-NO')` i nettleseren.
+
+Knappetekster på spørsmål: `buttonLabel` **Send** / **Tilbake** (siste = Send). `singleUse`: `{ enabled: false, isEncrypted: true }`.
+
+`--dry-run` validerer og logger planlagte endringer uten POST/PUT eller manifest-skriving. Før første skriving sjekkes at ingen målundersøkelse har aktiv status (kun `draft` / `paused` tillates for `--update`).
 
 ### Validering
 

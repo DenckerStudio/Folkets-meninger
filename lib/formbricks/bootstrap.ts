@@ -119,10 +119,13 @@ export function ensureFormbricksInitialized(): Promise<boolean> {
         ? { appUrl, workspaceId, prefetch: false as const }
         : { appUrl, environmentId: environmentId!, prefetch: false as const };
       await formbricks.setup(setupConfig);
-      try {
-        await formbricks.setLanguage('no');
-      } catch {
-        // older instances may ignore
+      for (const code of ['nb', 'no', 'nb-NO'] as const) {
+        try {
+          await formbricks.setLanguage(code);
+          break;
+        } catch {
+          // instance may only accept one code
+        }
       }
       isReady = Boolean(window.formbricks) && consentAllowsFormbricksInit();
       if (!isReady) readyPromise = null;

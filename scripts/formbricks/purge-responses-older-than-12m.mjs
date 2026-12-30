@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 /**
  * Sletter Formbricks-enkeltresponser eldre enn 12 måneder (management API).
- * Paginerer alltid skip=0 etter sletting.
  *
  *   node scripts/formbricks/purge-responses-older-than-12m.mjs --dry-run
  */
-import { PAGE_SIZE } from './lib/purge-old-responses-core.mjs';
+import {
+  PAGE_SIZE,
+  purgeOldResponsesPaginated,
+} from './lib/purge-old-responses-core.mjs';
 
 const dryRun = process.argv.includes('--dry-run');
 const appUrl = (process.env.FORMBRICKS_APP_URL || 'https://svar.heyklever.app').replace(/\/+$/, '');
@@ -47,48 +49,24 @@ async function listSurveys() {
   return readRows(await management('/api/v1/management/surveys?limit=250'));
 }
 
-async function listResponsesFirstPage(surveyId) {
-  return readRows(
-    await management(
-      `/api/v1/management/responses?surveyId=${encodeURIComponent(surveyId)}&limit=${PAGE_SIZE}&skip=0`,
-    ),
-  );
-}
-
-async function deleteResponse(responseId) {
-  if (dryRun) return;
-  await management(`/api/v1/management/responses/${encodeURIComponent(responseId)}`, {
-    method: 'DELETE',
-  });
-}
-
-function responseCreatedMs(row) {
-  if (typeof row.createdAt === 'string') return Date.parse(row.createdAt);
-  return Number(row.createdAt);
-}
-
 async function purgeSurvey(surveyId) {
-  let deleted = 0;
-  let scanned = 0;
-
-  for (;;) {
-    const page = await listResponsesFirstPage(surveyId);
-    if (!page.length) break;
-
-    let deletedThisPass = 0;
-    for (const row of page) {
-      scanned += 1;
-      const created = responseCreatedMs(row);
-      if (!Number.isFinite(created) || created >= cutoff) continue;
-      await deleteResponse(row.id);
-      deleted += 1;
-      deletedThisPass += 1;
-    }
-
-    if (deletedThisPass === 0) break;
-  }
-
-  return { deleted, scanned };
+  return purgeOldResponsesPaginated({
+    cutoffMs: cutoff,
+    dryRun,
+    fetchPage: async (offset) =>
+      readRows(
+        await management(
+          `/api/v1/management/responses?surveyId=${encodeURIComponent(surveyId)}&limit=${PAGE_SIZE}&skip=${offset}`,
+        ),
+      ),
+    deleteResponse: dryRun
+      ? undefined
+      : async (responseId) => {
+          await management(`/api/v1/management/responses/${encodeURIComponent(responseId)}`, {
+            method: 'DELETE',
+          });
+        },
+  });
 }
 
 async function main() {

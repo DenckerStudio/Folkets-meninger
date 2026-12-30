@@ -9,6 +9,7 @@ import {
   hasFormbricksFeedbackConsent,
 } from '@/lib/formbricks/consent';
 import { ensureFormbricksInitialized } from '@/lib/formbricks/bootstrap';
+import { clearFormbricksVendorStateWhenConsentDenied } from '@/lib/formbricks/browser-cleanup';
 import { runFormbricksConsentRevocationReload } from '@/lib/formbricks/consent-lifecycle';
 import { isFormbricksEnabled } from '@/lib/formbricks/flags';
 import { pathnameBlocksFormbricksEntirely } from '@/lib/formbricks/suppression';
@@ -17,6 +18,7 @@ function FormbricksSetup() {
   const pathname = usePathname();
 
   useEffect(() => {
+    clearFormbricksVendorStateWhenConsentDenied();
     if (!isFormbricksEnabled() || pathnameBlocksFormbricksEntirely(pathname)) return;
     if (!hasFormbricksFeedbackConsent()) return;
     void ensureFormbricksInitialized();

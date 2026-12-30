@@ -437,7 +437,11 @@ export async function countUserPollVoteReceipts(userId: string): Promise<number 
     console.error('[polls] countUserPollVoteReceipts failed', error);
     return null;
   }
-  return count ?? 0;
+  if (count == null) {
+    console.error('[polls] countUserPollVoteReceipts empty count without error');
+    return null;
+  }
+  return count;
 }
 
 export async function getUserPollVote(

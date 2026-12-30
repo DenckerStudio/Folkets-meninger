@@ -13,8 +13,8 @@ export function assertValidActionClassForTrigger(actionClass) {
       throw new Error(`actionClass mangler felt ${field}`);
     }
   }
-  if (actionClass.type === 'code' && actionClass.noCodeConfig == null) {
-    throw new Error('code actionClass forventer noCodeConfig (fra API-objektet)');
+  if (actionClass.type === 'code' && 'noCodeConfig' in actionClass === false) {
+    throw new Error('code actionClass mangler felt noCodeConfig (kan være null fra API)');
   }
 }
 
@@ -26,6 +26,9 @@ export function validateSurveyTrigger(trigger) {
 export function validateSurveyBodyForPhase1(body) {
   if (body.singleUse?.enabled === true) {
     throw new Error('singleUse må være av for link/inline-undersøkelser');
+  }
+  if (body.singleUse && typeof body.singleUse.isEncrypted !== 'boolean') {
+    throw new Error('singleUse må inkludere isEncrypted (ZSurveySingleUse)');
   }
   if (body.confirmButtonLabel || body.finishButtonLabel || body.requiredLabel) {
     throw new Error('6.2.0: bruk språkressurs og buttonLabel på siste spørsmål, ikke survey-level finish/required');

@@ -1,9 +1,12 @@
 import 'server-only';
 
 import { getFormbricksServerConfig } from '@/lib/admin/formbricks/server-config';
+import {
+  PAGE_SIZE,
+  purgeOldResponsesPaginated,
+} from '../../scripts/formbricks/lib/purge-old-responses-core.mjs';
 
 const TWELVE_MONTHS_MS = 365 * 24 * 60 * 60 * 1000;
-const PAGE_SIZE = 100;
 
 type ManagementList<T> = { data?: T[] } | T[];
 
@@ -41,20 +44,22 @@ export type PurgeFormbricksOldResponsesResult = {
 
 /**
  * Sletter svar eldre enn 12 måneder for FM fase 1-undersøkelser.
- * Paginerer alltid fra skip=0 etter sletting fordi listen endrer seg.
+ * Paginerer med økende offset (nyeste først i API).
  */
 export async function purgeFormbricksResponsesOlderThanTwelveMonths(options?: {
   dryRun?: boolean;
 }): Promise<PurgeFormbricksOldResponsesResult> {
   const config = getFormbricksServerConfig();
-  if (!config?.apiKey || !config.appUrl) {
+  const appUrl = config?.appUrl;
+  const apiKey = config?.apiKey;
+  if (!apiKey || !appUrl) {
     throw new Error('FORMBRICKS_API_KEY eller app-url mangler');
   }
 
   const dryRun = options?.dryRun === true;
   const cutoff = Date.now() - TWELVE_MONTHS_MS;
   const workspaceId = config.workspaceId;
-  const surveysJson = await managementFetch(config.appUrl, config.apiKey, '/api/v1/management/surveys?limit=250');
+  const surveysJson = await managementFetch(appUrl, apiKey, '/api/v1/management/surveys?limit=250');
   const surveys = readRows<{ id?: string; name?: string; workspaceId?: string }>(surveysJson);
 
   let deleted = 0;
@@ -64,36 +69,31 @@ export async function purgeFormbricksResponsesOlderThanTwelveMonths(options?: {
     if (!survey?.id || !survey.name?.startsWith('FM fase 1')) continue;
     if (workspaceId && survey.workspaceId && survey.workspaceId !== workspaceId) continue;
 
-    for (;;) {
-      const pageJson = await managementFetch(
-        config.appUrl,
-        config.apiKey,
-        `/api/v1/management/responses?surveyId=${encodeURIComponent(survey.id)}&limit=${PAGE_SIZE}&skip=0`,
-      );
-      const page = readRows<{ id?: string; createdAt?: string | number }>(pageJson);
-      if (!page.length) break;
-
-      let deletedThisPass = 0;
-      for (const row of page) {
-        scanned += 1;
-        if (!row?.id) continue;
-        const created =
-          typeof row.createdAt === 'string' ? Date.parse(row.createdAt) : Number(row.createdAt);
-        if (!Number.isFinite(created) || created >= cutoff) continue;
-        if (!dryRun) {
-          await managementFetch(
-            config.appUrl,
-            config.apiKey,
-            `/api/v1/management/responses/${encodeURIComponent(row.id)}`,
-            { method: 'DELETE' },
-          );
-        }
-        deleted += 1;
-        deletedThisPass += 1;
-      }
-
-      if (deletedThisPass === 0) break;
-    }
+    const surveyId = survey.id;
+    const result = await purgeOldResponsesPaginated({
+      cutoffMs: cutoff,
+      dryRun,
+      fetchPage: async (offset) => {
+        const pageJson = await managementFetch(
+          appUrl,
+          apiKey,
+          `/api/v1/management/responses?surveyId=${encodeURIComponent(surveyId)}&limit=${PAGE_SIZE}&skip=${offset}`,
+        );
+        return readRows<{ id?: string; createdAt?: string | number }>(pageJson);
+      },
+      deleteResponse: dryRun
+        ? undefined
+        : async (responseId) => {
+            await managementFetch(
+              appUrl,
+              apiKey,
+              `/api/v1/management/responses/${encodeURIComponent(responseId)}`,
+              { method: 'DELETE' },
+            );
+          },
+    });
+    deleted += result.deleted;
+    scanned += result.scanned;
   }
 
   return { deleted, scanned, dryRun };

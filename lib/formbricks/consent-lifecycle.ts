@@ -19,16 +19,7 @@ export function runFormbricksConsentRevocationReload(): void {
   resetFormbricksClientState();
   clearFormbricksVendorClientState();
 
-  void import('@formbricks/js')
-    .then((mod) => mod.default.logout())
-    .catch(() => {
-      // ignore
-    });
-
   if (window.formbricks) {
-    void window.formbricks.logout().catch(() => {
-      // ignore
-    });
     window.formbricks = undefined;
   }
 

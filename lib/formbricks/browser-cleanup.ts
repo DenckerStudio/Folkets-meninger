@@ -1,6 +1,9 @@
 'use client';
 
-import { FORMBRICKS_BROWSER_STORAGE_PREFIXES } from '@/lib/formbricks/consent';
+import {
+  FORMBRICKS_BROWSER_STORAGE_PREFIXES,
+  readFormbricksFeedbackConsent,
+} from '@/lib/formbricks/consent';
 
 const FORMBRICKS_COOKIE_NAME_FRAGMENTS = ['formbricks', 'fb-'] as const;
 const FORMBRICKS_SESSION_PREFIXES = ['formbricks', 'fb-'] as const;
@@ -91,4 +94,13 @@ export function clearFormbricksVendorClientState(): void {
   clearFormbricksVendorLocalStorage();
   clearFormbricksVendorSessionStorage();
   clearFormbricksCookies();
+}
+
+/** Etter tilbakekalling eller ved sideinnlasting uten samtykke — ingen SDK-skrift tilbake. */
+export function clearFormbricksVendorStateWhenConsentDenied(): void {
+  if (readFormbricksFeedbackConsent() !== 'denied') return;
+  clearFormbricksVendorClientState();
+  if (typeof window !== 'undefined' && window.formbricks) {
+    window.formbricks = undefined;
+  }
 }

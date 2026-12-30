@@ -11,7 +11,7 @@ export function surveyPresentationFields(languageSettings) {
     displayOption: 'displayOnce',
     displayLimit: 1,
     delay: 0,
-    singleUse: { enabled: false },
+    singleUse: { enabled: false, isEncrypted: true },
     backButtonLabel: { default: 'Tilbake' },
   };
   if (languageSettings) {

@@ -1,16 +1,26 @@
 import { test, expect } from '@playwright/test';
 
-const formbricksStorageKeys = (page: import('@playwright/test').Page) =>
+const formbricksVendorState = (page: import('@playwright/test').Page) =>
   page.evaluate(() => {
-    const keys: string[] = [];
+    const matchesVendor = (key: string) => {
+      const lower = key.toLowerCase();
+      return lower.startsWith('formbricks') || lower.startsWith('fb-');
+    };
+    const localKeys: string[] = [];
     for (let i = 0; i < window.localStorage.length; i += 1) {
       const key = window.localStorage.key(i);
-      if (!key) continue;
-      if (key.toLowerCase().startsWith('formbricks') || key.toLowerCase().startsWith('fb-')) {
-        keys.push(key);
-      }
+      if (key && matchesVendor(key)) localKeys.push(key);
     }
-    return keys;
+    const sessionKeys: string[] = [];
+    for (let i = 0; i < window.sessionStorage.length; i += 1) {
+      const key = window.sessionStorage.key(i);
+      if (key && matchesVendor(key)) sessionKeys.push(key);
+    }
+    const cookieNames = document.cookie
+      .split(';')
+      .map((chunk) => chunk.split('=')[0]?.trim())
+      .filter((name): name is string => Boolean(name && matchesVendor(name)));
+    return { localKeys, sessionKeys, cookieNames };
   });
 
 test.describe('Formbricks fase 1', () => {
@@ -40,7 +50,11 @@ test.describe('Formbricks fase 1', () => {
       path: '/opt/cursor/artifacts/formbricks-consent-390px.png',
       fullPage: true,
     });
-    expect(await formbricksStorageKeys(page)).toEqual([]);
+    expect(await formbricksVendorState(page)).toEqual({
+      localKeys: [],
+      sessionKeys: [],
+      cookieNames: [],
+    });
     await expect(page.getByTestId('formbricks-blog-feedback')).toHaveCount(0);
   });
 
@@ -80,7 +94,11 @@ test.describe('Formbricks fase 1', () => {
   test('/embed laster ikke tilbakemeldingsbanner', async ({ page }) => {
     await page.goto('/embed/00000000-0000-0000-0000-000000000000');
     await expect(page.getByTestId('formbricks-consent-banner')).toHaveCount(0);
-    expect(await formbricksStorageKeys(page)).toEqual([]);
+    expect(await formbricksVendorState(page)).toEqual({
+      localKeys: [],
+      sessionKeys: [],
+      cookieNames: [],
+    });
   });
 
   test('tilbakekalling av samtykke fjerner Formbricks-lagring', async ({ page }) => {
@@ -89,15 +107,39 @@ test.describe('Formbricks fase 1', () => {
     await page.evaluate(() => {
       window.localStorage.setItem('formbricks-test-key', '1');
     });
-    expect(await formbricksStorageKeys(page)).toContain('formbricks-test-key');
+    expect((await formbricksVendorState(page)).localKeys).toContain('formbricks-test-key');
     await page.goto('/personvern#tilbakemeldingsundersokelser');
     await page.getByTestId('personvern-formbricks-consent').scrollIntoViewIfNeeded();
     await Promise.all([
       page.waitForLoadState('load'),
       page.getByTestId('formbricks-consent-controls').getByRole('button', { name: 'Av' }).click(),
     ]);
-    expect(await formbricksStorageKeys(page)).toEqual([]);
+    expect(await formbricksVendorState(page)).toEqual({
+      localKeys: [],
+      sessionKeys: [],
+      cookieNames: [],
+    });
     await expect(page.locator('#formbricks-modal')).toHaveCount(0);
+  });
+
+  test('tilbakekalling av samtykke @390px', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/formbricks-e2e');
+    await page.getByRole('button', { name: 'Ja, det går fint' }).click();
+    await page.evaluate(() => {
+      window.localStorage.setItem('formbricks-m-', '1');
+      window.sessionStorage.setItem('formbricks-visit', '1');
+    });
+    await page.goto('/personvern#tilbakemeldingsundersokelser');
+    await Promise.all([
+      page.waitForLoadState('load'),
+      page.getByTestId('formbricks-consent-controls').getByRole('button', { name: 'Av' }).click(),
+    ]);
+    expect(await formbricksVendorState(page)).toEqual({
+      localKeys: [],
+      sessionKeys: [],
+      cookieNames: [],
+    });
   });
 
   test('personvernsseksjon og samtykkevalg', async ({ page }) => {

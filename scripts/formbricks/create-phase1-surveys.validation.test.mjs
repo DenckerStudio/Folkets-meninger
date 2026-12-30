@@ -13,13 +13,13 @@ const sampleActionClass = {
   description: 'test',
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
-  noCodeConfig: {},
+  noCodeConfig: null,
 };
 
 test('trigger bruker hele actionClass-objektet fra API', () => {
   const trigger = triggerFromActionClass(sampleActionClass);
   assert.equal(trigger.actionClass.id, 'ac_1');
-  assert.equal(trigger.actionClass.noCodeConfig != null, true);
+  assert.equal(trigger.actionClass.noCodeConfig, null);
   assertValidActionClassForTrigger(trigger.actionClass);
 });
 
@@ -42,5 +42,6 @@ test('survey body uten singleUse og med Send på siste spørsmål', () => {
     { actionClassForTrigger: null, existingSurvey: null, languageSettings: undefined },
   );
   assert.equal(body.singleUse.enabled, false);
+  assert.equal(body.singleUse.isEncrypted, true);
   validateSurveyBodyForPhase1(body);
 });
