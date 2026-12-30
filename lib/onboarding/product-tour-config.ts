@@ -186,7 +186,14 @@ export function visibleProductTourSteps(
 export function productTourSelectorForStep(
   step: ProductTourStep,
   isMobile: boolean,
+  pathname: string,
 ): string {
   if (isMobile && step.mobileSelector) return step.mobileSelector;
+  if (
+    step.id === 'blogg' &&
+    (pathname === routes.blogg || pathname.startsWith(`${routes.blogg}/`))
+  ) {
+    return '[data-tour="blogg"], [data-tour-mobile="blogg"]';
+  }
   return step.selector;
 }

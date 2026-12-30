@@ -6,6 +6,7 @@ import { ProductTour } from '@/components/onboarding/product-tour';
 import { useDashboardNavOptional } from '@/components/dashboard/dashboard-nav-context';
 import { useAuth } from '@/hooks/use-auth';
 import type { SignupUsagePurpose } from '@/lib/onboarding/signup-profile-config';
+import { clearPersistedTourIndex } from '@/lib/onboarding/product-tour-session';
 import {
   PRODUCT_TOUR_EVENT,
   PRODUCT_TOUR_QUERY,
@@ -79,6 +80,7 @@ export function ProductTourHost() {
       } catch {
         // ignore
       }
+      clearPersistedTourIndex();
       setDismissed(false);
       setReplayNonce((value) => value + 1);
       if (!requested) {
@@ -103,6 +105,7 @@ export function ProductTourHost() {
   const finish = useCallback(async () => {
     setDismissed(true);
     setReplayNonce(0);
+    clearPersistedTourIndex();
     nav?.setOpen(false);
     writeLocalTourCompleted();
     clearTourQuery();
@@ -121,6 +124,7 @@ export function ProductTourHost() {
 
   return (
     <ProductTour
+      key={replayNonce}
       purposes={purposes}
       onRequestNavOpen={() => nav?.setOpen(true)}
       onRequestNavClose={() => nav?.setOpen(false)}

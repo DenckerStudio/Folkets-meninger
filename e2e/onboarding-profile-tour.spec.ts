@@ -70,12 +70,45 @@ async function expectScrollUnlocked(page: import('@playwright/test').Page) {
     .not.toBe('hidden');
 }
 
+async function expectPopoverDoesNotOverlapTarget(page: import('@playwright/test').Page) {
+  const overlaps = await page.evaluate(() => {
+    const dialog = document.querySelector('[role="dialog"]');
+    const popover = dialog?.querySelector('[role="document"]');
+    const highlight = dialog?.querySelector('.border-brand');
+    if (!popover || !highlight) return false;
+    const a = popover.getBoundingClientRect();
+    const b = highlight.getBoundingClientRect();
+    return !(
+      a.right <= b.left ||
+      b.right <= a.left ||
+      a.bottom <= b.top ||
+      b.bottom <= a.top
+    );
+  });
+  expect(overlaps).toBe(false);
+}
+
 async function walkFullTour(page: import('@playwright/test').Page) {
   await expect(page.getByRole('dialog')).toBeVisible();
-  for (let step = 0; step < 14; step += 1) {
+  let sawBlogg = false;
+  let sawMinSide = false;
+
+  for (let step = 0; step < 16; step += 1) {
     await expect(page.locator('[role="dialog"] .border-brand').first()).toBeVisible({
-      timeout: 20_000,
+      timeout: 25_000,
     });
+    await expectPopoverDoesNotOverlapTarget(page);
+
+    const title = await page.locator('#product-tour-title').textContent();
+    if (title?.includes('Blogg')) {
+      await expect(page).toHaveURL(/\/blogg/, { timeout: 15_000 });
+      sawBlogg = true;
+    }
+    if (title?.includes('Min side')) {
+      await expect(page).toHaveURL(/\/dashboard\/min-side\/innstillinger/, { timeout: 15_000 });
+      sawMinSide = true;
+    }
+
     const ferdig = page.getByRole('button', { name: 'Ferdig' });
     if (await ferdig.isVisible()) {
       await ferdig.click();
@@ -83,6 +116,9 @@ async function walkFullTour(page: import('@playwright/test').Page) {
     }
     await page.getByRole('button', { name: 'Neste' }).click();
   }
+
+  expect(sawBlogg).toBe(true);
+  expect(sawMinSide).toBe(true);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expectScrollUnlocked(page);
 }

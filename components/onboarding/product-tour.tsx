@@ -9,6 +9,11 @@ import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { focusFocusableRoot, useFocusTrap } from '@/hooks/use-focus-trap';
 import { lockBodyScroll } from '@/lib/onboarding/body-scroll-lock';
+import { computePopoverPosition } from '@/lib/onboarding/product-tour-popover-position';
+import {
+  readPersistedTourIndex,
+  writePersistedTourIndex,
+} from '@/lib/onboarding/product-tour-session';
 import { queryBestTourTarget } from '@/lib/onboarding/product-tour-target';
 import {
   productTourPathForStep,
@@ -31,6 +36,8 @@ type ProductTourProps = {
 };
 
 const PAD = 8;
+const TARGET_MAX_ATTEMPTS = 45;
+const TARGET_RETRY_MS = 120;
 
 export function ProductTour({
   purposes = [],
@@ -45,7 +52,8 @@ export function ProductTour({
   const reducedMotion = usePrefersReducedMotion();
   const isMobile = useIsMobile();
   const steps = visibleProductTourSteps(purposes);
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(() => readPersistedTourIndex() ?? 0);
+  const pathBase = pathname.split('?')[0];
   const [target, setTarget] = useState<Rect | null>(null);
   const [popoverSize, setPopoverSize] = useState({ width: 320, height: 200 });
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -59,6 +67,10 @@ export function ProductTour({
     skipRef.current = onSkip;
   }, [onComplete, onSkip]);
 
+  useEffect(() => {
+    writePersistedTourIndex(index);
+  }, [index]);
+
   const endTour = useCallback((kind: 'complete' | 'skip') => {
     releaseScrollRef.current?.();
     releaseScrollRef.current = null;
@@ -66,11 +78,21 @@ export function ProductTour({
     else skipRef.current();
   }, []);
 
+  const skipCurrentStep = useCallback(() => {
+    setIndex((value) => {
+      if (value >= steps.length - 1) {
+        finishRef.current();
+        return value;
+      }
+      return value + 1;
+    });
+  }, []);
+
   useFocusTrap(true, popoverRef, () => endTour('skip'));
 
   const measure = useCallback(
     (current: ProductTourStep): boolean => {
-      const selector = productTourSelectorForStep(current, isMobile);
+      const selector = productTourSelectorForStep(current, isMobile, pathBase);
       const el = queryBestTourTarget(selector);
       if (!el) {
         setTarget(null);
@@ -81,12 +103,13 @@ export function ProductTour({
       setTarget({ top: rect.top, left: rect.left, width: rect.width, height: rect.height });
       return true;
     },
-    [isMobile],
+    [isMobile, pathBase],
   );
 
   useLayoutEffect(() => {
     if (!step) return;
-    if (pathname !== step.pathname) {
+    setTarget(null);
+    if (pathBase !== step.pathname) {
       router.replace(productTourPathForStep(step), { scroll: false });
       return;
     }
@@ -95,15 +118,19 @@ export function ProductTour({
     if (!isMobile && step.openNavOnDesktop) onRequestNavOpen();
     else onRequestNavClose();
 
-    const delay = !isMobile && step.openNavOnDesktop ? 320 : 180;
+    const delay = !isMobile && step.openNavOnDesktop ? 320 : 220;
     let attempts = 0;
     let retryTimer: number | undefined;
+    let cancelled = false;
     const tryMeasure = () => {
+      if (cancelled) return;
       if (measure(step)) return;
       attempts += 1;
-      if (attempts < 25) {
-        retryTimer = window.setTimeout(tryMeasure, 120);
+      if (attempts < TARGET_MAX_ATTEMPTS) {
+        retryTimer = window.setTimeout(tryMeasure, TARGET_RETRY_MS);
+        return;
       }
+      skipCurrentStep();
     };
     const startTimer = window.setTimeout(tryMeasure, delay);
     const onResize = () => {
@@ -112,12 +139,22 @@ export function ProductTour({
     window.addEventListener('resize', onResize);
     window.addEventListener('scroll', onResize, true);
     return () => {
+      cancelled = true;
       window.clearTimeout(startTimer);
       if (retryTimer) window.clearTimeout(retryTimer);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('scroll', onResize, true);
     };
-  }, [isMobile, measure, onRequestNavClose, onRequestNavOpen, pathname, router, step]);
+  }, [
+    isMobile,
+    measure,
+    onRequestNavClose,
+    onRequestNavOpen,
+    pathBase,
+    router,
+    skipCurrentStep,
+    step,
+  ]);
 
   useEffect(() => {
     const releaseScroll = lockBodyScroll();
@@ -146,18 +183,16 @@ export function ProductTour({
   }, [endTour, steps.length]);
 
   useEffect(() => {
+    if (steps.length > 0 && index >= steps.length) {
+      setIndex(0);
+    }
+  }, [index, steps.length]);
+
+  useEffect(() => {
     if (!step?.optional || target) return;
-    const timer = window.setTimeout(() => {
-      setIndex((value) => {
-        if (value >= steps.length - 1) {
-          endTour('complete');
-          return value;
-        }
-        return value + 1;
-      });
-    }, 120);
+    const timer = window.setTimeout(() => skipCurrentStep(), 280);
     return () => window.clearTimeout(timer);
-  }, [endTour, step?.id, step?.optional, steps.length, target]);
+  }, [skipCurrentStep, step?.id, step?.optional, target]);
 
   if (!step) {
     return null;
@@ -169,7 +204,7 @@ export function ProductTour({
       return;
     }
     const next = steps[index + 1];
-    if (next.pathname !== pathname) {
+    if (next.pathname !== pathBase) {
       setIndex((value) => value + 1);
       return;
     }
@@ -182,13 +217,17 @@ export function ProductTour({
       ? 'bottom'
       : !isMobile && step.id === 'meninger'
         ? 'top'
-        : step.placement;
-  const popoverPos = positionPopover(
+        : !isMobile && step.id === 'sak-innhold'
+          ? 'right'
+          : step.placement;
+  const popoverPos = computePopoverPosition({
     target,
-    popoverSize,
+    size: popoverSize,
     placement,
-    isMobile || step.id === 'meninger',
-  );
+    viewport: { width: window.innerWidth, height: window.innerHeight },
+    avoidTargetOverlap: Boolean(target),
+    preferSideOnDesktop: !isMobile,
+  });
 
   const preserveTourQuery = (path: string) => {
     if (searchParams.get(PRODUCT_TOUR_QUERY) === '1') return path;
@@ -280,7 +319,7 @@ export function ProductTour({
                   className="rounded-xl"
                   onClick={() => {
                     const prev = steps[index - 1];
-                    if (prev.pathname !== pathname) {
+                    if (prev.pathname !== pathBase) {
                       router.replace(preserveTourQuery(productTourPathForStep(prev)), { scroll: false });
                     }
                     setIndex((value) => value - 1);
@@ -308,74 +347,3 @@ export function ProductTour({
   return createPortal(content, document.body);
 }
 
-function rectsOverlap(
-  a: { top: number; left: number; width: number; height: number },
-  b: { top: number; left: number; width: number; height: number },
-): boolean {
-  return !(
-    a.left + a.width < b.left ||
-    b.left + b.width < a.left ||
-    a.top + a.height < b.top ||
-    b.top + b.height < a.top
-  );
-}
-
-function positionPopover(
-  target: Rect | null,
-  size: { width: number; height: number },
-  placement: ProductTourStep['placement'],
-  avoidTargetOverlap: boolean,
-): { top: number; left: number } {
-  const margin = 16;
-  const vw = typeof window === 'undefined' ? 1200 : window.innerWidth;
-  const vh = typeof window === 'undefined' ? 800 : window.innerHeight;
-
-  if (!target) {
-    return {
-      top: Math.max(margin, (vh - size.height) / 2),
-      left: Math.max(margin, (vw - size.width) / 2),
-    };
-  }
-
-  let top = target.top;
-  let left = target.left;
-
-  switch (placement) {
-    case 'right':
-      top = target.top;
-      left = target.left + target.width + 16;
-      break;
-    case 'left':
-      top = target.top;
-      left = target.left - size.width - 16;
-      break;
-    case 'bottom':
-      top = target.top + target.height + 16;
-      left = target.left + target.width / 2 - size.width / 2;
-      break;
-    case 'top':
-      top = target.top - size.height - 16;
-      left = target.left + target.width / 2 - size.width / 2;
-      break;
-    default: {
-      const exhaustive: never = placement;
-      throw new Error(`Unknown tour placement: ${exhaustive}`);
-    }
-  }
-
-  top = Math.min(Math.max(margin, top), vh - size.height - margin);
-  left = Math.min(Math.max(margin, left), vw - size.width - margin);
-
-  const popRect = { top, left, width: size.width, height: size.height };
-  if (avoidTargetOverlap && target && rectsOverlap(popRect, target)) {
-    const above = target.top - size.height - margin;
-    if (above >= margin) {
-      top = above;
-    } else {
-      top = Math.min(vh - size.height - margin, target.top + target.height + margin * 2);
-    }
-    left = Math.max(margin, Math.min(vw - size.width - margin, (vw - size.width) / 2));
-  }
-
-  return { top, left };
-}
