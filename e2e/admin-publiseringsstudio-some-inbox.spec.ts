@@ -171,9 +171,10 @@ test.describe('Publiseringsstudio SoMe-innboks (mobil)', () => {
 
     await page.goto(E2E_PATH, { waitUntil: 'domcontentloaded' });
 
-    await page.locator('[data-testid^="some-case-inbox-row-"]').first().click();
+    await page.getByTestId('some-case-inbox-row-sak-energi-2030').click();
     const sheet = page.getByTestId('some-draft-editor-sheet');
     await expect(sheet).toBeVisible();
+    await expect(sheet.getByTestId('some-draft-editor-primary')).toHaveText(/Send til utkastkø/);
 
     const edited = 'Oppdatert SoMe-tekst fra Playwright-test.';
     await sheet.locator('#some-body').fill(edited);
@@ -182,12 +183,15 @@ test.describe('Publiseringsstudio SoMe-innboks (mobil)', () => {
     await expect(page.getByRole('menuitem', { name: 'Lagre utkast' })).toBeVisible();
 
     await sheet.getByTestId('some-draft-editor-primary').click();
-    await expect.poll(() => patchBodies.length).toBeGreaterThanOrEqual(1);
+    await expect
+      .poll(() => patchBodies.filter((b) => typeof b.body_text === 'string').length)
+      .toBeGreaterThanOrEqual(1);
     const saveBody = patchBodies.find((b) => typeof b.body_text === 'string');
     expect(saveBody?.body_text).toBe(edited);
 
-    const queueBody = patchBodies.find((b) => b.workflow_status === 'til_godkjenning');
-    expect(queueBody).toBeTruthy();
+    await expect
+      .poll(() => patchBodies.some((b) => b.workflow_status === 'til_godkjenning'))
+      .toBe(true);
   });
 
   test('390px: publiseringsdialog over bunnark', async ({ page }) => {
