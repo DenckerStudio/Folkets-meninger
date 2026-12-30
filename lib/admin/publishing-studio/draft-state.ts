@@ -4,6 +4,7 @@ export const PUBLISHING_WORKFLOW_STATUSES = [
   'godkjent',
   'scheduled',
   'avvist',
+  'arkivert',
 ] as const;
 
 export type PublishingWorkflowStatus = (typeof PUBLISHING_WORKFLOW_STATUSES)[number];
@@ -15,6 +16,7 @@ export function parsePublishingWorkflowStatus(
   if (value === 'avvist') return 'avvist';
   if (value === 'til_godkjenning') return 'til_godkjenning';
   if (value === 'godkjent') return 'godkjent';
+  if (value === 'arkivert') return 'arkivert';
   return 'draft';
 }
 

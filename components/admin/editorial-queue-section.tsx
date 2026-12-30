@@ -2,7 +2,9 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Newspaper, Search } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { GodkjenningQueueRow } from '@/components/admin/godkjenning-queue-row';
+import { weakDraftSectionLabel } from '@/lib/admin/godkjenning/weak-drafts';
 import { AdminEmptyState } from '@/components/admin/animated/admin-empty-state';
 import { AdminAnimatedGroup } from '@/components/admin/animated/animated-group';
 import { AdminSkeleton } from '@/components/admin/animated/admin-skeleton';
@@ -20,7 +22,6 @@ import {
 } from '@/lib/admin/redaksjonspult/types';
 import { countPendingEditorialQueueItems } from '@/lib/admin/godkjenning/pending-count-queue';
 import { queueLoadShouldClearError } from '@/lib/admin/redaksjonspult/editorial-queue-error-latch';
-import { formatMediumDateTime } from '@/lib/format/date';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { cn } from '@/lib/utils';
 
@@ -31,27 +32,6 @@ const TYPE_OPTIONS = [
     label: EDITORIAL_CONTENT_TYPE_LABELS[value],
   })),
 ];
-
-const READINESS_LABEL = {
-  klar: 'Faktakvittering klar',
-  delvis: 'Delvis grunnlag',
-  mangler: 'Mangler kvittering',
-} as const;
-
-function readinessClass(readiness: EditorialQueueItem['factReceiptReadiness']): string {
-  switch (readiness) {
-    case 'klar':
-      return 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200';
-    case 'delvis':
-      return 'bg-amber-100 text-amber-950 dark:bg-amber-950/40 dark:text-amber-100';
-    case 'mangler':
-      return 'bg-muted text-muted-foreground';
-    default: {
-      const unreachable: never = readiness;
-      return unreachable;
-    }
-  }
-}
 
 type EditorialQueueSectionProps = {
   /** EditorialQueueContentType eller `alle`. */
@@ -71,6 +51,10 @@ type EditorialQueueSectionProps = {
 
 const BATCH_TYPES = new Set<EditorialQueueItem['contentType']>(['sammendrag', 'oversettelse']);
 
+const VISIBLE_ROW_LIMIT = 8;
+
+type QueueView = 'pending' | 'archive';
+
 export function EditorialQueueSection({
   typeFilter,
   hideTypeFilter = false,
@@ -85,6 +69,11 @@ export function EditorialQueueSection({
   highlightPollId = null,
 }: EditorialQueueSectionProps) {
   const [items, setItems] = useState<EditorialQueueItem[]>([]);
+  const [weakItems, setWeakItems] = useState<EditorialQueueItem[]>([]);
+  const [queueView, setQueueView] = useState<QueueView>('pending');
+  const [showWeak, setShowWeak] = useState(false);
+  const [showAllRows, setShowAllRows] = useState(false);
+  const [autoArchiveBanner, setAutoArchiveBanner] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [batchMessage, setBatchMessage] = useState('');
   const [search, setSearch] = useState('');
@@ -110,14 +99,21 @@ export function EditorialQueueSection({
       const params = new URLSearchParams();
       if (typeFilter !== 'alle') params.set('type', typeFilter);
       if (search.trim()) params.set('q', search.trim());
+      params.set('view', queueView);
       try {
         const res = await fetch(`${queueApiPath}?${params.toString()}`);
-        let json: { items?: EditorialQueueItem[]; error?: string };
+        let json: {
+          items?: EditorialQueueItem[];
+          weakItems?: EditorialQueueItem[];
+          autoArchivedCount?: number;
+          error?: string;
+        };
         try {
-          json = (await res.json()) as { items?: EditorialQueueItem[]; error?: string };
+          json = (await res.json()) as typeof json;
         } catch {
           if (generation !== loadGenerationRef.current) return;
           setItems([]);
+          setWeakItems([]);
           setError('Kunne ikke lese svar fra serveren.');
           return;
         }
@@ -126,17 +122,24 @@ export function EditorialQueueSection({
         }
         if (!res.ok) {
           setItems([]);
+          setWeakItems([]);
           setError(typeof json.error === 'string' ? json.error : 'Kunne ikke laste køen.');
           return;
         }
         setItems(json.items ?? []);
+        setWeakItems(json.weakItems ?? []);
+        const archivedCount = json.autoArchivedCount ?? 0;
+        if (archivedCount > 0) {
+          setAutoArchiveBanner(`${archivedCount} utkast ble arkivert automatisk`);
+        }
       } catch {
         if (generation !== loadGenerationRef.current) return;
         setItems([]);
+        setWeakItems([]);
         setError('Nettverksfeil ved lasting av køen.');
       }
     });
-  }, [queueApiPath, search, typeFilter]);
+  }, [queueApiPath, queueView, search, typeFilter]);
 
   useEffect(() => {
     batchErrorActiveRef.current = false;
@@ -145,6 +148,24 @@ export function EditorialQueueSection({
   useEffect(() => {
     load();
   }, [load, refreshToken]);
+
+  const archiveApiPath =
+    queueApiPath === '/api/admin/redaksjonspult/queue'
+      ? '/api/admin/godkjenning/queue/archive'
+      : '/api/e2e/godkjenning-queue/archive';
+
+  const postArchiveAction = async (
+    body: Record<string, unknown>,
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const res = await fetch(archiveApiPath, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const json = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) return { ok: false, error: json.error ?? 'Handlingen feilet.' };
+    return { ok: true };
+  };
 
   const runBatchApprove = () => {
     const keys = [...selectedBatch];
@@ -221,8 +242,71 @@ export function EditorialQueueSection({
 
   const pendingQueueCount = useMemo(() => countPendingEditorialQueueItems(items), [items]);
 
+  const visibleItems = useMemo(() => {
+    if (showAllRows) return items;
+    return items.slice(0, VISIBLE_ROW_LIMIT);
+  }, [items, showAllRows]);
+
+  const openItem = (key: string | null) => {
+    onSelectItem?.(key);
+  };
+
   return (
     <div className={cn('min-w-0 space-y-6', className)}>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            setQueueView('pending');
+            setShowAllRows(false);
+            setAutoArchiveBanner(null);
+          }}
+          className={cn(
+            'min-h-11 rounded-xl px-4 text-sm font-medium',
+            queueView === 'pending'
+              ? 'bg-brand text-brand-foreground'
+              : 'border border-border bg-card text-foreground',
+            VURDER_FOCUS_RING,
+          )}
+          data-testid="godkjenning-queue-view-pending"
+        >
+          Til godkjenning
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setQueueView('archive');
+            setShowAllRows(false);
+            setAutoArchiveBanner(null);
+          }}
+          className={cn(
+            'min-h-11 rounded-xl px-4 text-sm font-medium',
+            queueView === 'archive'
+              ? 'bg-brand text-brand-foreground'
+              : 'border border-border bg-card text-foreground',
+            VURDER_FOCUS_RING,
+          )}
+          data-testid="godkjenning-queue-view-archive"
+        >
+          Vis arkiv / tidligere
+        </button>
+      </div>
+      {autoArchiveBanner ? (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/30 px-4 py-3 text-sm text-foreground"
+          role="status"
+          data-testid="godkjenning-auto-archive-banner"
+        >
+          <span>{autoArchiveBanner}</span>
+          <button
+            type="button"
+            className="font-medium text-brand hover:underline"
+            onClick={() => setQueueView('archive')}
+          >
+            Vis
+          </button>
+        </div>
+      ) : null}
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         {hideTypeFilter ? null : (
           <FilterTokenBar
@@ -371,101 +455,120 @@ export function EditorialQueueSection({
         {pendingQueueCount}
       </p>
 
+      {queueView === 'pending' && weakItems.length > 0 ? (
+        <details
+          className="rounded-2xl border border-border bg-muted/20 px-4 py-3"
+          data-testid="godkjenning-weak-drafts"
+          open={showWeak}
+          onToggle={(event) => setShowWeak((event.target as HTMLDetailsElement).open)}
+        >
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-medium text-foreground">
+            <span>{weakDraftSectionLabel(weakItems.length)}</span>
+            <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden />
+          </summary>
+          <div className="mt-3 space-y-2">
+            <button
+              type="button"
+              className={cn(
+                'min-h-11 w-full rounded-xl border border-border bg-card px-3 text-sm font-medium text-foreground hover:bg-muted/40',
+                VURDER_FOCUS_RING,
+              )}
+              data-testid="godkjenning-weak-bulk-archive"
+              onClick={async () => {
+                if (
+                  !window.confirm(
+                    `Arkivere ${weakItems.length} svake utkast? Du kan angre i arkivvisningen.`,
+                  )
+                ) {
+                  return;
+                }
+                const result = await postArchiveAction({
+                  action: 'bulk_weak',
+                  itemKeys: weakItems.map((row) => row.key),
+                });
+                if (!result.ok) {
+                  setError(result.error ?? 'Kunne ikke arkivere svake utkast.');
+                  return;
+                }
+                load();
+              }}
+            >
+              Arkiver alle svake utkast
+            </button>
+            {weakItems.map((item) => (
+              <GodkjenningQueueRow
+                key={item.key}
+                item={item}
+                selected={selectedItemKey === item.key}
+                archiveMode={false}
+                onApprove={() => openItem(item.key)}
+                onArchive={async () => {
+                  const result = await postArchiveAction({
+                    action: 'archive',
+                    itemKey: item.key,
+                    reason: 'svakt utkast',
+                  });
+                  if (!result.ok) setError(result.error ?? 'Kunne ikke arkivere.');
+                  else load();
+                }}
+              />
+            ))}
+          </div>
+        </details>
+      ) : null}
+
+      <div className="space-y-2" data-testid="godkjenning-queue-list">
       <AdminAnimatedGroup
         list
-        className="space-y-3"
+        className="space-y-2"
         preset="slide"
         aria-busy={pending}
-        data-testid="godkjenning-queue-list"
       >
-        {items.map((item) => (
-            <article
-              key={item.key}
-              className={cn(
-                'rounded-2xl border bg-card p-4 shadow-sm transition-colors',
-                selectedItemKey === item.key
-                  ? 'border-brand ring-1 ring-brand/30'
-                  : 'border-border',
-                highlightPollId &&
-                  item.contentType === 'avstemningsutkast' &&
-                  item.contentId === highlightPollId
-                  ? 'ring-2 ring-brand/50'
-                  : null,
-              )}
-            >
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                <div className="min-w-0 flex-1 space-y-2">
-                  {batchEnabled && BATCH_TYPES.has(item.contentType) ? (
-                    <label className="flex min-h-11 items-center gap-2 text-sm text-foreground">
-                      <input
-                        type="checkbox"
-                        className="h-4 w-4 rounded border-border"
-                        checked={selectedBatch.has(item.key)}
-                        onChange={() => toggleBatchKey(item.key)}
-                        data-testid={`godkjenning-batch-${item.key.replaceAll(':', '--')}`}
-                      />
-                      Velg til batch
-                    </label>
-                  ) : null}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground">
-                      {EDITORIAL_CONTENT_TYPE_LABELS[item.contentType]}
-                    </span>
-                    <span className="rounded-full bg-brand/10 px-2.5 py-0.5 text-xs font-medium text-brand">
-                      {item.statusLabel}
-                    </span>
-                    <span
-                      className={cn(
-                        'rounded-full px-2.5 py-0.5 text-xs font-medium',
-                        readinessClass(item.factReceiptReadiness),
-                      )}
-                    >
-                      {READINESS_LABEL[item.factReceiptReadiness]}
-                    </span>
-                    {item.sourceCount > 0 ? (
-                      <span className="text-xs text-muted-foreground">
-                        {item.sourceCount} {item.sourceCount === 1 ? 'kilde' : 'kilder'}
-                      </span>
-                    ) : null}
-                  </div>
-                  <h3 className="text-base font-semibold text-foreground">{item.title}</h3>
-                  {item.ingress ? (
-                    <p className="line-clamp-2 text-sm text-muted-foreground">{item.ingress}</p>
-                  ) : null}
-                  <p className="text-xs text-muted-foreground">
-                    Oppdatert {formatMediumDateTime(item.updatedAt)}
-                    {item.hint ? ` · ${item.hint}` : ''}
-                  </p>
-                </div>
-                {onSelectItem ? (
-                  <button
-                    type="button"
-                    onClick={() => onSelectItem(item.key)}
-                    className={cn(
-                      'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:opacity-90 lg:w-auto',
-                      VURDER_FOCUS_RING,
-                    )}
-                    data-testid={`godkjenning-open-${item.key.replaceAll(':', '--')}`}
-                  >
-                    <Newspaper className="h-4 w-4 shrink-0" aria-hidden />
-                    Åpne
-                  </button>
-                ) : (
-                  <Link
-                    href={item.reviewHref}
-                    className={cn(
-                      'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:opacity-90 lg:w-auto',
-                      VURDER_FOCUS_RING,
-                    )}
-                  >
-                    <Newspaper className="h-4 w-4 shrink-0" aria-hidden />
-                    Gjennomgang
-                  </Link>
-                )}
-              </div>
-            </article>
+        {visibleItems.map((item) => (
+          <GodkjenningQueueRow
+            key={item.key}
+            item={item}
+            selected={selectedItemKey === item.key}
+            batchSelect={batchEnabled && BATCH_TYPES.has(item.contentType)}
+            batchChecked={selectedBatch.has(item.key)}
+            onBatchToggle={() => toggleBatchKey(item.key)}
+            archiveMode={queueView === 'archive'}
+            onApprove={() => openItem(item.key)}
+            onReject={() => openItem(item.key)}
+            onEdit={() => openItem(item.key)}
+            onArchive={async () => {
+              const result = await postArchiveAction({
+                action: 'archive',
+                itemKey: item.key,
+              });
+              if (!result.ok) setError(result.error ?? 'Kunne ikke arkivere.');
+              else load();
+            }}
+            onRestore={async () => {
+              const result = await postArchiveAction({
+                action: 'restore',
+                itemKey: item.key,
+              });
+              if (!result.ok) setError(result.error ?? 'Kunne ikke gjenopprette.');
+              else load();
+            }}
+          />
         ))}
       </AdminAnimatedGroup>
+      </div>
+      {items.length > VISIBLE_ROW_LIMIT && !showAllRows ? (
+        <button
+          type="button"
+          className={cn(
+            'min-h-11 w-full rounded-xl border border-border bg-card text-sm font-medium text-brand hover:bg-muted/30',
+            VURDER_FOCUS_RING,
+          )}
+          onClick={() => setShowAllRows(true)}
+          data-testid="godkjenning-queue-show-more"
+        >
+          Vis mer ({items.length - VISIBLE_ROW_LIMIT} til)
+        </button>
+      ) : null}
     </div>
   );
 }

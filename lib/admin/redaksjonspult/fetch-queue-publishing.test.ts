@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { editorialFactReceiptReadinessFromInternal } from '@/lib/admin/redaksjonspult/fact-receipt-display';
 import { editorialQueueItemKey } from '@/lib/admin/redaksjonspult/types';
 import {
+  publishingNewsletterDraftInGodkjenningQueue,
   publishingNewsletterDraftQueuedForApproval,
+  publishingSomeDraftInGodkjenningQueue,
   publishingSomeDraftQueuedForApproval,
 } from '@/lib/admin/publishing-studio/workflow-patch';
 
@@ -26,6 +28,11 @@ const someDraft = {
 };
 
 assert.equal(publishingSomeDraftQueuedForApproval(someDraft), true);
+assert.equal(publishingSomeDraftInGodkjenningQueue(someDraft), false);
+assert.equal(
+  publishingSomeDraftInGodkjenningQueue({ workflowStatus: 'til_godkjenning', postizDraftRef: null }),
+  true,
+);
 
 const key = editorialQueueItemKey('some-utkast', draftId);
 assert.equal(key, `some-utkast:${draftId}`);
@@ -49,6 +56,14 @@ assert.equal(
     workflowStatus: 'scheduled',
     bodyHtml: '<p>Uke</p>',
     weeklySources: { items: [] },
+  }),
+  true,
+);
+
+assert.equal(
+  publishingNewsletterDraftInGodkjenningQueue({
+    workflowStatus: 'til_godkjenning',
+    listmonkCampaignRef: null,
   }),
   true,
 );

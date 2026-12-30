@@ -5,6 +5,11 @@ import type { IssueTranslationAdminRow } from '@/lib/issue-translations/admin-se
 import type { IssueContentDraftAdminRow } from '@/lib/issue-content-drafts/admin-service';
 import { e2eAboutPendingDrafts, e2eIssueContentDrafts } from '@/lib/admin/mobile-phase1/e2e-fixtures';
 import { e2eResetBlogChannelDrafts } from '@/lib/admin/godkjenning/e2e-blog-channel-drafts';
+import {
+  e2eIsGodkjenningItemArchived,
+  resetGodkjenningE2eArchiveStore,
+} from '@/lib/admin/godkjenning/e2e-archive-store';
+import { editorialQueueItemNeedsOwnerApproval } from '@/lib/admin/godkjenning/queue-approval';
 
 let summaryApproved = false;
 let blogReviewState: 'utkast' | 'til_vurdering' | 'avvist' = 'utkast';
@@ -87,8 +92,8 @@ const BASE_ITEMS: EditorialQueueItem[] = [
     contentId: '900002',
     title: 'E2E bloggutkast',
     ingress: 'Ingress for redigeringstest.',
-    status: 'utkast',
-    statusLabel: 'Utkast',
+    status: 'til_vurdering',
+    statusLabel: 'Til vurdering',
     updatedAt: new Date().toISOString(),
     calendarAt: new Date().toISOString(),
     sourceCount: 2,
@@ -111,6 +116,8 @@ export function e2eListGodkjenningQueueItems(): EditorialQueueItem[] {
     }
     return item;
   }).filter((item) => {
+    if (e2eIsGodkjenningItemArchived(item.key)) return false;
+    if (!editorialQueueItemNeedsOwnerApproval(item)) return false;
     if (item.key === 'sammendrag:900001' && summaryApproved) {
       return false;
     }
@@ -341,7 +348,8 @@ export function e2ePatchAboutPending(input: {
 
 export function resetGodkjenningE2eStore(): void {
   summaryApproved = false;
-  blogReviewState = 'utkast';
+  blogReviewState = 'til_vurdering';
+  resetGodkjenningE2eArchiveStore();
   blogContentFeedbackApproved = false;
   e2eResetBlogChannelDrafts();
   translationPublished.clear();

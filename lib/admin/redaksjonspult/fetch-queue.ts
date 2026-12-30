@@ -36,8 +36,8 @@ import {
   listSomeDraftsForAdmin,
 } from '@/lib/admin/publishing-studio/service';
 import {
-  publishingNewsletterDraftQueuedForApproval,
-  publishingSomeDraftQueuedForApproval,
+  publishingNewsletterDraftInGodkjenningQueue,
+  publishingSomeDraftInGodkjenningQueue,
 } from '@/lib/admin/publishing-studio/workflow-patch';
 
 function reviewHref(key: string): string {
@@ -121,17 +121,21 @@ async function listPollDraftsForQueue(limit = 40) {
 export type FetchEditorialQueueOptions = {
   includeExpiredBlog?: boolean;
   includeAvvistBlog?: boolean;
+  /** Kun blogg/om-FM med review.state til_vurdering (utkastkø etter innsending). */
+  approvalQueueOnly?: boolean;
 };
 
 export async function fetchEditorialQueueItems(
   options: FetchEditorialQueueOptions = {},
 ): Promise<EditorialQueueItem[]> {
-  const includeExpiredBlog = options.includeExpiredBlog ?? true;
+  const includeExpiredBlog = options.includeExpiredBlog ?? false;
   const includeAvvist = options.includeAvvistBlog ?? false;
+  const approvalQueueOnly = options.approvalQueueOnly ?? false;
 
-  const [blogPending, blogExpired, debate, issues, pollDrafts, formbricksSuggestions] =
-    await Promise.all([
-    listBlogDraftsForReview(60, { includeAvvist }).catch(() => [] as BlogDraftReviewItem[]),
+  const [blogPending, blogExpired, debate, issues, formbricksSuggestions] = await Promise.all([
+    listBlogDraftsForReview(60, { includeAvvist, approvalQueueOnly }).catch(
+      () => [] as BlogDraftReviewItem[],
+    ),
     includeExpiredBlog
       ? listExpiredBlogDraftsForReview(30, { includeAvvist }).catch(() => [] as BlogDraftReviewItem[])
       : Promise.resolve([] as BlogDraftReviewItem[]),
@@ -140,7 +144,6 @@ export async function fetchEditorialQueueItems(
       tableMissing: true,
     })),
     listIssueContentDraftsForAdminReview().catch(() => []),
-    listPollDraftsForQueue(),
     listPendingFormbricksPollSuggestions(),
   ]);
 
@@ -159,6 +162,7 @@ export async function fetchEditorialQueueItems(
     items.push(mapBlogRow(row, type, true));
   }
 
+  if (!approvalQueueOnly) {
   for (const pkg of debate.packages) {
     for (const draft of pkg.drafts) {
       if (draft.review_status !== 'draft') continue;
@@ -184,6 +188,7 @@ export async function fetchEditorialQueueItems(
         hint: pkg.topic_title ?? pkg.signal_title ?? null,
       });
     }
+  }
   }
 
   for (const row of issues) {
@@ -368,7 +373,7 @@ export async function fetchEditorialQueueItems(
 
   if (!someStudio.tableMissing) {
     for (const draft of someStudio.drafts) {
-      if (!publishingSomeDraftQueuedForApproval(draft)) continue;
+      if (!publishingSomeDraftInGodkjenningQueue(draft)) continue;
       const updatedAt = draft.updatedAt;
       const status: EditorialQueueStatus = 'til_vurdering';
       const key = editorialQueueItemKey('some-utkast', draft.id);
@@ -396,7 +401,7 @@ export async function fetchEditorialQueueItems(
 
   if (!newsletterStudio.tableMissing) {
     for (const draft of newsletterStudio.drafts) {
-      if (!publishingNewsletterDraftQueuedForApproval(draft)) continue;
+      if (!publishingNewsletterDraftInGodkjenningQueue(draft)) continue;
       const updatedAt = draft.updatedAt;
       const status: EditorialQueueStatus = 'til_vurdering';
       const key = editorialQueueItemKey('nyhetsbrev-utkast', draft.id);
@@ -427,33 +432,36 @@ export async function fetchEditorialQueueItems(
     }
   }
 
-  for (const poll of pollDrafts) {
-    const updatedAt = poll.updatedAt ?? poll.createdAt ?? new Date().toISOString();
-    const status: EditorialQueueStatus = 'utkast';
-    const sourceCount = (poll.sourceUrls ?? []).filter(
-      (entry) => typeof entry.url === 'string' && entry.url.trim().length > 0,
-    ).length;
-    const key = editorialQueueItemKey('avstemningsutkast', poll.id);
-    items.push({
-      key,
-      contentType: 'avstemningsutkast',
-      contentId: poll.id,
-      title: poll.title?.trim() || 'Avstemningsutkast',
-      ingress: poll.neutralSummary?.trim() || null,
-      status,
-      statusLabel: 'Utkast',
-      updatedAt,
-      calendarAt: updatedAt,
-      sourceCount,
-      factReceiptReadiness: sourceCount > 0 ? 'delvis' : 'mangler',
-      priority: editorialQueuePriorityScore({ status, updatedAt }),
-      reviewHref: reviewHref(key),
-      hint: poll.stortingetIssueId
-        ? `Sak ${poll.stortingetIssueId}`
-        : poll.track === 'citizen'
-          ? 'Formbricks (godkjent utkast)'
-          : null,
-    });
+  if (!approvalQueueOnly) {
+    const pollDrafts = await listPollDraftsForQueue();
+    for (const poll of pollDrafts) {
+      const updatedAt = poll.updatedAt ?? poll.createdAt ?? new Date().toISOString();
+      const status: EditorialQueueStatus = 'utkast';
+      const sourceCount = (poll.sourceUrls ?? []).filter(
+        (entry) => typeof entry.url === 'string' && entry.url.trim().length > 0,
+      ).length;
+      const key = editorialQueueItemKey('avstemningsutkast', poll.id);
+      items.push({
+        key,
+        contentType: 'avstemningsutkast',
+        contentId: poll.id,
+        title: poll.title?.trim() || 'Avstemningsutkast',
+        ingress: poll.neutralSummary?.trim() || null,
+        status,
+        statusLabel: 'Utkast',
+        updatedAt,
+        calendarAt: updatedAt,
+        sourceCount,
+        factReceiptReadiness: sourceCount > 0 ? 'delvis' : 'mangler',
+        priority: editorialQueuePriorityScore({ status, updatedAt }),
+        reviewHref: reviewHref(key),
+        hint: poll.stortingetIssueId
+          ? `Sak ${poll.stortingetIssueId}`
+          : poll.track === 'citizen'
+            ? 'Formbricks (godkjent utkast)'
+            : null,
+      });
+    }
   }
 
   return items;

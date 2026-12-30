@@ -1,10 +1,8 @@
 import 'server-only';
 
 import { adminHubRoutes, godkjenningHref, type GodkjenningInboxType } from '@/lib/admin/hub-routes';
-import {
-  countPendingEditorialQueueItems,
-  isEditorialQueueItemPending,
-} from '@/lib/admin/godkjenning/pending-count-queue';
+import { countPendingEditorialQueueItems } from '@/lib/admin/godkjenning/pending-count-queue';
+import { editorialQueueItemNeedsOwnerApproval } from '@/lib/admin/godkjenning/queue-approval';
 import { fetchEditorialQueueItems } from '@/lib/admin/redaksjonspult/fetch-queue';
 import {
   EDITORIAL_CONTENT_TYPE_LABELS,
@@ -72,7 +70,11 @@ type GodkjenningPendingData = Awaited<ReturnType<typeof loadGodkjenningPendingDa
 
 async function loadGodkjenningPendingData() {
   const [queueItems, ordVsHandlingPending] = await Promise.all([
-    fetchEditorialQueueItems({ includeExpiredBlog: false, includeAvvistBlog: false }),
+    fetchEditorialQueueItems({
+      includeExpiredBlog: false,
+      includeAvvistBlog: false,
+      approvalQueueOnly: true,
+    }),
     countOrdVsHandlingPendingReview().catch(() => 0),
   ]);
 
@@ -81,7 +83,7 @@ async function loadGodkjenningPendingData() {
 
 /** Teller og fordeler utkast kun fra samlet kø (ingen dobbeltelling mot innboks-panel). */
 function computeGodkjenningPendingBuckets(data: GodkjenningPendingData): GodkjenningPendingBucket[] {
-  const pendingQueue = data.queueItems.filter((item) => isEditorialQueueItemPending(item.status));
+  const pendingQueue = data.queueItems.filter((item) => editorialQueueItemNeedsOwnerApproval(item));
 
   const editorialBuckets: GodkjenningPendingBucket[] = EDITORIAL_QUEUE_CONTENT_TYPES.map(
     (contentType) => {
