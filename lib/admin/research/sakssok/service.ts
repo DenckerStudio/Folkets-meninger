@@ -329,7 +329,7 @@ async function runSakssokDossierJobBody(
       });
       if (result.error) loadNotes.push(result.error);
       const maxFetches =
-        sub.id === 'argumenter' ? 12 : sub.id === 'stortinget' ? 8 : sub.id === 'myndighet' ? 7 : 6;
+        sub.id === 'argumenter' ? 22 : sub.id === 'stortinget' ? 18 : sub.id === 'myndighet' ? 14 : 10;
       const enriched = filterStortingetPublicationsAfterEnrich(
         await enrichHitsWithPageText(result.hits, {
           maxFetches,
@@ -374,6 +374,19 @@ async function runSakssokDossierJobBody(
       });
     const strictDeterministicIds = new Set(deterministicHits.map((h) => h.id));
 
+    await patchDossierForJob(
+      dossierId,
+      {
+        progress: {
+          phase: 'relevans',
+          completed_sub_searches: completed,
+          total_sub_searches: subSearches.filter((s) => s.enabled).length,
+          message: `Vurderer ${aiCandidateHits.length} kandidatkilder for relevans`,
+        },
+      },
+      control,
+    );
+
     let hitsForDossier = deterministicHits;
     let hitsPreFilteredForDossier = false;
     const aiStart = Date.now();
@@ -390,7 +403,7 @@ async function runSakssokDossierJobBody(
       hitsForDossier = aiCandidateHits.filter((h) => aiRelevant.relevantIds.has(h.id));
       const minKept = Math.min(
         aiCandidateHits.length,
-        Math.max(4, Math.ceil(aiCandidateHits.length * 0.35)),
+        Math.max(6, Math.ceil(aiCandidateHits.length * 0.65)),
       );
       if (hitsForDossier.length < minKept && aiCandidateHits.length > hitsForDossier.length) {
         const keptIds = new Set(hitsForDossier.map((h) => h.id));
@@ -404,7 +417,13 @@ async function runSakssokDossierJobBody(
           .slice(0, minKept - hitsForDossier.length);
         hitsForDossier = [...hitsForDossier, ...extras];
       }
-      hitsPreFilteredForDossier = true;
+      const halfCandidates = Math.ceil(aiCandidateHits.length * 0.5);
+      if (hitsForDossier.length < halfCandidates) {
+        hitsForDossier = aiCandidateHits;
+        hitsPreFilteredForDossier = false;
+      } else {
+        hitsPreFilteredForDossier = true;
+      }
       sakssokLogTiming('ai_relevance', aiStart, {
         kept: hitsForDossier.length,
         candidates: aiCandidateHits.length,
@@ -412,9 +431,26 @@ async function runSakssokDossierJobBody(
       });
     } else if (aiRelevant.kind === 'failed') {
       sakssokLog('ai_relevance_failed', { total: mergedHits.length });
+      hitsForDossier = aiCandidateHits.length > 0 ? aiCandidateHits : deterministicHits;
+      hitsPreFilteredForDossier = false;
     } else {
       sakssokLog('ai_relevance_unconfigured', {});
+      hitsForDossier = aiCandidateHits.length > 0 ? aiCandidateHits : deterministicHits;
+      hitsPreFilteredForDossier = false;
     }
+
+    await patchDossierForJob(
+      dossierId,
+      {
+        progress: {
+          phase: 'argumenter',
+          completed_sub_searches: completed,
+          total_sub_searches: subSearches.filter((s) => s.enabled).length,
+          message: `Trekker argumenter fra ${hitsForDossier.length} kilder`,
+        },
+      },
+      control,
+    );
 
     const dossierStart = Date.now();
     const dossier = await buildDossierFromHits({

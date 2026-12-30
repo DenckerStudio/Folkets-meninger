@@ -526,7 +526,7 @@ export async function enrichHitsWithPageText(
     fetchDiagnostics?: SakssokSourceFetchDiagnostic[];
   } = {},
 ): Promise<SakssokSourceHit[]> {
-  const cap = options.maxFetches ?? 6;
+  const cap = options.maxFetches ?? 12;
   const sorted = [...hits].sort((a, b) => {
     const score = (hit: SakssokSourceHit) => {
       let s = 0;

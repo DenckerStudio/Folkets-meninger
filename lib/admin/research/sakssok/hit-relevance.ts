@@ -106,7 +106,7 @@ export function passesLovdataDossierRelevance(
   return true;
 }
 
-const AI_RELEVANCE_CANDIDATE_CAP = 72;
+const AI_RELEVANCE_CANDIDATE_CAP = 120;
 
 /** Deterministisk dossier-treff + utvidet mengde til lokal AI-relevans. */
 export function buildAiRelevanceCandidateHits(

@@ -31,7 +31,6 @@ export type JudgmentContext = {
 };
 
 const STRICT_JUDGMENT_CHUNK_SIZE = 6;
-const STRICT_JUDGMENT_CHUNK_CONCURRENCY = 2;
 
 /** Tokens som ikke skal forekomme i judge-prompt (topic-specific skjuling). */
 export const STRICT_JUDGMENT_PROMPT_FORBIDDEN_TOKENS = [
@@ -230,51 +229,26 @@ export async function judgeArgumentsWithStrictLocalAi(
   let sharedContext: JudgmentContext | undefined;
   const allJudgments: StrictArgumentJudgment[] = [];
 
-  const chunkOffsets: number[] = [];
   for (let offset = 0; offset < input.candidates.length; offset += STRICT_JUDGMENT_CHUNK_SIZE) {
-    chunkOffsets.push(offset);
-  }
-
-  const firstOffset = chunkOffsets[0] ?? 0;
-  const firstChunk = input.candidates.slice(firstOffset, firstOffset + STRICT_JUDGMENT_CHUNK_SIZE);
-  const firstParsed = await judgeArgumentChunkWithStrictLocalAi(
-    {
-      ...input,
-      candidates: firstChunk,
-      offset: firstOffset,
-      sourceExcerpt,
-    },
-    llm,
-  );
-  if (firstParsed) {
-    sharedContext = {
-      proposition: firstParsed.proposition.trim() || input.argumentProposition.slice(0, 220),
-      specific_subject: firstParsed.specific_subject.trim() || input.problemStatement.slice(0, 220),
-      scope: firstParsed.scope?.trim() ?? '',
-    };
-    allJudgments.push(...firstParsed.judgments);
-  }
-
-  const restOffsets = chunkOffsets.slice(1);
-  for (let i = 0; i < restOffsets.length; i += STRICT_JUDGMENT_CHUNK_CONCURRENCY) {
-    const batch = restOffsets.slice(i, i + STRICT_JUDGMENT_CHUNK_CONCURRENCY);
-    const parsedBatch = await Promise.all(
-      batch.map(async (offset) =>
-        judgeArgumentChunkWithStrictLocalAi(
-          {
-            ...input,
-            candidates: input.candidates.slice(offset, offset + STRICT_JUDGMENT_CHUNK_SIZE),
-            offset,
-            context: sharedContext,
-            sourceExcerpt,
-          },
-          llm,
-        ),
-      ),
+    const parsed = await judgeArgumentChunkWithStrictLocalAi(
+      {
+        ...input,
+        candidates: input.candidates.slice(offset, offset + STRICT_JUDGMENT_CHUNK_SIZE),
+        offset,
+        context: sharedContext,
+        sourceExcerpt,
+      },
+      llm,
     );
-    for (const parsed of parsedBatch) {
-      if (parsed) allJudgments.push(...parsed.judgments);
+    if (!parsed) continue;
+    if (!sharedContext) {
+      sharedContext = {
+        proposition: parsed.proposition.trim() || input.argumentProposition.slice(0, 220),
+        specific_subject: parsed.specific_subject.trim() || input.problemStatement.slice(0, 220),
+        scope: parsed.scope?.trim() ?? '',
+      };
     }
+    allJudgments.push(...parsed.judgments);
   }
 
   if (allJudgments.length === 0) return [];

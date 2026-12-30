@@ -321,7 +321,14 @@ export async function fetchSakssokSourceFullText(
   };
 }
 
-export async function enrichHitBodyFromFullTextFetch(
+function shouldRetryFullTextFetch(diagnostic: SakssokSourceFetchDiagnostic): boolean {
+  if (!diagnostic.unreadable) return false;
+  if (diagnostic.strategy.startsWith('pdf')) return true;
+  if (/^HTTP [45]/i.test(diagnostic.note ?? '')) return true;
+  return diagnostic.strategy.includes('error') || diagnostic.strategy.includes('fallback');
+}
+
+async function enrichHitBodyFromFullTextFetchOnce(
   hit: SakssokSourceHit,
 ): Promise<{ hit: SakssokSourceHit; diagnostic: SakssokSourceFetchDiagnostic }> {
   const page = await fetchSakssokSourceFullText(hit);
@@ -361,4 +368,22 @@ export async function enrichHitBodyFromFullTextFetch(
     }),
     diagnostic,
   };
+}
+
+export async function enrichHitBodyFromFullTextFetch(
+  hit: SakssokSourceHit,
+): Promise<{ hit: SakssokSourceHit; diagnostic: SakssokSourceFetchDiagnostic }> {
+  const first = await enrichHitBodyFromFullTextFetchOnce(hit);
+  if (!shouldRetryFullTextFetch(first.diagnostic)) {
+    return first;
+  }
+  await new Promise((resolve) => setTimeout(resolve, 900));
+  const second = await enrichHitBodyFromFullTextFetchOnce(hit);
+  if (!second.diagnostic.unreadable && second.diagnostic.chars >= first.diagnostic.chars) {
+    return second;
+  }
+  if (second.diagnostic.chars > first.diagnostic.chars) {
+    return second;
+  }
+  return first;
 }

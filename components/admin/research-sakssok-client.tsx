@@ -169,8 +169,15 @@ export function ResearchSakssokClient({
       ? (active.dossier as Record<string, unknown>)
       : undefined;
 
-  const progressStep =
-    active?.status === 'done' ? 4 : active?.status === 'running' ? 2 : active ? 1 : 0;
+  const progressStep = (() => {
+    if (!active) return 0;
+    if (active.status === 'done') return 4;
+    if (active.status === 'failed') return 0;
+    const phase = String((active.progress as { phase?: string } | undefined)?.phase ?? '');
+    if (phase === 'relevans' || phase === 'argumenter' || phase.startsWith('dossier')) return 3;
+    if (phase.startsWith('sub:') || active.status === 'running') return 2;
+    return active.status === 'queued' ? 1 : 2;
+  })();
 
   return (
     <div className="space-y-8" data-testid="research-sakssok-root">

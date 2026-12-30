@@ -103,8 +103,8 @@ export async function collectArgumentsFromSources(
   const rawAgainst: SakssokClaim[] = [];
   const seenArgumentKeys = new Set<string>();
   const pool = hits
-    .filter((h) => (h.bodyText ?? h.snippet).trim().length >= 100)
-    .slice(0, 12);
+    .filter((h) => (h.bodyText ?? h.snippet).trim().length >= 80)
+    .slice(0, 18);
   let extractionUnavailable = false;
   let sourcesFailedCount = 0;
   let attemptedSources = 0;
