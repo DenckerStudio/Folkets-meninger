@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 
 export const FM_ADMIN_NOTIFY_HEADER = 'x-fm-admin-notify-key';
 
@@ -6,11 +6,13 @@ export type InternalNotifyAuthResult =
   | { ok: true }
   | { ok: false; status: 401 | 503; error: string };
 
-function safeEqual(expected: string, provided: string): boolean {
-  const a = Buffer.from(expected, 'utf8');
-  const b = Buffer.from(provided, 'utf8');
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(a, b);
+function digestSecret(value: string): Buffer {
+  return createHash('sha256').update(value, 'utf8').digest();
+}
+
+/** Konstant-tids sammenligning uten lengdelekkasje. */
+export function safeEqualAdminNotifySecret(expected: string, provided: string): boolean {
+  return timingSafeEqual(digestSecret(expected), digestSecret(provided));
 }
 
 export function verifyInternalAdminNotifyAuth(request: Request): InternalNotifyAuthResult {
@@ -20,7 +22,7 @@ export function verifyInternalAdminNotifyAuth(request: Request): InternalNotifyA
   }
 
   const provided = request.headers.get(FM_ADMIN_NOTIFY_HEADER)?.trim();
-  if (!provided || !safeEqual(expected, provided)) {
+  if (!provided || !safeEqualAdminNotifySecret(expected, provided)) {
     return { ok: false, status: 401, error: 'Unauthorized' };
   }
 
