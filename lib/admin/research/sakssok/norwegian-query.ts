@@ -160,10 +160,6 @@ export function expandNorwegianToken(token: string, options: ExpandTokenOptions 
     }
   }
 
-  for (const stem of expandCompoundMorphologyStems(base)) {
-    out.add(stem);
-  }
-
   return [...out].filter((w) => {
     if (w === base) return w.length >= 3;
     return w.length >= MIN_VARIANT_LENGTH;
