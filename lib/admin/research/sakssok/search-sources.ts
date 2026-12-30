@@ -87,8 +87,6 @@ function stortingetHybridQueries(
     `${t} dokument 8`,
     `${t} skriftlig spørsmål`,
     `dokument 15 ${t}`,
-    `${t} rovvilt`,
-    `${t} lisensfelling`,
   ]);
   return [...new Set([...seeds, ...extras, ...needles].map((s) => s.trim()).filter((s) => s.length >= 3))];
 }
@@ -126,6 +124,7 @@ async function searchStortingetBundle(
       profile,
       maxSaker: 16,
       maxHits: 14,
+      ctx,
     }),
   ]);
   const hybrid = hybridBuckets;

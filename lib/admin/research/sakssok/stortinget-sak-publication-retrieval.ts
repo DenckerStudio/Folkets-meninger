@@ -1,17 +1,21 @@
+import { distinctiveSearchTerms } from '@/lib/admin/research/sakssok/distinctive-query-terms';
 import { haystackContainsVariant } from '@/lib/admin/research/sakssok/norwegian-query';
-import {
-  expandCompoundMorphologyStems,
-} from '@/lib/admin/research/sakssok/norwegian-query';
+import { expandCompoundMorphologyStems } from '@/lib/admin/research/sakssok/norwegian-query';
 import { sakssokLog } from '@/lib/admin/research/sakssok/run-log';
 import type { SakssokRelevanceProfile } from '@/lib/admin/research/sakssok/query-terms';
 import { meaningfulQueryTerms } from '@/lib/admin/research/sakssok/query-terms';
+import type { SakssokJobSearchContext } from '@/lib/admin/research/sakssok/search-context';
+import {
+  cachedStortingetSakDetail,
+  cachedStortingetSakerListe,
+} from '@/lib/admin/research/sakssok/stortinget-sak-cache';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
 import {
   STORTINGET_ACTIVE_SESSION_ID,
   STORTINGET_LATEST_SESSION_ID,
 } from '@/lib/stortinget-config';
 import { exportIdFromPublicationUrl } from '@/lib/stortinget-publication-url';
-import { getSakDetail, type StortingetSak } from '@/lib/stortinget';
+import { getSakDetail, type StortingetSak, type StortingetSakDetail } from '@/lib/stortinget';
 import { stortingetUrl, type StortingetFormat } from '@/lib/stortinget-utils';
 import { isStortingetSubstantivePublicationUrl } from '@/lib/admin/research/sakssok/hit-relevance';
 
@@ -47,9 +51,27 @@ export function publicationSearchNeedles(
   return [...needles];
 }
 
+/** Needles for sak-scoring: minst ett distinkt emneord må treffe listingen. */
+export function sakDistinctiveScoringNeedles(
+  profile: SakssokRelevanceProfile,
+  problemStatement: string,
+  extraTerms: string[],
+  corpusVocabulary: Set<string>,
+): { distinctive: string[]; auxiliary: string[] } {
+  const auxiliary = publicationSearchNeedles(problemStatement, extraTerms, corpusVocabulary);
+  const subjectVariants = profile.concepts
+    .filter((c) => c.distinctive && profile.subjectConceptIds.has(c.id))
+    .flatMap((c) => c.variants.map((v) => v.toLowerCase()));
+  const distinctive = distinctiveSearchTerms([...subjectVariants, ...auxiliary]);
+  return {
+    distinctive: distinctive.length > 0 ? distinctive : auxiliary.filter((n) => n.length >= 6),
+    auxiliary,
+  };
+}
+
 export function scoreSakListingForNeedles(
   sak: Pick<StortingetSak, 'tittel' | 'korttittel' | 'emne_liste'>,
-  needles: string[],
+  needles: { distinctive: string[]; auxiliary: string[] },
 ): number {
   const hay = [
     sak.tittel,
@@ -58,14 +80,26 @@ export function scoreSakListingForNeedles(
   ]
     .join('\n')
     .toLowerCase();
+  if (needles.distinctive.length > 0) {
+    let distinctiveHits = 0;
+    for (const needle of needles.distinctive) {
+      if (haystackContainsVariant(hay, needle)) distinctiveHits += 1;
+    }
+    if (distinctiveHits === 0) return 0;
+  }
   let score = 0;
-  for (const needle of needles) {
+  for (const needle of needles.auxiliary) {
     if (haystackContainsVariant(hay, needle)) {
       score += needle.length >= 6 ? 2 : 1;
     }
   }
   return score;
 }
+
+export type StortingetSakRetrievalDeps = {
+  fetchSakerListe: (sessionId: string) => Promise<StortingetSak[]>;
+  fetchSakDetail: (id: string) => Promise<StortingetSakDetail | null>;
+};
 
 async function fetchSakerListeForSession(sessionId: string): Promise<StortingetSak[]> {
   const res = await fetch(
@@ -112,19 +146,31 @@ export async function searchStortingetPublicationsViaSaker(input: {
   profile: SakssokRelevanceProfile;
   maxSaker?: number;
   maxHits?: number;
+  ctx?: SakssokJobSearchContext;
+  deps?: StortingetSakRetrievalDeps;
 }): Promise<SakssokSourceHit[]> {
-  const needles = publicationSearchNeedles(
+  const scoringNeedles = sakDistinctiveScoringNeedles(
+    input.profile,
     input.problemStatement,
     input.extraTerms,
     input.corpusVocabulary,
   );
-  if (needles.length === 0) return [];
+  if (scoringNeedles.auxiliary.length === 0) return [];
+
+  const deps: StortingetSakRetrievalDeps = input.deps ?? {
+    fetchSakerListe: fetchSakerListeForSession,
+    fetchSakDetail: (id) => getSakDetail(id, { nextRevalidateSeconds: 3600 }),
+  };
 
   const scored: Array<{ sak: StortingetSak; score: number; session: string }> = [];
   for (const session of recentStortingetSessionIds(3)) {
-    const liste = await fetchSakerListeForSession(session);
+    const liste = input.ctx
+      ? await cachedStortingetSakerListe(input.ctx, session, () =>
+          deps.fetchSakerListe(session),
+        )
+      : await deps.fetchSakerListe(session);
     for (const sak of liste) {
-      const score = scoreSakListingForNeedles(sak, needles);
+      const score = scoreSakListingForNeedles(sak, scoringNeedles);
       if (score <= 0) continue;
       scored.push({ sak, score, session });
     }
@@ -137,8 +183,19 @@ export async function searchStortingetPublicationsViaSaker(input: {
   const maxHits = input.maxHits ?? 12;
 
   for (const entry of scored.slice(0, maxSaker)) {
-    const detail = await getSakDetail(String(entry.sak.id), { nextRevalidateSeconds: 3600 });
-    if (!detail) continue;
+    const detail = input.ctx
+      ? await cachedStortingetSakDetail(input.ctx, String(entry.sak.id), () =>
+          deps.fetchSakDetail(String(entry.sak.id)),
+        )
+      : await deps.fetchSakDetail(String(entry.sak.id));
+    if (!detail) {
+      sakssokLog('stortinget_sak_detail_missing', {
+        sak_id: entry.sak.id,
+        session: entry.session,
+        score: entry.score,
+      });
+      continue;
+    }
     const refs = detail.publikasjon_referanse_liste ?? [];
     for (const ref of refs) {
       const url = ref.lenke_url?.trim();
@@ -168,9 +225,18 @@ export async function searchStortingetPublicationsViaSaker(input: {
   }
 
   sakssokLog('stortinget_sak_publication_retrieval', {
-    needles: needles.length,
+    distinctive_needles: scoringNeedles.distinctive.length,
+    auxiliary_needles: scoringNeedles.auxiliary.length,
     saker_scored: scored.length,
     hits: hits.length,
+    top_saker: JSON.stringify(
+      scored.slice(0, 5).map((row) => ({
+        id: row.sak.id,
+        score: row.score,
+        session: row.session,
+        korttittel: row.sak.korttittel?.slice(0, 80) ?? '',
+      })),
+    ),
   });
   return hits;
 }

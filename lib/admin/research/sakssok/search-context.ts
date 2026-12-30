@@ -7,6 +7,7 @@ import {
 } from '@/lib/admin/research/sakssok/local-ai';
 import { buildCorpusVocabulary } from '@/lib/admin/research/sakssok/norwegian-query';
 import { createRelevanceProfile, type SakssokRelevanceProfile } from '@/lib/admin/research/sakssok/query-terms';
+import type { StortingetSak, StortingetSakDetail } from '@/lib/stortinget';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
 import { loadAllFagmedierArticles } from '@/lib/admin/research/fagmedier/service';
 import { fagmedierRowsToHits } from '@/lib/admin/research/sakssok/fagmedier-hits';
@@ -26,6 +27,9 @@ export type SakssokJobSearchContext = {
   eurLexEnglishQueries: string[];
   /** Skriftlige spørsmål hentes én gang per jobb — gjenbrukes på tvers av del-søk. */
   stortingetSporsmalHits?: Promise<SakssokSourceHit[]>;
+  /** Saker per sesjon og sak-detaljer caches én gang per jobb (sak→publikasjon). */
+  stortingetSakerBySession?: Map<string, Promise<StortingetSak[]>>;
+  stortingetSakDetailById?: Map<string, Promise<StortingetSakDetail | null>>;
 };
 
 export function profileForSubSearch(

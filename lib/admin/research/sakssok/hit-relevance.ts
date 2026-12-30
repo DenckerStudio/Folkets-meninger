@@ -272,6 +272,47 @@ export function buildAiRelevanceCandidateHits(
   return { deterministic, candidates };
 }
 
+export type AiRelevanceCandidateOmitReason =
+  | 'not_in_merged_hits'
+  | 'deterministic_dossier'
+  | 'relaxed_subject_miss'
+  | 'lovdata_miss'
+  | 'eurlex_miss'
+  | 'candidate_cap'
+  | 'duplicate_id';
+
+export function logAiRelevanceCandidateOmissions(
+  mergedHits: SakssokSourceHit[],
+  candidates: SakssokSourceHit[],
+  profile: SakssokRelevanceProfile,
+  options: { englishQueries?: string[]; englishTerms?: string[] } = {},
+): void {
+  const candidateIds = new Set(candidates.map((h) => h.id));
+  const deterministicIds = new Set(
+    filterHitsForDossier(mergedHits, profile, options).map((h) => h.id),
+  );
+  const subject = subjectForProfile(profile);
+  for (const hit of mergedHits) {
+    if (candidateIds.has(hit.id)) continue;
+    if (!isStortingetPublicationHit(hit) && hit.sourceType !== 'stortinget') continue;
+    const hay = haystackForHit(hit);
+    let reason: AiRelevanceCandidateOmitReason = 'candidate_cap';
+    if (hit.sourceType === 'lovdata') reason = 'lovdata_miss';
+    else if (hit.sourceType === 'eurlex') reason = 'eurlex_miss';
+    else if (deterministicIds.has(hit.id)) reason = 'duplicate_id';
+    else if (!haystackMatchesSubjectMatterRelaxed(hay, subject)) reason = 'relaxed_subject_miss';
+    sakssokLog('ai_relevance_candidate_omitted', {
+      reason,
+      url: hit.url,
+      title: hit.title.slice(0, 120),
+      body_chars: bodyTextForRelevance(hit).length,
+      passes_post_enrich: isStortingetPublicationHit(hit)
+        ? passesStortingetDossierRelevance(hit, profile)
+        : undefined,
+    });
+  }
+}
+
 export function filterHitsForDossier(
   hits: SakssokSourceHit[],
   profile: SakssokRelevanceProfile,

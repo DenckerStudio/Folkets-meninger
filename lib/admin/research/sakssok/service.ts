@@ -8,6 +8,7 @@ import { normalizeSubSearchRows } from '@/lib/admin/research/sakssok/sub-search-
 import { buildDossierFromHits } from '@/lib/admin/research/sakssok/dossier-builder';
 import {
   buildAiRelevanceCandidateHits,
+  logAiRelevanceCandidateOmissions,
   filterHitsForDossier,
 } from '@/lib/admin/research/sakssok/hit-relevance';
 import { buildSakssokFactReceipt, formatSakssokFactReceipt } from '@/lib/admin/research/sakssok/fact-receipt';
@@ -373,6 +374,9 @@ async function runSakssokDossierJobBody(
       buildAiRelevanceCandidateHits(mergedHits, searchCtx.problemProfile, {
         englishQueries: englishForFilter,
       });
+    logAiRelevanceCandidateOmissions(mergedHits, aiCandidateHits, searchCtx.problemProfile, {
+      englishQueries: englishForFilter,
+    });
     const strictDeterministicIds = new Set(deterministicHits.map((h) => h.id));
 
     await patchDossierForJob(
@@ -424,6 +428,14 @@ async function runSakssokDossierJobBody(
         hitsPreFilteredForDossier = false;
       } else {
         hitsPreFilteredForDossier = true;
+      }
+      for (const hit of aiCandidateHits) {
+        if (aiRelevant.relevantIds.has(hit.id) || strictDeterministicIds.has(hit.id)) continue;
+        sakssokLog('ai_relevance_filtered', {
+          id: hit.id,
+          url: hit.url,
+          title: hit.title.slice(0, 120),
+        });
       }
       sakssokLogTiming('ai_relevance', aiStart, {
         kept: hitsForDossier.length,
