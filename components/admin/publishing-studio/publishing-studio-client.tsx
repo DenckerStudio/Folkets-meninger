@@ -897,7 +897,6 @@ export function PublishingStudioClient({
                 postizCalendarConfigured={postizCalendarConfigured}
                 message={message}
                 messageTone={messageTone}
-                compactActions
                 onSave={() => void saveSomeDraft()}
                 onSubmitForApproval={() => void submitSomeForApproval()}
                 onSendToPostiz={() => void sendSomeDraftToPostiz()}
