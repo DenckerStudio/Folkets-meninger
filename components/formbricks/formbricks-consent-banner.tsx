@@ -12,7 +12,12 @@ export function FormbricksConsentBanner() {
   const pathname = usePathname();
   const { consent, applyConsent, enabled } = useFormbricksConsent();
 
-  if (!enabled || consent !== null || pathnameBlocksFormbricksEntirely(pathname)) {
+  if (
+    !enabled ||
+    consent !== null ||
+    pathnameBlocksFormbricksEntirely(pathname) ||
+    pathname.startsWith('/auth')
+  ) {
     return null;
   }
 
