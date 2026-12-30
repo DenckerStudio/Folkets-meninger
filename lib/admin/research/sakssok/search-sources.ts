@@ -20,7 +20,11 @@ import {
   passesAuthorityRelevance,
   type SakssokRelevanceProfile,
 } from '@/lib/admin/research/sakssok/query-terms';
-import { filterSourceHits } from '@/lib/admin/research/sakssok/hit-relevance';
+import {
+  filterSourceHits,
+  stortingetPublicationNeedsDeferredRelevance,
+} from '@/lib/admin/research/sakssok/hit-relevance';
+import { englishQueriesForDossierFilter } from '@/lib/admin/research/sakssok/english-filter-terms';
 import { sakssokLog, sakssokLogTiming } from '@/lib/admin/research/sakssok/run-log';
 import {
   fagmedierRowsToHits,
@@ -117,16 +121,25 @@ async function searchStortingetBundle(
       }
     }
   }
-  return filterSourceHits(dedupeHits(hits), profile, { dossierMode: true }).slice(0, 12);
+  return filterSourceHits(dedupeHits(hits), profile, {
+    dossierMode: true,
+    deferStortingetCatalog: true,
+  }).slice(0, 12);
 }
 
 function subSearchFilterOptions(
   ctx: SakssokJobSearchContext,
   options: { authorityMode?: boolean; dossierMode?: boolean },
 ) {
-  const englishQueries =
-    ctx.eurLexEnglishQueries.length > 0 ? [...ctx.eurLexEnglishQueries] : undefined;
-  return { ...options, englishQueries };
+  return {
+    ...options,
+    deferStortingetCatalog: true,
+    englishQueries: englishQueriesForDossierFilter(
+      ctx.legalHints.englishTerms,
+      ctx.eurLexEnglishQueries,
+    ),
+    englishTerms: ctx.legalHints.englishTerms,
+  };
 }
 
 function escapeIlikePattern(value: string): string {
@@ -486,6 +499,7 @@ export async function enrichHitsWithPageText(
       let s = 0;
       if (!hit.bodyText && !hit.unreadable) s += 2;
       if (hit.sourceType === 'stortinget' || hit.sourceType === 'etat') s += 1;
+      if (stortingetPublicationNeedsDeferredRelevance(hit)) s += 6;
       return s;
     };
     return score(b) - score(a);

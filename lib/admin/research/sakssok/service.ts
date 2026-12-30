@@ -6,7 +6,11 @@ import {
 import { buildDefaultSubSearches, mergeSubSearchOverrides } from '@/lib/admin/research/sakssok/sub-searches';
 import { normalizeSubSearchRows } from '@/lib/admin/research/sakssok/sub-search-normalize';
 import { buildDossierFromHits } from '@/lib/admin/research/sakssok/dossier-builder';
-import { filterHitsForDossier } from '@/lib/admin/research/sakssok/hit-relevance';
+import {
+  buildAiRelevanceCandidateHits,
+  filterHitsForDossier,
+  filterStortingetPublicationsAfterEnrich,
+} from '@/lib/admin/research/sakssok/hit-relevance';
 import { buildSakssokFactReceipt, formatSakssokFactReceipt } from '@/lib/admin/research/sakssok/fact-receipt';
 import { dedupeHitsByNormalizedTitle } from '@/lib/admin/research/fagmedier/title-dedupe';
 import {
@@ -18,7 +22,6 @@ import {
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
 import type { SakssokSourceFetchDiagnostic } from '@/lib/admin/research/sakssok/schema';
 import { englishQueriesForDossierFilter } from '@/lib/admin/research/sakssok/english-filter-terms';
-import { buildAiRelevanceCandidateHits } from '@/lib/admin/research/sakssok/hit-relevance';
 import {
   filterHitsByLocalAiRelevance,
   proposeSubSearchesWithLocalAi,
@@ -320,11 +323,14 @@ async function runSakssokDossierJobBody(
       if (result.error) loadNotes.push(result.error);
       const maxFetches =
         sub.id === 'argumenter' ? 12 : sub.id === 'stortinget' ? 8 : sub.id === 'myndighet' ? 7 : 6;
-      const enriched = await enrichHitsWithPageText(result.hits, {
-        maxFetches,
-        problemProfile: searchCtx.problemProfile,
-        fetchDiagnostics,
-      });
+      const enriched = filterStortingetPublicationsAfterEnrich(
+        await enrichHitsWithPageText(result.hits, {
+          maxFetches,
+          problemProfile: searchCtx.problemProfile,
+          fetchDiagnostics,
+        }),
+        searchCtx.problemProfile,
+      );
       allHits.push(...enriched);
       completed += 1;
       const status = result.error && enriched.length === 0 ? 'failed' : 'done';

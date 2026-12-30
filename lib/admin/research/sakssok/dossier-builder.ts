@@ -13,7 +13,6 @@ import {
   fallbackArgumentProposition,
   proposeArgumentPropositionWithLocalAi,
   buildStatusSummaryFromArgumentBalance,
-  writeStatusSummaryWithLocalAi,
 } from '@/lib/admin/research/sakssok/local-ai';
 import { argumentQuoteDedupeKey } from '@/lib/admin/research/sakssok/argument-quote';
 import { enrichHitForArgumentExtraction } from '@/lib/admin/research/sakssok/search-sources';
@@ -308,29 +307,15 @@ export async function buildDossierFromHits(input: {
   const verifiedCount =
     argumentsFor.length + argumentsAgainst.length + positions.length;
 
-  const sourceHaystacks = relevantHits.map((h) => haystackForHit(h));
   const forN = argumentsFor.length;
   const againstN = argumentsAgainst.length;
-  const balancedStatus = buildStatusSummaryFromArgumentBalance({
+  const statusSummary = buildStatusSummaryFromArgumentBalance({
     problemStatement: input.problemStatement,
     argumentsFor: forN,
     argumentsAgainst: againstN,
     verifiedCount,
     sourceCount: relevantHits.length,
   });
-
-  let statusSummary = balancedStatus;
-  if (forN === 0 || againstN === 0) {
-    const statusFromAi = await writeStatusSummaryWithLocalAi({
-      problemStatement: input.problemStatement,
-      verifiedCount,
-      sourceCount: relevantHits.length,
-      sourceHaystacks,
-      argumentsFor: forN,
-      argumentsAgainst: againstN,
-    });
-    statusSummary = statusFromAi ?? balancedStatus;
-  }
 
   return {
     status_summary: statusSummary,

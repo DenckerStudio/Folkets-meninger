@@ -107,9 +107,10 @@ const innst120: SakssokSourceHit = {
   sourceType: 'stortinget',
   publishedAt: null,
 };
-assert.ok(passesStortingetDossierRelevance(innst120, fossilProfile));
+assert.equal(passesStortingetDossierRelevance(innst120, fossilProfile), false);
 const stortingFiltered = filterSourceHits([innst120, migration], fossilProfile, {
   dossierMode: true,
+  deferStortingetCatalog: true,
 });
 assert.ok(stortingFiltered.some((h) => h.id === 'innst120'));
 assert.ok(!stortingFiltered.some((h) => h.id === '2'));
@@ -126,8 +127,15 @@ const irrelevantEur: SakssokSourceHit = {
 const eurFiltered = filterSourceHits([eurHit, irrelevantEur], profile, {
   dossierMode: true,
   englishQueries: englishQueriesForDossierFilter([], ['automated driving type approval']),
+  englishTerms: ['automated driving', 'type approval'],
 });
 assert.ok(eurFiltered.some((h) => h.id === '6'));
 assert.ok(!eurFiltered.some((h) => h.id === 'eur-irrelevant'));
+
+const eurHintOnly = filterSourceHits([eurHit], profile, {
+  dossierMode: true,
+  englishTerms: ['automated driving type approval'],
+});
+assert.equal(eurHintOnly.length, 1);
 
 console.log('lib/admin/research/sakssok/hit-relevance.test.ts: ok');

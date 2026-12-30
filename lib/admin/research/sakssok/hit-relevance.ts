@@ -1,3 +1,5 @@
+import { englishQueriesForDossierFilter } from '@/lib/admin/research/sakssok/english-filter-terms';
+import { stortingetPublicationHasSubstance } from '@/lib/admin/research/sakssok/source-fulltext';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
 import {
   passesAuthorityRelevance,
@@ -31,12 +33,12 @@ export function passesDossierSectionRelevance(
 const STORTINGET_SUBSTANTIVE_PUBLICATION_RE =
   /\/(?:Innstillinger|Representantforslag|Grunnlovsforslag)\//i;
 
-function isStortingetCatalogStyleTitle(title: string): boolean {
+export function isStortingetCatalogStyleTitle(title: string): boolean {
   const t = title.trim();
   return /^Innst\.\s*\d+/i.test(t) || /^Dokument\s*8\b/i.test(t) || /^Dok\s*8\b/i.test(t);
 }
 
-function isStortingetSubstantivePublicationUrl(url: string): boolean {
+export function isStortingetSubstantivePublicationUrl(url: string): boolean {
   return (
     STORTINGET_SUBSTANTIVE_PUBLICATION_RE.test(url) ||
     /\/inns-\d/i.test(url) ||
@@ -55,10 +57,36 @@ export function passesStortingetDossierRelevance(
   if (haystackMatchesSubjectMatterRelaxed(hay, subject)) return true;
   const body = hit.bodyText?.trim() ?? '';
   if (body.length >= 80 && haystackMatchesSubjectMatterRelaxed(body, subject)) return true;
-  if (isStortingetCatalogStyleTitle(hit.title) && isStortingetSubstantivePublicationUrl(hit.url)) {
+  return false;
+}
+
+/** Stortinget-publikasjon (inkl. stortinget.no-URL lagret som web). */
+export function isStortingetPublicationHit(hit: SakssokSourceHit): boolean {
+  if (hit.sourceType === 'stortinget') return true;
+  if (/stortinget\.no/i.test(hit.domain) && isStortingetSubstantivePublicationUrl(hit.url)) {
     return true;
   }
   return false;
+}
+
+/** Korttittel uten emne i forhåndsvisning — hent fulltekst før relevansvurdering. */
+export function stortingetPublicationNeedsDeferredRelevance(hit: SakssokSourceHit): boolean {
+  if (!isStortingetPublicationHit(hit)) return false;
+  const body = hit.bodyText?.trim() ?? '';
+  if (body.length >= 200 && stortingetPublicationHasSubstance(body)) {
+    return false;
+  }
+  return isStortingetCatalogStyleTitle(hit.title) || isStortingetSubstantivePublicationUrl(hit.url);
+}
+
+export function filterStortingetPublicationsAfterEnrich(
+  hits: SakssokSourceHit[],
+  profile: SakssokRelevanceProfile,
+): SakssokSourceHit[] {
+  return hits.filter((hit) => {
+    if (!isStortingetPublicationHit(hit)) return true;
+    return passesStortingetDossierRelevance(hit, profile);
+  });
 }
 
 export function passesLovdataDossierRelevance(
@@ -160,20 +188,40 @@ export function filterSourceHits(
     authorityMode?: boolean;
     dossierMode?: boolean;
     englishQueries?: string[];
+    englishTerms?: string[];
+    deferStortingetCatalog?: boolean;
   } = {},
 ): SakssokSourceHit[] {
-  const englishQueries = options.englishQueries ?? [];
+  const englishTerms = options.englishTerms ?? [];
+  const englishQueries =
+    options.englishQueries ??
+    englishQueriesForDossierFilter(englishTerms, []);
   return hits.filter((hit) => {
     const hay = haystackForHit(hit);
     if (hit.sourceType === 'eurlex') {
       if (englishQueries.length > 0 && haystackMatchesAnyEurLexEnglishQuery(hay, englishQueries)) {
         return true;
       }
-      return haystackMatchesSubjectMatter(hay, subjectForProfile(profile));
+      if (englishTerms.length > 0) {
+        const phraseTerms = englishTerms.filter((t) => t.includes(' ') && t.trim().length >= 8);
+        if (
+          phraseTerms.length > 0 &&
+          haystackMatchesAnyEurLexEnglishQuery(hay, phraseTerms)
+        ) {
+          return true;
+        }
+      }
+      const subject = subjectForProfile(profile);
+      if (haystackMatchesSubjectMatter(hay, subject)) return true;
+      return haystackMatchesSubjectMatterRelaxed(hay, subject);
     }
     if (hit.sourceType === 'lovdata') return passesLovdataDossierRelevance(hit, profile);
-    if (hit.sourceType === 'stortinget' && options.dossierMode) {
-      return passesStortingetDossierRelevance(hit, profile);
+    if (options.dossierMode && isStortingetPublicationHit(hit)) {
+      if (passesStortingetDossierRelevance(hit, profile)) return true;
+      if (options.deferStortingetCatalog && stortingetPublicationNeedsDeferredRelevance(hit)) {
+        return true;
+      }
+      return false;
     }
     if (options.dossierMode) return passesDossierSectionRelevance(hay, profile);
     if (options.authorityMode) {
