@@ -118,10 +118,12 @@ export function splitSentences(text: string): string[] {
     if (/\d$/.test(windowBefore.trimEnd()) && /^(?:januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember)\b/i.test(trimmedAfter)) {
       continue;
     }
-    if (/^\.\s*\d/.test(`.${after}`) && /^\.\s*\d{1,2}\.\s*(?:januar|februar)/i.test(`.${after}`)) {
+    if (
+      /\d$/.test(windowBefore.trimEnd()) &&
+      /^\.\s*\d{1,2}\.\s*(?:januar|februar)/i.test(`.${after}`)
+    ) {
       continue;
     }
-    if (/^\.\s*\d/.test(`.${after}`)) continue;
     const segment = normalized.slice(start, i + 1).trim();
     if (segment.length > 0) parts.push(segment);
     start = i + 1;

@@ -5,6 +5,7 @@ import { getCmsEditorKey } from '@/lib/cms/payload-client';
 import { createBlogDraft } from '@/lib/blog/service';
 import { normalizeBlogSlug } from '@/lib/blog/slug';
 import type { HurtigsporGeneratedContent } from '@/lib/admin/hurtigspor/types';
+import { buildDualLinkSomeText, clampSomeText } from '@/lib/admin/hurtigspor/some-text';
 
 export type HurtigsporPublishDeps = {
   createDraft?: typeof createBlogDraft;
@@ -83,8 +84,8 @@ export async function publishHurtigsporItem(params: {
   if (isPostizPublishConfigured()) {
     postizRequired = true;
     const nowIso = new Date().toISOString();
-    const xText = clampText(someLine, 280);
-    const bskyText = clampText(someLine, 300);
+    const xText = clampSomeText(someLine, 280);
+    const bskyText = clampSomeText(someLine, 300);
     const x = await createPostiz({ channel: 'x', content: xText, publishAtUtc: nowIso, type: 'schedule' });
     if (x.ok) postiz.x = x.postId;
     else postizOk = false;
@@ -118,18 +119,4 @@ export async function publishHurtigsporItem(params: {
     blogPublicUrl,
     postiz,
   };
-}
-
-export function buildDualLinkSomeText(params: {
-  title: string;
-  primaryUrl: string;
-  blogUrl: string;
-}): string {
-  return `${params.title.trim()}\n${params.primaryUrl}\n${params.blogUrl}`;
-}
-
-function clampText(text: string, max: number): string {
-  const trimmed = text.trim();
-  if (trimmed.length <= max) return trimmed;
-  return `${trimmed.slice(0, max - 1).trimEnd()}…`;
 }

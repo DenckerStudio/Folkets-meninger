@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { publishTickBlocked } from '@/lib/admin/hurtigspor/service-logic';
 import { publishingBlockedByShadowOrKill } from '@/lib/admin/hurtigspor/state-machine';
-import { buildDualLinkSomeText } from '@/lib/admin/hurtigspor/publish';
+import { buildDualLinkSomeText } from '@/lib/admin/hurtigspor/some-text';
 import type { HurtigsporSettingsRow } from '@/lib/admin/hurtigspor/types';
 
 const baseSettings: HurtigsporSettingsRow = {
