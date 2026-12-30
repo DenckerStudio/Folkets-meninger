@@ -10,20 +10,22 @@ node scripts/formbricks/create-phase1-surveys.mjs
 
 Skriptet er idempotent: finner eksisterende handlingsklasser og undersøkelser på navn innenfor workspace, oppdaterer ved `--update`, og skriver `lib/formbricks/phase1-deployed.manifest.json` inkrementelt.
 
-- `--update` oppdaterer bare undersøkelser med status `draft` eller `paused`, bevarer spørsmåls-id-er og status.
+- `--update` oppdaterer bare undersøkelser med status `draft` eller `paused`. Aktive undersøkelser hoppes alltid over (ingen recreate).
 - Kjør **ikke** mot produksjon uten godkjenning.
 
 Valgfritt: `--close-enps` avslutter engelsk eNPS-eksempelundersøkelse.
 
 ### Språk (norsk bokmål)
 
-Formbricks 6.2.0 på vår instans har ikke `/management/languages`. Skriptet **kopierer `languages[]` med nb/no** fra en eksisterende undersøkelse i samme workspace (GET surveys). Uten det **stopper** skriptet med en tydelig feilmelding — sett da opp norsk bokmål manuelt i Formbricks før første kjøring.
+**default-language-only** (standard når ingen survey har nb i `languages[]`): norsk tekst i `default`-felter, uten `languages[]` på body. Eksplisitt: `--default-language-only` / `--no-default-language-only`.
 
-`productOverwrites` settes til **Påkrevd** / **Send** der API støtter det. SDK får også `setLanguage('nb'|'no'|'nb-NO')` i nettleseren.
+Når nb finnes på en eksisterende survey kopierer skriptet `languages[]` (Formbricks 6.2.0 har ikke `/management/languages`). Uten nb og med `--no-default-language-only` stopper skriptet med feilmelding.
 
-Knappetekster på spørsmål: `buttonLabel` **Send** / **Tilbake** (siste = Send). `singleUse`: `{ enabled: false, isEncrypted: true }`.
+`productOverwrites` settes til **Påkrevd** / **Send** der API støtter det. Nettleseren kaller `setLanguage` bare når `NEXT_PUBLIC_FORMBRICKS_SDK_SET_LANGUAGE=1`; ellers oversettes innebygd engelsk i modal via `modal-ui-nb`.
 
-`--dry-run` validerer og logger planlagte endringer uten POST/PUT eller manifest-skriving («Ville opprette» / «Ville oppdatere»). Med `--update` sjekkes at ingen målundersøkelse har aktiv status før skriving (kun `draft` / `paused` tillates).
+Knappetekster på spørsmål: `buttonLabel` **Neste** / **Send**, `backButtonLabel` **Tilbake** per spørsmål. Avslutningskort uten `buttonLabel` (API krever lenke). `singleUse`: `{ enabled: false, isEncrypted: true }`.
+
+`--dry-run` validerer og logger planlagte endringer uten POST/PUT eller manifest-skriving.
 
 ### Validering
 

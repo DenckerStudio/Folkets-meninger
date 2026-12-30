@@ -7,13 +7,18 @@
  *   node scripts/formbricks/create-phase1-surveys.mjs --update
  *   node scripts/formbricks/create-phase1-surveys.mjs --dry-run
  *   node scripts/formbricks/create-phase1-surveys.mjs --close-enps
+ *   node scripts/formbricks/create-phase1-surveys.mjs --default-language-only
+ *   node scripts/formbricks/create-phase1-surveys.mjs --no-default-language-only
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { validateSurveyTrigger } from './lib/formbricks-62-validation.mjs';
-import { resolveNbSurveyLanguageSettings } from './lib/language-resource.mjs';
+import {
+  resolveNbSurveyLanguageSettings,
+  workspaceHasNbLanguageResource,
+} from './lib/language-resource.mjs';
 import {
   buildSurveyBody,
   mapQuestionsFromExisting,
@@ -28,6 +33,11 @@ const manifestPath = path.join(root, 'lib/formbricks/phase1-deployed.manifest.js
 const closeEnps = process.argv.includes('--close-enps');
 const forceUpdate = process.argv.includes('--update');
 const dryRun = process.argv.includes('--dry-run');
+const defaultLanguageOnlyArgv = process.argv.includes('--default-language-only')
+  ? true
+  : process.argv.includes('--no-default-language-only')
+    ? false
+    : null;
 const appUrl = (process.env.FORMBRICKS_APP_URL || 'https://svar.heyklever.app').replace(/\/+$/, '');
 const apiKey = process.env.FORMBRICKS_API_KEY?.trim();
 const workspaceId =
@@ -166,51 +176,38 @@ async function findSurveyByName(name) {
 
 const UPDATABLE_SURVEY_STATUSES = new Set(['draft', 'paused']);
 
-const TARGET_SURVEY_DEFS = () => [
-  spec.surveys.firstVotePopup,
-  spec.surveys.blogInline,
-  spec.surveys.searchInline,
-];
-
-async function assertTargetSurveysWritableBeforeWrites() {
-  for (const def of TARGET_SURVEY_DEFS()) {
-    const existing = await findSurveyByName(def.name);
-    if (!existing?.id) continue;
-    const full = await management(`/api/v1/management/surveys/${encodeURIComponent(existing.id)}`);
-    if (!UPDATABLE_SURVEY_STATUSES.has(full?.status)) {
-      throw new Error(
-        `Avbryter før første skriving: «${def.name}» har status «${full?.status}». Pause eller fullfør undersøkelsen før endring.`,
-      );
-    }
+async function skipExistingSurvey(def, existing, full, reason) {
+  if (dryRun) {
+    console.log(`[dry-run] Ville hoppe over: ${def.name} (${reason})`);
+  } else {
+    console.log(`Hopper over: ${def.name} (${reason})`);
   }
+  return {
+    surveyId: existing.id,
+    questions: mapQuestionsFromExisting(full, def),
+    updated: false,
+    skipped: true,
+  };
 }
 
 async function upsertSurvey(def, actionClassForTrigger, languageSettings) {
   const existing = await findSurveyByName(def.name);
   const defWithWorkspace = { ...def, workspaceId };
 
-  if (existing?.id && !forceUpdate) {
-    const full = await management(`/api/v1/management/surveys/${encodeURIComponent(existing.id)}`);
-    if (dryRun) {
-      console.log(`[dry-run] Ville hoppe over: ${def.name} (bruk --update for å endre)`);
-    } else {
-      console.log(`Hopper over eksisterende undersøkelse (bruk --update): ${def.name}`);
-    }
-    return {
-      surveyId: existing.id,
-      questions: mapQuestionsFromExisting(full, def),
-      updated: false,
-      skipped: true,
-    };
-  }
-
   let existingFull = null;
   if (existing?.id) {
     existingFull = await management(`/api/v1/management/surveys/${encodeURIComponent(existing.id)}`);
-    if (!UPDATABLE_SURVEY_STATUSES.has(existingFull?.status)) {
-      throw new Error(
-        `--update avslått: «${def.name}» har status ${existingFull?.status}. Pause eller fullfør manuelt først.`,
+    const notWritable = !UPDATABLE_SURVEY_STATUSES.has(existingFull?.status);
+    if (notWritable) {
+      return skipExistingSurvey(
+        def,
+        existing,
+        existingFull,
+        `status «${existingFull?.status}» — idempotent, ingen endring`,
       );
+    }
+    if (!forceUpdate) {
+      return skipExistingSurvey(def, existing, existingFull, 'bruk --update for å endre utkast/pauset');
     }
   }
 
@@ -276,14 +273,22 @@ function surveyOutcomeVerb(result) {
   return 'Opprettet';
 }
 
-async function main() {
-  if (forceUpdate) {
-    await assertTargetSurveysWritableBeforeWrites();
+async function resolveLanguageSettingsForRun() {
+  const hasNb = await workspaceHasNbLanguageResource(management, workspaceId);
+  const defaultLanguageOnly = defaultLanguageOnlyArgv ?? !hasNb;
+  if (defaultLanguageOnly) {
+    console.log(
+      'default-language-only: norsk tekst i default-felter, uten languages[] (bruk --no-default-language-only når nb finnes på survey).',
+    );
+    return null;
   }
+  return resolveNbSurveyLanguageSettings(management, workspaceId);
+}
 
-  const languageSettings = await resolveNbSurveyLanguageSettings(management, workspaceId);
+async function main() {
+  const languageSettings = await resolveLanguageSettingsForRun();
   if (dryRun) {
-    console.log('[dry-run] nb-språk fra eksisterende survey:', languageSettings?.[0]?.language?.id);
+    console.log('[dry-run] nb-språk fra eksisterende survey:', languageSettings?.[0]?.language?.id ?? 'ingen');
   }
 
   for (const action of spec.actions) {

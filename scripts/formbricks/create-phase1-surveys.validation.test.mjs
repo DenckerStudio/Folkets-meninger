@@ -43,5 +43,7 @@ test('survey body uten singleUse og med Send på siste spørsmål', () => {
   );
   assert.equal(body.singleUse.enabled, false);
   assert.equal(body.singleUse.isEncrypted, true);
+  assert.equal(body.questions[0]?.backButtonLabel?.default, 'Tilbake');
+  assert.equal(body.endings[0]?.buttonLabel, undefined);
   validateSurveyBodyForPhase1(body);
 });

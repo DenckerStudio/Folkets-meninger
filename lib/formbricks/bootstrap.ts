@@ -7,6 +7,10 @@ import {
   getFormbricksPublicEnvironmentId,
   getFormbricksPublicWorkspaceId,
 } from '@/lib/formbricks/public-config';
+import {
+  attachFormbricksModalNorwegianObserver,
+  detachFormbricksModalNorwegianObserver,
+} from '@/lib/formbricks/modal-ui-nb';
 import { pathnameBlocksFormbricksEntirely } from '@/lib/formbricks/suppression';
 
 let readyPromise: Promise<boolean> | null = null;
@@ -29,8 +33,14 @@ export function bumpFormbricksInitGeneration(): void {
 }
 
 export function resetFormbricksClientState(): void {
+  detachFormbricksModalNorwegianObserver();
   isReady = false;
   readyPromise = null;
+}
+
+/** Utelat setLanguage når undersøkelsene kun har default-språk (≤1 aktive språk). */
+function shouldCallFormbricksSetLanguage(): boolean {
+  return process.env.NEXT_PUBLIC_FORMBRICKS_SDK_SET_LANGUAGE === '1';
 }
 
 function loadLegacyCoreScript(appUrl: string, generation: number): Promise<void> {
@@ -119,14 +129,17 @@ export function ensureFormbricksInitialized(): Promise<boolean> {
         ? { appUrl, workspaceId, prefetch: false as const }
         : { appUrl, environmentId: environmentId!, prefetch: false as const };
       await formbricks.setup(setupConfig);
-      for (const code of ['nb', 'no', 'nb-NO'] as const) {
-        try {
-          await formbricks.setLanguage(code);
-          break;
-        } catch {
-          // instance may only accept one code
+      if (shouldCallFormbricksSetLanguage()) {
+        for (const code of ['nb', 'no', 'nb-NO'] as const) {
+          try {
+            await formbricks.setLanguage(code);
+            break;
+          } catch {
+            // instance may only accept one code
+          }
         }
       }
+      attachFormbricksModalNorwegianObserver(generation);
       isReady = Boolean(window.formbricks) && consentAllowsFormbricksInit();
       if (!isReady) readyPromise = null;
       return isReady;

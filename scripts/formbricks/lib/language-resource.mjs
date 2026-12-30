@@ -58,7 +58,7 @@ function nbProductOverwrites(existing) {
  * Henter nb-språk fra languages[] på eksisterende surveys (management GET).
  * @param {(pathname: string, options?: object) => Promise<unknown>} management
  */
-export async function resolveNbSurveyLanguageSettings(management, workspaceId) {
+async function forEachSurveyInWorkspace(management, workspaceId, visit) {
   const listJson = await management('/api/v1/management/surveys?limit=250');
   const summaries = readSurveyRows(listJson);
 
@@ -72,10 +72,33 @@ export async function resolveNbSurveyLanguageSettings(management, workspaceId) {
         // bruk summary
       }
     }
-    const picked = pickNbLanguageEntry(survey);
-    if (picked?.language?.id) return [picked];
+    const stop = await visit(survey);
+    if (stop) return;
   }
+}
 
+/**
+ * @param {(pathname: string, options?: object) => Promise<unknown>} management
+ */
+export async function workspaceHasNbLanguageResource(management, workspaceId) {
+  let found = false;
+  await forEachSurveyInWorkspace(management, workspaceId, (survey) => {
+    if (pickNbLanguageEntry(survey)) {
+      found = true;
+      return true;
+    }
+    return false;
+  });
+  return found;
+}
+
+export async function resolveNbSurveyLanguageSettings(management, workspaceId) {
+  let picked = null;
+  await forEachSurveyInWorkspace(management, workspaceId, (survey) => {
+    picked = pickNbLanguageEntry(survey);
+    return Boolean(picked?.language?.id);
+  });
+  if (picked?.language?.id) return [picked];
   throw new Error(NB_MANUAL_SETUP_MESSAGE);
 }
 
