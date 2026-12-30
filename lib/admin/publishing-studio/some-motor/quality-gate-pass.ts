@@ -4,13 +4,33 @@ export type StoredQualityGate = {
   checkedAt?: string;
 };
 
-export function isSomeQualityGatePassed(gate: Record<string, unknown> | StoredQualityGate | null | undefined): boolean {
+export function isSomeQualityGateStored(
+  gate: Record<string, unknown> | StoredQualityGate | null | undefined,
+): boolean {
   if (!gate || typeof gate !== 'object' || Array.isArray(gate)) return false;
-  if (Object.keys(gate).length === 0) return false;
-  if (gate.ok !== true) return false;
-  const reasons = gate.reasons;
+  return Object.keys(gate).length > 0;
+}
+
+export function isSomeQualityGateUnknown(
+  gate: Record<string, unknown> | StoredQualityGate | null | undefined,
+): boolean {
+  return !isSomeQualityGateStored(gate);
+}
+
+export function isSomeQualityGatePassed(gate: Record<string, unknown> | StoredQualityGate | null | undefined): boolean {
+  if (!isSomeQualityGateStored(gate)) return false;
+  if (gate!.ok !== true) return false;
+  const reasons = gate!.reasons;
   if (Array.isArray(reasons) && reasons.length > 0) return false;
   return true;
+}
+
+/** Gate was evaluated and did not pass (excludes legacy/unknown with no stored result). */
+export function isSomeQualityGateExplicitlyFailed(
+  gate: Record<string, unknown> | StoredQualityGate | null | undefined,
+): boolean {
+  if (!isSomeQualityGateStored(gate)) return false;
+  return !isSomeQualityGatePassed(gate);
 }
 
 export function qualityGateReasons(gate: Record<string, unknown> | null | undefined): string[] {
