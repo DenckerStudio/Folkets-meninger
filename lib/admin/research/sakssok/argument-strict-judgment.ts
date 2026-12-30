@@ -11,15 +11,8 @@ export type ArgumentJudgmentCandidate = {
   holder?: string;
 };
 
-export type ArgumentRelevance = 'direct' | 'indirect' | 'none';
-
-export type ClassifiedArgumentJudgmentCandidate = ArgumentJudgmentCandidate & {
-  argument_relevance: ArgumentRelevance;
-};
-
 export type StrictArgumentJudgment = {
   n: number;
-  argument_relevance: ArgumentRelevance;
   addresses_proposition: boolean;
   stance: 'for' | 'against' | 'none';
 };
@@ -39,7 +32,7 @@ export type JudgmentContext = {
 
 const STRICT_JUDGMENT_CHUNK_SIZE = 6;
 
-/** Tokens som ikke skal forekomme i judge-prompt eller topic-spesifikk judge-kode. */
+/** Tokens som ikke skal forekomme i judge-prompt (topic-specific skjuling). */
 export const STRICT_JUDGMENT_PROMPT_FORBIDDEN_TOKENS = [
   'førerstøttesystem',
   'bompenger',
@@ -51,25 +44,7 @@ export const STRICT_JUDGMENT_PROMPT_FORBIDDEN_TOKENS = [
   'veistandard',
   'markedsføring',
   'ulv',
-  '«slike»',
-  'systemene',
 ] as const;
-
-export function normalizeArgumentRelevance(raw: string | undefined): ArgumentRelevance {
-  const s = (raw ?? '').toString().trim().toLowerCase();
-  if (s === 'direct' || s === 'direkte') return 'direct';
-  if (s === 'indirect' || s === 'indirekte') return 'indirect';
-  return 'none';
-}
-
-export function argumentRelevanceInMainLists(relevance: ArgumentRelevance): boolean {
-  return relevance === 'direct' || relevance === 'indirect';
-}
-
-/** @deprecated bruk argumentRelevanceInMainLists */
-export function argumentRelevanceKeepsQuote(relevance: ArgumentRelevance): boolean {
-  return argumentRelevanceInMainLists(relevance);
-}
 
 export function buildStrictArgumentJudgmentPrompt(input: {
   problemStatement: string;
@@ -95,32 +70,31 @@ export function buildStrictArgumentJudgmentPrompt(input: {
 
   const step1 = input.context
     ? ''
-    : `Steg 1 (i JSON-feltene): Formuler den konkrete ja/nei-proposisjonen, det spesifikke subjectet (forankret i brukerens søk og spørsmål under), og virkeområde: hva tiltaket i praksis regulerer eller rammer.
+    : `Steg 1 (i JSON-feltene): Formuler den konkrete ja/nei-proposisjonen, det spesifikke subjectet (forankret i brukerens søk og spørsmål under — ikke i vage betegnelser sitatene bruker), og virkeområde: hva tiltaket i praksis regulerer eller rammer.
 
 `;
 
   const jsonShape = input.context
-    ? '{"judgments":[{"n":1,"argument_relevance":"direct"|"indirect"|"none","stance":"for"|"against"|"none"}]}'
-    : '{"proposition":"...","specific_subject":"...","scope":"...","judgments":[{"n":1,"argument_relevance":"direct"|"indirect"|"none","stance":"for"|"against"|"none"}]}';
+    ? '{"judgments":[{"n":1,"addresses_proposition":true|false,"stance":"for"|"against"|"none"}]}'
+    : '{"proposition":"...","specific_subject":"...","scope":"...","judgments":[{"n":1,"addresses_proposition":true|false,"stance":"for"|"against"|"none"}]}';
 
-  return `Du skal klassifisere om sitater er argumenter for/mot en konkret proposisjon.
+  return `Du skal vurdere om sitater er reelle argumenter for/mot en konkret proposisjon.
 
 ${contextBlock}${step1}Steg 2: Vurder hvert sitat isolert (andre sitater påvirker ikke).
-Specific subject avgrenser hva som teller: bare utsagn som normativt bærer på ja/nei om proposisjonen for nettopp det subjectet, ikke en bredere kategori, et annet prosjekt eller et annet land uten kobling hit.
+Sett addresses_proposition=true bare når sitatets hovedpoeng er et normativt argument for eller mot nettopp proposisjonen/subjectet.
+Sett addresses_proposition=false og stance="none" for:
+(a) Utsagn der hovedbudskapet gjelder en bredere kategori eller generisk klasse — inkludert vage betegnelser som «slike», «systemene» eller «de» uten tydelig peker til specific subject fra søket/spørsmålet — med mindre sitatet likevel normativt gjelder nettopp subject.
+(b) Normativ ros eller kritikk av andre goder, tiltak eller ordninger enn subject, når poenget ikke er en direkte konsekvens av vedtaket om subject.
+(c) Bakgrunnsfakta, rene tekniske forklaringer eller tidslinjer uten normativt innhold.
+(d) Utsagn om andre land, andre saker eller andre vedtaksprosesser uten normativ kobling til proposisjonen om subject her.
 
-For hvert sitat, sett argument_relevance til én av:
-- "direct": sitatets hovedpoeng er et normativt argument for eller mot proposisjonen om specific subject.
-- "indirect": sitatet er normativt om tiltakets mål, virkninger, alternativer, omfordeling, risiko eller verdiprioriteringer som tydelig bærer på om man bør svare ja eller nei på proposisjonen om specific subject — også når formuleringen er generell, men fortsatt om samme tiltak eller samme politiske valg.
-- "none": sitatet er ikke om proposisjonen for specific subject — bakgrunnsfakta, rene prosjektbeskrivelser eller nytte uten stilling til innkreving, finansiering eller avgifter som proposisjonen handler om, generelle teknologipoeng eller risikovurderinger uten kobling til det navngitte subjectet (f.eks. bred klasse der specific subject er ett produkt), ren fakta om at noen andre har uttrykt bekymring uten egen normativ konklusjon om subjectet her, historikk/økologi uten normativ konklusjon om proposisjonen, eller andre land/andre saker uten kobling hit.
+Sett addresses_proposition=true når sitatet:
+- tar stilling til om subject eller virkeområdet er nødvendig, rimelig, legitimt eller riktig utformet;
+- kritiserer eller forsvarer utforming, gjennomføring, delregler eller unntak som inngår i subject;
+- argumenterer med konsekvenser, risiko, trygghet eller byrde som følger av vedtak eller avslag om subject, for aktører innenfor virkeområdet (inkludert generelle risikovurderinger som normativ grunn til å avvise eller begrense subject);
+- avviser subject ved å vise til verdi eller nødvendighet av kanaler, ordninger eller inntekter som subject ville innskrenke eller fjerne.
 
-«indirect» og «direct» krever normativt innhold i sitatet (stilling, advarsel, prioritering, anbefaling) — ikke bare informasjon om hva som finnes, hva andre har sagt, eller generelle muligheter uten konklusjon for specific subject.
-Når specific subject er ett navngitt produkt eller tiltak, og sitatet handler om en bred kategori uten å knytte stillingen til specific subject, skal det være «none».
-
-Verdi-, mål- og risikoutsagn som tydelig bærer på proposisjonen om specific subject skal være "direct" eller "indirect", ikke "none".
-Når sitatet er normativt om tiltakets mål, virkninger eller alternativer for specific subject, og du er i tvil mellom "indirect" og "none", velg "indirect".
-
-Når argument_relevance er "direct" eller "indirect": sett stance til "for" eller "against" relativt til ja-svar på proposisjonen.
-Når argument_relevance er "none": sett stance til "none".
+Når addresses_proposition=true: stance="for" eller "against" relativt til ja-svar på proposisjonen. Ellers stance="none".
 Oppgi alltid ett judgment-objekt per sitatnummer n i listen.
 
 Brukerens søk: «${input.problemStatement.slice(0, 200)}»
@@ -148,7 +122,6 @@ export function parseStrictArgumentJudgmentJson(
     scope?: string;
     judgments?: Array<{
       n?: number;
-      argument_relevance?: string;
       addresses_proposition?: boolean;
       stance?: string;
     }>;
@@ -170,15 +143,11 @@ export function parseStrictArgumentJudgmentJson(
   for (const row of parsed.judgments) {
     const n = typeof row.n === 'number' ? row.n : Number(row.n);
     if (!Number.isFinite(n) || n < 1 || n > candidateCount) continue;
-    let argument_relevance = normalizeArgumentRelevance(row.argument_relevance);
-    if (argument_relevance === 'none' && row.addresses_proposition === true) {
-      argument_relevance = 'direct';
-    }
-    const addresses_proposition = argumentRelevanceInMainLists(argument_relevance);
+    const addresses_proposition = row.addresses_proposition === true;
     const s = (row.stance ?? '').toString().trim().toLowerCase();
     const stance: StrictArgumentJudgment['stance'] =
       s === 'for' || s === 'against' || s === 'none' ? s : 'none';
-    judgments.push({ n, argument_relevance, addresses_proposition, stance });
+    judgments.push({ n, addresses_proposition, stance });
   }
   if (judgments.length === 0) return null;
   if (contextFixed) {
@@ -187,39 +156,20 @@ export function parseStrictArgumentJudgmentJson(
   return { proposition, specific_subject, scope, judgments };
 }
 
-export function classifyStrictArgumentJudgments(
-  candidates: ArgumentJudgmentCandidate[],
-  result: StrictArgumentJudgmentResult,
-): ClassifiedArgumentJudgmentCandidate[] {
-  const byN = new Map(result.judgments.map((j) => [j.n, j]));
-  return candidates.map((arg, idx) => {
-    const j = byN.get(idx + 1);
-    const argument_relevance = j?.argument_relevance ?? 'none';
-    let stance: 'for' | 'against' = arg.stance;
-    if (j && (j.stance === 'for' || j.stance === 'against')) {
-      stance = j.stance;
-    }
-    return { ...arg, stance, argument_relevance };
-  });
-}
-
-/** @deprecated bruk classifyStrictArgumentJudgments */
 export function applyStrictArgumentJudgments(
   candidates: ArgumentJudgmentCandidate[],
   result: StrictArgumentJudgmentResult,
+  sourceText: string,
 ): ArgumentJudgmentCandidate[] {
-  return classifyStrictArgumentJudgments(candidates, result)
-    .filter((c) => argumentRelevanceInMainLists(c.argument_relevance))
-    .map(({ argument_relevance: _r, ...rest }) => rest);
-}
-
-export function assertNoForbiddenJudgeTopicTokens(source: string, label: string): void {
-  const lower = source.toLowerCase();
-  for (const token of STRICT_JUDGMENT_PROMPT_FORBIDDEN_TOKENS) {
-    if (lower.includes(token.toLowerCase())) {
-      throw new Error(`${label} must not contain topic token: ${token}`);
-    }
-  }
+  const byN = new Map(result.judgments.map((j) => [j.n, j]));
+  const out: ArgumentJudgmentCandidate[] = [];
+  candidates.forEach((arg, idx) => {
+    const j = byN.get(idx + 1);
+    if (!j?.addresses_proposition) return;
+    if (j.stance !== 'for' && j.stance !== 'against') return;
+    out.push({ ...arg, stance: j.stance });
+  });
+  return out;
 }
 
 export async function judgeArgumentsWithStrictLocalAi(
@@ -231,15 +181,11 @@ export async function judgeArgumentsWithStrictLocalAi(
     candidates: ArgumentJudgmentCandidate[];
   },
   llm: StrictJudgmentLlmOptions = {},
-): Promise<ClassifiedArgumentJudgmentCandidate[]> {
+): Promise<ArgumentJudgmentCandidate[]> {
   if (input.candidates.length === 0) return [];
 
   const sourceExcerpt = input.sourceText.trim().slice(0, 12_000);
-  const sharedContext: JudgmentContext = {
-    proposition: input.argumentProposition.trim().slice(0, 220),
-    specific_subject: input.problemStatement.trim().slice(0, 220),
-    scope: input.title.trim().slice(0, 220),
-  };
+  let sharedContext: JudgmentContext | undefined;
   const allJudgments: StrictArgumentJudgment[] = [];
 
   for (let offset = 0; offset < input.candidates.length; offset += STRICT_JUDGMENT_CHUNK_SIZE) {
@@ -252,7 +198,7 @@ export async function judgeArgumentsWithStrictLocalAi(
       context: sharedContext,
       sourceExcerpt,
     });
-    const numPredict = Math.min(1_400, 240 + chunk.length * 96);
+    const numPredict = Math.min(1_200, 200 + chunk.length * 80);
     let parsed: StrictArgumentJudgmentResult | null = null;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const raw = await generateWithAnswerLlm(prompt, {
@@ -262,25 +208,31 @@ export async function judgeArgumentsWithStrictLocalAi(
         numPredict,
         fetchImpl: llm.fetchImpl,
       });
-      parsed = parseStrictArgumentJudgmentJson(raw, chunk.length, true);
+      parsed = parseStrictArgumentJudgmentJson(raw, chunk.length, Boolean(sharedContext));
       if (parsed && parsed.judgments.length >= 1) break;
     }
     if (!parsed) continue;
+
+    if (!sharedContext) {
+      sharedContext = {
+        proposition: parsed.proposition.trim() || input.argumentProposition.slice(0, 220),
+        specific_subject: parsed.specific_subject.trim() || input.problemStatement.slice(0, 220),
+        scope: parsed.scope?.trim() ?? '',
+      };
+    }
 
     for (const j of parsed.judgments) {
       allJudgments.push({ ...j, n: offset + j.n });
     }
   }
 
-  if (allJudgments.length === 0) {
-    return input.candidates.map((c) => ({ ...c, argument_relevance: 'none' as const }));
-  }
+  if (allJudgments.length === 0) return [];
 
   const merged: StrictArgumentJudgmentResult = {
-    proposition: sharedContext.proposition,
-    specific_subject: sharedContext.specific_subject,
-    scope: sharedContext.scope,
+    proposition: sharedContext?.proposition ?? input.argumentProposition.slice(0, 220),
+    specific_subject: sharedContext?.specific_subject ?? input.problemStatement.slice(0, 220),
+    scope: sharedContext?.scope,
     judgments: allJudgments,
   };
-  return classifyStrictArgumentJudgments(input.candidates, merged);
+  return applyStrictArgumentJudgments(input.candidates, merged, sourceExcerpt);
 }

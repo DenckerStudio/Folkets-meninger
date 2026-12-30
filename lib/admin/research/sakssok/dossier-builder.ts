@@ -23,7 +23,6 @@ import type {
 } from '@/lib/admin/research/sakssok/schema';
 import { decodeHtmlEntities } from '@/lib/blog/post-update-document-ref';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
-import { argumentRelevanceInMainLists } from '@/lib/admin/research/sakssok/argument-strict-judgment';
 import type { SakssokClaim, SakssokDossier } from '@/lib/admin/research/sakssok/schema';
 import {
   isKnownIsoDate,
@@ -96,14 +95,12 @@ export async function collectArgumentsFromSources(
 ): Promise<{
   rawFor: SakssokClaim[];
   rawAgainst: SakssokClaim[];
-  rawOther: SakssokClaim[];
   extractionUnavailable: boolean;
   sourcesFailedCount: number;
   extractionDiagnostic: SakssokArgumentExtractionDiagnostic;
 }> {
   const rawFor: SakssokClaim[] = [];
   const rawAgainst: SakssokClaim[] = [];
-  const rawOther: SakssokClaim[] = [];
   const seenArgumentKeys = new Set<string>();
   const pool = hits
     .filter((h) => (h.bodyText ?? h.snippet).trim().length >= 100)
@@ -147,21 +144,12 @@ export async function collectArgumentsFromSources(
         const dedupeKey = argumentQuoteDedupeKey(text);
         if (seenArgumentKeys.has(dedupeKey)) continue;
         seenArgumentKeys.add(dedupeKey);
-        const relevance = arg.argument_relevance ?? 'direct';
         const claim = claimFromHit(enriched, text, arg.holder);
-        if (!argumentRelevanceInMainLists(relevance)) {
-          rawOther.push(claim);
-          continue;
-        }
-        const listed: SakssokClaim = {
-          ...claim,
-          argument_relevance: relevance === 'indirect' ? 'indirect' : 'direct',
-        };
         if (arg.stance === 'for') {
-          rawFor.push(listed);
+          rawFor.push(claim);
           extractedFor += 1;
         } else {
-          rawAgainst.push(listed);
+          rawAgainst.push(claim);
           extractedAgainst += 1;
         }
       }
@@ -188,7 +176,6 @@ export async function collectArgumentsFromSources(
   return {
     rawFor,
     rawAgainst,
-    rawOther,
     extractionUnavailable,
     sourcesFailedCount,
     extractionDiagnostic: {
@@ -250,7 +237,6 @@ export async function buildDossierFromHits(input: {
   const {
     rawFor,
     rawAgainst,
-    rawOther,
     extractionUnavailable,
     sourcesFailedCount,
     extractionDiagnostic,
@@ -263,7 +249,6 @@ export async function buildDossierFromHits(input: {
 
   const argumentsFor = verifiedClaims(rawFor).slice(0, 6);
   const argumentsAgainst = verifiedClaims(rawAgainst).slice(0, 6);
-  const argumentsOther = verifiedClaims(rawOther).slice(0, 24);
 
   const timeline = relevantHits
     .filter((h) => isKnownIsoDate(resolveHitIsoDate(h)))
@@ -352,7 +337,6 @@ export async function buildDossierFromHits(input: {
       : null,
     arguments_for: argumentsFor,
     arguments_against: argumentsAgainst,
-    ...(argumentsOther.length > 0 ? { arguments_other: argumentsOther } : {}),
     positions,
     timeline,
     argument_proposition: argumentProposition,

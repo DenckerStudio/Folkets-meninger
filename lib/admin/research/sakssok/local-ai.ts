@@ -22,10 +22,7 @@ import {
   argumentQuoteDedupeKey,
   isBareTitleArgument,
 } from '@/lib/admin/research/sakssok/argument-quote';
-import {
-  type ArgumentRelevance,
-  judgeArgumentsWithStrictLocalAi,
-} from '@/lib/admin/research/sakssok/argument-strict-judgment';
+import { judgeArgumentsWithStrictLocalAi } from '@/lib/admin/research/sakssok/argument-strict-judgment';
 import { formatPropositionSubjectHint } from '@/lib/admin/research/sakssok/proposition-subject';
 import { propositionAnchoredInSearch } from '@/lib/admin/research/sakssok/proposition-anchor';
 
@@ -423,7 +420,6 @@ export type ExtractedSourceArgument = {
   quote: string;
   stance: 'for' | 'against';
   holder?: string;
-  argument_relevance?: ArgumentRelevance;
 };
 
 function quoteInSource(quote: string, sourceText: string): boolean {
@@ -571,7 +567,7 @@ export async function verifyExtractedArgumentsWithLocalAi(input: {
   const source = input.sourceText.trim().slice(0, 12_000);
   return withSerializedAi(async () => {
     try {
-      const classified = await judgeArgumentsWithStrictLocalAi(
+      return await judgeArgumentsWithStrictLocalAi(
         {
           problemStatement: input.problemStatement,
           argumentProposition: input.proposition,
@@ -581,14 +577,6 @@ export async function verifyExtractedArgumentsWithLocalAi(input: {
         },
         input.llm ?? {},
       );
-      return classified
-        .filter((row) => quoteInSource(row.quote, source))
-        .map(({ quote, stance, holder, argument_relevance }) => ({
-          quote,
-          stance,
-          holder,
-          argument_relevance,
-        }));
     } catch {
       return [];
     }
