@@ -235,7 +235,12 @@ function tryAssembleCommitteeRemarkSections(
   return assembled.slice(0, maxLen);
 }
 
-function assembleWindowsWithinBudget(text: string, windows: TextWindow[], maxLen: number): string {
+function assembleWindowsWithinBudget(
+  text: string,
+  windows: TextWindow[],
+  maxLen: number,
+  profile?: SakssokRelevanceProfile,
+): string {
   const separator = '\n\n[…]\n\n';
   const chunks = windows
     .map((w) => ({
@@ -260,9 +265,21 @@ function assembleWindowsWithinBudget(text: string, windows: TextWindow[], maxLen
     usedWindowKeys.add(key);
   };
 
+  const variants = profile ? distinctiveVariantsForWindows(profile) : [];
+  const subjectInChunk = (chunkText: string) =>
+    variants.length > 0 &&
+    variants.some((variant) => haystackContainsVariant(chunkText, variant));
+
   const pickBest = (predicate: (row: (typeof chunks)[0]) => boolean) => {
-    const candidates = chunks.filter((row) => predicate(row) && !usedWindowKeys.has(`${row.window.start}:${row.window.end}`));
-    candidates.sort((a, b) => b.window.priority - a.window.priority || b.text.length - a.text.length);
+    const candidates = chunks.filter(
+      (row) => predicate(row) && !usedWindowKeys.has(`${row.window.start}:${row.window.end}`),
+    );
+    candidates.sort((a, b) => {
+      const aSubject = subjectInChunk(a.text) ? 1 : 0;
+      const bSubject = subjectInChunk(b.text) ? 1 : 0;
+      if (bSubject !== aSubject) return bSubject - aSubject;
+      return b.window.priority - a.window.priority || b.text.length - a.text.length;
+    });
     return candidates[0];
   };
 
@@ -330,7 +347,7 @@ export function extractDistinctiveTermWindows(
     return extractRelevantExcerpt(text, profile, maxLen);
   }
 
-  let joined = assembleWindowsWithinBudget(text, merged, maxLen);
+  let joined = assembleWindowsWithinBudget(text, merged, maxLen, profile);
   if (
     joined.length > 0 &&
     !llmBodyWindowCoversCommitteeStances(joined) &&

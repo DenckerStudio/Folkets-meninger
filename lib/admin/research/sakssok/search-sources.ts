@@ -22,6 +22,7 @@ import {
 } from '@/lib/admin/research/sakssok/query-terms';
 import {
   filterSourceHits,
+  isStortingetSubstantivePublicationUrl,
   stortingetPublicationNeedsDeferredRelevance,
 } from '@/lib/admin/research/sakssok/hit-relevance';
 import { searchStortingetSporsmalHits } from '@/lib/admin/research/sakssok/stortinget-sporsmal-search';
@@ -118,6 +119,22 @@ async function resolveStortingetSporsmalHits(
   return ctx.stortingetSporsmalHits;
 }
 
+const STORTINGET_HYBRID_QUERY_CONCURRENCY = 8;
+
+async function searchStortingetHybridBatched(
+  queries: string[],
+): Promise<Awaited<ReturnType<typeof searchStortingetSources>>> {
+  const hybridBuckets: Awaited<ReturnType<typeof searchStortingetSources>> = [];
+  for (let i = 0; i < queries.length; i += STORTINGET_HYBRID_QUERY_CONCURRENCY) {
+    const batch = queries.slice(i, i + STORTINGET_HYBRID_QUERY_CONCURRENCY);
+    const results = await Promise.all(
+      batch.map((q) => searchStortingetSources(q, { limit: 10 })),
+    );
+    for (const rows of results) hybridBuckets.push(...rows);
+  }
+  return hybridBuckets;
+}
+
 async function searchStortingetBundle(
   query: string,
   profile: SakssokRelevanceProfile,
@@ -125,12 +142,17 @@ async function searchStortingetBundle(
   ctx: SakssokJobSearchContext,
 ): Promise<SakssokSourceHit[]> {
   const queries = stortingetHybridQueries(problemStatement, query, ctx).slice(0, 24);
-  const hybridBuckets: Awaited<ReturnType<typeof searchStortingetSources>> = [];
-  for (const q of queries) {
-    hybridBuckets.push(...(await searchStortingetSources(q, { limit: 10 })));
-  }
+  const sporsmalPromise = resolveStortingetSporsmalHits(ctx, problemStatement, query);
+  const hybridBuckets = await searchStortingetHybridBatched(queries);
+  const seedPublicationUrls = [
+    ...new Set(
+      hybridBuckets
+        .map((row) => row.url)
+        .filter((url) => isStortingetSubstantivePublicationUrl(url)),
+    ),
+  ].slice(0, 24);
   const [sporsmal, sakPublications] = await Promise.all([
-    resolveStortingetSporsmalHits(ctx, problemStatement, query),
+    sporsmalPromise,
     searchStortingetPublicationsViaSaker({
       problemStatement,
       extraTerms: ctx.problemExtraTerms,
@@ -139,6 +161,7 @@ async function searchStortingetBundle(
       maxSaker: 16,
       maxHits: 14,
       ctx,
+      seedPublicationUrls,
     }),
   ]);
   const hybrid = hybridBuckets;

@@ -21,8 +21,34 @@ import { exportIdFromPublicationUrl } from '@/lib/stortinget-publication-url';
 import { getSakDetail, type StortingetSak, type StortingetSakDetail } from '@/lib/stortinget';
 import { stortingetUrl, type StortingetFormat } from '@/lib/stortinget-utils';
 import { isStortingetSubstantivePublicationUrl } from '@/lib/admin/research/sakssok/hit-relevance';
+import {
+  sakListingReferencesPublicationUrl,
+} from '@/lib/admin/research/sakssok/stortinget-publication-henvisning';
 
 const FETCH_TIMEOUT_MS = 20_000;
+const LISTING_SHORTLIST = 36;
+const DETAIL_RESCUE_MAX = 18;
+const DETAIL_FETCH_CONCURRENCY = 6;
+
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  concurrency: number,
+  fn: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  if (items.length === 0) return [];
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+  async function worker(): Promise<void> {
+    while (nextIndex < items.length) {
+      const index = nextIndex;
+      nextIndex += 1;
+      results[index] = await fn(items[index]!, index);
+    }
+  }
+  const workers = Math.min(Math.max(1, concurrency), items.length);
+  await Promise.all(Array.from({ length: workers }, () => worker()));
+  return results;
+}
 
 export function recentStortingetSessionIds(count = 3): string[] {
   const seed = STORTINGET_LATEST_SESSION_ID || STORTINGET_ACTIVE_SESSION_ID;
@@ -197,6 +223,7 @@ export async function searchStortingetPublicationsViaSaker(input: {
   maxHits?: number;
   ctx?: SakssokJobSearchContext;
   deps?: StortingetSakRetrievalDeps;
+  seedPublicationUrls?: string[];
 }): Promise<SakssokSourceHit[]> {
   const corpusHays = input.profile.corpusHays ?? [];
   const scoringNeedles = sakDistinctiveScoringNeedles(
@@ -248,50 +275,154 @@ export async function searchStortingetPublicationsViaSaker(input: {
   }
   listingScored.sort((a, b) => b.listingScore - a.listingScore);
 
-  const LISTING_SHORTLIST = 52;
+  const scoredById = new Map(listingScored.map((row) => [String(row.sak.id), row]));
+
+  for (let rank = LISTING_SHORTLIST; rank < listingScored.length; rank += 1) {
+    const entry = listingScored[rank]!;
+    if (entry.listingScore <= 0) continue;
+    sakssokLog('stortinget_sak_outside_shortlist', {
+      sak_id: entry.sak.id,
+      session: entry.session,
+      listing_score: entry.listingScore,
+      rank: rank + 1,
+      listing_distinctive_hits: entry.listingDistinctiveHits,
+    });
+  }
+
+  const seedUrls = (input.seedPublicationUrls ?? []).filter((url) =>
+    isStortingetSubstantivePublicationUrl(url),
+  );
+  const rescueEntries: Array<{
+    sak: StortingetSak;
+    listingScore: number;
+    listingDistinctiveHits: number;
+    session: string;
+    reason: string;
+  }> = [];
+
+  if (seedUrls.length > 0) {
+    for (const session of recentStortingetSessionIds(3)) {
+      const liste = input.ctx
+        ? await cachedStortingetSakerListe(input.ctx, session, () =>
+            deps.fetchSakerListe(session),
+          )
+        : await deps.fetchSakerListe(session);
+      for (const sak of liste) {
+        if (scoredById.has(String(sak.id))) continue;
+        if (!seedUrls.some((url) => sakListingReferencesPublicationUrl(sak.henvisning, url))) {
+          continue;
+        }
+        scoredById.set(String(sak.id), {
+          sak,
+          listingScore: 1,
+          listingDistinctiveHits: 0,
+          session,
+        });
+        rescueEntries.push({
+          sak,
+          listingScore: 1,
+          listingDistinctiveHits: 0,
+          session,
+          reason: 'hybrid_publication_seed',
+        });
+      }
+    }
+  }
+
+  type ListingEntry = (typeof listingScored)[number];
+  const detailCandidateById = new Map<string, ListingEntry>();
+
+  for (const entry of listingScored.slice(0, LISTING_SHORTLIST)) {
+    detailCandidateById.set(String(entry.sak.id), entry);
+  }
+  let auxiliaryRescues = 0;
+  for (const entry of listingScored.slice(LISTING_SHORTLIST)) {
+    if (auxiliaryRescues >= DETAIL_RESCUE_MAX) break;
+    if (entry.listingScore <= 0 || entry.listingDistinctiveHits > 0) continue;
+    detailCandidateById.set(String(entry.sak.id), entry);
+    auxiliaryRescues += 1;
+    sakssokLog('stortinget_sak_detail_rescue_candidate', {
+      reason: 'listing_auxiliary_only',
+      sak_id: entry.sak.id,
+      session: entry.session,
+      listing_score: entry.listingScore,
+    });
+  }
+  for (const entry of rescueEntries) {
+    const listingEntry = scoredById.get(String(entry.sak.id));
+    if (listingEntry) detailCandidateById.set(String(entry.sak.id), listingEntry);
+    sakssokLog('stortinget_sak_detail_rescue_candidate', {
+      reason: entry.reason,
+      sak_id: entry.sak.id,
+      session: entry.session,
+    });
+  }
+
+  const detailCandidates = [...detailCandidateById.values()];
+
   const detailScored: Array<{
     sak: StortingetSak;
     detail: StortingetSakDetail;
     score: number;
     session: string;
   }> = [];
-  for (const entry of listingScored.slice(0, LISTING_SHORTLIST)) {
-    const detail = input.ctx
-      ? await cachedStortingetSakDetail(input.ctx, String(entry.sak.id), () =>
-          deps.fetchSakDetail(String(entry.sak.id)),
-        )
-      : await deps.fetchSakDetail(String(entry.sak.id));
-    if (!detail) {
-      sakssokLog('stortinget_sak_detail_missing', {
-        sak_id: entry.sak.id,
-        session: entry.session,
-        score: entry.listingScore,
-      });
-      continue;
-    }
-    const detailHay = buildSakScoringHaystack(entry.sak, detail);
-    const detailDistinctiveHits = countDistinctiveNeedleHits(detailHay, scoringNeedles.distinctive);
-    const score = scoreSakHaystackForNeedles(detailHay, scoringNeedles);
-    if (score <= 0) {
-      if (entry.listingDistinctiveHits === 0) {
-        sakssokLog('stortinget_sak_gate_excluded', {
-          reason: 'zero_score_after_detail',
+
+  const scoredDetails = await mapWithConcurrency(
+    detailCandidates,
+    DETAIL_FETCH_CONCURRENCY,
+    async (entry) => {
+      const outsideShortlist =
+        listingScored.findIndex((row) => row.sak.id === entry.sak.id) >= LISTING_SHORTLIST;
+      if (outsideShortlist) {
+        sakssokLog('stortinget_sak_detail_fetch_outside_shortlist', {
           sak_id: entry.sak.id,
           session: entry.session,
           listing_score: entry.listingScore,
         });
       }
-      continue;
-    }
-    if (entry.listingDistinctiveHits === 0 && detailDistinctiveHits > 0) {
-      sakssokLog('stortinget_sak_detail_distinctive_rescue', {
-        sak_id: entry.sak.id,
-        session: entry.session,
-        score,
-        detail_distinctive_hits: detailDistinctiveHits,
-      });
-    }
-    detailScored.push({ sak: entry.sak, detail, score, session: entry.session });
+      const detail = input.ctx
+        ? await cachedStortingetSakDetail(input.ctx, String(entry.sak.id), () =>
+            deps.fetchSakDetail(String(entry.sak.id)),
+          )
+        : await deps.fetchSakDetail(String(entry.sak.id));
+      if (!detail) {
+        sakssokLog('stortinget_sak_detail_missing', {
+          sak_id: entry.sak.id,
+          session: entry.session,
+          score: entry.listingScore,
+        });
+        return null;
+      }
+      const detailHay = buildSakScoringHaystack(entry.sak, detail);
+      const detailDistinctiveHits = countDistinctiveNeedleHits(
+        detailHay,
+        scoringNeedles.distinctive,
+      );
+      const score = scoreSakHaystackForNeedles(detailHay, scoringNeedles);
+      if (score <= 0) {
+        sakssokLog('stortinget_sak_gate_excluded', {
+          reason: 'zero_score_after_detail',
+          sak_id: entry.sak.id,
+          session: entry.session,
+          listing_score: entry.listingScore,
+          outside_shortlist: outsideShortlist,
+        });
+        return null;
+      }
+      if (entry.listingDistinctiveHits === 0 && detailDistinctiveHits > 0) {
+        sakssokLog('stortinget_sak_detail_distinctive_rescue', {
+          sak_id: entry.sak.id,
+          session: entry.session,
+          score,
+          detail_distinctive_hits: detailDistinctiveHits,
+          outside_shortlist: outsideShortlist,
+        });
+      }
+      return { sak: entry.sak, detail, score, session: entry.session };
+    },
+  );
+  for (const row of scoredDetails) {
+    if (row) detailScored.push(row);
   }
   detailScored.sort((a, b) => b.score - a.score);
   const scored = detailScored;
