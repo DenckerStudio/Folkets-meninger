@@ -11,7 +11,13 @@ import {
   PRODUCT_TOUR_QUERY,
   PRODUCT_TOUR_STORAGE_KEY,
 } from '@/lib/onboarding/tour-constants';
-import { isDashboardPath } from '@/lib/routes';
+import { isDashboardPath, routes } from '@/lib/routes';
+
+function isProductTourHostPath(pathname: string, tourActive: boolean): boolean {
+  if (isDashboardPath(pathname)) return true;
+  if (!tourActive) return false;
+  return pathname === routes.blogg || pathname.startsWith(`${routes.blogg}/`);
+}
 
 function readLocalTourCompleted(): boolean {
   if (typeof window === 'undefined') return false;
@@ -40,8 +46,9 @@ export function ProductTourHost() {
   const [replayNonce, setReplayNonce] = useState(0);
   const [purposes, setPurposes] = useState<SignupUsagePurpose[]>([]);
   const requested = searchParams.get(PRODUCT_TOUR_QUERY) === '1';
-  const onDashboard = isDashboardPath(pathname);
   const replaying = replayNonce > 0;
+  const tourActive = requested || replaying;
+  const hostVisible = isProductTourHostPath(pathname ?? '', tourActive);
 
   useEffect(() => {
     if (!user) return;
@@ -83,7 +90,7 @@ export function ProductTourHost() {
     return () => window.removeEventListener(PRODUCT_TOUR_EVENT, onStart);
   }, [pathname, requested, router]);
 
-  const open = onDashboard && !loading && !!user && !dismissed && (requested || replaying);
+  const open = hostVisible && !loading && !!user && !dismissed && tourActive;
 
   const clearTourQuery = useCallback(() => {
     if (!requested) return;

@@ -5,16 +5,23 @@ import {
   normalizeUsagePurposes,
 } from '@/lib/personalization/user-personalization';
 
+/** API / client field names (signup wizard, profile form). */
 export type PersonalizationPatchFields = {
   topic_interests?: string[];
   usage_purposes?: SignupUsagePurpose[];
   political_knowledge?: number | null;
 };
 
+/** `public.users` column names from migration `20261230140000_signup_profile_personalization.sql`. */
+export const PERSONALIZATION_USERS_DB_COLUMNS = {
+  topic_interests: 'personalization_topic_interests',
+  usage_purposes: 'personalization_usage_purposes',
+  political_knowledge: 'personalization_political_knowledge',
+  updated_at: 'personalization_updated_at',
+} as const;
+
 export type PersonalizationPatchPlan = {
-  /** Columns to write on `users` (may be empty). */
   updates: PersonalizationPatchFields;
-  /** When true, merge topic_interests into notification_category_subscriptions. */
   syncTopicNotifications: boolean;
   topic_interests: string[];
 };
@@ -39,4 +46,21 @@ export function planPersonalizationPatch(body: Record<string, unknown>): Persona
   }
 
   return { updates, syncTopicNotifications, topic_interests };
+}
+
+/** Map API patch fields to Supabase `users` row keys. */
+export function personalizationUsersRowFromPatch(
+  updates: PersonalizationPatchFields,
+): Record<string, unknown> {
+  const row: Record<string, unknown> = {};
+  if ('topic_interests' in updates) {
+    row[PERSONALIZATION_USERS_DB_COLUMNS.topic_interests] = updates.topic_interests;
+  }
+  if ('usage_purposes' in updates) {
+    row[PERSONALIZATION_USERS_DB_COLUMNS.usage_purposes] = updates.usage_purposes;
+  }
+  if ('political_knowledge' in updates) {
+    row[PERSONALIZATION_USERS_DB_COLUMNS.political_knowledge] = updates.political_knowledge;
+  }
+  return row;
 }

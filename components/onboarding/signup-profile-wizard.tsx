@@ -79,66 +79,32 @@ export function SignupProfileWizard({
     setIndex(Math.max(0, Math.min(questionIds.length - 1, nextIndex)));
   };
 
-  const buildAnonymousPayload = (): SignupAttributionPayload | null => {
-    const parts: SignupAttributionPayload = {
-      referral_source: null,
-      fylke_code: null,
-      age_group: null,
-    };
-    if (answered.has('referral') && draft.referral_source) {
-      parts.referral_source = draft.referral_source;
-    }
-    if (answered.has('fylke') && draft.fylke_code.trim()) {
-      parts.fylke_code = draft.fylke_code.trim();
-    }
-    if (answered.has('age') && draft.age_group) {
-      parts.age_group = draft.age_group;
-    }
-    if (!parts.referral_source && !parts.fylke_code && !parts.age_group) return null;
-    return parts;
-  };
-
-  const buildAccountPayload = (): Record<string, unknown> => {
-    const body: Record<string, unknown> = {};
-    if (answered.has('topics')) {
-      body.topic_interests = draft.topic_interests;
-    }
-    if (answered.has('knowledge')) {
-      body.political_knowledge = draft.political_knowledge;
-    }
-    if (answered.has('purpose')) {
-      body.usage_purposes = draft.usage_purposes;
-    }
-    return body;
-  };
-
-  const finish = async () => {
-    await onFinish({
-      account: buildAccountPayload(),
-      anonymous: buildAnonymousPayload(),
-    });
-  };
-
   const handlePrimary = async () => {
-    setAnswered((prev) => new Set(prev).add(questionId));
+    const nextAnswered = new Set(answered).add(questionId);
     if (isLast) {
-      await finish();
+      await onFinish({
+        account: buildAccountPayloadFrom(nextAnswered, draft),
+        anonymous: buildAnonymousPayloadFrom(nextAnswered, draft),
+      });
       return;
     }
+    setAnswered(nextAnswered);
     go(index + 1, 1);
   };
 
   const skipQuestion = async () => {
-    setDraft((prev) => clearQuestionDraft(prev, questionId));
-    setAnswered((prev) => {
-      const next = new Set(prev);
-      next.delete(questionId);
-      return next;
-    });
+    const nextDraft = clearQuestionDraft(draft, questionId);
+    const nextAnswered = new Set(answered);
+    nextAnswered.delete(questionId);
     if (isLast) {
-      await finish();
+      await onFinish({
+        account: buildAccountPayloadFrom(nextAnswered, nextDraft),
+        anonymous: buildAnonymousPayloadFrom(nextAnswered, nextDraft),
+      });
       return;
     }
+    setDraft(nextDraft);
+    setAnswered(nextAnswered);
     go(index + 1, 1);
   };
 
@@ -375,6 +341,45 @@ function renderQuestion(
 
 function OptionGrid({ children }: { children: React.ReactNode }) {
   return <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{children}</div>;
+}
+
+function buildAnonymousPayloadFrom(
+  answeredIds: Set<SignupProfileQuestionId>,
+  state: SignupProfileDraft,
+): SignupAttributionPayload | null {
+  const parts: SignupAttributionPayload = {
+    referral_source: null,
+    fylke_code: null,
+    age_group: null,
+  };
+  if (answeredIds.has('referral') && state.referral_source) {
+    parts.referral_source = state.referral_source;
+  }
+  if (answeredIds.has('fylke') && state.fylke_code.trim()) {
+    parts.fylke_code = state.fylke_code.trim();
+  }
+  if (answeredIds.has('age') && state.age_group) {
+    parts.age_group = state.age_group;
+  }
+  if (!parts.referral_source && !parts.fylke_code && !parts.age_group) return null;
+  return parts;
+}
+
+function buildAccountPayloadFrom(
+  answeredIds: Set<SignupProfileQuestionId>,
+  state: SignupProfileDraft,
+): Record<string, unknown> {
+  const body: Record<string, unknown> = {};
+  if (answeredIds.has('topics')) {
+    body.topic_interests = state.topic_interests;
+  }
+  if (answeredIds.has('knowledge')) {
+    body.political_knowledge = state.political_knowledge;
+  }
+  if (answeredIds.has('purpose')) {
+    body.usage_purposes = state.usage_purposes;
+  }
+  return body;
 }
 
 export function clearQuestionDraft(

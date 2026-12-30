@@ -85,7 +85,7 @@ export const PRODUCT_TOUR_STEPS: readonly ProductTourStep[] = [
     title: 'Dele egen mening',
     body: 'Under Folkets Meninger kan du lese andres innlegg og dele din egen mening når du vil.',
     selector: '[data-tour="meninger"]',
-    placement: 'right',
+    placement: 'top',
     pathname: routes.folketsMeninger,
     openNavOnDesktop: true,
     mobileSelector: '[data-tour="meninger"]',

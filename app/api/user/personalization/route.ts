@@ -2,7 +2,11 @@ import { NextResponse } from 'next/server';
 import { getServerSupabase } from '@/lib/supabase-server';
 import { getServiceSupabase } from '@/lib/supabase';
 import { ensurePublicUser } from '@/lib/ensure-public-user';
-import { planPersonalizationPatch } from '@/lib/personalization/personalization-patch';
+import {
+  PERSONALIZATION_USERS_DB_COLUMNS,
+  personalizationUsersRowFromPatch,
+  planPersonalizationPatch,
+} from '@/lib/personalization/personalization-patch';
 import { mergeTopicInterestsIntoNotificationSubscriptions } from '@/lib/personalization/sync-topic-notifications';
 import { parseUserPersonalizationRow } from '@/lib/personalization/user-personalization';
 
@@ -57,8 +61,8 @@ export async function PATCH(request: Request) {
 
   const service = getServiceSupabase();
   const row = {
-    ...plan.updates,
-    personalization_updated_at: new Date().toISOString(),
+    ...personalizationUsersRowFromPatch(plan.updates),
+    [PERSONALIZATION_USERS_DB_COLUMNS.updated_at]: new Date().toISOString(),
   };
 
   const { error } = await service.from('users').update(row).eq('id', user.id);

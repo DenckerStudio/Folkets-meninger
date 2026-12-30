@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { ensurePublicUser } from '@/lib/ensure-public-user';
 import { getServerSupabase } from '@/lib/supabase-server';
 import { normalizeSignupAttributionPayload } from '@/lib/personalization/signup-attribution';
 import { checkRateLimit } from '@/lib/rate-limit';
@@ -31,6 +32,8 @@ export async function POST(request: Request) {
   if (!payload) {
     return NextResponse.json({ ok: true, skipped: true });
   }
+
+  await ensurePublicUser(user);
 
   const { error } = await supabase.rpc('record_signup_attribution_anonymous', {
     p_referral_source: payload.referral_source,

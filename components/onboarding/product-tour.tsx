@@ -9,6 +9,7 @@ import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { focusFocusableRoot, useFocusTrap } from '@/hooks/use-focus-trap';
 import { lockBodyScroll } from '@/lib/onboarding/body-scroll-lock';
+import { queryBestTourTarget } from '@/lib/onboarding/product-tour-target';
 import {
   productTourPathForStep,
   productTourSelectorForStep,
@@ -51,6 +52,7 @@ export function ProductTour({
   const step = steps[index];
   const finishRef = useRef(onComplete);
   const skipRef = useRef(onSkip);
+  const releaseScrollRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     finishRef.current = onComplete;
@@ -58,6 +60,8 @@ export function ProductTour({
   }, [onComplete, onSkip]);
 
   const endTour = useCallback((kind: 'complete' | 'skip') => {
+    releaseScrollRef.current?.();
+    releaseScrollRef.current = null;
     if (kind === 'complete') finishRef.current();
     else skipRef.current();
   }, []);
@@ -65,15 +69,17 @@ export function ProductTour({
   useFocusTrap(true, popoverRef, () => endTour('skip'));
 
   const measure = useCallback(
-    (current: ProductTourStep) => {
+    (current: ProductTourStep): boolean => {
       const selector = productTourSelectorForStep(current, isMobile);
-      const el = queryVisible(selector);
+      const el = queryBestTourTarget(selector);
       if (!el) {
         setTarget(null);
-        return;
+        return false;
       }
+      el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
       const rect = el.getBoundingClientRect();
       setTarget({ top: rect.top, left: rect.left, width: rect.width, height: rect.height });
+      return true;
     },
     [isMobile],
   );
@@ -89,13 +95,25 @@ export function ProductTour({
     if (!isMobile && step.openNavOnDesktop) onRequestNavOpen();
     else onRequestNavClose();
 
-    const delay = !isMobile && step.openNavOnDesktop ? 320 : 120;
-    const timer = window.setTimeout(() => measure(step), delay);
-    const onResize = () => measure(step);
+    const delay = !isMobile && step.openNavOnDesktop ? 320 : 180;
+    let attempts = 0;
+    let retryTimer: number | undefined;
+    const tryMeasure = () => {
+      if (measure(step)) return;
+      attempts += 1;
+      if (attempts < 25) {
+        retryTimer = window.setTimeout(tryMeasure, 120);
+      }
+    };
+    const startTimer = window.setTimeout(tryMeasure, delay);
+    const onResize = () => {
+      measure(step);
+    };
     window.addEventListener('resize', onResize);
     window.addEventListener('scroll', onResize, true);
     return () => {
-      window.clearTimeout(timer);
+      window.clearTimeout(startTimer);
+      if (retryTimer) window.clearTimeout(retryTimer);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('scroll', onResize, true);
     };
@@ -103,6 +121,7 @@ export function ProductTour({
 
   useEffect(() => {
     const releaseScroll = lockBodyScroll();
+    releaseScrollRef.current = releaseScroll;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') endTour('skip');
     };
@@ -110,6 +129,9 @@ export function ProductTour({
     return () => {
       window.removeEventListener('keydown', onKey);
       releaseScroll();
+      if (releaseScrollRef.current === releaseScroll) {
+        releaseScrollRef.current = null;
+      }
     };
   }, [endTour]);
 
@@ -155,8 +177,18 @@ export function ProductTour({
   };
 
   const isLast = index === steps.length - 1;
-  const placement = isMobile && step.id === 'profil' ? 'bottom' : step.placement;
-  const popoverPos = positionPopover(target, popoverSize, placement, isMobile);
+  const placement =
+    isMobile && step.id === 'profil'
+      ? 'bottom'
+      : !isMobile && step.id === 'meninger'
+        ? 'top'
+        : step.placement;
+  const popoverPos = positionPopover(
+    target,
+    popoverSize,
+    placement,
+    isMobile || step.id === 'meninger',
+  );
 
   const preserveTourQuery = (path: string) => {
     if (searchParams.get(PRODUCT_TOUR_QUERY) === '1') return path;
@@ -292,7 +324,7 @@ function positionPopover(
   target: Rect | null,
   size: { width: number; height: number },
   placement: ProductTourStep['placement'],
-  isMobile: boolean,
+  avoidTargetOverlap: boolean,
 ): { top: number; left: number } {
   const margin = 16;
   const vw = typeof window === 'undefined' ? 1200 : window.innerWidth;
@@ -335,7 +367,7 @@ function positionPopover(
   left = Math.min(Math.max(margin, left), vw - size.width - margin);
 
   const popRect = { top, left, width: size.width, height: size.height };
-  if (isMobile && rectsOverlap(popRect, target)) {
+  if (avoidTargetOverlap && target && rectsOverlap(popRect, target)) {
     const above = target.top - size.height - margin;
     if (above >= margin) {
       top = above;
@@ -346,20 +378,4 @@ function positionPopover(
   }
 
   return { top, left };
-}
-
-function queryVisible(selector: string): Element | null {
-  const nodes = Array.from(document.querySelectorAll(selector));
-  return (
-    nodes.find((el) => {
-      const rect = el.getBoundingClientRect();
-      const style = window.getComputedStyle(el);
-      return (
-        rect.width > 2 &&
-        rect.height > 2 &&
-        style.visibility !== 'hidden' &&
-        style.display !== 'none'
-      );
-    }) ?? null
-  );
 }

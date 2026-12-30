@@ -16,5 +16,6 @@ const draft: SignupProfileDraft = {
 assert.equal(clearQuestionDraft(draft, 'referral').referral_source, null);
 assert.deepEqual(clearQuestionDraft(draft, 'topics').topic_interests, []);
 assert.equal(clearQuestionDraft(draft, 'knowledge').political_knowledge, null);
+assert.equal(clearQuestionDraft(draft, 'age').age_group, null);
 
 console.log('signup-profile-wizard.test.ts: ok');
