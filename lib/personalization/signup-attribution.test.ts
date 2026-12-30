@@ -10,13 +10,10 @@ assert.equal(
   'search',
 );
 
-assert.equal(
-  normalizeSignupAttributionPayload({ referral_source: 'other', referral_other: '  Podcast  ' })
-    ?.referral_other,
-  'Podcast',
+assert.deepEqual(
+  normalizeSignupAttributionPayload({ referral_source: 'other', referral_other: 'Podcast' }),
+  { referral_source: 'other', fylke_code: null, age_group: null },
 );
-
-assert.equal(normalizeSignupAttributionPayload({ referral_source: 'news' })?.referral_other, null);
 
 assert.equal(normalizeSignupAttributionPayload({}), null);
 

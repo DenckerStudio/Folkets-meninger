@@ -139,7 +139,7 @@ export const SIGNUP_PROFILE_QUESTIONS: readonly SignupProfileQuestion[] = [
   {
     id: 'fylke',
     storage: 'anonymous',
-    title: 'Fylke',
+    title: 'Fylke (anonymt)',
     description: 'Valgfritt, brukes bare i anonyme statistikktall (ikke koblet til kontoen).',
     skippable: true,
   },
@@ -153,5 +153,3 @@ export const SIGNUP_PROFILE_QUESTIONS: readonly SignupProfileQuestion[] = [
 ] as const;
 
 export const SIGNUP_ATTRIBUTION_MIN_GROUP_SIZE = MIN_PUBLIC_AGGREGATE_N;
-
-export const SIGNUP_REFERRAL_OTHER_MAX_LENGTH = 200;

@@ -23,6 +23,7 @@ export default function PolitikerePage() {
       <PageHeader
         title="Politikere"
         description="Stortingsrepresentanter og regjeringsmedlemmer. Verifiserte politikere kan svare på saker og se anonymisert statistikk fra velgerne sine."
+        tourMobileId="politikere"
       />
 
       <p className="mb-6">

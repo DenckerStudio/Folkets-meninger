@@ -6,9 +6,12 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { motion } from 'motion/react';
 import { Button } from '@/components/ui/button';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { focusFocusableRoot, useFocusTrap } from '@/hooks/use-focus-trap';
+import { lockBodyScroll } from '@/lib/onboarding/body-scroll-lock';
 import {
   productTourPathForStep,
+  productTourSelectorForStep,
   visibleProductTourSteps,
   type ProductTourStep,
 } from '@/lib/onboarding/product-tour-config';
@@ -39,24 +42,41 @@ export function ProductTour({
   const pathname = usePathname() ?? '';
   const searchParams = useSearchParams();
   const reducedMotion = usePrefersReducedMotion();
+  const isMobile = useIsMobile();
   const steps = visibleProductTourSteps(purposes);
   const [index, setIndex] = useState(0);
   const [target, setTarget] = useState<Rect | null>(null);
   const [popoverSize, setPopoverSize] = useState({ width: 320, height: 200 });
   const popoverRef = useRef<HTMLDivElement>(null);
   const step = steps[index];
+  const finishRef = useRef(onComplete);
+  const skipRef = useRef(onSkip);
 
-  useFocusTrap(true, popoverRef, onSkip);
+  useEffect(() => {
+    finishRef.current = onComplete;
+    skipRef.current = onSkip;
+  }, [onComplete, onSkip]);
 
-  const measure = useCallback((current: ProductTourStep) => {
-    const el = queryVisible(current.selector);
-    if (!el) {
-      setTarget(null);
-      return;
-    }
-    const rect = el.getBoundingClientRect();
-    setTarget({ top: rect.top, left: rect.left, width: rect.width, height: rect.height });
+  const endTour = useCallback((kind: 'complete' | 'skip') => {
+    if (kind === 'complete') finishRef.current();
+    else skipRef.current();
   }, []);
+
+  useFocusTrap(true, popoverRef, () => endTour('skip'));
+
+  const measure = useCallback(
+    (current: ProductTourStep) => {
+      const selector = productTourSelectorForStep(current, isMobile);
+      const el = queryVisible(selector);
+      if (!el) {
+        setTarget(null);
+        return;
+      }
+      const rect = el.getBoundingClientRect();
+      setTarget({ top: rect.top, left: rect.left, width: rect.width, height: rect.height });
+    },
+    [isMobile],
+  );
 
   useLayoutEffect(() => {
     if (!step) return;
@@ -65,10 +85,12 @@ export function ProductTour({
       return;
     }
 
-    if (step.openNav) onRequestNavOpen();
+    onRequestNavClose();
+    if (!isMobile && step.openNavOnDesktop) onRequestNavOpen();
     else onRequestNavClose();
 
-    const timer = window.setTimeout(() => measure(step), step.openNav ? 320 : 80);
+    const delay = !isMobile && step.openNavOnDesktop ? 320 : 120;
+    const timer = window.setTimeout(() => measure(step), delay);
     const onResize = () => measure(step);
     window.addEventListener('resize', onResize);
     window.addEventListener('scroll', onResize, true);
@@ -77,20 +99,19 @@ export function ProductTour({
       window.removeEventListener('resize', onResize);
       window.removeEventListener('scroll', onResize, true);
     };
-  }, [measure, onRequestNavClose, onRequestNavOpen, pathname, router, step]);
+  }, [isMobile, measure, onRequestNavClose, onRequestNavOpen, pathname, router, step]);
 
   useEffect(() => {
+    const releaseScroll = lockBodyScroll();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onSkip();
+      if (event.key === 'Escape') endTour('skip');
     };
     window.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     return () => {
       window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prev;
+      releaseScroll();
     };
-  }, [onSkip]);
+  }, [endTour]);
 
   useEffect(() => {
     if (popoverRef.current) {
@@ -99,22 +120,22 @@ export function ProductTour({
   }, [index, step?.id]);
 
   useEffect(() => {
-    if (steps.length === 0) onComplete();
-  }, [onComplete, steps.length]);
+    if (steps.length === 0) endTour('complete');
+  }, [endTour, steps.length]);
 
   useEffect(() => {
     if (!step?.optional || target) return;
     const timer = window.setTimeout(() => {
       setIndex((value) => {
         if (value >= steps.length - 1) {
-          onComplete();
+          endTour('complete');
           return value;
         }
         return value + 1;
       });
     }, 120);
     return () => window.clearTimeout(timer);
-  }, [onComplete, step?.id, step?.optional, steps.length, target]);
+  }, [endTour, step?.id, step?.optional, steps.length, target]);
 
   if (!step) {
     return null;
@@ -122,7 +143,7 @@ export function ProductTour({
 
   const advance = () => {
     if (index >= steps.length - 1) {
-      onComplete();
+      endTour('complete');
       return;
     }
     const next = steps[index + 1];
@@ -134,7 +155,8 @@ export function ProductTour({
   };
 
   const isLast = index === steps.length - 1;
-  const popoverPos = positionPopover(target, popoverSize, step.placement);
+  const placement = isMobile && step.id === 'profil' ? 'bottom' : step.placement;
+  const popoverPos = positionPopover(target, popoverSize, placement, isMobile);
 
   const preserveTourQuery = (path: string) => {
     if (searchParams.get(PRODUCT_TOUR_QUERY) === '1') return path;
@@ -157,7 +179,7 @@ export function ProductTour({
           target ? 'bg-transparent' : 'bg-overlay/55 dark:bg-overlay/65',
         )}
         aria-label="Lukk omvisning"
-        onClick={onSkip}
+        onClick={() => endTour('skip')}
       />
       {target ? (
         <motion.div
@@ -174,80 +196,79 @@ export function ProductTour({
       ) : null}
 
       <div
-          ref={popoverRef}
-          className="absolute z-[91] w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-xl"
-          style={{ top: popoverPos.top, left: popoverPos.left }}
-          role="document"
+        ref={popoverRef}
+        className="absolute z-[91] w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-xl"
+        style={{ top: popoverPos.top, left: popoverPos.left }}
+        role="document"
+      >
+        <div className="h-1 w-full bg-brand" />
+        <motion.div
+          key={step.id}
+          initial={reducedMotion ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: reducedMotion ? 0 : 0.2 }}
+          className="px-5 py-4"
+          onAnimationComplete={() => {
+            const node = popoverRef.current;
+            if (!node) return;
+            setPopoverSize({ width: node.offsetWidth, height: node.offsetHeight });
+          }}
         >
-          <div className="h-1 w-full bg-brand" />
-          <motion.div
-            key={step.id}
-            initial={reducedMotion ? false : { opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: reducedMotion ? 0 : 0.2 }}
-            className="px-5 py-4"
-            onAnimationComplete={() => {
-              const node = popoverRef.current;
-              if (!node) return;
-              const next = { width: node.offsetWidth, height: node.offsetHeight };
-              setPopoverSize(next);
-            }}
+          <p className="text-xs font-semibold uppercase tracking-wide text-brand">
+            Steg {index + 1} av {steps.length}
+          </p>
+          <h2 id="product-tour-title" className="mt-1.5 text-lg font-bold tracking-tight text-foreground">
+            {step.title}
+          </h2>
+          <p id="product-tour-body" className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            {step.body}
+          </p>
+          <div
+            className="mt-4 h-1.5 overflow-hidden rounded-full bg-muted"
+            role="progressbar"
+            aria-valuemin={1}
+            aria-valuemax={steps.length}
+            aria-valuenow={index + 1}
           >
-            <p className="text-xs font-semibold uppercase tracking-wide text-brand">
-              Steg {index + 1} av {steps.length}
-            </p>
-            <h2 id="product-tour-title" className="mt-1.5 text-lg font-bold tracking-tight text-foreground">
-              {step.title}
-            </h2>
-            <p id="product-tour-body" className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              {step.body}
-            </p>
             <div
-              className="mt-4 h-1.5 overflow-hidden rounded-full bg-muted"
-              role="progressbar"
-              aria-valuemin={1}
-              aria-valuemax={steps.length}
-              aria-valuenow={index + 1}
-            >
-              <div
-                className="h-full rounded-full bg-brand transition-[width] duration-300 motion-reduce:transition-none"
-                style={{ width: `${((index + 1) / steps.length) * 100}%` }}
-              />
-            </div>
-            <div className="mt-4 flex items-center justify-between gap-3">
-              <Button type="button" variant="ghost" size="sm" className="rounded-xl" onClick={onSkip}>
-                Hopp over
-              </Button>
-              <div className="flex gap-2">
-                {index > 0 ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="rounded-xl"
-                    onClick={() => {
-                      const prev = steps[index - 1];
-                      if (prev.pathname !== pathname) {
-                        router.replace(preserveTourQuery(productTourPathForStep(prev)), { scroll: false });
-                      }
-                      setIndex((value) => value - 1);
-                    }}
-                  >
-                    Tilbake
-                  </Button>
-                ) : null}
+              className="h-full rounded-full bg-brand transition-[width] duration-300 motion-reduce:transition-none"
+              style={{ width: `${((index + 1) / steps.length) * 100}%` }}
+            />
+          </div>
+          <div className="mt-4 flex items-center justify-between gap-3">
+            <Button type="button" variant="ghost" size="sm" className="rounded-xl" onClick={() => endTour('skip')}>
+              Hopp over
+            </Button>
+            <div className="flex gap-2">
+              {index > 0 ? (
                 <Button
                   type="button"
+                  variant="outline"
                   size="sm"
-                  className="rounded-xl bg-brand text-brand-foreground hover:bg-brand/90"
-                  onClick={advance}
+                  className="rounded-xl"
+                  onClick={() => {
+                    const prev = steps[index - 1];
+                    if (prev.pathname !== pathname) {
+                      router.replace(preserveTourQuery(productTourPathForStep(prev)), { scroll: false });
+                    }
+                    setIndex((value) => value - 1);
+                  }}
                 >
-                  {isLast ? 'Ferdig' : 'Neste'}
+                  Tilbake
                 </Button>
-              </div>
+              ) : null}
+              <Button
+                type="button"
+                size="sm"
+                className="rounded-xl bg-brand text-brand-foreground hover:bg-brand/90"
+                onClick={advance}
+              >
+                {isLast ? 'Ferdig' : 'Neste'}
+              </Button>
             </div>
-          </motion.div>
-        </div>
+          </div>
+        </motion.div>
+      </div>
     </div>
   );
 
@@ -255,10 +276,23 @@ export function ProductTour({
   return createPortal(content, document.body);
 }
 
+function rectsOverlap(
+  a: { top: number; left: number; width: number; height: number },
+  b: { top: number; left: number; width: number; height: number },
+): boolean {
+  return !(
+    a.left + a.width < b.left ||
+    b.left + b.width < a.left ||
+    a.top + a.height < b.top ||
+    b.top + b.height < a.top
+  );
+}
+
 function positionPopover(
   target: Rect | null,
   size: { width: number; height: number },
   placement: ProductTourStep['placement'],
+  isMobile: boolean,
 ): { top: number; left: number } {
   const margin = 16;
   const vw = typeof window === 'undefined' ? 1200 : window.innerWidth;
@@ -299,6 +333,18 @@ function positionPopover(
 
   top = Math.min(Math.max(margin, top), vh - size.height - margin);
   left = Math.min(Math.max(margin, left), vw - size.width - margin);
+
+  const popRect = { top, left, width: size.width, height: size.height };
+  if (isMobile && rectsOverlap(popRect, target)) {
+    const above = target.top - size.height - margin;
+    if (above >= margin) {
+      top = above;
+    } else {
+      top = Math.min(vh - size.height - margin, target.top + target.height + margin * 2);
+    }
+    left = Math.max(margin, Math.min(vw - size.width - margin, (vw - size.width) / 2));
+  }
+
   return { top, left };
 }
 

@@ -44,7 +44,7 @@ export function BlogIndexView({
     <LandingSectionContainer>
       <JsonLd data={blogIndexBreadcrumbJsonLd()} />
       <WebSectionReveal>
-      <header className="mx-auto max-w-3xl text-center" data-landing-section>
+      <header className="mx-auto max-w-3xl text-center" data-landing-section data-tour-mobile="blogg">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#ba0c2f]">Blogg</p>
         <h1 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl md:text-5xl">{title}</h1>
         <LandingHeadingRule className="landing-heading-rule--center" />

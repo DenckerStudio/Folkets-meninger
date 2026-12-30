@@ -87,6 +87,9 @@ test.describe('Produktomvisning', () => {
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.getByRole('button', { name: 'Hopp over' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect
+      .poll(async () => page.evaluate(() => document.body.style.overflow))
+      .not.toBe('hidden');
   });
 
   test('start omvisning på nytt fra innstillinger', async ({ page }) => {
@@ -103,5 +106,9 @@ test.describe('Produktomvisning', () => {
     await page.goto('/dashboard/saker?tour=1');
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.getByRole('button', { name: 'Hopp over' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect
+      .poll(async () => page.evaluate(() => document.body.style.overflow))
+      .not.toBe('hidden');
   });
 });

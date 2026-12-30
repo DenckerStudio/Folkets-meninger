@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getServerSupabase } from '@/lib/supabase-server';
 import { normalizeSignupAttributionPayload } from '@/lib/personalization/signup-attribution';
+import { checkRateLimit } from '@/lib/rate-limit';
+import { trustedClientIp } from '@/lib/trusted-client-ip';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,6 +15,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Ikke innlogget' }, { status: 401 });
   }
 
+  const ip = trustedClientIp(request);
+  const ipRate = await checkRateLimit(`signup-attribution:ip:${ip}`, 30, 3_600_000);
+  if (!ipRate.ok) {
+    return NextResponse.json({ error: 'For mange forsøk' }, { status: 429 });
+  }
+
+  const userRate = await checkRateLimit(`signup-attribution:user:${user.id}`, 3, 86_400_000);
+  if (!userRate.ok) {
+    return NextResponse.json({ error: 'Allerede registrert' }, { status: 409 });
+  }
+
   const body = await request.json().catch(() => ({}));
   const payload = normalizeSignupAttributionPayload(body);
   if (!payload) {
@@ -21,7 +34,6 @@ export async function POST(request: Request) {
 
   const { error } = await supabase.rpc('record_signup_attribution_anonymous', {
     p_referral_source: payload.referral_source,
-    p_referral_other: payload.referral_other,
     p_fylke_code: payload.fylke_code,
     p_age_group: payload.age_group,
   });

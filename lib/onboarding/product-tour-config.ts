@@ -26,23 +26,26 @@ export type ProductTourStep = {
   placement: ProductTourPlacement;
   /** Dashboard path to open before highlighting. */
   pathname: string;
-  /** Open the dashboard nav drawer before highlighting (mobile). */
-  openNav: boolean;
   /** Skip step quietly when target is missing. */
   optional?: boolean;
-  /** When set, hide unless user selected this purpose. */
+  /** When user selected matching purposes, show these steps earlier (never hidden). */
   emphasizeForPurposes?: SignupUsagePurpose[];
+  /** Visible targets on small screens (header / page), not the sidebar drawer. */
+  mobileSelector?: string;
+  /** Desktop/sidebar: open nav drawer before measure. Ignored on mobile. */
+  openNavOnDesktop?: boolean;
 };
 
 export const PRODUCT_TOUR_STEPS: readonly ProductTourStep[] = [
   {
     id: 'forside',
     title: 'Forside og oversikt',
-    body: '«Folkets meninger» er startsiden i appen. Her ser du det meste på ett sted.',
+    body: 'Folkets Meninger er startsiden i appen. Her ser du det meste på ett sted.',
     selector: '[data-tour="forside"]',
     placement: 'right',
     pathname: routes.folketsMeninger,
-    openNav: true,
+    openNavOnDesktop: true,
+    mobileSelector: '[data-tour="meninger"]',
   },
   {
     id: 'saker',
@@ -51,7 +54,8 @@ export const PRODUCT_TOUR_STEPS: readonly ProductTourStep[] = [
     selector: '[data-tour="saker"]',
     placement: 'right',
     pathname: routes.saker,
-    openNav: true,
+    openNavOnDesktop: true,
+    mobileSelector: '[data-tour-mobile="saker"]',
   },
   {
     id: 'sak-innhold',
@@ -60,9 +64,10 @@ export const PRODUCT_TOUR_STEPS: readonly ProductTourStep[] = [
     selector: '[data-tour="sak-innhold"]',
     placement: 'bottom',
     pathname: routes.saker,
-    openNav: false,
+    openNavOnDesktop: false,
     optional: true,
     emphasizeForPurposes: ['read_cases'],
+    mobileSelector: '[data-tour="sak-innhold"]',
   },
   {
     id: 'avstemninger',
@@ -71,27 +76,30 @@ export const PRODUCT_TOUR_STEPS: readonly ProductTourStep[] = [
     selector: '[data-tour="avstemninger"]',
     placement: 'right',
     pathname: routes.avstemninger,
-    openNav: true,
+    openNavOnDesktop: true,
+    mobileSelector: '[data-tour-mobile="avstemninger"]',
     emphasizeForPurposes: ['vote'],
   },
   {
     id: 'meninger',
     title: 'Dele egen mening',
-    body: 'Under Folkets meninger kan du lese andres innlegg og dele din egen mening når du vil.',
+    body: 'Under Folkets Meninger kan du lese andres innlegg og dele din egen mening når du vil.',
     selector: '[data-tour="meninger"]',
     placement: 'right',
     pathname: routes.folketsMeninger,
-    openNav: true,
+    openNavOnDesktop: true,
+    mobileSelector: '[data-tour="meninger"]',
     emphasizeForPurposes: ['share_opinion'],
   },
   {
     id: 'sok',
     title: 'Søk',
-    body: 'Søk på tvers av saker, voteringer og mer — eller trykk ⌘K på desktop.',
+    body: 'Søk på tvers av saker, voteringer og mer. På PC kan du også bruke ⌘K.',
     selector: '[data-tour="sok"]',
     placement: 'bottom',
-    pathname: routes.saker,
-    openNav: true,
+    pathname: routes.tverrsok,
+    openNavOnDesktop: true,
+    mobileSelector: '[data-tour-mobile="sok"]',
   },
   {
     id: 'politikere',
@@ -100,7 +108,8 @@ export const PRODUCT_TOUR_STEPS: readonly ProductTourStep[] = [
     selector: '[data-tour="politikere"]',
     placement: 'right',
     pathname: routes.politikere,
-    openNav: true,
+    openNavOnDesktop: true,
+    mobileSelector: '[data-tour-mobile="politikere"]',
     emphasizeForPurposes: ['follow_stortinget'],
   },
   {
@@ -109,8 +118,9 @@ export const PRODUCT_TOUR_STEPS: readonly ProductTourStep[] = [
     body: 'Følg med på analyser og oppdateringer fra redaksjonen i bloggen.',
     selector: '[data-tour="blogg"]',
     placement: 'right',
-    pathname: routes.saker,
-    openNav: true,
+    pathname: routes.blogg,
+    openNavOnDesktop: true,
+    mobileSelector: '[data-tour-mobile="blogg"]',
   },
   {
     id: 'varsler',
@@ -119,16 +129,18 @@ export const PRODUCT_TOUR_STEPS: readonly ProductTourStep[] = [
     selector: '[data-tour="varsler"]',
     placement: 'bottom',
     pathname: routes.saker,
-    openNav: false,
+    openNavOnDesktop: false,
+    mobileSelector: '[data-tour="varsler"]',
   },
   {
     id: 'profil',
     title: 'Min side og personvern',
     body: 'Under Min side styrer du profil, varsler, personvern og kan starte omvisningen på nytt.',
-    selector: '[data-tour="profil"]',
-    placement: 'right',
-    pathname: routes.saker,
-    openNav: true,
+    selector: '[data-tour="profil"], [data-tour-mobile="profil"]',
+    placement: 'top',
+    pathname: `${routes.minSide}/innstillinger`,
+    openNavOnDesktop: true,
+    mobileSelector: '[data-tour-mobile="profil"]',
   },
   {
     id: 'stemme',
@@ -137,7 +149,7 @@ export const PRODUCT_TOUR_STEPS: readonly ProductTourStep[] = [
     selector: '[data-chat-orb]',
     placement: 'left',
     pathname: routes.saker,
-    openNav: false,
+    openNavOnDesktop: false,
   },
 ] as const;
 
@@ -155,9 +167,7 @@ export function visibleProductTourSteps(
 ): readonly ProductTourStep[] {
   let steps = PRODUCT_TOUR_STEPS.filter((step) => {
     if (step.id === 'stemme' && !isAiChatEnabledPublic()) return false;
-    if (!step.emphasizeForPurposes?.length) return true;
-    if (!purposes.length) return true;
-    return step.emphasizeForPurposes.some((p) => purposes.includes(p));
+    return true;
   });
 
   if (purposes.length > 0) {
@@ -171,4 +181,12 @@ export function visibleProductTourSteps(
   }
 
   return steps;
+}
+
+export function productTourSelectorForStep(
+  step: ProductTourStep,
+  isMobile: boolean,
+): string {
+  if (isMobile && step.mobileSelector) return step.mobileSelector;
+  return step.selector;
 }

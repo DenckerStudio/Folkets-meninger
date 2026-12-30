@@ -94,20 +94,13 @@ export function OnboardingForm() {
   };
 
   const persistProfile = async (result: {
-    account: {
-      topic_interests: string[];
-      political_knowledge: number | null;
-      usage_purposes: string[];
-    };
+    account: Record<string, unknown>;
     anonymous: import('@/lib/personalization/signup-attribution').SignupAttributionPayload | null;
   }) => {
     setBusy(true);
     setError('');
     try {
-      const hasAccount =
-        result.account.topic_interests.length > 0 ||
-        result.account.usage_purposes.length > 0 ||
-        result.account.political_knowledge != null;
+      const hasAccount = Object.keys(result.account).length > 0;
 
       if (hasAccount) {
         const res = await fetch('/api/user/personalization', {
@@ -121,7 +114,8 @@ export function OnboardingForm() {
           setBusy(false);
           return;
         }
-        if (shouldShowExtraPoliticalHelp(result.account.political_knowledge)) {
+        const knowledge = result.account.political_knowledge;
+        if (shouldShowExtraPoliticalHelp(typeof knowledge === 'number' ? knowledge : null)) {
           setPreferences((prev) => ({ ...prev, sakTooltips: true }));
         }
       }
@@ -214,6 +208,7 @@ export function OnboardingForm() {
                   <SignupProfileWizard
                     busy={busy}
                     onSkipAll={async () => complete({ startTour: true })}
+                    onBackToWelcome={() => goTo('welcome', -1)}
                     onFinish={persistProfile}
                   />
                 </motion.div>

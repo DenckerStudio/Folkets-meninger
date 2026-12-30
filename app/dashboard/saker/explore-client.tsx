@@ -382,6 +382,7 @@ export default function ExploreClient({
           <PageHeader
             title="Saker"
             description="Lovforslag og representantforslag fra Stortinget."
+            tourMobileId="saker"
           />
           <div className="mt-1 flex shrink-0 flex-wrap items-center justify-end gap-2">
             <RssSubscribeButton defaultFeed="saker" label="RSS" className="px-3" />

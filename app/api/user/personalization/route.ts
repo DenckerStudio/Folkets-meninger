@@ -2,12 +2,9 @@ import { NextResponse } from 'next/server';
 import { getServerSupabase } from '@/lib/supabase-server';
 import { getServiceSupabase } from '@/lib/supabase';
 import { ensurePublicUser } from '@/lib/ensure-public-user';
-import {
-  normalizePoliticalKnowledge,
-  normalizeTopicInterests,
-  normalizeUsagePurposes,
-  parseUserPersonalizationRow,
-} from '@/lib/personalization/user-personalization';
+import { planPersonalizationPatch } from '@/lib/personalization/personalization-patch';
+import { mergeTopicInterestsIntoNotificationSubscriptions } from '@/lib/personalization/sync-topic-notifications';
+import { parseUserPersonalizationRow } from '@/lib/personalization/user-personalization';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,49 +46,38 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: 'Ikke innlogget' }, { status: 401 });
   }
 
-  const body = await request.json().catch(() => ({}));
-  const topic_interests = normalizeTopicInterests(body.topic_interests);
-  const usage_purposes = normalizeUsagePurposes(body.usage_purposes);
-  const political_knowledge = normalizePoliticalKnowledge(body.political_knowledge);
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const plan = planPersonalizationPatch(body);
+
+  if (Object.keys(plan.updates).length === 0) {
+    return NextResponse.json({ error: 'Ingen felter å oppdatere' }, { status: 400 });
+  }
 
   await ensurePublicUser(user);
 
   const service = getServiceSupabase();
-  const { error } = await service
-    .from('users')
-    .update({
-      personalization_topic_interests: topic_interests,
-      personalization_usage_purposes: usage_purposes,
-      personalization_political_knowledge: political_knowledge,
-      personalization_updated_at: new Date().toISOString(),
-    })
-    .eq('id', user.id);
+  const row = {
+    ...plan.updates,
+    personalization_updated_at: new Date().toISOString(),
+  };
+
+  const { error } = await service.from('users').update(row).eq('id', user.id);
 
   if (error) {
     console.error('personalization update', error.message);
     return NextResponse.json({ error: 'Kunne ikke lagre' }, { status: 500 });
   }
 
-  if ('topic_interests' in body) {
-    await service.from('notification_category_subscriptions').delete().eq('user_id', user.id);
-    if (topic_interests.length > 0) {
-      const { error: insError } = await service.from('notification_category_subscriptions').insert(
-        topic_interests.map((category) => ({ user_id: user.id, category })),
-      );
-      if (insError) {
-        console.warn('personalization category sync', insError.message);
-      }
-    }
+  if (plan.syncTopicNotifications) {
+    await mergeTopicInterestsIntoNotificationSubscriptions(
+      service,
+      user.id,
+      plan.topic_interests,
+    );
   }
 
-  return NextResponse.json({
-    ok: true,
-    personalization: {
-      topic_interests,
-      usage_purposes,
-      political_knowledge,
-    },
-  });
+  const personalization = await loadPersonalization(user.id);
+  return NextResponse.json({ ok: true, personalization });
 }
 
 export async function DELETE() {
@@ -117,8 +103,6 @@ export async function DELETE() {
   if (error) {
     return NextResponse.json({ error: 'Kunne ikke slette' }, { status: 500 });
   }
-
-  await service.from('notification_category_subscriptions').delete().eq('user_id', user.id);
 
   return NextResponse.json({ ok: true });
 }

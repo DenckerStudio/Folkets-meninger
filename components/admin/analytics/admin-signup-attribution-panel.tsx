@@ -8,6 +8,7 @@ import {
   type SignupAgeGroup,
   type SignupReferralSource,
 } from '@/lib/onboarding/signup-profile-config';
+import { countyName } from '@/lib/polls/norway-counties';
 
 export function AdminSignupAttributionPanel() {
   const [state, setState] = useState<
@@ -59,8 +60,11 @@ export function AdminSignupAttributionPanel() {
         }))}
       />
       <AggregateTable
-        title="Fylke (anonym)"
-        rows={data.fylke_code.map((row) => ({ label: row.key, count: row.count }))}
+        title="Fylke (anonymt)"
+        rows={data.fylke_code.map((row) => ({
+          label: countyName(row.key) ?? row.key,
+          count: row.count,
+        }))}
       />
       <AggregateTable
         title="Aldersgruppe (anonym)"

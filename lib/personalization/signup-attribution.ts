@@ -1,6 +1,5 @@
 import {
   SIGNUP_AGE_GROUPS,
-  SIGNUP_REFERRAL_OTHER_MAX_LENGTH,
   SIGNUP_REFERRAL_SOURCES,
   type SignupAgeGroup,
   type SignupReferralSource,
@@ -9,7 +8,6 @@ import { isNorwayCountyCode } from '@/lib/polls/norway-counties';
 
 export type SignupAttributionPayload = {
   referral_source: SignupReferralSource | null;
-  referral_other: string | null;
   fylke_code: string | null;
   age_group: SignupAgeGroup | null;
 };
@@ -29,12 +27,6 @@ export function normalizeSignupAttributionPayload(raw: unknown): SignupAttributi
         ? (String(referralRaw) as SignupReferralSource)
         : null;
 
-  let referral_other: string | null = null;
-  if (typeof body.referral_other === 'string') {
-    const trimmed = body.referral_other.trim().slice(0, SIGNUP_REFERRAL_OTHER_MAX_LENGTH);
-    referral_other = trimmed.length > 0 ? trimmed : null;
-  }
-
   const fylkeRaw = body.fylke_code;
   const fylke_code =
     fylkeRaw == null || fylkeRaw === ''
@@ -51,15 +43,11 @@ export function normalizeSignupAttributionPayload(raw: unknown): SignupAttributi
         ? (String(ageRaw) as SignupAgeGroup)
         : null;
 
-  if (!referral_source && !referral_other && !fylke_code && !age_group) {
+  if (!referral_source && !fylke_code && !age_group) {
     return null;
   }
 
-  if (referral_source !== 'other') {
-    referral_other = null;
-  }
-
-  return { referral_source, referral_other, fylke_code, age_group };
+  return { referral_source, fylke_code, age_group };
 }
 
 export function readSignupAttributionClientFlag(): boolean {

@@ -28,7 +28,6 @@ import { cn } from '@/lib/utils';
 
 export type SignupProfileDraft = {
   referral_source: SignupReferralSource | null;
-  referral_other: string;
   political_knowledge: number | null;
   topic_interests: string[];
   usage_purposes: SignupUsagePurpose[];
@@ -38,7 +37,6 @@ export type SignupProfileDraft = {
 
 const EMPTY_DRAFT: SignupProfileDraft = {
   referral_source: null,
-  referral_other: '',
   political_knowledge: null,
   topic_interests: [],
   usage_purposes: [],
@@ -48,18 +46,20 @@ const EMPTY_DRAFT: SignupProfileDraft = {
 
 type SignupProfileWizardProps = {
   onFinish: (result: {
-    account: {
-      topic_interests: string[];
-      political_knowledge: number | null;
-      usage_purposes: SignupUsagePurpose[];
-    };
+    account: Record<string, unknown>;
     anonymous: SignupAttributionPayload | null;
   }) => Promise<void>;
   onSkipAll: () => Promise<void>;
+  onBackToWelcome?: () => void;
   busy: boolean;
 };
 
-export function SignupProfileWizard({ onFinish, onSkipAll, busy }: SignupProfileWizardProps) {
+export function SignupProfileWizard({
+  onFinish,
+  onSkipAll,
+  onBackToWelcome,
+  busy,
+}: SignupProfileWizardProps) {
   const reducedMotion = usePrefersReducedMotion();
   const questionIds = useMemo(
     () => SIGNUP_PROFILE_QUESTIONS.map((q) => q.id),
@@ -68,6 +68,7 @@ export function SignupProfileWizard({ onFinish, onSkipAll, busy }: SignupProfile
   const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
   const [draft, setDraft] = useState<SignupProfileDraft>(EMPTY_DRAFT);
+  const [answered, setAnswered] = useState<Set<SignupProfileQuestionId>>(() => new Set());
 
   const questionId = questionIds[index] ?? questionIds[0];
   const question = SIGNUP_PROFILE_QUESTIONS.find((q) => q.id === questionId)!;
@@ -79,34 +80,47 @@ export function SignupProfileWizard({ onFinish, onSkipAll, busy }: SignupProfile
   };
 
   const buildAnonymousPayload = (): SignupAttributionPayload | null => {
-    const referral_source = draft.referral_source;
-    const referral_other =
-      referral_source === 'other' && draft.referral_other.trim()
-        ? draft.referral_other.trim()
-        : null;
-    const fylke_code = draft.fylke_code.trim() || null;
-    const age_group = draft.age_group;
-    if (!referral_source && !referral_other && !fylke_code && !age_group) return null;
-    return {
-      referral_source,
-      referral_other,
-      fylke_code,
-      age_group,
+    const parts: SignupAttributionPayload = {
+      referral_source: null,
+      fylke_code: null,
+      age_group: null,
     };
+    if (answered.has('referral') && draft.referral_source) {
+      parts.referral_source = draft.referral_source;
+    }
+    if (answered.has('fylke') && draft.fylke_code.trim()) {
+      parts.fylke_code = draft.fylke_code.trim();
+    }
+    if (answered.has('age') && draft.age_group) {
+      parts.age_group = draft.age_group;
+    }
+    if (!parts.referral_source && !parts.fylke_code && !parts.age_group) return null;
+    return parts;
+  };
+
+  const buildAccountPayload = (): Record<string, unknown> => {
+    const body: Record<string, unknown> = {};
+    if (answered.has('topics')) {
+      body.topic_interests = draft.topic_interests;
+    }
+    if (answered.has('knowledge')) {
+      body.political_knowledge = draft.political_knowledge;
+    }
+    if (answered.has('purpose')) {
+      body.usage_purposes = draft.usage_purposes;
+    }
+    return body;
   };
 
   const finish = async () => {
     await onFinish({
-      account: {
-        topic_interests: draft.topic_interests,
-        political_knowledge: draft.political_knowledge,
-        usage_purposes: draft.usage_purposes,
-      },
+      account: buildAccountPayload(),
       anonymous: buildAnonymousPayload(),
     });
   };
 
   const handlePrimary = async () => {
+    setAnswered((prev) => new Set(prev).add(questionId));
     if (isLast) {
       await finish();
       return;
@@ -115,6 +129,12 @@ export function SignupProfileWizard({ onFinish, onSkipAll, busy }: SignupProfile
   };
 
   const skipQuestion = async () => {
+    setDraft((prev) => clearQuestionDraft(prev, questionId));
+    setAnswered((prev) => {
+      const next = new Set(prev);
+      next.delete(questionId);
+      return next;
+    });
     if (isLast) {
       await finish();
       return;
@@ -156,39 +176,52 @@ export function SignupProfileWizard({ onFinish, onSkipAll, busy }: SignupProfile
         </AnimatePresence>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="rounded-xl"
-          disabled={busy}
-          onClick={() => void skipQuestion()}
-        >
-          Hopp over
-        </Button>
-        <div className="flex gap-2">
-          {index > 0 ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="rounded-xl"
-              disabled={busy}
-              onClick={() => go(index - 1, -1)}
-            >
-              Tilbake
-            </Button>
-          ) : null}
+      <div className="sticky bottom-0 -mx-5 mt-4 border-t border-border bg-card px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-4 sm:-mx-8 sm:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Button
             type="button"
+            variant="ghost"
             size="sm"
-            className="rounded-xl bg-brand text-brand-foreground hover:bg-brand/90"
+            className="min-h-11 rounded-xl"
             disabled={busy}
-            onClick={() => void handlePrimary()}
+            onClick={() => void skipQuestion()}
           >
-            {isLast ? 'Lagre og fortsett' : 'Neste'}
+            Hopp over
           </Button>
+          <div className="flex gap-2">
+            {index > 0 ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11 rounded-xl"
+                disabled={busy}
+                onClick={() => go(index - 1, -1)}
+              >
+                Tilbake
+              </Button>
+            ) : onBackToWelcome ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11 rounded-xl"
+                disabled={busy}
+                onClick={onBackToWelcome}
+              >
+                Tilbake
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              size="sm"
+              className="min-h-11 rounded-xl bg-brand text-brand-foreground hover:bg-brand/90"
+              disabled={busy}
+              onClick={() => void handlePrimary()}
+            >
+              {isLast ? 'Lagre og fortsett' : 'Neste'}
+            </Button>
+          </div>
         </div>
       </div>
     </div>
@@ -219,17 +252,6 @@ function renderQuestion(
               />
             ))}
           </OptionGrid>
-          {draft.referral_source === 'other' ? (
-            <label className="block">
-              <span className="text-sm font-medium text-foreground">Utdyp gjerne</span>
-              <input
-                value={draft.referral_other}
-                onChange={(e) => setDraft((p) => ({ ...p, referral_other: e.target.value }))}
-                className="mt-1 block min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
-                maxLength={200}
-              />
-            </label>
-          ) : null}
         </div>
       );
     case 'knowledge':
@@ -353,6 +375,30 @@ function renderQuestion(
 
 function OptionGrid({ children }: { children: React.ReactNode }) {
   return <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{children}</div>;
+}
+
+export function clearQuestionDraft(
+  draft: SignupProfileDraft,
+  id: SignupProfileQuestionId,
+): SignupProfileDraft {
+  switch (id) {
+    case 'referral':
+      return { ...draft, referral_source: null };
+    case 'knowledge':
+      return { ...draft, political_knowledge: null };
+    case 'topics':
+      return { ...draft, topic_interests: [] };
+    case 'purpose':
+      return { ...draft, usage_purposes: [] };
+    case 'fylke':
+      return { ...draft, fylke_code: '' };
+    case 'age':
+      return { ...draft, age_group: null };
+    default: {
+      const exhaustive: never = id;
+      return exhaustive;
+    }
+  }
 }
 
 function ToggleChip({
