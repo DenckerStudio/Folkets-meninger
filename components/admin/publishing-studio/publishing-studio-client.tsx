@@ -14,6 +14,7 @@ import { WeeklyHtmlSandboxPreview } from '@/components/admin/publishing-studio/w
 import { SomeChannelPreviewCard } from '@/components/admin/publishing-studio/some-channel-preview';
 import { WorkflowStatusBadge } from '@/components/admin/publishing-studio/workflow-status-badge';
 import { PublishingCaseSuggestionsPanel } from '@/components/admin/publishing-studio/publishing-case-suggestions-panel';
+import { SomeDraftsInbox } from '@/components/admin/publishing-studio/some-drafts-inbox';
 import { ShortLinkCopyButton } from '@/components/admin/publishing-studio/short-link-copy-button';
 import { publishingDraftApprovedForExternalSync } from '@/lib/admin/publishing-studio/draft-state';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
@@ -652,69 +653,56 @@ export function PublishingStudioClient({
           reopenableDrafts={weeklyReopenableDrafts}
         />
       ) : tab === 'some' ? (
-        <section className="grid gap-6 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]" aria-labelledby={`${tablistId}-some`}>
-          <div className="space-y-3">
-            <h3 id={`${tablistId}-some`} className="text-base font-semibold text-foreground">
-              Dine SoMe-utkast
-            </h3>
-            {someTableMissing ? (
-              <p className="text-sm text-muted-foreground">
-                Tabellen for SoMe-utkast mangler (venter på database-migrering).
-              </p>
-            ) : null}
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11 w-full justify-start gap-2"
-              disabled={busy || someTableMissing}
-              onClick={() => void createSomeDraft()}
-            >
-              <Plus className="size-4" aria-hidden />
-              Nytt utkast
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              className="min-h-11 w-full justify-start gap-2"
-              disabled={busy || someTableMissing}
-              onClick={() => void runSomeMotor()}
-            >
-              <Sparkles className="size-4" aria-hidden />
-              Generer forslag (X + Bluesky)
-            </Button>
-            <p className="text-xs text-muted-foreground">
-              Motoren lager kun lokale utkast. Postiz får innlegg først når du selv trykker «Send som
-              utkast til Postiz».
-            </p>
-            <ul className="space-y-2">
-              {someDrafts.map((draft) => (
-                <li key={draft.id}>
-                  <button
+        <section
+          className="grid gap-6 lg:grid-cols-[minmax(0,min(22rem,100%))_minmax(0,1fr)]"
+          aria-labelledby={`${tablistId}-some`}
+        >
+          <SomeDraftsInbox
+            drafts={someDrafts}
+            selectedId={selectedSomeId}
+            onSelect={(draft) => {
+              setSelectedSomeId(draft.id);
+              syncSomeForm(draft);
+            }}
+            headerSlot={
+              <>
+                <h3 id={`${tablistId}-some`} className="text-base font-semibold text-foreground">
+                  Dine SoMe-utkast
+                </h3>
+                {someTableMissing ? (
+                  <p className="text-sm text-muted-foreground">
+                    Tabellen for SoMe-utkast mangler (venter på database-migrering).
+                  </p>
+                ) : null}
+                <div className="flex flex-col gap-2 sm:flex-row lg:flex-col">
+                  <Button
                     type="button"
-                    onClick={() => {
-                      setSelectedSomeId(draft.id);
-                      syncSomeForm(draft);
-                    }}
-                    className={cn(
-                      'w-full rounded-lg border px-3 py-3 text-left text-sm',
-                      selectedSomeId === draft.id
-                        ? 'border-brand/40 bg-brand/5'
-                        : 'border-border bg-card hover:bg-muted/40',
-                      VURDER_FOCUS_RING,
-                    )}
+                    variant="outline"
+                    className="min-h-11 w-full justify-start gap-2"
+                    disabled={busy || someTableMissing}
+                    onClick={() => void createSomeDraft()}
                   >
-                    <p className="font-medium text-foreground">
-                      {SOME_CHANNEL_LABELS[draft.channel]}
-                      {draft.relatedTitle ? ` · ${draft.relatedTitle}` : ''}
-                    </p>
-                    <p className="mt-1 line-clamp-2 text-muted-foreground">
-                      {draft.bodyText || 'Tomt utkast'}
-                    </p>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
+                    <Plus className="size-4" aria-hidden />
+                    Nytt utkast
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="min-h-11 w-full justify-start gap-2"
+                    disabled={busy || someTableMissing}
+                    onClick={() => void runSomeMotor()}
+                  >
+                    <Sparkles className="size-4" aria-hidden />
+                    Generer forslag (X + Bluesky)
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Motoren lager kun lokale utkast. Postiz får innlegg først når du selv trykker «Send
+                  som utkast til Postiz» — ingen automatisk publisering.
+                </p>
+              </>
+            }
+          />
 
           <div className="space-y-6">
             {!someTableMissing ? <PublishingCaseSuggestionsPanel /> : null}
