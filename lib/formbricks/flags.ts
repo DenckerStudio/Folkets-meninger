@@ -7,3 +7,8 @@ import {
 export function isFormbricksEnabled(): boolean {
   return Boolean(getFormbricksPublicWorkspaceId() || getFormbricksPublicEnvironmentId());
 }
+
+/** Samtykke-UI og fase-1-E2E (inline-blokker) uten levende workspace. */
+export function isFormbricksConsentAndPhase1UiEnabled(): boolean {
+  return isFormbricksEnabled() || process.env.NEXT_PUBLIC_FM_FORMBRICKS_PHASE1_E2E === '1';
+}

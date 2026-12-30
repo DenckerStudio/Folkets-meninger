@@ -12,6 +12,7 @@ import {
   PRIVACY_ARGUMENT_MAP_ANALYSIS,
   PRIVACY_COMPLAINT,
   PRIVACY_COOKIES,
+  PRIVACY_FORMBRICKS_SURVEYS,
   PRIVACY_NOTICE_UPDATED,
   PRIVACY_PROCESSING_TABLE,
   PRIVACY_RECIPIENTS_INTRO,
@@ -19,7 +20,12 @@ import {
   PRIVACY_RYBBIT_ANALYTICS,
   PRIVACY_TRANSFERS,
 } from '@/lib/legal/privacy-notice-content';
+import {
+  PRIVACY_PERSONALIZATION_ACCOUNT_SECTION,
+  PRIVACY_PERSONALIZATION_ANONYMOUS_SECTION,
+} from '@/lib/legal/privacy-personalization-sections';
 import { buildPageMetadata } from '@/lib/seo/metadata';
+import { PersonvernFormbricksConsentBlock } from '@/components/formbricks/personvern-formbricks-consent-block';
 import { routes } from '@/lib/routes';
 import type { SubprocessorRow } from '@/lib/trust/subprocessors';
 
@@ -95,6 +101,14 @@ export default function PersonvernPage() {
           innloggede funksjoner.
         </p>
         <p>{PRIVACY_ARGUMENT_MAP_ANALYSIS}</p>
+        <h3 className="text-lg font-semibold text-foreground pt-2">
+          {PRIVACY_PERSONALIZATION_ACCOUNT_SECTION.title}
+        </h3>
+        <p>{PRIVACY_PERSONALIZATION_ACCOUNT_SECTION.body}</p>
+        <h3 className="text-lg font-semibold text-foreground pt-2">
+          {PRIVACY_PERSONALIZATION_ANONYMOUS_SECTION.title}
+        </h3>
+        <p>{PRIVACY_PERSONALIZATION_ANONYMOUS_SECTION.body}</p>
         <h3 className="text-lg font-semibold text-foreground pt-2">Nyhetsbrev uten konto</h3>
         <p>
           Du kan melde deg på nyhetsbrev med bare e-postadresse på{' '}
@@ -157,6 +171,9 @@ export default function PersonvernPage() {
       <section className="space-y-2 text-sm leading-relaxed">
         <h2 className="text-xl font-bold text-foreground">8. Informasjonskapsler og lokal lagring</h2>
         <p>{PRIVACY_COOKIES}</p>
+        <h3 className="text-lg font-semibold text-foreground pt-2">Tilbakemeldingsundersøkelser (Formbricks)</h3>
+        <p data-testid="personvern-formbricks">{PRIVACY_FORMBRICKS_SURVEYS}</p>
+        <PersonvernFormbricksConsentBlock />
         <h3 className="text-lg font-semibold text-foreground pt-2">Rybbit-analyse og maskert session replay</h3>
         <p>{PRIVACY_RYBBIT_ANALYTICS}</p>
         <p className="text-muted-foreground">{TRUST_ANALYTICS_NOTE}</p>

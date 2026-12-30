@@ -8,6 +8,7 @@ import { DashboardSidebarProfile } from '@/components/dashboard/dashboard-sideba
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 import { useBodyOverlayFlag } from '@/hooks/use-body-overlay';
 import { useCloseMobileMenuOnPathname } from '@/lib/site/use-close-mobile-menu-on-pathname';
+import { lockBodyScroll } from '@/lib/onboarding/body-scroll-lock';
 import { cn } from '@/lib/utils';
 
 type DashboardNavContextValue = {
@@ -80,11 +81,10 @@ function DashboardNavDrawer({ open, onClose }: { open: boolean; onClose: () => v
       }
     };
 
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const releaseScroll = lockBodyScroll();
     document.addEventListener('keydown', onKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      releaseScroll();
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [open, onClose]);

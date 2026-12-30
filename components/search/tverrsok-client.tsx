@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 import type { MeiliCrossSearchKind, TverrsokPublicHit } from '@/lib/meilisearch/types';
 import { sanitizeSearchQueryForLog } from '@/lib/search/search-query-sanitize';
 import { trackRybbitEvent } from '@/lib/analytics/rybbit-events';
+import { FormbricksSearchFeedbackBlock } from '@/components/formbricks/formbricks-search-feedback-block';
 
 const KIND_LABELS: Record<MeiliCrossSearchKind, string> = {
   sak: 'Sak',
@@ -43,6 +44,8 @@ export function TverrsokClient() {
   const [kindFilter, setKindFilter] = useState<TverrsokKindFilterId>('all');
   const [mode, setMode] = useState<string>('idle');
   const [loading, setLoading] = useState(false);
+  const [searchFeedbackOpen, setSearchFeedbackOpen] = useState(false);
+  const SEARCH_FEEDBACK_DWELL_MS = 4000;
 
   useEffect(() => {
     if (searchParams.get('focus') === '1') {
@@ -74,6 +77,7 @@ export function TverrsokClient() {
       const nextHits = Array.isArray(data.hits) ? data.hits : [];
       setHits(nextHits);
       setMode(data.mode ?? (res.ok ? 'meilisearch' : 'error'));
+      setSearchFeedbackOpen(false);
       const sanitized = sanitizeSearchQueryForLog(q);
       if (res.ok && sanitized.shouldLog) {
         trackRybbitEvent('site_search', {
@@ -94,6 +98,23 @@ export function TverrsokClient() {
   }, [debounced, runSearch]);
 
   const visibleHits = filterTverrsokHitsByKind(hits, kindFilter);
+
+  useEffect(() => {
+    if (loading || debounced.length < 2 || mode === 'disabled' || mode === 'error') {
+      setSearchFeedbackOpen(false);
+      return undefined;
+    }
+    if (visibleHits.length === 0 && mode !== 'idle') {
+      setSearchFeedbackOpen(true);
+      return undefined;
+    }
+    if (visibleHits.length === 0) {
+      setSearchFeedbackOpen(false);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setSearchFeedbackOpen(true), SEARCH_FEEDBACK_DWELL_MS);
+    return () => window.clearTimeout(timer);
+  }, [loading, debounced, visibleHits.length, mode, kindFilter]);
 
   return (
     <div className="space-y-6">
@@ -184,6 +205,8 @@ export function TverrsokClient() {
           </li>
         ))}
       </ul>
+
+      <FormbricksSearchFeedbackBlock open={searchFeedbackOpen} />
     </div>
   );
 }

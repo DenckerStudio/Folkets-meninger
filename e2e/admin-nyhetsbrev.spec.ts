@@ -19,6 +19,11 @@ test.describe('fm-admin Nyhetsbrev', () => {
     });
 
     await expect(page.getByTestId('nyhetsbrev-block-blogg')).toBeVisible();
+    await expect(page.getByTestId('nyhetsbrev-block-stortinget')).toHaveCount(0);
+    const preview = page.getByTestId('nyhetsbrev-email-preview');
+    await expect(preview).toBeVisible();
+    await expect(preview).toContainText('Ukens blogginnlegg');
+    await expect(preview).not.toContainText('Viktige saker og voteringer på Stortinget');
     await page.getByRole('button', { name: 'Fjern' }).first().click();
     await page.getByPlaceholder('Søk …').fill('e2e');
     await page.getByRole('button', { name: 'Søk' }).click();
@@ -46,6 +51,8 @@ test.describe('fm-admin Nyhetsbrev', () => {
     await expect(page.getByTestId('nyhetsbrev-history')).toBeVisible();
     await expect(page.getByTestId('nyhetsbrev-send-plan')).toBeVisible();
     await expect(page.getByTestId('nyhetsbrev-source-warnings')).toBeVisible();
+    await expect(page.getByTestId('nyhetsbrev-email-preview')).toBeVisible();
+    await expect(page.getByTestId('nyhetsbrev-block-stortinget')).toHaveCount(0);
   });
 
   test('reject clears late confirm and keeps message', async ({ page }) => {

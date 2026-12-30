@@ -47,7 +47,9 @@ test.describe('fm-admin mobil navigasjonsskall', () => {
 
     await page.setViewportSize({ width: 820, height: 900 });
     await expect(page.getByTestId('admin-mobile-bottom-nav')).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Toggle Sidebar' })).toBeVisible();
+    await expect(
+      page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' }),
+    ).toBeVisible();
     await page.screenshot({
       path: path.join(ARTIFACT_DIR, 'fm-admin-nav-tablet-after.png'),
       fullPage: true,

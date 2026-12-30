@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Bell } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { FM_ADMIN_UNREAD_DELTA_EVENT } from '@/lib/admin/notifications/mark-read-client';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
 import { cn } from '@/lib/utils';
 
@@ -50,11 +51,25 @@ export function AdminNotificationsBell() {
     const onFocus = () => void tick();
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onFocus);
+
+    const onUnreadDelta = (event: Event) => {
+      const detail = (event as CustomEvent<{ delta?: number }>).detail;
+      const delta = typeof detail?.delta === 'number' ? detail.delta : 0;
+      if (delta === 0) return;
+      setCount((prev) => {
+        const next = Math.max(0, prev + delta);
+        applyAppBadge(next);
+        return next;
+      });
+    };
+    window.addEventListener(FM_ADMIN_UNREAD_DELTA_EVENT, onUnreadDelta);
+
     return () => {
       cancelled = true;
       window.clearInterval(interval);
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onFocus);
+      window.removeEventListener(FM_ADMIN_UNREAD_DELTA_EVENT, onUnreadDelta);
     };
   }, []);
 

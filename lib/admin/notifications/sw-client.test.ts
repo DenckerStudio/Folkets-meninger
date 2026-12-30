@@ -4,8 +4,10 @@ import {
   isSafeAdminNotificationRelativeUrl,
   parsePushEventPayload,
   resolveNotificationClickPath,
+  resolveNotificationClickTarget,
   notificationTagFromPayload,
 } from '@/lib/admin/notifications/sw-client';
+import { adminHubRoutes } from '@/lib/admin/hub-routes';
 
 const ORIGIN = 'https://fm-admin.example';
 
@@ -22,7 +24,25 @@ assert.equal(isSafeAdminNotificationRelativeUrl(null, ORIGIN), false);
 
 assert.equal(resolveNotificationClickPath('https://evil', ORIGIN), '/dashboard/admin/varsler');
 assert.equal(resolveNotificationClickPath('/dashboard/admin/drift', ORIGIN), '/dashboard/admin/drift');
-assert.equal(resolveNotificationClickPath('/\\evil.example', ORIGIN), '/dashboard/admin/varsler');
+assert.equal(resolveNotificationClickPath('/\\evil.example', ORIGIN), adminHubRoutes.varsler);
+
+assert.equal(
+  resolveNotificationClickTarget({ url: '/dashboard/admin/drift' }, ORIGIN),
+  '/dashboard/admin/drift',
+);
+assert.equal(
+  resolveNotificationClickTarget({ url: 'https://evil', id: 'x1' }, ORIGIN),
+  `${adminHubRoutes.varsler}?id=x1`,
+);
+assert.equal(
+  resolveNotificationClickTarget({ url: '/\\evil', id: 'x2' }, ORIGIN),
+  `${adminHubRoutes.varsler}?id=x2`,
+);
+assert.equal(resolveNotificationClickTarget({}, ORIGIN), adminHubRoutes.varsler);
+assert.equal(
+  resolveNotificationClickTarget({ id: 'only-id' }, ORIGIN),
+  `${adminHubRoutes.varsler}?id=only-id`,
+);
 
 const parsed = parsePushEventPayload(
   {

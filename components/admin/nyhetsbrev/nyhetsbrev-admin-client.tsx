@@ -10,6 +10,10 @@ import type {
   NyhetsbrevWeeklySources,
 } from '@/lib/admin/nyhetsbrev/types';
 import type { NyhetsbrevDraftRow } from '@/lib/admin/nyhetsbrev/service';
+import {
+  nyhetsbrevFilterRenderableBlocks,
+  renderNyhetsbrevBodyHtml,
+} from '@/lib/admin/nyhetsbrev/build-html';
 
 type ApiPaths = {
   current: string;
@@ -77,6 +81,20 @@ export function NyhetsbrevAdminClient({
       JSON.stringify(sources.blocks) !== JSON.stringify(draft.weeklySources.blocks)
     );
   }, [draft, sources, subject, intro, items]);
+
+  const renderableBlocks = useMemo(() => {
+    if (!sources) return [];
+    return nyhetsbrevFilterRenderableBlocks(sources.blocks, items);
+  }, [sources, items]);
+
+  const emailPreviewHtml = useMemo(() => {
+    if (!sources) return '';
+    return renderNyhetsbrevBodyHtml({
+      introText: intro,
+      blocks: sources.blocks,
+      items,
+    });
+  }, [intro, sources, items]);
 
   const reload = useCallback(async (options?: { preserveMessage?: boolean }) => {
     setLoading(true);
@@ -393,7 +411,7 @@ export function NyhetsbrevAdminClient({
             </div>
           </div>
 
-          {sources?.blocks.map((block) => (
+          {renderableBlocks.map((block) => (
             <section key={block.id} className="space-y-2" data-testid={`nyhetsbrev-block-${block.id}`}>
               <h2 className="text-lg font-semibold text-foreground">{block.title}</h2>
               <ul className="space-y-2">
@@ -446,6 +464,17 @@ export function NyhetsbrevAdminClient({
               </ul>
             </section>
           ))}
+
+          {sources ? (
+            <section className="space-y-2" aria-label="Forhåndsvisning av e-post">
+              <h2 className="text-lg font-semibold text-foreground">Forhåndsvisning av e-post</h2>
+              <div
+                className="overflow-hidden rounded-lg border border-border bg-muted/30"
+                data-testid="nyhetsbrev-email-preview"
+                dangerouslySetInnerHTML={{ __html: emailPreviewHtml }}
+              />
+            </section>
+          ) : null}
 
           <div className="grid gap-2 rounded-lg border border-dashed border-border p-3">
             <p className="text-sm font-medium text-foreground">Legg til element</p>

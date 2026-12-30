@@ -5,6 +5,7 @@ import { ProfileCard } from '@/components/profile/profile-card';
 import { ProfilePublicSettings } from '@/components/profile/profile-public-settings';
 import { STANCE_PROFILE_PRIVACY_SUMMARY } from '@/lib/copy/stance-privacy';
 import { PoliticalConsentSettings } from '@/components/consent/political-consent-settings';
+import { FormbricksConsentSettings } from '@/components/formbricks/formbricks-consent-settings';
 import { minSideSectionHref } from '@/lib/min-side/sections';
 
 type ProfilePrivacyProps = {
@@ -50,6 +51,8 @@ export function ProfilePrivacy({
           ))}
         </ol>
       </ProfileCard>
+
+      <FormbricksConsentSettings />
 
       <PoliticalConsentSettings userId={userId} />
 

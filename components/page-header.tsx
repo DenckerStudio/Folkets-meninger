@@ -8,6 +8,8 @@ type PageHeaderProps = {
   /** When true, hides description below the `md` breakpoint (page-specific compact layouts). */
   hideDescriptionOnMobile?: boolean;
   as?: 'h1' | 'h2';
+  /** Product tour mobile spotlight id (`data-tour-mobile`). */
+  tourMobileId?: string;
 };
 
 export function PageHeader({
@@ -17,9 +19,10 @@ export function PageHeader({
   descriptionClassName,
   hideDescriptionOnMobile = false,
   as: Tag = 'h1',
+  tourMobileId,
 }: PageHeaderProps) {
   return (
-    <div className={cn('space-y-2', className)}>
+    <div className={cn('space-y-2', className)} {...(tourMobileId ? { 'data-tour-mobile': tourMobileId } : {})}>
       <Tag className="text-2xl font-bold tracking-tight text-foreground">{title}</Tag>
       {description ? (
         <p

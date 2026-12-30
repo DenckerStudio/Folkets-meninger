@@ -6,6 +6,7 @@ import { getServerSupabase } from '@/lib/supabase-server';
 import { isPublicAvstemningTrack } from '@/lib/polls/public-tracks';
 import {
   castPollVote,
+  countUserPollVoteReceipts,
   getPollById,
   getPollTotals,
   getPollTotalsByFylke,
@@ -131,12 +132,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Stemming er stengt for denne avstemningen' }, { status: 403 });
     }
 
+    const priorVoteCount = await countUserPollVoteReceipts(user.id);
     const totals = await castPollVote({ userId: user.id, pollId, choice });
     return NextResponse.json({
       success: true,
       message: 'Stemme registrert anonymt',
       totals: redactPollTotalsForViewer(totals, isPollVotingOpen(poll), true),
       userVote: choice,
+      isFirstVote: priorVoteCount !== null && priorVoteCount === 0,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : '';

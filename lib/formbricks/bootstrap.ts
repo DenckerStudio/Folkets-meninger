@@ -1,33 +1,61 @@
 'use client';
 
 import type formbricksType from '@formbricks/js';
+import { hasFormbricksFeedbackConsent } from '@/lib/formbricks/consent';
 import {
   getFormbricksPublicAppUrl,
   getFormbricksPublicEnvironmentId,
   getFormbricksPublicWorkspaceId,
 } from '@/lib/formbricks/public-config';
+import { pathnameBlocksFormbricksEntirely } from '@/lib/formbricks/suppression';
 
 let readyPromise: Promise<boolean> | null = null;
 let isReady = false;
+let initGeneration = 0;
 
 function legacyCoreScriptUrl(appUrl: string): string {
   const base = appUrl.replace(/\/+$/, '');
   return `${base}/js/formbricks.umd.cjs`;
 }
 
-function loadLegacyCoreScript(appUrl: string): Promise<void> {
+function consentAllowsFormbricksInit(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (pathnameBlocksFormbricksEntirely(window.location.pathname)) return false;
+  return hasFormbricksFeedbackConsent();
+}
+
+export function bumpFormbricksInitGeneration(): void {
+  initGeneration += 1;
+}
+
+export function resetFormbricksClientState(): void {
+  isReady = false;
+  readyPromise = null;
+}
+
+function loadLegacyCoreScript(appUrl: string, generation: number): Promise<void> {
   if (typeof window === 'undefined') return Promise.resolve();
+  if (!consentAllowsFormbricksInit() || generation !== initGeneration) return Promise.resolve();
   if (window.formbricks) return Promise.resolve();
 
   const src = legacyCoreScriptUrl(appUrl);
   const existing = document.querySelector(`script[src="${src}"]`);
   if (existing) {
     return new Promise((resolve) => {
+      if (!consentAllowsFormbricksInit() || generation !== initGeneration) {
+        resolve();
+        return;
+      }
       if (window.formbricks) {
         resolve();
         return;
       }
       const timer = window.setInterval(() => {
+        if (!consentAllowsFormbricksInit() || generation !== initGeneration) {
+          window.clearInterval(timer);
+          resolve();
+          return;
+        }
         if (window.formbricks) {
           window.clearInterval(timer);
           resolve();
@@ -51,13 +79,18 @@ function loadLegacyCoreScript(appUrl: string): Promise<void> {
 }
 
 export function isFormbricksClientReady(): boolean {
-  return isReady;
+  return isReady && consentAllowsFormbricksInit();
+}
+
+function formbricksMayInitializeOnPage(): boolean {
+  return consentAllowsFormbricksInit();
 }
 
 /** Last js-core fra selvhost (legacy-URL) før @formbricks/js setup — unngår 404 på web.umd.cjs. */
 export function ensureFormbricksInitialized(): Promise<boolean> {
   if (typeof window === 'undefined') return Promise.resolve(false);
-  if (isReady) return Promise.resolve(true);
+  if (!formbricksMayInitializeOnPage()) return Promise.resolve(false);
+  if (isReady && window.formbricks) return Promise.resolve(true);
   if (readyPromise) return readyPromise;
 
   const workspaceId = getFormbricksPublicWorkspaceId();
@@ -67,20 +100,38 @@ export function ensureFormbricksInitialized(): Promise<boolean> {
     return Promise.resolve(false);
   }
 
+  const generation = initGeneration;
+
   readyPromise = (async () => {
     try {
-      await loadLegacyCoreScript(appUrl);
+      await loadLegacyCoreScript(appUrl, generation);
+      if (!consentAllowsFormbricksInit() || generation !== initGeneration) {
+        resetFormbricksClientState();
+        return false;
+      }
       const mod = await import('@formbricks/js');
       const formbricks = mod.default as typeof formbricksType;
+      if (!consentAllowsFormbricksInit() || generation !== initGeneration) {
+        resetFormbricksClientState();
+        return false;
+      }
       const setupConfig = workspaceId
         ? { appUrl, workspaceId, prefetch: false as const }
         : { appUrl, environmentId: environmentId!, prefetch: false as const };
       await formbricks.setup(setupConfig);
-      isReady = Boolean(window.formbricks);
+      for (const code of ['nb', 'no', 'nb-NO'] as const) {
+        try {
+          await formbricks.setLanguage(code);
+          break;
+        } catch {
+          // instance may only accept one code
+        }
+      }
+      isReady = Boolean(window.formbricks) && consentAllowsFormbricksInit();
+      if (!isReady) readyPromise = null;
       return isReady;
     } catch {
-      isReady = false;
-      readyPromise = null;
+      resetFormbricksClientState();
       return false;
     }
   })();
