@@ -28,6 +28,39 @@ export function passesDossierSectionRelevance(
   return haystackMatchesSubjectMatter(haystack, subjectForProfile(profile));
 }
 
+const STORTINGET_SUBSTANTIVE_PUBLICATION_RE =
+  /\/(?:Innstillinger|Representantforslag|Grunnlovsforslag)\//i;
+
+function isStortingetCatalogStyleTitle(title: string): boolean {
+  const t = title.trim();
+  return /^Innst\.\s*\d+/i.test(t) || /^Dokument\s*8\b/i.test(t) || /^Dok\s*8\b/i.test(t);
+}
+
+function isStortingetSubstantivePublicationUrl(url: string): boolean {
+  return (
+    STORTINGET_SUBSTANTIVE_PUBLICATION_RE.test(url) ||
+    /\/inns-\d/i.test(url) ||
+    /\/dok8-\d/i.test(url)
+  );
+}
+
+/** Storting: emne kan stå i snippet/fulltekst — ikke bare korttittel som «Innst. 120 S». */
+export function passesStortingetDossierRelevance(
+  hit: SakssokSourceHit,
+  profile: SakssokRelevanceProfile,
+): boolean {
+  const subject = subjectForProfile(profile);
+  const hay = haystackForHit(hit);
+  if (haystackMatchesSubjectMatter(hay, subject)) return true;
+  if (haystackMatchesSubjectMatterRelaxed(hay, subject)) return true;
+  const body = hit.bodyText?.trim() ?? '';
+  if (body.length >= 80 && haystackMatchesSubjectMatterRelaxed(body, subject)) return true;
+  if (isStortingetCatalogStyleTitle(hit.title) && isStortingetSubstantivePublicationUrl(hit.url)) {
+    return true;
+  }
+  return false;
+}
+
 export function passesLovdataDossierRelevance(
   hit: SakssokSourceHit,
   profile: SakssokRelevanceProfile,
@@ -123,12 +156,25 @@ export function filterHitsForDossier(
 export function filterSourceHits(
   hits: SakssokSourceHit[],
   profile: SakssokRelevanceProfile,
-  options: { authorityMode?: boolean; dossierMode?: boolean } = {},
+  options: {
+    authorityMode?: boolean;
+    dossierMode?: boolean;
+    englishQueries?: string[];
+  } = {},
 ): SakssokSourceHit[] {
+  const englishQueries = options.englishQueries ?? [];
   return hits.filter((hit) => {
     const hay = haystackForHit(hit);
-    if (hit.sourceType === 'eurlex') return true;
+    if (hit.sourceType === 'eurlex') {
+      if (englishQueries.length > 0 && haystackMatchesAnyEurLexEnglishQuery(hay, englishQueries)) {
+        return true;
+      }
+      return haystackMatchesSubjectMatter(hay, subjectForProfile(profile));
+    }
     if (hit.sourceType === 'lovdata') return passesLovdataDossierRelevance(hit, profile);
+    if (hit.sourceType === 'stortinget' && options.dossierMode) {
+      return passesStortingetDossierRelevance(hit, profile);
+    }
     if (options.dossierMode) return passesDossierSectionRelevance(hay, profile);
     if (options.authorityMode) {
       return (

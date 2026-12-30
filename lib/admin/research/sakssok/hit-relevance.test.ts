@@ -3,8 +3,10 @@ import { englishQueriesForDossierFilter } from '@/lib/admin/research/sakssok/eng
 import { createRelevanceProfile } from '@/lib/admin/research/sakssok/query-terms';
 import {
   filterHitsForDossier,
+  filterSourceHits,
   passesDossierSectionRelevance,
   passesLovdataDossierRelevance,
+  passesStortingetDossierRelevance,
 } from '@/lib/admin/research/sakssok/hit-relevance';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
 
@@ -91,5 +93,41 @@ assert.ok(!withEnglish.some((h) => h.id === '5'));
 const filtered = filterHitsForDossier([relevant, migration, dogLaw, randomCars], profile);
 assert.equal(filtered.length, 1);
 assert.equal(filtered[0]?.id, '1');
+
+const fossilProfile = createRelevanceProfile({
+  corpusHays,
+  query: 'forbud mot fossilreklame',
+});
+const innst120: SakssokSourceHit = {
+  id: 'innst120',
+  title: 'Innst. 120 S (2026-2027) - stortinget.no',
+  url: 'https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2026-2027/inns-202627-120s/',
+  domain: 'stortinget.no',
+  snippet: 'Du bruker en gammel nettleser.',
+  sourceType: 'stortinget',
+  publishedAt: null,
+};
+assert.ok(passesStortingetDossierRelevance(innst120, fossilProfile));
+const stortingFiltered = filterSourceHits([innst120, migration], fossilProfile, {
+  dossierMode: true,
+});
+assert.ok(stortingFiltered.some((h) => h.id === 'innst120'));
+assert.ok(!stortingFiltered.some((h) => h.id === '2'));
+
+const irrelevantEur: SakssokSourceHit = {
+  id: 'eur-irrelevant',
+  title: 'Commission regulation on fishing quotas in the North Sea',
+  url: 'https://eur-lex.europa.eu/fish',
+  domain: 'eur-lex.europa.eu',
+  snippet: 'Total allowable catches for cod and herring fisheries.',
+  sourceType: 'eurlex',
+  publishedAt: '2020-01-01',
+};
+const eurFiltered = filterSourceHits([eurHit, irrelevantEur], profile, {
+  dossierMode: true,
+  englishQueries: englishQueriesForDossierFilter([], ['automated driving type approval']),
+});
+assert.ok(eurFiltered.some((h) => h.id === '6'));
+assert.ok(!eurFiltered.some((h) => h.id === 'eur-irrelevant'));
 
 console.log('lib/admin/research/sakssok/hit-relevance.test.ts: ok');

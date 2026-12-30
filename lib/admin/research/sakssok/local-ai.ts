@@ -685,20 +685,26 @@ export async function extractArgumentsFromSourceWithRetry(
   return extractArgumentsFromSourceWithLocalAi(input, llm);
 }
 
-export function validateStatusSummaryBalance(input: {
-  summary: string;
+export function buildStatusSummaryFromArgumentBalance(input: {
+  problemStatement: string;
   argumentsFor: number;
   argumentsAgainst: number;
-}): boolean {
-  if (input.argumentsAgainst < 2 || input.argumentsFor < 1) return true;
-  const s = input.summary.toLowerCase();
-  const advocacy = /\b(kreves|må innføres|må forbys|nødvendig med forbud|bør forbys)\b/u.test(s);
-  const counter =
-    /\b(imot|kritikk|avviser|fare|ulemper|uenig|debatt|spenning|delt|motstand|sterkt mot)\b/u.test(
-      s,
-    );
-  if (advocacy && !counter) return false;
-  return true;
+  verifiedCount: number;
+  sourceCount: number;
+}): string {
+  const topic = input.problemStatement.trim();
+  const forN = input.argumentsFor;
+  const againstN = input.argumentsAgainst;
+  if (forN > 0 && againstN > 0) {
+    return `Kildene viser ulike syn på «${topic}» (${forN} verifiserte argumenter for og ${againstN} mot).`;
+  }
+  if (forN > 0 && againstN === 0) {
+    return `Kildene underbygger hovedsakelig syn som taler for «${topic}» (${forN} verifiserte argumenter for; ingen mot i mappen).`;
+  }
+  if (againstN > 0 && forN === 0) {
+    return `Kildene underbygger hovedsakelig syn som taler mot «${topic}» (${againstN} verifiserte argumenter mot; ingen for i mappen).`;
+  }
+  return `Kilder om «${topic}» gir ${input.verifiedCount} verifiserte utsagn fra ${input.sourceCount} relevante kilder — sjekk lovutdrag og lenker før publisering.`;
 }
 
 export async function writeStatusSummaryWithLocalAi(input: {
@@ -730,12 +736,8 @@ Argumenter for: ${forN}. Argumenter mot: ${againstN}.`;
         sourceCount: input.sourceCount,
         sourceHaystacks: input.sourceHaystacks,
       });
-      const balanced = validateStatusSummaryBalance({
-        summary: clipped,
-        argumentsFor: forN,
-        argumentsAgainst: againstN,
-      });
-      return grounded && balanced ? clipped : null;
+      if (forN > 0 && againstN > 0) return null;
+      return grounded ? clipped : null;
     } catch {
       return null;
     }

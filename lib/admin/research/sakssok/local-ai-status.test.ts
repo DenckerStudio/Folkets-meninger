@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {
+  buildStatusSummaryFromArgumentBalance,
   validateStatusSummaryAgainstSources,
-  validateStatusSummaryBalance,
 } from '@/lib/admin/research/sakssok/local-ai';
 
 assert.equal(
@@ -25,24 +25,24 @@ assert.equal(
   true,
 );
 
-assert.equal(
-  validateStatusSummaryBalance({
-    summary:
-      'Kildene viser at det kreves et forbud mot fossilreklame for å hindre klimaskadelig påvirkning.',
-    argumentsFor: 2,
-    argumentsAgainst: 5,
-  }),
-  false,
-);
+const mixed = buildStatusSummaryFromArgumentBalance({
+  problemStatement: 'forbud mot fossilreklame',
+  argumentsFor: 2,
+  argumentsAgainst: 5,
+  verifiedCount: 7,
+  sourceCount: 12,
+});
+assert.match(mixed, /2 verifiserte argumenter for og 5 mot/);
+assert.match(mixed, /ulike syn/);
 
-assert.equal(
-  validateStatusSummaryBalance({
-    summary:
-      'Kildene viser både støtte til og kritikk av fossilreklameforbud, med debatt om økonomiske konsekvenser.',
-    argumentsFor: 2,
-    argumentsAgainst: 5,
-  }),
-  true,
-);
+const forOnly = buildStatusSummaryFromArgumentBalance({
+  problemStatement: 'bompenger',
+  argumentsFor: 3,
+  argumentsAgainst: 0,
+  verifiedCount: 3,
+  sourceCount: 8,
+});
+assert.match(forOnly, /taler for/);
+assert.match(forOnly, /ingen mot/);
 
 console.log('local-ai-status.test.ts: ok');

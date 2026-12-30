@@ -120,6 +120,15 @@ async function searchStortingetBundle(
   return filterSourceHits(dedupeHits(hits), profile, { dossierMode: true }).slice(0, 12);
 }
 
+function subSearchFilterOptions(
+  ctx: SakssokJobSearchContext,
+  options: { authorityMode?: boolean; dossierMode?: boolean },
+) {
+  const englishQueries =
+    ctx.eurLexEnglishQueries.length > 0 ? [...ctx.eurLexEnglishQueries] : undefined;
+  return { ...options, englishQueries };
+}
+
 function escapeIlikePattern(value: string): string {
   return value.replace(/[%_\\]/g, '\\$&');
 }
@@ -434,20 +443,25 @@ export async function runSubSearch(
       }
     }
 
-    hits = filterSourceHits(hits, ctx.problemProfile, {
-      authorityMode: sub.id === 'myndighet',
-      dossierMode: true,
-    });
+    hits = filterSourceHits(
+      hits,
+      ctx.problemProfile,
+      subSearchFilterOptions(ctx, {
+        authorityMode: sub.id === 'myndighet',
+        dossierMode: true,
+      }),
+    );
 
     if (hits.length < 3 && sub.id !== 'gjeldende_rett' && sub.id !== 'stortinget') {
       const extra = await searchAgencyPagesViaSearxng(
         `${ctx.problemStatement} ${searchQuery}`.trim(),
         { limit: 8 },
       );
-      const filtered = filterSourceHits(extra, ctx.problemProfile, {
-        authorityMode: true,
-        dossierMode: true,
-      });
+      const filtered = filterSourceHits(
+        extra,
+        ctx.problemProfile,
+        subSearchFilterOptions(ctx, { authorityMode: true, dossierMode: true }),
+      );
       hits = dedupeHits([...hits, ...filtered]);
     }
 

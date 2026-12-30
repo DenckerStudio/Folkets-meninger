@@ -3,9 +3,9 @@ import { exportIdFromPublicationUrl } from '@/lib/stortinget-publication-url';
 
 const REFERAT_PATH = /\/Referater\//i;
 const SPEAKER_LINE_RE =
-  /(?:^|\n)(?:[A-ZÆØÅ][\wæøåÆØÅéè\- ]{1,55})\s+\((?:A|Ap|H|FrP|SV|Sp|V|R|MDG|KrF|RV|PF)\)(?:\s*\[\s*\d{1,2}:\d{2}(?::\d{2})?\s*\])?\s*:/gmu;
+  /(?:^|\n)(?:[A-ZÆØÅ][\wæøåÆØÅéè\- ]{1,55})\s+\((?:A|Ap|H|FrP|SV|Sp|V|R|MDG|KrF|RV|PF)\)(?:\s*\[\s*\d{1,2}:\d{2}(?::\d{2})?\s*\])?(?:\s*\([^)]{2,90}\))?\s*:/gmu;
 const SPEAKER_LINE_ALT_RE =
-  /(?:^|\n)\((?:A|Ap|H|FrP|SV|Sp|V|R|MDG|KrF|RV|PF)\)\s+[A-ZÆØÅ][\wæøåÆØÅéè\- ]{1,55}(?:\s*\[\s*\d{1,2}:\d{2}(?::\d{2})?\s*\])?\s*:/gmu;
+  /(?:^|\n)\((?:A|Ap|H|FrP|SV|Sp|V|R|MDG|KrF|RV|PF)\)\s+[A-ZÆØÅ][\wæøåÆØÅéè\- ]{1,55}(?:\s*\[\s*\d{1,2}:\d{2}(?::\d{2})?\s*\])?(?:\s*\([^)]{2,90}\))?\s*:/gmu;
 
 export function isStortingetReferatPublication(url: string, text?: string): boolean {
   const id = exportIdFromPublicationUrl(url);

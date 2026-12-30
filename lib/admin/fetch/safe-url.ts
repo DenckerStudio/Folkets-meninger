@@ -1,5 +1,13 @@
 import { lookup } from 'node:dns/promises';
+import type { LookupOptions } from 'node:dns';
 import ipaddr from 'ipaddr.js';
+
+export type SafeFetchDnsLookup = (
+  hostname: string,
+  options: LookupOptions & { all: true; verbatim?: boolean },
+) => Promise<Array<{ address: string; family: number }>>;
+
+let dnsLookupImpl: SafeFetchDnsLookup = lookup;
 
 const BLOCKED_HOST_SUFFIXES = ['.local', '.localhost', '.internal'] as const;
 
@@ -15,8 +23,16 @@ function hostForUrlConstructor(hostname: string): string {
   return trimmed;
 }
 
+/** Kun for enhetstester. */
+export function setSafeFetchDnsLookupForTests(impl: SafeFetchDnsLookup | null): void {
+  dnsLookupImpl = impl ?? lookup;
+}
+
 function isPrivateOrReservedIp(hostname: string): boolean {
   const normalized = hostname.replace(/^\[/, '').replace(/\]$/, '').trim();
+  if (!ipaddr.isValid(normalized)) {
+    return false;
+  }
   try {
     const parsed = ipaddr.parse(normalized);
     if (parsed.kind() === 'ipv6') {
@@ -29,7 +45,7 @@ function isPrivateOrReservedIp(hostname: string): boolean {
     const range = parsed.range();
     return range !== 'unicast';
   } catch {
-    return true;
+    return false;
   }
 }
 
@@ -65,7 +81,7 @@ export async function resolveHostForSafeFetch(hostname: string): Promise<SafeUrl
   }
   if (!literal.ok) return literal;
   try {
-    const records = await lookup(bare, { all: true, verbatim: true });
+    const records = await dnsLookupImpl(bare, { all: true, verbatim: true });
     for (const record of records) {
       const check = assertSafeResolvedHost(record.address);
       if (!check.ok) return check;

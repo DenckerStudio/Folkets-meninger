@@ -12,6 +12,7 @@ import {
   extractArgumentsFromSourceWithRetry,
   fallbackArgumentProposition,
   proposeArgumentPropositionWithLocalAi,
+  buildStatusSummaryFromArgumentBalance,
   writeStatusSummaryWithLocalAi,
 } from '@/lib/admin/research/sakssok/local-ai';
 import { argumentQuoteDedupeKey } from '@/lib/admin/research/sakssok/argument-quote';
@@ -308,25 +309,31 @@ export async function buildDossierFromHits(input: {
     argumentsFor.length + argumentsAgainst.length + positions.length;
 
   const sourceHaystacks = relevantHits.map((h) => haystackForHit(h));
-  const statusFromAi = await writeStatusSummaryWithLocalAi({
-    problemStatement: input.problemStatement,
-    verifiedCount,
-    sourceCount: relevantHits.length,
-    sourceHaystacks,
-    argumentsFor: argumentsFor.length,
-    argumentsAgainst: argumentsAgainst.length,
-  });
-
   const forN = argumentsFor.length;
   const againstN = argumentsAgainst.length;
-  const balancedFallback =
-    forN > 0 && againstN > 0
-      ? `Kildene viser ulike syn på «${input.problemStatement.trim()}» (${forN} argumenter for og ${againstN} mot i mappen).`
-      : `Kilder om «${input.problemStatement.trim()}» gir ${verifiedCount} verifiserte utsagn fra ${relevantHits.length} relevante kilder — sjekk lovutdrag og lenker før publisering.`;
-  const fallbackSummary = balancedFallback;
+  const balancedStatus = buildStatusSummaryFromArgumentBalance({
+    problemStatement: input.problemStatement,
+    argumentsFor: forN,
+    argumentsAgainst: againstN,
+    verifiedCount,
+    sourceCount: relevantHits.length,
+  });
+
+  let statusSummary = balancedStatus;
+  if (forN === 0 || againstN === 0) {
+    const statusFromAi = await writeStatusSummaryWithLocalAi({
+      problemStatement: input.problemStatement,
+      verifiedCount,
+      sourceCount: relevantHits.length,
+      sourceHaystacks,
+      argumentsFor: forN,
+      argumentsAgainst: againstN,
+    });
+    statusSummary = statusFromAi ?? balancedStatus;
+  }
 
   return {
-    status_summary: statusFromAi ?? fallbackSummary,
+    status_summary: statusSummary,
     regulation: primaryLov
       ? {
           reference: primaryLov.title,

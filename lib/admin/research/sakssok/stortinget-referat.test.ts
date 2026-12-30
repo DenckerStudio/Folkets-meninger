@@ -19,4 +19,11 @@ assert.equal(hasDebate, true);
 assert.ok(debate.includes('Marian Hussein'));
 assert.equal(debate.includes('Representantforslag fra X om Y'), false);
 
+const roleLead =
+  'Debatt:\nPeter Frølich (H) [ 10:04:12 ] (komiteens leder): Komiteen tilrår at forslaget ikke vedtas.\n';
+const roleDebate = extractStortingetReferatDebateText(roleLead);
+assert.equal(roleDebate.hasDebate, true);
+assert.ok(roleDebate.text.includes('Peter Frølich'));
+assert.ok(roleDebate.text.includes('komiteens leder'));
+
 console.log('lib/admin/research/sakssok/stortinget-referat.test.ts: ok');
