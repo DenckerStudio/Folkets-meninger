@@ -1,25 +1,23 @@
+import { classifyPrimarySourceText } from '@/lib/admin/hurtigspor/classify';
 import { parseFeedItems } from '@/lib/admin/hurtigspor/parsers/xml-text';
-import {
-  extractFactsFromSourceText,
-  classifyRegjeringenPressText,
-} from '@/lib/admin/hurtigspor/parsers/regjeringen-rss';
+import { extractFactsFromSourceText } from '@/lib/admin/hurtigspor/source-facts';
 import type { HurtigsporEventKind, HurtigsporSourceDocument } from '@/lib/admin/hurtigspor/types';
 
-/** Offentlig RSS for nye kunngjøringer i Norsk Lovtidend (Lovdata). */
-export const LOVDATA_LOVTIDEND_RSS_URL = 'https://lovdata.no/rss/lovtidend';
+export const LOVDATA_LT_RSS_URL = 'https://lovdata.no/feed?data=LT&type=RSS';
+export const LOVDATA_LTI_RSS_URL = 'https://lovdata.no/feed?data=LTI&type=RSS';
+export const LOVDATA_LTII_RSS_URL = 'https://lovdata.no/feed?data=LTII&type=RSS';
+
+export const LOVDATA_RSS_URLS = [LOVDATA_LT_RSS_URL, LOVDATA_LTI_RSS_URL, LOVDATA_LTII_RSS_URL];
+
+/** @deprecated bruk LOVDATA_LT_RSS_URL */
+export const LOVDATA_LOVTIDEND_RSS_URL = LOVDATA_LT_RSS_URL;
 
 const LOVDATA_SKIP = /\b(høring|utkast|veiledning)\b/i;
 
 export function classifyLovdataText(title: string, body: string): HurtigsporEventKind | null {
   const combined = `${title}\n${body}`;
   if (LOVDATA_SKIP.test(combined)) return null;
-  if (/\bikrafttredelse\b/i.test(combined) || /\btrer i kraft\b/i.test(combined)) {
-    return 'lov_ikrafttredelse';
-  }
-  if (/\blov\s+vedtatt\b/i.test(combined) || /\bvedtak\b/i.test(combined)) {
-    return 'lov_vedtatt';
-  }
-  return classifyRegjeringenPressText(title, body);
+  return classifyPrimarySourceText(title, body);
 }
 
 export function parseLovdataRssXml(

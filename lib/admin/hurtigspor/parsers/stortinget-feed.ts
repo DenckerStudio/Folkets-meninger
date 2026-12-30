@@ -1,5 +1,5 @@
 import type { HurtigsporEventKind, HurtigsporSourceDocument } from '@/lib/admin/hurtigspor/types';
-import { extractFactsFromSourceText } from '@/lib/admin/hurtigspor/parsers/regjeringen-rss';
+import { extractFactsFromSourceText } from '@/lib/admin/hurtigspor/source-facts';
 
 export type StortingetPollRow = {
   sakId: string;
@@ -39,6 +39,9 @@ function classifyStortingetRow(row: StortingetPollRow): HurtigsporEventKind | nu
   const combined = `${row.title}\n${row.resultText}\n${row.bodyText}`;
   if (/\blov(?:en)?\s+i\s+sin\s+helhet\b/i.test(combined) && /\bvedtatt\b/i.test(combined)) {
     return 'lov_vedtatt';
+  }
+  if (/\benstemmig\s+vedtatt\b/i.test(combined)) {
+    return 'ferdig_votering';
   }
   if (/\bvotering\b/i.test(combined) && /\b(vedtatt|forkastet)\b/i.test(combined)) {
     return 'ferdig_votering';

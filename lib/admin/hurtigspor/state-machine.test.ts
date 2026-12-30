@@ -6,6 +6,7 @@ import {
 } from '@/lib/admin/hurtigspor/state-machine';
 import { canTransitionHurtigspor } from '@/lib/admin/hurtigspor/workflow-state';
 
+assert.equal(canTransitionHurtigspor('detected', 'draft'), true);
 assert.equal(canTransitionHurtigspor('held', 'published'), true);
 assert.equal(canTransitionHurtigspor('published', 'held'), false);
 

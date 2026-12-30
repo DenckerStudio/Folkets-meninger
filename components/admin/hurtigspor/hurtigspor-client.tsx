@@ -19,6 +19,13 @@ const STATE_LABEL: Record<string, string> = {
   published: 'Publisert',
   stopped: 'Stoppet',
   failed: 'Feilet',
+  draft: 'Utkast',
+};
+
+const SOURCE_LABEL: Record<string, string> = {
+  regjeringen_rss: 'Regjeringen',
+  lovdata: 'Lovdata',
+  stortinget: 'Stortinget',
 };
 
 export function HurtigsporClient({
@@ -79,7 +86,8 @@ export function HurtigsporClient({
       <header className="space-y-1">
         <h1 className="text-xl font-semibold tracking-tight">Hurtigspor</h1>
         <p className="text-sm text-muted-foreground">
-          Primærkilder → kort nyhet. Skygge-modus logger og varsler uten å publisere.
+          Én primærkilde om gangen → kort bloggpost og SoMe. Med skygge-modus på logges alt; ingenting
+          publiseres før du skrur skygge av (kill switch stopper også varsler).
         </p>
       </header>
 
@@ -101,7 +109,7 @@ export function HurtigsporClient({
             />
             <ToggleRow
               id="kill-switch"
-              label="Kill switch"
+              label="Kill switch (stopper deteksjon og varsler)"
               checked={settings.killSwitch}
               onChange={(v) => void patchSettings({ killSwitch: v })}
             />
@@ -145,7 +153,8 @@ export function HurtigsporClient({
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {item.triggeringSource} · {item.shadowRun ? 'skygge' : 'live'}
+                    {SOURCE_LABEL[item.triggeringSource] ?? item.triggeringSource} ·{' '}
+                    {settings?.shadowMode ? 'skygge' : 'live'}
                   </p>
                 </button>
               </li>
@@ -165,7 +174,11 @@ export function HurtigsporClient({
               type="button"
               variant="destructive"
               className="min-h-11 flex-1"
-              disabled={selected.pipelineState !== 'held' || selected.shadowRun}
+              disabled={
+                selected.pipelineState !== 'held' ||
+                settings?.shadowMode === true ||
+                settings?.killSwitch === true
+              }
               onClick={() => void stopItem(selected.id)}
               data-testid="hurtigspor-stop"
             >
@@ -174,7 +187,11 @@ export function HurtigsporClient({
             <Button
               type="button"
               className="min-h-11 flex-1"
-              disabled={selected.pipelineState !== 'held' || selected.shadowRun}
+              disabled={
+                selected.pipelineState !== 'held' ||
+                settings?.shadowMode === true ||
+                settings?.killSwitch === true
+              }
               onClick={() => void publishNow(selected.id)}
               data-testid="hurtigspor-publish-now"
             >
@@ -184,9 +201,7 @@ export function HurtigsporClient({
           {selected.generatedContent ? (
             <article className="space-y-2 text-sm">
               <p className="font-medium">{selected.generatedContent.blogTitle}</p>
-              <p className="text-muted-foreground whitespace-pre-wrap">
-                {selected.generatedContent.blogBodyMd}
-              </p>
+              <MarkdownPreview md={selected.generatedContent.blogBodyMd} />
               <p className="text-xs text-muted-foreground">
                 X: {selected.generatedContent.xText}
               </p>
@@ -195,12 +210,59 @@ export function HurtigsporClient({
               </p>
             </article>
           ) : null}
-          <pre className="max-h-40 overflow-auto rounded-lg bg-muted/50 p-2 text-xs">
-            {JSON.stringify(selected.internalFactReceipt, null, 2)}
-          </pre>
+          <FactReceiptView receipt={selected.internalFactReceipt} />
         </section>
       ) : null}
     </div>
+  );
+}
+
+function MarkdownPreview({ md }: { md: string }) {
+  const linkPattern = /\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g;
+  const parts: Array<string | { label: string; href: string }> = [];
+  let last = 0;
+  for (const match of md.matchAll(linkPattern)) {
+    const index = match.index ?? 0;
+    if (index > last) parts.push(md.slice(last, index));
+    parts.push({ label: match[1], href: match[2] });
+    last = index + match[0].length;
+  }
+  if (last < md.length) parts.push(md.slice(last));
+  return (
+    <div className="text-muted-foreground whitespace-pre-wrap text-sm space-y-2">
+      {parts.map((part, i) =>
+        typeof part === 'string' ? (
+          <span key={i}>{part}</span>
+        ) : (
+          <a
+            key={i}
+            href={part.href}
+            className="text-brand underline underline-offset-2"
+            target="_blank"
+            rel="noreferrer"
+          >
+            {part.label}
+          </a>
+        ),
+      )}
+    </div>
+  );
+}
+
+function FactReceiptView({ receipt }: { receipt: Record<string, unknown> }) {
+  const entries = Object.entries(receipt).filter(([k]) => k !== 'schema');
+  if (entries.length === 0) {
+    return <p className="text-xs text-muted-foreground">Ingen fakta-kvittering ennå.</p>;
+  }
+  return (
+    <dl className="grid gap-2 rounded-lg bg-muted/50 p-3 text-xs">
+      {entries.map(([key, value]) => (
+        <div key={key}>
+          <dt className="font-medium text-foreground">{key}</dt>
+          <dd className="text-muted-foreground break-words">{String(value)}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

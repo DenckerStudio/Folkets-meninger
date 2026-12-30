@@ -1,13 +1,21 @@
-import { parseLovdataRssXml, LOVDATA_LOVTIDEND_RSS_URL } from '@/lib/admin/hurtigspor/parsers/lovdata-rss';
 import {
+  parseLovdataRssXml,
+  LOVDATA_RSS_URLS,
+} from '@/lib/admin/hurtigspor/parsers/lovdata-rss';
+import {
+  buildRegjeringenSourceDocument,
+  classifyRegjeringenPressText,
+  htmlToPlainArticleText,
   parseRegjeringenRssXml,
   REGJERINGEN_JD_PRESS_RSS_URL,
 } from '@/lib/admin/hurtigspor/parsers/regjeringen-rss';
 import type { HurtigsporSourceDocument, HurtigsporSourceKind } from '@/lib/admin/hurtigspor/types';
 import {
   insertDetectedHurtigsporItem,
+  listHurtigsporItems,
   loadHurtigsporSettings,
   processHurtigsporItemThroughPipeline,
+  refreshMediaBenchmarksForRecentItems,
 } from '@/lib/admin/hurtigspor/service';
 import {
   matchMediaBenchmarksFromRss,
@@ -15,7 +23,11 @@ import {
   VG_RSS_URL,
   NRK_RSS_URL,
 } from '@/lib/admin/hurtigspor/media-lag';
-import { pollStortingetSyncSnapshots } from '@/lib/admin/hurtigspor/poll-stortinget';
+import {
+  matchedDedupeSourcesForStortinget,
+  pollStortingetApiDocuments,
+} from '@/lib/admin/hurtigspor/poll-stortinget-api';
+import { maybeSendShadowDigest } from '@/lib/admin/hurtigspor/digest';
 import { getServiceSupabase } from '@/lib/supabase';
 
 export type HurtigsporPollDeps = {
@@ -28,32 +40,35 @@ export type HurtigsporPollResult = {
   skipped: number;
 };
 
-const SOURCE_URLS: Record<HurtigsporSourceKind, string> = {
-  regjeringen_rss: REGJERINGEN_JD_PRESS_RSS_URL,
-  lovdata: LOVDATA_LOVTIDEND_RSS_URL,
-  stortinget: '',
-};
+const MAX_REGJERINGEN_PAGES = 25;
 
 export async function runHurtigsporPoll(
   deps: HurtigsporPollDeps = {},
 ): Promise<HurtigsporPollResult> {
   const fetchImpl = deps.fetchImpl ?? fetch;
   const settings = await loadHurtigsporSettings();
+  if (settings.killSwitch) {
+    return { detected: 0, processed: 0, skipped: 0 };
+  }
+
   const detectedAtIso = new Date().toISOString();
   const documents: HurtigsporSourceDocument[] = [];
 
   if (settings.sourceAllowlist.includes('regjeringen_rss')) {
-    const xml = await fetchFeedXml(SOURCE_URLS.regjeringen_rss, fetchImpl);
-    if (xml) documents.push(...parseRegjeringenRssXml(xml, detectedAtIso));
+    documents.push(...(await discoverRegjeringenDocuments(detectedAtIso, fetchImpl)));
   }
   if (settings.sourceAllowlist.includes('lovdata')) {
-    const xml = await fetchFeedXml(SOURCE_URLS.lovdata, fetchImpl);
-    if (xml) documents.push(...parseLovdataRssXml(xml, detectedAtIso));
+    for (const url of LOVDATA_RSS_URLS) {
+      const xml = await fetchFeedXml(url, fetchImpl);
+      if (xml) documents.push(...parseLovdataRssXml(xml, detectedAtIso));
+    }
   }
   if (settings.sourceAllowlist.includes('stortinget')) {
-    const since = await readSourceCursor('stortinget');
-    documents.push(...(await pollStortingetSyncSnapshots(detectedAtIso, since)));
-    await writeSourceCursor('stortinget', detectedAtIso);
+    const cursor = await readSourceCursor('stortinget');
+    const polled = await pollStortingetApiDocuments(detectedAtIso, cursor);
+    documents.push(...polled);
+    const lastId = polled[0]?.facts.stortingSakId ?? cursor;
+    if (lastId) await writeSourceCursor('stortinget', lastId);
   }
 
   let detected = 0;
@@ -66,11 +81,16 @@ export async function runHurtigsporPoll(
     vgXml = (await fetchFeedXml(VG_RSS_URL, fetchImpl)) ?? undefined;
     nrkXml = (await fetchFeedXml(NRK_RSS_URL, fetchImpl)) ?? undefined;
   } catch {
-    // evaluering — valgfritt
+    // valgfritt
   }
 
   for (const doc of documents) {
-    const insert = await insertDetectedHurtigsporItem(doc);
+    const insert = await insertDetectedHurtigsporItem(doc, {
+      matchedDedupeSources:
+        doc.sourceKind === 'stortinget'
+          ? matchedDedupeSourcesForStortinget(doc.eventKind)
+          : [],
+    });
     if (!insert.inserted || !insert.id) {
       skipped += 1;
       continue;
@@ -80,6 +100,7 @@ export async function runHurtigsporPoll(
 
     const benchmarks = matchMediaBenchmarksFromRss({
       titleKeywords: titleKeywordsForBenchmark(doc.title),
+      sourceTitle: doc.title,
       vgXml,
       nrkXml,
     });
@@ -93,7 +114,59 @@ export async function runHurtigsporPoll(
     await processHurtigsporItemThroughPipeline(id, { fetchImpl });
   }
 
+  await refreshMediaBenchmarksForRecentItems({ fetchImpl, vgXml, nrkXml });
+
+  const listed = await listHurtigsporItems(120);
+  await maybeSendShadowDigest({
+    settings,
+    items: listed.items,
+    patchLastDigest: async (day) => {
+      const service = getServiceSupabase();
+      await service.from('hurtigspor_settings').update({ last_digest_notified_on: day }).eq('id', 1);
+    },
+  });
+
   return { detected, processed: newIds.length, skipped };
+}
+
+async function discoverRegjeringenDocuments(
+  detectedAtIso: string,
+  fetchImpl: typeof fetch,
+): Promise<HurtigsporSourceDocument[]> {
+  const xml = await fetchFeedXml(REGJERINGEN_JD_PRESS_RSS_URL, fetchImpl);
+  if (!xml) return [];
+  const links = parseRegjeringenRssXml(xml, detectedAtIso);
+  const out: HurtigsporSourceDocument[] = [];
+
+  for (const entry of links.slice(0, MAX_REGJERINGEN_PAGES)) {
+    const html = await fetchPageHtml(entry.link, fetchImpl);
+    if (!html) continue;
+    const pageText = htmlToPlainArticleText(html);
+    const bodyText = `${entry.title}\n\n${pageText}`;
+    const eventKind = classifyRegjeringenPressText(entry.title, pageText);
+    if (!eventKind) continue;
+    out.push(
+      buildRegjeringenSourceDocument({
+        title: entry.title,
+        sourceUrl: entry.link,
+        bodyText,
+        publishedAtIso: entry.pubDate ?? extractPublishedIsoFromPage(pageText),
+        detectedAtIso,
+        eventKind,
+      }),
+    );
+  }
+  return out;
+}
+
+function extractPublishedIsoFromPage(text: string): string | null {
+  const m = text.match(/\b(\d{1,2})\.(\d{1,2})\.(20\d{2})\b/);
+  if (!m) return null;
+  const day = Number(m[1]);
+  const month = Number(m[2]);
+  const year = Number(m[3]);
+  const d = new Date(Date.UTC(year, month - 1, day, 8, 0, 0));
+  return Number.isFinite(d.getTime()) ? d.toISOString() : null;
 }
 
 async function readSourceCursor(key: string): Promise<string | null> {
@@ -118,10 +191,17 @@ async function writeSourceCursor(key: string, value: string): Promise<void> {
 async function fetchFeedXml(url: string, fetchImpl: typeof fetch): Promise<string | null> {
   if (!url) return null;
   try {
-    const res = await fetchImpl(url, {
-      signal: AbortSignal.timeout(20_000),
-      headers: { 'User-Agent': 'FolketsMeninger-Hurtigspor/1.0', Accept: 'application/rss+xml, application/xml' },
-    });
+    const res = await fetchImpl(url, { cache: 'no-store', signal: AbortSignal.timeout(25_000) });
+    if (!res.ok) return null;
+    return await res.text();
+  } catch {
+    return null;
+  }
+}
+
+async function fetchPageHtml(url: string, fetchImpl: typeof fetch): Promise<string | null> {
+  try {
+    const res = await fetchImpl(url, { cache: 'no-store', signal: AbortSignal.timeout(25_000) });
     if (!res.ok) return null;
     return await res.text();
   } catch {

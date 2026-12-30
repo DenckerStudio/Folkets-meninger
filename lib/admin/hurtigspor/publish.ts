@@ -59,15 +59,6 @@ export async function publishHurtigsporItem(params: {
     return { ok: false, error: draft.error };
   }
 
-  const patch = await patchPost(
-    draft.id,
-    { _status: 'published', review: { state: 'godkjent' } },
-    editorKey,
-  );
-  if (!patch.ok || patch.doc._status !== 'published') {
-    return { ok: false, error: 'CMS publisering feilet.' };
-  }
-
   const blogPublicUrl = `${PUBLIC_BLOG_BASE}/${draft.slug}`;
   let shareUrl = blogPublicUrl;
   try {
@@ -79,13 +70,24 @@ export async function publishHurtigsporItem(params: {
     shareUrl = blogPublicUrl;
   }
 
+  const primaryUrl = params.content.primarySourceUrl;
+  const someLine = buildDualLinkSomeText({
+    title: params.content.blogTitle,
+    primaryUrl,
+    blogUrl: shareUrl,
+  });
+
   const postiz: { x?: string; bluesky?: string } = {};
+  let postizRequired = false;
+  let postizOk = true;
   if (isPostizPublishConfigured()) {
+    postizRequired = true;
     const nowIso = new Date().toISOString();
-    const xText = `${params.content.xText.replace(params.content.primarySourceUrl, shareUrl).slice(0, 280)}`;
-    const bskyText = `${params.content.blueskyText.replace(params.content.primarySourceUrl, shareUrl).slice(0, 300)}`;
+    const xText = clampText(someLine, 280);
+    const bskyText = clampText(someLine, 300);
     const x = await createPostiz({ channel: 'x', content: xText, publishAtUtc: nowIso, type: 'schedule' });
     if (x.ok) postiz.x = x.postId;
+    else postizOk = false;
     const bluesky = await createPostiz({
       channel: 'bluesky',
       content: bskyText,
@@ -93,6 +95,20 @@ export async function publishHurtigsporItem(params: {
       type: 'schedule',
     });
     if (bluesky.ok) postiz.bluesky = bluesky.postId;
+    else postizOk = false;
+  }
+
+  if (postizRequired && !postizOk) {
+    return { ok: false, error: 'Postiz feilet — ingen kanal publisert.' };
+  }
+
+  const patch = await patchPost(
+    draft.id,
+    { _status: 'published', review: { state: 'godkjent' } },
+    editorKey,
+  );
+  if (!patch.ok || patch.doc._status !== 'published') {
+    return { ok: false, error: 'CMS publisering feilet.' };
   }
 
   return {
@@ -102,4 +118,18 @@ export async function publishHurtigsporItem(params: {
     blogPublicUrl,
     postiz,
   };
+}
+
+export function buildDualLinkSomeText(params: {
+  title: string;
+  primaryUrl: string;
+  blogUrl: string;
+}): string {
+  return `${params.title.trim()}\n${params.primaryUrl}\n${params.blogUrl}`;
+}
+
+function clampText(text: string, max: number): string {
+  const trimmed = text.trim();
+  if (trimmed.length <= max) return trimmed;
+  return `${trimmed.slice(0, max - 1).trimEnd()}…`;
 }

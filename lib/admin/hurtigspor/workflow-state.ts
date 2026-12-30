@@ -11,6 +11,7 @@ export const HURTIGSPOR_TERMINAL_STATES: ReadonlySet<HurtigsporPipelineState> = 
   'published',
   'stopped',
   'failed',
+  'draft',
 ]);
 
 export function canTransitionHurtigspor(
@@ -21,16 +22,21 @@ export function canTransitionHurtigspor(
   if (HURTIGSPOR_TERMINAL_STATES.has(from)) return false;
   switch (from) {
     case 'detected':
-      return to === 'generated' || to === 'failed' || to === 'stopped';
+      return to === 'generated' || to === 'draft' || to === 'failed' || to === 'stopped';
     case 'generated':
       return to === 'checks_passed' || to === 'failed' || to === 'stopped';
     case 'checks_passed':
       return to === 'held' || to === 'failed' || to === 'stopped';
     case 'held':
       return to === 'published' || to === 'stopped' || to === 'failed';
+    case 'draft':
     case 'published':
     case 'stopped':
     case 'failed':
       return false;
+    default: {
+      const _exhaustive: never = from;
+      return _exhaustive;
+    }
   }
 }

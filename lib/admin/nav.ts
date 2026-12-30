@@ -12,6 +12,7 @@ import {
   Lightbulb,
   ListChecks,
   Megaphone,
+  Zap,
   Radar,
   Scale,
   Sparkles,
@@ -119,6 +120,14 @@ export const adminHubSections: AdminHubNavSection[] = [
         description: 'Samlet utkast: blogg, SoMe, nyhetsbrev, Ord vs. handling og Om FM',
         href: adminHubRoutes.innhold.publiseringsstudio,
         icon: Megaphone,
+        status: 'active',
+      },
+      {
+        id: 'hurtigspor',
+        title: 'Hurtigspor',
+        description: 'Primærkilde til kort nyhet (blogg + SoMe), skygge som standard',
+        href: adminHubRoutes.innhold.hurtigspor,
+        icon: Zap,
         status: 'active',
       },
       {

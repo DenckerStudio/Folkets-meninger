@@ -7,7 +7,6 @@ import {
   appendStateLog,
   assertTransition,
   computeHeldUntilMs,
-  publishingBlockedByShadowOrKill,
   shouldReleaseHeldItem,
   type StateLogEntry,
 } from '@/lib/admin/hurtigspor/state-machine';
@@ -22,6 +21,17 @@ import type {
 } from '@/lib/admin/hurtigspor/types';
 import { HURTIGSPOR_SOURCE_KINDS } from '@/lib/admin/hurtigspor/types';
 import { publishHurtigsporItem } from '@/lib/admin/hurtigspor/publish';
+import {
+  isPublishedOnOsloDay,
+  publishTickBlocked,
+} from '@/lib/admin/hurtigspor/service-logic';
+import {
+  matchMediaBenchmarksFromRss,
+  MEDIA_BENCHMARK_REFRESH_MS,
+  titleKeywordsForBenchmark,
+  VG_RSS_URL,
+  NRK_RSS_URL,
+} from '@/lib/admin/hurtigspor/media-lag';
 import { notifyAdmin } from '@/lib/admin/notifications/notify';
 import { getServiceSupabase } from '@/lib/supabase';
 import { randomUUID } from 'node:crypto';
@@ -95,7 +105,9 @@ export async function loadHurtigsporSettings(): Promise<HurtigsporSettingsRow> {
     : [...HURTIGSPOR_SOURCE_KINDS];
   return {
     shadowMode: data.shadow_mode !== false,
-    killSwitch: data.kill_switch !== false,
+    killSwitch: data.kill_switch === true,
+    lastDigestNotifiedOn:
+      typeof data.last_digest_notified_on === 'string' ? data.last_digest_notified_on : null,
     holdMinutes: Number(data.hold_minutes ?? 15),
     dailyCap: Number(data.daily_cap ?? 4),
     quietStartLocal: String(data.quiet_start_local ?? '23:00').slice(0, 5),
@@ -127,7 +139,8 @@ export async function patchHurtigsporSettings(
 function defaultSettings(): HurtigsporSettingsRow {
   return {
     shadowMode: true,
-    killSwitch: true,
+    killSwitch: false,
+    lastDigestNotifiedOn: null,
     holdMinutes: 15,
     dailyCap: 4,
     quietStartLocal: '23:00',
@@ -175,7 +188,10 @@ export async function listActiveDedupeKeys(): Promise<Set<string>> {
   return new Set((data ?? []).map((r) => String(r.dedupe_key)));
 }
 
-export async function insertDetectedHurtigsporItem(doc: HurtigsporSourceDocument): Promise<{
+export async function insertDetectedHurtigsporItem(
+  doc: HurtigsporSourceDocument,
+  opts: { matchedDedupeSources?: HurtigsporSourceKind[] } = {},
+): Promise<{
   inserted: boolean;
   id?: string;
   reason?: string;
@@ -200,6 +216,7 @@ export async function insertDetectedHurtigsporItem(doc: HurtigsporSourceDocument
       triggering_source: doc.sourceKind,
       dedupe_key: dedupeKey,
       source_document: doc,
+      matched_dedupe_sources: opts.matchedDedupeSources ?? [],
       shadow_run: settings.shadowMode,
       earliest_detected_at: doc.detectedAtIso,
       state_log: [{ at: new Date().toISOString(), from: 'detected', to: 'detected', note: 'insert' }],
@@ -244,9 +261,8 @@ async function advanceDetectedToGenerated(
 ): Promise<void> {
   const built = buildHurtigsporContentFromSingleSource(item.sourceDocument);
   if (!built.ok) {
-    await patchItemState(item.id, 'detected', 'failed', {
+    await patchItemState(item.id, 'detected', 'draft', {
       skip_reason: built.reason,
-      failure_reason: built.reason,
     });
     return;
   }
@@ -329,6 +345,8 @@ export async function tickHurtigsporHeldItems(options: {
   fetchImpl?: typeof fetch;
 } = {}): Promise<{ published: number; stopped: number }> {
   const nowMs = options.nowMs ?? Date.now();
+  await retryStuckPipelineItems(nowMs, options.fetchImpl);
+
   const settings = await loadHurtigsporSettings();
   const service = getServiceSupabase();
   const { data, error } = await service
@@ -337,6 +355,8 @@ export async function tickHurtigsporHeldItems(options: {
     .eq('pipeline_state', 'held')
     .limit(50);
   if (error) return { published: 0, stopped: 0 };
+
+  const publishedToday = await countPublishedOsloToday(nowMs);
 
   let published = 0;
   let stopped = 0;
@@ -355,54 +375,119 @@ export async function tickHurtigsporHeldItems(options: {
       stopped += 1;
       continue;
     }
-    if (publishingBlockedByShadowOrKill(settings)) {
-      continue;
-    }
-    const capOk = await respectDailyCapDb();
-    if (!capOk) continue;
+
+    const blocked = publishTickBlocked({
+      settings: await loadHurtigsporSettings(),
+      stopRequested: item.stopRequested,
+      nowMs,
+      publishedTodayOslo: publishedToday + published,
+    });
+    if (blocked) continue;
 
     const token = randomUUID();
     const locked = await claimPublishLock(item.id, token);
     if (!locked) continue;
 
-    const content = item.generatedContent;
-    if (!content) continue;
-    const pub = await publishHurtigsporItem({
-      content,
-      factReceiptText: JSON.stringify(item.internalFactReceipt, null, 2),
-    });
-    if (!pub.ok) {
-      await patchItemState(item.id, 'held', 'failed', {
-        failure_reason: pub.error,
-        publish_lock_token: null,
+    try {
+      const fresh = await getHurtigsporItem(item.id);
+      if (!fresh || fresh.stopRequested) {
+        await releasePublishLock(item.id, token);
+        continue;
+      }
+      const content = fresh.generatedContent;
+      if (!content) {
+        await releasePublishLock(item.id, token);
+        continue;
+      }
+      const pub = await publishHurtigsporItem({
+        content,
+        factReceiptText: JSON.stringify(fresh.internalFactReceipt, null, 2),
       });
-      continue;
+      if (!pub.ok) {
+        await patchItemState(item.id, 'held', 'failed', {
+          failure_reason: pub.error,
+        });
+        continue;
+      }
+      const moved = await patchItemState(item.id, 'held', 'published', {
+        published_at: new Date().toISOString(),
+        cms_post_id: pub.cmsPostId,
+        cms_slug: pub.cmsSlug,
+        blog_public_url: pub.blogPublicUrl,
+        postiz_refs: pub.postiz,
+        stop_requested: false,
+      });
+      if (moved) published += 1;
+    } finally {
+      await releasePublishLock(item.id, token);
     }
-    await patchItemState(item.id, 'held', 'published', {
-      published_at: new Date().toISOString(),
-      cms_post_id: pub.cmsPostId,
-      cms_slug: pub.cmsSlug,
-      blog_public_url: pub.blogPublicUrl,
-      postiz_refs: pub.postiz,
-      publish_lock_token: null,
-    });
-    published += 1;
   }
   return { published, stopped };
 }
 
-async function respectDailyCapDb(): Promise<boolean> {
-  const settings = await loadHurtigsporSettings();
+async function countPublishedOsloToday(nowMs: number): Promise<number> {
   const service = getServiceSupabase();
-  const start = new Date();
-  start.setUTCHours(0, 0, 0, 0);
-  const { count, error } = await service
+  const since = new Date(nowMs - 48 * 60 * 60_000).toISOString();
+  const { data, error } = await service
     .from(ITEMS)
-    .select('id', { count: 'exact', head: true })
+    .select('published_at')
     .eq('pipeline_state', 'published')
-    .gte('published_at', start.toISOString());
-  if (error) return false;
-  return (count ?? 0) < settings.dailyCap;
+    .gte('published_at', since);
+  if (error) return 0;
+  return (data ?? []).filter(
+    (row) =>
+      typeof row.published_at === 'string' && isPublishedOnOsloDay(row.published_at, nowMs),
+  ).length;
+}
+
+export async function refreshMediaBenchmarksForRecentItems(params: {
+  fetchImpl?: typeof fetch;
+  vgXml?: string;
+  nrkXml?: string;
+} = {}): Promise<void> {
+  const fetchImpl = params.fetchImpl ?? fetch;
+  const vgXml = params.vgXml ?? (await fetchFeedText(VG_RSS_URL, fetchImpl));
+  const nrkXml = params.nrkXml ?? (await fetchFeedText(NRK_RSS_URL, fetchImpl));
+  const cutoff = Date.now() - MEDIA_BENCHMARK_REFRESH_MS;
+  const { items } = await listHurtigsporItems(80);
+  const service = getServiceSupabase();
+  for (const item of items) {
+    const detectedMs = Date.parse(item.earliestDetectedAt);
+    if (!Number.isFinite(detectedMs) || detectedMs < cutoff) continue;
+    const benchmarks = matchMediaBenchmarksFromRss({
+      titleKeywords: titleKeywordsForBenchmark(item.sourceDocument.title),
+      sourceTitle: item.sourceDocument.title,
+      vgXml: vgXml ?? undefined,
+      nrkXml: nrkXml ?? undefined,
+    });
+    if (benchmarks.length === 0) continue;
+    await service.from('hurtigspor_items').update({ media_benchmarks: benchmarks }).eq('id', item.id);
+  }
+}
+
+async function fetchFeedText(url: string, fetchImpl: typeof fetch): Promise<string | null> {
+  try {
+    const res = await fetchImpl(url, { cache: 'no-store', signal: AbortSignal.timeout(20_000) });
+    if (!res.ok) return null;
+    return await res.text();
+  } catch {
+    return null;
+  }
+}
+
+async function retryStuckPipelineItems(nowMs: number, fetchImpl?: typeof fetch): Promise<void> {
+  const service = getServiceSupabase();
+  const staleBefore = new Date(nowMs - 20 * 60_000).toISOString();
+  const { data } = await service
+    .from(ITEMS)
+    .select('id, pipeline_state')
+    .in('pipeline_state', ['detected', 'generated', 'checks_passed'])
+    .lt('updated_at', staleBefore)
+    .limit(20);
+  for (const row of data ?? []) {
+    const id = String(row.id);
+    await processHurtigsporItemThroughPipeline(id, { nowMs, fetchImpl });
+  }
 }
 
 async function claimPublishLock(itemId: string, token: string): Promise<boolean> {
@@ -412,10 +497,20 @@ async function claimPublishLock(itemId: string, token: string): Promise<boolean>
     .update({ publish_lock_token: token })
     .eq('id', itemId)
     .eq('pipeline_state', 'held')
+    .eq('stop_requested', false)
     .is('publish_lock_token', null)
     .select('id')
     .maybeSingle();
   return !error && Boolean(data?.id);
+}
+
+async function releasePublishLock(itemId: string, token: string): Promise<void> {
+  const service = getServiceSupabase();
+  await service
+    .from(ITEMS)
+    .update({ publish_lock_token: null })
+    .eq('id', itemId)
+    .eq('publish_lock_token', token);
 }
 
 export async function requestStopHurtigsporItem(itemId: string): Promise<boolean> {
@@ -429,6 +524,7 @@ export async function requestStopHurtigsporItem(itemId: string): Promise<boolean
 }
 
 export async function publishHurtigsporItemNow(itemId: string): Promise<{ ok: boolean; error?: string }> {
+  const nowMs = Date.now();
   const settings = await loadHurtigsporSettings();
   if (settings.shadowMode) {
     return { ok: false, error: 'Skygge-modus er på — publisering er deaktivert.' };
@@ -440,28 +536,54 @@ export async function publishHurtigsporItemNow(itemId: string): Promise<{ ok: bo
   if (!item || item.pipelineState !== 'held') {
     return { ok: false, error: 'Elementet er ikke i «holdt»-tilstand.' };
   }
+  if (item.stopRequested) {
+    return { ok: false, error: 'Stopp er aktivert for dette elementet.' };
+  }
+  const blocked = publishTickBlocked({
+    settings,
+    stopRequested: item.stopRequested,
+    nowMs,
+    publishedTodayOslo: await countPublishedOsloToday(nowMs),
+  });
+  if (blocked === 'quiet_hours') {
+    return { ok: false, error: 'Stille tid — publisering er utsatt.' };
+  }
+  if (blocked === 'daily_cap') {
+    return { ok: false, error: 'Daglig publiseringstak er nådd.' };
+  }
+  if (blocked) {
+    return { ok: false, error: 'Publisering er blokkert av innstillinger.' };
+  }
+
   const token = randomUUID();
   const locked = await claimPublishLock(itemId, token);
   if (!locked) return { ok: false, error: 'Publisering pågår allerede.' };
-  const content = item.generatedContent;
-  if (!content) return { ok: false, error: 'Mangler innhold.' };
-  const pub = await publishHurtigsporItem({
-    content,
-    factReceiptText: JSON.stringify(item.internalFactReceipt, null, 2),
-  });
-  if (!pub.ok) {
-    await patchItemState(itemId, 'held', 'failed', { failure_reason: pub.error, publish_lock_token: null });
-    return { ok: false, error: pub.error };
+  try {
+    const fresh = await getHurtigsporItem(itemId);
+    if (!fresh || fresh.stopRequested) {
+      return { ok: false, error: 'Stopp er aktivert for dette elementet.' };
+    }
+    const content = fresh.generatedContent;
+    if (!content) return { ok: false, error: 'Mangler innhold.' };
+    const pub = await publishHurtigsporItem({
+      content,
+      factReceiptText: JSON.stringify(fresh.internalFactReceipt, null, 2),
+    });
+    if (!pub.ok) {
+      await patchItemState(itemId, 'held', 'failed', { failure_reason: pub.error });
+      return { ok: false, error: pub.error };
+    }
+    const moved = await patchItemState(itemId, 'held', 'published', {
+      published_at: new Date().toISOString(),
+      cms_post_id: pub.cmsPostId,
+      cms_slug: pub.cmsSlug,
+      blog_public_url: pub.blogPublicUrl,
+      postiz_refs: pub.postiz,
+    });
+    return moved ? { ok: true } : { ok: false, error: 'Elementet ble stoppet eller endret under publisering.' };
+  } finally {
+    await releasePublishLock(itemId, token);
   }
-  await patchItemState(itemId, 'held', 'published', {
-    published_at: new Date().toISOString(),
-    cms_post_id: pub.cmsPostId,
-    cms_slug: pub.cmsSlug,
-    blog_public_url: pub.blogPublicUrl,
-    postiz_refs: pub.postiz,
-    publish_lock_token: null,
-  });
-  return { ok: true };
 }
 
 async function patchItemState(
@@ -469,7 +591,7 @@ async function patchItemState(
   from: HurtigsporPipelineState,
   to: HurtigsporPipelineState,
   patch: Record<string, unknown>,
-): Promise<void> {
+): Promise<boolean> {
   assertTransition(from, to);
   const service = getServiceSupabase();
   const { data: current } = await service.from(ITEMS).select('state_log').eq('id', id).maybeSingle();
@@ -481,14 +603,23 @@ async function patchItemState(
     from,
     to,
   });
-  const { error } = await service
+  let query = service
     .from(ITEMS)
     .update({
       pipeline_state: to,
       state_log: stateLog,
+      publish_lock_token: null,
       ...patch,
     })
     .eq('id', id)
     .eq('pipeline_state', from);
-  if (error) logPostgrestError('[hurtigspor] patch state', error);
+  if (to === 'published') {
+    query = query.eq('stop_requested', false);
+  }
+  const { data, error } = await query.select('id').maybeSingle();
+  if (error) {
+    logPostgrestError('[hurtigspor] patch state', error);
+    return false;
+  }
+  return Boolean(data?.id);
 }

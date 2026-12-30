@@ -6,7 +6,8 @@ SET LOCAL lock_timeout = '5s';
 CREATE TABLE IF NOT EXISTS public.hurtigspor_settings (
   id smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1),
   shadow_mode boolean NOT NULL DEFAULT true,
-  kill_switch boolean NOT NULL DEFAULT true,
+  kill_switch boolean NOT NULL DEFAULT false,
+  last_digest_notified_on date,
   hold_minutes int NOT NULL DEFAULT 15 CHECK (hold_minutes >= 0 AND hold_minutes <= 1440),
   daily_cap int NOT NULL DEFAULT 4 CHECK (daily_cap >= 0 AND daily_cap <= 50),
   quiet_start_local time NOT NULL DEFAULT '23:00',
@@ -52,7 +53,6 @@ CREATE TABLE IF NOT EXISTS public.hurtigspor_items (
   media_benchmarks jsonb,
   earliest_detected_at timestamptz NOT NULL DEFAULT now(),
   state_log jsonb NOT NULL DEFAULT '[]'::jsonb,
-  last_digest_notified_on date,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT hurtigspor_items_pipeline_state_check CHECK (
@@ -63,7 +63,8 @@ CREATE TABLE IF NOT EXISTS public.hurtigspor_items (
       'held',
       'published',
       'stopped',
-      'failed'
+      'failed',
+      'draft'
     )
   ),
   CONSTRAINT hurtigspor_items_event_kind_check CHECK (

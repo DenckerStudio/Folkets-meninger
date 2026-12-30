@@ -6,6 +6,7 @@ export const HURTIGSPOR_PIPELINE_STATES = [
   'published',
   'stopped',
   'failed',
+  'draft',
 ] as const;
 
 export type HurtigsporPipelineState = (typeof HURTIGSPOR_PIPELINE_STATES)[number];
@@ -93,6 +94,7 @@ export type HurtigsporItemRow = {
 
 export type HurtigsporSettingsRow = {
   shadowMode: boolean;
+  /** Når true stoppes alt, inkl. deteksjonsvarsler. */
   killSwitch: boolean;
   holdMinutes: number;
   dailyCap: number;
@@ -100,4 +102,5 @@ export type HurtigsporSettingsRow = {
   quietEndLocal: string;
   pollIntervalMinutes: number;
   sourceAllowlist: HurtigsporSourceKind[];
+  lastDigestNotifiedOn: string | null;
 };

@@ -12,11 +12,15 @@ export type VerbatimCheckResult = { ok: true } | { ok: false; reason: string };
 
 export function verifyVerbatimFactsInOutput(params: {
   sourceText: string;
+  sourceUrl: string;
   outputs: string[];
 }): VerbatimCheckResult {
   const combinedOut = params.outputs.join('\n');
   if (containsRelativeTimeWords(combinedOut)) {
     return { ok: false, reason: 'Utdata inneholder relative tidsord.' };
+  }
+  if (!combinedOut.includes(params.sourceUrl)) {
+    return { ok: false, reason: 'Primærkilde-URL mangler i utdata.' };
   }
 
   const tokens = collectVerbatimTokens(combinedOut);
