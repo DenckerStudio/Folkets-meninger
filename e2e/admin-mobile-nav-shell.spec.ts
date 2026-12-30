@@ -33,7 +33,7 @@ test.describe('fm-admin mobil navigasjonsskall', () => {
 
     await expect(page.getByTestId('admin-sidebar-sheet-close-e2e')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+    await page.locator('[data-sidebar="trigger"]').click();
     const sheet = page.locator('[data-sidebar="sidebar"][data-mobile="true"]');
     await expect(sheet).toBeVisible({ timeout: 10_000 });
     await expect(sheet.getByRole('link', { name: 'Utkastkø' })).toBeVisible();
