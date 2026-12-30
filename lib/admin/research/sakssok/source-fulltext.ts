@@ -1,4 +1,5 @@
 import { fetchPageText, type CrawledPage } from '@/lib/admin/crawl4ai/fetch-page';
+import { installPdfDomMatrixPolyfill } from '@/lib/admin/fetch/pdf-dommatrix-polyfill';
 import { assertSafeFetchUrl } from '@/lib/admin/fetch/safe-url';
 import { safeFetch } from '@/lib/admin/fetch/safe-fetch';
 import { parseExternalArticleHtml } from '@/lib/blog/post-update-html-article';
@@ -10,6 +11,7 @@ import {
 } from '@/lib/admin/research/sakssok/stortinget-referat';
 import { exportIdFromPublicationUrl } from '@/lib/stortinget-publication-url';
 import { fetchPublikasjonHtml } from '@/lib/stortinget-publikasjon';
+import { presentSourceHit } from '@/lib/admin/research/sakssok/source-hit-presentation';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
 import type { SakssokSourceFetchDiagnostic } from '@/lib/admin/research/sakssok/schema';
 
@@ -179,6 +181,7 @@ async function fetchPdfText(
     if (buffer.length < 32) {
       return { text: '', unreadable: true, note: 'Tom PDF', strategy: 'pdf_empty' };
     }
+    installPdfDomMatrixPolyfill();
     const { PDFParse } = await import('pdf-parse');
     const parser = new PDFParse({ data: buffer });
     const parsed = await parser.getText();
@@ -321,11 +324,11 @@ export async function enrichHitBodyFromFullTextFetch(
 
   if (page.unreadable || chars < 40) {
     return {
-      hit: {
+      hit: presentSourceHit({
         ...hit,
         unreadable: page.unreadable || chars < 40,
         ...(page.note && hit.snippet ? { snippet: `${hit.snippet} (${page.note})` } : {}),
-      },
+      }),
       diagnostic,
     };
   }
@@ -337,12 +340,13 @@ export async function enrichHitBodyFromFullTextFetch(
     null;
 
   return {
-    hit: {
+    hit: presentSourceHit({
       ...hit,
+      title: page.title || hit.title,
       bodyText: decodeHtmlEntities(page.text),
       unreadable: false,
       ...(publishedAt ? { publishedAt } : {}),
-    },
+    }),
     diagnostic,
   };
 }

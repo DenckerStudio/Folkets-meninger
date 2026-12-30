@@ -3,6 +3,7 @@ import { meaningfulQueryTerms } from '@/lib/admin/research/sakssok/query-terms';
 const TOPIC_SYNONYM_PHRASES: Record<string, string[]> = {
   fossilreklame: ['fossil', 'reklame', 'fossil energi', 'fossilreklame'],
   bompenger: ['bompenge', 'bompenger', 'veipakke'],
+  tesla: ['tesla', 'fsd', 'selvkjøring', 'godkjenning', 'supervised'],
 };
 
 const PROPOSITION_GENERIC_WORDS = new Set([
@@ -47,6 +48,9 @@ export function expandTopicTermsForProposition(problemStatement: string): string
   }
   if (/fossil/i.test(core) && /reklame/i.test(core)) {
     TOPIC_SYNONYM_PHRASES.fossilreklame.forEach((p) => terms.add(p));
+  }
+  if (/\b(tesla|fsd)\b/i.test(core) || /selvkjøring/i.test(core)) {
+    TOPIC_SYNONYM_PHRASES.tesla.forEach((p) => terms.add(p));
   }
   return [...terms];
 }

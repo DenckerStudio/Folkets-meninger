@@ -22,6 +22,7 @@ import {
   argumentQuoteDedupeKey,
   isBareTitleArgument,
 } from '@/lib/admin/research/sakssok/argument-quote';
+import { argumentQuoteAddressesProposition } from '@/lib/admin/research/sakssok/argument-proposition-relevance';
 import { propositionAnchoredInSearch } from '@/lib/admin/research/sakssok/proposition-anchor';
 
 export { propositionAnchoredInSearch } from '@/lib/admin/research/sakssok/proposition-anchor';
@@ -436,16 +437,32 @@ export type SourceArgumentsExtraction =
 export function buildExtractedArgumentsFromLlmRows(
   rows: Array<{ quote?: string; stance?: string; holder?: string }>,
   source: string,
-  options: { title?: string } = {},
+  options: {
+    title?: string;
+    argumentProposition?: string;
+    problemStatement?: string;
+  } = {},
 ): ExtractedSourceArgument[] {
   const out: ExtractedSourceArgument[] = [];
   const seen = new Set<string>();
   const title = options.title ?? '';
+  const proposition = options.argumentProposition?.trim() ?? '';
+  const problemStatement = options.problemStatement?.trim() ?? '';
   for (const row of rows) {
     const quote = typeof row.quote === 'string' ? row.quote.trim() : '';
     if (!quote || quote.length < 25) continue;
     if (isBareTitleArgument(quote, title, source)) continue;
     if (!quoteInSource(quote, source)) continue;
+    if (
+      proposition &&
+      !argumentQuoteAddressesProposition({
+        quote,
+        argumentProposition: proposition,
+        problemStatement: problemStatement || proposition,
+      })
+    ) {
+      continue;
+    }
     const dedupeKey = argumentQuoteDedupeKey(quote);
     if (seen.has(dedupeKey)) continue;
     seen.add(dedupeKey);
@@ -622,6 +639,7 @@ async function extractArgumentRowsFromSourceWithLocalAi(
 Tittel: ${input.title.slice(0, 180)}
 
 Finn konkrete argumenter FOR og MOT spørsmålet i teksten. Hvert argument må være EKSAKT sitat (1–2 setninger) kopiert ordrett fra teksten.
+Argumentene må direkte gjelde spørsmålet — ikke generelle omtaler av nærliggende tema (f.eks. generell førerstøtte når spørsmålet er godkjenning av Tesla FSD, eller veinedbygging når spørsmålet er bompenger).
 Ikke bruk dokumenttittelen eller overskrifter som argument. Ikke ta med rene fakta, tidslinjer, tekniske presiseringer eller beskrivelser uten normativt innhold.
 
 Svar KUN med JSON:
@@ -641,7 +659,11 @@ ${source}`;
         arguments?: Array<{ quote?: string; stance?: string; holder?: string }>;
       };
       if (!Array.isArray(parsed.arguments)) return 'failed';
-      return buildExtractedArgumentsFromLlmRows(parsed.arguments, source, { title: input.title });
+      return buildExtractedArgumentsFromLlmRows(parsed.arguments, source, {
+        title: input.title,
+        argumentProposition: input.argumentProposition,
+        problemStatement: input.problemStatement,
+      });
     } catch {
       return 'failed';
     }
@@ -685,6 +707,16 @@ export async function extractArgumentsFromSourceWithRetry(
   return extractArgumentsFromSourceWithLocalAi(input, llm);
 }
 
+function verifiedArgumentsPhrase(count: number, direction: 'for' | 'mot'): string {
+  if (count === 1) return `1 verifisert argument ${direction}`;
+  return `${count} verifiserte argumenter ${direction}`;
+}
+
+function verifiedStatementsPhrase(count: number): string {
+  if (count === 1) return '1 verifisert utsagn';
+  return `${count} verifiserte utsagn`;
+}
+
 export function buildStatusSummaryFromArgumentBalance(input: {
   problemStatement: string;
   argumentsFor: number;
@@ -696,15 +728,15 @@ export function buildStatusSummaryFromArgumentBalance(input: {
   const forN = input.argumentsFor;
   const againstN = input.argumentsAgainst;
   if (forN > 0 && againstN > 0) {
-    return `Kildene viser ulike syn på «${topic}» (${forN} verifiserte argumenter for og ${againstN} mot).`;
+    return `Kildene viser ulike syn på «${topic}» (${verifiedArgumentsPhrase(forN, 'for')} og ${verifiedArgumentsPhrase(againstN, 'mot')}).`;
   }
   if (forN > 0 && againstN === 0) {
-    return `Kildene underbygger hovedsakelig syn som taler for «${topic}» (${forN} verifiserte argumenter for; ingen mot i mappen).`;
+    return `Kildene underbygger hovedsakelig syn som taler for «${topic}» (${verifiedArgumentsPhrase(forN, 'for')}; ingen mot i mappen).`;
   }
   if (againstN > 0 && forN === 0) {
-    return `Kildene underbygger hovedsakelig syn som taler mot «${topic}» (${againstN} verifiserte argumenter mot; ingen for i mappen).`;
+    return `Kildene underbygger hovedsakelig syn som taler mot «${topic}» (${verifiedArgumentsPhrase(againstN, 'mot')}; ingen for i mappen).`;
   }
-  return `Kilder om «${topic}» gir ${input.verifiedCount} verifiserte utsagn fra ${input.sourceCount} relevante kilder — sjekk lovutdrag og lenker før publisering.`;
+  return `Kilder om «${topic}» gir ${verifiedStatementsPhrase(input.verifiedCount)} fra ${input.sourceCount} relevante kilder — sjekk lovutdrag og lenker før publisering.`;
 }
 
 export async function writeStatusSummaryWithLocalAi(input: {

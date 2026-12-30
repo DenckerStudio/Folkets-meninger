@@ -24,6 +24,8 @@ import {
   filterSourceHits,
   stortingetPublicationNeedsDeferredRelevance,
 } from '@/lib/admin/research/sakssok/hit-relevance';
+import { searchStortingetSporsmalHits } from '@/lib/admin/research/sakssok/stortinget-sporsmal-search';
+import { presentSourceHit } from '@/lib/admin/research/sakssok/source-hit-presentation';
 import { englishQueriesForDossierFilter } from '@/lib/admin/research/sakssok/english-filter-terms';
 import { sakssokLog, sakssokLogTiming } from '@/lib/admin/research/sakssok/run-log';
 import {
@@ -65,6 +67,8 @@ function stortingetHybridQueries(problemStatement: string, subQuery: string): st
     `${t} innstilling`,
     `${t} representantforslag`,
     `${t} dokument 8`,
+    `${t} skriftlig spørsmål`,
+    `dokument 15 ${t}`,
   ]);
   return [...new Set([...seeds, ...extras].map((s) => s.trim()).filter((s) => s.length >= 3))];
 }
@@ -79,21 +83,25 @@ async function searchStortingetBundle(
   for (const q of queries) {
     hybridBuckets.push(...(await searchStortingetSources(q, { limit: 8 })));
   }
+  const sporsmal = await searchStortingetSporsmalHits(problemStatement, query, { limit: 6 });
   const hybrid = hybridBuckets;
   const meiliQ = problemStatement.trim() || query;
   const meili = await meilisearchMultiSearch([
     { indexUid: 'stortinget_issues', q: meiliQ, limit: 8 },
     { indexUid: 'stortinget_hearings', q: meiliQ, limit: 6 },
   ]);
-  const hits: SakssokSourceHit[] = hybrid.map((row, index) => ({
+  const hits: SakssokSourceHit[] = [
+    ...sporsmal,
+    ...hybrid.map((row, index) => ({
     id: `st:${row.url}:${index}`,
     title: row.title,
     url: row.url,
     domain: row.domain,
     snippet: row.snippet,
     publishedAt: row.publishedAt ?? null,
-    sourceType: 'stortinget',
-  }));
+    sourceType: 'stortinget' as const,
+  })),
+  ];
   if (meili.ok && Array.isArray(meili.data?.results)) {
     for (const result of meili.data.results ?? []) {
       for (const hit of result.hits ?? []) {
@@ -263,7 +271,7 @@ function dedupeHits(hits: SakssokSourceHit[]): SakssokSourceHit[] {
     const key = hit.url.trim().toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push(hit);
+    out.push(presentSourceHit(hit));
   }
   return out;
 }

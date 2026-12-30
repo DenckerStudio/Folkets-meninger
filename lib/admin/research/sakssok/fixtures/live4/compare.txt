@@ -1,0 +1,321 @@
+
+======== live4 fossilreklame 39322e9e-e1df-4839-8b57-b6ae8f9331af done 2026-12-30T01:24:53.175156+00:00
+status_summary: Kildene viser ulike syn på «forbud mot fossilreklame» (2 verifiserte argumenter for og 6 mot).
+proposition: Bør det innføres forbud mot reklame for fossil energi?
+missing: None
+for 2 against 6
+  FOR | Formålet bryter altså grunnleggende med Norges klimaforpliktelser i Parisavtalen.
+     src https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Representantforslag/2026-2027/dok8-202627-012s/ | 
+  FOR | Det er alvorlig dersom nordmenn blir villedet om virksomheten til landets største selskap, som også er majoritetseid av staten.
+     src https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Representantforslag/2026-2027/dok8-202627-012s/ | 
+  MOT | Et forbud mot fossil reklame vil ikke ha noen målrettet effekt på energibruken, men vil derimot legge begrensninger på private selskapers mulighet til å kommunisere om egen virksomhet.
+     src https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2026-2027/inns-202627-120s/ | 
+  MOT | Å innføre et reklameforbud mot produkter og tjenester som er fossildrevne, vil derfor nærmest bety et prinsipielt reklameforbud, mot reklame for alt fra legemidler og mat til boliger og forsvarsmateriell.
+     src https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2026-2027/inns-202627-120s/ | 
+  MOT | Denne sponsingen er verdifull for oljeselskapene, siden de slik blir mer kjent, både som potensiell arbeidsgiver eller forretningspartner, eller som leverandør.
+     src https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2026-2027/inns-202627-120s/ | 
+  MOT | Den er også verdifull for foreningene, som kan arrangere viktige aktiviteter, som idrettsarrangementer for barn og ungdom.
+     src https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2026-2027/inns-202627-120s/ | 
+  MOT | Et generelt forbud mot reklame for fossil energi, fossildrevne biler, fly- og cruisereiser vil være et inngripende tiltak med svært usikker klimaeffekt.
+     src https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2026-2027/inns-202627-120s/ | 
+  MOT | Det er lite konstruktivt å møte en av Norges viktigste næringer med stadig nye forbud, og viser til olje- og gassnæringens betydning for arbeidsplasser og verdiskaping.
+     src https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2026-2027/inns-202627-120s/ | 
+extraction: {"note": null, "extracted_for": 3, "attempted_sources": 2, "empty_extractions": 0, "extracted_against": 6, "sources_with_text": 2, "failed_extractions": 0, "skipped_unreadable": 1}
+note: None
+DNS string count in dossier json: 0
+fetch 24 unreadable 2
+   stortinget_api_html chars 4463 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Representantforslag/2026-2027/dok8-202627-012s/
+   pdf_error chars 271 unread True | DOMMatrix is not defined | https://www.stortinget.no/globalassets/pdf/innstillinger/stortinget/2026-2027/inns-202627-120s-vedlegg.pdf
+   stortinget_api_html chars 4463 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Representantforslag/2026-2027/dok8-202627-012s/
+   stortinget_api_html chars 9111 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2026-2027/inns-202627-120s/
+   stortinget_api_html chars 8123 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Representantforslag/2025-2026/dok8-202526-176s/
+   stortinget_api_html chars 42389 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-225s/
+   stortinget_api_html+referat_debate chars 72336 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2026-2027/refs-202627-11-17/referatsaker/
+   stortinget_api_html+referat_debate chars 66312 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2025-2026/refs-202526-06-08/14
+   stortinget_api_html+referat_debate chars 72336 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2026-2027/refs-202627-11-17/2
+   stortinget_api_html+referat_debate chars 66312 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2025-2026/refs-202526-06-08/voteringer#080626-27
+   pdf_error chars 271 unread True | DOMMatrix is not defined | https://www.stortinget.no/globalassets/pdf/innstillinger/stortinget/2026-2027/inns-202627-120s-vedlegg.pdf
+   stortinget_api_html chars 4463 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Representantforslag/2026-2027/dok8-202627-012s/?m=0
+   stortinget_api_html chars 4463 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Representantforslag/2026-2027/dok8-202627-012s/
+   stortinget_api_html chars 9111 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2026-2027/inns-202627-120s/
+   stortinget_api_html chars 8123 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Representantforslag/2025-2026/dok8-202526-176s/
+   stortinget_api_html chars 42389 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-225s/
+   stortinget_api_html+referat_debate chars 72336 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2026-2027/refs-202627-11-17/referatsaker/
+   stortinget_api_html+referat_debate chars 66312 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2025-2026/refs-202526-06-08/14
+   stortinget_api_html+referat_debate chars 72336 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2026-2027/refs-202627-11-17/2
+   stortinget_api_html+referat_debate chars 66312 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2025-2026/refs-202526-06-08/voteringer#080626-27
+   stortinget_api_html+referat_debate chars 72336 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2026-2027/refs-202627-11-17/voteringer#171126-2
+   stortinget_api_html+referat_debate chars 66312 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2025-2026/refs-202526-06-08/26
+   stortinget_api_html+referat_debate chars 66312 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2025-2026/refs-202526-06-08/22
+   stortinget_api_html+referat_debate chars 66312 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2025-2026/refs-202526-06-08/voteringer#080626-24
+--- sub_searches ---
+  None | gjeldende rettspraksis og lovverk vedrørende forbud mot fossilreklame i Norge | hits 0
+  None | forbud Forbrukertilsynets retningslinjer og sanksjoner mot fossilreklame og grønnvasking | hits 0
+  None | forbud stortingsbehandlinger og lovforslag om regulering av fossilreklame | hits 0
+  None | EU-direktiver og rettspraksis om forbud mot fossilreklame og miljøstandarder | hits 0
+  None | etiske og miljømessige argumenter for forbud mot fossilreklame | hits 0
+--- positions ---
+[{"url": "https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2026-2027/inns-202627-120s/", "date": "2026-12-15", "text": "Innst. 120\nS (2026–2027) Innstilling til Stortinget\nfra energi- og miljøkomiteen Dokument 8:12 S (2026–2027) \r\n \r\n Innstilling fra energi- og miljøkomiteen om Representantforslag\nfra stortingsrepresentantene Frøya Skjold Sjursæther, Ingrid Liland,\nSiren Julianne Jensen og Oda Indgaard om å forby reklame for…", "verified": true, "holder_kind": "politiker", "source_label": "stortinget.no"}]
+--- regulation ---
+null
+--- gaps ---
+["Ingen tydelig lov-/forskriftshenvisning i Lovdata-indeksen.", "Ingen EUR-Lex-treff for EU/EØS-delen.", "Minst én kilde hadde ikke lesbar fulltekst (kun tittel/ingress er brukt)."]
+--- timeline ---
+[{"url": "https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2026-2027/inns-202627-120s/", "date": "2026-12-15", "label": "Innst. 120 S (2026-2027)", "source_label": "stortinget.no"}]
+--- fact_receipt ---
+{
+  "schema": "fm-admin-sakssok-fact-receipt-v1",
+  "sources_used": [
+    {
+      "title": "Dokument 8:12 S (2026-2027) - stortinget.no",
+      "url": "https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Representantforslag/2026-2027/dok8-202627-012s/",
+      "domain": "stortinget.no",
+      "source_type": "web",
+      "fetched_at": "2026-12-30T01:25:44.389Z"
+    },
+    {
+      "title": "PDF Dokument 8:12 S (2026-2027) - forbud mot reklame for fossil energi",
+      "url": "https://www.stortinget.no/globalassets/pdf/innstillinger/stortinget/2026-2027/inns-202627-120s-vedlegg.pdf",
+      "domain": "stortinget.no",
+      "source_type": "web",
+      "fetched_at": "2026-12-30T01:25:44.389Z",
+      "unreadable": true
+    },
+    {
+      "title": "Innst. 120 S (2026-2027)",
+      "url": "https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2026-2027/inns-202627-120s/",
+      "domain": "stortinget.no",
+      "source_type": "stortinget",
+      "fetched_at": "2026-12-30T01:25:44.389Z"
+    }
+  ],
+  "verified_claims": 9,
+  "flagged_claims": 0,
+  "missing_counterpart": false,
+  "notes": [
+    "Ingen tydelig lov-/forskriftshenvisning i Lovdata-indeksen.",
+    "Ingen EUR-Lex-treff for EU/EØS-delen.",
+    "Minst én kilde hadde ikke lesbar fulltekst (kun tittel/ingress er brukt)."
+  ]
+}
+
+======== live4 bompenger a35cf65c-0310-45e8-a971-2090c22d7bd3 done 2026-12-30T01:26:02.997733+00:00
+status_summary: Kildene viser ulike syn på «bompenger» (6 verifiserte argumenter for og 5 mot).
+proposition: Er du for eller mot bompenger?
+missing: None
+for 6 against 5
+  FOR | E6 Ulsberg–Melhus er en viktig del av hovedtransportåren mellom Oslo og Trondheim og er et helt sentralt prosjekt for trafikksikkerhet, framkommelighet og regional utvikling i Trøndelag.
+     src https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2025-2026/refs-202526-04-28/5 | 
+  FOR | Ny E16 under Sollihøgda fjerner en flaskehals på strekningen og gir en mer effektiv og forutsigbar vei.
+     src https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-281s/ | 
+  FOR | Ny E16 vil ikke minst gi en tryggere vei.
+     src https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-281s/ | 
+  FOR | Bompenger er nødvendig for å realisere viktige samferdselsprosjekter, men at den samlede bompengebelastningen ikke må bli urimelig.
+     src https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-281s/ | 
+  FOR | Omvendt timesregel kan være et hensiktsmessig tiltak for å flytte trafikk over på ny vei, samtidig som det vil komme både innbyggere og næringsliv som ikke bruker den gamle traseen til gjennomfart, til gode.
+     src https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-281s/ | 
+  FOR | Bompenger er et viktig virkemiddel for å få realisert viktige samferdselsprosjekt,
+     src https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-240s/ | 
+  MOT | Det resulterer i at innbyggerne som betaler på bommen i Hofstad, opplever at de betaler for en uferdig vei. Dette er med på å rokke ved bompengesystemets legitimitet.
+     src https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2025-2026/refs-202526-04-28/5 | 
+  MOT | Det vises også til at den samlede bompengebelastningen i området oppleves som høy, særlig for pendlere og næringstransport.
+     src https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2025-2026/refs-202526-04-28/5 | 
+  MOT | Dei som betalar bompengar på E6 mellom Ulsberg og Melhus, har verken fått ferdig veg eller ei rimeleg bompengebelastning. Det rammar pendlarar og næringstransport, og det skapar heilt forståeleg frustrasjon lokalt.
+     src https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2025-2026/refs-202526-04-28/5 | 
+  MOT | Nytten beboerne får av nye E16, står ikke i forhold til den økonomiske belastningen de blir pålagt.
+     src https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-281s/ | 
+  MOT | Omvendt timesregistrering vil heller ikke løse problemet for beboerne på Sollihøgda når hverdagen består av nødvendige reiser i begge retninger.
+     src https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-281s/ | 
+extraction: {"note": null, "extracted_for": 9, "attempted_sources": 12, "empty_extractions": 8, "extracted_against": 5, "sources_with_text": 12, "failed_extractions": 0, "skipped_unreadable": 0}
+note: None
+DNS string count in dossier json: 0
+fetch 22 unreadable 0
+   generic_fetch chars 4911 unread False |  | https://www.vegvesen.no/fag/trafikk/bompenger/kilometerbaserte-bompenger/
+   stortinget_api_html chars 11703 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-218s/
+   stortinget_api_html chars 8466 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-281s/
+   stortinget_api_html chars 8886 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-240s/
+   stortinget_api_html chars 11633 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2026-2027/inns-202627-057s/
+   stortinget_api_html chars 7276 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Representantforslag/2025-2026/dok8-202526-130s/
+   stortinget_api_html chars 8261 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Representantforslag/2025-2026/dok8-202526-169s/
+   stortinget_api_html+referat_debate chars 73131 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2025-2026/refs-202526-04-28/5
+   stortinget_api_html+referat_debate chars 75541 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2026-2027/refs-202627-12-16/3
+   stortinget_api_html chars 11703 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-218s/
+   stortinget_api_html chars 8466 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-281s/
+   stortinget_api_html chars 8886 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-240s/
+   stortinget_api_html chars 10017 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-222s/
+   stortinget_api_html chars 8261 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Representantforslag/2025-2026/dok8-202526-169s/
+   stortinget_api_html+referat_debate chars 73131 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2025-2026/refs-202526-04-28/5
+   stortinget_api_html+referat_debate chars 75541 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2026-2027/refs-202627-12-16/3
+   stortinget_api_html+referat_debate chars 70903 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2026-2027/refs-202627-12-01/1
+   stortinget_api_html+referat_debate chars 70903 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2026-2027/refs-202627-12-01/voteringer#261126-8
+   stortinget_api_html+referat_debate chars 70903 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2026-2027/refs-202627-12-01/voteringer#261126-11
+   stortinget_api_html+referat_debate chars 75315 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2025-2026/refs-202526-01-08/referatsaker/
+   stortinget_api_html+referat_debate chars 70903 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2026-2027/refs-202627-12-01/voteringer#261126-7
+   stortinget_api_html+referat_debate chars 70903 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2026-2027/refs-202627-12-01/1
+--- sub_searches ---
+  None | bompenger Rettslige regler for bompengeinnkreving og bruk av midler | hits 0
+  None | Samferdselstilsynets retningslinjer for bompenger og infrastruktur | hits 0
+  None | Stortingsmeldinger om bompenger og finansiering av vegnettet | hits 0
+  None | bompenger EØS-relevante regler for vegeier og bompengefinansiering | hits 0
+  None | Argumenter for og mot bompenger som finansieringsmodell | hits 0
+--- positions ---
+[{"url": "https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2025-2026/refs-202526-04-28/5", "date": "2026-04-28", "text": "Forutsetningen var en gitt\nframdrift i prosjektet, der innkrevingen av bompenger skulle stå\ni rimelig forhold til den nytten trafikantene fikk gjennom ferdigstilt\nvei.", "verified": true, "holder_kind": "politiker", "source_label": "stortinget.no"}, {"url": "https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-218s/", "date": "2026-04-21", "text": "Dette medlem merker\nseg at E6 Ulsberg–Melhus er ett av flere prosjekter i Nye Veiers\nportefølje der det kreves inn bompenger og det samtidig er usikkert\nnår prosjektene blir ferdigstilt.", "verified": true, "holder_kind": "politiker", "source_label": "stortinget.no"}, {"url": "https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2026-2027/refs-202627-12-01/1", "date": "2026-12-01", "text": "(Voteringsutskrift kl. 15.15.16)\n\nVidere var innstilt:\n\nII \n \n Stortinget ber regjeringen legge til grunn\nat det ikke skal innføres bompenger på gammel E39 mellom Kristiansand\nog Mandal.", "verified": true, "holder_kind": "politiker", "source_label": "stortinget.no"}, {"url": "https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-281s/", "date": "2026-05-12", "text": "Innst. 281\nS (2025–2026) Innstilling til Stortinget\nfra
+--- regulation ---
+{"url": "https://lovdata.no/dokument/SF/forskrift/2023-01-27-105/§4", "date": "2025-02-01", "excerpt": "Ansvar for å betale bompenger Når en registrert motorvogn passerer bomstasjon, har følgende ansvar for å betale bompenger: avtalepart, når motorvognen på tidspunktet for passering er omfattet av AutoPASS-avtale. eier, når motorvognen på tidspunktet for passering ikke er omfattet av AutoPASS-avtale. fører, når motorvogn, kjennemerke eller brikke er meldt stjålet til politiet, regnet fra tidspunktet tyveriet skjedde.", "reference": "Forskrift om betaling av bompenger på offentlig veg · § 4 · Ansvar for å betale bompenger", "attribution": "Lovdata (NLOD 2.0)"}
+--- gaps ---
+["Ingen EUR-Lex-treff for EU/EØS-delen."]
+--- timeline ---
+[{"url": "https://lovdata.no/dokument/SF/forskrift/2013-06-14-614/§2", "date": "2013-06-14", "label": "Forskrift om innkreving av bompenger fra tunge godskjøretøy med tillatt totalvekt over 3&#xa0;500 kg · § 2 · Innretning av bompengeinnkreving", "source_label": "lovdata.no"}, {"url": "https://lovdata.no/dokument/SF/forskrift/2023-01-27-105/§4", "date": "2025-02-01", "label": "Forskrift om betaling av bompenger på offentlig veg · § 4 · Ansvar for å betale bompenger", "source_label": "lovdata.no"}, {"url": "https://lovdata.no/dokument/SF/forskrift/2018-12-14-1917/§14", "date": "2026-03-01", "label": "Forskrift om utstedervirksomhet for bompenger og ferjebilletter (utstederforskriften) · § 14 · Forsøkssystem", "source_label": "lovdata.no"}, {"url": "https://lovdata.no/dokument/SF/forskrift/2018-12-14-1917/§21", "date": "2026-03-01", "label": "Forskrift om utstedervirksomhet for bompenger og ferjebilletter (utstederforskriften) (EØS-referanser)", "source_label": "lovdata.no"}, {"url": "https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2025-2026/refs-202526-03-19/referatsaker/", "date": "2026-03-19", "label": "Stortingsreferat 19.03.2026", "source_l
+--- fact_receipt ---
+{
+  "schema": "fm-admin-sakssok-fact-receipt-v1",
+  "sources_used": [
+    {
+      "title": "Forskrift om betaling av bompenger på offentlig veg · § 4 · Ansvar for å betale bompenger",
+      "url": "https://lovdata.no/dokument/SF/forskrift/2023-01-27-105/§4",
+      "domain": "lovdata.no",
+      "source_type": "lovdata",
+      "fetched_at": "2026-12-30T01:27:17.926Z"
+    },
+    {
+      "title": "Forskrift om innkreving av bompenger fra tunge godskjøretøy med tillatt totalvekt over 3&#xa0;500 kg · § 2 · Innretning av bompengeinnkreving",
+      "url": "https://lovdata.no/dokument/SF/forskrift/2013-06-14-614/§2",
+      "domain": "lovdata.no",
+      "source_type": "lovdata",
+      "fetched_at": "2026-12-30T01:27:17.926Z"
+    },
+    {
+      "title": "Forskrift om utstedervirksomhet for bompenger og ferjebilletter (utstederforskriften) · § 14 · Forsøkssystem",
+      "url": "https://lovdata.no/dokument/SF/forskrift/2018-12-14-1917/§14",
+      "domain": "lovdata.no",
+      "source_type": "lovdata",
+      "fetched_at": "2026-12-30T01:27:17.926Z"
+    },
+    {
+      "title": "Kilometerbaserte bompenger - Statens vegvesen",
+      "url": "https://www.vegvesen.no/fag/trafikk/bompenger/kilometerbaserte-bompenger/",
+      "domain": "vegvesen.no",
+      "source_type": "web",
+      "fetched_at": "2026-12-30T01:27:17.926Z"
+    },
+    {
+      "title": "Stortingsreferat 28.04.2026",
+      "url": "https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2025-2026/refs-202526-04-28/5",
+      "domain": "stortinget.no",
+      "source_type": "stortinget",
+      "fetched_at": "2026-12-30T01:27:17.926Z"
+    },
+    {
+      "title": "Innst. 218 S (2025-2026)",
+      "url": "https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-218s/",
+      "domain": "stortinget.no",
+      "source_type": "stortinget",
+      "fetched_at": "2026-12-30T01:27:17.926Z"
+    },
+    {
+      "title": "Stortingsreferat 01.12.2026",
+      "url": "https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2026-2027/refs-202627-12-01/1",
+      "domain": "stortinget.no",
+      "source_type": "stortinget",
+      "fetched_at": "2026-12-30T01:27:17.926Z"
+    },
+    {
+      "title": "Innst. 281 S (2025-2026)",
+      "url": "https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-281s/",
+      "domain": "stortinget.no",
+      "source_type": "stortinget
+
+======== live4 tesla 9ab7c720-2720-4c93-bdca-7373be7bb69e done 2026-12-30T01:27:34.020425+00:00
+status_summary: Kildene viser ulike syn på «Tesla FSD godkjenning i Norge» (2 verifiserte argumenter for og 5 mot).
+proposition: Bør Tesla FSD godkjennes i Norge?
+missing: None
+for 2 against 5
+  FOR | Likevel mener mange at slike systemer kan bidra positivt til trafikksikkerheten dersom de brukes riktig.
+     src https://www.vegvesen.no/fag/trafikk/its-portalen/its-i-statens-vegvesen/metr/forerstottesystemer/ | 
+  FOR | Systemene kan bidra til å forebygge at bilen kommer i kritiske situasjoner.
+     src https://www.vegvesen.no/fag/trafikk/its-portalen/its-i-statens-vegvesen/metr/forerstottesystemer/ | 
+  MOT | Førerstøttesystemene kan gi økt risiko i trafikken hvis sjåføren overvurderer systemets evner eller bruker det feil.
+     src https://www.vegvesen.no/fag/trafikk/its-portalen/its-i-statens-vegvesen/metr/forerstottesystemer/ | 
+  MOT | Det er også usikkert hvordan systemene påvirker sjåførens ferdigheter over tid.
+     src https://www.vegvesen.no/fag/trafikk/its-portalen/its-i-statens-vegvesen/metr/forerstottesystemer/ | 
+  MOT | De kan gjøre sjåføren mindre oppmerksom og dårligere rustet til å gripe inn i situasjoner når systemet ikke takler trafikksituasjonen.
+     src https://www.vegvesen.no/fag/trafikk/its-portalen/its-i-statens-vegvesen/metr/forerstottesystemer/ | 
+  MOT | Unntakene tillater at sjåfør kan ta hendene fra rattet utenfor motorvei og motorveiliknende strekninger, i mer komplekse trafikkmiljøer med myke trafikanter.
+     src https://www.vegvesen.no/fag/trafikk/its-portalen/its-i-statens-vegvesen/metr/forerstottesystemer/ | 
+  MOT | Blant annet har representanter fra Frankrike og Sverige uttrykt bekymring knyttet til fart og førersikkerhet.
+     src https://www.motor.no/aktuelt/eu-godkjenner-teslas-selvkjorings-system/377707 | 
+extraction: {"note": null, "extracted_for": 3, "attempted_sources": 2, "empty_extractions": 0, "extracted_against": 5, "sources_with_text": 2, "failed_extractions": 0, "skipped_unreadable": 1}
+note: None
+DNS string count in dossier json: 0
+fetch 23 unreadable 1
+   generic_fetch chars 12818 unread False |  | https://www.vegvesen.no/fag/trafikk/its-portalen/its-i-statens-vegvesen/metr/forerstottesystemer/
+   stortinget_api_html chars 17660 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-205s/
+   stortinget_api_html chars 19720 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-115s/
+   stortinget_api_html chars 80000 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2026-2027/inns-202627-099l/
+   stortinget_api_html chars 18167 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-439l/
+   stortinget_api_html chars 30100 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-396s/
+   stortinget_api_html chars 10553 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Representantforslag/2025-2026/dok8-202526-003s/
+   stortinget_api_html chars 7858 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Representantforslag/2026-2027/dok8-202627-017s/
+   stortinget_api_html chars 18654 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-159s/
+   stortinget_api_html chars 17660 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-205s/
+   stortinget_api_html chars 19720 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-115s/
+   stortinget_api_html chars 80000 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2026-2027/inns-202627-099l/
+   stortinget_api_html chars 7029 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Representantforslag/2025-2026/dok8-202526-096s/
+   stortinget_api_html chars 18654 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-159s/
+   stortinget_api_html chars 11534 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2025-2026/inns-202526-350l/
+   stortinget_api_html chars 23758 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Representantforslag/2025-2026/dok8-202526-001s/
+   stortinget_api_html chars 7669 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Representantforslag/2026-2027/dok8-202627-031s/
+   stortinget_api_html+referat_debate chars 73845 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2025-2026/refs-202526-01-13/voteringer#130126-6
+   stortinget_api_html+referat_debate chars 72071 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2025-2026/refs-202526-03-12/voteringer#120326-5
+   stortinget_api_html+referat_debate chars 72820 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2025-2026/refs-202526-06-04/5
+   stortinget_api_html+referat_debate chars 72820 unread False |  | https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2025-2026/refs-202526-06-04/3
+   generic_fetch chars 49 unread True | HTTP 403 | https://itavisen.no/2026/12/22/tesla-fsd-tyskland-norge-strengere-krav
+   generic_fetch chars 8495 unread False |  | https://www.motor.no/aktuelt/eu-godkjenner-teslas-selvkjorings-system/377707
+--- sub_searches ---
+  None | gjeldende lovverk for godkjenning av Tesla FSD i Norge | hits 0
+  None | norge Vegvesen og Statens vegvesen krav til Tesla FSD godkjenning | hits 0
+  None | norge tesla godkjenning Stortingets politiske beslutninger vedrørende selvkjørende biler og FSD | hits 0
+  None | norge EU-regulering og EØS-relevans for godkjenning av Tesla FSD | hits 0
+  None | norge Sikkerhetsargumenter og tekniske krav for Tesla FSD godkjenning | hits 0
+--- positions ---
+[]
+--- regulation ---
+null
+--- gaps ---
+["Ingen tydelig lov-/forskriftshenvisning i Lovdata-indeksen.", "Ingen EUR-Lex-treff for EU/EØS-delen."]
+--- timeline ---
+[{"url": "https://www.motor.no/aktuelt/eu-godkjenner-teslas-selvkjorings-system/377707", "date": "2026-12-15", "label": "EU godkjenner Teslas selvkjørings-system", "source_label": "Motor.no"}, {"url": "https://itavisen.no/2026/12/22/tesla-fsd-tyskland-norge-strengere-krav", "date": "2026-12-22", "label": "Sverige har godkjent Tesla TAD – norske politikere er «bekymret»", "source_label": "ITavisen"}]
+--- fact_receipt ---
+{
+  "schema": "fm-admin-sakssok-fact-receipt-v1",
+  "sources_used": [
+    {
+      "title": "Avanserte førerstøttesystemer - Statens vegvesen",
+      "url": "https://www.vegvesen.no/fag/trafikk/its-portalen/its-i-statens-vegvesen/metr/forerstottesystemer/",
+      "domain": "vegvesen.no",
+      "source_type": "web",
+      "fetched_at": "2026-12-30T01:28:29.931Z"
+    },
+    {
+      "title": "Sverige har godkjent Tesla TAD – norske politikere er «bekymret»",
+      "url": "https://itavisen.no/2026/12/22/tesla-fsd-tyskland-norge-strengere-krav",
+      "domain": "itavisen.no",
+      "source_type": "fagmedium",
+      "fetched_at": "2026-12-30T01:28:29.931Z"
+    },
+    {
+      "title": "EU godkjenner Teslas selvkjørings-system",
+      "url": "https://www.motor.no/aktuelt/eu-godkjenner-teslas-selvkjorings-system/377707",
+      "domain": "motor.no",
+      "source_type": "fagmedium",
+      "fetched_at": "2026-12-30T01:28:29.931Z"
+    }
+  ],
+  "verified_claims": 7,
+  "flagged_claims": 0,
+  "missing_counterpart": false,
+  "notes": [
+    "Ingen tydelig lov-/forskriftshenvisning i Lovdata-indeksen.",
+    "Ingen EUR-Lex-treff for EU/EØS-delen."
+  ]
+}
