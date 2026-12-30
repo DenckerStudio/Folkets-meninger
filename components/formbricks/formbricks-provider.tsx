@@ -2,14 +2,30 @@
 
 import { Suspense, useEffect } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
+import { FormbricksConsentBanner } from '@/components/formbricks/formbricks-consent-banner';
+import { FormbricksSuppressionHost } from '@/components/formbricks/formbricks-suppression-host';
+import { FORMBRICKS_CONSENT_CHANGED_EVENT, hasFormbricksFeedbackConsent } from '@/lib/formbricks/consent';
 import { ensureFormbricksInitialized } from '@/lib/formbricks/bootstrap';
 import { isFormbricksEnabled } from '@/lib/formbricks/flags';
+import { pathnameBlocksFormbricksEntirely } from '@/lib/formbricks/suppression';
 
 function FormbricksSetup() {
+  const pathname = usePathname();
+
   useEffect(() => {
-    if (!isFormbricksEnabled()) return;
+    if (!isFormbricksEnabled() || pathnameBlocksFormbricksEntirely(pathname)) return;
+    if (!hasFormbricksFeedbackConsent()) return;
     void ensureFormbricksInitialized();
-  }, []);
+  }, [pathname]);
+
+  useEffect(() => {
+    const onConsent = () => {
+      if (!isFormbricksEnabled() || pathnameBlocksFormbricksEntirely(pathname)) return;
+      if (hasFormbricksFeedbackConsent()) void ensureFormbricksInitialized();
+    };
+    window.addEventListener(FORMBRICKS_CONSENT_CHANGED_EVENT, onConsent);
+    return () => window.removeEventListener(FORMBRICKS_CONSENT_CHANGED_EVENT, onConsent);
+  }, [pathname]);
 
   return null;
 }
@@ -20,7 +36,8 @@ function FormbricksRouteSync() {
   const search = searchParams.toString();
 
   useEffect(() => {
-    if (!isFormbricksEnabled()) return;
+    if (!isFormbricksEnabled() || pathnameBlocksFormbricksEntirely(pathname)) return;
+    if (!hasFormbricksFeedbackConsent()) return;
     void ensureFormbricksInitialized().then((ok) => {
       if (!ok) return;
       void import('@formbricks/js').then((mod) => {
@@ -39,6 +56,10 @@ export function FormbricksProvider() {
 
   return (
     <>
+      <Suspense fallback={null}>
+        <FormbricksSuppressionHost />
+      </Suspense>
+      <FormbricksConsentBanner />
       <FormbricksSetup />
       <Suspense fallback={null}>
         <FormbricksRouteSync />

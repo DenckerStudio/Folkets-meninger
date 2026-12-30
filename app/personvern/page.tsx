@@ -12,6 +12,7 @@ import {
   PRIVACY_ARGUMENT_MAP_ANALYSIS,
   PRIVACY_COMPLAINT,
   PRIVACY_COOKIES,
+  PRIVACY_FORMBRICKS_SURVEYS,
   PRIVACY_NOTICE_UPDATED,
   PRIVACY_PROCESSING_TABLE,
   PRIVACY_RECIPIENTS_INTRO,
@@ -157,6 +158,8 @@ export default function PersonvernPage() {
       <section className="space-y-2 text-sm leading-relaxed">
         <h2 className="text-xl font-bold text-foreground">8. Informasjonskapsler og lokal lagring</h2>
         <p>{PRIVACY_COOKIES}</p>
+        <h3 className="text-lg font-semibold text-foreground pt-2">Tilbakemeldingsundersøkelser (Formbricks)</h3>
+        <p data-testid="personvern-formbricks">{PRIVACY_FORMBRICKS_SURVEYS}</p>
         <h3 className="text-lg font-semibold text-foreground pt-2">Rybbit-analyse og maskert session replay</h3>
         <p>{PRIVACY_RYBBIT_ANALYTICS}</p>
         <p className="text-muted-foreground">{TRUST_ANALYTICS_NOTE}</p>

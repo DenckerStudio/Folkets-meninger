@@ -23,8 +23,8 @@ import {
   shouldShowPollDistributionAwaitingNote,
 } from '@/lib/polls/poll-distribution-reveal';
 import { pollChoiceLabel } from '@/lib/polls/labels';
-import { FORMBRICKS_ACTION_POLL_VOTED } from '@/lib/formbricks/actions';
-import { trackFormbricksAction } from '@/lib/formbricks/track-client';
+import { notifyPollVoteSuccess } from '@/lib/formbricks/poll-vote-tracking';
+import { useFormbricksTransientSuppression } from '@/hooks/use-formbricks-transient-suppression';
 import { trackRybbitEvent } from '@/lib/analytics/rybbit-events';
 import type { PollChoice, PollTotals } from '@/lib/polls/types';
 import {
@@ -169,6 +169,8 @@ export function SharePollWidget({
     return () => observer.disconnect();
   }, [variant, pollId, totals, userVote, pending]);
 
+  useFormbricksTransientSuppression('voting', busy);
+
   const submitVote = useCallback(
     async (choice: PollChoice) => {
       setBusy(true);
@@ -188,7 +190,7 @@ export function SharePollWidget({
         setUserVote(choice);
         setPending(null);
         stashPollChoice(pollId, null);
-        trackFormbricksAction(FORMBRICKS_ACTION_POLL_VOTED);
+        notifyPollVoteSuccess(variant === 'embed' ? 'embed' : 'site');
         trackRybbitEvent('poll_vote', { poll_id: pollId });
         if (variant === 'embed') {
           window.parent.postMessage({ version: 1, type: 'fm:voted', pollId }, '*');

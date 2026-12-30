@@ -11,6 +11,7 @@ import {
   PRODUCT_TOUR_STORAGE_KEY,
 } from '@/lib/onboarding';
 import { isDashboardPath } from '@/lib/routes';
+import { useFormbricksTransientSuppression } from '@/hooks/use-formbricks-transient-suppression';
 
 function readLocalTourCompleted(): boolean {
   if (typeof window === 'undefined') return false;
@@ -42,6 +43,8 @@ export function ProductTourHost() {
   const onDashboard = isDashboardPath(pathname);
   const open =
     onDashboard && !loading && !!user && !dismissed && (requested || replayNonce > 0);
+
+  useFormbricksTransientSuppression('tour', open);
 
   useEffect(() => {
     const onStart = () => {

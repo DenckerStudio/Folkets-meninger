@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 import type { MeiliCrossSearchKind, TverrsokPublicHit } from '@/lib/meilisearch/types';
 import { sanitizeSearchQueryForLog } from '@/lib/search/search-query-sanitize';
 import { trackRybbitEvent } from '@/lib/analytics/rybbit-events';
+import { FormbricksSearchFeedbackBlock } from '@/components/formbricks/formbricks-search-feedback-block';
 
 const KIND_LABELS: Record<MeiliCrossSearchKind, string> = {
   sak: 'Sak',
@@ -43,6 +44,7 @@ export function TverrsokClient() {
   const [kindFilter, setKindFilter] = useState<TverrsokKindFilterId>('all');
   const [mode, setMode] = useState<string>('idle');
   const [loading, setLoading] = useState(false);
+  const [searchFeedbackArmed, setSearchFeedbackArmed] = useState(false);
 
   useEffect(() => {
     if (searchParams.get('focus') === '1') {
@@ -74,6 +76,9 @@ export function TverrsokClient() {
       const nextHits = Array.isArray(data.hits) ? data.hits : [];
       setHits(nextHits);
       setMode(data.mode ?? (res.ok ? 'meilisearch' : 'error'));
+      if (res.ok && q.length >= 2 && nextHits.length === 0) {
+        setSearchFeedbackArmed(true);
+      }
       const sanitized = sanitizeSearchQueryForLog(q);
       if (res.ok && sanitized.shouldLog) {
         trackRybbitEvent('site_search', {
@@ -168,6 +173,7 @@ export function TverrsokClient() {
               <Link
                 href={hit.href}
                 className="block min-h-11 space-y-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={() => setSearchFeedbackArmed(true)}
               >
                 <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   <span className="rounded-full border border-border bg-muted/50 px-2 py-0.5">
@@ -184,6 +190,8 @@ export function TverrsokClient() {
           </li>
         ))}
       </ul>
+
+      <FormbricksSearchFeedbackBlock open={searchFeedbackArmed && !loading && debounced.length >= 2} />
     </div>
   );
 }

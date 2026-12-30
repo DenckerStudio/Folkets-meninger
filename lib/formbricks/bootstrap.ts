@@ -1,11 +1,13 @@
 'use client';
 
 import type formbricksType from '@formbricks/js';
+import { hasFormbricksFeedbackConsent } from '@/lib/formbricks/consent';
 import {
   getFormbricksPublicAppUrl,
   getFormbricksPublicEnvironmentId,
   getFormbricksPublicWorkspaceId,
 } from '@/lib/formbricks/public-config';
+import { pathnameBlocksFormbricksEntirely } from '@/lib/formbricks/suppression';
 
 let readyPromise: Promise<boolean> | null = null;
 let isReady = false;
@@ -54,9 +56,17 @@ export function isFormbricksClientReady(): boolean {
   return isReady;
 }
 
+function formbricksMayInitializeOnPage(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (pathnameBlocksFormbricksEntirely(window.location.pathname)) return false;
+  if (!hasFormbricksFeedbackConsent()) return false;
+  return true;
+}
+
 /** Last js-core fra selvhost (legacy-URL) før @formbricks/js setup — unngår 404 på web.umd.cjs. */
 export function ensureFormbricksInitialized(): Promise<boolean> {
   if (typeof window === 'undefined') return Promise.resolve(false);
+  if (!formbricksMayInitializeOnPage()) return Promise.resolve(false);
   if (isReady) return Promise.resolve(true);
   if (readyPromise) return readyPromise;
 
@@ -86,4 +96,12 @@ export function ensureFormbricksInitialized(): Promise<boolean> {
   })();
 
   return readyPromise;
+}
+
+export function resetFormbricksClientForConsentRevoked(): void {
+  isReady = false;
+  readyPromise = null;
+  if (typeof window !== 'undefined') {
+    window.formbricks = undefined;
+  }
 }

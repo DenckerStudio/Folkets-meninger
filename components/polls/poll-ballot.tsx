@@ -24,8 +24,8 @@ import { loginWithNext } from '@/lib/safe-redirect';
 import { NonRepresentativeNotice } from '@/components/trust/non-representative-notice';
 import { PollMethodologyLink } from '@/components/trust/poll-methodology-link';
 import { cn } from '@/lib/utils';
-import { FORMBRICKS_ACTION_POLL_VOTED } from '@/lib/formbricks/actions';
-import { trackFormbricksAction } from '@/lib/formbricks/track-client';
+import { notifyPollVoteSuccess } from '@/lib/formbricks/poll-vote-tracking';
+import { useFormbricksTransientSuppression } from '@/hooks/use-formbricks-transient-suppression';
 import { trackRybbitEvent } from '@/lib/analytics/rybbit-events';
 
 type PollBallotProps = {
@@ -61,6 +61,7 @@ export function PollBallot({
   const viewerTotals = redactPollTotalsForViewer(totals, votingOpen, hasVoted);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  useFormbricksTransientSuppression('voting', busy);
 
   const vote = async (choice: PollChoice) => {
     if (!votingOpen || userVote || busy) return;
@@ -87,7 +88,7 @@ export function PollBallot({
       }
       if (data.totals) setTotals(data.totals);
       setUserVote(choice);
-      trackFormbricksAction(FORMBRICKS_ACTION_POLL_VOTED);
+      notifyPollVoteSuccess('site');
       trackRybbitEvent('poll_vote', { poll_id: pollId });
     } catch {
       setError('En feil oppstod');

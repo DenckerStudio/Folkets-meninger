@@ -1,0 +1,21 @@
+{
+  "blogInline": {
+    "surveyId": "",
+    "questions": {
+      "useful": "",
+      "balanced": "",
+      "missing": ""
+    }
+  },
+  "searchInline": {
+    "surveyId": "",
+    "questions": {
+      "found": "",
+      "problem": ""
+    }
+  },
+  "actions": {
+    "firstPollVoted": "first_poll_voted",
+    "bloggRead": "blogg_read"
+  }
+}

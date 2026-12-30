@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "locale": "nb-NO",
+  "actions": [
+    { "key": "firstPollVoted", "name": "first_poll_voted", "description": "Første stemme på nettstedet (ikke embed)" },
+    { "key": "bloggRead", "name": "blogg_read", "description": "Bloggartikkel lest ferdig" },
+    { "key": "pollVoted", "name": "poll_voted", "description": "Stemme registrert" },
+    { "key": "opinionSubmitted", "name": "opinion_submitted", "description": "Mening publisert" }
+  ],
+  "surveys": {
+    "firstVotePopup": {
+      "name": "FM fase 1 – første stemme",
+      "type": "app",
+      "status": "draft",
+      "trigger": { "action": "first_poll_voted" },
+      "questions": [
+        {
+          "id": "first_vote_experience",
+          "type": "multipleChoiceSingle",
+          "headline": "Hvordan opplevde du å stemme nå?",
+          "choices": ["Enkelt", "Greit", "Vanskelig"]
+        }
+      ]
+    },
+    "blogInline": {
+      "name": "FM fase 1 – blogg inline",
+      "type": "link",
+      "status": "draft",
+      "questions": [
+        {
+          "id": "useful",
+          "type": "multipleChoiceSingle",
+          "headline": "Var denne artikkelen nyttig?",
+          "choices": ["Ja", "Delvis", "Nei"]
+        },
+        {
+          "id": "balanced",
+          "type": "multipleChoiceSingle",
+          "headline": "Virker artikkelen balansert?",
+          "choices": ["Ja", "Nei", "Vet ikke"]
+        },
+        {
+          "id": "missing",
+          "type": "openText",
+          "headline": "Hva manglet?",
+          "required": false,
+          "placeholder": "Ikke skriv personopplysninger …"
+        }
+      ]
+    },
+    "searchInline": {
+      "name": "FM fase 1 – søk inline",
+      "type": "link",
+      "status": "draft",
+      "questions": [
+        {
+          "id": "found",
+          "type": "multipleChoiceSingle",
+          "headline": "Fant du det du lette etter?",
+          "choices": ["Ja", "Delvis", "Nei"]
+        },
+        {
+          "id": "problem",
+          "type": "multipleChoiceSingle",
+          "headline": "Hva var problemet?",
+          "choices": ["For få treff", "Urelevante treff", "Klarte ikke å forstå resultatene"],
+          "required": false
+        }
+      ]
+    }
+  },
+  "optionalCloseEnpsSurveyName": "eNPS"
+}
