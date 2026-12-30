@@ -196,7 +196,7 @@ test.describe('Publiseringsstudio SoMe-innboks (mobil)', () => {
     await expect(page.getByTestId('some-drafts-inbox')).toBeVisible();
     const desktopPanel = page.locator('.lg\\:block').getByTestId('some-draft-editor-panel');
     await expect(desktopPanel).toBeVisible();
-    await page.locator('[data-testid^="some-case-inbox-row-"]').first().click();
+    await page.getByTestId('some-case-inbox-row-sak-energi-2030').click();
     await expect(page.getByTestId('some-draft-case-channel-switcher')).toBeVisible();
     await page.screenshot({
       path: path.join(ARTIFACT_DIR, 'some-drafts-desktop-after.png'),
