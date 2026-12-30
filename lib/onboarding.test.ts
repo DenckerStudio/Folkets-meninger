@@ -19,17 +19,17 @@ import {
 
 assert.equal(formatOnboardingStepIndex(1), '01');
 assert.equal(formatOnboardingStepIndex(3), '03');
-assert.equal(ONBOARDING_STEPS.length, 3);
+assert.equal(ONBOARDING_STEPS.length, 2);
 assert.deepEqual(
   ONBOARDING_STEPS.map((step) => step.id),
-  ['welcome', 'interests', 'fylke'],
+  ['welcome', 'profile'],
 );
 
-assert.equal(getOnboardingStep('interests').label, 'Hjertesaker');
-assert.equal(nextOnboardingStepId('welcome'), 'interests');
-assert.equal(nextOnboardingStepId('fylke'), null);
+assert.equal(getOnboardingStep('profile').label, 'Profil');
+assert.equal(nextOnboardingStepId('welcome'), 'profile');
+assert.equal(nextOnboardingStepId('profile'), null);
 assert.equal(previousOnboardingStepId('welcome'), null);
-assert.equal(previousOnboardingStepId('fylke'), 'interests');
+assert.equal(previousOnboardingStepId('profile'), 'welcome');
 
 assert.equal(
   needsOnboarding({
@@ -119,8 +119,8 @@ assert.equal(isNewAuthUser(new Date().toISOString()), true);
 assert.equal(isNewAuthUser(new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString()), false);
 assert.equal(isNewAuthUser(null), false);
 
-const tourIds = PRODUCT_TOUR_STEPS.map((step) => step.id);
-assert.deepEqual(tourIds, ['saker', 'varsler', 'stemme']);
+assert.ok(PRODUCT_TOUR_STEPS.length >= 8);
 assert.ok(PRODUCT_TOUR_STEPS.every((step) => step.selector.length > 0));
+assert.ok(PRODUCT_TOUR_STEPS.every((step) => step.pathname.startsWith('/')));
 
 console.log('onboarding tests passed');

@@ -44,6 +44,19 @@ export const PRIVACY_PROCESSING_TABLE = [
     retention: 'Til du endrer eller sletter',
   },
   {
+    purpose: 'Personalisering på kontoen (temaer, kunnskapsnivå, formål)',
+    data: 'Valgte temaer, skala 1–5 for politisk kunnskap, hva du vil bruke tjenesten til',
+    legalBasis: 'Samtykke (art. 6(1)(a)) — kan trekkes tilbake',
+    retention: 'Til du sletter svarene, endrer dem eller sletter kontoen',
+  },
+  {
+    purpose: 'Anonym registreringsstatistikk (ikke koblet til identitet)',
+    data:
+      'Valgfrie svar om hvordan du fant oss (evt. fritekst), fylke og aldersgruppe — lagres uten bruker-ID, e-post eller IP, kun med måned-bucket',
+    legalBasis: 'Samtykke (art. 6(1)(a)) ved frivillig innsending',
+    retention: 'Som aggregerte tall; enkeltinnslag kan ikke hentes tilbake per bruker',
+  },
+  {
     purpose: 'Varsler på e-post',
     data: 'E-post, preferanser, saker du følger',
     legalBasis: 'Avtale / samtykke for markedsføring i digest',

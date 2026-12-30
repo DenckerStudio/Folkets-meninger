@@ -224,6 +224,7 @@ jobs:
           npx playwright test e2e/site-logo-visibility.spec.ts
           npx playwright test e2e/public-mobile-nav.spec.ts
           npx playwright test e2e/blogg-hydration.spec.ts
+          npx playwright test e2e/onboarding-profile-tour.spec.ts
           npx playwright test e2e/formbricks-phase1.spec.ts
           npx playwright test e2e/sak-share-single-entry.spec.ts
           CI=1 FM_PWA_E2E_REUSE_SERVER=1 npm run test:e2e:pwa-offline
@@ -251,6 +252,7 @@ jobs:
           FM_ADMIN_MODERNIZATION_4C_E2E: '1'
           FM_ADMIN_SAKSSOK_E2E: '1'
           FM_ADMIN_RESEARCH_TABS_E2E: '1'
+          FM_ADMIN_NYHETSBREV_E2E: '1'
         run: |
           set -a
           source .env.test
@@ -277,9 +279,10 @@ jobs:
           export FM_ADMIN_MODERNIZATION_4C_E2E=1
           export FM_ADMIN_SAKSSOK_E2E=1
           export FM_ADMIN_RESEARCH_TABS_E2E=1
-          cd apps/admin && npm run build
+          export FM_ADMIN_NYHETSBREV_E2E=1
+          cd apps/admin && FM_ADMIN_NYHETSBREV_E2E=1 npm run build
           export PORT=3002
-          npm run start &
+          FM_ADMIN_NYHETSBREV_E2E=1 npm run start &
           npx --yes wait-on@8.0.1 -t 120000 http://127.0.0.1:3002/api/health
           cd ../..
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_PUBLISHING_STUDIO_E2E_PAGE=1 npx playwright test e2e/admin-publiseringsstudio-tabs.spec.ts
@@ -304,6 +307,7 @@ jobs:
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_MOBILE_PHASE1_E2E=1 npx playwright test e2e/admin-mobile-phase1.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_MODERNIZATION_4A_E2E=1 npx playwright test e2e/admin-modernization-4a.spec.ts
           PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_MODERNIZATION_4C_E2E=1 FM_GODKJENNING_QUEUE_E2E=1 FM_ADMIN_OPPFANGET_INTERESSE_E2E=1 npx playwright test e2e/admin-modernization-4c.spec.ts
+          PLAYWRIGHT_BASE_URL=http://127.0.0.1:3002 FM_ADMIN_NYHETSBREV_E2E=1 npx playwright test e2e/admin-nyhetsbrev.spec.ts
 
   migration-sql-lint:
     runs-on: ubuntu-latest

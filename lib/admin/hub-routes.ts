@@ -8,6 +8,7 @@ export const ABOUT_BLOG_INBOX_CATEGORY_SLUG = 'om-folkets-meninger';
 /** Kanoniske admin-hub-ruter etter moderniseringen. */
 export const adminHubRoutes = {
   oversikt: routes.admin,
+  varsler: `${routes.admin}/varsler`,
   statistikk: routes.adminStatistikk,
   driftOgHelse: routes.adminDriftOgHelse,
   innsikt: routes.adminRedaksjonsinnsikt,
@@ -24,6 +25,7 @@ export const adminHubRoutes = {
     kontaktmeldinger: `${routes.admin}/innhold/kontaktmeldinger`,
     begreper: routes.adminGlossary,
     publiseringsstudio: routes.adminPubliseringsstudio,
+    nyhetsbrev: `${routes.admin}/innhold/nyhetsbrev`,
     /** Kanonisk — Ord vs. handling vises i Publiseringsstudio. */
     ordVsHandling: `${routes.adminPubliseringsstudio}?fane=ord-vs-handling`,
     /** Kanonisk — Om FM-forslag vises i Publiseringsstudio. */

@@ -11,7 +11,9 @@ import {
   LayoutDashboard,
   Lightbulb,
   ListChecks,
+  Mail,
   Megaphone,
+  Bell,
   Radar,
   Scale,
   Sparkles,
@@ -42,6 +44,14 @@ export type AdminHubNavSection = {
 
 /** Sider som ikke vises i sidemenyen, men skal være søkbare i Cmd+K. */
 export const adminHubCommandSearchExtras: AdminNavItem[] = [
+  {
+    id: 'varsler',
+    title: 'Varsler',
+    description: 'Admin-varsler, push-innstillinger og innboks',
+    href: adminHubRoutes.varsler,
+    icon: Bell,
+    status: 'active',
+  },
   {
     id: 'vekkerklokke-rapport',
     title: 'Rapportutkast (vekkerklokke)',
@@ -119,6 +129,14 @@ export const adminHubSections: AdminHubNavSection[] = [
         description: 'Samlet utkast: blogg, SoMe, nyhetsbrev, Ord vs. handling og Om FM',
         href: adminHubRoutes.innhold.publiseringsstudio,
         icon: Megaphone,
+        status: 'active',
+      },
+      {
+        id: 'nyhetsbrev',
+        title: 'Nyhetsbrev',
+        description: 'Ukentlig nyhetsbrev med godkjenning og Listmonk-planlegging',
+        href: adminHubRoutes.innhold.nyhetsbrev,
+        icon: Mail,
         status: 'active',
       },
       {

@@ -63,7 +63,8 @@ export default async function AvstemningerPage() {
     <DashboardPage>
       <PageHeader
         title="Avstemninger"
-        description={`Nasjonale ${pollBallotSlugPhrase()}-avstemninger som løftes fra Folkets meninger når en mening får nok popularitet.`}
+        description={`Nasjonale ${pollBallotSlugPhrase()}-avstemninger som løftes fra Folkets Meninger når en mening får nok popularitet.`}
+        tourMobileId="avstemninger"
       />
       {withTotals.length === 0 ? (
         <PollListEmptyState />

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { isFmAdminMiddlewarePublicPath } from '@/lib/admin/middleware-public-paths';
 
 assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/publishing-studio/some-motor/generate'), true);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/nyhetsbrev/weekly-generate'), true);
 assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/publishing-studio/some-motor/generate/extra'), false);
 
 process.env.FM_PUBLISHING_STUDIO_E2E_SOME = '1';
@@ -15,6 +16,7 @@ assert.equal(
 delete process.env.FM_PUBLISHING_STUDIO_E2E_FLOW;
 delete process.env.FM_PUBLISHING_STUDIO_E2E_SOME;
 assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/ord-vs-handling/ingest'), true);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/internal/admin-notifications/notify'), true);
 
 const prev = process.env.FM_PUBLISHING_STUDIO_E2E_PAGE;
 process.env.FM_PUBLISHING_STUDIO_E2E_PAGE = '1';

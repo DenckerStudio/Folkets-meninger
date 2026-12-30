@@ -382,6 +382,7 @@ export default function ExploreClient({
           <PageHeader
             title="Saker"
             description="Lovforslag og representantforslag fra Stortinget."
+            tourMobileId="saker"
           />
           <div className="mt-1 flex shrink-0 flex-wrap items-center justify-end gap-2">
             <RssSubscribeButton defaultFeed="saker" label="RSS" className="px-3" />
@@ -566,14 +567,17 @@ export default function ExploreClient({
             />
           ) : (
             <MotionList className="space-y-4">
-            {visibleIssues.map((issue) => {
+            {visibleIssues.map((issue, issueIndex) => {
               const sakKindLabel = issue.sakKind
                 ? getSakKindLabel(issue.sakKind)
                 : null;
               return (
                 <MotionListRow id={String(issue.id)} key={issue.id}>
                   <SectionSettle>
-                  <div className="bg-card rounded-2xl shadow-sm border border-border hover:shadow-md transition-shadow overflow-hidden">
+                  <div
+                    className="bg-card rounded-2xl shadow-sm border border-border hover:shadow-md transition-shadow overflow-hidden"
+                    {...(issueIndex === 0 ? { 'data-tour': 'sak-innhold' } : {})}
+                  >
                     <div className="flex flex-col gap-3 px-6 pt-6 pb-2 md:flex-row md:items-center md:justify-between">
                       <div className="flex flex-wrap items-center gap-2">
                         {issue.sakKind ? (

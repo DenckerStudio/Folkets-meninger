@@ -26,6 +26,7 @@ export function TverrsokSearchNavLink({
   return (
     <Link
       href={routes.tverrsok}
+      data-tour="sok"
       onClick={onNavigate ? () => onNavigate() : undefined}
       className={cn(
         'flex min-h-11 items-center gap-3 font-medium transition-colors',
@@ -53,14 +54,10 @@ export function TverrsokSearchNavLink({
         <span className="flex flex-1 items-center justify-between gap-2">
           <span>Søk</span>
           {!isDrawer ? (
-            <kbd className="hidden rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline">
+            <kbd className="hidden rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground md:inline">
               ⌘K
             </kbd>
-          ) : (
-            <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-              ⌘K
-            </kbd>
-          )}
+          ) : null}
         </span>
       ) : null}
     </Link>

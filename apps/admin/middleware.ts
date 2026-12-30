@@ -19,6 +19,9 @@ function isPublicPath(pathname: string): boolean {
   if (pathname === routes.login || pathname.startsWith(`${routes.login}/`)) return true;
   if (pathname.startsWith('/auth/')) return true;
   if (pathname.startsWith('/api/auth/')) return true;
+  if (pathname === '/sw.js') return true;
+  if (pathname === '/offline') return true;
+  if (pathname === '/manifest.webmanifest') return true;
   return false;
 }
 
@@ -96,6 +99,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|sw\\.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 };
