@@ -178,10 +178,10 @@ test.describe('Publiseringsstudio SoMe-innboks (mobil)', () => {
     const edited = 'Oppdatert SoMe-tekst fra Playwright-test.';
     await sheet.locator('#some-body').fill(edited);
 
-    await page.getByTestId('some-draft-editor-overflow').click();
+    await sheet.getByTestId('some-draft-editor-overflow').click();
     await expect(page.getByRole('menuitem', { name: 'Lagre utkast' })).toBeVisible();
 
-    await page.getByTestId('some-draft-editor-primary').click();
+    await sheet.getByTestId('some-draft-editor-primary').click();
     await expect.poll(() => patchBodies.length).toBeGreaterThanOrEqual(1);
     const saveBody = patchBodies.find((b) => typeof b.body_text === 'string');
     expect(saveBody?.body_text).toBe(edited);
