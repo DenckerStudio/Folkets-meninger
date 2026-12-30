@@ -48,6 +48,7 @@ Generer hint fra kode: `node scripts/build-security-allowlist.mjs` (heuristikk â
 | `create_hearing_comment` | API | |
 | `record_hearing_user_interest` | API (`/api/horinger/[id]/interest`, utkast) | service_role |
 | `set_user_onboarding_state` | API | |
+| `record_signup_attribution_anonymous` | API (`/api/signup-attribution`) | authenticated; insert-only, ingen SELECT |
 | `report_content` | API | |
 | `create_opinion_innspill` / `endorse_opinion_innspill` | API | |
 | `user_has_political_consent` / `record_*` / `withdraw_*` | API | Samtykke |
