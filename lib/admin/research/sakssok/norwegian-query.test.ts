@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {
+  expandCompoundMorphologyStems,
   expandNorwegianToken,
   haystackContainsVariant,
   buildCorpusVocabulary,
@@ -29,6 +30,8 @@ assert.equal(haystackContainsVariant('Ulvejakt i vinter', 'ulv'), true);
 assert.equal(haystackContainsVariant('Kontantstøtte til foreldre', 'kontantstøtte'), true);
 
 const toll = expandNorwegianToken('bompenger');
+assert.ok(expandCompoundMorphologyStems('ulvejakt').includes('ulv'));
+assert.ok(expandCompoundMorphologyStems('lisensfelling').includes('lisens'));
 assert.ok(toll.includes('bompengar'), `expected bompengar variant, got ${toll.join(',')}`);
 
 console.log('norwegian-query.test.ts: ok');

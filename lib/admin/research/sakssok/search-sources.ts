@@ -553,7 +553,9 @@ export async function enrichHitsWithPageText(
       continue;
     }
     fetched += 1;
-    const { hit: enriched, diagnostic } = await enrichHitBodyFromFullTextFetch(hit);
+    const { hit: enriched, diagnostic } = await enrichHitBodyFromFullTextFetch(hit, {
+      relevanceProfile: options.problemProfile,
+    });
     options.fetchDiagnostics?.push(diagnostic);
     const merged = {
       ...enriched,
@@ -602,7 +604,9 @@ export async function enrichHitForArgumentExtraction(
   if (prior && prior.chars >= 120 && hit.bodyText && hit.bodyText.trim().length >= prior.chars - 20) {
     return hit;
   }
-  const { hit: enriched, diagnostic } = await enrichHitBodyFromFullTextFetch(hit);
+  const { hit: enriched, diagnostic } = await enrichHitBodyFromFullTextFetch(hit, {
+    relevanceProfile: undefined,
+  });
   options.fetchDiagnostics?.push(diagnostic);
   return enriched;
 }

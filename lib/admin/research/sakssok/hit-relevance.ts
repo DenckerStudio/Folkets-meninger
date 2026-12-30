@@ -19,8 +19,12 @@ import {
   subjectMatterMatchScore,
 } from '@/lib/admin/research/sakssok/subject-matter';
 
+export function bodyTextForRelevance(hit: SakssokSourceHit): string {
+  return (hit.bodyTextFull ?? hit.bodyText ?? hit.snippet).trim();
+}
+
 export function haystackForHit(hit: SakssokSourceHit): string {
-  return `${hit.title}\n${hit.bodyText ?? hit.snippet}\n${hit.outlet ?? ''}`.trim();
+  return `${hit.title}\n${bodyTextForRelevance(hit)}\n${hit.outlet ?? ''}`.trim();
 }
 
 function subjectForProfile(profile: SakssokRelevanceProfile) {
@@ -139,7 +143,7 @@ export function passesStortingetDossierRelevance(
   const hay = haystackForHit(hit);
   if (haystackMatchesSubjectMatter(hay, subject)) return true;
   if (haystackMatchesSubjectMatterRelaxed(hay, subject)) return true;
-  const body = hit.bodyText?.trim() ?? '';
+  const body = bodyTextForRelevance(hit);
   if (body.length >= 80 && haystackMatchesSubjectMatterRelaxed(body, subject)) return true;
   if (passesStortingetFetchedBodyRelevance(body, profile)) return true;
   return false;
@@ -157,7 +161,7 @@ export function isStortingetPublicationHit(hit: SakssokSourceHit): boolean {
 /** Korttittel uten emne i forhåndsvisning — hent fulltekst før relevansvurdering. */
 export function stortingetPublicationNeedsDeferredRelevance(hit: SakssokSourceHit): boolean {
   if (!isStortingetPublicationHit(hit)) return false;
-  const body = hit.bodyText?.trim() ?? '';
+  const body = bodyTextForRelevance(hit);
   if (body.length >= 200 && stortingetPublicationHasSubstance(body)) {
     return false;
   }

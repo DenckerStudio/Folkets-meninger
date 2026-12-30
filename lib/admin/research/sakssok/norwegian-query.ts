@@ -13,6 +13,44 @@ const GEO_VARIANTS: Record<string, string[]> = {
 const MIN_STEM_LENGTH = 5;
 const MIN_VARIANT_LENGTH = 5;
 
+const COMPOUND_RIGHT_MIN = 4;
+
+/** Generisk morfologi for sammensatte norske søkeord (f.eks. ulvejakt → ulv). */
+export function expandCompoundMorphologyStems(token: string): string[] {
+  const base = token.toLowerCase();
+  const stems = new Set<string>();
+  if (base.length >= 8) {
+    for (let i = 4; i <= Math.min(5, base.length - COMPOUND_RIGHT_MIN); i += 1) {
+      const left = base.slice(0, i);
+      const right = base.slice(i);
+      if (left.length >= 4 && right.length >= COMPOUND_RIGHT_MIN) {
+        stems.add(left);
+      }
+    }
+  }
+  if (base.endsWith('jakt') && base.length >= 7) {
+    const stem = base.slice(0, -4);
+    if (stem.length >= 3) stems.add(stem);
+    if (stem.endsWith('e') && stem.length >= 4) stems.add(stem.slice(0, -1));
+  }
+  const productiveSuffixes = [
+    'jakt',
+    'felling',
+    'reklame',
+    'støtte',
+    'avgift',
+    'vedtak',
+    'forbud',
+  ];
+  for (const suffix of productiveSuffixes) {
+    if (base.endsWith(suffix) && base.length > suffix.length + 2) {
+      const stem = base.slice(0, -suffix.length);
+      if (stem.length >= 3) stems.add(stem);
+    }
+  }
+  return [...stems];
+}
+
 function trimSuffix(word: string, suffix: string): string | null {
   if (word.length <= suffix.length + MIN_STEM_LENGTH - 1) return null;
   if (word.endsWith(suffix)) return word.slice(0, -suffix.length);
@@ -120,6 +158,10 @@ export function expandNorwegianToken(token: string, options: ExpandTokenOptions 
         out.add(right);
       }
     }
+  }
+
+  for (const stem of expandCompoundMorphologyStems(base)) {
+    out.add(stem);
   }
 
   return [...out].filter((w) => {

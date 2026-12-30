@@ -1,5 +1,9 @@
 import { meaningfulQueryTerms } from '@/lib/admin/research/sakssok/query-terms';
-import { expandNorwegianToken, haystackContainsVariant } from '@/lib/admin/research/sakssok/norwegian-query';
+import {
+  expandCompoundMorphologyStems,
+  expandNorwegianToken,
+  haystackContainsVariant,
+} from '@/lib/admin/research/sakssok/norwegian-query';
 
 /** Terms that must not alone justify a match. */
 export const GENERIC_SEARCH_TERMS = new Set([
@@ -92,9 +96,10 @@ export function buildSearchConcepts(
     const base = token.toLowerCase();
     if (base.length < 3 || seen.has(base)) continue;
     seen.add(base);
+    const morphology = expandCompoundMorphologyStems(base);
     const variants = [
-      ...new Set(expandNorwegianToken(base, { corpusVocabulary })),
-    ].filter((v) => v === base || v.length >= 5);
+      ...new Set([...expandNorwegianToken(base, { corpusVocabulary }), ...morphology]),
+    ].filter((v) => v === base || v.length >= 5 || morphology.includes(v));
     concepts.push({
       id: base,
       variants: variants.length > 0 ? variants : [base],

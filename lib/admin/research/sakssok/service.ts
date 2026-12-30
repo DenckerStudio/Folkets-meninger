@@ -20,6 +20,7 @@ import {
   runSubSearch,
 } from '@/lib/admin/research/sakssok/search-sources';
 import { presentSourceHit } from '@/lib/admin/research/sakssok/source-hit-presentation';
+import { applyBodyTextWindowsForLlm } from '@/lib/admin/research/sakssok/stortinget-body-text';
 import {
   canonicalSakssokSourceUrl,
   pickPreferredDuplicateHit,
@@ -330,14 +331,21 @@ async function runSakssokDossierJobBody(
       if (result.error) loadNotes.push(result.error);
       const maxFetches =
         sub.id === 'argumenter' ? 22 : sub.id === 'stortinget' ? 18 : sub.id === 'myndighet' ? 14 : 10;
-      const enriched = filterStortingetPublicationsAfterEnrich(
-        await enrichHitsWithPageText(result.hits, {
-          maxFetches,
-          problemProfile: searchCtx.problemProfile,
-          fetchDiagnostics,
-        }),
-        searchCtx.problemProfile,
-      );
+      const fetchedHits = await enrichHitsWithPageText(result.hits, {
+        maxFetches,
+        problemProfile: searchCtx.problemProfile,
+        fetchDiagnostics,
+      });
+      const enriched =
+        sub.id === 'stortinget'
+          ? applyBodyTextWindowsForLlm(
+              filterStortingetPublicationsAfterEnrich(
+                fetchedHits,
+                searchCtx.problemProfile,
+              ),
+              searchCtx.problemProfile,
+            )
+          : fetchedHits;
       allHits.push(...enriched);
       completed += 1;
       const status = result.error && enriched.length === 0 ? 'failed' : 'done';

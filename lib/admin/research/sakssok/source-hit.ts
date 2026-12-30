@@ -18,6 +18,8 @@ export type SakssokSourceHit = {
     | 'interesseorganisasjon'
     | 'web';
   bodyText?: string;
+  /** Fulltekst før vindusutdrag til LLM (Storting m.m.). */
+  bodyTextFull?: string;
   unreadable?: boolean;
   kildetype?: FagmedierKildetype;
   outlet?: string;
