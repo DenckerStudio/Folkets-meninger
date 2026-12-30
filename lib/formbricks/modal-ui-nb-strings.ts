@@ -1,14 +1,16 @@
 /** Exact-match oversettelser for innebygd engelsk i Formbricks SDK (default language). */
 export const FORMBRICKS_MODAL_ROOT_SELECTOR = '#formbricks-modal-container';
 
-/** Formbricks 6.2.0 branding: egen tekstnode før <b><span>Formbricks</span></b>. */
-export const BRANDING_POWERED_BY_TEXT_NODE_EN = 'Powered by ';
-export const BRANDING_POWERED_BY_TEXT_NODE_NB = 'Drevet av ';
+/** Formbricks 6.2.0 branding: «Powered by» og mellomrom som egne tekstnoder i [data-fb-part="branding"]. */
+export const FORMBRICKS_BRANDING_PART_SELECTOR = '[data-fb-part="branding"]';
+export const BRANDING_POWERED_BY_TRIM_EN = 'Powered by';
+export const BRANDING_POWERED_BY_TRIM_NB = 'Drevet av';
 
 export const FORMBRICKS_UI_LITERAL_NB = [
   ['Required', 'Påkrevd'],
   ['This field is required', 'Dette feltet er påkrevd'],
   ['Powered by Formbricks', 'Drevet av Formbricks'],
+  ['Survey Dialog', 'Undersøkelse'],
   ['Finish', 'Send'],
   ['Next', 'Neste'],
   ['Back', 'Tilbake'],
@@ -18,6 +20,8 @@ export const FORMBRICKS_UI_LITERAL_NB = [
 
 export const FORMBRICKS_UI_ARIA_NB = [
   ['Close survey', 'Lukk undersøkelsen'],
+  ['Survey Dialog', 'Undersøkelse'],
+  ['Survey progress', 'Fremdrift i undersøkelsen'],
 ] as const satisfies ReadonlyArray<readonly [string, string]>;
 
 export function translateFormbricksUiLiteral(text: string): string {
