@@ -1,6 +1,10 @@
 /** Exact-match oversettelser for innebygd engelsk i Formbricks SDK (default language). */
 export const FORMBRICKS_MODAL_ROOT_SELECTOR = '#formbricks-modal-container';
 
+/** Formbricks 6.2.0 branding: egen tekstnode før <b><span>Formbricks</span></b>. */
+export const BRANDING_POWERED_BY_TEXT_NODE_EN = 'Powered by ';
+export const BRANDING_POWERED_BY_TEXT_NODE_NB = 'Drevet av ';
+
 export const FORMBRICKS_UI_LITERAL_NB = [
   ['Required', 'Påkrevd'],
   ['This field is required', 'Dette feltet er påkrevd'],
