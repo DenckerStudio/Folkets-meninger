@@ -6,6 +6,7 @@
     "dev": "next dev --port 3002",
     "predev": "node ../../scripts/sync-admin-brand-public.mjs",
     "build": "next build",
+    "postbuild": "node ../../scripts/copy-pdf-worker-standalone.mjs",
     "prebuild": "node ../../scripts/sync-admin-brand-public.mjs",
     "clean": "next clean",
     "start": "next start --port 3002",

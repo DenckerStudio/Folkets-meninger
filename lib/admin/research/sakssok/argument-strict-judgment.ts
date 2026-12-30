@@ -31,6 +31,7 @@ export type JudgmentContext = {
 };
 
 const STRICT_JUDGMENT_CHUNK_SIZE = 6;
+const STRICT_JUDGMENT_CHUNK_CONCURRENCY = 2;
 
 /** Tokens som ikke skal forekomme i judge-prompt (topic-specific skjuling). */
 export const STRICT_JUDGMENT_PROMPT_FORBIDDEN_TOKENS = [
@@ -172,6 +173,47 @@ export function applyStrictArgumentJudgments(
   return out;
 }
 
+async function judgeArgumentChunkWithStrictLocalAi(
+  input: {
+    problemStatement: string;
+    argumentProposition: string;
+    title: string;
+    candidates: ArgumentJudgmentCandidate[];
+    offset: number;
+    context?: JudgmentContext;
+    sourceExcerpt: string;
+  },
+  llm: StrictJudgmentLlmOptions,
+): Promise<StrictArgumentJudgmentResult | null> {
+  const chunk = input.candidates;
+  const prompt = buildStrictArgumentJudgmentPrompt({
+    problemStatement: input.problemStatement,
+    argumentProposition: input.argumentProposition,
+    title: input.title,
+    candidates: chunk,
+    context: input.context,
+    sourceExcerpt: input.sourceExcerpt,
+  });
+  const numPredict = Math.min(1_200, 200 + chunk.length * 80);
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const raw = await generateWithAnswerLlm(prompt, {
+      timeoutMs: 90_000,
+      formatJson: true,
+      temperature: 0,
+      numPredict,
+      fetchImpl: llm.fetchImpl,
+    });
+    const parsed = parseStrictArgumentJudgmentJson(raw, chunk.length, Boolean(input.context));
+    if (parsed && parsed.judgments.length >= 1) {
+      return {
+        ...parsed,
+        judgments: parsed.judgments.map((j) => ({ ...j, n: input.offset + j.n })),
+      };
+    }
+  }
+  return null;
+}
+
 export async function judgeArgumentsWithStrictLocalAi(
   input: {
     problemStatement: string;
@@ -188,41 +230,50 @@ export async function judgeArgumentsWithStrictLocalAi(
   let sharedContext: JudgmentContext | undefined;
   const allJudgments: StrictArgumentJudgment[] = [];
 
+  const chunkOffsets: number[] = [];
   for (let offset = 0; offset < input.candidates.length; offset += STRICT_JUDGMENT_CHUNK_SIZE) {
-    const chunk = input.candidates.slice(offset, offset + STRICT_JUDGMENT_CHUNK_SIZE);
-    const prompt = buildStrictArgumentJudgmentPrompt({
-      problemStatement: input.problemStatement,
-      argumentProposition: input.argumentProposition,
-      title: input.title,
-      candidates: chunk,
-      context: sharedContext,
+    chunkOffsets.push(offset);
+  }
+
+  const firstOffset = chunkOffsets[0] ?? 0;
+  const firstChunk = input.candidates.slice(firstOffset, firstOffset + STRICT_JUDGMENT_CHUNK_SIZE);
+  const firstParsed = await judgeArgumentChunkWithStrictLocalAi(
+    {
+      ...input,
+      candidates: firstChunk,
+      offset: firstOffset,
       sourceExcerpt,
-    });
-    const numPredict = Math.min(1_200, 200 + chunk.length * 80);
-    let parsed: StrictArgumentJudgmentResult | null = null;
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      const raw = await generateWithAnswerLlm(prompt, {
-        timeoutMs: 90_000,
-        formatJson: true,
-        temperature: 0,
-        numPredict,
-        fetchImpl: llm.fetchImpl,
-      });
-      parsed = parseStrictArgumentJudgmentJson(raw, chunk.length, Boolean(sharedContext));
-      if (parsed && parsed.judgments.length >= 1) break;
-    }
-    if (!parsed) continue;
+    },
+    llm,
+  );
+  if (firstParsed) {
+    sharedContext = {
+      proposition: firstParsed.proposition.trim() || input.argumentProposition.slice(0, 220),
+      specific_subject: firstParsed.specific_subject.trim() || input.problemStatement.slice(0, 220),
+      scope: firstParsed.scope?.trim() ?? '',
+    };
+    allJudgments.push(...firstParsed.judgments);
+  }
 
-    if (!sharedContext) {
-      sharedContext = {
-        proposition: parsed.proposition.trim() || input.argumentProposition.slice(0, 220),
-        specific_subject: parsed.specific_subject.trim() || input.problemStatement.slice(0, 220),
-        scope: parsed.scope?.trim() ?? '',
-      };
-    }
-
-    for (const j of parsed.judgments) {
-      allJudgments.push({ ...j, n: offset + j.n });
+  const restOffsets = chunkOffsets.slice(1);
+  for (let i = 0; i < restOffsets.length; i += STRICT_JUDGMENT_CHUNK_CONCURRENCY) {
+    const batch = restOffsets.slice(i, i + STRICT_JUDGMENT_CHUNK_CONCURRENCY);
+    const parsedBatch = await Promise.all(
+      batch.map(async (offset) =>
+        judgeArgumentChunkWithStrictLocalAi(
+          {
+            ...input,
+            candidates: input.candidates.slice(offset, offset + STRICT_JUDGMENT_CHUNK_SIZE),
+            offset,
+            context: sharedContext,
+            sourceExcerpt,
+          },
+          llm,
+        ),
+      ),
+    );
+    for (const parsed of parsedBatch) {
+      if (parsed) allJudgments.push(...parsed.judgments);
     }
   }
 

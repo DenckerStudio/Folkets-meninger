@@ -375,7 +375,7 @@ export function applyAiRelevanceBatchOutcome(input: {
     input.outcome.kind === 'keep_batch' ||
     input.outcome.kind === 'none'
   ) {
-    return strictInBatch;
+    return [...new Set([...strictInBatch, ...input.batchIds])];
   }
   if (input.outcome.kind === 'selected') {
     const out = new Set<string>(strictInBatch);
@@ -677,6 +677,11 @@ function verifiedStatementsPhrase(count: number): string {
   return `${count} verifiserte utsagn`;
 }
 
+function relevantSourcesPhrase(count: number): string {
+  if (count === 1) return '1 relevant kilde';
+  return `${count} relevante kilder`;
+}
+
 export function buildStatusSummaryFromArgumentBalance(input: {
   problemStatement: string;
   argumentsFor: number;
@@ -691,12 +696,18 @@ export function buildStatusSummaryFromArgumentBalance(input: {
     return `Kildene viser ulike syn på «${topic}» (${verifiedArgumentsPhrase(forN, 'for')} og ${verifiedArgumentsPhrase(againstN, 'mot')}).`;
   }
   if (forN > 0 && againstN === 0) {
+    if (forN === 1) {
+      return `Kildene inneholder ${verifiedArgumentsPhrase(1, 'for')} om «${topic}» (ingen mot i mappen).`;
+    }
     return `Kildene underbygger hovedsakelig syn som taler for «${topic}» (${verifiedArgumentsPhrase(forN, 'for')}; ingen mot i mappen).`;
   }
   if (againstN > 0 && forN === 0) {
+    if (againstN === 1) {
+      return `Kildene inneholder ${verifiedArgumentsPhrase(1, 'mot')} om «${topic}» (ingen for i mappen).`;
+    }
     return `Kildene underbygger hovedsakelig syn som taler mot «${topic}» (${verifiedArgumentsPhrase(againstN, 'mot')}; ingen for i mappen).`;
   }
-  return `Kilder om «${topic}» gir ${verifiedStatementsPhrase(input.verifiedCount)} fra ${input.sourceCount} relevante kilder — sjekk lovutdrag og lenker før publisering.`;
+  return `Kilder om «${topic}» gir ${verifiedStatementsPhrase(input.verifiedCount)} fra ${relevantSourcesPhrase(input.sourceCount)} — sjekk lovutdrag og lenker før publisering.`;
 }
 
 export async function writeStatusSummaryWithLocalAi(input: {

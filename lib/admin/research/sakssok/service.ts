@@ -20,6 +20,12 @@ import {
   runSubSearch,
 } from '@/lib/admin/research/sakssok/search-sources';
 import { presentSourceHit } from '@/lib/admin/research/sakssok/source-hit-presentation';
+import {
+  canonicalSakssokSourceUrl,
+  pickPreferredDuplicateHit,
+} from '@/lib/admin/research/sakssok/source-url-canonical';
+import { haystackForHit } from '@/lib/admin/research/sakssok/hit-relevance';
+import { textRelevanceScore } from '@/lib/admin/research/sakssok/query-terms';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
 import type { SakssokSourceFetchDiagnostic } from '@/lib/admin/research/sakssok/schema';
 import { englishQueriesForDossierFilter } from '@/lib/admin/research/sakssok/english-filter-terms';
@@ -382,6 +388,22 @@ async function runSakssokDossierJobBody(
     });
     if (aiRelevant.kind === 'ok') {
       hitsForDossier = aiCandidateHits.filter((h) => aiRelevant.relevantIds.has(h.id));
+      const minKept = Math.min(
+        aiCandidateHits.length,
+        Math.max(4, Math.ceil(aiCandidateHits.length * 0.35)),
+      );
+      if (hitsForDossier.length < minKept && aiCandidateHits.length > hitsForDossier.length) {
+        const keptIds = new Set(hitsForDossier.map((h) => h.id));
+        const extras = [...aiCandidateHits]
+          .filter((h) => !keptIds.has(h.id))
+          .sort(
+            (a, b) =>
+              textRelevanceScore(haystackForHit(b), searchCtx.problemProfile) -
+              textRelevanceScore(haystackForHit(a), searchCtx.problemProfile),
+          )
+          .slice(0, minKept - hitsForDossier.length);
+        hitsForDossier = [...hitsForDossier, ...extras];
+      }
       hitsPreFilteredForDossier = true;
       sakssokLogTiming('ai_relevance', aiStart, {
         kept: hitsForDossier.length,
@@ -414,7 +436,11 @@ async function runSakssokDossierJobBody(
       englishQueries: englishForFilter,
     });
     const receipt = formatSakssokFactReceipt(
-      buildSakssokFactReceipt({ hits: receiptHits.length > 0 ? receiptHits : hitsForDossier, dossier }),
+      buildSakssokFactReceipt({
+        hits: receiptHits.length > 0 ? receiptHits : hitsForDossier,
+        dossier,
+        fetchDiagnostics,
+      }),
     );
 
     sakssokLogTiming('job_done', jobStart, { dossier_id: dossierId });
@@ -473,15 +499,13 @@ export async function runSakssokDossierJob(dossierId: string): Promise<void> {
 }
 
 function dedupeHits(hits: SakssokSourceHit[]): SakssokSourceHit[] {
-  const seen = new Set<string>();
-  const out: SakssokSourceHit[] = [];
+  const byKey = new Map<string, SakssokSourceHit>();
   for (const hit of hits) {
-    const key = hit.url.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(presentSourceHit(hit));
+    const key = canonicalSakssokSourceUrl(hit.url);
+    const prev = byKey.get(key);
+    byKey.set(key, presentSourceHit(prev ? pickPreferredDuplicateHit(prev, hit) : hit));
   }
-  return out;
+  return [...byKey.values()];
 }
 
 export function queueSakssokJob(dossierId: string): void {

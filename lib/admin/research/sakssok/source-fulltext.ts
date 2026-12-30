@@ -183,6 +183,8 @@ async function fetchPdfText(
     const { ensurePdfDomMatrixPolyfill } = await import(
       '@/lib/admin/fetch/pdf-dommatrix-polyfill'
     );
+    const { ensurePdfParseWorker } = await import('@/lib/admin/fetch/pdf-parse-worker');
+    ensurePdfParseWorker();
     const matrixOk = await ensurePdfDomMatrixPolyfill();
     if (!matrixOk) {
       return {

@@ -26,6 +26,10 @@ import {
 } from '@/lib/admin/research/sakssok/hit-relevance';
 import { searchStortingetSporsmalHits } from '@/lib/admin/research/sakssok/stortinget-sporsmal-search';
 import { presentSourceHit } from '@/lib/admin/research/sakssok/source-hit-presentation';
+import {
+  canonicalSakssokSourceUrl,
+  pickPreferredDuplicateHit,
+} from '@/lib/admin/research/sakssok/source-url-canonical';
 import { englishQueriesForDossierFilter } from '@/lib/admin/research/sakssok/english-filter-terms';
 import { sakssokLog, sakssokLogTiming } from '@/lib/admin/research/sakssok/run-log';
 import {
@@ -279,15 +283,13 @@ async function optionallyRerankHits(
 }
 
 function dedupeHits(hits: SakssokSourceHit[]): SakssokSourceHit[] {
-  const seen = new Set<string>();
-  const out: SakssokSourceHit[] = [];
+  const byKey = new Map<string, SakssokSourceHit>();
   for (const hit of hits) {
-    const key = hit.url.trim().toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(presentSourceHit(hit));
+    const key = canonicalSakssokSourceUrl(hit.url);
+    const prev = byKey.get(key);
+    byKey.set(key, presentSourceHit(prev ? pickPreferredDuplicateHit(prev, hit) : hit));
   }
-  return out;
+  return [...byKey.values()];
 }
 
 export async function runSubSearch(
@@ -456,7 +458,11 @@ export async function runSubSearch(
           })),
         ]);
         if (eurErrors.length > 0) {
-          return { hits, error: eurErrors.map((e) => `EUR-Lex: ${e}`).join(' · ') };
+          const error = eurErrors.map((e) => `EUR-Lex: ${e}`).join(' · ');
+          if (hits.length === 0) {
+            return { hits, error };
+          }
+          sakssokLog('eurlex_partial_error', { message: error.slice(0, 240) });
         }
         break;
       }
@@ -535,26 +541,32 @@ export async function enrichHitsWithPageText(
   let fetched = 0;
   const byUrl = new Map<string, SakssokSourceHit>();
   for (const hit of sorted) {
+    const urlKey = canonicalSakssokSourceUrl(hit.url);
     if (hit.bodyText || hit.sourceType === 'lovdata') {
-      byUrl.set(hit.url, hit);
+      const prev = byUrl.get(urlKey);
+      byUrl.set(urlKey, prev ? pickPreferredDuplicateHit(prev, hit) : hit);
       continue;
     }
     if (fetched >= cap) {
-      byUrl.set(hit.url, hit);
+      const prev = byUrl.get(urlKey);
+      byUrl.set(urlKey, prev ? pickPreferredDuplicateHit(prev, hit) : hit);
       continue;
     }
     fetched += 1;
     const { hit: enriched, diagnostic } = await enrichHitBodyFromFullTextFetch(hit);
     options.fetchDiagnostics?.push(diagnostic);
-    byUrl.set(hit.url, {
+    const merged = {
       ...enriched,
+      unreadable: enriched.unreadable || diagnostic.unreadable,
       snippet: enriched.unreadable
         ? `${hit.snippet} (Teksten kunne ikke leses${diagnostic.note ? `: ${diagnostic.note}` : ''})`
         : hit.snippet,
-    });
+    };
+    const prev = byUrl.get(urlKey);
+    byUrl.set(urlKey, prev ? pickPreferredDuplicateHit(prev, merged) : merged);
   }
   for (const hit of hits) {
-    out.push(byUrl.get(hit.url) ?? hit);
+    out.push(byUrl.get(canonicalSakssokSourceUrl(hit.url)) ?? hit);
   }
   return out;
 }
@@ -583,6 +595,13 @@ export async function enrichHitForArgumentExtraction(
   options: { fetchDiagnostics?: SakssokSourceFetchDiagnostic[] } = {},
 ): Promise<SakssokSourceHit> {
   if (!hitNeedsFullTextForArguments(hit)) return hit;
+  const urlKey = canonicalSakssokSourceUrl(hit.url);
+  const prior = options.fetchDiagnostics?.find(
+    (row) => canonicalSakssokSourceUrl(row.url) === urlKey,
+  );
+  if (prior && prior.chars >= 120 && hit.bodyText && hit.bodyText.trim().length >= prior.chars - 20) {
+    return hit;
+  }
   const { hit: enriched, diagnostic } = await enrichHitBodyFromFullTextFetch(hit);
   options.fetchDiagnostics?.push(diagnostic);
   return enriched;
