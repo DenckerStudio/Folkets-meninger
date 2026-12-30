@@ -27,9 +27,14 @@ type ScheduledJob = {
 
 type Props = {
   onSummaryChange?: (count: number) => void;
+  /** Kun E2E/harness — hovedstudio bruker sak-innboks for publisering. */
+  enableCasePublishList?: boolean;
 };
 
-export function PublishingCaseSuggestionsPanel({ onSummaryChange }: Props) {
+export function PublishingCaseSuggestionsPanel({
+  onSummaryChange,
+  enableCasePublishList = false,
+}: Props) {
   const [suggestions, setSuggestions] = useState<SomeCaseSuggestion[]>([]);
   const [jobs, setJobs] = useState<ScheduledJob[]>([]);
   const [modalSuggestion, setModalSuggestion] = useState<SomeCaseSuggestion | null>(null);
@@ -148,6 +153,36 @@ export function PublishingCaseSuggestionsPanel({ onSummaryChange }: Props) {
           ) : null}
         </div>
       </details>
+
+      {enableCasePublishList ? (
+        <section className="space-y-3" data-testid="publishing-case-publish-list">
+          <h3 className="text-base font-semibold text-foreground">Publiser per sak</h3>
+          <ul className="space-y-2">
+            {suggestions.map((s) => (
+              <li
+                key={s.caseKey}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3"
+              >
+                <div>
+                  <p className="font-medium text-foreground">{someCaseSuggestionDisplayTitle(s)}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {s.threadPartsCount > 1 ? `${s.threadPartsCount} tråddeler · ` : ''}
+                    {s.qualityOk ? 'Klar' : `Sperret: ${s.qualityReasons[0] ?? 'ukjent'}`}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  className="min-h-11"
+                  onClick={() => setModalSuggestion(s)}
+                  data-testid={`open-publish-modal-${s.caseKey}`}
+                >
+                  Publiser…
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section className="space-y-3" data-testid="publishing-trial-picks">
         <h3 className="text-base font-semibold text-foreground">Foreslått for autopublisering (prøve)</h3>
