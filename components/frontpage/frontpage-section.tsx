@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react';
-import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
-const focusRing =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
+export { FrontpageEmptyState } from '@/components/frontpage/frontpage-empty-state';
+export { frontpageFocusRing } from '@/components/frontpage/frontpage-section-shared';
 
 export function FrontpageSection({
   id,
@@ -35,33 +34,3 @@ export function FrontpageSection({
     </section>
   );
 }
-
-export function FrontpageEmptyState({
-  children,
-  action,
-}: {
-  children: string;
-  action?: { href: string; label: string };
-}) {
-  return (
-    <div
-      className="rounded-2xl border border-dashed border-border bg-card px-6 py-10 text-center"
-      role="status"
-    >
-      <p className="text-sm text-muted-foreground">{children}</p>
-      {action ? (
-        <Link
-          href={action.href}
-          className={cn(
-            focusRing,
-            'mt-4 inline-flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-semibold text-brand hover:underline',
-          )}
-        >
-          {action.label}
-        </Link>
-      ) : null}
-    </div>
-  );
-}
-
-export { focusRing as frontpageFocusRing };

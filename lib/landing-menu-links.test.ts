@@ -5,20 +5,21 @@ import { routes } from '@/lib/routes';
 const loggedOut = landingMenuLinks(false);
 assert.deepEqual(
   loggedOut.map((link) => link.label),
-  ['Avstemninger', 'Blogg', 'Om oss', 'Saker', 'Logg inn'],
+  ['Forside', 'Avstemninger', 'Blogg', 'Om oss', 'Saker', 'Logg inn'],
 );
-assert.equal(loggedOut[0]?.href, routes.avstemninger);
-assert.equal(loggedOut[1]?.href, routes.blogg);
-assert.equal(loggedOut[2]?.href, routes.omOss);
-assert.equal(loggedOut[3]?.href, routes.saker);
-assert.equal(loggedOut[4]?.href, routes.login);
+assert.equal(loggedOut[0]?.href, routes.home);
+assert.equal(loggedOut[1]?.href, routes.avstemninger);
+assert.equal(loggedOut[2]?.href, routes.blogg);
+assert.equal(loggedOut[3]?.href, routes.omOss);
+assert.equal(loggedOut[4]?.href, routes.saker);
+assert.equal(loggedOut[5]?.href, routes.login);
 
 const loggedIn = landingMenuLinks(true);
 assert.deepEqual(
   loggedIn.map((link) => link.label),
-  ['Avstemninger', 'Blogg', 'Om oss', 'Saker', 'Dashboard'],
+  ['Forside', 'Avstemninger', 'Blogg', 'Om oss', 'Saker', 'Dashboard'],
 );
-assert.equal(loggedIn[4]?.href, routes.dashboard);
+assert.equal(loggedIn[5]?.href, routes.dashboard);
 
 for (const links of [loggedOut, loggedIn]) {
   const keys = links.map((link) => link.key);

@@ -13,7 +13,7 @@ describe('app-public-mobile-nav', () => {
       'utf8',
     );
     assert.match(src, /createPortal\(drawer, document\.body\)/);
-    assert.match(src, /onClick=\{close\}/);
+    assert.match(src, /closeMobileMenuOnNavigateClick/);
     assert.match(src, /dashboardSidebarNavItems/);
   });
 
@@ -33,7 +33,6 @@ describe('site-mobile-chrome-context', () => {
       path.join(root, 'components/site/site-mobile-chrome-context.tsx'),
       'utf8',
     );
-    assert.match(src, /useEffect\(\(\) => \{[\s\S]*dispatch\(\{ type: 'CLOSE_ALL' \}\)/);
-    assert.match(src, /\[pathname\]/);
+    assert.match(src, /useCloseMobileMenuOnPathname/);
   });
 });

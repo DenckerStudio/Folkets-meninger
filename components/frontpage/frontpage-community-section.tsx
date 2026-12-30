@@ -1,4 +1,8 @@
+'use client';
+
 import Link from 'next/link';
+import { WebAnimatedGroup } from '@/components/motion/web/web-animated-group';
+import { WebNumberTicker } from '@/components/motion/web/web-number-ticker';
 import { ArrowRight, MessageSquare } from 'lucide-react';
 import { HeroOpenPollCard } from '@/components/hero-open-poll-card';
 import type { FrontpageOpinionCard, FrontpagePollCard } from '@/lib/landing/frontpage-data';
@@ -57,7 +61,14 @@ function PollListCard({ poll }: { poll: FrontpagePollCard }) {
       <span className="font-medium text-foreground line-clamp-2">{poll.title}</span>
       <span className="mt-1 text-xs text-muted-foreground">
         {poll.deadlineLabel ? `Frist ${poll.deadlineLabel}` : 'Åpen avstemning'}
-        {poll.totalVotes != null ? ` · ${formatNumber(poll.totalVotes)} stemmer` : ''}
+        {poll.totalVotes != null ? (
+          <>
+            {' · '}
+            <WebNumberTicker value={poll.totalVotes} className="text-xs" /> stemmer
+          </>
+        ) : (
+          ''
+        )}
       </span>
     </Link>
   );
@@ -83,15 +94,18 @@ export function FrontpageCommunitySection({
           <p className="text-sm text-muted-foreground">Les hva folk debatterer — og del din egen mening.</p>
         </div>
         {opinionsFailed ? (
-          <FrontpageEmptyState action={{ href: routes.folketsMeninger, label: 'Gå til debatten' }}>
+          <FrontpageEmptyState
+            title="Kunne ikke laste"
+            action={{ href: routes.folketsMeninger, label: 'Gå til debatten' }}
+          >
             Kunne ikke laste meninger akkurat nå.
           </FrontpageEmptyState>
         ) : opinions.length ? (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <WebAnimatedGroup as="div" asChild="div" preset="slide" className="grid gap-4 sm:grid-cols-2">
             {opinions.map((opinion) => (
               <OpinionCard key={opinion.id} opinion={opinion} />
             ))}
-          </div>
+          </WebAnimatedGroup>
         ) : (
           <FrontpageEmptyState action={{ href: routes.folketsMeninger, label: 'Skriv en mening' }}>
             Ingen meninger å vise ennå. Bli den første til å ta ordet.
@@ -116,7 +130,10 @@ export function FrontpageCommunitySection({
           <p className="text-sm text-muted-foreground">Stem med Nei, Blank eller Ja — uten at navnet vises.</p>
         </div>
         {pollsFailed ? (
-          <FrontpageEmptyState action={{ href: routes.avstemninger, label: 'Gå til avstemninger' }}>
+          <FrontpageEmptyState
+            title="Kunne ikke laste"
+            action={{ href: routes.avstemninger, label: 'Gå til avstemninger' }}
+          >
             Avstemninger er midlertidig utilgjengelige.
           </FrontpageEmptyState>
         ) : (

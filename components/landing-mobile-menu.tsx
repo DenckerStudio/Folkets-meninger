@@ -12,6 +12,8 @@ import { useAuth } from '@/hooks/use-auth';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 import { useBodyOverlayFlag } from '@/hooks/use-body-overlay';
 import { KontaktOssSidebarButton } from '@/components/contact/kontakt-oss-sidebar-button';
+import { closeMobileMenuOnNavigateClick } from '@/lib/site/mobile-nav-link-close';
+import { useCloseMobileMenuOnPathname } from '@/lib/site/use-close-mobile-menu-on-pathname';
 
 type LandingMobileMenuContextValue = {
   open: boolean;
@@ -43,17 +45,13 @@ function useLandingMobileMenu() {
 }
 
 export function LandingMobileMenuProvider({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const [prevPathname, setPrevPathname] = useState(pathname);
   const panelId = useId();
   const toggleButtonRef = useRef<HTMLButtonElement>(null);
   const wasOpenRef = useRef(false);
 
-  if (pathname !== prevPathname) {
-    setPrevPathname(pathname);
-    setOpen(false);
-  }
+  const closeMenu = useCallback(() => setOpen(false), []);
+  useCloseMobileMenuOnPathname(closeMenu);
 
   useEffect(() => {
     if (wasOpenRef.current && !open) {
@@ -192,6 +190,7 @@ export function LandingMobileMenuPanel() {
             animate={{ y: 0 }}
             exit={reducedMotion ? undefined : { y: '-100%' }}
             transition={panelTransition}
+            onClick={(event) => closeMobileMenuOnNavigateClick(event, close)}
           >
             <div className="flex items-center justify-between border-b border-border px-3 py-3 pt-[max(0.75rem,env(safe-area-inset-top,0px))] sm:px-6">
               <span className="text-sm font-semibold text-foreground">Meny</span>
@@ -222,7 +221,6 @@ export function LandingMobileMenuPanel() {
                           ? 'bg-muted text-brand'
                           : 'text-muted-foreground hover:bg-muted/70 hover:text-brand',
                       )}
-                      onClick={close}
                       aria-current={active ? 'page' : undefined}
                     >
                       {link.label}

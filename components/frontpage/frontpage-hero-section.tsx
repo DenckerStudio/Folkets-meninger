@@ -1,4 +1,8 @@
+'use client';
+
 import Link from 'next/link';
+import { WebAnimatedGroup } from '@/components/motion/web/web-animated-group';
+import { WebMagicCard } from '@/components/motion/web/web-magic-card';
 import { ArrowRight } from 'lucide-react';
 import type { FrontpageHero, FrontpageSakCard } from '@/lib/landing/frontpage-data';
 import { FRONTPAGE_SECTION } from '@/lib/landing/frontpage-copy';
@@ -15,11 +19,12 @@ type FrontpageHeroSectionProps = {
 
 function HeroFeaturedCard({ hero }: { hero: FrontpageHero }) {
   return (
+    <WebMagicCard className="h-full min-h-[18rem] rounded-3xl lg:col-span-2">
     <Link
       href={hero.href}
       className={cn(
         frontpageFocusRing,
-        'group flex h-full min-h-[18rem] flex-col rounded-3xl border border-border bg-card p-6 shadow-sm transition-shadow hover:shadow-md sm:p-8 lg:col-span-2',
+        'group flex h-full min-h-[18rem] flex-col rounded-[inherit] bg-card p-6 shadow-sm transition-shadow hover:shadow-md sm:p-8',
       )}
     >
       <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
@@ -44,16 +49,18 @@ function HeroFeaturedCard({ hero }: { hero: FrontpageHero }) {
         Les mer <ArrowRight className="ml-1 h-4 w-4" aria-hidden />
       </span>
     </Link>
+    </WebMagicCard>
   );
 }
 
 function SecondarySakCard({ card }: { card: FrontpageSakCard }) {
   return (
+    <WebMagicCard className="rounded-2xl">
     <Link
       href={card.href}
       className={cn(
         frontpageFocusRing,
-        'group flex flex-col rounded-2xl border border-border bg-card p-5 transition-colors hover:border-brand/30 hover:bg-muted/30',
+        'group flex flex-col rounded-[inherit] bg-card p-5 transition-colors hover:border-brand/30 hover:bg-muted/30',
       )}
     >
       <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -68,6 +75,7 @@ function SecondarySakCard({ card }: { card: FrontpageSakCard }) {
       </p>
       {card.meta ? <p className="mt-3 text-xs text-muted-foreground">{card.meta}</p> : null}
     </Link>
+    </WebMagicCard>
   );
 }
 
@@ -81,6 +89,7 @@ export function FrontpageHeroSection({ hero, secondarySaker, loadFailed }: Front
     >
       {loadFailed ? (
         <FrontpageEmptyState
+          title="Kunne ikke laste"
           action={{ href: routes.saker, label: 'Gå til saker' }}
         >
           Kunne ikke laste aktuelle saker akkurat nå.
@@ -93,7 +102,11 @@ export function FrontpageHeroSection({ hero, secondarySaker, loadFailed }: Front
               {FRONTPAGE_SECTION.heroSecondary}
             </p>
             {secondarySaker.length ? (
-              secondarySaker.map((card) => <SecondarySakCard key={card.id} card={card} />)
+              <WebAnimatedGroup as="div" asChild="div" preset="slide" className="flex flex-col gap-5">
+                {secondarySaker.map((card) => (
+                  <SecondarySakCard key={card.id} card={card} />
+                ))}
+              </WebAnimatedGroup>
             ) : (
               <FrontpageEmptyState action={{ href: routes.saker, label: 'Utforsk saker' }}>
                 Ingen flere saker å vise her ennå.

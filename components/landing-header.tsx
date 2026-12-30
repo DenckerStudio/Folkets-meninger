@@ -8,6 +8,10 @@ import { LandingLogo } from '@/components/landing-logo';
 import { FlagStripe } from '@/components/motion/flag-stripe';
 import { cn } from '@/lib/utils';
 import { routes } from '@/lib/routes';
+import {
+  landingHeaderNavLinkActiveClass,
+  landingHeaderNavLinkClass,
+} from '@/lib/landing/landing-header-nav';
 import { touchTargetLinkClass } from '@/lib/touch-target';
 import { useAuth } from '@/hooks/use-auth';
 import {
@@ -63,76 +67,74 @@ export function LandingHeader() {
             />
           </Link>
           <div className="relative z-[72] flex shrink-0 items-center gap-1 sm:gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            className={cn(
-              touchTargetLinkClass,
-              'gap-2 border-border bg-background text-sm text-muted-foreground',
-              'hover:border-brand/30 hover:bg-muted/50 hover:text-foreground',
-            )}
-            aria-label="Åpne søk"
-            onClick={() => setSearchOpen(true)}
-          >
-            <Search className="h-4 w-4 shrink-0" aria-hidden />
-            <span className="hidden sm:inline">Søk</span>
-            <kbd className="hidden rounded border border-border px-1.5 py-0.5 font-mono text-xs text-muted-foreground lg:inline">
-              ⌘K
-            </kbd>
-          </Button>
-          <TverrsokCommandPalette open={searchOpen} onOpenChange={setSearchOpen} />
-          <Link
-            href={routes.blogg}
-            className={cn(
-              touchTargetLinkClass,
-              'hidden whitespace-nowrap px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-brand-accent md:inline-flex',
-            )}
-          >
-            Blogg
-          </Link>
-          <Link
-            href={routes.omOss}
-            className={cn(
-              touchTargetLinkClass,
-              'hidden whitespace-nowrap px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-brand-accent md:inline-flex',
-            )}
-          >
-            Om oss
-          </Link>
-          {user ? (
-            <Link
-              href={routes.dashboard}
+            <Button
+              type="button"
+              variant="outline"
               className={cn(
                 touchTargetLinkClass,
-                'hidden md:inline-flex justify-center whitespace-nowrap rounded-full bg-brand px-4 text-sm font-semibold text-brand-foreground transition-colors hover:bg-brand-accent',
+                'gap-2 border-border bg-background text-sm text-muted-foreground',
+                'hover:border-brand/30 hover:bg-muted/50 hover:text-foreground',
               )}
+              aria-label="Åpne søk"
+              onClick={() => setSearchOpen(true)}
             >
-              Gå til dashboard
+              <Search className="h-4 w-4 shrink-0" aria-hidden />
+              <span className="hidden sm:inline">Søk</span>
+              <kbd className="hidden rounded border border-border px-1.5 py-0.5 font-mono text-xs text-muted-foreground lg:inline">
+                ⌘K
+              </kbd>
+            </Button>
+            <TverrsokCommandPalette open={searchOpen} onOpenChange={setSearchOpen} />
+            <Link
+              href={routes.home}
+              className={cn(
+                landingHeaderNavLinkClass,
+                pathname === routes.home && landingHeaderNavLinkActiveClass,
+              )}
+              aria-current={pathname === routes.home ? 'page' : undefined}
+            >
+              Forside
             </Link>
-          ) : (
-            <>
+            <Link href={routes.blogg} className={landingHeaderNavLinkClass}>
+              Blogg
+            </Link>
+            <Link href={routes.omOss} className={landingHeaderNavLinkClass}>
+              Om oss
+            </Link>
+            {user ? (
               <Link
-                href={routes.login}
-                aria-label="Logg inn"
+                href={routes.dashboard}
                 className={cn(
                   touchTargetLinkClass,
-                  'hidden md:inline-flex gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-3 text-sm font-semibold text-brand transition-colors hover:border-brand/40 hover:bg-muted/50 sm:px-4',
+                  'hidden md:inline-flex justify-center whitespace-nowrap rounded-full bg-brand px-4 text-sm font-semibold text-brand-foreground transition-colors hover:bg-brand-accent',
                 )}
               >
-                <LogIn className="size-4 shrink-0" />
-                Logg inn
+                Gå til dashboard
               </Link>
-              <Link
-                href={routes.saker}
-                className={cn(
-                  touchTargetLinkClass,
-                  'hidden md:inline-flex justify-center whitespace-nowrap rounded-full bg-brand px-3 text-sm font-semibold text-brand-foreground transition-colors hover:bg-brand-accent sm:px-4',
-                )}
-              >
-                Saker
-              </Link>
-            </>
-          )}
+            ) : (
+              <>
+                <Link
+                  href={routes.login}
+                  aria-label="Logg inn"
+                  className={cn(
+                    touchTargetLinkClass,
+                    'hidden md:inline-flex gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-3 text-sm font-semibold text-brand transition-colors hover:border-brand/40 hover:bg-muted/50 sm:px-4',
+                  )}
+                >
+                  <LogIn className="size-4 shrink-0" />
+                  Logg inn
+                </Link>
+                <Link
+                  href={routes.saker}
+                  className={cn(
+                    touchTargetLinkClass,
+                    'hidden md:inline-flex justify-center whitespace-nowrap rounded-full bg-brand px-3 text-sm font-semibold text-brand-foreground transition-colors hover:bg-brand-accent sm:px-4',
+                  )}
+                >
+                  Saker
+                </Link>
+              </>
+            )}
             <LandingMobileMenu />
           </div>
         </nav>

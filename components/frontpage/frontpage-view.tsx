@@ -3,6 +3,7 @@ import { FrontpageExploreSection } from '@/components/frontpage/frontpage-explor
 import { FrontpageHeroSection } from '@/components/frontpage/frontpage-hero-section';
 import { FrontpageVoteringStrip } from '@/components/frontpage/frontpage-votering-strip';
 import { SupportPoolSection } from '@/components/stemme-plus/support-pool-section';
+import { WebSectionReveal } from '@/components/motion/web/web-section-reveal';
 import { fetchFrontpageData } from '@/lib/landing/frontpage-data';
 
 export async function FrontpageView() {
@@ -15,17 +16,22 @@ export async function FrontpageView() {
         <p>Levende oversikt over Stortinget og debatten i Folkets Meninger.</p>
       </header>
 
-      <FrontpageHeroSection
-        hero={data.hero}
-        secondarySaker={data.secondarySaker}
-        loadFailed={!data.loadFlags.hero}
-      />
+      <WebSectionReveal>
+        <FrontpageHeroSection
+          hero={data.hero}
+          secondarySaker={data.secondarySaker}
+          loadFailed={!data.loadFlags.hero}
+        />
+      </WebSectionReveal>
 
-      <FrontpageVoteringStrip
-        items={data.voteringer}
-        loadFailed={!data.loadFlags.voteringer}
-      />
+      <WebSectionReveal>
+        <FrontpageVoteringStrip
+          items={data.voteringer}
+          loadFailed={!data.loadFlags.voteringer}
+        />
+      </WebSectionReveal>
 
+      <WebSectionReveal>
       <FrontpageCommunitySection
         opinions={data.opinions}
         polls={data.polls}
@@ -34,12 +40,15 @@ export async function FrontpageView() {
         opinionsFailed={!data.loadFlags.opinions}
         pollsFailed={!data.loadFlags.polls}
       />
+      </WebSectionReveal>
 
       <section aria-label="Støttemål" className="flex justify-center">
         <SupportPoolSection className="w-full max-w-md" />
       </section>
 
-      <FrontpageExploreSection />
+      <WebSectionReveal>
+        <FrontpageExploreSection />
+      </WebSectionReveal>
     </div>
   );
 }

@@ -1,4 +1,7 @@
+'use client';
+
 import Link from 'next/link';
+import { WebAnimatedGroup } from '@/components/motion/web/web-animated-group';
 import type { FrontpageVoteringStripItem } from '@/lib/landing/frontpage-data';
 import { FRONTPAGE_SECTION } from '@/lib/landing/frontpage-copy';
 import { routes } from '@/lib/routes';
@@ -36,6 +39,7 @@ function VoteringStripCard({ item }: { item: FrontpageVoteringStripItem }) {
       className={cn(
         frontpageFocusRing,
         'flex min-w-[17rem] shrink-0 snap-start flex-col rounded-2xl border border-border bg-card p-4 transition-colors hover:border-brand/35',
+        'h-full w-full',
       )}
     >
       <div className="flex items-center justify-between gap-2">
@@ -67,20 +71,23 @@ export function FrontpageVoteringStrip({ items, loadFailed }: FrontpageVoteringS
       description="Nylige voteringer i Stortinget — med utfallsmerke og fordeling."
     >
       {loadFailed ? (
-        <FrontpageEmptyState action={{ href: routes.saker, label: 'Se saker' }}>
+        <FrontpageEmptyState
+          title="Kunne ikke laste"
+          action={{ href: routes.saker, label: 'Se saker' }}
+        >
           Voteringsoversikten er midlertidig utilgjengelig.
         </FrontpageEmptyState>
       ) : items.length ? (
-        <div
-          className="-mx-4 flex gap-4 overflow-x-auto px-4 pb-2 snap-x snap-mandatory scroll-px-4 sm:mx-0 sm:px-0"
-          role="list"
+        <WebAnimatedGroup
+          as="ul"
+          asChild="li"
+          preset="slide"
+          className="-mx-4 m-0 flex list-none gap-4 overflow-x-auto px-4 pb-2 snap-x snap-mandatory scroll-px-4 sm:mx-0 sm:px-0"
         >
           {items.map((item) => (
-            <div key={item.issueId} className="snap-start" role="listitem">
-              <VoteringStripCard item={item} />
-            </div>
+            <VoteringStripCard key={item.issueId} item={item} />
           ))}
-        </div>
+        </WebAnimatedGroup>
       ) : (
         <FrontpageEmptyState action={{ href: routes.denneUka, label: 'Se ukeoversikt' }}>
           Ingen nylige voteringer i perioden vi viser her.

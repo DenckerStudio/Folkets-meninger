@@ -8,6 +8,7 @@ export type LandingMenuLink = {
 
 export function landingMenuLinks(isLoggedIn: boolean): LandingMenuLink[] {
   const links: LandingMenuLink[] = [
+    { key: 'forside', label: 'Forside', href: routes.home },
     { key: 'avstemninger', label: 'Avstemninger', href: routes.avstemninger },
     { key: 'blogg', label: 'Blogg', href: routes.blogg },
     { key: 'om-oss', label: 'Om oss', href: routes.omOss },

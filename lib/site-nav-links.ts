@@ -4,6 +4,7 @@ import {
   Calendar,
   FileEdit,
   HelpCircle,
+  Home,
   Lightbulb,
   MessagesSquare,
   Network,
@@ -83,14 +84,24 @@ export const isValgomatActive: NavIsActive = (pathname) =>
 export const isPartikartetActive: NavIsActive = (pathname) =>
   pathname === routes.partikartet || pathname.startsWith(`${routes.partikartet}/`);
 
-export const isOmOssActive: NavIsActive = (pathname) =>
-  pathname === '/' || pathname === routes.home;
+export const isForsideActive: NavIsActive = (pathname) =>
+  pathname === routes.home || pathname === '/';
+
+export const isOmOssActive: NavIsActive = (pathname) => pathname === routes.omOss;
 
 export const isInnsiktActive: NavIsActive = (pathname) =>
   pathname === routes.innsikt || pathname.startsWith(`${routes.innsikt}/`);
 
 export const isAdminActive: NavIsActive = (pathname) =>
   pathname === routes.admin || pathname.startsWith(`${routes.admin}/`);
+
+/** Public marketing home — first in app nav surfaces (not a dashboard route). */
+export const forsideNavItem: SiteNavLinkItem = {
+  title: 'Forside',
+  href: routes.home,
+  icon: Home,
+  isActive: isForsideActive,
+};
 
 /** Core product areas — header primary tabs and top of dashboard sidebar. */
 export const coreNavItems: SiteNavLinkItem[] = [
@@ -199,12 +210,21 @@ export const adminProfileNavItem = {
   isActive: isAdminActive,
 } as const;
 
-/** Flat desktop primary nav — core items only, no «Mer» overflow. */
-export const desktopPrimaryNavLinks: PrimaryNavLink[] = coreNavItems.map((item) => ({
-  label: item.title,
-  href: item.href,
-  isActive: item.isActive ?? (() => false),
-}));
+export const forsidePrimaryNavLink: PrimaryNavLink = {
+  label: forsideNavItem.title,
+  href: forsideNavItem.href,
+  isActive: forsideNavItem.isActive ?? (() => false),
+};
+
+/** Flat desktop primary nav — forside plus core items, no «Mer» overflow. */
+export const desktopPrimaryNavLinks: PrimaryNavLink[] = [
+  forsidePrimaryNavLink,
+  ...coreNavItems.map((item) => ({
+    label: item.title,
+    href: item.href,
+    isActive: item.isActive ?? (() => false),
+  })),
+];
 
 export function headerPrimaryNavLinks(_isLoggedIn: boolean): PrimaryNavLink[] {
   return desktopPrimaryNavLinks;
@@ -215,6 +235,7 @@ export function headerPrimaryNavLinks(_isLoggedIn: boolean): PrimaryNavLink[] {
  * Header primary/Mer are hidden on dashboard routes.
  */
 export const dashboardSidebarNavItems: SiteNavLinkItem[] = [
+  forsideNavItem,
   ...coreNavItems,
   ...extendedNavItems,
   ...accountNavItems,

@@ -6,6 +6,7 @@ import { VisFlereListFooter } from '@/components/dashboard/vis-flere-list-footer
 import { PollCard } from '@/components/polls/poll-card';
 import { useDashboardListPagination } from '@/hooks/use-dashboard-list-pagination';
 import type { PollRecord, PollTotals } from '@/lib/polls/types';
+import { WebAnimatedGroup } from '@/components/motion/web/web-animated-group';
 import { cn } from '@/lib/utils';
 
 export type AvstemningPollCardItem = {
@@ -24,13 +25,13 @@ const SECTION_HEADING_CLASS = 'text-lg font-semibold text-foreground';
 
 function PollCardGrid({ items }: { items: AvstemningPollCardItem[] }) {
   return (
-    <div className="grid gap-3 sm:gap-4">
+    <WebAnimatedGroup as="div" asChild="div" preset="slide" className="grid gap-3 sm:gap-4">
       {items.map((item) => (
         <div key={item.poll.id} data-dashboard-list-item>
           <PollCard poll={item.poll} totals={item.totals} hasVoted={item.hasVoted} />
         </div>
       ))}
-    </div>
+    </WebAnimatedGroup>
   );
 }
 
