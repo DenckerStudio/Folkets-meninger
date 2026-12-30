@@ -10,6 +10,7 @@ import { PostizNativePanel } from '@/components/admin/publishing-studio/postiz-n
 import type { PublishingStudioCapabilities } from '@/lib/admin/publishing-studio/integration-status';
 import { readOpsToolTabParam } from '@/components/admin/ops-tools/admin-placement-ops-tools-section';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
+import { StudioMobileCollapsible } from '@/components/admin/publishing-studio/studio-mobile-collapsible';
 import { cn } from '@/lib/utils';
 
 type Props = {
@@ -121,7 +122,7 @@ export function PublishingOpsToolsSection({
 
   return (
     <section className="space-y-3 border-t border-border pt-8" aria-labelledby="publishing-ops-tools">
-      <div>
+      <div className="hidden lg:block">
         <h2 id="publishing-ops-tools" className="text-lg font-semibold text-foreground">
           Publiseringsverktøy
         </h2>
@@ -129,9 +130,16 @@ export function PublishingOpsToolsSection({
           Shlink, Postiz og Listmonk uten iframe — status, kø og kortlenker på mobilvennlig vis.
         </p>
       </div>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Laster verktøy …</p>}>
-        <PublishingOpsToolsBody capabilities={capabilities} initialTabId={resolvedInitial} />
-      </Suspense>
+      <StudioMobileCollapsible
+        title="Publiseringsverktøy"
+        defaultOpen={false}
+        testId="publishing-ops-tools-collapsible"
+        className="lg:border-0 lg:bg-transparent lg:p-0"
+      >
+        <Suspense fallback={<p className="text-sm text-muted-foreground">Laster verktøy …</p>}>
+          <PublishingOpsToolsBody capabilities={capabilities} initialTabId={resolvedInitial} />
+        </Suspense>
+      </StudioMobileCollapsible>
     </section>
   );
 }

@@ -1,21 +1,23 @@
 'use client';
 
-import { useCallback, useId, useMemo, useState } from 'react';
+import { useCallback, useId, useMemo, useRef, useState } from 'react';
 import { BlogDraftReview } from '@/components/admin/blog-draft-review';
 import { AboutBlogAdminPanels } from '@/components/admin/about-blog-admin-panels';
 import { OrdVsHandlingClient } from '@/components/admin/ord-vs-handling/ord-vs-handling-client';
 import { WeeklyNewsletterBuilder } from '@/components/admin/publishing-studio/weekly-newsletter-builder';
-import { ExternalLink, Loader2, Plus, Sparkles, XCircle } from 'lucide-react';
-import { RedaksjonspultFaktakvitteringPanel } from '@/components/admin/redaksjonspult-faktakvittering-panel';
+import { ExternalLink, Loader2, Plus, Sparkles } from 'lucide-react';
 import { usePublishingStudioTab } from '@/components/admin/publishing-studio/use-publishing-studio-tab';
 import { PublishingIntegrationStatusBanner } from '@/components/admin/publishing-studio/integration-status-banner';
+import { SomeDraftEditorPanel } from '@/components/admin/publishing-studio/some-draft-editor-panel';
+import { StudioActionStatus } from '@/components/admin/publishing-studio/studio-action-status';
+import { StudioMobileCollapsible } from '@/components/admin/publishing-studio/studio-mobile-collapsible';
 import { NewsletterEmailPreview } from '@/components/admin/publishing-studio/newsletter-email-preview';
 import { WeeklyHtmlSandboxPreview } from '@/components/admin/publishing-studio/weekly-html-sandbox-preview';
-import { SomeChannelPreviewCard } from '@/components/admin/publishing-studio/some-channel-preview';
 import { WorkflowStatusBadge } from '@/components/admin/publishing-studio/workflow-status-badge';
 import { PublishingCaseSuggestionsPanel } from '@/components/admin/publishing-studio/publishing-case-suggestions-panel';
 import { SomeDraftsInbox } from '@/components/admin/publishing-studio/some-drafts-inbox';
 import { ShortLinkCopyButton } from '@/components/admin/publishing-studio/short-link-copy-button';
+import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { publishingDraftApprovedForExternalSync } from '@/lib/admin/publishing-studio/draft-state';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
 import { Button } from '@/components/ui/button';
@@ -25,7 +27,6 @@ import Link from 'next/link';
 import {
   PUBLISHING_STUDIO_UI_SOME_CHANNELS,
   PUBLISHING_SOME_CHANNELS,
-  SOME_CHANNEL_LABELS,
   isPublishingStudioUiSomeChannel,
   checkSomeHashtags,
   checkSomeLinkUrl,
@@ -125,6 +126,9 @@ export function PublishingStudioClient({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [messageTone, setMessageTone] = useState<'success' | 'error' | 'info'>('info');
+  const [someSheetOpen, setSomeSheetOpen] = useState(false);
+  const listScrollYRef = useRef(0);
+  const [caseSuggestionsCount, setCaseSuggestionsCount] = useState(0);
 
   const setStudioMessage = useCallback((text: string | null, tone: 'success' | 'error' | 'info') => {
     setMessage(text);
@@ -198,6 +202,69 @@ export function PublishingStudioClient({
     });
   }, []);
 
+  const someFormDirty = useMemo(() => {
+    if (!selectedSome) return false;
+    const formTags = someForm.hashtagsText.split(/\s+/).filter(Boolean).join(' ');
+    const draftTags = selectedSome.hashtags.join(' ');
+    const formScheduled = fromLocalInputValue(someForm.scheduledAtLocal);
+    const draftScheduled = selectedSome.scheduledAt ?? null;
+    const threadEqual =
+      JSON.stringify(someForm.threadParts) ===
+      JSON.stringify(
+        selectedSome.threadParts.length > 0
+          ? [...selectedSome.threadParts].sort((a, b) => a.partIndex - b.partIndex)
+          : [{ partIndex: 0, bodyText: selectedSome.bodyText }],
+      );
+    return (
+      someForm.channel !== selectedSome.channel ||
+      !threadEqual ||
+      (someForm.linkUrl ?? '') !== (selectedSome.linkUrl ?? '') ||
+      formTags !== draftTags ||
+      (someForm.relatedTitle ?? '') !== (selectedSome.relatedTitle ?? '') ||
+      someForm.relatedKind !== selectedSome.relatedKind ||
+      (someForm.relatedId ?? '') !== (selectedSome.relatedId ?? '') ||
+      (formScheduled ?? null) !== (draftScheduled ?? null)
+    );
+  }, [selectedSome, someForm]);
+
+  const openSomeSheetIfMobile = useCallback(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setSomeSheetOpen(true);
+    }
+  }, []);
+
+  const handleSomeDraftSelect = useCallback(
+    (draft: SomeDraftRow) => {
+      listScrollYRef.current = typeof window !== 'undefined' ? window.scrollY : 0;
+      setSelectedSomeId(draft.id);
+      syncSomeForm(draft);
+      openSomeSheetIfMobile();
+    },
+    [openSomeSheetIfMobile, syncSomeForm],
+  );
+
+  const handleSomeSheetOpenChange = useCallback(
+    (open: boolean) => {
+      if (open) {
+        listScrollYRef.current = typeof window !== 'undefined' ? window.scrollY : 0;
+        setSomeSheetOpen(true);
+        return;
+      }
+      if (someFormDirty) {
+        const confirmClose = window.confirm(
+          'Du har ulagrede endringer. Vil du lukke uten å lagre?',
+        );
+        if (!confirmClose) return;
+      }
+      setSomeSheetOpen(false);
+      const y = listScrollYRef.current;
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: y, left: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+      });
+    },
+    [someFormDirty],
+  );
+
   const syncNewsletterForm = useCallback((draft: NewsletterDraftRow | null) => {
     if (!draft) return;
     setNewsletterForm({
@@ -268,6 +335,7 @@ export function PublishingStudioClient({
         if (listJson.drafts[0]) {
           setSelectedSomeId(listJson.drafts[0].id);
           syncSomeForm(listJson.drafts[0]);
+          openSomeSheetIfMobile();
         }
       }
       setStudioMessage(
@@ -299,6 +367,7 @@ export function PublishingStudioClient({
       }
       setSomeDrafts((prev) => prev.filter((d) => d.id !== selectedSome.id));
       setSelectedSomeId(null);
+      setSomeSheetOpen(false);
       setStudioMessage('Utkastet er avvist og skjules fra listen.', 'success');
     } finally {
       setBusy(false);
@@ -346,6 +415,7 @@ export function PublishingStudioClient({
       setSomeDrafts((prev) => [json.data!.draft!, ...prev]);
       setSelectedSomeId(json.data.draft.id);
       syncSomeForm(json.data.draft);
+      openSomeSheetIfMobile();
       setStudioMessage('SoMe-utkast opprettet.', 'success');
     } catch {
       setStudioMessage('Kunne ikke opprette SoMe-utkast — nettverksfeil. Prøv igjen.', 'error');
@@ -654,335 +724,170 @@ export function PublishingStudioClient({
         />
       ) : tab === 'some' ? (
         <section
-          className="grid gap-6 lg:grid-cols-[minmax(0,min(22rem,100%))_minmax(0,1fr)]"
+          className="space-y-3 lg:grid lg:grid-cols-[minmax(0,min(22rem,100%))_minmax(0,1fr)] lg:gap-6 lg:space-y-0"
           aria-labelledby={`${tablistId}-some`}
         >
-          <SomeDraftsInbox
-            drafts={someDrafts}
-            selectedId={selectedSomeId}
-            onSelect={(draft) => {
-              setSelectedSomeId(draft.id);
-              syncSomeForm(draft);
-            }}
-            headerSlot={
-              <>
-                <h3 id={`${tablistId}-some`} className="text-base font-semibold text-foreground">
-                  Dine SoMe-utkast
-                </h3>
-                {someTableMissing ? (
-                  <p className="text-sm text-muted-foreground">
-                    Tabellen for SoMe-utkast mangler (venter på database-migrering).
-                  </p>
-                ) : null}
-                <div className="flex flex-col gap-2 sm:flex-row lg:flex-col">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="min-h-11 w-full justify-start gap-2"
-                    disabled={busy || someTableMissing}
-                    onClick={() => void createSomeDraft()}
+          <div className="min-w-0 space-y-3">
+            <SomeDraftsInbox
+              drafts={someDrafts}
+              selectedId={selectedSomeId}
+              onSelect={handleSomeDraftSelect}
+              headerSlot={
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3
+                      id={`${tablistId}-some`}
+                      className="text-base font-semibold text-foreground"
+                    >
+                      Dine SoMe-utkast
+                    </h3>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="min-h-10 shrink-0 gap-1.5"
+                      disabled={busy || someTableMissing}
+                      data-testid="some-drafts-new-button"
+                      onClick={() => void createSomeDraft()}
+                    >
+                      <Plus className="size-4" aria-hidden />
+                      Nytt utkast
+                    </Button>
+                  </div>
+                  {someTableMissing ? (
+                    <p className="text-sm text-muted-foreground">
+                      Tabellen for SoMe-utkast mangler (venter på database-migrering).
+                    </p>
+                  ) : null}
+                  <StudioMobileCollapsible
+                    title="Generer forslag (X + Bluesky)"
+                    defaultOpen={false}
+                    testId="some-motor-collapsible"
+                    className="lg:hidden"
                   >
-                    <Plus className="size-4" aria-hidden />
-                    Nytt utkast
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className="min-h-11 w-full justify-start gap-2"
-                    disabled={busy || someTableMissing}
-                    onClick={() => void runSomeMotor()}
-                  >
-                    <Sparkles className="size-4" aria-hidden />
-                    Generer forslag (X + Bluesky)
-                  </Button>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Motoren lager kun lokale utkast. Postiz får innlegg først når du selv trykker «Send
-                  som utkast til Postiz» — ingen automatisk publisering.
-                </p>
-              </>
-            }
-          />
+                    <div className="space-y-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        className="min-h-11 w-full justify-start gap-2"
+                        disabled={busy || someTableMissing}
+                        onClick={() => void runSomeMotor()}
+                      >
+                        <Sparkles className="size-4" aria-hidden />
+                        Kjør motoren
+                      </Button>
+                      <p className="text-xs text-muted-foreground">
+                        Motoren lager kun lokale utkast. Ingen automatisk publisering til Postiz.
+                      </p>
+                    </div>
+                  </StudioMobileCollapsible>
+                  <div className="hidden flex-col gap-2 lg:flex">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="min-h-11 w-full justify-start gap-2"
+                      disabled={busy || someTableMissing}
+                      onClick={() => void runSomeMotor()}
+                    >
+                      <Sparkles className="size-4" aria-hidden />
+                      Generer forslag (X + Bluesky)
+                    </Button>
+                    <p className="text-xs text-muted-foreground">
+                      Motoren lager kun lokale utkast. Postiz får innlegg først når du selv trykker
+                      «Send som utkast til Postiz» — ingen automatisk publisering.
+                    </p>
+                  </div>
+                </>
+              }
+            />
+            {!someTableMissing ? (
+              <StudioMobileCollapsible
+                className="lg:hidden"
+                title="Sakforslag og planlagte innlegg"
+                count={caseSuggestionsCount}
+                defaultOpen={false}
+                testId="some-case-suggestions-mobile"
+              >
+                <PublishingCaseSuggestionsPanel onSummaryChange={setCaseSuggestionsCount} />
+              </StudioMobileCollapsible>
+            ) : null}
+          </div>
 
-          <div className="space-y-6">
-            {!someTableMissing ? <PublishingCaseSuggestionsPanel /> : null}
+          <div className="hidden space-y-6 lg:block">
+            {!someTableMissing ? (
+              <PublishingCaseSuggestionsPanel onSummaryChange={setCaseSuggestionsCount} />
+            ) : null}
             {!selectedSome ? (
               <p className="text-sm text-muted-foreground">
                 Velg et utkast eller opprett et nytt for å begynne.
               </p>
             ) : (
-              <>
-                <WorkflowStatusBadge
-                  status={selectedSome.workflowStatus}
-                  scheduledAt={selectedSome.scheduledAt}
-                />
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div className="space-y-4">
-                    <div className="space-y-2">
-                      <label htmlFor="some-channel" className="text-sm font-medium text-foreground">
-                        Kanal
-                      </label>
-                      <select
-                        id="some-channel"
-                        className="flex min-h-11 w-full rounded-md border border-border bg-background px-3 text-sm"
-                        value={someForm.channel}
-                        onChange={(event) =>
-                          setSomeForm((prev) => ({
-                            ...prev,
-                            channel: event.target.value as PublishingSomeChannel,
-                          }))
-                        }
-                      >
-                        {someChannelOptions.map((channel) => (
-                          <option key={channel} value={channel}>
-                            {SOME_CHANNEL_LABELS[channel]}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="space-y-3">
-                      <p className="text-sm font-medium text-foreground">Tråd (publiseres som skrevet)</p>
-                      {someForm.threadParts.map((part, index) => (
-                        <div key={part.partIndex} className="space-y-2">
-                          <label
-                            htmlFor={index === 0 ? 'some-body' : `some-thread-${part.partIndex}`}
-                            className="text-xs font-medium text-muted-foreground"
-                          >
-                            Del {index + 1}
-                          </label>
-                          <Textarea
-                            id={index === 0 ? 'some-body' : `some-thread-${part.partIndex}`}
-                            rows={index === 0 ? 6 : 5}
-                            value={part.bodyText}
-                            onChange={(event) =>
-                              setSomeForm((prev) => {
-                                const threadParts = prev.threadParts.map((p, i) =>
-                                  i === index ? { ...p, bodyText: event.target.value } : p,
-                                );
-                                const bodyText =
-                                  index === 0
-                                    ? event.target.value
-                                    : (threadParts[0]?.bodyText ?? prev.bodyText);
-                                return { ...prev, threadParts, bodyText };
-                              })
-                            }
-                          />
-                        </div>
-                      ))}
-                    </div>
-                    <div className="space-y-2">
-                      <label htmlFor="some-link" className="text-sm font-medium text-foreground">
-                        Lenke til sak eller artikkel
-                      </label>
-                      <Input
-                        id="some-link"
-                        value={someForm.linkUrl}
-                        onChange={(event) =>
-                          setSomeForm((prev) => ({ ...prev, linkUrl: event.target.value }))
-                        }
-                        placeholder={`${PUBLIC_APP_URL}/blogg/…`}
-                      />
-                      <p
-                        className={cn(
-                          'text-xs',
-                          linkCheck.ok ? 'text-muted-foreground' : 'text-destructive',
-                        )}
-                      >
-                        {linkCheck.message}
-                      </p>
-                      <ShortLinkCopyButton
-                        longUrl={someForm.linkUrl}
-                        tags={['some', 'publiseringsstudio']}
-                        disabled={busy || !linkCheck.ok}
-                        onShortUrl={(shortUrl) =>
-                          setSomeForm((prev) => ({ ...prev, linkUrl: shortUrl }))
-                        }
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <label htmlFor="some-tags" className="text-sm font-medium text-foreground">
-                        Emneknagger
-                      </label>
-                      <Input
-                        id="some-tags"
-                        value={someForm.hashtagsText}
-                        onChange={(event) =>
-                          setSomeForm((prev) => ({ ...prev, hashtagsText: event.target.value }))
-                        }
-                        placeholder="#folketsmeninger #stortinget"
-                      />
-                      <p
-                        className={cn(
-                          'text-xs',
-                          hashtagCheck.ok ? 'text-muted-foreground' : 'text-destructive',
-                        )}
-                      >
-                        {hashtagCheck.message}
-                      </p>
-                    </div>
-                    {postizCalendarConfigured && somePostsTodayOslo >= 1 ? (
-                      <p className="text-sm text-muted-foreground">
-                        {somePostsTodayOslo === 1
-                          ? 'Det finnes allerede 1 SoMe-innlegg publisert eller planlagt i dag (Europe/Oslo). Standardforslag er i morgen kl. 08:00.'
-                          : `Det finnes allerede ${somePostsTodayOslo} SoMe-innlegg publisert eller planlagt i dag (Europe/Oslo). Standardforslag er i morgen kl. 08:00.`}
-                      </p>
-                    ) : null}
-                    <div className="space-y-2">
-                      <label htmlFor="some-schedule" className="text-sm font-medium text-foreground">
-                        Planlagt tid (Europe/Oslo)
-                      </label>
-                      <Input
-                        id="some-schedule"
-                        type="datetime-local"
-                        value={someForm.scheduledAtLocal}
-                        onChange={(event) =>
-                          setSomeForm((prev) => ({
-                            ...prev,
-                            scheduledAtLocal: event.target.value,
-                          }))
-                        }
-                      />
-                    </div>
-                    <h4 className="text-sm font-medium text-foreground">Kobling til innhold</h4>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      <Input
-                        aria-label="Koblingstype"
-                        value={someForm.relatedKind ?? ''}
-                        placeholder="blog eller sak"
-                        onChange={(event) => {
-                          const value = event.target.value.trim();
-                          setSomeForm((prev) => ({
-                            ...prev,
-                            relatedKind: value === 'blog' || value === 'sak' ? value : null,
-                          }));
-                        }}
-                      />
-                      <Input
-                        aria-label="Koblings-id"
-                        value={someForm.relatedId}
-                        onChange={(event) =>
-                          setSomeForm((prev) => ({ ...prev, relatedId: event.target.value }))
-                        }
-                      />
-                    </div>
-                    <Input
-                      aria-label="Tittel på koblet innhold"
-                      value={someForm.relatedTitle}
-                      onChange={(event) =>
-                        setSomeForm((prev) => ({ ...prev, relatedTitle: event.target.value }))
-                      }
-                    />
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        className="min-h-11"
-                        disabled={busy || someTableMissing}
-                        onClick={() => void saveSomeDraft()}
-                      >
-                        {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-                        Lagre utkast
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        className="min-h-11"
-                        disabled={
-                          busy ||
-                          someTableMissing ||
-                          selectedSome?.workflowStatus === 'til_godkjenning' ||
-                          selectedSome?.workflowStatus === 'godkjent'
-                        }
-                        onClick={() => void submitSomeForApproval()}
-                      >
-                        Send til utkastkø
-                      </Button>
-                      {selectedSome?.workflowStatus === 'til_godkjenning' ? (
-                        <Link
-                          href={`${adminHubRoutes.godkjenning}?type=publisering&item=${encodeURIComponent(`some-utkast:${selectedSome.id}`)}`}
-                          className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm font-medium text-brand hover:bg-muted"
-                        >
-                          Åpne i utkastkøen
-                        </Link>
-                      ) : null}
-                      {capabilities.some.postizSyncAvailable ? (
-                        <>
-                          <Button
-                            type="button"
-                            className="min-h-11"
-                            disabled={busy || someTableMissing || !someExternallyApproved}
-                            onClick={() => void sendSomeDraftToPostiz()}
-                          >
-                            Send som utkast til Postiz
-                          </Button>
-                        </>
-                      ) : (
-                        <p className="text-xs text-destructive">
-                          Postiz-synk mangler — sett POSTIZ_API_URL eller POSTIZ_ADMIN_URL,
-                          POSTIZ_API_KEY og POSTIZ_INTEGRATION_ID_* i miljøet.
-                        </p>
-                      )}
-                      {capabilities.some.postizAdminUrl ? (
-                        <a
-                          href={capabilities.some.postizAdminUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border px-4 text-sm font-medium text-foreground hover:bg-muted"
-                        >
-                          Åpne Postiz
-                          <ExternalLink className="size-4" aria-hidden />
-                        </a>
-                      ) : null}
-                    </div>
-                    {message ? (
-                      <StudioActionStatus
-                        message={message}
-                        tone={messageTone}
-                        className="md:hidden"
-                      />
-                    ) : null}
-                    {!someExternallyApproved ? (
-                      <p className="text-xs text-muted-foreground">
-                        Postiz-knappene aktiveres etter godkjenning i{' '}
-                        <Link href={adminHubRoutes.godkjenning} className="text-brand underline">
-                          utkastkøen
-                        </Link>
-                        .
-                      </p>
-                    ) : (
-                      <p className="text-xs text-muted-foreground">
-                        Ingenting sendes til Postiz uten at du trykker en av Postiz-knappene over.
-                        Standard er utkast — planlegging krever eget valg.
-                      </p>
-                    )}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="min-h-11 gap-2 text-destructive hover:text-destructive"
-                      disabled={busy || someTableMissing}
-                      onClick={() => void rejectSomeDraft()}
-                    >
-                      <XCircle className="size-4" aria-hidden />
-                      Avvis utkast
-                    </Button>
-                    <div className="border-t border-border pt-4">
-                      <h4 className="text-sm font-semibold text-foreground">Intern faktakvittering</h4>
-                      <RedaksjonspultFaktakvitteringPanel
-                        parsed={selectedSomeFactReceipt}
-                        className="mt-3"
-                      />
-                    </div>
-                  </div>
-                  <SomeChannelPreviewCard
-                    channel={someForm.channel}
-                    composedText={composedSome}
-                    lengthStatus={lengthInfo.status}
-                    length={lengthInfo.length}
-                    limit={lengthInfo.limit}
-                  />
-                </div>
-              </>
+              <SomeDraftEditorPanel
+                selectedSome={selectedSome}
+                someForm={someForm}
+                setSomeForm={setSomeForm}
+                someChannelOptions={someChannelOptions}
+                composedSome={composedSome}
+                lengthInfo={lengthInfo}
+                linkCheck={linkCheck}
+                hashtagCheck={hashtagCheck}
+                selectedSomeFactReceipt={selectedSomeFactReceipt}
+                busy={busy}
+                someTableMissing={someTableMissing}
+                someExternallyApproved={someExternallyApproved}
+                capabilities={capabilities}
+                somePostsTodayOslo={somePostsTodayOslo}
+                postizCalendarConfigured={postizCalendarConfigured}
+                message={message}
+                messageTone={messageTone}
+                onSave={() => void saveSomeDraft()}
+                onSubmitForApproval={() => void submitSomeForApproval()}
+                onSendToPostiz={() => void sendSomeDraftToPostiz()}
+                onReject={() => void rejectSomeDraft()}
+              />
             )}
           </div>
+
+          <Sheet open={someSheetOpen} onOpenChange={handleSomeSheetOpenChange}>
+            <SheetContent
+              side="bottom"
+              className="z-[60] max-h-[min(92dvh,48rem)] gap-0 overflow-hidden p-0 pb-[calc(var(--admin-mobile-bottom-nav-height,3.5rem)+env(safe-area-inset-bottom))] lg:hidden"
+              data-testid="some-draft-editor-sheet"
+            >
+              <div className="max-h-[inherit] overflow-y-auto overscroll-contain px-4 pb-4 pt-2">
+                {selectedSome ? (
+                  <SomeDraftEditorPanel
+                    selectedSome={selectedSome}
+                    someForm={someForm}
+                    setSomeForm={setSomeForm}
+                    someChannelOptions={someChannelOptions}
+                    composedSome={composedSome}
+                    lengthInfo={lengthInfo}
+                    linkCheck={linkCheck}
+                    hashtagCheck={hashtagCheck}
+                    selectedSomeFactReceipt={selectedSomeFactReceipt}
+                    busy={busy}
+                    someTableMissing={someTableMissing}
+                    someExternallyApproved={someExternallyApproved}
+                    capabilities={capabilities}
+                    somePostsTodayOslo={somePostsTodayOslo}
+                    postizCalendarConfigured={postizCalendarConfigured}
+                    message={message}
+                    messageTone={messageTone}
+                    collapsibleExtras
+                    onSave={() => void saveSomeDraft()}
+                    onSubmitForApproval={() => void submitSomeForApproval()}
+                    onSendToPostiz={() => void sendSomeDraftToPostiz()}
+                    onReject={() => void rejectSomeDraft()}
+                  />
+                ) : (
+                  <p className="py-8 text-sm text-muted-foreground">
+                    Velg et utkast i listen for å redigere.
+                  </p>
+                )}
+              </div>
+            </SheetContent>
+          </Sheet>
         </section>
       ) : (
         <section
@@ -1383,34 +1288,6 @@ function BlogShortLinkField() {
   );
 }
 
-function StudioActionStatus({
-  message,
-  tone,
-  className,
-}: {
-  message: string;
-  tone: 'success' | 'error' | 'info';
-  className?: string;
-}) {
-  return (
-    <p
-      className={cn(
-        'rounded-lg border px-3 py-2 text-sm',
-        tone === 'error'
-          ? 'border-destructive/40 bg-destructive/10 text-destructive'
-          : tone === 'success'
-            ? 'border-border bg-muted/40 text-foreground'
-            : 'border-border text-muted-foreground',
-        className,
-      )}
-      role="status"
-      aria-live="polite"
-      data-testid="publiseringsstudio-action-status"
-    >
-      {message}
-    </p>
-  );
-}
 
 async function readPublishingStudioJson<T>(
   res: Response,

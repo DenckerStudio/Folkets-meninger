@@ -70,8 +70,9 @@ assert.deepEqual(
 );
 assert.equal(groups[0]?.drafts.length, 4);
 
-const collapsed = visibleDraftsInGroup(groups[0]!.drafts, false, 2);
+const collapsed = visibleDraftsInGroup(groups[0]!.drafts, 2, 2);
 assert.equal(collapsed.visible.length, 2);
 assert.equal(collapsed.hiddenCount, 2);
+assert.equal(collapsed.canShowFewer, false);
 
 console.log('lib/admin/publishing-studio/some-drafts-inbox.test.ts: ok');

@@ -25,7 +25,11 @@ type ScheduledJob = {
   scheduledAt: string | null;
 };
 
-export function PublishingCaseSuggestionsPanel() {
+type Props = {
+  onSummaryChange?: (count: number) => void;
+};
+
+export function PublishingCaseSuggestionsPanel({ onSummaryChange }: Props) {
   const [suggestions, setSuggestions] = useState<SomeCaseSuggestion[]>([]);
   const [jobs, setJobs] = useState<ScheduledJob[]>([]);
   const [modalSuggestion, setModalSuggestion] = useState<SomeCaseSuggestion | null>(null);
@@ -36,6 +40,10 @@ export function PublishingCaseSuggestionsPanel() {
     () => expandStoredTrialPicksForDisplay(trialPickRows, suggestions),
     [trialPickRows, suggestions],
   );
+
+  useEffect(() => {
+    onSummaryChange?.(suggestions.length + jobs.length + trialPickItems.length);
+  }, [jobs.length, onSummaryChange, suggestions.length, trialPickItems.length]);
 
   const load = useCallback(async () => {
     const [sRes, jRes] = await Promise.all([

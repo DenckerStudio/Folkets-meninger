@@ -1,3 +1,5 @@
+import type { PublishingSomeChannel } from '@/lib/admin/publishing-studio/channels';
+import type { PublishingWorkflowStatus } from '@/lib/admin/publishing-studio/draft-state';
 import type { SomeDraftRow } from '@/lib/admin/publishing-studio/service';
 
 const base = {
@@ -6,7 +8,7 @@ const base = {
   relatedKind: 'sak' as const,
   relatedId: 'energi-2030',
   relatedTitle: 'Energi og nett i 2030',
-  scheduledAt: null,
+  scheduledAt: null as string | null,
   postizDraftRef: null,
   generationFingerprint: 'sak:energi-2030',
   autoSourceKind: 'stortinget_activity',
@@ -17,69 +19,37 @@ const base = {
   createdAt: '2026-12-28T08:00:00.000Z',
 };
 
-/** Realistiske SoMe-utkast for E2E av innboks (kun lokale utkast). */
-export const SOME_DRAFTS_INBOX_E2E_FIXTURES: SomeDraftRow[] = [
-  {
-    id: 'e2e-some-1',
-    channel: 'x',
-    workflowStatus: 'draft',
-    bodyText: 'Stortinget skal votere over energiloven. Les mer og si din mening.',
-    updatedAt: '2026-12-30T09:00:00.000Z',
-    ...base,
-  },
-  {
-    id: 'e2e-some-2',
-    channel: 'x',
-    workflowStatus: 'draft',
-    bodyText: 'Andre vinkel: Hva betyr det for strømprisene der du bor?',
-    updatedAt: '2026-12-29T14:00:00.000Z',
-    ...base,
-    relatedTitle: 'Strømpris og forbruk',
-    relatedId: 'strom-2026',
-  },
-  {
-    id: 'e2e-some-3',
-    channel: 'x',
-    workflowStatus: 'til_godkjenning',
-    bodyText: 'Kort oppsummert: tre partier er uenige om utslippsmål.',
-    updatedAt: '2026-12-28T11:00:00.000Z',
-    ...base,
-  },
-  {
-    id: 'e2e-some-4',
-    channel: 'x',
-    workflowStatus: 'scheduled',
-    bodyText: 'Planlagt påminnelse før votering.',
-    updatedAt: '2026-12-27T16:00:00.000Z',
-    ...base,
-    scheduledAt: '2027-01-05T07:00:00.000Z',
-  },
-  {
-    id: 'e2e-some-5',
-    channel: 'x',
-    workflowStatus: 'avvist',
-    bodyText: 'Avvist utkast med for tynn tekst.',
-    updatedAt: '2026-12-26T10:00:00.000Z',
-    ...base,
-    relatedTitle: 'Avvist eksempel',
-  },
-  {
-    id: 'e2e-some-6',
-    channel: 'bluesky',
-    workflowStatus: 'draft',
-    bodyText: 'Bluesky-variant om energidebatten — mer uformell tone.',
-    updatedAt: '2026-12-30T08:30:00.000Z',
-    ...base,
-  },
-  {
-    id: 'e2e-some-7',
-    channel: 'bluesky',
-    workflowStatus: 'godkjent',
-    bodyText: 'Godkjent utkast klar for manuell Postiz-overføring.',
-    updatedAt: '2026-12-25T12:00:00.000Z',
-    ...base,
-    linkUrl: 'https://www.folkets-meninger.no/blogg/ukens-oppsummering',
-    relatedKind: 'blog',
-    relatedTitle: 'Ukens oppsummering',
-  },
+const CHANNELS: PublishingSomeChannel[] = ['x', 'bluesky', 'facebook', 'linkedin'];
+const STATUSES: PublishingWorkflowStatus[] = [
+  'draft',
+  'til_godkjenning',
+  'godkjent',
+  'scheduled',
+  'avvist',
 ];
+
+function draftForIndex(index: number): SomeDraftRow {
+  const channel = CHANNELS[index % CHANNELS.length]!;
+  const workflowStatus = STATUSES[index % STATUSES.length]!;
+  const id = `e2e-some-${index + 1}`;
+  return {
+    ...base,
+    id,
+    channel,
+    workflowStatus,
+    bodyText: `Utkast ${id} på ${channel} — ${workflowStatus}. Kort tekst for innboks.`,
+    updatedAt: new Date(Date.UTC(2026, 11, 30 - (index % 12), 8 + (index % 10), 0)).toISOString(),
+    scheduledAt:
+      workflowStatus === 'scheduled'
+        ? new Date(Date.UTC(2027, 0, 5 + (index % 5), 7, 0)).toISOString()
+        : null,
+    relatedTitle:
+      index % 3 === 0 ? 'Energi og nett i 2030' : index % 3 === 1 ? 'Strømpris og forbruk' : 'Klima og transport',
+    relatedId: index % 2 === 0 ? 'energi-2030' : 'klima-2026',
+  };
+}
+
+/** 30 lokale SoMe-utkast for E2E (alle kanaler, blandede statuser). */
+export const SOME_DRAFTS_INBOX_E2E_FIXTURES: SomeDraftRow[] = Array.from({ length: 30 }, (_, i) =>
+  draftForIndex(i),
+);

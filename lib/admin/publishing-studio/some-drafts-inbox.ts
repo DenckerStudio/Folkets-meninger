@@ -9,7 +9,9 @@ import {
 } from '@/lib/admin/publishing-studio/draft-state';
 import type { SomeDraftRow } from '@/lib/admin/publishing-studio/service';
 
-export const SOME_DRAFTS_INBOX_GROUP_COLLAPSE_DEFAULT = 4;
+export const SOME_DRAFTS_INBOX_GROUP_COLLAPSE_DEFAULT = 2;
+
+export const SOME_DRAFTS_INBOX_GROUP_EXPAND_BATCH = 2;
 
 export type SomeDraftsStatusFilter = 'alle' | PublishingWorkflowStatus;
 
@@ -28,6 +30,10 @@ export const SOME_DRAFTS_PLATFORM_FILTER_OPTIONS: SomeDraftsPlatformFilter[] = [
   'alle',
   ...PUBLISHING_SOME_CHANNELS,
 ];
+
+export function someDraftInboxStatusLabel(status: PublishingWorkflowStatus): string {
+  return SOME_DRAFTS_STATUS_FILTER_LABELS[status];
+}
 
 export function someDraftDisplayStatus(draft: SomeDraftRow): PublishingWorkflowStatus {
   return resolveWorkflowStatus({
@@ -53,6 +59,18 @@ export function someDraftSourceLabel(draft: SomeDraftRow): string {
   if (draft.relatedKind === 'debatten') return 'Debatten';
   if (draft.relatedKind === 'search') return 'Søk';
   return 'Uten kilde';
+}
+
+export function fullTextOfSomeDraft(draft: SomeDraftRow): string {
+  return (
+    [...draft.threadParts]
+      .sort((a, b) => a.partIndex - b.partIndex)
+      .map((p) => p.bodyText.trim())
+      .filter(Boolean)
+      .join('\n\n') ||
+    draft.bodyText.trim() ||
+    'Tomt utkast'
+  );
 }
 
 export function filterSomeDraftsForInbox(
@@ -81,6 +99,38 @@ export function filterSomeDraftsForInbox(
   });
 }
 
+export function countSomeDraftsByChannel(
+  drafts: SomeDraftRow[],
+  query: string,
+  status: SomeDraftsStatusFilter,
+): Partial<Record<PublishingSomeChannel, number>> {
+  const counts: Partial<Record<PublishingSomeChannel, number>> = {};
+  for (const draft of drafts) {
+    if (status !== 'alle' && someDraftDisplayStatus(draft) !== status) continue;
+    if (query.trim()) {
+      const haystack = [
+        draft.bodyText,
+        draft.relatedTitle,
+        draft.linkUrl,
+        draft.relatedId,
+        SOME_CHANNEL_LABELS[draft.channel],
+        draft.hashtags.join(' '),
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      if (!haystack.includes(query.trim().toLowerCase())) continue;
+    }
+    counts[draft.channel] = (counts[draft.channel] ?? 0) + 1;
+  }
+  return counts;
+}
+
+export function platformChipOrderFromDrafts(drafts: SomeDraftRow[]): PublishingSomeChannel[] {
+  const present = new Set(drafts.map((d) => d.channel));
+  return PUBLISHING_SOME_CHANNELS.filter((ch) => present.has(ch));
+}
+
 export type SomeDraftsChannelGroup = {
   channel: PublishingSomeChannel;
   label: string;
@@ -105,11 +155,41 @@ export function groupSomeDraftsByChannel(drafts: SomeDraftRow[]): SomeDraftsChan
 
 export function visibleDraftsInGroup(
   drafts: SomeDraftRow[],
-  expanded: boolean,
-  limit = SOME_DRAFTS_INBOX_GROUP_COLLAPSE_DEFAULT,
-): { visible: SomeDraftRow[]; hiddenCount: number } {
-  if (expanded || drafts.length <= limit) {
-    return { visible: drafts, hiddenCount: 0 };
+  visibleCount: number,
+  defaultLimit = SOME_DRAFTS_INBOX_GROUP_COLLAPSE_DEFAULT,
+): { visible: SomeDraftRow[]; hiddenCount: number; canShowFewer: boolean } {
+  const limit = Math.max(defaultLimit, visibleCount);
+  if (drafts.length <= limit) {
+    return {
+      visible: drafts,
+      hiddenCount: 0,
+      canShowFewer: limit > defaultLimit,
+    };
   }
-  return { visible: drafts.slice(0, limit), hiddenCount: drafts.length - limit };
+  return {
+    visible: drafts.slice(0, limit),
+    hiddenCount: drafts.length - limit,
+    canShowFewer: limit > defaultLimit,
+  };
+}
+
+export function countRenderedSomeDraftCards(input: {
+  filteredDrafts: SomeDraftRow[];
+  platformFilter: SomeDraftsPlatformFilter;
+  groups: SomeDraftsChannelGroup[];
+  perChannelVisible: Partial<Record<PublishingSomeChannel, number>>;
+  collapsedChannels: ReadonlySet<PublishingSomeChannel>;
+}): number {
+  const { filteredDrafts, platformFilter, groups, perChannelVisible, collapsedChannels } = input;
+  if (platformFilter !== 'alle') {
+    return filteredDrafts.length;
+  }
+  let total = 0;
+  for (const group of groups) {
+    if (collapsedChannels.has(group.channel)) continue;
+    const shown =
+      perChannelVisible[group.channel] ?? SOME_DRAFTS_INBOX_GROUP_COLLAPSE_DEFAULT;
+    total += Math.min(group.drafts.length, Math.max(SOME_DRAFTS_INBOX_GROUP_COLLAPSE_DEFAULT, shown));
+  }
+  return total;
 }
