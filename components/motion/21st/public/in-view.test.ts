@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const src = readFileSync(join(process.cwd(), 'components/motion/web/web-in-view.tsx'), 'utf8');
+const src = readFileSync(join(process.cwd(), 'components/motion/21st/public/in-view.tsx'), 'utf8');
 
 assert.match(src, /AT_REST.*opacity:\s*1/, 'at-rest state keeps full opacity');
 assert.doesNotMatch(

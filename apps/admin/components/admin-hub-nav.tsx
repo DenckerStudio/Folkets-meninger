@@ -15,6 +15,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/components/ui/sidebar';
+import { cn } from '@/lib/utils';
 
 type AdminHubNavProps = {
   navBadgeCounts?: Record<string, number>;
@@ -61,7 +62,13 @@ export function AdminHubNav({ navBadgeCounts = {}, cmsLink = null }: AdminHubNav
                       <span>{item.title}</span>
                     </SidebarMenuButton>
                     {badge > 0 ? (
-                      <SidebarMenuBadge className="bg-brand text-white">
+                      <SidebarMenuBadge
+                        className={cn(
+                          active
+                            ? 'bg-background text-brand ring-1 ring-brand/30'
+                            : 'bg-brand text-brand-foreground',
+                        )}
+                      >
                         {badge > 99 ? '99+' : badge}
                       </SidebarMenuBadge>
                     ) : null}

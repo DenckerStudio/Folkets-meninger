@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const src = readFileSync(
-  join(process.cwd(), 'components/motion/web/web-number-ticker.tsx'),
+  join(process.cwd(), 'components/motion/21st/public/number-ticker.tsx'),
   'utf8',
 );
 
