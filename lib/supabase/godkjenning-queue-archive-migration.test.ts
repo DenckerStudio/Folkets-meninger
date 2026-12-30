@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+const root = join(import.meta.dirname, '../..');
 const migrationPath = join(
-  process.cwd(),
+  root,
   'supabase/migrations/20261230180000_godkjenning_queue_archive.sql',
 );
 const sql = readFileSync(migrationPath, 'utf8');
