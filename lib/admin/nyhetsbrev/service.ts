@@ -293,7 +293,7 @@ export async function finalizeNyhetsbrevApproval(input: {
   listmonkCampaignRef: string;
 }): Promise<boolean> {
   const service = getServiceSupabase();
-  const { error } = await service
+  const { data, error } = await service
     .from('publishing_newsletter_drafts')
     .update({
       workflow_status: 'scheduled',
@@ -302,12 +302,14 @@ export async function finalizeNyhetsbrevApproval(input: {
       updated_by: input.actorUserId,
     })
     .eq('id', input.id)
-    .eq('workflow_status', 'godkjent');
+    .eq('workflow_status', 'godkjent')
+    .select('id')
+    .maybeSingle();
   if (error) {
     logPostgrestError('[admin/nyhetsbrev] finalize approve', error);
     return false;
   }
-  return true;
+  return Boolean(data);
 }
 
 export async function revertNyhetsbrevApprovalClaim(
@@ -330,37 +332,61 @@ export async function revertNyhetsbrevApprovalClaim(
   }
 }
 
-export async function rejectNyhetsbrevDraft(
+export async function rejectNyhetsbrevDraftAsEditable(
   id: string,
   actorUserId: string,
-): Promise<{ ok: true } | { ok: false; error: string; status: number; needsListmonkCancel?: boolean }> {
-  const existing = await getNyhetsbrevDraft(id);
-  if (!existing) {
-    return { ok: false, error: 'Fant ikke utkastet.', status: 404 };
-  }
-
-  if (existing.workflowStatus === 'scheduled' && existing.listmonkCampaignRef) {
-    return {
-      ok: false,
-      error: 'Planlagt nyhetsbrev må kanselleres i Listmonk før avvisning.',
-      status: 409,
-      needsListmonkCancel: true,
-    };
-  }
-
-  if (!EDITABLE_STATUSES.has(existing.workflowStatus) && existing.workflowStatus !== 'godkjent') {
-    return { ok: false, error: 'Utkastet kan ikke avvises i denne statusen.', status: 409 };
-  }
-
+): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
   const service = getServiceSupabase();
-  const { error } = await service
+  const { data, error } = await service
     .from('publishing_newsletter_drafts')
     .update({ workflow_status: 'avvist', updated_by: actorUserId })
     .eq('id', id)
-    .in('workflow_status', [...EDITABLE_STATUSES, 'godkjent']);
+    .in('workflow_status', [...EDITABLE_STATUSES])
+    .select('id')
+    .maybeSingle();
   if (error) {
-    logPostgrestError('[admin/nyhetsbrev] reject', error);
+    logPostgrestError('[admin/nyhetsbrev] reject editable', error);
     return { ok: false, error: 'Kunne ikke avvise utkastet.', status: 500 };
+  }
+  if (!data) {
+    return {
+      ok: false,
+      error: 'Utkastet er allerede godkjent, planlagt eller endret av noen andre.',
+      status: 409,
+    };
+  }
+  return { ok: true };
+}
+
+export async function rejectNyhetsbrevDraftFromGodkjent(
+  id: string,
+  actorUserId: string,
+): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
+  const service = getServiceSupabase();
+  const { data, error } = await service
+    .from('publishing_newsletter_drafts')
+    .update({
+      workflow_status: 'avvist',
+      approved_by: null,
+      approved_at: null,
+      listmonk_campaign_ref: null,
+      scheduled_at: null,
+      updated_by: actorUserId,
+    })
+    .eq('id', id)
+    .eq('workflow_status', 'godkjent')
+    .select('id')
+    .maybeSingle();
+  if (error) {
+    logPostgrestError('[admin/nyhetsbrev] reject godkjent', error);
+    return { ok: false, error: 'Kunne ikke avvise utkastet.', status: 500 };
+  }
+  if (!data) {
+    return {
+      ok: false,
+      error: 'Utkastet er allerede planlagt eller endret av noen andre.',
+      status: 409,
+    };
   }
   return { ok: true };
 }
@@ -375,15 +401,25 @@ export async function rejectNyhetsbrevDraftAfterListmonkCancel(
     .update({
       workflow_status: 'avvist',
       scheduled_at: null,
+      listmonk_campaign_ref: null,
+      approved_by: null,
+      approved_at: null,
       updated_by: actorUserId,
     })
     .eq('id', id)
     .eq('workflow_status', 'scheduled')
     .select('id')
     .maybeSingle();
-  if (error || !data) {
+  if (error) {
     logPostgrestError('[admin/nyhetsbrev] reject after cancel', error);
     return { ok: false, error: 'Kunne ikke avvise etter Listmonk-kansellering.', status: 500 };
+  }
+  if (!data) {
+    return {
+      ok: false,
+      error: 'Utkastet er allerede endret (f.eks. godkjent på nytt) etter Listmonk-kansellering.',
+      status: 409,
+    };
   }
   return { ok: true };
 }

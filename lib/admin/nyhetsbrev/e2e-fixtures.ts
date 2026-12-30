@@ -53,6 +53,7 @@ export const E2E_NYHETSBREV_WEEKLY_SOURCES: NyhetsbrevWeeklySources = {
   stats,
   introSource: 'none',
   generator: 'fm-admin-weekly-auto',
+  sourceWarnings: ['E2E: ett element ble droppet under generering.'],
 };
 
 export const E2E_NYHETSBREV_DRAFT = {

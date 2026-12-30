@@ -78,9 +78,11 @@ export function NyhetsbrevAdminClient({
     );
   }, [draft, sources, subject, intro, items]);
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (options?: { preserveMessage?: boolean }) => {
     setLoading(true);
-  setMessage(null);
+    if (!options?.preserveMessage) {
+      setMessage(null);
+    }
     try {
       const res = await fetch(paths.current);
       const json = (await res.json()) as {
@@ -273,13 +275,18 @@ export function NyhetsbrevAdminClient({
   const reject = async () => {
     if (!draft?.id) return;
     setBusy(true);
+    setLateConfirmOpen(false);
     try {
       const res = await fetch(paths.reject(draft.id), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({}),
       });
-      const json = (await res.json()) as { error?: string; draft?: null };
+      const json = (await res.json()) as {
+        error?: string;
+        draft?: null;
+        requiresListmonkCancel?: boolean;
+      };
       if (!res.ok) {
         setMessage(json.error ?? 'Kunne ikke avvise.');
         return;
@@ -290,7 +297,8 @@ export function NyhetsbrevAdminClient({
       setSources(null);
       setSubject('');
       setIntro('');
-      await reload();
+      setSendPlan(null);
+      await reload({ preserveMessage: true });
     } finally {
       setBusy(false);
     }
@@ -339,6 +347,21 @@ export function NyhetsbrevAdminClient({
         <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-foreground">
           {message}
         </p>
+      ) : null}
+
+      {sources?.sourceWarnings && sources.sourceWarnings.length > 0 ? (
+        <div
+          className="rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm text-foreground"
+          role="alert"
+          data-testid="nyhetsbrev-source-warnings"
+        >
+          <p className="font-medium text-foreground">Oppmerksomhet fra generering</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted-foreground">
+            {sources.sourceWarnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+        </div>
       ) : null}
 
       {!draft ? (
@@ -496,7 +519,8 @@ export function NyhetsbrevAdminClient({
           data-testid="nyhetsbrev-late-confirm"
         >
           <p className="text-sm text-foreground">
-            Sendingstidspunktet i dag er passert. Bekreft planlegging til {sendPlan?.labelNb}.
+            Sendetid for utkastets uke er passert. Bekreft planlegging til{' '}
+            <span className="font-medium">{sendPlan?.labelNb ?? 'valgt tidspunkt'}</span>.
           </p>
           <Button type="button" className="mt-3 min-h-11" disabled={busy} onClick={() => void approve(true)}>
             Bekreft planlagt sending

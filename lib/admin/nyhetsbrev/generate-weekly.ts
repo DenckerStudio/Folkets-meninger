@@ -39,7 +39,7 @@ export async function generateWeeklyNyhetsbrevDraft(now = new Date()): Promise<G
   }
 
   const window = buildNyhetsbrevWeekWindow(now);
-  const generationFriday = nyhetsbrevGenerationFridayInstant(window);
+  const generationFriday = nyhetsbrevGenerationFridayInstant(now);
   const fingerprint = normalizeWeeklyNewsletterWeekFingerprint(window.weekKey);
   if (!fingerprint) {
     return { status: 'error', error: 'Kunne ikke bygge ukenøkkel.' };

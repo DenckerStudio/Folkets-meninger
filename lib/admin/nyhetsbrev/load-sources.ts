@@ -2,7 +2,7 @@ import 'server-only';
 
 import { listPublishedBlogPosts } from '@/lib/blog/service';
 import { routes, PUBLIC_APP_URL } from '@/lib/routes';
-import { getPollTotals } from '@/lib/polls/service';
+import { parsePollTotals } from '@/lib/polls/service';
 import { getServiceSupabase } from '@/lib/supabase';
 import { logPostgrestError } from '@/lib/admin/postgrest-error';
 import { evaluateFreshness } from '@/lib/freshness/evaluate';
@@ -18,6 +18,18 @@ import { formatNorwegianDateForDisplay } from '@/lib/format/date';
 import { formatStortingVoteTeaser } from '@/lib/admin/nyhetsbrev/storting-vote-teaser';
 
 const STALE_DAYS = 90;
+
+async function getPollTotalsForNyhetsbrev(pollId: string): Promise<ReturnType<typeof parsePollTotals>> {
+  const service = getServiceSupabase();
+  const { data, error } = await service.rpc('get_poll_totals', { p_poll_id: pollId });
+  if (error) {
+    logPostgrestError('[admin/nyhetsbrev] get_poll_totals', error);
+    throw new NyhetsbrevSourceLoadError(
+      `Kunne ikke hente stemmetall for avstemning ${pollId.slice(0, 8)}….`,
+    );
+  }
+  return parsePollTotals(data);
+}
 
 export async function loadNyhetsbrevBlogPicks(window: NyhetsbrevWeekWindow): Promise<BlogPostPick[]> {
   let posts: Awaited<ReturnType<typeof listPublishedBlogPosts>>;
@@ -112,11 +124,11 @@ export async function loadNyhetsbrevPollPicks(window: NyhetsbrevWeekWindow): Pro
       ? `${PUBLIC_APP_URL}${routes.sak(issueId)}`
       : `${PUBLIC_APP_URL}${routes.avstemninger}`;
 
-    const totals = await getPollTotals(id).catch(() => null);
-    const total = totals?.total ?? 0;
-    const ja = totals?.ja ?? 0;
-    const nei = totals?.nei ?? 0;
-    const blank = totals?.blank ?? 0;
+    const totals = await getPollTotalsForNyhetsbrev(id);
+    const total = totals.total;
+    const ja = totals.ja;
+    const nei = totals.nei;
+    const blank = totals.blank;
 
     out.push({
       id,

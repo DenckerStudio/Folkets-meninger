@@ -1,5 +1,5 @@
 import { APP_TIME_ZONE, formatNorwegianDateTimeForDisplay } from '@/lib/format/date';
-import type { NyhetsbrevApproveMode, NyhetsbrevSendPlan } from '@/lib/admin/nyhetsbrev/types';
+import type { NyhetsbrevSendPlan } from '@/lib/admin/nyhetsbrev/types';
 
 export type NewsletterSendSettings = {
   sendHour: number;
@@ -70,9 +70,46 @@ function addOsloDays(parts: { year: number; month: number; day: number }, days: 
   return { year: p.year, month: p.month, day: p.day };
 }
 
+/** Neste fremtidige fredag kl. sendetid (Europe/Oslo), med utgangspunkt i utkastets genereringsfredag. */
+export function nextFutureNyhetsbrevSendInstant(
+  now: Date,
+  settings: NewsletterSendSettings,
+  draftGenerationFriday: Date,
+): Date {
+  const fridayParts = readOsloParts(draftGenerationFriday);
+  let cursor = {
+    year: fridayParts.year,
+    month: fridayParts.month,
+    day: fridayParts.day,
+  };
+
+  for (let week = 0; week < 520; week += 1) {
+    const candidate = osloInstant(
+      cursor.year,
+      cursor.month,
+      cursor.day,
+      settings.sendHour,
+      settings.sendMinute,
+    );
+    if (candidate.getTime() > now.getTime()) {
+      return candidate;
+    }
+    cursor = addOsloDays(cursor, 7);
+  }
+
+  const fallback = addOsloDays(cursor, 7);
+  return osloInstant(
+    fallback.year,
+    fallback.month,
+    fallback.day,
+    settings.sendHour,
+    settings.sendMinute,
+  );
+}
+
 /**
  * Planlegger sending for utkastets genereringsfredag (Europe/Oslo).
- * Etter fredagsslottet samme uke kreves bekreftelse → neste fredag kl. sendetid.
+ * Velger alltid første fremtidige sendetidspunkt — aldri et tidspunkt i fortiden.
  */
 export function planNyhetsbrevSendAt(
   now = new Date(),
@@ -88,31 +125,19 @@ export function planNyhetsbrevSendAt(
     settings.sendMinute,
   );
 
-  if (now.getTime() <= draftFridaySend.getTime()) {
-    return {
-      scheduledAtIso: draftFridaySend.toISOString(),
-      labelNb: formatNorwegianDateTimeForDisplay(draftFridaySend),
-      requiresConfirm: false,
-      approveMode: 'same_day',
-    };
-  }
-
-  const nextFriday = addOsloDays(
-    { year: fridayParts.year, month: fridayParts.month, day: fridayParts.day },
-    7,
-  );
-  const nextSend = osloInstant(
-    nextFriday.year,
-    nextFriday.month,
-    nextFriday.day,
-    settings.sendHour,
-    settings.sendMinute,
-  );
+  const sendAt = nextFutureNyhetsbrevSendInstant(now, settings, draftGenerationFriday);
+  const sameSlot =
+    sendAt.getTime() === draftFridaySend.getTime() && sendAt.getTime() > now.getTime();
 
   return {
-    scheduledAtIso: nextSend.toISOString(),
-    labelNb: formatNorwegianDateTimeForDisplay(nextSend),
-    requiresConfirm: true,
-    approveMode: 'next_friday',
+    scheduledAtIso: sendAt.toISOString(),
+    labelNb: formatNorwegianDateTimeForDisplay(sendAt),
+    requiresConfirm: !sameSlot,
+    approveMode: sameSlot ? 'same_day' : 'next_friday',
   };
+}
+
+export function isNyhetsbrevSendAtInFuture(scheduledAtIso: string, now = new Date()): boolean {
+  const t = new Date(scheduledAtIso).getTime();
+  return Number.isFinite(t) && t > now.getTime();
 }

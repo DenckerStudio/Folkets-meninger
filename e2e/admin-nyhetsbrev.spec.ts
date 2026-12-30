@@ -45,5 +45,22 @@ test.describe('fm-admin Nyhetsbrev', () => {
     });
     await expect(page.getByTestId('nyhetsbrev-history')).toBeVisible();
     await expect(page.getByTestId('nyhetsbrev-send-plan')).toBeVisible();
+    await expect(page.getByTestId('nyhetsbrev-source-warnings')).toBeVisible();
+  });
+
+  test('reject clears late confirm and keeps message', async ({ page }) => {
+    test.skip(
+      process.env.FM_ADMIN_NYHETSBREV_E2E !== '1',
+      'Krever FM_ADMIN_NYHETSBREV_E2E=1 (CI fm-admin).',
+    );
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(E2E_PATH);
+    await expect(page.getByTestId('nyhetsbrev-admin')).toBeVisible();
+    await page.getByTestId('nyhetsbrev-godkjenn').click();
+    await expect(page.getByTestId('nyhetsbrev-late-confirm')).toBeVisible();
+    await page.getByTestId('nyhetsbrev-avvis').click();
+    await expect(page.getByTestId('nyhetsbrev-late-confirm')).toHaveCount(0);
+    await expect(page.getByText('Utkast avvist.')).toBeVisible();
   });
 });

@@ -8,8 +8,9 @@ import {
   listNyhetsbrevHistory,
   listOpenAutoNyhetsbrevDraft,
   persistNyhetsbrevListmonkCampaignRef,
-  rejectNyhetsbrevDraft,
+  rejectNyhetsbrevDraftAsEditable,
   rejectNyhetsbrevDraftAfterListmonkCancel,
+  rejectNyhetsbrevDraftFromGodkjent,
   revertNyhetsbrevApprovalClaim,
   updateNyhetsbrevDraftContent,
 } from '@/lib/admin/nyhetsbrev/service';
@@ -23,6 +24,8 @@ import {
 import { renderNyhetsbrevBodyHtml } from '@/lib/admin/nyhetsbrev/build-html';
 import type { NyhetsbrevDraftItem, NyhetsbrevWeeklySources } from '@/lib/admin/nyhetsbrev/types';
 import { nyhetsbrevGenerationFridayInstant } from '@/lib/admin/nyhetsbrev/window';
+import { classifyNyhetsbrevReject } from '@/lib/admin/nyhetsbrev/reject-policy';
+import { isNyhetsbrevSendAtInFuture } from '@/lib/admin/nyhetsbrev/send-plan';
 import { nyhetsbrevItemsMissingRequiredLinks } from '@/lib/admin/nyhetsbrev/draft-validation';
 import { getServiceSupabase } from '@/lib/supabase';
 import { PUBLIC_APP_URL, routes } from '@/lib/routes';
@@ -84,13 +87,7 @@ function resolveDraftGenerationFriday(sources: NyhetsbrevWeeklySources): Date {
   if (sources.generationFridayIso) {
     return new Date(sources.generationFridayIso);
   }
-  const windowStart = new Date(sources.windowStartIso);
-  return nyhetsbrevGenerationFridayInstant({
-    start: windowStart,
-    end: new Date(sources.windowEndIso),
-    label: sources.windowLabel,
-    weekKey: 'legacy',
-  });
+  return nyhetsbrevGenerationFridayInstant(new Date(sources.windowEndIso));
 }
 
 export async function handleNyhetsbrevWeeklyGeneratePost(
@@ -231,6 +228,13 @@ export async function handleNyhetsbrevApprovePost(
     settings,
     resolveDraftGenerationFriday(draft.weeklySources),
   );
+  if (!isNyhetsbrevSendAtInFuture(sendPlan.scheduledAtIso)) {
+    await revertNyhetsbrevApprovalClaim(id, auth.userId);
+    return {
+      status: 409,
+      body: { error: 'Beregnet sendetidspunkt er i fortiden. Prøv igjen eller kontakt drift.' },
+    };
+  }
 
   const missingLinks = nyhetsbrevItemsMissingRequiredLinks(draft.items);
   if (missingLinks.length > 0) {
@@ -304,17 +308,25 @@ export async function handleNyhetsbrevRejectPost(
   const existing = await getNyhetsbrevDraft(id);
   if (!existing) return { status: 404, body: { error: 'Fant ikke utkastet.' } };
 
-  if (existing.workflowStatus === 'scheduled' && existing.listmonkCampaignRef) {
+  const rejectPath = classifyNyhetsbrevReject(
+    existing.workflowStatus,
+    existing.listmonkCampaignRef,
+  );
+  if (rejectPath === 'not_allowed') {
+    return { status: 409, body: { error: 'Utkastet kan ikke avvises i denne statusen.' } };
+  }
+
+  if (rejectPath === 'listmonk_cancel_required') {
     if (!parsed.data.confirm_listmonk_cancel) {
       return {
         status: 409,
         body: {
-          error: 'Bekreft at planlagt Listmonk-kampanje skal kanselleres.',
+          error: 'Bekreft at Listmonk-kampanjen kanselleres før avvisning.',
           requiresListmonkCancel: true,
         },
       };
     }
-    const campaignId = Number.parseInt(existing.listmonkCampaignRef, 10);
+    const campaignId = Number.parseInt(existing.listmonkCampaignRef ?? '', 10);
     if (!Number.isFinite(campaignId)) {
       return { status: 409, body: { error: 'Ugyldig Listmonk-referanse.' } };
     }
@@ -322,20 +334,23 @@ export async function handleNyhetsbrevRejectPost(
     if (!cancelled.ok) {
       return { status: cancelled.status, body: { error: cancelled.error } };
     }
-    const rejected = await rejectNyhetsbrevDraftAfterListmonkCancel(id, auth.userId);
+    const rejected =
+      existing.workflowStatus === 'scheduled'
+        ? await rejectNyhetsbrevDraftAfterListmonkCancel(id, auth.userId)
+        : await rejectNyhetsbrevDraftFromGodkjent(id, auth.userId);
     if (!rejected.ok) return { status: rejected.status, body: { error: rejected.error } };
     return { status: 200, body: { ok: true, draft: null } };
   }
 
-  const result = await rejectNyhetsbrevDraft(id, auth.userId);
+  if (rejectPath === 'godkjent_inflight') {
+    const rejected = await rejectNyhetsbrevDraftFromGodkjent(id, auth.userId);
+    if (!rejected.ok) return { status: rejected.status, body: { error: rejected.error } };
+    return { status: 200, body: { ok: true, draft: null } };
+  }
+
+  const result = await rejectNyhetsbrevDraftAsEditable(id, auth.userId);
   if (!result.ok) {
-    return {
-      status: result.status,
-      body: {
-        error: result.error,
-        requiresListmonkCancel: result.needsListmonkCancel ?? false,
-      },
-    };
+    return { status: result.status, body: { error: result.error } };
   }
   return { status: 200, body: { ok: true, draft: null } };
 }

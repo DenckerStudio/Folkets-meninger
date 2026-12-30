@@ -1,8 +1,10 @@
-import { APP_TIME_ZONE, formatNorwegianDateForDisplay, formatNorwegianDateTimeForDisplay } from '@/lib/format/date';
+import { APP_TIME_ZONE, formatNorwegianDateTimeForDisplay } from '@/lib/format/date';
 
 const FRIDAY_INDEX = 4;
 const GENERATOR_HOUR = 8;
 const GENERATOR_MINUTE = 0;
+
+export type NyhetsbrevWeekWindowMode = 'cron_friday' | 'manual_rolling';
 
 type OsloParts = {
   year: number;
@@ -47,7 +49,7 @@ function readOsloParts(date: Date): OsloParts {
   };
 }
 
-/** Kartlegger kalenderdag i Oslo til et UTC-instant (middag anker). */
+/** Kartlegger kalenderdag i Oslo til et UTC-instant. */
 function osloCalendarAnchor(year: number, month: number, day: number, hour: number, minute: number): Date {
   const guess = new Date(Date.UTC(year, month - 1, day, hour - 1, minute, 0));
   for (let offsetHours = -3; offsetHours <= 3; offsetHours += 1) {
@@ -71,6 +73,7 @@ export type NyhetsbrevWeekWindow = {
   end: Date;
   label: string;
   weekKey: string;
+  mode: NyhetsbrevWeekWindowMode;
 };
 
 function addOsloCalendarDays(
@@ -83,7 +86,11 @@ function addOsloCalendarDays(
   return { year: p.year, month: p.month, day: p.day };
 }
 
-function latestFridayEightBefore(now: Date): Date {
+/**
+ * Siste fredag kl. 08:00 (Europe/Oslo) som ikke er etter `now`.
+ * På fredag før kl. 08 brukes forrige ukes fredag.
+ */
+export function latestFridayEightBefore(now: Date): Date {
   const parts = readOsloParts(now);
   let daysSinceFriday = (parts.weekday - FRIDAY_INDEX + 7) % 7;
   if (daysSinceFriday === 0) {
@@ -104,26 +111,56 @@ function latestFridayEightBefore(now: Date): Date {
   );
 }
 
-export function nyhetsbrevGenerationFridayInstant(window: NyhetsbrevWeekWindow): Date {
-  const startParts = readOsloParts(window.start);
-  const friday = addOsloCalendarDays(
-    { year: startParts.year, month: startParts.month, day: startParts.day },
-    7,
-  );
-  return osloCalendarAnchor(friday.year, friday.month, friday.day, GENERATOR_HOUR, GENERATOR_MINUTE);
+/** Fredag 08:00 (Oslo) for utkastets ukenøkkel / sendeplan. */
+export function nyhetsbrevGenerationFridayInstant(now: Date): Date {
+  return latestFridayEightBefore(now);
 }
 
-/** Forrige fredag 08:00 (Europe/Oslo) til `now` — brukes for ukentlig innhold. */
-export function buildNyhetsbrevWeekWindow(now = new Date()): NyhetsbrevWeekWindow {
-  const end = now;
-  const thisFridayEight = latestFridayEightBefore(now);
-  const start = new Date(thisFridayEight.getTime() - 7 * 24 * 60 * 60 * 1000);
-  const startLabel = formatNorwegianDateTimeForDisplay(start);
-  const endLabel = formatNorwegianDateTimeForDisplay(end);
-  const label = `${startLabel}–${endLabel}`;
-  const p = readOsloParts(thisFridayEight);
+/**
+ * Ukentlig cron (fredag ~08:00): vindu = 7 døgn som ender på den fredagen kl. 08.
+ * Manuell kjøring midt i uken: siste 7×24 timer frem til nå.
+ */
+export function inferNyhetsbrevWeekWindowMode(now: Date): NyhetsbrevWeekWindowMode {
+  const parts = readOsloParts(now);
+  if (
+    parts.weekday === FRIDAY_INDEX &&
+    parts.hour === GENERATOR_HOUR &&
+    parts.minute < 20
+  ) {
+    return 'cron_friday';
+  }
+  return 'manual_rolling';
+}
+
+export function buildNyhetsbrevWeekWindow(
+  now = new Date(),
+  mode: NyhetsbrevWeekWindowMode = inferNyhetsbrevWeekWindowMode(now),
+): NyhetsbrevWeekWindow {
+  const anchorFriday = latestFridayEightBefore(now);
+  const p = readOsloParts(anchorFriday);
   const weekKey = `auto-v2:${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
-  return { start, end, label, weekKey };
+
+  if (mode === 'cron_friday') {
+    const end = anchorFriday;
+    const startFriday = addOsloCalendarDays(
+      { year: p.year, month: p.month, day: p.day },
+      -7,
+    );
+    const start = osloCalendarAnchor(
+      startFriday.year,
+      startFriday.month,
+      startFriday.day,
+      GENERATOR_HOUR,
+      GENERATOR_MINUTE,
+    );
+    const label = `${formatNorwegianDateTimeForDisplay(start)}–${formatNorwegianDateTimeForDisplay(end)}`;
+    return { start, end, label, weekKey, mode };
+  }
+
+  const end = now;
+  const start = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const label = `${formatNorwegianDateTimeForDisplay(start)}–${formatNorwegianDateTimeForDisplay(end)}`;
+  return { start, end, label, weekKey, mode };
 }
 
 export function isInstantInNyhetsbrevWindow(instant: Date, window: Pick<NyhetsbrevWeekWindow, 'start' | 'end'>): boolean {
