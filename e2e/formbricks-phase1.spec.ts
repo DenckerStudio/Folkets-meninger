@@ -14,6 +14,8 @@ const formbricksStorageKeys = (page: import('@playwright/test').Page) =>
   });
 
 test.describe('Formbricks fase 1', () => {
+  test.describe.configure({ mode: 'serial' });
+
   test.beforeEach(async ({ page }) => {
     test.skip(
       process.env.NEXT_PUBLIC_FM_FORMBRICKS_PHASE1_E2E !== '1',
@@ -81,9 +83,24 @@ test.describe('Formbricks fase 1', () => {
     expect(await formbricksStorageKeys(page)).toEqual([]);
   });
 
-  test('personvernsseksjon om Formbricks', async ({ page }) => {
-    await page.goto('/personvern');
+  test('tilbakekalling av samtykke fjerner Formbricks-lagring', async ({ page }) => {
+    await page.goto('/formbricks-e2e');
+    await page.getByRole('button', { name: 'Ja, det går fint' }).click();
+    await page.evaluate(() => {
+      window.localStorage.setItem('formbricks-test-key', '1');
+    });
+    expect(await formbricksStorageKeys(page)).toContain('formbricks-test-key');
+    await page.goto('/personvern#tilbakemeldingsundersokelser');
+    await page.getByTestId('personvern-formbricks-consent').scrollIntoViewIfNeeded();
+    await page.getByTestId('formbricks-consent-controls').getByRole('button', { name: 'Av' }).click();
+    expect(await formbricksStorageKeys(page)).toEqual([]);
+    await expect(page.locator('#formbricks-modal')).toHaveCount(0);
+  });
+
+  test('personvernsseksjon og samtykkevalg', async ({ page }) => {
+    await page.goto('/personvern#tilbakemeldingsundersokelser');
     await expect(page.getByTestId('personvern-formbricks')).toContainText('Formbricks');
+    await expect(page.getByTestId('personvern-formbricks-consent')).toBeVisible();
     await expect(page.getByTestId('personvern-formbricks')).toContainText('934 538 498');
     await page.locator('[data-testid="personvern-formbricks"]').screenshot({
       path: '/opt/cursor/artifacts/formbricks-privacy-section.png',

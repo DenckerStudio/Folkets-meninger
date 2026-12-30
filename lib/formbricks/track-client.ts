@@ -41,8 +41,10 @@ function registerSurveyLifecycleHooks(): void {
   });
 }
 
-function mayFireAutomaticAction(code: FormbricksActionCode): boolean {
+async function mayFireAutomaticAction(code: FormbricksActionCode): Promise<boolean> {
+  await Promise.resolve();
   if (typeof window === 'undefined') return false;
+  if (!hasFormbricksFeedbackConsent()) return false;
   if (pathnameBlocksFormbricksAutomatic(window.location.pathname)) return false;
   if (isFormbricksSuppressedForAutomaticSurveys()) return false;
   if (!AUTOMATIC_ACTIONS.has(code)) return true;
@@ -57,23 +59,22 @@ export function trackFormbricksAction(code: FormbricksActionCode): void {
   if (!isFormbricksEnabled() || typeof window === 'undefined') {
     return;
   }
-  if (!hasFormbricksFeedbackConsent()) {
-    return;
-  }
-  if (!mayFireAutomaticAction(code)) {
-    return;
-  }
 
-  registerSurveyLifecycleHooks();
+  void (async () => {
+    if (!(await mayFireAutomaticAction(code))) return;
 
-  void ensureFormbricksInitialized()
-    .then((ready) => {
-      if (!ready) return;
-      return import('@formbricks/js').then((mod) => mod.default.track(code));
-    })
-    .catch(() => {
+    registerSurveyLifecycleHooks();
+
+    const ready = await ensureFormbricksInitialized();
+    if (!ready || !(await mayFireAutomaticAction(code))) return;
+
+    try {
+      const mod = await import('@formbricks/js');
+      await mod.default.track(code);
+    } catch {
       // SDK-feil skal ikke påvirke kjerneflyt
-    });
+    }
+  })();
 }
 
 /** blogg_read og andre lesehendelser — ikke popup-kap om inline bruker egen komponent. */

@@ -190,7 +190,9 @@ export function SharePollWidget({
         setUserVote(choice);
         setPending(null);
         stashPollChoice(pollId, null);
-        notifyPollVoteSuccess(variant === 'embed' ? 'embed' : 'site');
+        notifyPollVoteSuccess(variant === 'embed' ? 'embed' : 'site', {
+          isFirstVote: data.isFirstVote === true,
+        });
         trackRybbitEvent('poll_vote', { poll_id: pollId });
         if (variant === 'embed') {
           window.parent.postMessage({ version: 1, type: 'fm:voted', pollId }, '*');

@@ -22,7 +22,7 @@ export const RYBBIT_SKIP_PATTERNS = ['/admin/**'] as const;
 
 /** Elements excluded entirely from session replay (data-replay-block-selector). */
 export const RYBBIT_REPLAY_BLOCK_SELECTOR =
-  '.rr-block,[data-fm-rybbit-block],[data-fm-formbricks],[#formbricks-modal],[id^="formbricks"]';
+  '.rr-block,[data-fm-rybbit-block],[data-fm-formbricks],#formbricks-modal,[id^="formbricks"]';
 
 export const RYBBIT_REPLAY_MASK_TEXT_SELECTORS_JSON = JSON.stringify(
   RYBBIT_REPLAY_MASK_TEXT_SELECTORS,

@@ -42,9 +42,9 @@
         {
           "id": "missing",
           "type": "openText",
-          "headline": "Hva manglet?",
+          "headline": "Er det noe vi kan gjøre bedre?",
           "required": false,
-          "placeholder": "Ikke skriv personopplysninger …"
+          "placeholder": "Kort og uten personopplysninger …"
         }
       ]
     },

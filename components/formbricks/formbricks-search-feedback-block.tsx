@@ -25,6 +25,7 @@ export function FormbricksSearchFeedbackBlock({ open, forceVisible = false }: Pr
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
   const displayed = useRef(false);
 
   const consentOk = consent === 'granted';
@@ -32,6 +33,7 @@ export function FormbricksSearchFeedbackBlock({ open, forceVisible = false }: Pr
   const cooldown = !forceVisible && isSearchFeedbackCooldownActive();
   const visible =
     !done &&
+    !dismissed &&
     (forceVisible || (open && consentOk && configured && !cooldown));
 
   useEffect(() => {
@@ -123,14 +125,23 @@ export function FormbricksSearchFeedbackBlock({ open, forceVisible = false }: Pr
         </p>
       ) : null}
 
-      <button
-        type="button"
-        disabled={busy}
-        className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-brand px-5 text-sm font-semibold text-brand-foreground hover:bg-brand/90 disabled:opacity-60"
-        onClick={() => void submit()}
-      >
-        Send
-      </button>
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <button
+          type="button"
+          disabled={busy}
+          className="inline-flex min-h-11 items-center justify-center rounded-full bg-brand px-5 text-sm font-semibold text-brand-foreground hover:bg-brand/90 disabled:opacity-60"
+          onClick={() => void submit()}
+        >
+          Send
+        </button>
+        <button
+          type="button"
+          className="inline-flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-medium text-muted-foreground hover:text-foreground"
+          onClick={() => setDismissed(true)}
+        >
+          Lukk
+        </button>
+      </div>
     </section>
   );
 }

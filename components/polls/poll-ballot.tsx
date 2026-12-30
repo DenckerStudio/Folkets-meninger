@@ -88,7 +88,9 @@ export function PollBallot({
       }
       if (data.totals) setTotals(data.totals);
       setUserVote(choice);
-      notifyPollVoteSuccess('site');
+      notifyPollVoteSuccess('site', {
+        isFirstVote: data.isFirstVote === true,
+      });
       trackRybbitEvent('poll_vote', { poll_id: pollId });
     } catch {
       setError('En feil oppstod');

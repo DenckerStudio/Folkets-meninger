@@ -36,7 +36,11 @@ export function HeroOpenPollBallot({ poll }: HeroOpenPollBallotProps) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ pollId: poll.pollId, choice: stashed }),
         });
-        const data = (await res.json()) as { error?: string; totals?: PollTotals };
+        const data = (await res.json()) as {
+          error?: string;
+          totals?: PollTotals;
+          isFirstVote?: boolean;
+        };
         if (!res.ok) {
           restoreStarted.current = false;
           return;
@@ -45,7 +49,7 @@ export function HeroOpenPollBallot({ poll }: HeroOpenPollBallotProps) {
         setTotals(redactPollTotalsForViewer(nextTotals, true, true));
         setUserVote(stashed);
         stashPollChoice(poll.pollId, null);
-        notifyPollVoteSuccess('site');
+        notifyPollVoteSuccess('site', { isFirstVote: data.isFirstVote === true });
         trackRybbitEvent('poll_vote', { poll_id: poll.pollId });
       } catch {
         restoreStarted.current = false;

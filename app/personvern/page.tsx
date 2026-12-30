@@ -21,6 +21,7 @@ import {
   PRIVACY_TRANSFERS,
 } from '@/lib/legal/privacy-notice-content';
 import { buildPageMetadata } from '@/lib/seo/metadata';
+import { PersonvernFormbricksConsentBlock } from '@/components/formbricks/personvern-formbricks-consent-block';
 import { routes } from '@/lib/routes';
 import type { SubprocessorRow } from '@/lib/trust/subprocessors';
 
@@ -160,6 +161,7 @@ export default function PersonvernPage() {
         <p>{PRIVACY_COOKIES}</p>
         <h3 className="text-lg font-semibold text-foreground pt-2">Tilbakemeldingsundersøkelser (Formbricks)</h3>
         <p data-testid="personvern-formbricks">{PRIVACY_FORMBRICKS_SURVEYS}</p>
+        <PersonvernFormbricksConsentBlock />
         <h3 className="text-lg font-semibold text-foreground pt-2">Rybbit-analyse og maskert session replay</h3>
         <p>{PRIVACY_RYBBIT_ANALYTICS}</p>
         <p className="text-muted-foreground">{TRUST_ANALYTICS_NOTE}</p>

@@ -1,6 +1,10 @@
 'use client';
 
 import {
+  clampFormbricksInlineFreeText,
+  sanitizeUrlForFormbricksMeta,
+} from '@/lib/formbricks/meta-url';
+import {
   getFormbricksPublicAppUrl,
   getFormbricksPublicEnvironmentId,
   getFormbricksPublicWorkspaceId,
@@ -15,6 +19,15 @@ export type FormbricksClientResponsePayload = {
     url?: string;
   };
 };
+
+function sanitizeResponseData(data: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (typeof value !== 'string') continue;
+    out[key] = clampFormbricksInlineFreeText(value);
+  }
+  return out;
+}
 
 export async function submitFormbricksClientResponse(
   payload: FormbricksClientResponsePayload,
@@ -31,17 +44,22 @@ export async function submitFormbricksClientResponse(
     return { ok: true };
   }
 
+  const pageUrl =
+    sanitizeUrlForFormbricksMeta(
+      payload.meta?.url ?? (typeof window !== 'undefined' ? window.location.href : undefined),
+    ) ?? undefined;
+
   try {
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         surveyId: payload.surveyId,
-        data: payload.data,
+        data: sanitizeResponseData(payload.data),
         finished: payload.finished ?? true,
         meta: {
           source: payload.meta?.source ?? 'folkets-meninger-inline',
-          url: payload.meta?.url ?? (typeof window !== 'undefined' ? window.location.href : undefined),
+          url: pageUrl,
         },
       }),
     });

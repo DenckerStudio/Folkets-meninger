@@ -4,6 +4,10 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObjec
 import { useFormbricksConsent } from '@/hooks/use-formbricks-consent';
 import { createFormbricksDisplay, submitFormbricksClientResponse } from '@/lib/formbricks/client-response';
 import { getPhase1InlineSurvey, isPhase1InlineSurveyConfigured } from '@/lib/formbricks/phase1-config';
+import {
+  clampFormbricksInlineFreeText,
+  FORMBRICKS_INLINE_FREE_TEXT_MAX_LENGTH,
+} from '@/lib/formbricks/meta-url';
 import { cn } from '@/lib/utils';
 
 const MIN_DWELL_MS = 30_000;
@@ -21,7 +25,7 @@ type BalancedAnswer = 'Ja' | 'Nei' | 'Vet ikke';
 export function FormbricksBlogFeedbackBlock({ slug, articleEndRef, forceVisible = false }: Props) {
   const { consent } = useFormbricksConsent();
   const [dwellOk, setDwellOk] = useState(forceVisible);
-  const [endVisible, setEndVisible] = useState(forceVisible);
+  const [reachedArticleEnd, setReachedArticleEnd] = useState(forceVisible);
   const [dismissed, setDismissed] = useState(false);
   const [submitted, setSubmitted] = useState(() => {
     if (typeof window === 'undefined') return false;
@@ -53,7 +57,7 @@ export function FormbricksBlogFeedbackBlock({ slug, articleEndRef, forceVisible 
     const observer = new IntersectionObserver(
       (entries) => {
         const visible = entries.some((entry) => entry.isIntersecting && entry.intersectionRatio > 0.2);
-        setEndVisible(visible);
+        if (visible) setReachedArticleEnd(true);
       },
       { threshold: [0, 0.2, 0.5] },
     );
@@ -66,7 +70,7 @@ export function FormbricksBlogFeedbackBlock({ slug, articleEndRef, forceVisible 
     consent === 'granted' &&
     !submitted &&
     !dismissed &&
-    (forceVisible || (dwellOk && endVisible));
+    (forceVisible || (dwellOk && reachedArticleEnd));
 
   useEffect(() => {
     if (!shouldShow || displayed.current) return;
@@ -90,7 +94,9 @@ export function FormbricksBlogFeedbackBlock({ slug, articleEndRef, forceVisible 
       data: {
         [survey.questions.useful]: useful,
         [survey.questions.balanced]: balanced,
-        ...(missing.trim() ? { [survey.questions.missing]: missing.trim() } : {}),
+        ...(missing.trim()
+          ? { [survey.questions.missing]: clampFormbricksInlineFreeText(missing) }
+          : {}),
       },
       finished: true,
       meta: { source: 'blog-inline', url: typeof window !== 'undefined' ? window.location.href : undefined },
@@ -146,11 +152,16 @@ export function FormbricksBlogFeedbackBlock({ slug, articleEndRef, forceVisible 
       </fieldset>
 
       <label className="mt-4 block space-y-2" htmlFor="formbricks-blog-missing">
-        <span className="text-sm font-medium text-foreground">Hva manglet? (valgfritt)</span>
+        <span className="text-sm font-medium text-foreground">
+          Er det noe vi kan gjøre bedre? (valgfritt)
+        </span>
         <textarea
           id="formbricks-blog-missing"
           value={missing}
-          onChange={(event) => setMissing(event.target.value)}
+          onChange={(event) =>
+            setMissing(clampFormbricksInlineFreeText(event.target.value))
+          }
+          maxLength={FORMBRICKS_INLINE_FREE_TEXT_MAX_LENGTH}
           rows={3}
           className="min-h-11 w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground"
           placeholder="Kort og uten navn eller kontaktinfo …"

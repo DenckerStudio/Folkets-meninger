@@ -4,8 +4,14 @@ import { Suspense, useEffect } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { FormbricksConsentBanner } from '@/components/formbricks/formbricks-consent-banner';
 import { FormbricksSuppressionHost } from '@/components/formbricks/formbricks-suppression-host';
-import { FORMBRICKS_CONSENT_CHANGED_EVENT, hasFormbricksFeedbackConsent } from '@/lib/formbricks/consent';
-import { ensureFormbricksInitialized } from '@/lib/formbricks/bootstrap';
+import {
+  FORMBRICKS_FEEDBACK_CONSENT_STORAGE_KEY,
+  hasFormbricksFeedbackConsent,
+} from '@/lib/formbricks/consent';
+import {
+  ensureFormbricksInitialized,
+  teardownFormbricksClientAfterConsentRevoked,
+} from '@/lib/formbricks/bootstrap';
 import { isFormbricksEnabled } from '@/lib/formbricks/flags';
 import { pathnameBlocksFormbricksEntirely } from '@/lib/formbricks/suppression';
 
@@ -19,12 +25,17 @@ function FormbricksSetup() {
   }, [pathname]);
 
   useEffect(() => {
-    const onConsent = () => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== FORMBRICKS_FEEDBACK_CONSENT_STORAGE_KEY) return;
       if (!isFormbricksEnabled() || pathnameBlocksFormbricksEntirely(pathname)) return;
-      if (hasFormbricksFeedbackConsent()) void ensureFormbricksInitialized();
+      if (event.newValue === 'granted') {
+        void ensureFormbricksInitialized();
+      } else {
+        void teardownFormbricksClientAfterConsentRevoked();
+      }
     };
-    window.addEventListener(FORMBRICKS_CONSENT_CHANGED_EVENT, onConsent);
-    return () => window.removeEventListener(FORMBRICKS_CONSENT_CHANGED_EVENT, onConsent);
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, [pathname]);
 
   return null;
@@ -39,7 +50,7 @@ function FormbricksRouteSync() {
     if (!isFormbricksEnabled() || pathnameBlocksFormbricksEntirely(pathname)) return;
     if (!hasFormbricksFeedbackConsent()) return;
     void ensureFormbricksInitialized().then((ok) => {
-      if (!ok) return;
+      if (!ok || !hasFormbricksFeedbackConsent()) return;
       void import('@formbricks/js').then((mod) => {
         void mod.default.registerRouteChange();
       });

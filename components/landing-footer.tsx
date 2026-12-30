@@ -15,6 +15,7 @@ import { isHrefHiddenForGuest } from '@/lib/public-pages/guest-nav-visibility';
 import { LANDING_FOOTER_TAGLINE } from '@/lib/landing/homepage-copy';
 import { isStemmePlusProductPausedPublic } from '@/lib/product/flags';
 import { RssSubscribeButton } from '@/components/rss/rss-subscribe-button';
+import { isFormbricksEnabled } from '@/lib/formbricks/flags';
 
 const platformLinks = [
   { href: routes.saker, label: 'Saker' },
@@ -36,6 +37,12 @@ const trustLinksBase = [
 
 function buildTrustLinks(publicDonationsEnabled: boolean): { href: string; label: string }[] {
   const links: { href: string; label: string }[] = [...trustLinksBase];
+  if (isFormbricksEnabled()) {
+    links.splice(2, 0, {
+      href: `${routes.personvern}#tilbakemeldingsundersokelser`,
+      label: 'Tilbakemeldingsundersøkelser',
+    });
+  }
   if (!isStemmePlusProductPausedPublic()) {
     links.splice(2, 0, { href: routes.stemmePlus, label: 'Stemme+' });
   }

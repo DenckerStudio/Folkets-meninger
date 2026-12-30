@@ -426,6 +426,20 @@ export async function getUserHasVotedOnPolls(
   );
 }
 
+export async function countUserPollVoteReceipts(userId: string): Promise<number> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return 0;
+  const service = getServiceSupabase();
+  const { count, error } = await service
+    .from('poll_vote_receipts')
+    .select('poll_id', { count: 'exact', head: true })
+    .eq('user_id', userId);
+  if (error) {
+    console.error('[polls] countUserPollVoteReceipts failed', error);
+    return 0;
+  }
+  return count ?? 0;
+}
+
 export async function getUserPollVote(
   userId: string,
   pollId: string,
