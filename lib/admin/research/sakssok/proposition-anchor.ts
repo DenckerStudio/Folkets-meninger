@@ -38,6 +38,14 @@ export function expandTopicTermsForProposition(problemStatement: string): string
     for (const v of expandNorwegianToken(token)) {
       if (v.length >= 4) terms.add(v);
     }
+    if (token.length >= 10) {
+      for (let i = 5; i <= token.length - 5; i += 1) {
+        const left = token.slice(0, i);
+        const right = token.slice(i);
+        if (left.length >= 5) terms.add(left);
+        if (right.length >= 5) terms.add(right);
+      }
+    }
   }
   return [...terms];
 }
