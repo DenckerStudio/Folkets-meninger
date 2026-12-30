@@ -1,4 +1,5 @@
 import { containsRelativeTimeWords } from '@/lib/admin/ord-vs-handling/text-guard';
+import { normalizeTextForVerbatimMatch } from '@/lib/admin/hurtigspor/date-normalize';
 
 const NUMBER_RE = /\b\d{1,4}(?:[.,]\d+)?%?\b/g;
 const ISO_DATE_RE = /\b20\d{2}-\d{2}-\d{2}\b/g;
@@ -24,9 +25,9 @@ export function verifyVerbatimFactsInOutput(params: {
   }
 
   const tokens = collectVerbatimTokens(combinedOut);
-  const sourceNorm = normalizeForContains(params.sourceText);
+  const sourceNorm = normalizeTextForVerbatimMatch(params.sourceText);
   for (const token of tokens) {
-    if (!sourceNorm.includes(normalizeForContains(token))) {
+    if (!sourceNorm.includes(normalizeTextForVerbatimMatch(token))) {
       return {
         ok: false,
         reason: `Fakta «${token}» finnes ikke ordrett i kildeteksten.`,
@@ -45,8 +46,4 @@ function collectVerbatimTokens(text: string): string[] {
     }
   }
   return [...set];
-}
-
-function normalizeForContains(value: string): string {
-  return value.toLowerCase().replace(/\s+/g, ' ');
 }

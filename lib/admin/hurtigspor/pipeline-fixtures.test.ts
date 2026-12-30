@@ -57,9 +57,12 @@ const bevapningDoc = buildRegjeringenSourceDocument({
 const bevapningBuilt = buildHurtigsporContentFromSingleSource(bevapningDoc);
 assert.equal(bevapningBuilt.ok, true);
 if (bevapningBuilt.ok) {
-  assert.match(bevapningBuilt.content.blogBodyMd, /1\.?\s*januar\s+2027/i);
+  assert.match(bevapningBuilt.content.blogBodyMd, /1\. januar 2027/i);
   assert.match(bevapningBuilt.content.blogBodyMd, /lovfestes/i);
   assert.doesNotMatch(bevapningBuilt.content.blogBodyMd, /har besluttet/i);
+  assert.match(bevapningBuilt.content.blogBodyMd, /Justis- og beredskapsdepartementet/);
+  const paraCount = bevapningBuilt.content.blogBodyMd.split('\n\n').filter((l) => !l.startsWith('Kilde:')).length;
+  assert.ok(paraCount >= 2);
   assert.match(bevapningBuilt.content.xText, /folkets-meninger\.no\/blogg/);
   assert.match(bevapningBuilt.content.xText, /regjeringen\.no/);
 }

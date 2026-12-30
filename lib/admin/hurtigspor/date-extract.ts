@@ -80,7 +80,7 @@ export function extractIkraftDateBoundToPhrase(text: string): IkraftExtraction {
   return { ok: true, dateText: unique[0] };
 }
 
-function isFragmentLeadSentence(sentence: string): boolean {
+export function isFragmentLeadSentence(sentence: string): boolean {
   const t = sentence.trim();
   if (t.length < 8) return true;
   if (/^\d{1,4}\/\d{4}\b/.test(t)) return true;

@@ -8,7 +8,7 @@ const doc: HurtigsporSourceDocument = {
   sourceUrl: 'https://www.regjeringen.no/no/aktuelt/test/id1/',
   title: 'Testlov i kraft',
   bodyText:
-    'Avdelingen oppdaterer. 15. mars 2027 trer i kraft endringene i eksempelloven som Stortinget vedtok i desember.',
+    'Eksempeldepartementet melder at Stortinget har vedtatt endringene i eksempelloven.\n\n15. mars 2027 trer i kraft endringene i eksempelloven som Stortinget vedtok i desember.\n\nEndringene gjelder saksbehandling i Statens eksempeltilsyn.',
   publishedAtIso: null,
   detectedAtIso: '2026-01-01T00:00:00.000Z',
   eventKind: 'lov_ikrafttredelse',

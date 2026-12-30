@@ -6,8 +6,8 @@ const primaryUrl =
   'https://www.regjeringen.no/no/aktuelt/lovfester-generell-bevapning-av-politiet/id3198626/';
 const blogUrl = 'https://www.folkets-meninger.no/blogg/lovfester-generell-bevapning-av-politiet';
 const blogTitle = 'Lovfester generell bevæpning av politiet';
-const lead =
-  '1.januar 2027 lovfestes ordningen om generell bevæpning av politiet. Politiet skal i alminnelighet være bevæpnet med skytevåpen i tjenesten.';
+const bodySentences =
+  'Justis- og beredskapsdepartementet melder at Stortinget har vedtatt endringene i politiloven.\n\n1.januar 2027 lovfestes ordningen om generell bevæpning av politiet. Politiet skal i alminnelighet være bevæpnet med skytevåpen i tjenesten.';
 const somePreview = buildDualLinkSomeText({
   title: blogTitle,
   primaryUrl,
@@ -37,7 +37,7 @@ const mockItem: HurtigsporItemRow = {
     sourceKind: 'regjeringen_rss',
     sourceUrl: primaryUrl,
     title: blogTitle,
-    bodyText: `${blogTitle}\n\n${lead}`,
+    bodyText: `${blogTitle}\n\n${bodySentences}`,
     publishedAtIso: '2026-12-30T07:43:00.000Z',
     detectedAtIso: '2026-12-30T07:54:00.000Z',
     eventKind: 'lov_ikrafttredelse',
@@ -53,8 +53,8 @@ const mockItem: HurtigsporItemRow = {
   generatedContent: {
     schema: 'fm-hurtigspor-content-v1',
     blogTitle,
-    blogExcerpt: lead,
-    blogBodyMd: `${lead}\n\nKilde: [primærkilde](${primaryUrl})`,
+    blogExcerpt: '1. januar 2027 lovfestes ordningen om generell bevæpning av politiet.',
+    blogBodyMd: `1. januar 2027 lovfestes ordningen om generell bevæpning av politiet.\n\nJustis- og beredskapsdepartementet melder at Stortinget har vedtatt endringene i politiloven.\n\nPolitiet skal i alminnelighet være bevæpnet med skytevåpen i tjenesten.\n\nKilde: [primærkilde](${primaryUrl})`,
     xText: somePreview,
     blueskyText: somePreview,
     usedAiSmoothing: false,

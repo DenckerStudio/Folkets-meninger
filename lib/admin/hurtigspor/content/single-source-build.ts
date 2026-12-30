@@ -3,11 +3,8 @@
  * Ingen database, ingen søk, ingen berikelse fra andre kilder.
  */
 import { containsRelativeTimeWords } from '@/lib/admin/ord-vs-handling/text-guard';
-import {
-  extractIkraftDateBoundToPhrase,
-  extractVerbatimLeadSentence,
-  firstSentenceSafe,
-} from '@/lib/admin/hurtigspor/date-extract';
+import { extractIkraftDateBoundToPhrase, firstSentenceSafe } from '@/lib/admin/hurtigspor/date-extract';
+import { buildBlogFactSentences } from '@/lib/admin/hurtigspor/content/blog-fact-sentences';
 import type {
   HurtigsporGeneratedContent,
   HurtigsporSourceDocument,
@@ -85,22 +82,24 @@ function buildDeterministicTemplate(doc: HurtigsporSourceDocument):
     }
   }
 
-  const lead =
-    extractVerbatimLeadSentence(doc.bodyText, doc.eventKind) ??
-    firstSentenceSafe(doc.bodyText);
-  if (!lead || lead.length < 12) {
-    return { ok: false, reason: 'Fant ingen ordrett setning å bygge fra.' };
+  const factParagraphs = buildBlogFactSentences({
+    bodyText: doc.bodyText,
+    eventKind: doc.eventKind,
+  });
+  if (!factParagraphs.ok) {
+    return { ok: false, reason: factParagraphs.reason };
   }
 
   const blogTitle = formatBlogTitle(doc.title);
-  const lines = [lead, `Kilde: [primærkilde](${doc.sourceUrl})`];
+  const bodyParagraphs = factParagraphs.sentences;
+  const lines = [...bodyParagraphs, `Kilde: [primærkilde](${doc.sourceUrl})`];
   const sakUrl = sakUrlIfIdInSource(doc);
   if (sakUrl) {
     lines.push(`Stortingssak: [sak](${sakUrl})`);
   }
 
   const blogBodyMd = lines.join('\n\n');
-  const blogExcerpt = firstSentenceSafe(lead).slice(0, 220);
+  const blogExcerpt = bodyParagraphs[0]?.slice(0, 220) ?? '';
   const predictedSlug =
     normalizeBlogSlug(blogTitle).slice(0, 80) || `hurtigspor-${Date.now()}`;
   const predictedBlogUrl = `${PUBLIC_BLOG_BASE}/${predictedSlug}`;
