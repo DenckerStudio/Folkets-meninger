@@ -10,6 +10,7 @@ const mockSettings: HurtigsporSettingsRow = {
   quietEndLocal: '06:30',
   pollIntervalMinutes: 5,
   sourceAllowlist: ['regjeringen_rss', 'lovdata', 'stortinget'],
+  lastDigestNotifiedOn: null,
 };
 
 const mockItem: HurtigsporItemRow = {
