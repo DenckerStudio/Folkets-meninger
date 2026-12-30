@@ -11,7 +11,13 @@ assert.match(globalsCss, /\.\.\/\.\.\/\.\.\/components/, 'globals.css må skanne
 
 const hubNav = readFileSync(join(adminRoot, 'components/admin-hub-nav.tsx'), 'utf8');
 const siteHeader = readFileSync(join(adminRoot, 'components/site-header.tsx'), 'utf8');
-assert.match(siteHeader, /SidebarTrigger/, 'header må alltid vise sidebar-trigger');
+assert.match(
+  siteHeader,
+  /SidebarTrigger[\s\S]*hidden[\s\S]*md:inline-flex/,
+  'sidebar-trigger skal skjules under md (mobil dock)',
+);
+const appShell = readFileSync(join(adminRoot, 'components/admin-app-shell.tsx'), 'utf8');
+assert.match(appShell, /hidden md:contents/, 'AppSidebar skal ikke rendres under md');
 
 assert.match(hubNav, /adminHubSections\.map/, 'AdminHubNav må mappe hub-seksjoner');
 assert.match(hubNav, /\{item\.title\}/, 'AdminHubNav må rendre menytitler');
