@@ -47,7 +47,7 @@ export async function proposeSubSearchesWithLocalAi(
     const prompt = `Du er research-assistent for norske saker. Problem: «${problemStatement.slice(0, 400)}».
 Returner KUN gyldig JSON: en array med nøyaktig 5 objekter { "id": "...", "query": "...", "enabled": true }.
 id må være: gjeldende_rett, myndighet, stortinget, eu_eos, argumenter.
-Hver query skal være kort (maks 12 ord) og fokusere på problemet — ikke legg til generiske ord som «lov», «argumenter», «regjeringen» med mindre de er sentrale.`;
+Hver query skal være kort (maks 12 ord), fokusere på problemet, og inkludere kjerneord fra problemstillingen (ikke erstatt dem med generiske etatnavn eller paragrafer alene).`;
     try {
       const raw = await generateWithAnswerLlm(prompt, { timeoutMs: 45_000 });
       const jsonMatch = raw.match(/\[[\s\S]*\]/);
@@ -82,7 +82,7 @@ Hver query skal være kort (maks 12 ord) og fokusere på problemet — ikke legg
         enabled: row.enabled !== false,
         status: 'pending' as const,
       }));
-      return normalizeSubSearchRows(mapped);
+      return normalizeSubSearchRows(mapped, problemStatement);
     } catch {
       return null;
     }
@@ -685,31 +685,59 @@ export async function extractArgumentsFromSourceWithRetry(
   return extractArgumentsFromSourceWithLocalAi(input, llm);
 }
 
+export function buildStatusSummaryFromArgumentBalance(input: {
+  problemStatement: string;
+  argumentsFor: number;
+  argumentsAgainst: number;
+  verifiedCount: number;
+  sourceCount: number;
+}): string {
+  const topic = input.problemStatement.trim();
+  const forN = input.argumentsFor;
+  const againstN = input.argumentsAgainst;
+  if (forN > 0 && againstN > 0) {
+    return `Kildene viser ulike syn på «${topic}» (${forN} verifiserte argumenter for og ${againstN} mot).`;
+  }
+  if (forN > 0 && againstN === 0) {
+    return `Kildene underbygger hovedsakelig syn som taler for «${topic}» (${forN} verifiserte argumenter for; ingen mot i mappen).`;
+  }
+  if (againstN > 0 && forN === 0) {
+    return `Kildene underbygger hovedsakelig syn som taler mot «${topic}» (${againstN} verifiserte argumenter mot; ingen for i mappen).`;
+  }
+  return `Kilder om «${topic}» gir ${input.verifiedCount} verifiserte utsagn fra ${input.sourceCount} relevante kilder — sjekk lovutdrag og lenker før publisering.`;
+}
+
 export async function writeStatusSummaryWithLocalAi(input: {
   problemStatement: string;
   verifiedCount: number;
   sourceCount: number;
   sourceHaystacks: string[];
+  argumentsFor?: number;
+  argumentsAgainst?: number;
 }): Promise<string | null> {
   if (!isAnswerLlmConfigured()) return null;
   return withSerializedAi(async () => {
+    const forN = input.argumentsFor ?? 0;
+    const againstN = input.argumentsAgainst ?? 0;
     const prompt = `Skriv én kort setning på bokmål (maks 220 tegn) som oppsummerer et sakssøk.
 Ikke bruk ordet «Søksmålet» eller «søksmålet». Start heller med hva kildene viser om problemet.
+Når det finnes både argumenter for og mot, skal setningen gjenspeile begge sider — ikke bare én kant.
 Ikke tolk lovtekst. Ikke skriv «AI». Bare faktapresis status.
 Problem: ${input.problemStatement.slice(0, 200)}
-Verifiserte påstander: ${input.verifiedCount}. Unike kilder: ${input.sourceCount}.`;
+Verifiserte påstander: ${input.verifiedCount}. Unike kilder: ${input.sourceCount}.
+Argumenter for: ${forN}. Argumenter mot: ${againstN}.`;
     try {
       const text = (await generateWithAnswerLlm(prompt, { timeoutMs: 35_000 })).trim();
       if (text.length < 20) return null;
       const clipped = text.slice(0, 260);
-      return validateStatusSummaryAgainstSources({
+      const grounded = validateStatusSummaryAgainstSources({
         summary: clipped,
         verifiedCount: input.verifiedCount,
         sourceCount: input.sourceCount,
         sourceHaystacks: input.sourceHaystacks,
-      })
-        ? clipped
-        : null;
+      });
+      if (forN > 0 && againstN > 0) return null;
+      return grounded ? clipped : null;
     } catch {
       return null;
     }

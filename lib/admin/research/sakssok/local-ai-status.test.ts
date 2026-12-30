@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { validateStatusSummaryAgainstSources } from '@/lib/admin/research/sakssok/local-ai';
+import {
+  buildStatusSummaryFromArgumentBalance,
+  validateStatusSummaryAgainstSources,
+} from '@/lib/admin/research/sakssok/local-ai';
 
 assert.equal(
   validateStatusSummaryAgainstSources({
@@ -21,5 +24,25 @@ assert.equal(
   }),
   true,
 );
+
+const mixed = buildStatusSummaryFromArgumentBalance({
+  problemStatement: 'forbud mot fossilreklame',
+  argumentsFor: 2,
+  argumentsAgainst: 5,
+  verifiedCount: 7,
+  sourceCount: 12,
+});
+assert.match(mixed, /2 verifiserte argumenter for og 5 mot/);
+assert.match(mixed, /ulike syn/);
+
+const forOnly = buildStatusSummaryFromArgumentBalance({
+  problemStatement: 'bompenger',
+  argumentsFor: 3,
+  argumentsAgainst: 0,
+  verifiedCount: 3,
+  sourceCount: 8,
+});
+assert.match(forOnly, /taler for/);
+assert.match(forOnly, /ingen mot/);
 
 console.log('local-ai-status.test.ts: ok');

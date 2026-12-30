@@ -12,7 +12,7 @@ import {
   extractArgumentsFromSourceWithRetry,
   fallbackArgumentProposition,
   proposeArgumentPropositionWithLocalAi,
-  writeStatusSummaryWithLocalAi,
+  buildStatusSummaryFromArgumentBalance,
 } from '@/lib/admin/research/sakssok/local-ai';
 import { argumentQuoteDedupeKey } from '@/lib/admin/research/sakssok/argument-quote';
 import { enrichHitForArgumentExtraction } from '@/lib/admin/research/sakssok/search-sources';
@@ -307,18 +307,18 @@ export async function buildDossierFromHits(input: {
   const verifiedCount =
     argumentsFor.length + argumentsAgainst.length + positions.length;
 
-  const sourceHaystacks = relevantHits.map((h) => haystackForHit(h));
-  const statusFromAi = await writeStatusSummaryWithLocalAi({
+  const forN = argumentsFor.length;
+  const againstN = argumentsAgainst.length;
+  const statusSummary = buildStatusSummaryFromArgumentBalance({
     problemStatement: input.problemStatement,
+    argumentsFor: forN,
+    argumentsAgainst: againstN,
     verifiedCount,
     sourceCount: relevantHits.length,
-    sourceHaystacks,
   });
 
-  const fallbackSummary = `Kilder om «${input.problemStatement.trim()}» gir ${verifiedCount} verifiserte utsagn fra ${relevantHits.length} relevante kilder — sjekk lovutdrag og lenker før publisering.`;
-
   return {
-    status_summary: statusFromAi ?? fallbackSummary,
+    status_summary: statusSummary,
     regulation: primaryLov
       ? {
           reference: primaryLov.title,

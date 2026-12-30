@@ -32,12 +32,17 @@ export function profileForSubSearch(
 ): SakssokRelevanceProfile {
   const trimmed = subQuery.trim() || ctx.problemStatement;
   const extra = deterministicQueryExpansion(trimmed, ctx.corpusVocabulary);
-  return createRelevanceProfile({
+  const profile = createRelevanceProfile({
     corpusHays: ctx.corpusHays,
     query: trimmed,
     extraTerms: extra,
     corpusVocabulary: ctx.corpusVocabulary,
   });
+  return {
+    ...profile,
+    subjectConceptIds: ctx.problemProfile.subjectConceptIds,
+    subjectMatter: ctx.problemProfile.subjectMatter,
+  };
 }
 
 export async function createSakssokJobSearchContext(

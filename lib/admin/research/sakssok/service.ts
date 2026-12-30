@@ -6,6 +6,11 @@ import {
 import { buildDefaultSubSearches, mergeSubSearchOverrides } from '@/lib/admin/research/sakssok/sub-searches';
 import { normalizeSubSearchRows } from '@/lib/admin/research/sakssok/sub-search-normalize';
 import { buildDossierFromHits } from '@/lib/admin/research/sakssok/dossier-builder';
+import {
+  buildAiRelevanceCandidateHits,
+  filterHitsForDossier,
+  filterStortingetPublicationsAfterEnrich,
+} from '@/lib/admin/research/sakssok/hit-relevance';
 import { buildSakssokFactReceipt, formatSakssokFactReceipt } from '@/lib/admin/research/sakssok/fact-receipt';
 import { dedupeHitsByNormalizedTitle } from '@/lib/admin/research/fagmedier/title-dedupe';
 import {
@@ -17,7 +22,6 @@ import {
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
 import type { SakssokSourceFetchDiagnostic } from '@/lib/admin/research/sakssok/schema';
 import { englishQueriesForDossierFilter } from '@/lib/admin/research/sakssok/english-filter-terms';
-import { buildAiRelevanceCandidateHits } from '@/lib/admin/research/sakssok/hit-relevance';
 import {
   filterHitsByLocalAiRelevance,
   proposeSubSearchesWithLocalAi,
@@ -154,6 +158,7 @@ export async function createSakssokDossier(input: {
     : defaults;
   const subSearches = normalizeSubSearchRows(
     mergeSubSearchOverrides(withAi, input.subSearches),
+    statement,
   );
   const supabase = getServiceSupabase();
   const { data, error } = await supabase
@@ -318,11 +323,14 @@ async function runSakssokDossierJobBody(
       if (result.error) loadNotes.push(result.error);
       const maxFetches =
         sub.id === 'argumenter' ? 12 : sub.id === 'stortinget' ? 8 : sub.id === 'myndighet' ? 7 : 6;
-      const enriched = await enrichHitsWithPageText(result.hits, {
-        maxFetches,
-        problemProfile: searchCtx.problemProfile,
-        fetchDiagnostics,
-      });
+      const enriched = filterStortingetPublicationsAfterEnrich(
+        await enrichHitsWithPageText(result.hits, {
+          maxFetches,
+          problemProfile: searchCtx.problemProfile,
+          fetchDiagnostics,
+        }),
+        searchCtx.problemProfile,
+      );
       allHits.push(...enriched);
       completed += 1;
       const status = result.error && enriched.length === 0 ? 'failed' : 'done';
@@ -401,8 +409,11 @@ async function runSakssokDossierJobBody(
       timeline: dossier.timeline.length,
     });
     sakssokDossierSchema.parse(dossier);
+    const receiptHits = filterHitsForDossier(hitsForDossier, searchCtx.problemProfile, {
+      englishQueries: englishForFilter,
+    });
     const receipt = formatSakssokFactReceipt(
-      buildSakssokFactReceipt({ hits: allHits, dossier }),
+      buildSakssokFactReceipt({ hits: receiptHits.length > 0 ? receiptHits : hitsForDossier, dossier }),
     );
 
     sakssokLogTiming('job_done', jobStart, { dossier_id: dossierId });
