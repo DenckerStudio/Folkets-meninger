@@ -15,6 +15,7 @@ assert.equal(
 delete process.env.FM_PUBLISHING_STUDIO_E2E_FLOW;
 delete process.env.FM_PUBLISHING_STUDIO_E2E_SOME;
 assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/ord-vs-handling/ingest'), true);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/internal/admin-notifications/notify'), true);
 
 const prev = process.env.FM_PUBLISHING_STUDIO_E2E_PAGE;
 process.env.FM_PUBLISHING_STUDIO_E2E_PAGE = '1';
