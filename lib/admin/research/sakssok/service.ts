@@ -6,6 +6,7 @@ import {
 import { buildDefaultSubSearches, mergeSubSearchOverrides } from '@/lib/admin/research/sakssok/sub-searches';
 import { normalizeSubSearchRows } from '@/lib/admin/research/sakssok/sub-search-normalize';
 import { buildDossierFromHits } from '@/lib/admin/research/sakssok/dossier-builder';
+import { filterHitsForDossier } from '@/lib/admin/research/sakssok/hit-relevance';
 import { buildSakssokFactReceipt, formatSakssokFactReceipt } from '@/lib/admin/research/sakssok/fact-receipt';
 import { dedupeHitsByNormalizedTitle } from '@/lib/admin/research/fagmedier/title-dedupe';
 import {
@@ -154,6 +155,7 @@ export async function createSakssokDossier(input: {
     : defaults;
   const subSearches = normalizeSubSearchRows(
     mergeSubSearchOverrides(withAi, input.subSearches),
+    statement,
   );
   const supabase = getServiceSupabase();
   const { data, error } = await supabase
@@ -401,8 +403,11 @@ async function runSakssokDossierJobBody(
       timeline: dossier.timeline.length,
     });
     sakssokDossierSchema.parse(dossier);
+    const receiptHits = filterHitsForDossier(hitsForDossier, searchCtx.problemProfile, {
+      englishQueries: englishForFilter,
+    });
     const receipt = formatSakssokFactReceipt(
-      buildSakssokFactReceipt({ hits: allHits, dossier }),
+      buildSakssokFactReceipt({ hits: receiptHits.length > 0 ? receiptHits : hitsForDossier, dossier }),
     );
 
     sakssokLogTiming('job_done', jobStart, { dossier_id: dossierId });

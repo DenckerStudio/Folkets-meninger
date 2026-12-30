@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { validateStatusSummaryAgainstSources } from '@/lib/admin/research/sakssok/local-ai';
+import {
+  validateStatusSummaryAgainstSources,
+  validateStatusSummaryBalance,
+} from '@/lib/admin/research/sakssok/local-ai';
 
 assert.equal(
   validateStatusSummaryAgainstSources({
@@ -18,6 +21,26 @@ assert.equal(
     verifiedCount: 4,
     sourceCount: 10,
     sourceHaystacks: ['Motor.no: EU godkjenner Teslas selvkjørings-system'],
+  }),
+  true,
+);
+
+assert.equal(
+  validateStatusSummaryBalance({
+    summary:
+      'Kildene viser at det kreves et forbud mot fossilreklame for å hindre klimaskadelig påvirkning.',
+    argumentsFor: 2,
+    argumentsAgainst: 5,
+  }),
+  false,
+);
+
+assert.equal(
+  validateStatusSummaryBalance({
+    summary:
+      'Kildene viser både støtte til og kritikk av fossilreklameforbud, med debatt om økonomiske konsekvenser.',
+    argumentsFor: 2,
+    argumentsAgainst: 5,
   }),
   true,
 );

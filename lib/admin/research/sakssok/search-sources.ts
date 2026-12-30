@@ -52,19 +52,34 @@ function headlineDate(raw: string | null): string | null {
   return parsed.toISOString().slice(0, 10);
 }
 
+function stortingetHybridQueries(problemStatement: string, subQuery: string): string[] {
+  const core = meaningfulQueryTerms(problemStatement).filter((t) => t.length >= 4);
+  const problem = problemStatement.trim();
+  const sub = subQuery.trim();
+  const seeds = [problem, sub, ...core];
+  const extras = core.flatMap((t) => [
+    `${t} innstilling`,
+    `${t} representantforslag`,
+    `${t} dokument 8`,
+  ]);
+  return [...new Set([...seeds, ...extras].map((s) => s.trim()).filter((s) => s.length >= 3))];
+}
+
 async function searchStortingetBundle(
   query: string,
   profile: SakssokRelevanceProfile,
+  problemStatement: string,
 ): Promise<SakssokSourceHit[]> {
-  const queries = [query, `${query} innstilling`, `${query} representantforslag`];
+  const queries = stortingetHybridQueries(problemStatement, query);
   const hybridBuckets: Awaited<ReturnType<typeof searchStortingetSources>> = [];
-  for (const q of [...new Set(queries.map((s) => s.trim()).filter(Boolean))]) {
+  for (const q of queries) {
     hybridBuckets.push(...(await searchStortingetSources(q, { limit: 8 })));
   }
   const hybrid = hybridBuckets;
+  const meiliQ = problemStatement.trim() || query;
   const meili = await meilisearchMultiSearch([
-    { indexUid: 'stortinget_issues', q: query, limit: 8 },
-    { indexUid: 'stortinget_hearings', q: query, limit: 6 },
+    { indexUid: 'stortinget_issues', q: meiliQ, limit: 8 },
+    { indexUid: 'stortinget_hearings', q: meiliQ, limit: 6 },
   ]);
   const hits: SakssokSourceHit[] = hybrid.map((row, index) => ({
     id: `st:${row.url}:${index}`,
@@ -321,7 +336,7 @@ export async function runSubSearch(
         break;
       }
       case 'stortinget':
-        hits = await searchStortingetBundle(searchQuery, ctx.problemProfile);
+        hits = await searchStortingetBundle(searchQuery, ctx.problemProfile, ctx.problemStatement);
         break;
       case 'eu_eos': {
         const legalQueries = deriveLegalSearchQueries({
@@ -398,7 +413,11 @@ export async function runSubSearch(
         break;
       }
       case 'argumenter': {
-        const st = await searchStortingetBundle(searchQuery, ctx.problemProfile);
+        const st = await searchStortingetBundle(
+          searchQuery,
+          ctx.problemProfile,
+          ctx.problemStatement,
+        );
         const mediaHits = fagmedierRowsToHits({
           articles: ctx.fagmedierArticles,
           query: searchQuery,
@@ -415,9 +434,21 @@ export async function runSubSearch(
       }
     }
 
-    if (hits.length < 3 && sub.id !== 'gjeldende_rett') {
-      const extra = await searchAgencyPagesViaSearxng(searchQuery, { limit: 6 });
-      hits = dedupeHits([...hits, ...extra]);
+    hits = filterSourceHits(hits, ctx.problemProfile, {
+      authorityMode: sub.id === 'myndighet',
+      dossierMode: true,
+    });
+
+    if (hits.length < 3 && sub.id !== 'gjeldende_rett' && sub.id !== 'stortinget') {
+      const extra = await searchAgencyPagesViaSearxng(
+        `${ctx.problemStatement} ${searchQuery}`.trim(),
+        { limit: 8 },
+      );
+      const filtered = filterSourceHits(extra, ctx.problemProfile, {
+        authorityMode: true,
+        dossierMode: true,
+      });
+      hits = dedupeHits([...hits, ...filtered]);
     }
 
     return { hits: hits.slice(0, 20) };

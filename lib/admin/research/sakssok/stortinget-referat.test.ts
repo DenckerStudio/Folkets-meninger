@@ -12,11 +12,11 @@ assert.equal(isStortingetReferatPublication(url), true);
 const agenda = 'Representantforslag fra X om Y. '.repeat(2_000);
 const text =
   agenda +
-  '\nTaler:\nPer Persson (SV): Jeg er imot at elbilister slipper bompenger helt.\nAnna Ask (Ap): Vi må ha bompenger for å finansiere kollektivsatsingen.\n';
+  '\nTaler:\nMarian Hussein (SV) [ 10:01:24 ]: Jeg er imot at elbilister slipper bompenger helt.\nAnna Ask (Ap) [ 10:05:12 ]: Vi må ha bompenger for å finansiere kollektivsatsingen.\n';
 
 const { text: debate, hasDebate } = extractStortingetReferatDebateText(text);
 assert.equal(hasDebate, true);
-assert.ok(debate.includes('Per Persson'));
+assert.ok(debate.includes('Marian Hussein'));
 assert.equal(debate.includes('Representantforslag fra X om Y'), false);
 
 console.log('lib/admin/research/sakssok/stortinget-referat.test.ts: ok');

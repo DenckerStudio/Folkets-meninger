@@ -313,9 +313,17 @@ export async function buildDossierFromHits(input: {
     verifiedCount,
     sourceCount: relevantHits.length,
     sourceHaystacks,
+    argumentsFor: argumentsFor.length,
+    argumentsAgainst: argumentsAgainst.length,
   });
 
-  const fallbackSummary = `Kilder om «${input.problemStatement.trim()}» gir ${verifiedCount} verifiserte utsagn fra ${relevantHits.length} relevante kilder — sjekk lovutdrag og lenker før publisering.`;
+  const forN = argumentsFor.length;
+  const againstN = argumentsAgainst.length;
+  const balancedFallback =
+    forN > 0 && againstN > 0
+      ? `Kildene viser ulike syn på «${input.problemStatement.trim()}» (${forN} argumenter for og ${againstN} mot i mappen).`
+      : `Kilder om «${input.problemStatement.trim()}» gir ${verifiedCount} verifiserte utsagn fra ${relevantHits.length} relevante kilder — sjekk lovutdrag og lenker før publisering.`;
+  const fallbackSummary = balancedFallback;
 
   return {
     status_summary: statusFromAi ?? fallbackSummary,

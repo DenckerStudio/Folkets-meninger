@@ -7,19 +7,25 @@ export type SafeUrlCheckResult =
   | { ok: true; url: URL }
   | { ok: false; reason: string };
 
-function isPrivateOrReservedIp(hostname: string): boolean {
-  if (hostname.includes(':')) {
-    try {
-      const parsed = ipaddr.parse(hostname);
-      const range = parsed.range();
-      return range !== 'unicast';
-    } catch {
-      return true;
-    }
+function hostForUrlConstructor(hostname: string): string {
+  const trimmed = hostname.trim();
+  if (trimmed.includes(':') && !trimmed.startsWith('[')) {
+    return `[${trimmed}]`;
   }
-  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(hostname)) return false;
+  return trimmed;
+}
+
+function isPrivateOrReservedIp(hostname: string): boolean {
+  const normalized = hostname.replace(/^\[/, '').replace(/\]$/, '').trim();
   try {
-    const parsed = ipaddr.parse(hostname);
+    const parsed = ipaddr.parse(normalized);
+    if (parsed.kind() === 'ipv6') {
+      const v6 = parsed as ipaddr.IPv6;
+      if (v6.isIPv4MappedAddress()) {
+        const v4 = v6.toIPv4Address();
+        return v4.range() !== 'unicast';
+      }
+    }
     const range = parsed.range();
     return range !== 'unicast';
   } catch {
@@ -37,23 +43,29 @@ export function isBlockedHostname(host: string): boolean {
 }
 
 export function assertSafeResolvedHost(hostname: string): SafeUrlCheckResult {
-  if (isBlockedHostname(hostname)) {
+  const bare = hostname.replace(/^\[/, '').replace(/\]$/, '').trim();
+  if (isBlockedHostname(bare)) {
     return { ok: false, reason: 'Vert er ikke tillatt' };
   }
-  if (isPrivateOrReservedIp(hostname)) {
+  if (isPrivateOrReservedIp(bare)) {
     return { ok: false, reason: 'Privat IP er ikke tillatt' };
   }
-  return { ok: true, url: new URL(`https://${hostname}/`) };
+  try {
+    return { ok: true, url: new URL(`https://${hostForUrlConstructor(bare)}/`) };
+  } catch {
+    return { ok: false, reason: 'Ugyldig vert' };
+  }
 }
 
 export async function resolveHostForSafeFetch(hostname: string): Promise<SafeUrlCheckResult> {
-  const literal = assertSafeResolvedHost(hostname);
-  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(hostname) || hostname.includes(':')) {
+  const bare = hostname.replace(/^\[/, '').replace(/\]$/, '').trim();
+  const literal = assertSafeResolvedHost(bare);
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(bare) || bare.includes(':')) {
     return literal;
   }
   if (!literal.ok) return literal;
   try {
-    const records = await lookup(hostname, { all: true, verbatim: true });
+    const records = await lookup(bare, { all: true, verbatim: true });
     for (const record of records) {
       const check = assertSafeResolvedHost(record.address);
       if (!check.ok) return check;

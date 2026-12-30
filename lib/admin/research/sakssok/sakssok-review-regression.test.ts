@@ -60,7 +60,10 @@ assert.equal(
   '2026-12-15',
 );
 
-assert.equal(decodeHtmlEntities('A&ndash;B &times; C &laquo;tekst&raquo; &copy; &eacute;'), 'A–B × C «tekst» © é');
+assert.equal(
+  decodeHtmlEntities('A&ndash;B &times; C &laquo;tekst&raquo; &copy; &eacute; &larr; &rarr;'),
+  'A–B × C «tekst» © é ← →',
+);
 
 const debate = extractStortingetReferatDebateText(REFERAT_BODY);
 assert.ok(debate.hasDebate);
