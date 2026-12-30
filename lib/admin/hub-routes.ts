@@ -8,6 +8,7 @@ export const ABOUT_BLOG_INBOX_CATEGORY_SLUG = 'om-folkets-meninger';
 /** Kanoniske admin-hub-ruter etter moderniseringen. */
 export const adminHubRoutes = {
   oversikt: routes.admin,
+  varsler: `${routes.admin}/varsler`,
   statistikk: routes.adminStatistikk,
   driftOgHelse: routes.adminDriftOgHelse,
   innsikt: routes.adminRedaksjonsinnsikt,
