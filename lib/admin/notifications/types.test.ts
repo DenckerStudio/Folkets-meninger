@@ -6,9 +6,27 @@ const ok = notifyAdminInputSchema.safeParse({
   severity: 'error',
   title: 'Driftsfeil',
   body: 'Pipeline feilet',
-  url: 'https://fm-admin.heyklever.app/dashboard/admin/drift',
+  url: '/dashboard/admin/drift',
 });
 assert.equal(ok.success, true);
+
+const absoluteUrl = notifyAdminInputSchema.safeParse({
+  type: 'ops_error',
+  severity: 'error',
+  title: 'Driftsfeil',
+  body: 'Pipeline feilet',
+  url: 'https://evil.example/x',
+});
+assert.equal(absoluteUrl.success, false);
+
+const backslashBypass = notifyAdminInputSchema.safeParse({
+  type: 'ops_error',
+  severity: 'error',
+  title: 'Driftsfeil',
+  body: 'Pipeline feilet',
+  url: '/\\evil.example',
+});
+assert.equal(backslashBypass.success, false);
 
 const badType = notifyAdminInputSchema.safeParse({
   type: 'unknown',
