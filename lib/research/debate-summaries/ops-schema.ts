@@ -16,9 +16,16 @@ const lovhenvisningSchema = z.object({
   usikker: z.boolean(),
 });
 
+const debateStandpointStanceSchema = z.enum(['for', 'against', 'nuanced']);
+
 const debateStandpointSchema = z.object({
   label: z.string().trim().min(1).max(500),
   approx_comment_count: z.string().trim().min(1).max(40),
+  /**
+   * Klassifisering av standpunkt (nytt i API). Uten felt mappes kjente etiketter
+   * «For forslaget» / «Mot forslaget» / «Nyansert syn» ved rendering.
+   */
+  stance: debateStandpointStanceSchema.optional(),
   /** Valgfri andel (0–100) for uenighetskriteriet ved avstemningsterskel. */
   share_pct: z.number().min(0).max(100).optional(),
   arguments_for: z.array(debateArgumentSchema).max(24).optional().default([]),
@@ -58,6 +65,8 @@ const upsertDebateSummaryBodyObjectSchema = z
       .trim()
       .regex(ISO_DATE_RE, 'period_end må være YYYY-MM-DD'),
     standpoints: z.array(debateStandpointSchema).min(1).max(12),
+    /** Valgfri tittel fra lokal AI; brukes bare når tematittel mangler. */
+    title: z.string().trim().min(1).max(500).optional(),
     /** Antall kommentarer analysert for andeler (uenighetskriteriet). */
     analyzed_comment_count: z.number().int().min(0).optional(),
     /** Klassifisering: ønske om endring i lov eller regel (n8n). */
@@ -151,9 +160,15 @@ export function parseUpsertDebateSummaryBody(body: unknown): ParseUpsertDebateSu
     return { ok: false, status: 400, error: `${path}${issue?.message ?? 'Ugyldig body'}` };
   }
 
-  const rejections = collectDebateSummaryContentRejections(
-    flattenStandpointTexts(parsed.data.standpoints),
-  );
+  const titleFields =
+    typeof parsed.data.title === 'string' && parsed.data.title.trim()
+      ? [{ field: 'title', text: parsed.data.title }]
+      : [];
+
+  const rejections = collectDebateSummaryContentRejections([
+    ...titleFields,
+    ...flattenStandpointTexts(parsed.data.standpoints),
+  ]);
   if (rejections.length > 0) {
     return { ok: false, status: 422, rejections };
   }
@@ -168,6 +183,7 @@ export function toDebateSummaryRpcPayload(input: UpsertDebateSummaryBody): Recor
     period_start: input.period_start,
     period_end: input.period_end,
     standpoints: input.standpoints,
+    ...(input.title != null ? { title: input.title } : {}),
     ...(input.analyzed_comment_count != null
       ? { analyzed_comment_count: input.analyzed_comment_count }
       : {}),
