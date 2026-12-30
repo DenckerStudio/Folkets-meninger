@@ -22,7 +22,7 @@ import {
   argumentQuoteDedupeKey,
   isBareTitleArgument,
 } from '@/lib/admin/research/sakssok/argument-quote';
-import { argumentQuoteAddressesProposition } from '@/lib/admin/research/sakssok/argument-proposition-relevance';
+import { formatPropositionSubjectHint } from '@/lib/admin/research/sakssok/proposition-subject';
 import { propositionAnchoredInSearch } from '@/lib/admin/research/sakssok/proposition-anchor';
 
 export { propositionAnchoredInSearch } from '@/lib/admin/research/sakssok/proposition-anchor';
@@ -437,32 +437,16 @@ export type SourceArgumentsExtraction =
 export function buildExtractedArgumentsFromLlmRows(
   rows: Array<{ quote?: string; stance?: string; holder?: string }>,
   source: string,
-  options: {
-    title?: string;
-    argumentProposition?: string;
-    problemStatement?: string;
-  } = {},
+  options: { title?: string } = {},
 ): ExtractedSourceArgument[] {
   const out: ExtractedSourceArgument[] = [];
   const seen = new Set<string>();
   const title = options.title ?? '';
-  const proposition = options.argumentProposition?.trim() ?? '';
-  const problemStatement = options.problemStatement?.trim() ?? '';
   for (const row of rows) {
     const quote = typeof row.quote === 'string' ? row.quote.trim() : '';
     if (!quote || quote.length < 25) continue;
     if (isBareTitleArgument(quote, title, source)) continue;
     if (!quoteInSource(quote, source)) continue;
-    if (
-      proposition &&
-      !argumentQuoteAddressesProposition({
-        quote,
-        argumentProposition: proposition,
-        problemStatement: problemStatement || proposition,
-      })
-    ) {
-      continue;
-    }
     const dedupeKey = argumentQuoteDedupeKey(quote);
     if (seen.has(dedupeKey)) continue;
     seen.add(dedupeKey);
@@ -572,6 +556,7 @@ export function applyArgumentVerificationItems(
 
 export async function verifyExtractedArgumentsWithLocalAi(input: {
   proposition: string;
+  problemStatement: string;
   title: string;
   sourceText: string;
   arguments: ExtractedSourceArgument[];
@@ -584,11 +569,13 @@ export async function verifyExtractedArgumentsWithLocalAi(input: {
       (arg, i) =>
         `${i + 1}. [${arg.stance}] ${arg.quote.slice(0, 280)}${arg.holder ? ` (${arg.holder})` : ''}`,
     );
+    const subjectHint = formatPropositionSubjectHint(input.problemStatement);
     const prompt = `Spørsmål: «${input.proposition.slice(0, 180)}»
+Kjernesubject fra brukerens søk: ${subjectHint}
 Kilde: ${input.title.slice(0, 120)}
 
-Vurder hvert sitat: Er det et faktisk argument om spørsmålet (ikke bare beskrivelse/teknisk forklaring/fakta)?
-Klassifiser stance relativt til spørsmålet: "for" (støtter ja-svar), "against" (støtter nei-svar), "drop" (uklar eller irrelevant).
+Vurder hvert sitat: Er det et faktisk argument som direkte gjelder spørsmålet og kjernesubjectet (ikke bare beskrivelse, nærliggende tema, teknisk forklaring eller rene fakta)?
+Klassifiser stance relativt til spørsmålet: "for" (støtter ja-svar), "against" (støtter nei-svar), "drop" (uklar, irrelevant eller om noe annet enn spørsmålet).
 
 Svar KUN med JSON:
 {"items":[{"n":1,"stance":"for"|"against"|"drop"}]}
@@ -602,11 +589,11 @@ ${lines.join('\n')}`;
         fetchImpl: input.llm?.fetchImpl,
       });
       const jsonMatch = raw.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) return input.arguments;
+      if (!jsonMatch) return [];
       const parsed = JSON.parse(jsonMatch[0]) as {
         items?: Array<{ n?: number; stance?: string }>;
       };
-      if (!Array.isArray(parsed.items)) return input.arguments;
+      if (!Array.isArray(parsed.items)) return [];
       const normalized: Array<{ n: number; stance: 'for' | 'against' | 'drop' }> = [];
       for (const item of parsed.items) {
         const n = typeof item.n === 'number' ? item.n : Number(item.n);
@@ -618,7 +605,7 @@ ${lines.join('\n')}`;
       }
       return applyArgumentVerificationItems(input.arguments, normalized, source);
     } catch {
-      return input.arguments;
+      return [];
     }
   });
 }
@@ -634,12 +621,14 @@ async function extractArgumentRowsFromSourceWithLocalAi(
 ): Promise<ExtractedSourceArgument[] | 'failed'> {
   const source = input.sourceText.trim().slice(0, 12_000);
   return withSerializedAi(async () => {
+    const subjectHint = formatPropositionSubjectHint(input.problemStatement);
     const prompt = `Spørsmål å vurdere argumenter mot: «${input.argumentProposition.slice(0, 200)}»
+Kjernesubject fra brukerens søk: ${subjectHint}
 (Bakgrunn: ${input.problemStatement.slice(0, 160)})
 Tittel: ${input.title.slice(0, 180)}
 
 Finn konkrete argumenter FOR og MOT spørsmålet i teksten. Hvert argument må være EKSAKT sitat (1–2 setninger) kopiert ordrett fra teksten.
-Argumentene må direkte gjelde spørsmålet — ikke generelle omtaler av nærliggende tema (f.eks. generell førerstøtte når spørsmålet er godkjenning av Tesla FSD, eller veinedbygging når spørsmålet er bompenger).
+Hvert argument må direkte gjelde spørsmålet og kjernesubjectet — ikke generelle omtaler av noe annet tema i kilden.
 Ikke bruk dokumenttittelen eller overskrifter som argument. Ikke ta med rene fakta, tidslinjer, tekniske presiseringer eller beskrivelser uten normativt innhold.
 
 Svar KUN med JSON:
@@ -659,11 +648,7 @@ ${source}`;
         arguments?: Array<{ quote?: string; stance?: string; holder?: string }>;
       };
       if (!Array.isArray(parsed.arguments)) return 'failed';
-      return buildExtractedArgumentsFromLlmRows(parsed.arguments, source, {
-        title: input.title,
-        argumentProposition: input.argumentProposition,
-        problemStatement: input.problemStatement,
-      });
+      return buildExtractedArgumentsFromLlmRows(parsed.arguments, source, { title: input.title });
     } catch {
       return 'failed';
     }
@@ -689,6 +674,7 @@ export async function extractArgumentsFromSourceWithLocalAi(
 
   const verified = await verifyExtractedArgumentsWithLocalAi({
     proposition: input.argumentProposition,
+    problemStatement: input.problemStatement,
     title: input.title,
     sourceText: source,
     arguments: firstPass,

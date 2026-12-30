@@ -73,17 +73,31 @@ function stortingetHybridQueries(problemStatement: string, subQuery: string): st
   return [...new Set([...seeds, ...extras].map((s) => s.trim()).filter((s) => s.length >= 3))];
 }
 
+async function resolveStortingetSporsmalHits(
+  ctx: SakssokJobSearchContext,
+  problemStatement: string,
+  query: string,
+): Promise<SakssokSourceHit[]> {
+  if (!ctx.stortingetSporsmalHits) {
+    ctx.stortingetSporsmalHits = searchStortingetSporsmalHits(problemStatement, query, {
+      limit: 8,
+    });
+  }
+  return ctx.stortingetSporsmalHits;
+}
+
 async function searchStortingetBundle(
   query: string,
   profile: SakssokRelevanceProfile,
   problemStatement: string,
+  ctx: SakssokJobSearchContext,
 ): Promise<SakssokSourceHit[]> {
   const queries = stortingetHybridQueries(problemStatement, query);
   const hybridBuckets: Awaited<ReturnType<typeof searchStortingetSources>> = [];
   for (const q of queries) {
     hybridBuckets.push(...(await searchStortingetSources(q, { limit: 8 })));
   }
-  const sporsmal = await searchStortingetSporsmalHits(problemStatement, query, { limit: 6 });
+  const sporsmal = await resolveStortingetSporsmalHits(ctx, problemStatement, query);
   const hybrid = hybridBuckets;
   const meiliQ = problemStatement.trim() || query;
   const meili = await meilisearchMultiSearch([
@@ -313,19 +327,21 @@ export async function runSubSearch(
           ctx.corpusVocabulary,
           { resultLimit: 32, maxPerDocument: 1 },
         );
-        hits = lov.map((row) => ({
-          id: row.id,
-          title: [row.title, row.paragraph_display ?? row.paragraph, row.paragraph_heading]
-            .filter(Boolean)
-            .join(' · ')
-            .trim(),
-          url: row.lovdata_url ?? `https://lovdata.no/dokument/${row.dokid ?? row.document_id}`,
-          domain: 'lovdata.no',
-          snippet: row.excerpt,
-          publishedAt: row.last_change_in_force ?? row.date_in_force,
-          sourceType: 'lovdata',
-          bodyText: row.excerpt,
-        }));
+        hits = lov.map((row) =>
+          presentSourceHit({
+            id: row.id,
+            title: [row.title, row.paragraph_display ?? row.paragraph, row.paragraph_heading]
+              .filter(Boolean)
+              .join(' · ')
+              .trim(),
+            url: row.lovdata_url ?? `https://lovdata.no/dokument/${row.dokid ?? row.document_id}`,
+            domain: 'lovdata.no',
+            snippet: row.excerpt,
+            publishedAt: row.last_change_in_force ?? row.date_in_force,
+            sourceType: 'lovdata',
+            bodyText: row.excerpt,
+          }),
+        );
         hits = await optionallyRerankHits(ctx.problemStatement, hits);
         hits = hits.slice(0, 8);
         break;
@@ -366,7 +382,7 @@ export async function runSubSearch(
         break;
       }
       case 'stortinget':
-        hits = await searchStortingetBundle(searchQuery, ctx.problemProfile, ctx.problemStatement);
+        hits = await searchStortingetBundle(searchQuery, ctx.problemProfile, ctx.problemStatement, ctx);
         break;
       case 'eu_eos': {
         const legalQueries = deriveLegalSearchQueries({
@@ -395,16 +411,18 @@ export async function runSubSearch(
         const eosRefs = collectEosRefsWithContext(lov);
         const eosHits = lov
           .filter((row) => row.eos_references.length > 0)
-          .map((row) => ({
-            id: `eos:${row.id}`,
-            title: `${row.title} (EØS-referanser)`,
-            url: row.lovdata_url ?? `https://lovdata.no/dokument/${row.dokid}`,
-            domain: 'lovdata.no',
-            snippet: row.eos_references.join('; ').slice(0, 320),
-            publishedAt: row.last_change_in_force,
-            sourceType: 'lovdata' as const,
-            bodyText: row.excerpt,
-          }));
+          .map((row) =>
+            presentSourceHit({
+              id: `eos:${row.id}`,
+              title: `${row.title} (EØS-referanser)`,
+              url: row.lovdata_url ?? `https://lovdata.no/dokument/${row.dokid}`,
+              domain: 'lovdata.no',
+              snippet: row.eos_references.join('; ').slice(0, 320),
+              publishedAt: row.last_change_in_force,
+              sourceType: 'lovdata' as const,
+              bodyText: row.excerpt,
+            }),
+          );
         const fallbackPlan = englishEurLexFallbackPlan(hints);
         let fallbackQuery = 'skip' in fallbackPlan ? '' : fallbackPlan.query;
         if (!fallbackQuery.trim()) {
@@ -447,6 +465,7 @@ export async function runSubSearch(
           searchQuery,
           ctx.problemProfile,
           ctx.problemStatement,
+          ctx,
         );
         const mediaHits = fagmedierRowsToHits({
           articles: ctx.fagmedierArticles,

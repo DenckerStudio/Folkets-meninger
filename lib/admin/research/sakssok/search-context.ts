@@ -24,6 +24,8 @@ export type SakssokJobSearchContext = {
   legalHints: LegalSearchHints;
   /** Engelske fulltekstspørringer brukt mot EUR-Lex (til dossier-filter). */
   eurLexEnglishQueries: string[];
+  /** Skriftlige spørsmål hentes én gang per jobb — gjenbrukes på tvers av del-søk. */
+  stortingetSporsmalHits?: Promise<SakssokSourceHit[]>;
 };
 
 export function profileForSubSearch(

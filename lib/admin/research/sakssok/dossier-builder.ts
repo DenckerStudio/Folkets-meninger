@@ -14,7 +14,6 @@ import {
   proposeArgumentPropositionWithLocalAi,
   buildStatusSummaryFromArgumentBalance,
 } from '@/lib/admin/research/sakssok/local-ai';
-import { argumentQuoteAddressesProposition } from '@/lib/admin/research/sakssok/argument-proposition-relevance';
 import { argumentQuoteDedupeKey } from '@/lib/admin/research/sakssok/argument-quote';
 import { presentSourceHit } from '@/lib/admin/research/sakssok/source-hit-presentation';
 import { enrichHitForArgumentExtraction } from '@/lib/admin/research/sakssok/search-sources';
@@ -142,15 +141,6 @@ export async function collectArgumentsFromSources(
       }
       for (const arg of fromAi.arguments) {
         const text = clipAtSentenceBoundary(decodeHtmlEntities(arg.quote), 320);
-        if (
-          !argumentQuoteAddressesProposition({
-            quote: text,
-            argumentProposition,
-            problemStatement,
-          })
-        ) {
-          continue;
-        }
         const dedupeKey = argumentQuoteDedupeKey(text);
         if (seenArgumentKeys.has(dedupeKey)) continue;
         seenArgumentKeys.add(dedupeKey);
