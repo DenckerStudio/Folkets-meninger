@@ -1,6 +1,8 @@
 /* fm-admin service worker — holder seg i sync med lib/admin/notifications/sw-client.ts */
-const SHELL_CACHE = 'fm-admin-shell-v1';
+const SHELL_CACHE = 'fm-admin-shell-v2';
 const SHELL_URLS = ['/offline'];
+const VARSLER_INBOX_PATH = '/dashboard/admin/varsler';
+const FM_ADMIN_NAVIGATE_MESSAGE_TYPE = 'fm-admin:navigate';
 
 const UNSAFE_URL_CHARS = /[\u0000-\u001F\u007F\\]/;
 
@@ -22,11 +24,16 @@ function isAllowedNotificationClickUrl(href, origin) {
   }
 }
 
-function resolveNotificationClickPath(href, origin) {
-  if (!isAllowedNotificationClickUrl(href, origin)) {
-    return '/dashboard/admin/varsler';
-  }
-  return href.trim();
+function varslerFallbackPathForId(id) {
+  const trimmed = typeof id === 'string' ? id.trim() : '';
+  if (!trimmed) return VARSLER_INBOX_PATH;
+  return `${VARSLER_INBOX_PATH}?id=${encodeURIComponent(trimmed)}`;
+}
+
+function resolveNotificationClickTarget(data, origin) {
+  const url = data?.url;
+  if (isAllowedNotificationClickUrl(url, origin)) return url.trim();
+  return varslerFallbackPathForId(data?.id);
 }
 
 function parsePushEventPayload(raw, origin) {
@@ -50,6 +57,32 @@ function notificationTagFromPayload(payload) {
   return type && type.length > 0 ? `fm-admin-${type}` : 'fm-admin-notification';
 }
 
+async function navigateClientWindow(client, origin, targetPath, notificationData) {
+  const absolute = new URL(targetPath, origin).href;
+  const notificationId =
+    notificationData && typeof notificationData.id === 'string'
+      ? notificationData.id.trim()
+      : '';
+
+  await client.focus();
+
+  let navigated = false;
+  if ('navigate' in client && typeof client.navigate === 'function') {
+    try {
+      const result = await client.navigate(absolute);
+      navigated = result != null;
+    } catch {
+      navigated = false;
+    }
+  }
+
+  if (!navigated) {
+    const message = { type: FM_ADMIN_NAVIGATE_MESSAGE_TYPE, url: targetPath };
+    if (notificationId) message.notificationId = notificationId;
+    client.postMessage(message);
+  }
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(SHELL_CACHE).then((cache) => cache.addAll(SHELL_URLS)).then(() => self.skipWaiting()),
@@ -57,7 +90,12 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((key) => key !== SHELL_CACHE).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim()),
+  );
 });
 
 self.addEventListener('fetch', (event) => {
@@ -104,19 +142,18 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetPath = resolveNotificationClickPath(event.notification.data?.url, self.location.origin);
+  const origin = self.location.origin;
+  const notificationData = event.notification.data ?? {};
+  const targetPath = resolveNotificationClickTarget(notificationData, origin);
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clients) => {
-      const absolute = new URL(targetPath, self.location.origin).href;
       for (const client of clients) {
-        if (!client.url.startsWith(self.location.origin) || !('focus' in client)) continue;
-        await client.focus();
-        if ('navigate' in client && typeof client.navigate === 'function') {
-          await client.navigate(absolute);
-        }
+        if (!client.url.startsWith(origin) || !('focus' in client)) continue;
+        await navigateClientWindow(client, origin, targetPath, notificationData);
         return;
       }
+      const absolute = new URL(targetPath, origin).href;
       if (self.clients.openWindow) {
         await self.clients.openWindow(absolute);
       }
