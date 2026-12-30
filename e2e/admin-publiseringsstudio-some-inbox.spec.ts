@@ -190,12 +190,37 @@ test.describe('Publiseringsstudio SoMe-innboks (mobil)', () => {
     expect(queueBody).toBeTruthy();
   });
 
+  test('390px: publiseringsdialog over bunnark', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.confirm = () => true;
+    });
+    await page.route('**/api/admin/publishing-studio/publish**', async (route) => {
+      await route.abort();
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(E2E_PATH, { waitUntil: 'domcontentloaded' });
+    await page.locator('[data-testid^="some-case-inbox-row-"]').first().click();
+    const sheet = page.getByTestId('some-draft-editor-sheet');
+    await expect(sheet).toBeVisible();
+    await sheet.getByTestId('some-draft-editor-overflow').click();
+    await page.getByRole('menuitem', { name: /Publiser sak/ }).click();
+    const modal = page.getByTestId('some-publish-modal');
+    await expect(modal).toBeVisible();
+    await expect(modal).toHaveCSS('z-index', '70');
+    await modal.getByRole('button', { name: 'Lukk' }).click();
+    await expect(modal).toBeHidden();
+  });
+
   test('desktop: innboks, kanalbytter og editor', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(E2E_PATH, { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('some-drafts-inbox')).toBeVisible();
     const desktopPanel = page.locator('.lg\\:block').getByTestId('some-draft-editor-panel');
     await expect(desktopPanel).toBeVisible();
+    await expect(page.getByTestId('some-motor-collapsible').getByRole('button').first()).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
     await page.getByTestId('some-case-inbox-row-sak-energi-2030').click();
     await expect(page.getByTestId('some-draft-case-channel-switcher')).toBeVisible();
     await page.screenshot({

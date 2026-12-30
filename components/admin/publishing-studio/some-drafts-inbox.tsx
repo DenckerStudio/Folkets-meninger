@@ -143,11 +143,15 @@ export function SomeDraftsInbox({
     return draft.caseKey?.trim() || null;
   }, [drafts, selectedId]);
 
-  const { classifications } = useMemo(() => classifyAllSomeDrafts(drafts), [drafts]);
+  const activeDrafts = useMemo(
+    () => drafts.filter((d) => d.workflowStatus !== 'avvist'),
+    [drafts],
+  );
+  const { classifications } = useMemo(() => classifyAllSomeDrafts(activeDrafts), [activeDrafts]);
 
   const { rows: caseRows, superficialCount } = useMemo(
-    () => buildSomeCaseInboxRows(drafts, showHidden),
-    [drafts, showHidden],
+    () => buildSomeCaseInboxRows(drafts, showHidden, statusFilter),
+    [drafts, showHidden, statusFilter],
   );
 
   const filteredRows = useMemo(
@@ -178,7 +182,6 @@ export function SomeDraftsInbox({
         const byFilter = filterSomeDraftsForInbox([d], query, platformFilter, statusFilter);
         if (byFilter.length === 0) return false;
         if (showHidden) return true;
-        if (d.workflowStatus === 'avvist') return true;
         return !classifications.get(d.id)?.superficial;
       });
       return sum + visibleDrafts.length;

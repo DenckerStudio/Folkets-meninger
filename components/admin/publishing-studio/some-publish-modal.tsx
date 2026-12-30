@@ -232,7 +232,7 @@ export function SomePublishModal({ open, suggestion, onClose, onPublished }: Som
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-background/80 p-4 sm:items-center"
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-background/80 p-4 sm:items-center"
       role="dialog"
       aria-modal="true"
       aria-labelledby="some-publish-modal-title"

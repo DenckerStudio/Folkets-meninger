@@ -2,10 +2,10 @@ import { PUBLISHING_SOME_CHANNELS, type PublishingSomeChannel } from '@/lib/admi
 import {
   draftHasSubstantivePublishText,
   groupSomeDraftsIntoCaseSuggestions,
+  pickBestDraftAmong,
   someCaseSuggestionDisplayTitle,
   type SomeCaseSuggestion,
 } from '@/lib/admin/publishing-studio/case-suggestions';
-import { pickBestDraftAmong } from '@/lib/admin/publishing-studio/case-suggestions';
 import { resolveCanonicalCaseKey } from '@/lib/admin/publishing-studio/some-motor/canonical-case';
 import {
   isSomeQualityGateExplicitlyFailed,
@@ -117,14 +117,28 @@ export function classifyAllSomeDrafts(drafts: SomeDraftRow[]): {
   return { canonicalIdByCaseChannel, classifications, superficialIds };
 }
 
+/** Non-avvist by default; only avvist when that status filter is active. */
+export function filterDraftsForInboxStatusPool(
+  drafts: SomeDraftRow[],
+  statusFilter: SomeDraftsStatusFilter,
+): SomeDraftRow[] {
+  if (statusFilter === 'avvist') {
+    return drafts.filter((d) => someDraftDisplayStatus(d) === 'avvist');
+  }
+  return drafts.filter((d) => d.workflowStatus !== 'avvist');
+}
+
 export function filterDraftsForCaseInboxDisplay(
   drafts: SomeDraftRow[],
   showHidden: boolean,
   classifications: Map<string, SuperficialDraftClassification>,
+  options?: { includeAvvistRegardlessOfSuperficial?: boolean },
 ): SomeDraftRow[] {
   if (showHidden) return drafts;
   return drafts.filter((d) => {
-    if (d.workflowStatus === 'avvist') return true;
+    if (options?.includeAvvistRegardlessOfSuperficial && d.workflowStatus === 'avvist') {
+      return true;
+    }
     return !classifications.get(d.id)?.superficial;
   });
 }
@@ -150,9 +164,14 @@ export function attachAllDraftsToCaseRows(
 export function buildSomeCaseInboxRows(
   drafts: SomeDraftRow[],
   showHidden: boolean,
+  statusFilter: SomeDraftsStatusFilter = 'alle',
 ): { rows: SomeCaseInboxRow[]; superficialCount: number; classifications: Map<string, SuperficialDraftClassification> } {
-  const { classifications, superficialIds } = classifyAllSomeDrafts(drafts);
-  const visibleDrafts = filterDraftsForCaseInboxDisplay(drafts, showHidden, classifications);
+  const activeDrafts = drafts.filter((d) => d.workflowStatus !== 'avvist');
+  const { classifications, superficialIds } = classifyAllSomeDrafts(activeDrafts);
+  const statusPool = filterDraftsForInboxStatusPool(drafts, statusFilter);
+  const visibleDrafts = filterDraftsForCaseInboxDisplay(statusPool, showHidden, classifications, {
+    includeAvvistRegardlessOfSuperficial: statusFilter === 'avvist',
+  });
   const grouped = groupSomeDraftsIntoCaseSuggestions(visibleDrafts);
   const rows = attachAllDraftsToCaseRows(visibleDrafts, grouped);
   return { rows, superficialCount: superficialIds.length, classifications };

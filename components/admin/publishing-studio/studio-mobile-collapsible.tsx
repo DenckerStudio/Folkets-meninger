@@ -2,7 +2,6 @@
 
 import { ChevronDown } from 'lucide-react';
 import { type ReactNode, useId, useState } from 'react';
-import { useIsBelowLg } from '@/hooks/use-below-lg';
 import { cn } from '@/lib/utils';
 
 type Props = {
@@ -22,13 +21,8 @@ export function StudioMobileCollapsible({
   children,
   testId,
 }: Props) {
-  const belowLg = useIsBelowLg();
   const [open, setOpen] = useState(defaultOpen);
   const headingId = useId();
-
-  if (!belowLg) {
-    return <div className={className}>{children}</div>;
-  }
 
   return (
     <section

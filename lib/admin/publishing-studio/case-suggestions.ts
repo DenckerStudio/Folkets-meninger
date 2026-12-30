@@ -41,8 +41,23 @@ export function draftCanonicalPreferenceScore(draft: SomeDraftRow): number {
   return score;
 }
 
+/** Substantive + unknown gate, newer than passed older peer — treat as valid primary. */
+function newerSubstantiveUnknownBeatsPassedOlder(
+  candidate: SomeDraftRow,
+  other: SomeDraftRow,
+): boolean {
+  return (
+    draftHasSubstantivePublishText(candidate) &&
+    isSomeQualityGateUnknown(candidate.qualityGate) &&
+    isSomeQualityGatePassed(other.qualityGate) &&
+    Date.parse(candidate.updatedAt) > Date.parse(other.updatedAt)
+  );
+}
+
 /** Higher score wins; tie-breaker is newest updatedAt. */
 export function compareDraftCanonicalPreference(a: SomeDraftRow, b: SomeDraftRow): number {
+  if (newerSubstantiveUnknownBeatsPassedOlder(a, b)) return -1;
+  if (newerSubstantiveUnknownBeatsPassedOlder(b, a)) return 1;
   const scoreDiff = draftCanonicalPreferenceScore(b) - draftCanonicalPreferenceScore(a);
   if (scoreDiff !== 0) return scoreDiff;
   return Date.parse(b.updatedAt) - Date.parse(a.updatedAt);

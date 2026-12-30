@@ -20,9 +20,12 @@ import { WorkflowStatusBadge } from '@/components/admin/publishing-studio/workfl
 import { PublishingCaseSuggestionsPanel } from '@/components/admin/publishing-studio/publishing-case-suggestions-panel';
 import { SomePublishModal } from '@/components/admin/publishing-studio/some-publish-modal';
 import { SomeDraftsInbox } from '@/components/admin/publishing-studio/some-drafts-inbox';
-import { AdminToast, useAdminToast } from '@/components/admin/app-future/admin-toast';
-import { resolveDraftCaseKey } from '@/lib/admin/publishing-studio/some-case-inbox';
 import {
+  classifyAllSomeDrafts,
+  resolveDraftCaseKey,
+} from '@/lib/admin/publishing-studio/some-case-inbox';
+import {
+  compareDraftCanonicalPreference,
   groupSomeDraftsIntoCaseSuggestions,
   type SomeCaseSuggestion,
 } from '@/lib/admin/publishing-studio/case-suggestions';
@@ -146,7 +149,7 @@ export function PublishingStudioClient({
   const [undoArchiveBatch, setUndoArchiveBatch] = useState<
     Array<{ id: string; workflowStatus: SomeDraftRow['workflowStatus'] }>
   | null>(null);
-  const { message: toastMessage, variant: toastVariant, toast: showToast } = useAdminToast();
+  const [archiveUndoMessage, setArchiveUndoMessage] = useState<string | null>(null);
 
   const setStudioMessage = useCallback((text: string | null, tone: 'success' | 'error' | 'info') => {
     setMessage(text);
@@ -174,9 +177,20 @@ export function PublishingStudioClient({
   const caseDraftsForSelected = useMemo(() => {
     if (!selectedSome) return [] as SomeDraftRow[];
     const caseKey = resolveDraftCaseKey(selectedSome);
-    return someDrafts
-      .filter((d) => d.workflowStatus !== 'avvist' && resolveDraftCaseKey(d) === caseKey)
-      .sort((a, b) => a.channel.localeCompare(b.channel));
+    const activeDrafts = someDrafts.filter((d) => d.workflowStatus !== 'avvist');
+    const { classifications } = classifyAllSomeDrafts(activeDrafts);
+    const candidates = activeDrafts.filter(
+      (d) =>
+        resolveDraftCaseKey(d) === caseKey && !classifications.get(d.id)?.superficial,
+    );
+    const byChannel = new Map<PublishingSomeChannel, SomeDraftRow>();
+    for (const draft of candidates) {
+      const current = byChannel.get(draft.channel);
+      if (!current || compareDraftCanonicalPreference(current, draft) > 0) {
+        byChannel.set(draft.channel, draft);
+      }
+    }
+    return [...byChannel.values()].sort((a, b) => a.channel.localeCompare(b.channel));
   }, [selectedSome, someDrafts]);
   const selectedNewsletter = useMemo(
     () => newsletterDrafts.find((draft) => draft.id === selectedNewsletterId) ?? null,
@@ -292,6 +306,7 @@ export function PublishingStudioClient({
       'Manuell publisering til X og/eller Bluesky. Ingenting sendes før du bekrefter i dialogen — ingen auto-publisering.',
     );
     if (!confirmed) return;
+    setSomeSheetOpen(false);
     setPublishModalSuggestion(caseSuggestionForSelected);
   }, [caseSuggestionForSelected, setStudioMessage]);
 
@@ -417,7 +432,8 @@ export function PublishingStudioClient({
 
     setBusy(true);
     setStudioMessage(null, 'info');
-  setUndoArchiveBatch(null);
+    setUndoArchiveBatch(null);
+    setArchiveUndoMessage(null);
     let archived = 0;
     let failed = 0;
     const succeeded = new Set<string>();
@@ -448,14 +464,16 @@ export function PublishingStudioClient({
           setSelectedSomeId(null);
           setSomeSheetOpen(false);
         }
-        setUndoArchiveBatch(previousStatus.filter((item) => succeeded.has(item.id)));
+        const restored = previousStatus.filter((item) => succeeded.has(item.id));
+        setUndoArchiveBatch(restored);
+        setArchiveUndoMessage(
+          failed > 0
+            ? `${archived} utkast arkivert. ${failed} ble ikke endret.`
+            : `${archived} utkast arkivert.`,
+        );
+      } else if (failed > 0) {
+        setArchiveUndoMessage(`${failed} utkast ble ikke arkivert.`);
       }
-      const summary =
-        failed > 0
-          ? `${archived} utkast arkivert, ${failed} ble ikke endret.`
-          : `${archived} utkast arkivert.`;
-      setStudioMessage(summary, archived > 0 ? 'success' : 'error');
-      if (archived > 0) showToast(summary, failed > 0 ? 'error' : 'success');
     } finally {
       setBusy(false);
     }
@@ -464,22 +482,40 @@ export function PublishingStudioClient({
   const undoWeakArchive = async () => {
     if (!undoArchiveBatch?.length) return;
     setBusy(true);
+    const restoredIds = new Set<string>();
+    let refused = 0;
     try {
       for (const item of undoArchiveBatch) {
-        await fetch(`/api/admin/publishing-studio/some-drafts/${encodeURIComponent(item.id)}`, {
+        const res = await fetch(`/api/admin/publishing-studio/some-drafts/${encodeURIComponent(item.id)}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ workflow_status: item.workflowStatus }),
         });
+        if (!res.ok) {
+          refused += 1;
+          continue;
+        }
+        restoredIds.add(item.id);
       }
-      setSomeDrafts((prev) =>
-        prev.map((d) => {
-          const restore = undoArchiveBatch.find((item) => item.id === d.id);
-          return restore ? { ...d, workflowStatus: restore.workflowStatus } : d;
-        }),
-      );
+      if (restoredIds.size > 0) {
+        setSomeDrafts((prev) =>
+          prev.map((d) => {
+            const restore = undoArchiveBatch.find(
+              (item) => item.id === d.id && restoredIds.has(item.id),
+            );
+            return restore ? { ...d, workflowStatus: restore.workflowStatus } : d;
+          }),
+        );
+      }
       setUndoArchiveBatch(null);
-      showToast('Arkivering angret.', 'success');
+      setArchiveUndoMessage(
+        refused > 0
+          ? `${restoredIds.size} gjenopprettet. ${refused} ble ikke angret på server.`
+          : 'Arkivering angret.',
+      );
+      if (restoredIds.size > 0 && refused === 0) {
+        window.setTimeout(() => setArchiveUndoMessage(null), 3_500);
+      }
     } finally {
       setBusy(false);
     }
@@ -1384,19 +1420,24 @@ export function PublishingStudioClient({
         onClose={() => setPublishModalSuggestion(null)}
         onPublished={() => setStudioMessage('Publiseringsjobb opprettet (manuell flyt).', 'success')}
       />
-      <AdminToast message={toastMessage} variant={toastVariant} />
-      {undoArchiveBatch && undoArchiveBatch.length > 0 ? (
+      {archiveUndoMessage ? (
         <div
-          className="pointer-events-auto fixed bottom-[calc(var(--admin-mobile-bottom-nav-height,3.5rem)+0.75rem)] left-1/2 z-[85] flex max-w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm shadow-lg"
+          className="pointer-events-auto fixed bottom-[calc(var(--admin-mobile-bottom-nav-height,3.5rem)+0.75rem)] left-1/2 z-[85] flex max-w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm shadow-lg lg:bottom-6"
           role="status"
           data-testid="some-drafts-archive-undo"
         >
-          <span className="text-foreground">
-            {undoArchiveBatch.length} utkast arkivert
-          </span>
-          <Button type="button" variant="outline" size="sm" className="min-h-9" onClick={() => void undoWeakArchive()}>
-            Angre
-          </Button>
+          <span className="text-foreground">{archiveUndoMessage}</span>
+          {undoArchiveBatch && undoArchiveBatch.length > 0 ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-9"
+              onClick={() => void undoWeakArchive()}
+            >
+              Angre
+            </Button>
+          ) : null}
         </div>
       ) : null}
     </div>

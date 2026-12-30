@@ -42,6 +42,7 @@ export function PubliseringsstudioSomeInboxE2eHarness({ capabilities }: Props) {
           as="h2"
           title="Publiseringsstudio"
           description="Planlegg blogg, SoMe og nyhetsbrev som utkast. Godkjenning skjer i utkastkøen — ingenting sendes automatisk."
+          hideDescriptionOnMobile
           className="max-md:space-y-1"
         />
         <Suspense

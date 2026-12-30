@@ -125,4 +125,36 @@ const klimaRows = buildSomeCaseInboxRows([klimaPrimary, klimaBlockedNewer], fals
 assert.equal(klimaRows.rows.length, 1);
 assert.equal(klimaRows.rows[0]?.draftsByChannel.bluesky?.id, 'klima-primary');
 
+const withRejected = buildSomeCaseInboxRows(
+  [
+    row({ id: 'active', caseKey: 'sak:10', relatedId: '10' }),
+    row({
+      id: 'rej',
+      caseKey: 'sak:rej-only',
+      relatedId: 'rej',
+      workflowStatus: 'avvist',
+    }),
+  ],
+  false,
+  'alle',
+);
+assert.equal(withRejected.rows.length, 1);
+assert.ok(!withRejected.rows.some((r) => r.caseKey === 'sak:rej-only'));
+
+const avvistView = buildSomeCaseInboxRows(
+  [
+    row({ id: 'active' }),
+    row({
+      id: 'rej',
+      caseKey: 'sak:rej-only',
+      relatedId: 'rej',
+      workflowStatus: 'avvist',
+    }),
+  ],
+  false,
+  'avvist',
+);
+assert.equal(avvistView.rows.length, 1);
+assert.equal(avvistView.rows[0]?.caseKey, 'sak:rej-only');
+
 console.log('lib/admin/publishing-studio/some-case-inbox.test.ts: ok');
