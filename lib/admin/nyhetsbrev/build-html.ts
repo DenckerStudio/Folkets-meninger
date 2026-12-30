@@ -3,7 +3,19 @@ import {
   renderNewsletterBlogItemBlock,
 } from '@/lib/admin/publishing-studio/newsletter-draft-html';
 import type { NewsletterDraftItem } from '@/lib/admin/publishing-studio/newsletter-checklist';
+import {
+  nyhetsbrevFilterRenderableBlocks,
+  resolveNyhetsbrevBlockItems,
+} from '@/lib/admin/nyhetsbrev/section-content';
 import type { NyhetsbrevBlockMeta, NyhetsbrevDraftItem } from '@/lib/admin/nyhetsbrev/types';
+
+export {
+  NYHETSBREV_EMPTY_SECTIONS_WARNING,
+  nyhetsbrevBlockHasRenderableContent,
+  nyhetsbrevFilterRenderableBlocks,
+  nyhetsbrevHasAnyRenderableContentSection,
+  resolveNyhetsbrevBlockItems,
+} from '@/lib/admin/nyhetsbrev/section-content';
 
 function asBlogNewsletterItem(item: NyhetsbrevDraftItem): NewsletterDraftItem {
   return {
@@ -76,9 +88,7 @@ function renderStatsBlock(item: NyhetsbrevDraftItem): string {
 }
 
 function renderBlockSection(block: NyhetsbrevBlockMeta, items: NyhetsbrevDraftItem[]): string {
-  const blockItems = block.itemIds
-    .map((id) => items.find((item) => item.id === id))
-    .filter((item): item is NyhetsbrevDraftItem => Boolean(item));
+  const blockItems = resolveNyhetsbrevBlockItems(block, items);
   if (blockItems.length === 0) return '';
 
   const inner = blockItems
@@ -116,7 +126,9 @@ export function renderNyhetsbrevBodyHtml(input: {
   const intro = input.introText.trim()
     ? `<p style="margin:0 0 16px;font-size:15px;line-height:1.55;color:#334155;">${escapeNewsletterHtml(input.introText.trim())}</p>`
     : '';
-  const sections = input.blocks.map((block) => renderBlockSection(block, input.items)).join('\n');
+  const sections = nyhetsbrevFilterRenderableBlocks(input.blocks, input.items)
+    .map((block) => renderBlockSection(block, input.items))
+    .join('\n');
   return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f8fafc;">
   <tr><td align="center" style="padding:16px 8px;">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">

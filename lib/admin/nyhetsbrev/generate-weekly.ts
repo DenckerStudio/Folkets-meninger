@@ -20,7 +20,12 @@ import { verifyNyhetsbrevItemLinks, nyhetsbrevLinkChecksBlocking } from '@/lib/a
 import { collectItemTitlesForIntro, draftNyhetsbrevIntroText } from '@/lib/admin/nyhetsbrev/intro-llm';
 import { guardNyhetsbrevIntroText } from '@/lib/admin/nyhetsbrev/intro-guard';
 import { buildNyhetsbrevWeekWindow, nyhetsbrevGenerationFridayInstant } from '@/lib/admin/nyhetsbrev/window';
-import { defaultNyhetsbrevSubject, renderNyhetsbrevBodyHtml } from '@/lib/admin/nyhetsbrev/build-html';
+import {
+  defaultNyhetsbrevSubject,
+  NYHETSBREV_EMPTY_SECTIONS_WARNING,
+  nyhetsbrevHasAnyRenderableContentSection,
+  renderNyhetsbrevBodyHtml,
+} from '@/lib/admin/nyhetsbrev/build-html';
 import { NYHETSBREV_SCHEMA_VERSION, type NyhetsbrevWeeklySources } from '@/lib/admin/nyhetsbrev/types';
 import {
   findNyhetsbrevDraftByFingerprint,
@@ -91,6 +96,9 @@ export async function generateWeeklyNyhetsbrevDraft(now = new Date()): Promise<G
   }
 
   const blocks = buildBlocksFromItems(items);
+  if (!nyhetsbrevHasAnyRenderableContentSection(blocks, items)) {
+    sourceWarnings.push(NYHETSBREV_EMPTY_SECTIONS_WARNING);
+  }
   const introDraft = await draftNyhetsbrevIntroText({
     windowLabel: window.label,
     stats,
