@@ -12,6 +12,7 @@ import {
   Lightbulb,
   ListChecks,
   Megaphone,
+  Bell,
   Radar,
   Scale,
   Sparkles,
@@ -42,6 +43,14 @@ export type AdminHubNavSection = {
 
 /** Sider som ikke vises i sidemenyen, men skal være søkbare i Cmd+K. */
 export const adminHubCommandSearchExtras: AdminNavItem[] = [
+  {
+    id: 'varsler',
+    title: 'Varsler',
+    description: 'Admin-varsler, push-innstillinger og innboks',
+    href: adminHubRoutes.varsler,
+    icon: Bell,
+    status: 'active',
+  },
   {
     id: 'vekkerklokke-rapport',
     title: 'Rapportutkast (vekkerklokke)',

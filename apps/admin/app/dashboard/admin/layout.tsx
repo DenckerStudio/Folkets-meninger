@@ -4,6 +4,7 @@ import { countGodkjenningPending } from '@/lib/admin/godkjenning/pending-count';
 import { countSiteFeedbackNy } from '@/lib/admin/site-feedback/service';
 import { AdminAppShell } from '@/admin-components/admin-app-shell';
 import { AdminCommandMenu } from '@/components/admin/admin-command-menu';
+import { AdminNotificationsBell } from '@/admin-components/admin-notifications/admin-notifications-bell';
 import { buildAdminCmsSidebarLink } from '@/lib/cms/admin-entry';
 
 export const dynamic = 'force-dynamic';
@@ -29,7 +30,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         henvendelser_ny: siteFeedbackNy + contactMessagesNy,
       }}
       cmsLink={cmsLink}
-      trailing={<AdminCommandMenu />}
+      trailing={
+        <>
+          <AdminNotificationsBell />
+          <AdminCommandMenu />
+        </>
+      }
     >
       {children}
     </AdminAppShell>

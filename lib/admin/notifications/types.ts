@@ -20,12 +20,22 @@ export const notifyAdminInputSchema = z.object({
   title: z.string().trim().min(1).max(500),
   body: z.string().trim().min(1).max(8000),
   url: z
-    .string()
-    .trim()
-    .max(2000)
+    .union([
+      z
+        .string()
+        .trim()
+        .max(2000)
+        .refine((value) => value.startsWith('/') && !value.startsWith('//') && !value.includes('://'), {
+          message: 'url må være en relativ sti som starter med /',
+        }),
+      z.null(),
+      z.literal(''),
+    ])
     .optional()
-    .nullable()
-    .transform((value) => (value && value.length > 0 ? value : null)),
+    .transform((value) => {
+      if (value == null || value === '') return null;
+      return value;
+    }),
 });
 
 export type NotifyAdminInput = z.infer<typeof notifyAdminInputSchema>;
