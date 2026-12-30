@@ -5,7 +5,7 @@
  * https://21st.dev/@ibelick/components/animated-group
  * Lisens: MIT — components/admin/animated/licenses/LICENSE-list-reveal
  */
-import React, { type ReactNode, useEffect, useState } from 'react';
+import React, { type ReactNode } from 'react';
 import {
   motion,
   useReducedMotion,
@@ -110,13 +110,7 @@ export function AdminAnimatedGroup({
   'data-testid': dataTestId,
 }: AdminAnimatedGroupProps) {
   const reducedMotion = useReducedMotion() === true;
-  const [motionReady, setMotionReady] = useState(false);
-
-  useEffect(() => {
-    setMotionReady(true);
-  }, []);
-
-  const skipMotion = reducedMotion || !motionReady;
+  const skipMotion = reducedMotion;
 
   if (skipMotion) {
     return renderStaticItems(children, list, className, ariaBusy, dataTestId);
