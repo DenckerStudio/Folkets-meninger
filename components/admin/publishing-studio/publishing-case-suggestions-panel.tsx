@@ -6,7 +6,10 @@ import {
   osloLocalDateTimeToUtcDate,
   utcIsoToOsloLocalInput,
 } from '@/lib/format/oslo-datetime';
-import type { SomeCaseSuggestion } from '@/lib/admin/publishing-studio/case-suggestions';
+import {
+  someCaseSuggestionDisplayTitle,
+  type SomeCaseSuggestion,
+} from '@/lib/admin/publishing-studio/case-suggestions';
 import {
   expandStoredTrialPicksForDisplay,
   readableTitleForPublishJobCaseKey,
