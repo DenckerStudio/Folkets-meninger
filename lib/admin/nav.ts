@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   Lightbulb,
   ListChecks,
+  Mail,
   Megaphone,
   Radar,
   Scale,
@@ -119,6 +120,14 @@ export const adminHubSections: AdminHubNavSection[] = [
         description: 'Samlet utkast: blogg, SoMe, nyhetsbrev, Ord vs. handling og Om FM',
         href: adminHubRoutes.innhold.publiseringsstudio,
         icon: Megaphone,
+        status: 'active',
+      },
+      {
+        id: 'nyhetsbrev',
+        title: 'Nyhetsbrev',
+        description: 'Ukentlig nyhetsbrev med godkjenning og Listmonk-planlegging',
+        href: adminHubRoutes.innhold.nyhetsbrev,
+        icon: Mail,
         status: 'active',
       },
       {
