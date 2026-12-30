@@ -3,7 +3,6 @@ import { ChatHost } from '@/components/chat/chat-host';
 import { ChatOverlayProvider } from '@/components/chat/chat-overlay-context';
 import { DashboardDesktopSidebar } from '@/components/dashboard/dashboard-desktop-sidebar';
 import { DashboardShellFrame } from '@/components/dashboard/dashboard-shell-frame';
-import { ProductTourHost } from '@/components/onboarding/product-tour-host';
 import { cn } from '@/lib/utils';
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
@@ -23,9 +22,6 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       </div>
       <Suspense fallback={null}>
         <ChatHost />
-      </Suspense>
-      <Suspense fallback={null}>
-        <ProductTourHost />
       </Suspense>
     </ChatOverlayProvider>
     </DashboardShellFrame>

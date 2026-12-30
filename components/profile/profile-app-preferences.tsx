@@ -3,6 +3,7 @@
 import { Monitor, Moon, Sun, Info } from 'lucide-react';
 import { CivicRings } from '@/components/icons/civic';
 import { ProductTourRestart } from '@/components/onboarding/product-tour-restart';
+import { ProfilePersonalizationSettings } from '@/components/profile/profile-personalization-settings';
 import {
   type AppPreferences,
   type MotionPreference,
@@ -84,6 +85,8 @@ export function ProfileAppPreferences() {
 
   return (
     <div className="space-y-6">
+      <ProfilePersonalizationSettings />
+
       <PreferenceSection
         title="Utseende"
         description="Lagres i nettleseren."
@@ -171,7 +174,7 @@ export function ProfileAppPreferences() {
 
       <PreferenceSection
         title="Omvisning"
-        description="Kort introduksjon til Saker, avstemninger, varsler og Stemme+-chatten."
+        description="Kort introduksjon til forsiden, saker, avstemninger, søk, varsler og Min side."
       >
         <ProductTourRestart />
       </PreferenceSection>

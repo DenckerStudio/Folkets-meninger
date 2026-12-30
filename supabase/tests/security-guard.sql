@@ -39,6 +39,7 @@ DECLARE
     'admin_submit_content_feedback',
     'admin_list_ai_summary_queue_gave_up', 'admin_reset_ai_summary_queue_attempts',
     'insert_analytics_event', 'admin_get_user_metrics', 'admin_get_platform_metrics',
+    'admin_get_signup_attribution_aggregates',
     'admin_get_latest_recommendations',
     'admin_list_unpublished_app_changelog_entries', 'admin_merge_app_changelog_entries',
     'admin_edit_app_changelog_entry', 'admin_publish_app_changelog_entry',

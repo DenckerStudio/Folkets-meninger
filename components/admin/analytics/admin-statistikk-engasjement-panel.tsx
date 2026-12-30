@@ -7,6 +7,7 @@ import type { AdminStatsPeriodDays } from '@/lib/admin/analytics/period-trend';
 import { PlatformKeyMetrics } from '@/components/admin/analytics/platform-key-metrics';
 import { ShareLinksTable } from '@/components/admin/analytics/share-links-table';
 import { ResponsiveRankedTable } from '@/components/admin/analytics/responsive-ranked-table';
+import { AdminSignupAttributionPanel } from '@/components/admin/analytics/admin-signup-attribution-panel';
 import type { ShlinkShortUrlRow } from '@/lib/admin/shlink/shlink-admin-client';
 
 type LoadState =
@@ -147,6 +148,8 @@ export function AdminStatistikkEngasjementPanel({
           </div>
         ) : null}
       </div>
+
+      <AdminSignupAttributionPanel />
     </div>
   );
 }

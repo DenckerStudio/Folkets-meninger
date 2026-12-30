@@ -1,6 +1,8 @@
 'use client';
 
+import { Suspense } from 'react';
 import { usePathname } from 'next/navigation';
+import { ProductTourHost } from '@/components/onboarding/product-tour-host';
 import { KontaktOssProvider } from '@/components/contact/kontakt-oss-provider';
 import { WebMotionProvider } from '@/components/motion/web/web-motion-provider';
 import { Navigation } from '@/components/navigation';
@@ -34,6 +36,9 @@ export function AppShell({
         Hopp til hovedinnhold
       </a>
       <Navigation marketingFooter={marketingFooter}>
+        <Suspense fallback={null}>
+          <ProductTourHost />
+        </Suspense>
         <main
           id="main-content"
           className={
