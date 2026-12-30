@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {
+  buildNewsletterItemsFromPicks,
   scorePollForNewsletter,
   selectBlogPostsForNewsletter,
   selectPollsForNewsletter,
@@ -73,5 +74,23 @@ const saker = selectStortingSakerForNewsletter([
   },
 ]);
 assert.equal(saker[0]?.issueId, '2');
+
+const withStats = buildNewsletterItemsFromPicks({
+  blogs: [],
+  polls: [],
+  saker: [],
+  stats: {
+    windowStartIso: window.start.toISOString(),
+    windowEndIso: window.end.toISOString(),
+    newUsers: 1200,
+    votesCast: 45,
+  },
+});
+const statsItem = withStats.find((i) => i.kind === 'stats');
+assert.ok(statsItem);
+assert.equal(statsItem?.meta?.newUsers, 1200);
+assert.equal(statsItem?.meta?.votesCast, 45);
+assert.match(statsItem?.teaser ?? '', /1\s?200/);
+assert.match(statsItem?.teaser ?? '', /45/);
 
 console.log('lib/admin/nyhetsbrev/select-content.test.ts: ok');
