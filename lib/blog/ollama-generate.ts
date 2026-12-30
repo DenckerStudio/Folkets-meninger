@@ -28,6 +28,7 @@ export function buildOllamaGenerateBody(args: {
   think: boolean;
   stream?: boolean;
   numPredict?: number;
+  temperature?: number;
   formatJson?: boolean;
 }): Record<string, unknown> {
   const body: Record<string, unknown> = {
@@ -39,9 +40,10 @@ export function buildOllamaGenerateBody(args: {
   if (args.formatJson) {
     body.format = 'json';
   }
-  if (args.numPredict !== undefined) {
-    body.options = { num_predict: args.numPredict };
-  }
+  const options: Record<string, number> = {};
+  if (args.numPredict !== undefined) options.num_predict = args.numPredict;
+  if (args.temperature !== undefined) options.temperature = args.temperature;
+  if (Object.keys(options).length > 0) body.options = options;
   return body;
 }
 

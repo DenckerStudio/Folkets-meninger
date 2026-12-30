@@ -22,6 +22,7 @@ import {
   argumentQuoteDedupeKey,
   isBareTitleArgument,
 } from '@/lib/admin/research/sakssok/argument-quote';
+import { judgeArgumentsWithStrictLocalAi } from '@/lib/admin/research/sakssok/argument-strict-judgment';
 import { formatPropositionSubjectHint } from '@/lib/admin/research/sakssok/proposition-subject';
 import { propositionAnchoredInSearch } from '@/lib/admin/research/sakssok/proposition-anchor';
 
@@ -565,45 +566,17 @@ export async function verifyExtractedArgumentsWithLocalAi(input: {
   if (!isAnswerLlmConfigured() || input.arguments.length === 0) return input.arguments;
   const source = input.sourceText.trim().slice(0, 12_000);
   return withSerializedAi(async () => {
-    const lines = input.arguments.map(
-      (arg, i) =>
-        `${i + 1}. [${arg.stance}] ${arg.quote.slice(0, 280)}${arg.holder ? ` (${arg.holder})` : ''}`,
-    );
-    const subjectHint = formatPropositionSubjectHint(input.problemStatement);
-    const prompt = `Spørsmål: «${input.proposition.slice(0, 180)}»
-Kjernesubject fra brukerens søk: ${subjectHint}
-Kilde: ${input.title.slice(0, 120)}
-
-Vurder hvert sitat: Er det et faktisk argument som direkte gjelder spørsmålet og kjernesubjectet (ikke bare beskrivelse, nærliggende tema, teknisk forklaring eller rene fakta)?
-Klassifiser stance relativt til spørsmålet: "for" (støtter ja-svar), "against" (støtter nei-svar), "drop" (uklar, irrelevant eller om noe annet enn spørsmålet).
-
-Svar KUN med JSON:
-{"items":[{"n":1,"stance":"for"|"against"|"drop"}]}
-
-Sitater:
-${lines.join('\n')}`;
     try {
-      const raw = await generateWithAnswerLlm(prompt, {
-        timeoutMs: 35_000,
-        formatJson: true,
-        fetchImpl: input.llm?.fetchImpl,
-      });
-      const jsonMatch = raw.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) return [];
-      const parsed = JSON.parse(jsonMatch[0]) as {
-        items?: Array<{ n?: number; stance?: string }>;
-      };
-      if (!Array.isArray(parsed.items)) return [];
-      const normalized: Array<{ n: number; stance: 'for' | 'against' | 'drop' }> = [];
-      for (const item of parsed.items) {
-        const n = typeof item.n === 'number' ? item.n : Number(item.n);
-        if (!Number.isFinite(n) || n < 1 || n > input.arguments.length) continue;
-        const s = (item.stance ?? '').toString().trim().toLowerCase();
-        if (s === 'for' || s === 'against' || s === 'drop') {
-          normalized.push({ n, stance: s });
-        }
-      }
-      return applyArgumentVerificationItems(input.arguments, normalized, source);
+      return await judgeArgumentsWithStrictLocalAi(
+        {
+          problemStatement: input.problemStatement,
+          argumentProposition: input.proposition,
+          title: input.title,
+          sourceText: source,
+          candidates: input.arguments,
+        },
+        input.llm ?? {},
+      );
     } catch {
       return [];
     }
@@ -640,6 +613,7 @@ ${source}`;
       const raw = await generateWithAnswerLlm(prompt, {
         timeoutMs: 55_000,
         formatJson: true,
+        temperature: 0,
         fetchImpl: llm.fetchImpl,
       });
       const jsonMatch = raw.match(/\{[\s\S]*\}/);
