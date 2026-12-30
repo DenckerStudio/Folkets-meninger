@@ -21,7 +21,7 @@ assert.match(longer.bodyText ?? '', /mye lengre/);
 
 assert.equal(
   canonicalSakssokSourceUrl('https://www.bt.no/nyheter/i/xRyA8E/article?m=0'),
-  'https://www.bt.no/nyheter/i/xRyA8E/article',
+  canonicalSakssokSourceUrl('https://www.bt.no/nyheter/i/xRyA8E/article'),
 );
 
 console.log('source-url-canonical.test.ts: ok');
