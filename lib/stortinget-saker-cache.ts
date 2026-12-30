@@ -641,6 +641,10 @@ export type GetSakerCacheOpts = {
   includeAll?: boolean;
   preferDb?: boolean;
   forceRefresh?: boolean;
+  /** During `next build`, read sak list from DB only (never Stortinget). */
+  allowBuildDb?: boolean;
+  /** @internal Injected by unit tests — not used in production call sites. */
+  _readDbUncached?: () => Promise<{ items: SakListItem[]; stale: boolean } | null>;
 };
 
 function withTimeout<T>(promise: PromiseLike<T>, ms: number, fallback: T): Promise<T> {
@@ -745,6 +749,15 @@ export async function getPopularSaker(limit = 10): Promise<SakListItem[]> {
 
 export async function getSakerWithCache(opts?: GetSakerCacheOpts): Promise<SakListItem[]> {
   if (isProductionBuild()) {
+    if (opts?.allowBuildDb) {
+      const readDb = opts._readDbUncached ?? readSakerListFromDbUncached;
+      try {
+        return (await withTimeout(readDb(), 12_000, null))?.items ?? [];
+      } catch (error) {
+        console.error('getSakerWithCache build-phase DB read error:', error);
+        return [];
+      }
+    }
     return [];
   }
 

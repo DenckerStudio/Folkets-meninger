@@ -13,7 +13,7 @@ export const metadata = buildPageMetadata({
 
 export default async function ExplorePage() {
   const [initialIssues, issueLabels, popularLabels] = await Promise.all([
-    getSaker(),
+    getSaker({ allowBuildDb: true }),
     getIssueAiLabelsMap(),
     getPopularAiLabels(),
   ]);
