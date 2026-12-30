@@ -105,7 +105,8 @@ test.describe('Publiseringsstudio SoMe lagring og Postiz', () => {
       'SoMe-utkast lagret.',
     );
 
-    await desktopEditor.getByRole('button', { name: 'Send som utkast til Postiz' }).click();
+    await desktopEditor.getByTestId('some-draft-editor-overflow').click();
+    await page.getByRole('menuitem', { name: 'Send som utkast til Postiz' }).click();
     await expect(page.getByTestId('publiseringsstudio-action-status').first()).toContainText(
       'Utkast sendt til Postiz',
     );

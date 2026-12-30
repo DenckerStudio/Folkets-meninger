@@ -121,21 +121,18 @@ export function PublishingOpsToolsSection({
   const resolvedInitial = initialTabId ?? readOpsToolTabParam('publisering', searchParams, 'verktoy');
 
   return (
-    <section className="space-y-3 border-t border-border pt-8" aria-labelledby="publishing-ops-tools">
-      <div className="hidden lg:block">
-        <h2 id="publishing-ops-tools" className="text-lg font-semibold text-foreground">
-          Publiseringsverktøy
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Shlink, Postiz og Listmonk uten iframe — status, kø og kortlenker på mobilvennlig vis.
-        </p>
-      </div>
+    <section className="space-y-3 border-t border-border pt-6 max-md:pt-4" aria-labelledby="publishing-ops-tools">
+      <h2 id="publishing-ops-tools" className="sr-only">
+        Publiseringsverktøy
+      </h2>
       <StudioMobileCollapsible
         title="Publiseringsverktøy"
         defaultOpen={false}
         testId="publishing-ops-tools-collapsible"
-        className="lg:border-0 lg:bg-transparent lg:p-0"
       >
+        <p className="mb-3 text-sm text-muted-foreground">
+          Shlink, Postiz og Listmonk uten iframe — status, kø og kortlenker på mobilvennlig vis.
+        </p>
         <Suspense fallback={<p className="text-sm text-muted-foreground">Laster verktøy …</p>}>
           <PublishingOpsToolsBody capabilities={capabilities} initialTabId={resolvedInitial} />
         </Suspense>

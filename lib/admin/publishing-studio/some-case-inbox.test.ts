@@ -90,4 +90,39 @@ const archiveIds = superficialDraftIdsToArchive(
 );
 assert.deepEqual(archiveIds, ['b']);
 
+const klimaPrimary = row({
+  id: 'klima-primary',
+  caseKey: 'sak:klima-2026',
+  relatedId: 'klima-2026',
+  relatedTitle: 'Klima og transport',
+  channel: 'bluesky',
+  updatedAt: '2026-12-30T12:00:00.000Z',
+  qualityGate: { ok: true, reasons: [] },
+});
+const klimaBlockedNewer = row({
+  id: 'klima-blocked',
+  caseKey: 'sak:klima-2026',
+  relatedId: 'klima-2026',
+  relatedTitle: 'Klima og transport',
+  channel: 'bluesky',
+  updatedAt: '2026-12-31T12:00:00.000Z',
+  qualityGate: { ok: false, reasons: ['Tråden må ha minst to deler'] },
+  bodyText: 'bare én del',
+  threadParts: [{ partIndex: 0, bodyText: 'bare én del' }],
+});
+const klimaCanon = buildCanonicalDraftIdByCaseChannel([klimaPrimary, klimaBlockedNewer]);
+assert.equal(klimaCanon.get('sak:klima-2026::bluesky'), 'klima-primary');
+
+const legacyUnknownGate = classifySomeDraftSuperficial(
+  row({ id: 'legacy', caseKey: 'sak:legacy', relatedId: 'legacy', qualityGate: {} }),
+  buildCanonicalDraftIdByCaseChannel([
+    row({ id: 'legacy', caseKey: 'sak:legacy', relatedId: 'legacy', qualityGate: {} }),
+  ]),
+);
+assert.equal(legacyUnknownGate.superficial, false);
+
+const klimaRows = buildSomeCaseInboxRows([klimaPrimary, klimaBlockedNewer], false);
+assert.equal(klimaRows.rows.length, 1);
+assert.equal(klimaRows.rows[0]?.draftsByChannel.bluesky?.id, 'klima-primary');
+
 console.log('lib/admin/publishing-studio/some-case-inbox.test.ts: ok');

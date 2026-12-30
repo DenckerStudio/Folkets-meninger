@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState, type ReactNode } from 'react';
+import { Dialog } from '@/components/ui/dialog';
 import { Search } from 'lucide-react';
 import { AdminAnimatedGroup } from '@/components/motion/21st/admin/animated-group';
 import { SomeChannelIcon } from '@/components/admin/publishing-studio/some-channel-icon';
@@ -78,7 +79,7 @@ function SomeCaseInboxRowCard({ row, selectedCaseKey, onSelectCase }: SomeCaseIn
       <button
         type="button"
         data-testid={`some-drafts-card-${primary.id}`}
-        className="flex w-full min-h-[4rem] flex-col justify-center gap-0.5 px-3 py-1.5 text-left hover:bg-muted/30"
+        className="flex w-full min-h-[3.25rem] flex-col justify-center gap-0.5 px-3 py-1 text-left hover:bg-muted/30"
         onClick={() => onSelectCase(row, primary)}
       >
         <span className="line-clamp-1 font-medium text-foreground">{row.displayTitle}</span>
@@ -115,6 +116,7 @@ export type SomeDraftsInboxProps = {
   className?: string;
   onArchiveWeakDrafts?: (ids: string[]) => Promise<void>;
   archiveBusy?: boolean;
+  archiveBelowList?: boolean;
 };
 
 export function SomeDraftsInbox({
@@ -125,7 +127,9 @@ export function SomeDraftsInbox({
   className,
   onArchiveWeakDrafts,
   archiveBusy = false,
+  archiveBelowList = true,
 }: SomeDraftsInboxProps) {
+  const [archiveConfirmIds, setArchiveConfirmIds] = useState<string[] | null>(null);
   const [query, setQuery] = useState('');
   const [platformFilter, setPlatformFilter] = useState<SomeDraftsPlatformFilter>('alle');
   const [statusFilter, setStatusFilter] = useState<SomeDraftsStatusFilter>('alle');
@@ -174,6 +178,7 @@ export function SomeDraftsInbox({
         const byFilter = filterSomeDraftsForInbox([d], query, platformFilter, statusFilter);
         if (byFilter.length === 0) return false;
         if (showHidden) return true;
+        if (d.workflowStatus === 'avvist') return true;
         return !classifications.get(d.id)?.superficial;
       });
       return sum + visibleDrafts.length;
@@ -295,20 +300,6 @@ export function SomeDraftsInbox({
         </p>
       </div>
 
-      {weakIds.length > 0 && onArchiveWeakDrafts ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="min-h-9 w-full text-xs"
-          disabled={archiveBusy}
-          data-testid="some-drafts-archive-weak"
-          onClick={() => void onArchiveWeakDrafts(weakIds)}
-        >
-          Arkiver svake utkast ({weakIds.length})
-        </Button>
-      ) : null}
-
       {filteredRows.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border bg-muted/20 px-4 py-8 text-center text-sm text-muted-foreground">
           Ingen SoMe-utkast å vise. Opprett et nytt eller juster søk og filtre.
@@ -347,8 +338,66 @@ export function SomeDraftsInbox({
               Vis færre
             </button>
           ) : null}
+          {!archiveBelowList && weakIds.length > 0 && onArchiveWeakDrafts ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-9 w-full text-xs"
+              disabled={archiveBusy}
+              data-testid="some-drafts-archive-weak"
+              onClick={() => setArchiveConfirmIds(weakIds)}
+            >
+              Arkiver svake utkast ({weakIds.length})
+            </Button>
+          ) : null}
         </>
       )}
+
+      {archiveBelowList && weakIds.length > 0 && onArchiveWeakDrafts ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-9 w-full text-xs"
+          disabled={archiveBusy}
+          data-testid="some-drafts-archive-weak"
+          onClick={() => setArchiveConfirmIds(weakIds)}
+        >
+          Arkiver svake utkast ({weakIds.length})
+        </Button>
+      ) : null}
+
+      <Dialog
+        open={archiveConfirmIds !== null}
+        onClose={() => setArchiveConfirmIds(null)}
+        title="Arkiver svake utkast?"
+        description={`${archiveConfirmIds?.length ?? 0} utkast settes til avvist (utkast eller venter godkjenning). Ingenting slettes permanent, og du kan angre etterpå.`}
+        size="md"
+        footer={
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="outline" className="min-h-11" onClick={() => setArchiveConfirmIds(null)}>
+              Avbryt
+            </Button>
+            <Button
+              type="button"
+              className="min-h-11"
+              disabled={archiveBusy}
+              onClick={() => {
+                const ids = archiveConfirmIds ?? [];
+                setArchiveConfirmIds(null);
+                void onArchiveWeakDrafts?.(ids);
+              }}
+            >
+              Arkiver {archiveConfirmIds?.length ?? 0} utkast
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-sm text-muted-foreground">
+          Godkjente og planlagte utkast inkluderes ikke. Eksisterende saker oppdateres med en gang.
+        </p>
+      </Dialog>
     </section>
   );
 }

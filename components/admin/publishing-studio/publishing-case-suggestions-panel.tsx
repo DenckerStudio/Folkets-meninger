@@ -184,8 +184,17 @@ export function PublishingCaseSuggestionsPanel({
         </section>
       ) : null}
 
-      <section className="space-y-3" data-testid="publishing-trial-picks">
-        <h3 className="text-base font-semibold text-foreground">Foreslått for autopublisering (prøve)</h3>
+      <details
+        className="rounded-lg border border-border bg-muted/20"
+        data-testid="publishing-trial-picks"
+      >
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm font-medium text-foreground [&::-webkit-details-marker]:hidden">
+          Foreslått for autopublisering (prøve)
+          {trialPickItems.length > 0 ? (
+            <span className="text-xs font-normal text-muted-foreground">({trialPickItems.length})</span>
+          ) : null}
+        </summary>
+        <div className="space-y-3 border-t border-border px-3 pb-3 pt-2">
         <p className="text-sm text-muted-foreground">
           Daglige utvalg fra redaksjonens prøveordning (autopublisering er av; kun synlighet for admin).
         </p>
@@ -225,7 +234,8 @@ export function PublishingCaseSuggestionsPanel({
             ))}
           </ul>
         )}
-      </section>
+        </div>
+      </details>
 
       {jobs.length > 0 ? (
       <section className="space-y-3">

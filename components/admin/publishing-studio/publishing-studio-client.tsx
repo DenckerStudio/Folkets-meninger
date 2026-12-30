@@ -8,15 +8,24 @@ import { WeeklyNewsletterBuilder } from '@/components/admin/publishing-studio/we
 import { ExternalLink, Loader2, Plus, Sparkles } from 'lucide-react';
 import { usePublishingStudioTab } from '@/components/admin/publishing-studio/use-publishing-studio-tab';
 import { PublishingIntegrationStatusBanner } from '@/components/admin/publishing-studio/integration-status-banner';
-import { SomeDraftEditorPanel } from '@/components/admin/publishing-studio/some-draft-editor-panel';
+import {
+  SomeDraftEditorPanel,
+  type SomeDraftFormState,
+} from '@/components/admin/publishing-studio/some-draft-editor-panel';
 import { StudioActionStatus } from '@/components/admin/publishing-studio/studio-action-status';
 import { StudioMobileCollapsible } from '@/components/admin/publishing-studio/studio-mobile-collapsible';
 import { NewsletterEmailPreview } from '@/components/admin/publishing-studio/newsletter-email-preview';
 import { WeeklyHtmlSandboxPreview } from '@/components/admin/publishing-studio/weekly-html-sandbox-preview';
 import { WorkflowStatusBadge } from '@/components/admin/publishing-studio/workflow-status-badge';
 import { PublishingCaseSuggestionsPanel } from '@/components/admin/publishing-studio/publishing-case-suggestions-panel';
+import { SomePublishModal } from '@/components/admin/publishing-studio/some-publish-modal';
 import { SomeDraftsInbox } from '@/components/admin/publishing-studio/some-drafts-inbox';
+import { AdminToast, useAdminToast } from '@/components/admin/app-future/admin-toast';
 import { resolveDraftCaseKey } from '@/lib/admin/publishing-studio/some-case-inbox';
+import {
+  groupSomeDraftsIntoCaseSuggestions,
+  type SomeCaseSuggestion,
+} from '@/lib/admin/publishing-studio/case-suggestions';
 import { ShortLinkCopyButton } from '@/components/admin/publishing-studio/short-link-copy-button';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { publishingDraftApprovedForExternalSync } from '@/lib/admin/publishing-studio/draft-state';
@@ -129,7 +138,15 @@ export function PublishingStudioClient({
   const [messageTone, setMessageTone] = useState<'success' | 'error' | 'info'>('info');
   const [someSheetOpen, setSomeSheetOpen] = useState(false);
   const listScrollYRef = useRef(0);
+  const draftFormCacheRef = useRef<Map<string, SomeDraftFormState>>(new Map());
   const [caseSuggestionsCount, setCaseSuggestionsCount] = useState(0);
+  const [publishModalSuggestion, setPublishModalSuggestion] = useState<SomeCaseSuggestion | null>(
+    null,
+  );
+  const [undoArchiveBatch, setUndoArchiveBatch] = useState<
+    Array<{ id: string; workflowStatus: SomeDraftRow['workflowStatus'] }>
+  | null>(null);
+  const { message: toastMessage, variant: toastVariant, toast: showToast } = useAdminToast();
 
   const setStudioMessage = useCallback((text: string | null, tone: 'success' | 'error' | 'info') => {
     setMessage(text);
@@ -244,13 +261,39 @@ export function PublishingStudioClient({
 
   const handleSomeDraftSelect = useCallback(
     (draft: SomeDraftRow) => {
+      if (selectedSomeId && selectedSomeId !== draft.id) {
+        draftFormCacheRef.current.set(selectedSomeId, someForm);
+      }
       listScrollYRef.current = typeof window !== 'undefined' ? window.scrollY : 0;
       setSelectedSomeId(draft.id);
-      syncSomeForm(draft);
+      const cached = draftFormCacheRef.current.get(draft.id);
+      if (cached) setSomeForm(cached);
+      else syncSomeForm(draft);
       openSomeSheetIfMobile();
     },
-    [openSomeSheetIfMobile, syncSomeForm],
+    [openSomeSheetIfMobile, selectedSomeId, someForm, syncSomeForm],
   );
+
+  const caseSuggestionForSelected = useMemo(() => {
+    if (!selectedSome) return null;
+    const caseKey = resolveDraftCaseKey(selectedSome);
+    const forCase = someDrafts.filter(
+      (d) => d.workflowStatus !== 'avvist' && resolveDraftCaseKey(d) === caseKey,
+    );
+    return groupSomeDraftsIntoCaseSuggestions(forCase).find((row) => row.caseKey === caseKey) ?? null;
+  }, [selectedSome, someDrafts]);
+
+  const openManualPublishForCase = useCallback(() => {
+    if (!caseSuggestionForSelected) {
+      setStudioMessage('Fant ingen publiserbar sak for valgt utkast.', 'error');
+      return;
+    }
+    const confirmed = window.confirm(
+      'Manuell publisering til X og/eller Bluesky. Ingenting sendes før du bekrefter i dialogen — ingen auto-publisering.',
+    );
+    if (!confirmed) return;
+    setPublishModalSuggestion(caseSuggestionForSelected);
+  }, [caseSuggestionForSelected, setStudioMessage]);
 
   const handleSomeSheetOpenChange = useCallback(
     (open: boolean) => {
@@ -358,10 +401,28 @@ export function PublishingStudioClient({
 
   const archiveWeakSomeDrafts = async (ids: string[]) => {
     if (ids.length === 0) return;
+    const eligible = ids.filter((id) => {
+      const draft = someDrafts.find((d) => d.id === id);
+      return (
+        draft &&
+        (draft.workflowStatus === 'draft' || draft.workflowStatus === 'til_godkjenning')
+      );
+    });
+    if (eligible.length === 0) return;
+
+    const previousStatus = eligible.map((id) => {
+      const draft = someDrafts.find((d) => d.id === id)!;
+      return { id, workflowStatus: draft.workflowStatus };
+    });
+
     setBusy(true);
     setStudioMessage(null, 'info');
+  setUndoArchiveBatch(null);
+    let archived = 0;
+    let failed = 0;
+    const succeeded = new Set<string>();
     try {
-      for (const id of ids) {
+      for (const id of eligible) {
         const res = await fetch(
           `/api/admin/publishing-studio/some-drafts/${encodeURIComponent(id)}`,
           {
@@ -371,23 +432,54 @@ export function PublishingStudioClient({
           },
         );
         if (!res.ok) {
-          const json = (await res.json()) as { error?: string };
-          setStudioMessage(json.error ?? 'Kunne ikke arkivere svake utkast.', 'error');
-          return;
+          failed += 1;
+          continue;
         }
+        archived += 1;
+        succeeded.add(id);
       }
-      const idSet = new Set(ids);
+      if (succeeded.size > 0) {
+        setSomeDrafts((prev) =>
+          prev.map((d) =>
+            succeeded.has(d.id) ? { ...d, workflowStatus: 'avvist' as const } : d,
+          ),
+        );
+        if (selectedSomeId && succeeded.has(selectedSomeId)) {
+          setSelectedSomeId(null);
+          setSomeSheetOpen(false);
+        }
+        setUndoArchiveBatch(previousStatus.filter((item) => succeeded.has(item.id)));
+      }
+      const summary =
+        failed > 0
+          ? `${archived} utkast arkivert, ${failed} ble ikke endret.`
+          : `${archived} utkast arkivert.`;
+      setStudioMessage(summary, archived > 0 ? 'success' : 'error');
+      if (archived > 0) showToast(summary, failed > 0 ? 'error' : 'success');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const undoWeakArchive = async () => {
+    if (!undoArchiveBatch?.length) return;
+    setBusy(true);
+    try {
+      for (const item of undoArchiveBatch) {
+        await fetch(`/api/admin/publishing-studio/some-drafts/${encodeURIComponent(item.id)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ workflow_status: item.workflowStatus }),
+        });
+      }
       setSomeDrafts((prev) =>
-        prev.map((d) => (idSet.has(d.id) ? { ...d, workflowStatus: 'avvist' } : d)),
+        prev.map((d) => {
+          const restore = undoArchiveBatch.find((item) => item.id === d.id);
+          return restore ? { ...d, workflowStatus: restore.workflowStatus } : d;
+        }),
       );
-      if (selectedSomeId && idSet.has(selectedSomeId)) {
-        setSelectedSomeId(null);
-        setSomeSheetOpen(false);
-      }
-      setStudioMessage(
-        `${ids.length} svake utkast er arkivert (kan gjenåpnes ved å vise avviste).`,
-        'success',
-      );
+      setUndoArchiveBatch(null);
+      showToast('Arkivering angret.', 'success');
     } finally {
       setBusy(false);
     }
@@ -569,14 +661,14 @@ export function PublishingStudioClient({
     }
   };
 
-  const saveSomeDraft = async () => {
+  const saveSomeDraft = async (): Promise<boolean> => {
     if (!selectedSome) {
       setStudioMessage('Velg et utkast før du lagrer.', 'error');
-      return;
+      return false;
     }
     if (!linkCheck.ok) {
       setStudioMessage(linkCheck.message, 'error');
-      return;
+      return false;
     }
     const scheduledAt = fromLocalInputValue(someForm.scheduledAtLocal);
     if (someForm.scheduledAtLocal.trim() && !scheduledAt) {
@@ -584,7 +676,7 @@ export function PublishingStudioClient({
         'Planlagt tid er ugyldig. Velg dato og klokkeslett på nytt (Europe/Oslo).',
         'error',
       );
-      return;
+      return false;
     }
     setBusy(true);
     setStudioMessage(null, 'info');
@@ -613,18 +705,27 @@ export function PublishingStudioClient({
       const json = await readPublishingStudioJson<{ draft?: SomeDraftRow; error?: string }>(res);
       if (!json.ok || !json.data?.draft) {
         setStudioMessage(json.error ?? 'Kunne ikke lagre SoMe-utkast.', 'error');
-        return;
+        return false;
       }
       setSomeDrafts((prev) =>
         prev.map((d) => (d.id === json.data!.draft!.id ? json.data!.draft! : d)),
       );
       syncSomeForm(json.data.draft);
+      draftFormCacheRef.current.delete(json.data.draft.id);
       setStudioMessage('SoMe-utkast lagret.', 'success');
+      return true;
     } catch {
       setStudioMessage('Kunne ikke lagre SoMe-utkast — nettverksfeil. Prøv igjen.', 'error');
+      return false;
     } finally {
       setBusy(false);
     }
+  };
+
+  const saveAndSubmitSomeForApproval = async () => {
+    const saved = await saveSomeDraft();
+    if (!saved) return;
+    await submitSomeForApproval();
   };
 
   const createNewsletterDraft = async () => {
@@ -722,7 +823,7 @@ export function PublishingStudioClient({
               aria-selected={selected}
               onClick={() => setTab(id)}
               className={cn(
-                'inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg px-3 py-2.5 text-sm font-medium',
+                'inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg px-3 py-2.5 text-sm font-medium max-md:min-h-10 max-md:px-2.5 max-md:py-2',
                 VURDER_FOCUS_RING,
                 selected
                   ? 'bg-card text-brand shadow-sm'
@@ -811,7 +912,6 @@ export function PublishingStudioClient({
                     title="Generer forslag (X + Bluesky)"
                     defaultOpen={false}
                     testId="some-motor-collapsible"
-                    className="lg:hidden"
                   >
                     <div className="space-y-2">
                       <Button
@@ -829,22 +929,6 @@ export function PublishingStudioClient({
                       </p>
                     </div>
                   </StudioMobileCollapsible>
-                  <div className="hidden flex-col gap-2 lg:flex">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      className="min-h-11 w-full justify-start gap-2"
-                      disabled={busy || someTableMissing}
-                      onClick={() => void runSomeMotor()}
-                    >
-                      <Sparkles className="size-4" aria-hidden />
-                      Generer forslag (X + Bluesky)
-                    </Button>
-                    <p className="text-xs text-muted-foreground">
-                      Motoren lager kun lokale utkast. Postiz får innlegg først når du selv trykker
-                      «Send som utkast til Postiz» — ingen automatisk publisering.
-                    </p>
-                  </div>
                 </>
               }
             />
@@ -899,6 +983,8 @@ export function PublishingStudioClient({
                 messageTone={messageTone}
                 onSave={() => void saveSomeDraft()}
                 onSubmitForApproval={() => void submitSomeForApproval()}
+                onSaveAndSubmit={() => void saveAndSubmitSomeForApproval()}
+                onPublishCase={openManualPublishForCase}
                 onSendToPostiz={() => void sendSomeDraftToPostiz()}
                 onReject={() => void rejectSomeDraft()}
               />
@@ -935,8 +1021,11 @@ export function PublishingStudioClient({
                     messageTone={messageTone}
                     collapsibleExtras
                     compactActions
+                    dropdownInSheet
                     onSave={() => void saveSomeDraft()}
                     onSubmitForApproval={() => void submitSomeForApproval()}
+                    onSaveAndSubmit={() => void saveAndSubmitSomeForApproval()}
+                    onPublishCase={openManualPublishForCase}
                     onSendToPostiz={() => void sendSomeDraftToPostiz()}
                     onReject={() => void rejectSomeDraft()}
                   />
@@ -1288,6 +1377,28 @@ export function PublishingStudioClient({
           </div>
         </section>
       )}
+
+      <SomePublishModal
+        open={publishModalSuggestion !== null}
+        suggestion={publishModalSuggestion}
+        onClose={() => setPublishModalSuggestion(null)}
+        onPublished={() => setStudioMessage('Publiseringsjobb opprettet (manuell flyt).', 'success')}
+      />
+      <AdminToast message={toastMessage} variant={toastVariant} />
+      {undoArchiveBatch && undoArchiveBatch.length > 0 ? (
+        <div
+          className="pointer-events-auto fixed bottom-[calc(var(--admin-mobile-bottom-nav-height,3.5rem)+0.75rem)] left-1/2 z-[85] flex max-w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm shadow-lg"
+          role="status"
+          data-testid="some-drafts-archive-undo"
+        >
+          <span className="text-foreground">
+            {undoArchiveBatch.length} utkast arkivert
+          </span>
+          <Button type="button" variant="outline" size="sm" className="min-h-9" onClick={() => void undoWeakArchive()}>
+            Angre
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

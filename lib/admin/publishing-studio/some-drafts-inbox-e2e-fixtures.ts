@@ -148,10 +148,11 @@ export const SOME_DRAFTS_INBOX_E2E_FIXTURES: SomeDraftRow[] = (() => {
     }
 
     if (caseIndex % 6 === 1) {
+      const milestoneChannel = CHANNELS[caseIndex % CHANNELS.length]!;
       rows.push(
         baseRow({
           id: `e2e-some-case-${caseIndex + 1}-milestone`,
-          channel: 'bluesky',
+          channel: milestoneChannel,
           caseKey: sak.caseKey,
           relatedId: sak.relatedId,
           relatedTitle: sak.title,
@@ -161,6 +162,7 @@ export const SOME_DRAFTS_INBOX_E2E_FIXTURES: SomeDraftRow[] = (() => {
             ok: false,
             reasons: ['Identisk utkast for tilsvarende milepæl finnes allerede'],
           },
+          updatedAt: new Date(Date.UTC(2026, 11, 10, 8, 0)).toISOString(),
         }),
       );
     }

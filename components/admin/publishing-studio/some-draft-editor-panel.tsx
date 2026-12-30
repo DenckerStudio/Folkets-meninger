@@ -5,7 +5,7 @@ import {
   type ReactNode,
   type SetStateAction,
 } from 'react';
-import { ChevronDown, ExternalLink, Loader2, MoreHorizontal, XCircle } from 'lucide-react';
+import { ChevronDown, Loader2, MoreHorizontal, XCircle } from 'lucide-react';
 import Link from 'next/link';
 import { RedaksjonspultFaktakvitteringPanel } from '@/components/admin/redaksjonspult-faktakvittering-panel';
 import { SomeChannelPreviewCard } from '@/components/admin/publishing-studio/some-channel-preview';
@@ -73,8 +73,12 @@ type Props = {
   compactActions?: boolean;
   onSave: () => void;
   onSubmitForApproval: () => void;
+  onSaveAndSubmit?: () => void;
+  onPublishCase?: () => void;
   onSendToPostiz: () => void;
   onReject: () => void;
+  /** Raised z-index when the editor sits inside the mobile bottom sheet. */
+  dropdownInSheet?: boolean;
 };
 
 function CollapsibleBlock({
@@ -110,8 +114,11 @@ function EditorActionButtons({
   selectedSome,
   someExternallyApproved,
   capabilities,
+  dropdownInSheet,
   onSave,
   onSubmitForApproval,
+  onSaveAndSubmit,
+  onPublishCase,
   onSendToPostiz,
   onReject,
 }: Pick<
@@ -122,8 +129,11 @@ function EditorActionButtons({
   | 'selectedSome'
   | 'someExternallyApproved'
   | 'capabilities'
+  | 'dropdownInSheet'
   | 'onSave'
   | 'onSubmitForApproval'
+  | 'onSaveAndSubmit'
+  | 'onPublishCase'
   | 'onSendToPostiz'
   | 'onReject'
 >) {
@@ -131,77 +141,16 @@ function EditorActionButtons({
     selectedSome.workflowStatus !== 'til_godkjenning' &&
     selectedSome.workflowStatus !== 'godkjent';
 
-  if (!compactActions) {
-    return (
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" className="min-h-11" disabled={busy || someTableMissing} onClick={onSave}>
-          {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-          Lagre utkast
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          className="min-h-11"
-          disabled={
-            busy ||
-            someTableMissing ||
-            selectedSome.workflowStatus === 'til_godkjenning' ||
-            selectedSome.workflowStatus === 'godkjent'
-          }
-          onClick={onSubmitForApproval}
-        >
-          Send til utkastkø
-        </Button>
-        {selectedSome.workflowStatus === 'til_godkjenning' ? (
-          <Link
-            href={`${adminHubRoutes.godkjenning}?type=publisering&item=${encodeURIComponent(`some-utkast:${selectedSome.id}`)}`}
-            className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm font-medium text-brand hover:bg-muted"
-          >
-            Åpne i utkastkøen
-          </Link>
-        ) : null}
-        {capabilities.some.postizSyncAvailable ? (
-          <Button
-            type="button"
-            className="min-h-11"
-            disabled={busy || someTableMissing || !someExternallyApproved}
-            onClick={onSendToPostiz}
-          >
-            Send som utkast til Postiz
-          </Button>
-        ) : null}
-        {capabilities.some.postizAdminUrl ? (
-          <a
-            href={capabilities.some.postizAdminUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border px-4 text-sm font-medium text-foreground hover:bg-muted"
-          >
-            Åpne Postiz
-            <ExternalLink className="size-4" aria-hidden />
-          </a>
-        ) : null}
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11 gap-2 text-destructive hover:text-destructive"
-          disabled={busy || someTableMissing}
-          onClick={onReject}
-        >
-          <XCircle className="size-4" aria-hidden />
-          Avvis utkast
-        </Button>
-      </div>
-    );
-  }
+  const primaryAction = primaryIsApproval ? (onSaveAndSubmit ?? onSubmitForApproval) : onSave;
 
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button
         type="button"
-        className="min-h-11 flex-1 sm:flex-none"
+        className={cn('min-h-11', compactActions ? 'flex-1 sm:flex-none' : '')}
         disabled={busy || someTableMissing}
-        onClick={primaryIsApproval ? onSubmitForApproval : onSave}
+        onClick={primaryAction}
+        data-testid="some-draft-editor-primary"
       >
         {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
         {primaryIsApproval ? 'Send til utkastkø' : 'Lagre utkast'}
@@ -214,7 +163,11 @@ function EditorActionButtons({
         >
           <MoreHorizontal className="size-5" aria-hidden />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-[14rem]">
+        <DropdownMenuContent
+          align="end"
+          className="min-w-[14rem]"
+          positionerClassName={dropdownInSheet ? 'z-[70]' : undefined}
+        >
           <DropdownMenuItem
             disabled={busy || someTableMissing}
             onClick={() => (primaryIsApproval ? onSave() : onSubmitForApproval())}
@@ -243,6 +196,11 @@ function EditorActionButtons({
               onClick={() => window.open(capabilities.some.postizAdminUrl!, '_blank', 'noopener,noreferrer')}
             >
               Åpne Postiz
+            </DropdownMenuItem>
+          ) : null}
+          {onPublishCase ? (
+            <DropdownMenuItem disabled={busy || someTableMissing} onClick={onPublishCase}>
+              Publiser sak (X + Bluesky)…
             </DropdownMenuItem>
           ) : null}
           <DropdownMenuItem
@@ -278,12 +236,15 @@ export function SomeDraftEditorPanel({
   postizCalendarConfigured,
   message,
   messageTone,
-  collapsibleExtras = false,
-  compactActions = false,
+  collapsibleExtras = true,
+  compactActions = true,
   onSave,
   onSubmitForApproval,
+  onSaveAndSubmit,
+  onPublishCase,
   onSendToPostiz,
   onReject,
+  dropdownInSheet = false,
 }: Props) {
   const displayStatus = someDraftDisplayStatus(selectedSome);
   const statusLabel = someDraftInboxStatusLabel(displayStatus);
@@ -443,12 +404,15 @@ export function SomeDraftEditorPanel({
             selectedSome={selectedSome}
             someExternallyApproved={someExternallyApproved}
             capabilities={capabilities}
+            dropdownInSheet={dropdownInSheet}
             onSave={onSave}
             onSubmitForApproval={onSubmitForApproval}
+            onSaveAndSubmit={onSaveAndSubmit}
+            onPublishCase={onPublishCase}
             onSendToPostiz={onSendToPostiz}
             onReject={onReject}
           />
-          {!capabilities.some.postizSyncAvailable && !compactActions ? (
+          {!capabilities.some.postizSyncAvailable ? (
             <p className="text-xs text-destructive">Postiz-synk mangler i miljøet.</p>
           ) : null}
           {message ? (
@@ -533,28 +497,18 @@ export function SomeDraftEditorPanel({
       </div>
     ) : null;
 
-  if (collapsibleExtras) {
-    return (
-      <div className="space-y-4" data-testid="some-draft-editor-panel">
-        <header className="space-y-2 border-b border-border pb-3">
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="font-medium text-foreground">
-              {SOME_CHANNEL_LABELS[selectedSome.channel]}
-            </span>
-            <span className="text-muted-foreground">·</span>
-            <span className="text-muted-foreground">{statusLabel}</span>
-          </div>
-          {channelSwitcher}
-          <p className="line-clamp-4 whitespace-pre-wrap text-sm text-foreground">{fullText}</p>
-        </header>
-        {fields}
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-4" data-testid="some-draft-editor-panel">
-      <WorkflowStatusBadge status={selectedSome.workflowStatus} scheduledAt={selectedSome.scheduledAt} />
+      <header className="space-y-2 border-b border-border pb-3">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <WorkflowStatusBadge status={selectedSome.workflowStatus} scheduledAt={selectedSome.scheduledAt} />
+          <span className="text-muted-foreground">{statusLabel}</span>
+        </div>
+        {channelSwitcher}
+        {collapsibleExtras ? (
+          <p className="line-clamp-4 whitespace-pre-wrap text-sm text-foreground">{fullText}</p>
+        ) : null}
+      </header>
       {fields}
     </div>
   );

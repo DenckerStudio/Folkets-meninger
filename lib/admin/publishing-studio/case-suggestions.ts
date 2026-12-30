@@ -1,6 +1,11 @@
 import type { SomeDraftRow } from '@/lib/admin/publishing-studio/service';
 import { resolveCanonicalCaseKey } from '@/lib/admin/publishing-studio/some-motor/canonical-case';
-import { isSomeQualityGatePassed, qualityGateReasons } from '@/lib/admin/publishing-studio/some-motor/quality-gate-pass';
+import {
+  isSomeQualityGateExplicitlyFailed,
+  isSomeQualityGatePassed,
+  isSomeQualityGateUnknown,
+  qualityGateReasons,
+} from '@/lib/admin/publishing-studio/some-motor/quality-gate-pass';
 import {
   PUBLISHING_SOME_CHANNELS,
   type PublishingSomeChannel,
@@ -26,6 +31,26 @@ export function draftHasSubstantivePublishText(row: SomeDraftRow): boolean {
     mirrorBodyTextFromThreadParts(row.threadParts ?? []) || row.bodyText.replace(/\s+/g, ' ').trim();
   if (!combined || PLACEHOLDER_BODY_RE.test(combined)) return false;
   return combined.length >= 12;
+}
+
+export function draftCanonicalPreferenceScore(draft: SomeDraftRow): number {
+  let score = 0;
+  if (draftHasSubstantivePublishText(draft)) score += 1_000;
+  if (isSomeQualityGatePassed(draft.qualityGate)) score += 100;
+  else if (isSomeQualityGateUnknown(draft.qualityGate)) score += 50;
+  return score;
+}
+
+/** Higher score wins; tie-breaker is newest updatedAt. */
+export function compareDraftCanonicalPreference(a: SomeDraftRow, b: SomeDraftRow): number {
+  const scoreDiff = draftCanonicalPreferenceScore(b) - draftCanonicalPreferenceScore(a);
+  if (scoreDiff !== 0) return scoreDiff;
+  return Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
+}
+
+export function pickBestDraftAmong(candidates: SomeDraftRow[]): SomeDraftRow | null {
+  if (candidates.length === 0) return null;
+  return [...candidates].sort(compareDraftCanonicalPreference)[0] ?? null;
 }
 
 export function someCaseSuggestionIsEmpty(suggestion: SomeCaseSuggestion): boolean {
@@ -68,32 +93,40 @@ export function groupSomeDraftsIntoCaseSuggestions(drafts: SomeDraftRow[]): Some
 
   const suggestions: SomeCaseSuggestion[] = [];
   for (const [caseKey, rows] of groups) {
-    const sorted = [...rows].sort(
-      (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
-    );
+    const sorted = [...rows].sort(compareDraftCanonicalPreference);
+    const anchor = sorted[0];
     const draftsByChannel: Partial<Record<PublishingSomeChannel, SomeDraftRow>> = {};
-    for (const row of sorted) {
-      if (
-        (PUBLISHING_SOME_CHANNELS as readonly string[]).includes(row.channel) &&
-        !draftsByChannel[row.channel]
-      ) {
-        draftsByChannel[row.channel] = row;
-      }
+    for (const channel of PUBLISHING_SOME_CHANNELS) {
+      const pool = rows.filter((row) => row.channel === channel);
+      const best = pickBestDraftAmong(pool);
+      if (best) draftsByChannel[channel] = best;
     }
-    const gate = sorted[0]?.qualityGate ?? {};
-    const qualityOk = isSomeQualityGatePassed(gate);
-    const reasons = qualityOk ? [] : qualityGateReasons(gate);
-    const threadLen = sorted[0]?.threadParts?.length ?? 0;
+    const channelDrafts = Object.values(draftsByChannel).filter((d): d is SomeDraftRow => Boolean(d));
+    const qualityOk =
+      channelDrafts.length === 0
+        ? false
+        : channelDrafts.every(
+            (d) => isSomeQualityGatePassed(d.qualityGate) || !isSomeQualityGateExplicitlyFailed(d.qualityGate),
+          );
+    const reasons = qualityOk
+      ? []
+      : qualityGateReasons(
+          channelDrafts.find((d) => isSomeQualityGateExplicitlyFailed(d.qualityGate))?.qualityGate ?? {},
+        );
+    const threadLen = Math.max(
+      0,
+      ...channelDrafts.map((d) => d.threadParts?.length ?? 0),
+    );
     suggestions.push({
       caseKey,
-      relatedTitle: sorted[0]?.relatedTitle ?? null,
-      relatedKind: sorted[0]?.relatedKind ?? null,
-      relatedId: sorted[0]?.relatedId ?? null,
+      relatedTitle: anchor?.relatedTitle ?? null,
+      relatedKind: anchor?.relatedKind ?? null,
+      relatedId: anchor?.relatedId ?? null,
       draftsByChannel,
       qualityOk,
       qualityReasons: reasons,
       threadPartsCount: threadLen,
-      updatedAt: sorted[0]?.updatedAt ?? '',
+      updatedAt: anchor?.updatedAt ?? '',
     });
   }
 

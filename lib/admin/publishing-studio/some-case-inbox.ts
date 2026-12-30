@@ -5,9 +5,10 @@ import {
   someCaseSuggestionDisplayTitle,
   type SomeCaseSuggestion,
 } from '@/lib/admin/publishing-studio/case-suggestions';
+import { pickBestDraftAmong } from '@/lib/admin/publishing-studio/case-suggestions';
 import { resolveCanonicalCaseKey } from '@/lib/admin/publishing-studio/some-motor/canonical-case';
 import {
-  isSomeQualityGatePassed,
+  isSomeQualityGateExplicitlyFailed,
   qualityGateReasons,
 } from '@/lib/admin/publishing-studio/some-motor/quality-gate-pass';
 import {
@@ -51,23 +52,21 @@ export function resolveDraftCaseKey(draft: SomeDraftRow): string {
 export function buildCanonicalDraftIdByCaseChannel(
   drafts: SomeDraftRow[],
 ): Map<string, string> {
-  const best = new Map<string, { id: string; updated: number; qualityScore: number }>();
+  const pools = new Map<string, SomeDraftRow[]>();
   for (const draft of drafts) {
     if (draft.workflowStatus === 'avvist') continue;
     const ck = resolveDraftCaseKey(draft);
     const key = caseChannelKey(ck, draft.channel);
-    const updated = Date.parse(draft.updatedAt);
-    const qualityScore = isSomeQualityGatePassed(draft.qualityGate) ? 2 : 1;
-    const current = best.get(key);
-    if (
-      !current ||
-      updated > current.updated ||
-      (updated === current.updated && qualityScore > current.qualityScore)
-    ) {
-      best.set(key, { id: draft.id, updated, qualityScore });
-    }
+    const list = pools.get(key) ?? [];
+    list.push(draft);
+    pools.set(key, list);
   }
-  return new Map([...best.entries()].map(([k, v]) => [k, v.id]));
+  return new Map(
+    [...pools.entries()].map(([key, pool]) => {
+      const best = pickBestDraftAmong(pool);
+      return [key, best?.id ?? ''] as const;
+    }).filter(([, id]) => id.length > 0),
+  );
 }
 
 function gateReasonImpliesMilestoneFiller(reasons: string[]): boolean {
@@ -84,8 +83,8 @@ export function classifySomeDraftSuperficial(
   if (preview === 'Tomt utkast' || !draftHasSubstantivePublishText(draft)) {
     return { superficial: true, reason: 'empty' };
   }
-  const reasons = qualityGateReasons(draft.qualityGate);
-  if (!isSomeQualityGatePassed(draft.qualityGate)) {
+  if (isSomeQualityGateExplicitlyFailed(draft.qualityGate)) {
+    const reasons = qualityGateReasons(draft.qualityGate);
     if (gateReasonImpliesMilestoneFiller(reasons)) {
       return { superficial: true, reason: 'milestone_filler' };
     }
@@ -124,7 +123,10 @@ export function filterDraftsForCaseInboxDisplay(
   classifications: Map<string, SuperficialDraftClassification>,
 ): SomeDraftRow[] {
   if (showHidden) return drafts;
-  return drafts.filter((d) => !classifications.get(d.id)?.superficial);
+  return drafts.filter((d) => {
+    if (d.workflowStatus === 'avvist') return true;
+    return !classifications.get(d.id)?.superficial;
+  });
 }
 
 export function attachAllDraftsToCaseRows(
@@ -220,11 +222,17 @@ export function visibleCaseRowSlice(
   };
 }
 
+const BULK_ARCHIVE_ELIGIBLE: Set<SomeDraftRow['workflowStatus']> = new Set(['draft', 'til_godkjenning']);
+
 export function superficialDraftIdsToArchive(
   drafts: SomeDraftRow[],
   classifications: Map<string, SuperficialDraftClassification>,
 ): string[] {
   return drafts
-    .filter((d) => d.workflowStatus !== 'avvist' && classifications.get(d.id)?.superficial)
+    .filter(
+      (d) =>
+        BULK_ARCHIVE_ELIGIBLE.has(d.workflowStatus) &&
+        classifications.get(d.id)?.superficial,
+    )
     .map((d) => d.id);
 }

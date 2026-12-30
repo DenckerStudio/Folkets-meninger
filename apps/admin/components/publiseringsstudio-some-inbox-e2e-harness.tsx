@@ -17,23 +17,23 @@ type Props = {
 export function PubliseringsstudioSomeInboxE2eHarness({ capabilities }: Props) {
   const e2eCapabilities: PublishingStudioCapabilities = {
     ...capabilities,
-    storageReady: true,
+    storageReady: false,
     some: {
       ...capabilities.some,
-      postizSyncAvailable: true,
-      postizAdminUrl: capabilities.some.postizAdminUrl ?? 'https://postiz.example',
+      postizSyncAvailable: false,
+      postizAdminUrl: null,
     },
     newsletter: {
       ...capabilities.newsletter,
-      listmonkSyncAvailable: true,
-      listmonkAdminUrl: capabilities.newsletter.listmonkAdminUrl ?? 'https://listmonk.example',
+      listmonkSyncAvailable: false,
+      listmonkAdminUrl: null,
     },
   };
 
   return (
     <AdminE2eShell>
       <div
-        className="space-y-4 max-md:space-y-3"
+        className="space-y-6 max-md:space-y-3"
         lang="nb-NO"
         data-testid="publiseringsstudio-some-inbox-e2e"
       >
@@ -41,7 +41,7 @@ export function PubliseringsstudioSomeInboxE2eHarness({ capabilities }: Props) {
         <PageHeader
           as="h2"
           title="Publiseringsstudio"
-          description="Planlegg blogg, SoMe og nyhetsbrev som utkast."
+          description="Planlegg blogg, SoMe og nyhetsbrev som utkast. Godkjenning skjer i utkastkøen — ingenting sendes automatisk."
           className="max-md:space-y-1"
         />
         <Suspense

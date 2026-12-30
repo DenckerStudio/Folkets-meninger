@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import path from 'node:path';
+import type { SomeDraftRow } from '../lib/admin/publishing-studio/service';
 
 const ARTIFACT_DIR = '/opt/cursor/artifacts';
 const E2E_PATH = '/e2e/publiseringsstudio-some-inbox';
@@ -13,6 +14,20 @@ async function dockTopY(page: import('@playwright/test').Page): Promise<number> 
   return box!.y;
 }
 
+async function assertTwoCaseRowsAboveDock(page: import('@playwright/test').Page): Promise<void> {
+  const dockY = await dockTopY(page);
+  const caseRows = page.locator('[data-testid^="some-case-inbox-row-"]');
+  await expect(caseRows.first()).toBeVisible();
+  await expect(caseRows.nth(1)).toBeVisible();
+  const listItem = page.locator('[data-admin-animated-group] > li').nth(1);
+  await expect(listItem).toBeVisible();
+  const itemBox = await listItem.boundingBox();
+  expect(itemBox).not.toBeNull();
+  if (itemBox) {
+    expect(itemBox.y + itemBox.height).toBeLessThanOrEqual(dockY + 2);
+  }
+}
+
 test.describe('Publiseringsstudio SoMe-innboks (mobil)', () => {
   test.beforeEach(() => {
     test.skip(
@@ -21,34 +36,23 @@ test.describe('Publiseringsstudio SoMe-innboks (mobil)', () => {
     );
   });
 
-  test('390px: første skjerm i admin-skall, filtre, ark og redigeringsark', async ({ page }) => {
+  test('390px: produksjons-header, koblingsadvarsel, to rader over dock', async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(E2E_PATH, { waitUntil: 'domcontentloaded' });
 
+    await expect(page.getByRole('heading', { level: 2, name: 'Publiseringsstudio' })).toBeVisible();
     await expect(page.getByTestId('publiseringsstudio-some-inbox-e2e')).toBeVisible();
-    await expect(page.getByTestId('admin-mobile-bottom-nav')).toBeVisible();
-    const dockY = await dockTopY(page);
+    await expect(page.getByTestId('publishing-integration-status-banner-compact')).toBeVisible();
 
     const inbox = page.getByTestId('some-drafts-inbox');
     await expect(inbox).toBeVisible();
 
     const sticky = page.getByTestId('some-drafts-sticky-filters');
     const stickyBox = await sticky.boundingBox();
-    expect(stickyBox?.height ?? 999).toBeLessThan(182);
+    expect(stickyBox?.height ?? 999).toBeLessThan(175);
 
-    const caseRows = page.locator('[data-testid^="some-case-inbox-row-"]');
-    await expect(caseRows.first()).toBeVisible();
-    await expect(caseRows.nth(1)).toBeVisible();
-
-    const secondRow = caseRows.nth(1);
-    const listItem = page.locator('[data-admin-animated-group] > li').nth(1);
-    await expect(listItem).toBeVisible();
-    const itemBox = await listItem.boundingBox();
-    expect(itemBox).not.toBeNull();
-    if (itemBox) {
-      expect(itemBox.y + itemBox.height).toBeLessThanOrEqual(dockY + 2);
-    }
+    await assertTwoCaseRowsAboveDock(page);
 
     for (const platform of ['alle', 'x', 'bluesky', 'facebook', 'linkedin'] as const) {
       await expect(page.getByTestId(`some-drafts-filter-platform-${platform}`)).toBeVisible();
@@ -77,6 +81,7 @@ test.describe('Publiseringsstudio SoMe-innboks (mobil)', () => {
     });
     await page.getByTestId('some-drafts-filter-status-alle').click();
 
+    const secondRow = page.locator('[data-testid^="some-case-inbox-row-"]').nth(1);
     await secondRow.click();
     const sheet = page.getByTestId('some-draft-editor-sheet');
     await expect(sheet).toBeVisible();
@@ -92,7 +97,7 @@ test.describe('Publiseringsstudio SoMe-innboks (mobil)', () => {
     const visFlere = page.getByTestId('some-case-inbox-vis-flere');
     if (await visFlere.isVisible()) {
       await visFlere.click();
-      await expect(caseRows).toHaveCount(10);
+      await expect(page.locator('[data-testid^="some-case-inbox-row-"]')).toHaveCount(10);
     }
 
     const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
@@ -121,11 +126,78 @@ test.describe('Publiseringsstudio SoMe-innboks (mobil)', () => {
     expect(translate === 'none' || translate.includes('matrix(1, 0, 0, 1, 0, 0)')).toBeTruthy();
   });
 
-  test('desktop: innboks og grupper synlige', async ({ page }) => {
+  test('390px: redigering lagrer før utkastkø og overflow er klikkbar', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    const patchBodies: Array<Record<string, unknown>> = [];
+
+    await page.route('**/api/admin/publishing-studio/some-drafts/**', async (route) => {
+      const request = route.request();
+      if (request.method() !== 'PATCH') {
+        await route.continue();
+        return;
+      }
+      const body = request.postDataJSON() as Record<string, unknown>;
+      patchBodies.push(body);
+      const id = request.url().split('/').pop()?.split('?')[0] ?? 'e2e-some-case-1-primary';
+      const draft: Partial<SomeDraftRow> = {
+        id,
+        channel: 'x',
+        workflowStatus:
+          body.workflow_status === 'til_godkjenning' ? 'til_godkjenning' : 'draft',
+        bodyText: typeof body.body_text === 'string' ? body.body_text : 'Oppdatert tekst fra test',
+        threadParts: [
+          {
+            partIndex: 0,
+            bodyText:
+              typeof body.body_text === 'string' ? body.body_text : 'Oppdatert tekst fra test',
+          },
+        ],
+        hashtags: [],
+        relatedKind: 'sak',
+        relatedId: 'energi-2030',
+        relatedTitle: 'Energi og nett i 2030',
+        scheduledAt: null,
+        qualityGate: { ok: true, reasons: [] },
+        updatedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ draft }),
+      });
+    });
+
+    await page.goto(E2E_PATH, { waitUntil: 'domcontentloaded' });
+
+    await page.locator('[data-testid^="some-case-inbox-row-"]').first().click();
+    const sheet = page.getByTestId('some-draft-editor-sheet');
+    await expect(sheet).toBeVisible();
+
+    const edited = 'Oppdatert SoMe-tekst fra Playwright-test.';
+    await sheet.locator('#some-body').fill(edited);
+
+    await page.getByTestId('some-draft-editor-overflow').click();
+    await expect(page.getByRole('menuitem', { name: 'Lagre utkast' })).toBeVisible();
+
+    await page.getByTestId('some-draft-editor-primary').click();
+    await expect.poll(() => patchBodies.length).toBeGreaterThanOrEqual(1);
+    const saveBody = patchBodies.find((b) => typeof b.body_text === 'string');
+    expect(saveBody?.body_text).toBe(edited);
+
+    const queueBody = patchBodies.find((b) => b.workflow_status === 'til_godkjenning');
+    expect(queueBody).toBeTruthy();
+  });
+
+  test('desktop: innboks, kanalbytter og editor', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(E2E_PATH, { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('some-drafts-inbox')).toBeVisible();
-    await expect(page.locator('.lg\\:block').getByTestId('some-draft-editor-panel')).toBeVisible();
+    const desktopPanel = page.locator('.lg\\:block').getByTestId('some-draft-editor-panel');
+    await expect(desktopPanel).toBeVisible();
+    await page.locator('[data-testid^="some-case-inbox-row-"]').first().click();
+    await expect(page.getByTestId('some-draft-case-channel-switcher')).toBeVisible();
     await page.screenshot({
       path: path.join(ARTIFACT_DIR, 'some-drafts-desktop-after.png'),
       fullPage: true,
