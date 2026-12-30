@@ -12,7 +12,7 @@ export function OnboardingStepper({ current }: OnboardingStepperProps) {
   const currentIndex = ONBOARDING_STEPS.findIndex((step) => step.id === current);
 
   return (
-    <ol className="grid grid-cols-3 gap-2">
+    <ol className="grid grid-cols-2 gap-2">
       {ONBOARDING_STEPS.map((step, index) => {
         const active = step.id === current;
         const done = index < currentIndex;

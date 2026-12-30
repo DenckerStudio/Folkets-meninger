@@ -89,11 +89,13 @@ export function FolketsMeningerClient({
       </FadeIn>
 
       <FadeIn delay={0.12} direction="up">
+        <div data-tour="meninger">
         <ComposerBanner
           sakOptions={sakOptions}
           initialIssueId={issueId}
           initialExpanded={initialCompose}
         />
+        </div>
       </FadeIn>
 
       {issueId ? (

@@ -5,11 +5,12 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { ProductTour } from '@/components/onboarding/product-tour';
 import { useDashboardNavOptional } from '@/components/dashboard/dashboard-nav-context';
 import { useAuth } from '@/hooks/use-auth';
+import type { SignupUsagePurpose } from '@/lib/onboarding/signup-profile-config';
 import {
   PRODUCT_TOUR_EVENT,
   PRODUCT_TOUR_QUERY,
   PRODUCT_TOUR_STORAGE_KEY,
-} from '@/lib/onboarding';
+} from '@/lib/onboarding/tour-constants';
 import { isDashboardPath } from '@/lib/routes';
 
 function readLocalTourCompleted(): boolean {
@@ -25,7 +26,7 @@ function writeLocalTourCompleted() {
   try {
     window.localStorage.setItem(PRODUCT_TOUR_STORAGE_KEY, '1');
   } catch {
-    // ignore private mode / quota
+    // ignore
   }
 }
 
@@ -37,11 +38,32 @@ export function ProductTourHost() {
   const searchParams = useSearchParams();
   const [dismissed, setDismissed] = useState(false);
   const [replayNonce, setReplayNonce] = useState(0);
-
+  const [purposes, setPurposes] = useState<SignupUsagePurpose[]>([]);
   const requested = searchParams.get(PRODUCT_TOUR_QUERY) === '1';
   const onDashboard = isDashboardPath(pathname);
-  const open =
-    onDashboard && !loading && !!user && !dismissed && (requested || replayNonce > 0);
+  const replaying = replayNonce > 0;
+
+  useEffect(() => {
+    if (!user) return;
+    fetch('/api/user/personalization', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        const list = json?.personalization?.usage_purposes;
+        if (Array.isArray(list)) {
+          setPurposes(
+            list.filter((p: unknown): p is SignupUsagePurpose =>
+              typeof p === 'string' &&
+              (p === 'read_cases' ||
+                p === 'vote' ||
+                p === 'share_opinion' ||
+                p === 'follow_stortinget' ||
+                p === 'other'),
+            ),
+          );
+        }
+      })
+      .catch(() => {});
+  }, [user]);
 
   useEffect(() => {
     const onStart = () => {
@@ -52,10 +74,16 @@ export function ProductTourHost() {
       }
       setDismissed(false);
       setReplayNonce((value) => value + 1);
+      if (!requested) {
+        const sep = pathname.includes('?') ? '&' : '?';
+        router.replace(`${pathname}${sep}${PRODUCT_TOUR_QUERY}=1`, { scroll: false });
+      }
     };
     window.addEventListener(PRODUCT_TOUR_EVENT, onStart);
     return () => window.removeEventListener(PRODUCT_TOUR_EVENT, onStart);
-  }, []);
+  }, [pathname, requested, router]);
+
+  const open = onDashboard && !loading && !!user && !dismissed && (requested || replaying);
 
   const clearTourQuery = useCallback(() => {
     if (!requested) return;
@@ -67,6 +95,7 @@ export function ProductTourHost() {
 
   const finish = useCallback(async () => {
     setDismissed(true);
+    setReplayNonce(0);
     nav?.setOpen(false);
     writeLocalTourCompleted();
     clearTourQuery();
@@ -77,7 +106,7 @@ export function ProductTourHost() {
         body: JSON.stringify({ action: 'tour_complete' }),
       });
     } catch {
-      // Local completion is enough to avoid repeating the tour.
+      // local flag is enough
     }
   }, [clearTourQuery, nav]);
 
@@ -85,6 +114,7 @@ export function ProductTourHost() {
 
   return (
     <ProductTour
+      purposes={purposes}
       onRequestNavOpen={() => nav?.setOpen(true)}
       onRequestNavClose={() => nav?.setOpen(false)}
       onComplete={() => void finish()}

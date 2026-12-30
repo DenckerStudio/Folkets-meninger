@@ -19,6 +19,10 @@ import {
   PRIVACY_RYBBIT_ANALYTICS,
   PRIVACY_TRANSFERS,
 } from '@/lib/legal/privacy-notice-content';
+import {
+  PRIVACY_PERSONALIZATION_ACCOUNT_SECTION,
+  PRIVACY_PERSONALIZATION_ANONYMOUS_SECTION,
+} from '@/lib/legal/privacy-personalization-sections';
 import { buildPageMetadata } from '@/lib/seo/metadata';
 import { routes } from '@/lib/routes';
 import type { SubprocessorRow } from '@/lib/trust/subprocessors';
@@ -95,6 +99,14 @@ export default function PersonvernPage() {
           innloggede funksjoner.
         </p>
         <p>{PRIVACY_ARGUMENT_MAP_ANALYSIS}</p>
+        <h3 className="text-lg font-semibold text-foreground pt-2">
+          {PRIVACY_PERSONALIZATION_ACCOUNT_SECTION.title}
+        </h3>
+        <p>{PRIVACY_PERSONALIZATION_ACCOUNT_SECTION.body}</p>
+        <h3 className="text-lg font-semibold text-foreground pt-2">
+          {PRIVACY_PERSONALIZATION_ANONYMOUS_SECTION.title}
+        </h3>
+        <p>{PRIVACY_PERSONALIZATION_ANONYMOUS_SECTION.body}</p>
         <h3 className="text-lg font-semibold text-foreground pt-2">Nyhetsbrev uten konto</h3>
         <p>
           Du kan melde deg på nyhetsbrev med bare e-postadresse på{' '}

@@ -1,7 +1,7 @@
 import { MIN_ACCOUNT_AGE_YEARS } from '@/lib/legal/account-age';
 import { MIN_PUBLIC_AGGREGATE_N } from '@/lib/public-aggregate/constants';
 
-export const PRIVACY_NOTICE_UPDATED = '24. desember 2026';
+export const PRIVACY_NOTICE_UPDATED = '30. desember 2026';
 
 export const PRIVACY_PROCESSING_TABLE = [
   {
@@ -34,6 +34,19 @@ export const PRIVACY_PROCESSING_TABLE = [
     data: 'Fylke (selvvalgt)',
     legalBasis: 'Samtykke (art. 6(1)(a))',
     retention: 'Til du endrer eller sletter',
+  },
+  {
+    purpose: 'Personalisering på kontoen (temaer, kunnskapsnivå, formål)',
+    data: 'Valgte temaer, skala 1–5 for politisk kunnskap, hva du vil bruke tjenesten til',
+    legalBasis: 'Samtykke (art. 6(1)(a)) — kan trekkes tilbake',
+    retention: 'Til du sletter svarene, endrer dem eller sletter kontoen',
+  },
+  {
+    purpose: 'Anonym registreringsstatistikk (ikke koblet til identitet)',
+    data:
+      'Valgfrie svar om hvordan du fant oss (evt. fritekst), fylke og aldersgruppe — lagres uten bruker-ID, e-post eller IP, kun med måned-bucket',
+    legalBasis: 'Samtykke (art. 6(1)(a)) ved frivillig innsending',
+    retention: 'Som aggregerte tall; enkeltinnslag kan ikke hentes tilbake per bruker',
   },
   {
     purpose: 'Varsler på e-post',

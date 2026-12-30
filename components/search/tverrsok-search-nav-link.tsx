@@ -26,6 +26,7 @@ export function TverrsokSearchNavLink({
   return (
     <Link
       href={routes.tverrsok}
+      data-tour="sok"
       onClick={onNavigate ? () => onNavigate() : undefined}
       className={cn(
         'flex min-h-11 items-center gap-3 font-medium transition-colors',
