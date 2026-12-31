@@ -35,6 +35,7 @@ async function run() {
     const url = new URL(String(input));
     requests.push(url);
     assert.equal(init?.method, 'GET');
+    assert.equal(init?.redirect, 'error');
     assert.equal(url.origin, 'https://n8n.example.test');
     const cursor = url.searchParams.get('cursor');
     if (url.pathname === '/api/v1/workflows') {
@@ -49,7 +50,7 @@ async function run() {
       { ...error, id: 'old', startedAt: at(-90000000) },
       { ...error, id: 'future', startedAt: at(90000000) },
       { ...error, id: 'latest', status: 'success', startedAt: at(-5000) },
-    ]) : page([...foreign, { ...error, id: 'missing', workflowId: null }, error], 'e');
+    ]) : page([...foreign, error], 'e');
   };
 
   // Exercise the admin API and real aggregator with synthetic upstream responses.
@@ -110,6 +111,23 @@ async function run() {
   assert.equal(repeated.status, 'ready');
   assert.equal(repeated.failedCountCapped, true);
   assert.deepEqual(repeated.recentRuns, []);
+  const missingWorkflowId = await executions(() => page([
+    { ...error, id: 'missing', workflowId: undefined, startedAt: foreignTime },
+    { ...error, id: 'null-id', workflowId: null, startedAt: foreignTime },
+    { ...error, id: 'invalid-id', workflowId: ' ', startedAt: foreignTime },
+  ]));
+  assert.deepEqual(missingWorkflowId, {
+    status: 'ready', adminUrl: 'https://n8n.example.test/',
+    failedLast24Hours: 0, failedCountCapped: true, recentRuns: [],
+  });
+  let redirectCalls = 0;
+  const redirect = await loadSystemHealthN8n(async (_input, init) => {
+    redirectCalls++;
+    assert.equal(init?.redirect, 'error');
+    return new Response(null, { status: 302, headers: { location: 'https://redirect.example.test' } });
+  });
+  assert.deepEqual(redirect, { status: 'unavailable' });
+  assert.equal(redirectCalls, 1);
   const malformed = await executions(() => page([{ ...error, startedAt: 'invalid' }]));
   assert.equal(malformed.status, 'ready');
   assert.equal(malformed.failedCountCapped, true);

@@ -75,7 +75,7 @@ export async function loadSystemHealthN8n(fetchImpl: FetchFn = fetch): Promise<S
       const result = await fetchJsonWithTimeout<unknown>(
         `${baseUrl}/api/v1/${resource}?${params}`,
         {
-          method: 'GET', cache: 'no-store',
+          method: 'GET', cache: 'no-store', redirect: 'error',
           headers,
         },
         fetchImpl,
@@ -118,7 +118,11 @@ export async function loadSystemHealthN8n(fetchImpl: FetchFn = fetch): Promise<S
     limit: '250', includeData: 'false', startedAfter: new Date(cutoff).toISOString(),
   }, row => {
     const key = executionKey.safeParse(row);
-    if (!key.success || !allowed.has(key.data.workflowId)) return;
+    if (!key.success) {
+      invalid = true;
+      return;
+    }
+    if (!allowed.has(key.data.workflowId)) return;
     const parsed = executionSchema.safeParse(row);
     if (!parsed.success) {
       invalid = true;
