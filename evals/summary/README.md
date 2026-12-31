@@ -1,8 +1,27 @@
 # Faktasjekk av strukturerte påstander
 
-Kjør `npm run eval:summary` fra roten etter `npm ci --ignore-scripts` med Node 24.
-Kjøringen er offline. Hver rad skriver målene som JSON. Avvik fra forventet
-klassifisering gir feilstatus, også når et bevisst feilaktig svar slipper gjennom.
+Etter `npm ci --ignore-scripts` med Node 24 kan du kjøre alt offline fra roten.
+
+```sh
+npm run --silent eval:summary -- evals/summary/example.json
+npm run test:summary
+```
+
+Bytt ut eksempelfilen med lokal JSON fra en skyggekjøring. Bruk en liste med
+nøyaktig én rad per fasitfelt i valgfri rekkefølge, for eksempel
+`{"key":"varselBeløp","answer":null}`. Kopier feltnavnene fra eksemplet.
+Svarobjekter krever tre ikke-tomme strenger. Ekstra felt er ugyldige.
+Bruk aldri null som erstatning for manglende data eller tidsavbrudd.
+
+- Kode 2 betyr filfeil, ugyldig JSON, skjemafeil, ukjent, manglende eller
+  gjentatt felt. Hele kjøringen avvises uten poeng. Se standard feilstrøm.
+- Kode 1 betyr minst én kritisk feil. Prøv å endre Fjordlista til Kystlista
+  i partiets verdi. Kode 0 betyr ingen kritiske feil, også ved lav dekning.
+- Begge gyldige kjøringer gir JSON med enkeltsvarenes mål og antall/nevner.
+  Eksemplet gir 5/5 dokumentert riktige blant besvarbare felt, 1/1 korrekt
+  avståelse og 0/6 kritiske feil. Null på et besvarbart felt reduserer både
+  dekning og dokumenterte treff. Faktamatch måles på besvarte felt med fasit,
+  proveniens på alle avgitte svar og kritiske feil på alle rader.
 
 [RAG-evalueringen](../rag/README.md) bruker blant annet pgvector og Ollama.
 [Sammendragsflyten](../../workflows/n8n/n8n-pipeline.shared.ts) avviser enkelte
