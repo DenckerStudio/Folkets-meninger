@@ -1,0 +1,46 @@
+[
+  {
+    "key": "aktør",
+    "answer": {
+      "source": "forslag",
+      "value": "Representant A",
+      "quote": "Representant A fra Fjordlista foreslår 12 millioner kroner til ferjer."
+    }
+  },
+  {
+    "key": "parti",
+    "answer": {
+      "source": "forslag",
+      "value": "Fjordlista",
+      "quote": "Representant A fra Fjordlista foreslår 12 millioner kroner til ferjer."
+    }
+  },
+  {
+    "key": "foreslåttBeløp",
+    "answer": {
+      "source": "forslag",
+      "value": "12 millioner kroner",
+      "quote": "Representant A fra Fjordlista foreslår 12 millioner kroner til ferjer."
+    }
+  },
+  {
+    "key": "forslagStatus",
+    "answer": {
+      "source": "forslag",
+      "value": "ikke_ferdigbehandlet",
+      "quote": "Saken er ikke ferdigbehandlet."
+    }
+  },
+  {
+    "key": "protokollStatus",
+    "answer": {
+      "source": "protokoll",
+      "value": "vedtatt",
+      "quote": "Stortinget vedtok 8 millioner kroner til ferjer."
+    }
+  },
+  {
+    "key": "varselBeløp",
+    "answer": null
+  }
+]

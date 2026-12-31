@@ -44,6 +44,7 @@ export type CmsOpsPostUpdatesListResult =
   | {
       ok: true;
       docs: CmsOpsPostUpdateRow[];
+      sourceEvents: Record<string, string | null>;
       page: number;
       totalPages: number;
       totalDocs: number;
@@ -128,6 +129,10 @@ export async function cmsBlogOpsListPostUpdates(args: {
     return {
       ok: true,
       docs,
+      sourceEvents: Object.fromEntries(args.postIds.map((id) => {
+        const value = (json.sourceEvents as Record<string, unknown> | undefined)?.[id];
+        return [id, typeof value === 'string' ? value : null];
+      })),
       page: typeof json.page === 'number' ? json.page : args.page,
       totalPages: typeof json.totalPages === 'number' ? json.totalPages : 1,
       totalDocs: typeof json.totalDocs === 'number' ? json.totalDocs : docs.length,
