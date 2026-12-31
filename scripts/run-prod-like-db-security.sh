@@ -55,6 +55,10 @@ should_defer() {
       return 0
     fi
   done
+  # Requires both the 150000 policy grants and the deferred 20261027 poll columns.
+  if [[ "$base" == 20261231120000_polls_public_columns.sql ]]; then
+    return 0
+  fi
   if [[ "$base" == 202610221* ]]; then
     return 0
   fi
@@ -341,6 +345,10 @@ psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/admin_recommendations.sql
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/ingest_pr_app_future.sql
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/admin_changelog_manual_publish.sql
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/admin_changelog_published_edit.sql
+
+echo "Applying and checking poll column grants ..."
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261231120000_polls_public_columns.sql
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/polls_public_columns.sql
 
 echo "Running security-guard.sql ..."
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/security-guard.sql
