@@ -105,3 +105,53 @@ NODE_OPTIONS='--import=./evals/summary/shadow-mock.mjs' npm run --silent eval:sh
 ```
 
 Mocken bruker forhåndsskrevne svar. Resultater og tider fra den tester kun programmet.
+
+## Versjonert norsk utfordringssett: challenge-v1
+
+Den samme CLI-en har et valgfritt tredje argument. Uten argumentet brukes
+fortsatt de opprinnelige ni spørsmålene, med samme prompt, scoring og rapport.
+
+```sh
+npm run --silent eval:shadow -- 11434 gemma4:12b-it-qat challenge-v1
+```
+
+Dette settet har 52 selvstendige, konstruerte spørsmål (42 besvarbare og ti
+uten tilstrekkelig eller entydig belegg) og åtte kategorier:
+
+| Kategori | Antall |
+| --- | ---: |
+| Status (forslag, innstilling og endelig vedtak) | 8 |
+| Beløp, enheter og stemmetall | 8 |
+| Dato og ikrafttredelse | 6 |
+| Aktør, parti og ansvar | 6 |
+| Negasjon og unntak | 6 |
+| Manglende eller motstridende kildegrunnlag | 8 |
+| Nynorsk | 5 |
+| Distraktorer og instruksjonsliknende kildetekst | 5 |
+
+Challenge-rapporten inneholder `suite` og `categories` med samme fire
+kvalitetsmål (antall/nevner) for hver kategori. Nevneren kan være null, for
+eksempel dekning ved utelukkende ubesvarbare spørsmål; dette er ikke 100 %.
+For å sammenligne modeller må den samme settversjonen, instruksen, dekodingen
+og faktiske konteksten brukes. Logg modell-digest og GPU-/motoroppsett separat.
+Den strenge fasiten godtar bare den eksakte verdien og det angitte sitatet;
+gjennomgå avvik manuelt for gyldige alternative formuleringer. Alle opplysninger
+er fiktive; mock-resultater viser bare at testprogrammet virker.
+
+Kjør først ni-spørsmålssettet som en kort funksjonssjekk i et reservert
+vindu. Fullt utfordringssett gjør 52 sekvensielle forespørsler med opptil
+120 sekunders tidsavbrudd hver. Ikke start på delt GPU mens produksjonsjobber
+bruker den; skriptet reserverer ikke GPU, laster ikke ned modeller, og garanterer
+ikke kapasitet eller fravær av konkurrerende belastning.
+
+Før modellvalg for automatisk publisering: utvikle et separat autentisk
+hold-out-sett med minst 100–200 håndkontrollerte atomiske spørsmål fra norske
+primærkilder, fordel saksområder, kildeformat/metadata, språk, dato og
+behandlingsfase; inkluder uavklarte saker og vanskelig OCR/tekst, og skill
+utviklingsdata fra hold-out-data. Frys kildereferanser, fasit og eval-versjon
+før måling. Mål kritiske feil, dokumentert presisjon, dekning, korrekt
+avståelse og latenstid sammen; null observerte kritiske feil viser ikke
+null produksjonsrisiko. En uklar eller manglende kilde, konflikt, eller
+formatfeil må sendes til kontroll, ikke auto-publisering. Ikke gjenbruk
+hold-out-settet til promptjustering for deretter å rapportere samme måling
+som uavhengig validering.

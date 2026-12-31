@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { scoreEvidence } from "./facts"
 import { cases } from "./shadow-cases"
+import { challengeCases, CHALLENGE_VERSION } from "./challenge-cases"
 
 const text = z.string().refine(value => value.trim().length > 0)
 const output = z.strictObject({
@@ -21,13 +22,37 @@ function ratio(values: boolean[]) {
   return { count: values.filter(Boolean).length, denominator: values.length }
 }
 
+type Result = ReturnType<typeof scoreEvidence> & { id: string; elapsedMs: number }
+
+function metrics(results: Result[]) {
+  const eligible = results.filter(r => r.correctAbstention === null)
+  const answered = results.filter(r => r.covered)
+  return {
+    precision: ratio(answered.map(r => r.factMatch === true && r.provenance === true)),
+    coverage: ratio(eligible.map(r => r.covered)),
+    correctAbstention: ratio(results.filter(r => r.correctAbstention !== null).map(r => r.correctAbstention === true)),
+    critical: ratio(results.map(r => r.critical)),
+  }
+}
+
 async function run() {
-  const [port, model] = z.tuple([
+  const [port, model, suite] = z.tuple([
     z.string().regex(/^[1-9]\d{0,4}$/).refine(p => Number(p) <= 65535), text,
+    z.literal(CHALLENGE_VERSION).optional(),
   ]).parse(process.argv.slice(2))
-  const results: Array<ReturnType<typeof scoreEvidence> & { id: string; elapsedMs: number }> = []
-  for (const [id, { question, documents, expected }] of Object.entries(cases)) {
-    if (expected && !documents[expected.source]?.includes(expected.quote)) throw new Error("Fasit")
+  const selected = suite
+    ? challengeCases
+    : Object.entries(cases).map(([id, row]) => ({ id, ...row }))
+  // Validate all evidence before the first inference. Fasit never enters the request.
+  const seen = new Set<string>()
+  for (const { id, expected, documents } of selected) {
+    if (seen.has(id) || (expected && !documents[expected.source]?.includes(expected.quote))) {
+      throw new Error("Fasit")
+    }
+    seen.add(id)
+  }
+  const results: Result[] = []
+  for (const { id, question, documents, expected } of selected) {
     const start = performance.now()
     const response = await fetch(`http://127.0.0.1:${port}/v1/chat/completions`, {
       method: "POST", redirect: "error", signal: AbortSignal.timeout(120_000),
@@ -48,21 +73,23 @@ async function run() {
     results.push({ id, elapsedMs, ...scoreEvidence(expected, answer, documents) })
   }
 
-  const eligible = results.filter(r => r.correctAbstention === null)
-  const answered = results.filter(r => r.covered)
   const times = results.map(r => r.elapsedMs).sort((a, b) => a - b)
   const percentile = (p: number) => times[Math.ceil(p * times.length) - 1]
-  const critical = ratio(results.map(r => r.critical))
+  const totals = metrics(results)
+  const categories = suite ? Object.fromEntries(
+    [...new Set(challengeCases.map(row => row.category))].map(category => {
+      const ids = new Set(challengeCases.filter(row => row.category === category).map(row => row.id))
+      return [category, metrics(results.filter(row => ids.has(row.id)))]
+    }),
+  ) : undefined
   console.log(JSON.stringify({
     model,
-    precision: ratio(answered.map(r => r.factMatch === true && r.provenance === true)),
-    coverage: ratio(eligible.map(r => r.covered)),
-    correctAbstention: ratio(results.filter(r => r.correctAbstention !== null).map(r => r.correctAbstention === true)),
-    critical,
+    ...(suite ? { suite, categories } : {}),
+    ...totals,
     latencyMs: { p50: percentile(0.5), p95: percentile(0.95) },
     results,
   }))
-  return critical.count || !answered.length ? 1 : 0
+  return totals.critical.count || !totals.precision.denominator ? 1 : 0
 }
 
 run().then(code => { process.exitCode = code }).catch(error => {
