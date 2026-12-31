@@ -1,0 +1,21 @@
+name: Synthetic backup restore
+on:
+  pull_request:
+    paths:
+      - scripts/stage-backup*.py
+      - .github/workflows/backup-restore.yml
+permissions:
+  contents: read
+jobs:
+  restore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restore SQLite WAL and PostgreSQL into a separate local cluster
+        run: |
+          export PATH="$(pg_config --bindir):$PATH"
+          postgres --version
+          env -i PATH="$PATH" python3 scripts/stage-backup.test.py

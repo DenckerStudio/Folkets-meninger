@@ -34,6 +34,14 @@ def snapshot(source, dest):
     db.close()
 
 
+def sync_directory(path):
+    fd = os.open(path, os.O_DIRECTORY | os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("target", type=Path)
@@ -90,13 +98,19 @@ def main():
     size = dest.stat().st_size
     require(0 < size <= args.max_bytes and list(work.iterdir()) == [dest])
     with dest.open("rb") as f:
+        os.fsync(f.fileno())
         digest = hashlib.file_digest(f, "sha256").hexdigest()
     manifest = dict(source=str(args.label), kind=args.kind, file=dest.name, bytes=size,
                     started=started, finished=int(time.time()), sha256=digest)
-    (work / "manifest.json").write_text(json.dumps(manifest) + "\n")
+    with (work / "manifest.json").open("x") as f:
+        f.write(json.dumps(manifest) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+    sync_directory(work)
     require(shutil.disk_usage(".").free >= args.reserve_bytes)
     work.rename(run)
-    print(run)
+    sync_directory(".")
+    print(run, flush=True)
 
 
 if __name__ == "__main__":

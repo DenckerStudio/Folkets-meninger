@@ -56,7 +56,8 @@ Hver vellykket kjøring skriver ut en katalog-ID. Match manifest.json mot invent
 `sha256sum` før overføring og etter uthenting. Kontroller mot separat autentisert manifest.
 SQL-globals utelater rollepassord. SQLite bruker online backup og integrity_check.
 pg_restore --list sjekker bare innholdsfortegnelsen. Ved feil, stopp og undersøk lokalt.
-Ignorer alle .partial og uventede kataloger. Ingen automatisk sletting.
+Etter rename kan katalogen finnes selv ved synkroniseringsfeil. Godta bare ID fra
+kjøring med exitkode 0 etter fsync av filer og kataloger. Ignorer alle .partial og uventede kataloger. Ingen automatisk sletting.
 Filgrensen gjelder per fil. Reserver i tillegg plass for journaler, metadata og tidligere
 kjøringer. Bruk dedikert kvote som samlet grense. Ledig plass kan endres underveis.
 
@@ -84,7 +85,7 @@ Postgres-klynge uten TCP, gjenoppretter i ny DB og kontrollerer rader. Testområ
 
 1. For full øvelse bruker eier isolert maskin med sperret nett, DNS, webhooks, SMTP, cron,
    replikering og bakgrunnsarbeidere. Bruk syntetisk komplett sett i utvikling. Reell
-   tilbakelegging fra ekstern kopi skjer kun i eiers isolerte miljø. Verifiser inventar og hash.
+   tilbakelegging fra verifisert kopi skjer kun i eiers isolerte miljø. Verifiser inventar og hash.
 2. Bruk identisk Postgres-image, utvidelser og locale. Gjennomgå globals offline,
    kartlegg eksisterende systemroller og lokale tablespaces. Opprett bare manglende
    avhengigheter etter gjennomgang. Aldri spill globals blindt. Bruk ny tom database fra
@@ -95,7 +96,9 @@ Postgres-klynge uten TCP, gjenoppretter i ny DB og kontrollerer rader. Testområ
    Legg tilbake filer med riktige rettigheter. Kontroller SQLite integrity_check og koblinger
    til binærfiler. Bekreft nøkkeltilgang med syntetiske testverdier. Hold n8n, Auth,
    Storage og CMS avslått under datatesten. Ingen aktive arbeidsflyter eller automatisk oppstart.
-4. Før risikofylt migrasjon kreves fersk verifisert ekstern kopi og bestått full restore
-   av samme sett hos eier. Journalfør tidspunkt, snapshot-ID, inventardekning, versjoner,
+4. Før DB-endringer kreves fersk, konsistent og verifisert lokal backup, isolert
+   gjenoppretting av samme sett og prøvekjøring av endringen. Separat server gjenstår.
+   En ekstern kopi anbefales før risikofylte endringer og er nødvendig for varig
+   katastrofeberedskap. Inntil da kan vertstap eller kompromittering ramme alle kopier. Journalfør tidspunkt, snapshot-ID, inventardekning, versjoner,
    kontrollresultater, faktisk RPO/RTO, avvik, ansvarlig og godkjent tilbakeføringsplan.
    Stopp ved manglende bevis eller avvik.
