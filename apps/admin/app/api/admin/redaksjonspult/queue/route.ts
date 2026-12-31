@@ -50,7 +50,6 @@ export async function GET(request: Request) {
       filters,
       view,
       includeExpiredBlog,
-      runAutoArchive: view === 'pending',
     });
     return NextResponse.json({
       items: loaded.items,
