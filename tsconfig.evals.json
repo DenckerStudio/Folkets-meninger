@@ -18,6 +18,7 @@
     }
   },
   "include": [
+    "evals/summary/**/*.ts",
     "evals/rag/eval-next.d.ts",
     "evals/rag/lib/**/*.ts",
     "evals/rag/judge.ts",
