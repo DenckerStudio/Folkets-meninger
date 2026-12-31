@@ -108,10 +108,11 @@ export async function fetchLandingOpenPollsPayload(): Promise<LandingOpenPollsPa
     // Nyeste 40 rader (open+closed i kilden); filtreres til faktisk åpne. Teller capes ved høyt volum.
     const polls = await listOpenPolls(40);
     const openPolls = polls.filter((poll) => isPollVotingOpen(poll));
+    const supabase = await getServerSupabase();
     const totalsEntries = await Promise.all(
       openPolls.map(async (poll) => {
         try {
-          const totals = await getPollTotals(poll.id);
+          const totals = await getPollTotals(poll.id, supabase);
           return { id: poll.id, total: totals.total, totals, error: false as const };
         } catch {
           return {
@@ -137,7 +138,6 @@ export async function fetchLandingOpenPollsPayload(): Promise<LandingOpenPollsPa
     let rawTotals = featuredTotals?.totals ?? { ja: 0, nei: 0, blank: 0, total: 0 };
     const totalsLoadError = featuredTotals?.error ?? true;
 
-    const supabase = await getServerSupabase();
     const {
       data: { user },
     } = await supabase.auth.getUser();

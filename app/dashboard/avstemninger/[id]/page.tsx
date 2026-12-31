@@ -88,8 +88,8 @@ export default async function PollDetailPage({ params }: PageProps) {
   } = await supabase.auth.getUser();
 
   const [totals, byFylke, voteState] = await Promise.all([
-    getPollTotals(id),
-    getPollTotalsByFylke(id),
+    getPollTotals(id, supabase),
+    getPollTotalsByFylke(id, undefined, supabase),
     user ? getUserPollVote(user.id, id) : Promise.resolve({ hasVoted: false, vote: null }),
   ]);
 

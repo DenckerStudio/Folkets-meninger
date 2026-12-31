@@ -281,13 +281,13 @@ function resolvePollReadClientForPublic(): PollReadClient | null {
 export async function getPolitikerStemmerBundle(
   rep: PolitikerOversikt,
   saker: PolitikerSakItem[],
-  options?: { maxIssues?: number; maxRows?: number; viewerUserId?: string | null },
+  options?: { pollClient?: PollReadClient; maxIssues?: number; maxRows?: number; viewerUserId?: string | null },
 ): Promise<PolitikerStemmerBundle> {
   const maxIssues = options?.maxIssues ?? 28;
   const maxRows = options?.maxRows ?? 15;
 
   try {
-    const pollClient = resolvePollReadClientForPublic();
+    const pollClient = options?.pollClient ?? resolvePollReadClientForPublic();
     const pollIssues = await recentStortingetPollIssueIds(40);
     const candidates = collectCandidateIssues(saker, pollIssues).slice(0, maxIssues);
 
