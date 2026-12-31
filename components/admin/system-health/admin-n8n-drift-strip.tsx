@@ -5,6 +5,8 @@ import {
   formatCountWithCap,
   formatSystemHealthUpdatedAt,
   n8nStatusLabel,
+  n8nHealthMessage,
+  N8N_HEALTH_TITLE,
 } from '@/lib/admin/system-health/format';
 import type { SystemHealthSnapshot } from '@/lib/admin/system-health/types';
 
@@ -52,13 +54,13 @@ export function AdminN8nDriftStrip() {
 
   return (
     <section className="rounded-xl border border-border bg-card p-4 shadow-sm">
-      <h2 className="text-sm font-semibold text-foreground">Driftstatus (n8n)</h2>
+      <h2 className="text-sm font-semibold text-foreground">{N8N_HEALTH_TITLE}</h2>
       {n8n.status === 'ready' ? (
         <div className="mt-3 space-y-2">
           <p className="text-2xl font-semibold tabular-nums text-foreground">
             {formatCountWithCap(n8n.failedLast24Hours, n8n.failedCountCapped)}
           </p>
-          <p className="text-sm text-muted-foreground">Feilede kjøringer siste 24 t</p>
+          <p className="text-sm text-muted-foreground">{n8nHealthMessage(n8n)}</p>
           {n8n.recentRuns.slice(0, 3).map((run) => (
             <p key={run.id} className="text-xs text-muted-foreground">
               {n8nStatusLabel(run.status)} · workflow {run.workflowId ?? '—'}
@@ -69,7 +71,7 @@ export function AdminN8nDriftStrip() {
           </p>
         </div>
       ) : (
-        <p className="mt-2 text-sm text-muted-foreground">n8n er ikke konfigurert i miljøet.</p>
+        <p className="mt-2 text-sm text-muted-foreground">{n8nHealthMessage(n8n)}</p>
       )}
     </section>
   );

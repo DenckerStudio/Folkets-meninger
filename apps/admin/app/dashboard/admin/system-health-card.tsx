@@ -8,6 +8,8 @@ import {
   formatIntNb,
   formatSystemHealthUpdatedAt,
   n8nStatusLabel,
+  n8nHealthMessage,
+  N8N_HEALTH_TITLE,
 } from '@/lib/admin/system-health/format';
 import type { SystemHealthSnapshot } from '@/lib/admin/system-health/types';
 import { cn } from '@/lib/utils';
@@ -135,18 +137,15 @@ export function AdminSystemHealthCard() {
       {snapshot ? (
         <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <MetricTile
-            title="n8n"
+            title={N8N_HEALTH_TITLE}
             footer={
               snapshot.n8n.status === 'ready' ? (
                 <ExternalServiceLink href={snapshot.n8n.adminUrl} label="Åpne n8n" />
               ) : undefined
             }
           >
-            {snapshot.n8n.status === 'not_configured' ? (
-              <ServiceStateMessage label="Ikke konfigurert" />
-            ) : null}
-            {snapshot.n8n.status === 'unavailable' ? (
-              <ServiceStateMessage label="Utilgjengelig" />
+            {snapshot.n8n.status !== 'ready' ? (
+              <ServiceStateMessage label={n8nHealthMessage(snapshot.n8n)} />
             ) : null}
             {snapshot.n8n.status === 'ready' ? (
               <>
@@ -156,7 +155,7 @@ export function AdminSystemHealthCard() {
                     snapshot.n8n.failedCountCapped,
                   )}
                 </p>
-                <p className="text-sm text-muted-foreground">Feilede kjøringer siste 24 t</p>
+                <p className="text-sm text-muted-foreground">{n8nHealthMessage(snapshot.n8n)}</p>
                 {snapshot.n8n.recentRuns.length > 0 ? (
                   <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
                     {snapshot.n8n.recentRuns.slice(0, 3).map((run) => (
@@ -167,7 +166,7 @@ export function AdminSystemHealthCard() {
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-xs text-muted-foreground">Ingen nylige kjøringer.</p>
+                  <p className="text-xs text-muted-foreground">Ingen kjøringer funnet i utvalget.</p>
                 )}
               </>
             ) : null}

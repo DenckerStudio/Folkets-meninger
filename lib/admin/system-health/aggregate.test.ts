@@ -52,31 +52,16 @@ async function run() {
   );
 
   const n8nFetch: typeof fetch = async (input) => {
-    const url = String(input);
-    if (url.includes('status=error')) {
-      return new Response(JSON.stringify({ data: [{ id: '9' }], nextCursor: null }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    }
-    return new Response(
-      JSON.stringify({
-        data: [
-          {
-            id: '1',
-            status: 'success',
-            startedAt: '2026-01-01T00:00:00.000Z',
-            stoppedAt: '2026-01-01T00:01:00.000Z',
-            workflowId: '42',
-          },
-        ],
-      }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } },
-    );
+    if (String(input).includes('/workflows?')) return Response.json({ data: [{ id: '42' }] });
+    return Response.json({ data: [
+      { id: '1', status: 'success', startedAt: new Date(Date.now() - 1000).toISOString(), workflowId: '42' },
+      { id: '2', status: 'error', startedAt: new Date(Date.now() - 2000).toISOString(), workflowId: '42' },
+    ] });
   };
 
   await withEnv(
     {
+      N8N_DRIFT_VISIBLE_WORKFLOW_IDS: '42',
       N8N_API_KEY: 'test-key',
       N8N_API_URL: 'https://n8n.example.test',
     },
@@ -85,7 +70,7 @@ async function run() {
       assert.equal(n8n.status, 'ready');
       if (n8n.status !== 'ready') return;
       assert.equal(n8n.failedLast24Hours, 1);
-      assert.equal(n8n.recentRuns.length, 1);
+      assert.equal(n8n.recentRuns.length, 2);
       assert.equal(n8n.recentRuns[0]?.status, 'success');
     },
   );
