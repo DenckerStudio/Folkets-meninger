@@ -104,11 +104,13 @@ export function filterBlogDraftReviewItems(
 
 export async function listBlogDraftsForReview(
   limit = 30,
-  options: { includeAvvist?: boolean } = {},
+  options: { includeAvvist?: boolean; approvalQueueOnly?: boolean } = {},
 ): Promise<BlogDraftReviewItem[]> {
-  const reviewStates = options.includeAvvist
-    ? PENDING_REVIEW_STATES_WITH_REJECTED
-    : PENDING_REVIEW_STATES;
+  const reviewStates = options.approvalQueueOnly
+    ? 'til_vurdering'
+    : options.includeAvvist
+      ? PENDING_REVIEW_STATES_WITH_REJECTED
+      : PENDING_REVIEW_STATES;
 
   const data = await payloadFetchList<PayloadPost>(
     'posts',

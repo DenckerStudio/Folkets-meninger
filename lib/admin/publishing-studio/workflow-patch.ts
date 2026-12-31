@@ -218,6 +218,23 @@ export function publishingSomeDraftPendingStudioApproval(draft: {
   return publishingSomeDraftQueuedForApproval(draft);
 }
 
+/** Kun etter «Send til utkastkø» — ikke lokale utkast eller planlagte sendinger. */
+export function publishingSomeDraftInGodkjenningQueue(draft: {
+  workflowStatus: PublishingWorkflowStatus;
+  postizDraftRef?: string | null;
+}): boolean {
+  if (draft.postizDraftRef?.trim()) return false;
+  return draft.workflowStatus === 'til_godkjenning';
+}
+
+export function publishingNewsletterDraftInGodkjenningQueue(draft: {
+  workflowStatus: PublishingWorkflowStatus;
+  listmonkCampaignRef?: string | null;
+}): boolean {
+  if (draft.listmonkCampaignRef?.trim()) return false;
+  return draft.workflowStatus === 'til_godkjenning';
+}
+
 export function publishingNewsletterDraftPendingStudioApproval(draft: {
   workflowStatus: PublishingWorkflowStatus;
   bodyHtml: string;

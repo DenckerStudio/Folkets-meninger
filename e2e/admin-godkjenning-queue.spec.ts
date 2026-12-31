@@ -16,6 +16,32 @@ test.describe('Admin utkastkø (samlet kø)', () => {
     }
   });
 
+  test('kun til-godkjenning i hovedkø og gjenopprett fra arkiv', async ({ page, request, baseURL }) => {
+    const base = baseURL ?? process.env.PLAYWRIGHT_BASE_URL;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${E2E_PAGE}?type=vurdering`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('godkjenning-queue-view-pending')).toBeVisible();
+    await expect(page.getByTestId('godkjenning-queue-pending-count')).toHaveText('2');
+    await page.getByTestId('godkjenning-queue-view-archive').click();
+
+    if (base) {
+      await request.post(`${base}/api/e2e/godkjenning-queue/archive`, {
+        data: { action: 'archive', itemKey: 'sammendrag:900001', reason: 'E2E-test' },
+      });
+    }
+    await page.getByTestId('godkjenning-queue-view-pending').click();
+    await expect(page.getByTestId('godkjenning-open-sammendrag--900001')).toHaveCount(0);
+    await page.getByTestId('godkjenning-queue-view-archive').click();
+    await expect(page.getByTestId('godkjenning-restore-sammendrag--900001')).toBeVisible();
+    await page.getByTestId('godkjenning-restore-sammendrag--900001').click();
+    await page.getByTestId('godkjenning-queue-view-pending').click();
+    await expect(page.getByTestId('godkjenning-open-sammendrag--900001')).toBeVisible();
+
+    if (base) {
+      await request.post(`${base}/api/e2e/godkjenning-queue/reset`);
+    }
+  });
+
   test('desktop: filtrer, split-view, godkjenn/avvis og batch-godkjenn sammendrag', async ({
     page,
     request,
@@ -23,7 +49,7 @@ test.describe('Admin utkastkø (samlet kø)', () => {
   }) => {
     const base = baseURL ?? process.env.PLAYWRIGHT_BASE_URL;
     await page.emulateMedia({ colorScheme: 'light' });
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${E2E_PAGE}?type=vurdering&pollId=e2e-poll-keep`, {
       waitUntil: 'domcontentloaded',
     });
@@ -37,8 +63,14 @@ test.describe('Admin utkastkø (samlet kø)', () => {
     const summaryKey = 'sammendrag--900001';
     await page.getByTestId(`godkjenning-open-${summaryKey}`).click();
     await expect(page.getByTestId('godkjenning-review-pane')).toBeVisible();
-    await page.getByRole('button', { name: 'Godkjenn', exact: true }).click();
-    await page.getByRole('button', { name: 'Lagre tilbakemelding' }).click();
+    await page
+      .getByTestId('godkjenning-review-pane')
+      .getByRole('button', { name: 'Godkjenn', exact: true })
+      .click();
+    await page
+      .getByTestId('godkjenning-review-pane')
+      .getByRole('button', { name: 'Lagre tilbakemelding' })
+      .click();
     await expect(page.getByText('Takk, tilbakemeldingen er lagret.')).toBeVisible();
     await expect(page.getByTestId(`godkjenning-open-${summaryKey}`)).toHaveCount(0);
     await expect(page.getByTestId('godkjenning-queue-pending-count')).toHaveText('1');
@@ -57,15 +89,20 @@ test.describe('Admin utkastkø (samlet kø)', () => {
 
     await page.goto(`${E2E_PAGE}?type=blogg-redaksjon`, { waitUntil: 'domcontentloaded' });
     await page.getByTestId('godkjenning-open-blogginnlegg--900002').click();
-    await expect(page.getByRole('heading', { name: 'E2E bloggutkast' })).toBeVisible();
-    await page.getByRole('button', { name: 'Sett klar til vurdering' }).click();
-    await expect(page.getByText('Markert klar til vurdering.')).toBeVisible();
+    await expect(page.getByTestId('godkjenning-review-pane')).toBeVisible();
+    await expect(page.getByTestId('godkjenning-review-pane').locator('h1')).toHaveText('E2E bloggutkast');
     await page.getByTestId('godkjenning-back-to-list').click();
-    await expect(page.getByTestId('godkjenning-queue-list').getByText('Til vurdering')).toBeVisible();
+    await expect(page.getByTestId('godkjenning-open-blogginnlegg--900002')).toBeVisible();
 
     await page.getByTestId('godkjenning-open-blogginnlegg--900002').click();
-    await page.getByRole('button', { name: 'Godkjenn', exact: true }).click();
-    await page.getByRole('button', { name: 'Lagre tilbakemelding' }).click();
+    await page
+      .getByTestId('godkjenning-review-pane')
+      .getByRole('button', { name: 'Godkjenn', exact: true })
+      .click();
+    await page
+      .getByTestId('godkjenning-review-pane')
+      .getByRole('button', { name: 'Lagre tilbakemelding' })
+      .click();
     await expect(page.getByTestId('blog-approval-channel-drafts')).toBeVisible();
     const someBtn = page.getByTestId('blog-approval-channel-some');
     await someBtn.click();
@@ -133,9 +170,6 @@ test.describe('Admin utkastkø (samlet kø)', () => {
       path: path.join(ARTIFACT_DIR, 'godkjenning-queue-mobile-light.png'),
       fullPage: true,
     });
-
-    await page.getByRole('button', { name: 'Sett klar til vurdering' }).click();
-    await expect(page.getByText('Markert klar til vurdering.')).toBeVisible();
 
     await page.getByTestId('godkjenning-back-to-list').click();
     await expect(page.getByTestId('godkjenning-queue-list')).toBeVisible();
@@ -241,6 +275,7 @@ test.describe('Admin utkastkø (samlet kø)', () => {
       issueId: 'e2e-sak-1',
       published: true,
     });
+    await page.goto(`${E2E_PAGE}?type=sak-utkast`, { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('godkjenning-open-sak-utkast--e2e-sak-1')).toHaveCount(0);
 
     const base = baseURL ?? process.env.PLAYWRIGHT_BASE_URL;
@@ -266,6 +301,7 @@ test.describe('Admin utkastkø (samlet kø)', () => {
       action: 'dismiss_queue',
       issueId: 'e2e-sak-1',
     });
+    await page.goto(`${E2E_PAGE}?type=sak-utkast`, { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('godkjenning-open-sak-utkast--e2e-sak-1')).toHaveCount(0);
 
     await page.screenshot({

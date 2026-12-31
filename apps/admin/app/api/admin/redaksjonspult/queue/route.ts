@@ -1,11 +1,8 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin/gate';
 import { isBlogDraftEditConfigured } from '@/lib/admin/blog-draft-edit';
-import { fetchEditorialQueueItems } from '@/lib/admin/redaksjonspult/fetch-queue';
-import {
-  mergeFilterAndSort,
-  type EditorialQueueFilters,
-} from '@/lib/admin/redaksjonspult/filter-queue';
+import { loadGodkjenningQueueResponse, type GodkjenningQueueView } from '@/lib/admin/godkjenning/queue-load';
+import type { EditorialQueueFilters } from '@/lib/admin/redaksjonspult/filter-queue';
 import {
   EDITORIAL_QUEUE_CONTENT_TYPES,
   type EditorialQueueContentType,
@@ -44,15 +41,23 @@ export async function GET(request: Request) {
     search: url.searchParams.get('q') ?? '',
   };
 
-  const includeExpiredBlog = url.searchParams.get('inkluder_utlopt') !== '0';
+  const includeExpiredBlog = url.searchParams.get('inkluder_utlopt') === '1';
+  const viewParam = url.searchParams.get('view');
+  const view: GodkjenningQueueView = viewParam === 'archive' ? 'archive' : 'pending';
 
   try {
-    const items = mergeFilterAndSort(
-      await fetchEditorialQueueItems({ includeExpiredBlog, includeAvvistBlog: false }),
+    const loaded = await loadGodkjenningQueueResponse({
       filters,
-    );
+      view,
+      includeExpiredBlog,
+      runAutoArchive: view === 'pending',
+    });
     return NextResponse.json({
-      items,
+      items: loaded.items,
+      weakItems: loaded.weakItems,
+      autoArchivedCount: loaded.autoArchivedCount,
+      autoArchivedKeys: loaded.autoArchivedKeys,
+      view,
       cmsConfigured: isCmsConfigured(),
       editEnabled: isBlogDraftEditConfigured(),
     });

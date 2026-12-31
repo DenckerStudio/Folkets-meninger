@@ -43,6 +43,8 @@ export type EditorialQueueItem = {
   reviewHref: string;
   /** Kort merknad, f.eks. utløpsfrist eller sak-id. */
   hint: string | null;
+  /** Arkivvisning: rad fra godkjenning_queue_archive (Gjenopprett er mulig). */
+  canRestoreFromQueueArchive?: boolean;
 };
 
 export const EDITORIAL_CONTENT_TYPE_LABELS: Record<EditorialQueueContentType, string> = {
