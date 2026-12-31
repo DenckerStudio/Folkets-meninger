@@ -45,6 +45,7 @@ export const PostUpdates: CollectionConfig = {
     },
     {
       name: 'eventKey',
+      access: { read: postUpdatesEditorFieldAccess },
       type: 'text',
       required: true,
       unique: true,
@@ -53,6 +54,7 @@ export const PostUpdates: CollectionConfig = {
     },
     {
       name: 'eventId',
+      access: { read: postUpdatesEditorFieldAccess },
       type: 'text',
       required: true,
       admin: { description: 'Hendelses-ID fra n8n (lesbar).' },

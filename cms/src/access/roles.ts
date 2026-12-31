@@ -52,6 +52,11 @@ export const postsReadAccess: Access = ({ req }) => {
   return { _status: { equals: 'published' } };
 };
 
+// The shared automation account creates n8n drafts. Manual drafts have no agent owner.
+export const readPostInternals: FieldAccess = ({ req, doc }) =>
+  isEditor(req.user) ||
+  (isAgent(req.user) && doc?._status === 'draft' && doc.origin === 'n8n');
+
 export const postsCreateAccess: Access = contentWritersOnly;
 
 export const postsUpdateAccess: Access = ({ req }) => {
