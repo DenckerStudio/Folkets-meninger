@@ -7,7 +7,7 @@ import { isPublicAvstemningTrack } from '@/lib/polls/public-tracks';
 import {
   castPollVote,
   countUserPollVoteReceipts,
-  getPollById,
+  getPublicPollById,
   getPollTotals,
   getPollTotalsByFylke,
   getUserPollVote,
@@ -35,7 +35,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ polls });
   }
 
-  const poll = await getPollById(pollId);
+  const poll = await getPublicPollById(pollId);
   if (!poll || !isPublicAvstemningTrack(poll.track)) {
     return NextResponse.json({ error: 'Avstemning ikke funnet' }, { status: 404 });
   }
@@ -124,7 +124,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Stemming er ikke konfigurert på serveren' }, { status: 503 });
     }
 
-    const poll = await getPollById(pollId);
+    const poll = await getPublicPollById(pollId);
     if (!poll || !isPublicAvstemningTrack(poll.track)) {
       return NextResponse.json({ error: 'Avstemning ikke funnet' }, { status: 404 });
     }

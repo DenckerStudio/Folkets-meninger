@@ -20,7 +20,7 @@ import {
 import { isPublicAvstemningTrack } from '@/lib/polls/public-tracks';
 import { getRetiredSystemPollById } from '@/lib/polls/retired-system';
 import {
-  getPollById,
+  getPublicPollById,
   getPollTotals,
   getPollTotalsByFylke,
   getResearchTopicIdForPoll,
@@ -49,7 +49,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const retired = await getRetiredSystemPollById(id);
   if (retired) return buildRetiredPollDetailPageMetadata(id);
 
-  const poll = await getPollById(id);
+  const poll = await getPublicPollById(id);
   if (!poll || !isPublicAvstemningTrack(poll.track)) return {};
 
   const totals = await getPollTotals(id).catch(() => ({
@@ -79,7 +79,7 @@ export default async function PollDetailPage({ params }: PageProps) {
     );
   }
 
-  const poll = await getPollById(id);
+  const poll = await getPublicPollById(id);
   if (!poll || !isPublicAvstemningTrack(poll.track)) notFound();
 
   const supabase = await getServerSupabase();

@@ -64,7 +64,8 @@ export type PollRecord = {
   updatedAt: string;
   expiredAt: string | null;
   restoredAt: string | null;
-  generationMetadata: PollGenerationMetadata;
+  /** Only present on internal reads. */
+  generationMetadata?: PollGenerationMetadata;
 };
 
 export type SakPollCoverage = {
