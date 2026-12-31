@@ -85,7 +85,7 @@ export default async function PollEmbedPage({ params, searchParams }: PageProps)
   if (!isShareablePoll(poll)) notFound();
 
   const [totals, voteState, origin] = await Promise.all([
-    getPollTotals(id),
+    getPollTotals(id, supabase),
     user ? getUserPollVote(user.id, id) : Promise.resolve({ hasVoted: false, vote: null }),
     resolveRequestShareOrigin(),
   ]);

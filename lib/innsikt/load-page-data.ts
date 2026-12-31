@@ -2,9 +2,8 @@ import 'server-only';
 
 import { buildGovernmentStatsSnapshot } from '@/lib/government-stats/snapshot';
 import { fetchActiveSupportPool } from '@/lib/stemme-plus/support-pool-fetch';
-import { getPollTotalsByFylke } from '@/lib/polls/service';
 import { publicPollBallotInitialTotals } from '@/lib/public-aggregate/poll-ballot-public-totals';
-import { getPollTotals, listOpenPolls } from '@/lib/polls/service';
+import { getPollTotals, getPollTotalsByFylke, getPublicPollById, listOpenPolls } from '@/lib/polls/service';
 import { isPollVotingOpen } from '@/lib/polls/format';
 import { getServiceSupabase } from '@/lib/supabase';
 import { fetchPublicInsightSummary, type PublicInsightSummary } from '@/lib/innsikt/public-insight-summary';
@@ -62,9 +61,10 @@ async function loadFolkMenerPollCards(
   const cards: InnsiktFolkMenerPollCard[] = [];
   for (const poll of fromSummary.slice(0, 4)) {
     try {
-      const openRows = await listOpenPolls(40);
-      const record = openRows.find((row) => row.id === poll.pollId);
-      const votingOpen = record ? isPollVotingOpen(record) : false;
+      // Summary IDs can be stale. Only a verified public poll may be treated as ended.
+      const record = await getPublicPollById(poll.pollId);
+      if (!record) continue;
+      const votingOpen = isPollVotingOpen(record);
       const raw = await getPollTotals(poll.pollId);
       cards.push({
         pollId: poll.pollId,
@@ -84,7 +84,7 @@ async function loadPollFylkeSections(
   pollCards: InnsiktFolkMenerPollCard[],
 ): Promise<InnsiktPollFylkeSection[]> {
   const sections: InnsiktPollFylkeSection[] = [];
-  for (const poll of pollCards.slice(0, 2)) {
+  for (const poll of pollCards.filter((card) => !card.votingOpen).slice(0, 2)) {
     try {
       const byFylke = await getPollTotalsByFylke(poll.pollId);
       if (!byFylke.length) continue;

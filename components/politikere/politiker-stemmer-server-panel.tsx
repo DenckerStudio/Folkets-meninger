@@ -16,6 +16,7 @@ export async function PolitikerStemmerServerPanel({ rep, saker }: PolitikerStemm
     data: { user },
   } = await supabase.auth.getUser();
   const bundle = await getPolitikerStemmerBundle(rep, saker, {
+    pollClient: supabase,
     viewerUserId: user?.id ?? null,
   });
   const ordVsHandling =

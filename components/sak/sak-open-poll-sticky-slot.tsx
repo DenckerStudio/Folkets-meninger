@@ -13,13 +13,13 @@ type SakOpenPollStickySlotProps = {
 export async function SakOpenPollStickySlot({ sakId, openPoll }: SakOpenPollStickySlotProps) {
   let totals = { ja: 0, nei: 0, blank: 0, total: 0 };
   let totalsLoadError = false;
+  const supabase = await getServerSupabase();
   try {
-    totals = await getPollTotals(openPoll.id);
+    totals = await getPollTotals(openPoll.id, supabase);
   } catch {
     totalsLoadError = true;
   }
 
-  const supabase = await getServerSupabase();
   const {
     data: { user },
   } = await supabase.auth.getUser();
