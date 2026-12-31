@@ -64,8 +64,8 @@ export async function loadLastRestoredAtByItemKey(): Promise<Map<string, string>
   return out;
 }
 
-export async function loadActiveGodkjenningArchiveKeys(strict = false): Promise<Set<string>> {
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return new Set();
+export async function loadActiveGodkjenningArchiveKeys(): Promise<Set<string>> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) throw new Error('Mangler arkivstatus');
   const service = getServiceSupabase();
   const { data, error } = await service
     .from('godkjenning_queue_archive')
@@ -74,8 +74,7 @@ export async function loadActiveGodkjenningArchiveKeys(strict = false): Promise<
 
   if (error) {
     logPostgrestError('[godkjenning/archive] active keys', error);
-    if (strict) throw new Error('Mangler arkivstatus');
-    return new Set();
+    throw new Error('Mangler arkivstatus');
   }
   return new Set((data ?? []).map((row) => String(row.item_key)));
 }
@@ -145,7 +144,7 @@ export async function archiveBatch(inputs: ArchiveInput[]) {
 }
 
 export async function listArchivedGodkjenningQueueItems(limit = 80): Promise<GodkjenningQueueArchiveRow[]> {
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return [];
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) throw new Error('Kunne ikke lese arkivet');
   const service = getServiceSupabase();
   const { data, error } = await service
     .from('godkjenning_queue_archive')
@@ -158,7 +157,7 @@ export async function listArchivedGodkjenningQueueItems(limit = 80): Promise<God
 
   if (error) {
     logPostgrestError('[godkjenning/archive] list', error);
-    return [];
+    throw new Error('Kunne ikke lese arkivet');
   }
 
   return (data ?? []).map((row) => ({

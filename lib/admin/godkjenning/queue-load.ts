@@ -24,7 +24,7 @@ import {
   type EditorialQueueFilters,
 } from '@/lib/admin/redaksjonspult/filter-queue';
 import { fetchEditorialQueueItems } from '@/lib/admin/redaksjonspult/fetch-queue';
-import type { EditorialQueueContentType, EditorialQueueItem } from '@/lib/admin/redaksjonspult/types';
+import { archiveVersion, type EditorialQueueContentType, type EditorialQueueItem } from '@/lib/admin/redaksjonspult/types';
 import { listSomeDraftsForAdmin, listNewsletterDraftsForAdmin } from '@/lib/admin/publishing-studio/service';
 import { publishingSomeDraftInGodkjenningQueue } from '@/lib/admin/publishing-studio/workflow-patch';
 
@@ -106,7 +106,7 @@ export async function runLazyGodkjenningAutoArchive(
 ) {
   const archiveDays = await getGodkjenningQueueAutoArchiveDays();
   const [activeArchiveKeys, restoredAtByKey] = await Promise.all([
-    loadActiveGodkjenningArchiveKeys(true),
+    loadActiveGodkjenningArchiveKeys(),
     loadLastRestoredAtByItemKey(),
   ]);
   const metaByKey = await buildAutoArchiveMetaByKey(items, restoredAtByKey);
@@ -126,7 +126,7 @@ export async function runLazyGodkjenningAutoArchive(
   const reason = autoArchiveReasonForDays(archiveDays);
   const result = await archiveBatch(candidates.map((item) => ({
     itemKey: item.key,
-    expectedAt: item.updatedAt,
+    expectedAt: archiveVersion(item),
     lastRestoredAt: restoredAtByKey.get(item.key),
     reason,
     autoArchived: true,

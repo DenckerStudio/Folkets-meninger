@@ -31,8 +31,9 @@ Ved dataskade, gjenopprett backup isolert og avstem senere skriverunder før rep
 
 ## Lokal test
 
-Bruk en tom engangsklynge med pgcrypto tilgjengelig, kun på 127.0.0.1 port 54627,
-postgres-bruker og lokal testautentisering. Kjør `node scripts/test-godkjenning-archive.mjs`
-fra roten. Testen oppretter roller og syntetiske tabeller i postgres-databasen.
-Stopp klyngen etterpå. Kjør `node --import tsx lib/admin/godkjenning/archive-routes.test.ts`
-for å teste rutene med simulerte adaptere.
+Kjør `node scripts/test-godkjenning-archive.mjs` fra roten med initdb og pg_ctl
+i PATH og pgcrypto tilgjengelig. Testen oppretter en privat engangsklynge med
+tilfeldig port på loopback og midlertidig passord. Den sjekker datakatalogen
+før SQL og rydder opp etter kjøring. Kjør
+`node --import tsx lib/admin/godkjenning/archive-routes.test.ts` for å teste
+rutene med simulerte adaptere.

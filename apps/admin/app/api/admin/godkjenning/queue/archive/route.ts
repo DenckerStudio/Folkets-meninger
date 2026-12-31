@@ -74,7 +74,7 @@ export async function POST(request: Request) {
   if (!bulk.ok) {
     const status = bulk.failures.some((failure) => failure.status >= 500) ? 500 : 409;
     return NextResponse.json({
-      ...bulk, error: `${bulk.archivedCount} av ${body.itemKeys.length} arkivert. Last køen på nytt.`,
+      ...bulk, error: `${bulk.archivedCount} av ${body.itemKeys.length} arkivert. Noen utkast kunne ikke arkiveres.`,
     }, { status });
   }
   return NextResponse.json(bulk);

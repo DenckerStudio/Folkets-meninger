@@ -16,6 +16,7 @@ import {
   addOsloCalendarDays,
 } from '@/lib/admin/redaksjonspult/weekly-calendar';
 import {
+  archiveVersion,
   EDITORIAL_CONTENT_TYPE_LABELS,
   EDITORIAL_QUEUE_CONTENT_TYPES,
   type EditorialQueueItem,
@@ -482,14 +483,14 @@ export function EditorialQueueSection({
                 ) {
                   return;
                 }
+                setBatchMessage('');
                 const result = await postArchiveAction({
                   action: 'bulk_weak',
-                  versions: Object.fromEntries(weakItems.map((row) => [row.key, row.updatedAt])),
+                  versions: Object.fromEntries(weakItems.map((row) => [row.key, archiveVersion(row)])),
                   itemKeys: weakItems.map((row) => row.key),
                 });
                 if (!result.ok) {
-                  setError(result.error ?? 'Kunne ikke arkivere svake utkast.');
-                  return;
+                  setBatchMessage(result.error ?? 'Kunne ikke arkivere svake utkast.');
                 }
                 load();
               }}
@@ -507,7 +508,7 @@ export function EditorialQueueSection({
                   const result = await postArchiveAction({
                     action: 'archive',
                     itemKey: item.key,
-                    expectedAt: item.updatedAt,
+                    expectedAt: archiveVersion(item),
                     reason: 'svakt utkast',
                   });
                   if (!result.ok) setError(result.error ?? 'Kunne ikke arkivere.');
@@ -542,7 +543,7 @@ export function EditorialQueueSection({
               const result = await postArchiveAction({
                 action: 'archive',
                 itemKey: item.key,
-                expectedAt: item.updatedAt,
+                expectedAt: archiveVersion(item),
               });
               if (!result.ok) setError(result.error ?? 'Kunne ikke arkivere.');
               else load();
@@ -551,7 +552,7 @@ export function EditorialQueueSection({
               const result = await postArchiveAction({
                 action: 'restore',
                 itemKey: item.key,
-                expectedAt: item.updatedAt,
+                expectedAt: archiveVersion(item),
               });
               if (!result.ok) setError(result.error ?? 'Kunne ikke gjenopprette.');
               else load();
