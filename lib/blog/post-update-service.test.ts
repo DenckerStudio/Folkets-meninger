@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { applyBlogPostUpdateFromOps } from '@/lib/blog/post-update-service';
+import { applyBlogPostUpdateFromOps, listPublishedBlogPostsForOps } from '@/lib/blog/post-update-service';
 import type { PayloadPost } from '@/lib/cms/types';
 
 const post = {
@@ -79,6 +79,34 @@ void (async () => {
   assert.equal(draft.ok, true);
   if (draft.ok) assert.equal(draft.published, false);
   assert.equal(upsertCalls, 1);
+
+  // Reader payloads omit sourceEvent. Both ops flows recover it over signed transport.
+  process.env.CMS_URL = 'https://cms.example.test';
+  process.env.CMS_API_KEY = crypto.randomUUID();
+  process.env.REVALIDATE_SECRET = crypto.randomUUID();
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    const path = new URL(String(url)).pathname;
+    if (path === '/api/posts') return Response.json({ docs: [post] });
+    assert.equal(path, '/api/blog-ops/post-updates/list');
+    assert.ok(new Headers(options?.headers).has('x-fm-signature'));
+    return Response.json({ docs: [], sourceEvents: { '1': 'fixture' } });
+  };
+  try {
+    const result = await listPublishedBlogPostsForOps({ page: 1, limit: 10 });
+    assert.ok(result.ok);
+    assert.equal(result.posts[0].sourceEvent, 'fixture');
+    const checked = await applyBlogPostUpdateFromOps(baseInput, {
+      verify: async ({ post }) => {
+        assert.equal(post.sourceEvent, 'fixture');
+        return { ok: false, certainty: 'mismatch', reason: 'Test' };
+      },
+    });
+    assert.ok(!checked.ok);
+    assert.equal(checked.status, 422);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 
   console.log('post-update-service.test.ts: ok');
 })().catch((error) => {
