@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { buildChatSuggestions, type ChatRecentStance, type ChatSuggestionContext, type ChatUserSignals } from '@/lib/chat/suggestions';
 import { resolveChatView } from '@/lib/chat/view-context';
 import { getCitizenOpinion } from '@/lib/opinions/service';
-import { getPollById } from '@/lib/polls/service';
+import { getPublicPollById } from '@/lib/polls/service';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { getServiceSupabase } from '@/lib/supabase';
 import { getServerSupabase } from '@/lib/supabase-server';
@@ -187,7 +187,7 @@ export async function GET(request: Request) {
     title = opinion?.title ?? null;
     issueId = issueId ?? opinion?.stortingetIssueId ?? null;
   } else if (view.kind === 'reel' && view.id) {
-    const poll = await getPollById(view.id);
+    const poll = await getPublicPollById(view.id);
     title = poll?.title ?? null;
     issueId = issueId ?? poll?.stortingetIssueId ?? null;
   } else if (view.kind === 'politiker') {

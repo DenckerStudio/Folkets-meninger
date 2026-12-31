@@ -1,16 +1,18 @@
-import { getPollById, getSharePagePollById } from '@/lib/polls/service';
+import { getServiceSupabase } from '@/lib/supabase';
 import { isRetiredSystemSharePoll, isShareablePoll } from '@/lib/polls/share';
 import type { PollRecord } from '@/lib/polls/types';
 
-/** Open/closed system poll by id (service role, or public row before RLS hides track=system). */
-export async function getRetiredSystemPollById(pollId: string): Promise<PollRecord | null> {
-  const servicePoll = await getPollById(pollId);
-  if (servicePoll && isRetiredSystemSharePoll(servicePoll)) return servicePoll;
-
-  const publicPoll = await getSharePagePollById(pollId).catch(() => null);
-  if (publicPoll && isRetiredSystemSharePoll(publicPoll)) return publicPoll;
-
-  return null;
+/** Legacy links show a generic notice. Never load the poll content. */
+export async function getRetiredSystemPollById(pollId: string): Promise<boolean> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return false;
+  const { data, error } = await getServiceSupabase()
+    .from('polls')
+    .select('track, status')
+    .eq('id', pollId)
+    .eq('track', 'system')
+    .in('status', ['open', 'closed'])
+    .maybeSingle();
+  return !error && isRetiredSystemSharePoll(data);
 }
 
 export type PublicPollPageResolution =
