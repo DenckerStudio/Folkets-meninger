@@ -1,3 +1,4 @@
+import { MIN_PUBLIC_AGGREGATE_N } from '@/lib/public-aggregate/constants';
 import Link from 'next/link';
 import { SurfaceCard } from '@/components/dashboard/surface-card';
 import { PollBallotDistributionBarDisplay } from '@/components/polls/poll-ballot-distribution-bar';
@@ -112,7 +113,7 @@ export function InnsiktFolkMenerNaa({
 
       {polls.length > 0 ? (
         <div className="space-y-3">
-          <h3 className="text-base font-semibold text-foreground">Åpne avstemninger</h3>
+          <h3 className="text-base font-semibold text-foreground">Avstemninger</h3>
           <ul className="space-y-4">
             {polls.map((poll) => {
               const showDistribution = publicPollBallotTotalsContainPerChoiceCounts(poll.totals);
@@ -133,8 +134,8 @@ export function InnsiktFolkMenerNaa({
                     />
                   ) : (
                     <p className="mt-2 text-sm text-muted-foreground">
-                      {poll.votingOpen
-                        ? 'Totalt antall stemmer vises når du har stemt, eller når avstemningen er avsluttet.'
+                      {poll.votingOpen || poll.totals.total >= MIN_PUBLIC_AGGREGATE_N
+                        ? 'Fordelingen er ikke publisert her ennå.'
                         : POLL_PUBLIC_AGGREGATE_BELOW_THRESHOLD_LABEL}
                     </p>
                   )}

@@ -5,7 +5,7 @@
 - GET /api/polls, avstemningsliste og detalj, deling, embed, sak, forskningstema, politikerpanel og forsiden bruker forespørselens Supabase-klient for personlige resultater. Chat videresender allerede klienten. SQL leser auth.uid() fra JWT og krever kvittering for samme avstemning. Ingen klientvalgt bruker-ID i aggregatene.
 - Metadata, delingsbilder, åpne kort med kun antall, Innsikt, politikerhistorikk uten seer og ukesbrevets offentlige kilde bruker anonym klient. Ukesbrevet hopper over skjult fordeling.
 - POST /api/polls bruker verifisert getUser() før eksisterende servicekall for stemme, kvittering og egen stemme. cast_poll_vote returnerer nasjonale tall internt. API-et sladder fortsatt før svar. Intern admin/nyhetsbrev bruker eksplisitt serviceklient. Ingen nye servicekall. Innlogget admin får ingen særrett til fordeling via offentlig RPC. Eksisterende publiseringsfilter beholdes for antall. Fylkesgrensen gjelder også internt.
-- Åpning i fremtiden gir ingen fordeling. Status closed eller passert closes_at på open gir offentlig fordeling fra fem. Fylker beholder antall, nullstilte valg og sufficientData=false ved skjuling. API-et utelater fylker før egen stemme på åpen avstemning.
+- Planlagte avstemninger utelates fra appens offentlige lesing frem til åpning. Innsikt kontrollerer oppsummeringens ID-er på nytt og henter fylker bare for avsluttede avstemninger. Manglende status gir ingen visning. Kontroller før og etter SQL at fremtidige avstemninger ikke vises som avsluttet, at åpen Innsikt kun viser antall, og at avsluttede fylker med 4 og 5 stemmer vises henholdsvis skjult og publisert. Status closed eller passert closes_at på open gir offentlig fordeling fra fem. Fylker beholder antall, nullstilte valg og sufficientData=false ved skjuling. API-et utelater fylker før egen stemme på åpen avstemning.
 
 ## Før separat manuell utrulling
 
@@ -31,7 +31,9 @@ Kartlegg også mobil, admin og andre direkte klienter før egen migrasjon. Fjern
 Kjør fra reporoten med Node 24 og installerte appavhengigheter.
 
 ```sh
-npx tsx app/api/polls/route.test.ts
+node --import tsx app/api/polls/route.test.ts
+node --import tsx lib/innsikt/load-page-data.test.ts
+node --import tsx lib/innsikt/privacy.test.ts
 tmp=$(mktemp -d)
 npm install --prefix "$tmp" --ignore-scripts @electric-sql/pglite@0.6.4
 cp scripts/test-poll-distribution.mjs "$tmp/"

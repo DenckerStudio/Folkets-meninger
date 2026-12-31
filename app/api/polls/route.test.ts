@@ -35,9 +35,10 @@ test('public poll responses for guests and signed-in readers', async (t) => {
   const rows = [
     ['stortinget', 'open'], ['stortinget', 'closed'], ['stortinget', 'draft'],
     ['stortinget', 'archived'], ['stortinget', 'utløpt'], ['stortinget', 'expired'],
-    ['system', 'open'], ['system', 'closed'], ['citizen', 'open'],
+    ['system', 'open'], ['system', 'closed'], ['citizen', 'open'], ['stortinget', 'open'],
   ].map(([track, status], index) => ({
     id: String(index), track, status, title: 'Syntetisk avstemning',
+    opens_at: index === 9 ? '2999-01-01T00:00:00Z' : null,
     generation_metadata: { model: 'internal-only' },
   }));
 
