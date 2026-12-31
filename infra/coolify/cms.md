@@ -21,6 +21,25 @@ Blog content is edited in **Payload CMS 3** (`cms/`), deployed as a separate Coo
 
 `supabase/migrations/20261018120000_blog_posts.sql` is **superseded** and must not be applied.
 
+## Before pinning a new fm-cms image
+
+Chief of Staff verifies the masked Coolify runtime binding for `PAYLOAD_SECRET` and the
+HTTPS `SERVER_URL` before deploy. Confirm the existing secret version is the approved,
+persistent random value. Never print it or pass it as a build argument. If provenance
+is unknown, stop and coordinate with the owner before replacing it. Rotation can
+invalidate sessions and affect encrypted data.
+
+In the existing runtime, this read-only check exits with status 0 for a configured
+non-default value and 1 otherwise. It prints nothing and does not initialize Payload.
+
+```sh
+node -e 'const s = process.env.PAYLOAD_SECRET?.trim(); process.exit(s && s !== "dev-only-change-me" ? 0 : 1)'
+```
+
+Confirm the new runtime inherits that binding. Next uses a disposable random value
+during build only. Production startup rejects missing, blank or development values
+before Payload warmup and automatic migrations. Follow the backup procedure before startup.
+
 ## fm-cms environment variables
 
 | Variable | Purpose |

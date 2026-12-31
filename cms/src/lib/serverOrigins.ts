@@ -42,7 +42,18 @@ export function hasExplicitCmsServerUrl(
   );
 }
 
-/** Fail fast on fm-cms boot when production has no public CMS origin configured. */
+const developmentSecret = 'dev-only-change-me';
+
+export function resolvePayloadSecret(
+  env: Record<string, string | undefined> = process.env,
+): string {
+  const secret = env.PAYLOAD_SECRET;
+  if (isProductionNodeEnv(env) && (!secret?.trim() || secret.trim() === developmentSecret)) {
+    throw new Error('Produksjon krever en egen PAYLOAD_SECRET.');
+  }
+  return secret || developmentSecret;
+}
+
 export function assertProductionCmsConfig(
   env: Record<string, string | undefined> = process.env,
 ): void {
@@ -52,6 +63,7 @@ export function assertProductionCmsConfig(
       'Production krever SERVER_URL (eller PAYLOAD_PUBLIC_SERVER_URL / NEXT_PUBLIC_SERVER_URL) satt til offentlig CMS-origin.',
     );
   }
+  resolvePayloadSecret(env);
   const url = resolveCmsServerUrl(env);
   if (!url.startsWith('https://')) {
     throw new Error('Production SERVER_URL må bruke https://.');

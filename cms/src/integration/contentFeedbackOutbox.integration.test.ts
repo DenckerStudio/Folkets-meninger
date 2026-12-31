@@ -33,7 +33,7 @@ async function countContentFeedbackJobs(
   return result.totalDocs;
 }
 
-async function getFirstCategoryId(payload: Payload): Promise<string | number> {
+async function getFirstCategoryId(payload: Payload) {
   const categories = await payload.find({
     collection: 'categories',
     limit: 1,

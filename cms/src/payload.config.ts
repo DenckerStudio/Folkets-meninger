@@ -13,7 +13,7 @@ import { Posts } from '@/collections/Posts';
 import { PostUpdates } from '@/collections/PostUpdates';
 import { Tags } from '@/collections/Tags';
 import { Users } from '@/collections/Users';
-import { resolveCmsServerUrl, trustedPayloadOrigins } from '@/lib/serverOrigins';
+import { resolveCmsServerUrl, resolvePayloadSecret, trustedPayloadOrigins } from '@/lib/serverOrigins';
 import { roleOf } from '@/access/roles';
 import { contentFeedbackSendTask } from '@/jobs/contentFeedbackSend';
 import { pruneFailedPayloadJobs } from '@/jobs/pruneFailedPayloadJobs';
@@ -57,7 +57,7 @@ export default buildConfig({
   },
   collections: [Users, Media, Categories, Tags, Authors, Posts, PostUpdates],
   editor: lexicalEditor(),
-  secret: process.env.PAYLOAD_SECRET || 'dev-only-change-me',
+  secret: resolvePayloadSecret(),
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },

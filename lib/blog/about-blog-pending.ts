@@ -1,7 +1,7 @@
 import { adminBlogPostUrl } from '@/lib/blog/urls';
 import { ABOUT_BLOG_CATEGORY_SLUG } from '@/lib/blog/about-blog';
 import { isMilestoneBlogSourceEvent } from '@/lib/blog/milestone-source-event';
-import { payloadFetchList, isCmsConfigured } from '@/lib/cms/payload-client';
+import { getCmsEditorKey, getCmsAgentKey, payloadFetchList, isCmsConfigured } from '@/lib/cms/payload-client';
 import type { PayloadCategory, PayloadPost } from '@/lib/cms/types';
 
 export type AboutBlogPendingDraft = {
@@ -71,7 +71,7 @@ export async function listAboutBlogPendingDrafts(limit = 40): Promise<{
         sort: '-updatedAt',
         'where[category][equals]': String(categoryId),
       },
-      { revalidate: 0, tags: ['about-blog-pending'] },
+      { apiKey: getCmsEditorKey() ?? getCmsAgentKey() ?? undefined, revalidate: 0, tags: ['about-blog-pending'] },
     );
 
     const drafts = (data?.docs ?? []).map(mapAboutBlogPendingDraft);

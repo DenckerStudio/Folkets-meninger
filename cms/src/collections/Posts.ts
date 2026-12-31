@@ -16,6 +16,7 @@ import {
   postsCreateAccess,
   postsDeleteAccess,
   postsReadAccess,
+  readPostInternals,
   postsUpdateAccess,
   publishStatusFieldAccess,
 } from '@/access/roles';
@@ -120,6 +121,7 @@ export const Posts: CollectionConfig = {
     },
     {
       name: 'suggestedTags',
+      access: { read: readPostInternals },
       type: 'array',
       admin: { description: 'Forslag fra n8n – godkjennes i redaksjon.' },
       fields: [{ name: 'value', type: 'text', required: true }],
@@ -167,6 +169,7 @@ export const Posts: CollectionConfig = {
     },
     {
       name: 'expiredAt',
+      access: { read: readPostInternals },
       type: 'date',
       admin: {
         description:
@@ -177,6 +180,7 @@ export const Posts: CollectionConfig = {
     },
     {
       name: 'restoredAt',
+      access: { read: readPostInternals },
       type: 'date',
       admin: {
         description:
@@ -203,6 +207,7 @@ export const Posts: CollectionConfig = {
       type: 'select',
       defaultValue: 'manual',
       access: {
+        read: readPostInternals,
         update: () => false,
       },
       options: [
@@ -212,6 +217,7 @@ export const Posts: CollectionConfig = {
     },
     {
       name: 'sourceEvent',
+      access: { read: readPostInternals },
       type: 'text',
       unique: true,
       index: true,
@@ -222,13 +228,14 @@ export const Posts: CollectionConfig = {
       type: 'group',
       fields: [
         { name: 'assisted', type: 'checkbox', defaultValue: false },
-        { name: 'modelFamily', type: 'text' },
-        { name: 'generatedAt', type: 'date' },
-        { name: 'promptVersion', type: 'text' },
+        { name: 'modelFamily', access: { read: readPostInternals }, type: 'text' },
+        { name: 'generatedAt', access: { read: readPostInternals }, type: 'date' },
+        { name: 'promptVersion', access: { read: readPostInternals }, type: 'text' },
       ],
     },
     {
       name: 'review',
+      access: { read: readPostInternals },
       type: 'group',
       fields: [
         {
@@ -293,6 +300,7 @@ export const Posts: CollectionConfig = {
     },
     {
       name: 'social',
+      access: { read: readPostInternals },
       type: 'group',
       fields: [
         { name: 'blueskyText', type: 'textarea', maxLength: 300 },
