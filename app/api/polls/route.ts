@@ -40,9 +40,12 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Avstemning ikke funnet' }, { status: 404 });
   }
 
-  const [totals, byFylke] = await Promise.all([getPollTotals(pollId), getPollTotalsByFylke(pollId)]);
-
   const supabase = await getServerSupabase();
+  const [totals, byFylke] = await Promise.all([
+    getPollTotals(pollId, supabase),
+    getPollTotalsByFylke(pollId, undefined, supabase),
+  ]);
+
   const {
     data: { user },
   } = await supabase.auth.getUser();

@@ -10,12 +10,22 @@ test('public poll responses for guests and signed-in readers', async (t) => {
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'synthetic-service';
 
   let user: { id: string } | null = null;
+  let total = 0;
   const load = createRequire(import.meta.url);
   const server = load.resolve('@/lib/supabase-server');
   const original = load(server);
   const cached = load.cache[server]!;
   cached.exports = {
-    getServerSupabase: async () => ({ auth: { getUser: async () => ({ data: { user } }) } }),
+    getServerSupabase: async () => ({
+      auth: { getUser: async () => ({ data: { user } }) },
+      rpc(name: string, args: Record<string, unknown>) {
+        const county = name === 'get_poll_totals_by_fylke';
+        assert.deepEqual(Object.keys(args).sort(), county ? ['p_min_votes', 'p_poll_id'] : ['p_poll_id']);
+        // Simulate the pre-migration response so app redaction is tested independently.
+        const counts = { total, ja: total, nei: 0, blank: 0 };
+        return { data: county ? [{ ...counts, code: '01', name: 'A', sufficientData: true }] : counts };
+      },
+    }),
   };
   t.after(() => {
     cached.exports = original;
@@ -25,9 +35,10 @@ test('public poll responses for guests and signed-in readers', async (t) => {
   const rows = [
     ['stortinget', 'open'], ['stortinget', 'closed'], ['stortinget', 'draft'],
     ['stortinget', 'archived'], ['stortinget', 'utløpt'], ['stortinget', 'expired'],
-    ['system', 'open'], ['system', 'closed'], ['citizen', 'open'],
+    ['system', 'open'], ['system', 'closed'], ['citizen', 'open'], ['stortinget', 'open'],
   ].map(([track, status], index) => ({
     id: String(index), track, status, title: 'Syntetisk avstemning',
+    opens_at: index === 9 ? '2999-01-01T00:00:00Z' : null,
     generation_metadata: { model: 'internal-only' },
   }));
 
@@ -41,7 +52,7 @@ test('public poll responses for guests and signed-in readers', async (t) => {
       return Response.json(id ? rows.filter((row) => row.id === id) : rows);
     }
     if (url.pathname.endsWith('/get_user_poll_vote')) {
-      return Response.json({ hasVoted: true, vote: 'ja' });
+      return Response.json(user?.id === 'reader' ? { hasVoted: true, vote: 'ja' } : { hasVoted: false });
     }
     return Response.json([]);
   });
@@ -71,6 +82,23 @@ test('public poll responses for guests and signed-in readers', async (t) => {
     const body = await list.json();
     assert.deepEqual(body.polls.map((poll: { id: string }) => poll.id), ['0', '1']);
     assert.doesNotMatch(JSON.stringify(body), /generationMetadata|internal-only/);
+  }
+  for (user of [null, { id: 'other' }, { id: 'reader' }]) {
+    for (total = 0; total <= 6; total++) {
+      for (const id of ['0', '1', '2']) {
+        const response = await GET(new Request('https://example.invalid/api/polls?userId=reader&pollId=' + id));
+        assert.equal(response.status, id === '2' ? 404 : 200);
+        if (id === '2') continue;
+        const data = await response.json();
+        const hidden = id === '0' && user?.id !== 'reader';
+        assert.equal(data.userVote, user?.id === 'reader' ? 'ja' : null);
+        assert.equal(data.totals.total, total);
+        assert.equal(data.totals.ja, hidden || total < 5 ? 0 : total);
+        assert.equal(data.fylkeHiddenUntilVote, hidden);
+        if (hidden) assert.deepEqual(data.byFylke, []);
+        else assert.equal(data.byFylke[0].ja, total < 5 ? null : total);
+      }
+    }
   }
   const draft = await getPollById('2');
   assert.equal(draft?.generationMetadata?.model, 'internal-only');

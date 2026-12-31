@@ -12,26 +12,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  const items = await fetchEditorialQueueItems({
-    includeExpiredBlog: false,
-    includeAvvistBlog: false,
-    approvalQueueOnly: true,
-  });
-  const result = await runLazyGodkjenningAutoArchive(items);
-
-  console.info('[godkjenning-queue-auto-archive]', {
-    archiveDays: result.archiveDays,
-    archivedCount: result.archivedCount,
-  });
-
-  return NextResponse.json({
-    ok: true,
-    archiveDays: result.archiveDays,
-    archivedCount: result.archivedCount,
-    archivedKeys: result.archivedKeys,
-  });
-}
-
-export async function GET(request: Request) {
-  return POST(request);
+  try {
+    const items = await fetchEditorialQueueItems({
+      includeExpiredBlog: false,
+      includeAvvistBlog: false,
+      approvalQueueOnly: true,
+    });
+    const result = await runLazyGodkjenningAutoArchive(items);
+    return NextResponse.json(result, { status: result.ok ? 200 : 500 });
+  } catch {
+    return NextResponse.json({ ok: false, error: 'Kunne ikke lese arkivgrunnlaget.' }, { status: 500 });
+  }
 }

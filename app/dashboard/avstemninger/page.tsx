@@ -24,13 +24,14 @@ export const metadata = buildPageMetadata({
 
 async function enrichPollCards(
   polls: Awaited<ReturnType<typeof listOpenPolls>>,
+  supabase: Awaited<ReturnType<typeof getServerSupabase>>,
   userId: string | undefined,
 ): Promise<AvstemningPollCardItem[]> {
   const pollIds = polls.map((p) => p.id);
   const votedPollIds = userId ? await getUserHasVotedOnPolls(userId, pollIds) : new Set<string>();
   return Promise.all(
     polls.map(async (poll) => {
-      const totals = await getPollTotals(poll.id);
+      const totals = await getPollTotals(poll.id, supabase);
       const hasVoted = votedPollIds.has(poll.id);
       const votingOpen = isPollVotingOpen(poll);
       return {
@@ -48,7 +49,7 @@ export default async function AvstemningerPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const withTotals = await enrichPollCards(polls, user?.id);
+  const withTotals = await enrichPollCards(polls, supabase, user?.id);
   const grouped = groupAvstemningPolls(polls);
   const byId = new Map(withTotals.map((item) => [item.poll.id, item] as const));
 

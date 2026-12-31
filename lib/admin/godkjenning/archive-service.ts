@@ -2,7 +2,6 @@ import 'server-only';
 
 import { logPostgrestError } from '@/lib/admin/postgrest-error';
 import {
-  autoArchiveReasonForDays,
   GODKJENNING_QUEUE_AUTO_ARCHIVE_DAYS_KEY,
   parseGodkjenningQueueAutoArchiveDays,
 } from '@/lib/admin/godkjenning/queue-settings';
@@ -23,7 +22,7 @@ export type GodkjenningQueueArchiveRow = {
 
 export async function getGodkjenningQueueAutoArchiveDays(): Promise<number> {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
-    return parseGodkjenningQueueAutoArchiveDays(null);
+    throw new Error('Mangler arkivinnstillinger');
   }
   const service = getServiceSupabase();
   const { data, error } = await service
@@ -34,14 +33,14 @@ export async function getGodkjenningQueueAutoArchiveDays(): Promise<number> {
 
   if (error) {
     logPostgrestError('[godkjenning/archive] settings', error);
-    return parseGodkjenningQueueAutoArchiveDays(null);
+    throw new Error('Mangler arkivinnstillinger');
   }
   return parseGodkjenningQueueAutoArchiveDays(data?.value);
 }
 
 /** Siste gjenopprettelsestid per utkastnøkkel (kun rader med restored_at). */
 export async function loadLastRestoredAtByItemKey(): Promise<Map<string, string>> {
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return new Map();
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) throw new Error('Mangler arkivhistorikk');
   const service = getServiceSupabase();
   const { data, error } = await service
     .from('godkjenning_queue_archive')
@@ -50,7 +49,7 @@ export async function loadLastRestoredAtByItemKey(): Promise<Map<string, string>
 
   if (error) {
     logPostgrestError('[godkjenning/archive] restored_at', error);
-    return new Map();
+    throw new Error('Mangler arkivhistorikk');
   }
 
   const out = new Map<string, string>();
@@ -66,7 +65,7 @@ export async function loadLastRestoredAtByItemKey(): Promise<Map<string, string>
 }
 
 export async function loadActiveGodkjenningArchiveKeys(): Promise<Set<string>> {
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return new Set();
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) throw new Error('Mangler arkivstatus');
   const service = getServiceSupabase();
   const { data, error } = await service
     .from('godkjenning_queue_archive')
@@ -75,77 +74,77 @@ export async function loadActiveGodkjenningArchiveKeys(): Promise<Set<string>> {
 
   if (error) {
     logPostgrestError('[godkjenning/archive] active keys', error);
-    return new Set();
+    throw new Error('Mangler arkivstatus');
   }
   return new Set((data ?? []).map((row) => String(row.item_key)));
 }
 
-export async function archiveGodkjenningQueueItem(input: {
+type ChangeResult =
+  | { ok: true; id: string }
+  | { ok: false; error: string; status: number };
+
+type ArchiveInput = {
   itemKey: string;
   reason: string;
   autoArchived?: boolean;
   titleSnapshot?: string | null;
-}): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  expectedAt?: string;
+  lastRestoredAt?: string | null;
+};
+
+async function changeArchive(input: ArchiveInput, restore: boolean): Promise<ChangeResult> {
   const parsed = parseEditorialQueueItemKey(input.itemKey);
-  if (!parsed) return { ok: false, error: 'Ugyldig utkastnøkkel.' };
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
-    return { ok: false, error: 'Database er ikke tilgjengelig.' };
+  if (!parsed) return { ok: false, status: 400, error: 'Ugyldig utkastnøkkel.' };
+  try {
+    const { data, error } = await getServiceSupabase().rpc('change_godkjenning_archive', {
+      p_type: parsed.contentType,
+      p_id: parsed.contentId,
+      p_restore: restore,
+      p_expected_at: input.expectedAt ?? null,
+      p_reason: input.reason.trim() || 'arkivert',
+      p_title: input.titleSnapshot?.trim() || null,
+      p_auto: input.autoArchived === true,
+      p_last_restored: input.lastRestoredAt ?? null,
+    });
+    if (!error && typeof data === 'string' && data) return { ok: true, id: data };
+    switch (error?.code) {
+      case '22P02':
+      case '22023':
+        return { ok: false, status: 400, error: 'Ugyldig utkastnøkkel.' };
+      case 'PT404':
+        return { ok: false, status: 404, error: 'Fant ikke utkastet eller aktiv arkivering.' };
+      case '23505':
+      case 'PT409':
+        return { ok: false, status: 409, error: 'Utkastet eller arkivet er endret. Last køen på nytt.' };
+    }
+    if (error) logPostgrestError('[godkjenning/archive] rpc', error);
+  } catch {
+    console.error('[godkjenning/archive] RPC utilgjengelig');
   }
-
-  const service = getServiceSupabase();
-  const { data, error } = await service
-    .from('godkjenning_queue_archive')
-    .insert({
-      item_key: input.itemKey,
-      content_type: parsed.contentType,
-      content_id: parsed.contentId,
-      archived_reason: input.reason.trim() || 'arkivert',
-      title_snapshot: input.titleSnapshot?.trim() || null,
-      auto_archived: input.autoArchived === true,
-    })
-    .select('id')
-    .single();
-
-  if (error) {
-    logPostgrestError('[godkjenning/archive] insert', error);
-    return { ok: false, error: 'Kunne ikke arkivere utkastet.' };
-  }
-
-  await applySourceArchiveSideEffects(parsed.contentType, parsed.contentId, input.reason);
-  return { ok: true, id: String(data.id) };
+  return { ok: false, status: 500, error: 'Kunne ikke bekrefte arkivendringen.' };
 }
 
-export async function restoreGodkjenningQueueArchive(
-  itemKey: string,
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
-    return { ok: false, error: 'Database er ikke tilgjengelig.' };
-  }
-  const service = getServiceSupabase();
-  const now = new Date().toISOString();
-  const { data, error } = await service
-    .from('godkjenning_queue_archive')
-    .update({ restored_at: now })
-    .eq('item_key', itemKey)
-    .is('restored_at', null)
-    .select('id')
-    .maybeSingle();
+export function archiveGodkjenningQueueItem(input: ArchiveInput) {
+  return changeArchive(input, false);
+}
 
-  if (error) {
-    logPostgrestError('[godkjenning/archive] restore', error);
-    return { ok: false, error: 'Kunne ikke gjenopprette utkastet.' };
-  }
-  if (!data) return { ok: false, error: 'Fant ingen aktiv arkivering.' };
+export function restoreGodkjenningQueueArchive(itemKey: string, expectedAt?: string) {
+  return changeArchive({ itemKey, expectedAt, reason: '' }, true);
+}
 
-  const parsed = parseEditorialQueueItemKey(itemKey);
-  if (parsed) {
-    await clearSourceArchiveSideEffects(parsed.contentType, parsed.contentId);
+export async function archiveBatch(inputs: ArchiveInput[]) {
+  const archivedKeys: string[] = [];
+  const failures: Array<{ itemKey: string; error: string; status: number }> = [];
+  for (const input of inputs) {
+    const result = await archiveGodkjenningQueueItem(input);
+    if (result.ok) archivedKeys.push(input.itemKey);
+    else failures.push({ itemKey: input.itemKey, error: result.error, status: result.status });
   }
-  return { ok: true };
+  return { ok: !failures.length, archivedCount: archivedKeys.length, archivedKeys, failures };
 }
 
 export async function listArchivedGodkjenningQueueItems(limit = 80): Promise<GodkjenningQueueArchiveRow[]> {
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return [];
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) throw new Error('Kunne ikke lese arkivet');
   const service = getServiceSupabase();
   const { data, error } = await service
     .from('godkjenning_queue_archive')
@@ -158,7 +157,7 @@ export async function listArchivedGodkjenningQueueItems(limit = 80): Promise<God
 
   if (error) {
     logPostgrestError('[godkjenning/archive] list', error);
-    return [];
+    throw new Error('Kunne ikke lese arkivet');
   }
 
   return (data ?? []).map((row) => ({
@@ -172,76 +171,4 @@ export async function listArchivedGodkjenningQueueItems(limit = 80): Promise<God
     autoArchived: row.auto_archived === true,
     restoredAt: row.restored_at ? String(row.restored_at) : null,
   }));
-}
-
-async function applySourceArchiveSideEffects(
-  contentType: string,
-  contentId: string,
-  reason: string,
-): Promise<void> {
-  const service = getServiceSupabase();
-  const now = new Date().toISOString();
-  if (contentType === 'some-utkast') {
-    await service
-      .from('publishing_some_drafts')
-      .update({
-        workflow_status: 'arkivert',
-        queue_archived_at: now,
-        queue_archived_reason: reason,
-      })
-      .eq('id', contentId)
-      .in('workflow_status', ['til_godkjenning', 'draft', 'scheduled']);
-  } else if (contentType === 'nyhetsbrev-utkast') {
-    await service
-      .from('publishing_newsletter_drafts')
-      .update({
-        workflow_status: 'arkivert',
-        queue_archived_at: now,
-        queue_archived_reason: reason,
-      })
-      .eq('id', contentId)
-      .in('workflow_status', ['til_godkjenning', 'draft', 'scheduled']);
-  }
-}
-
-async function clearSourceArchiveSideEffects(contentType: string, contentId: string): Promise<void> {
-  const service = getServiceSupabase();
-  if (contentType === 'some-utkast') {
-    await service
-      .from('publishing_some_drafts')
-      .update({
-        workflow_status: 'til_godkjenning',
-        queue_archived_at: null,
-        queue_archived_reason: null,
-      })
-      .eq('id', contentId)
-      .eq('workflow_status', 'arkivert');
-  } else if (contentType === 'nyhetsbrev-utkast') {
-    await service
-      .from('publishing_newsletter_drafts')
-      .update({
-        workflow_status: 'til_godkjenning',
-        queue_archived_at: null,
-        queue_archived_reason: null,
-      })
-      .eq('id', contentId)
-      .eq('workflow_status', 'arkivert');
-  }
-}
-
-export async function runGodkjenningQueueAutoArchive(
-  itemKeys: string[],
-  archiveDays: number,
-): Promise<{ archivedCount: number; archivedKeys: string[] }> {
-  const reason = autoArchiveReasonForDays(archiveDays);
-  const archivedKeys: string[] = [];
-  for (const itemKey of itemKeys) {
-    const result = await archiveGodkjenningQueueItem({
-      itemKey,
-      reason,
-      autoArchived: true,
-    });
-    if (result.ok) archivedKeys.push(itemKey);
-  }
-  return { archivedCount: archivedKeys.length, archivedKeys };
 }

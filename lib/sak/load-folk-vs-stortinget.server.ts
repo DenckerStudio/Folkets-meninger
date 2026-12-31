@@ -53,9 +53,9 @@ export async function loadSakFolkVsStortingetBundle(args: {
   try {
     const poll = await findPublicPollForIssue(sakId);
     if (poll) {
-      const totals = await getPollTotals(poll.id);
-      const votingOpen = isPollVotingOpen(poll);
       const supabase = await getServerSupabase();
+      const totals = await getPollTotals(poll.id, supabase);
+      const votingOpen = isPollVotingOpen(poll);
       const {
         data: { user },
       } = await supabase.auth.getUser();

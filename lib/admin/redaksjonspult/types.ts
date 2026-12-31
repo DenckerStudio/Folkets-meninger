@@ -35,6 +35,8 @@ export type EditorialQueueItem = {
   status: EditorialQueueStatus;
   statusLabel: string;
   updatedAt: string;
+  /** Uendret updated_at fra publiseringsstudioet, inkludert mikrosekunder. */
+  sourceUpdatedAt?: string;
   /** ISO-tidspunkt for ukekalender (vanligvis updatedAt). */
   calendarAt: string;
   sourceCount: number;
@@ -46,6 +48,10 @@ export type EditorialQueueItem = {
   /** Arkivvisning: rad fra godkjenning_queue_archive (Gjenopprett er mulig). */
   canRestoreFromQueueArchive?: boolean;
 };
+
+export function archiveVersion(item: Pick<EditorialQueueItem, 'sourceUpdatedAt' | 'updatedAt'>) {
+  return item.sourceUpdatedAt ?? item.updatedAt;
+}
 
 export const EDITORIAL_CONTENT_TYPE_LABELS: Record<EditorialQueueContentType, string> = {
   blogginnlegg: 'Blogginnlegg',

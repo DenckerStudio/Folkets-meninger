@@ -29,14 +29,14 @@ export async function PublicResearchTopicPollPanel({
   }
 
   const votingOpen = isPollVotingOpen(poll);
-  const totals = await getPollTotals(poll.id).catch(() => ({
+  const supabase = await getServerSupabase();
+  const totals = await getPollTotals(poll.id, supabase).catch(() => ({
     ja: 0,
     nei: 0,
     blank: 0,
     total: 0,
   }));
 
-  const supabase = await getServerSupabase();
   const {
     data: { user },
   } = await supabase.auth.getUser();
