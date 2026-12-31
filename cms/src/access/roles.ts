@@ -1,4 +1,4 @@
-import type { Access, FieldAccess, PayloadRequest } from 'payload';
+import type { Access, FieldAccess, PayloadRequest, Where } from 'payload';
 
 export type CmsRole = 'admin' | 'redaktor' | 'agent' | 'reader';
 
@@ -45,12 +45,24 @@ export const adminsOnly: Access = ({ req }) => roleOf(req.user as UserLike) === 
 export const contentWritersOnly: Access = ({ req }) =>
   Boolean(req.user) && canWriteContent(req.user as UserLike);
 
+const automationDrafts: Where = {
+  and: [{ _status: { equals: 'draft' } }, { origin: { equals: 'n8n' } }],
+};
+
 export const postsReadAccess: Access = ({ req }) => {
   const role = roleOf(req.user as UserLike);
   if (role === 'admin' || role === 'redaktor') return true;
-  if (role === 'agent') return { _status: { equals: 'draft' } };
+  if (role === 'agent') {
+    return automationDrafts;
+  }
   return { _status: { equals: 'published' } };
 };
+
+// Payload checks filter permissions without a document. Collection access already
+// limits agent reads to n8n drafts. Check the row again during serialization.
+export const readPostInternals: FieldAccess = ({ req, doc }) =>
+  isEditor(req.user) ||
+  (isAgent(req.user) && (!doc || (doc._status === 'draft' && doc.origin === 'n8n')));
 
 export const postsCreateAccess: Access = contentWritersOnly;
 
@@ -58,7 +70,7 @@ export const postsUpdateAccess: Access = ({ req }) => {
   if (!req.user) return false;
   if (isEditor(req.user as UserLike)) return true;
   if (isAgent(req.user as UserLike)) {
-    return { _status: { equals: 'draft' } };
+    return automationDrafts;
   }
   return false;
 };

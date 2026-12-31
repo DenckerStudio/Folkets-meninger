@@ -3,6 +3,7 @@ import {
   assertProductionCmsConfig,
   hasExplicitCmsServerUrl,
   resolveCmsServerUrl,
+  resolvePayloadSecret,
   resolveWebPublicUrl,
   trustedPayloadOrigins,
 } from './serverOrigins';
@@ -51,9 +52,16 @@ assert.throws(
   /SERVER_URL/,
 );
 
-assertProductionCmsConfig({
-  NODE_ENV: 'production',
-  SERVER_URL: 'https://cms.folkets-meninger.no',
-});
+const production = { NODE_ENV: 'production', SERVER_URL: 'https://cms.example.test' };
+const fallback = resolvePayloadSecret({ NODE_ENV: 'development' });
+assert.equal(resolvePayloadSecret({ NODE_ENV: 'test' }), fallback);
+for (const PAYLOAD_SECRET of [undefined, '', '  ', fallback, ' ' + fallback + ' ']) {
+  const env = { ...production, PAYLOAD_SECRET };
+  assert.throws(() => assertProductionCmsConfig(env), /PAYLOAD_SECRET/);
+  assert.throws(() => resolvePayloadSecret(env), /PAYLOAD_SECRET/);
+}
+const valid = { ...production, PAYLOAD_SECRET: crypto.randomUUID() };
+assertProductionCmsConfig(valid);
+assert.equal(resolvePayloadSecret(valid), valid.PAYLOAD_SECRET);
 
 console.log('cms/src/lib/serverOrigins.test.ts ok');

@@ -5,7 +5,7 @@ import { adminBlogPostUrl } from '@/lib/blog/urls';
 import type { BlogDraftEditSaved } from '@/lib/admin/blog-draft-edit';
 import { resolvePayloadCategorySlug } from '@/lib/admin/blog-review-category';
 import { payloadPatchPost } from '@/lib/cms/payload-update';
-import { payloadFetchList } from '@/lib/cms/payload-client';
+import { getCmsEditorKey, getCmsAgentKey, payloadFetchList } from '@/lib/cms/payload-client';
 import type { PayloadPost } from '@/lib/cms/types';
 
 export type BlogDraftReviewItem = {
@@ -121,7 +121,7 @@ export async function listBlogDraftsForReview(
       ...PENDING_BLOG_DRAFT_QUERY,
       'where[review.state][in]': reviewStates,
     },
-    { revalidate: 0, tags: ['blog-admin-review'] },
+    { apiKey: getCmsEditorKey() ?? getCmsAgentKey() ?? undefined, revalidate: 0, tags: ['blog-admin-review'] },
   );
 
   if (!data?.docs?.length) return [];
@@ -147,7 +147,7 @@ export async function listExpiredBlogDraftsForReview(
       'where[review.state][in]': reviewStates,
       'where[expiredAt][exists]': 'true',
     },
-    { revalidate: 0, tags: ['blog-admin-review-expired'] },
+    { apiKey: getCmsEditorKey() ?? getCmsAgentKey() ?? undefined, revalidate: 0, tags: ['blog-admin-review-expired'] },
   );
 
   if (!data?.docs?.length) return [];

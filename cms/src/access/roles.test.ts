@@ -27,7 +27,7 @@ assert.equal(accessAllows(postsCreateAccess, req('agent')), true);
 assert.equal(accessAllows(postsCreateAccess, req('redaktor')), true);
 
 assert.equal(accessAllows(postsUpdateAccess, req('reader')), false);
-assert.deepEqual(accessAllows(postsUpdateAccess, req('agent')), { _status: { equals: 'draft' } });
+assert.deepEqual(accessAllows(postsUpdateAccess, req('agent')), accessAllows(postsReadAccess, req('agent')));
 assert.equal(accessAllows(postsUpdateAccess, req('admin')), true);
 
 assert.equal(accessAllows(postsDeleteAccess, req('reader')), false);
@@ -36,6 +36,9 @@ assert.equal(accessAllows(postsDeleteAccess, req('redaktor')), true);
 
 assert.deepEqual(accessAllows(postsReadAccess, req('reader')), { _status: { equals: 'published' } });
 assert.equal(accessAllows(postsReadAccess, req('admin')), true);
+assert.deepEqual(accessAllows(postsReadAccess, req('agent')), {
+  and: [{ _status: { equals: 'draft' } }, { origin: { equals: 'n8n' } }],
+});
 
 assert.equal(accessAllows(mediaDeleteAccess, req('reader')), false);
 assert.equal(accessAllows(mediaDeleteAccess, req('redaktor')), true);

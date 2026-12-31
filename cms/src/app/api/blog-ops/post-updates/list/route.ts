@@ -49,6 +49,20 @@ export async function POST(request: Request) {
 
   const payload = await getPayload({ config });
 
+  // Include posts without updates too. Only this signed response carries source events.
+  const sourceEvents: Record<string, string | null> = {};
+  if (page === 1) {
+    const posts = await payload.find({
+      collection: 'posts',
+      where: { and: [{ id: { in: postIds } }, { _status: { equals: 'published' } }] },
+      select: { sourceEvent: true },
+      depth: 0,
+      pagination: false,
+      overrideAccess: true,
+    });
+    for (const post of posts.docs) sourceEvents[String(post.id)] = post.sourceEvent ?? null;
+  }
+
   const found = await payload.find({
     collection: 'post-updates',
     where: { post: { in: postIds } },
@@ -80,6 +94,7 @@ export async function POST(request: Request) {
   return NextResponse.json({
     ok: true,
     docs,
+    sourceEvents,
     page: found.page ?? page,
     totalPages: found.totalPages ?? 1,
     totalDocs: found.totalDocs ?? docs.length,

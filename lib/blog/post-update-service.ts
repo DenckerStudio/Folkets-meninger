@@ -71,7 +71,12 @@ async function loadPublishedPayloadPostBySlug(slug: string): Promise<PayloadPost
     },
     { allowIsrCache: false, revalidate: 0 },
   );
-  return data.docs[0] ?? null;
+  const post = data.docs[0];
+  if (!post || post.sourceEvent !== undefined) return post ?? null;
+  const id = String(post.id);
+  const batch = await cmsBlogOpsListPostUpdates({ postIds: [id], page: 1, limit: 1 });
+  if (!batch.ok) throw new Error(batch.error);
+  return { ...post, sourceEvent: batch.sourceEvents[id] };
 }
 
 export async function applyBlogPostUpdateFromOps(
@@ -231,8 +236,9 @@ export type OpsPublishedBlogPostRow = {
 };
 
 async function listAllOpsPostUpdatesForPosts(postIds: string[]) {
+  const sourceEvents: Record<string, string | null> = {};
   if (postIds.length === 0) {
-    return { ok: true as const, docs: [] };
+    return { ok: true as const, docs: [], sourceEvents };
   }
 
   const all: CmsOpsPostUpdateRow[] = [];
@@ -244,12 +250,13 @@ async function listAllOpsPostUpdatesForPosts(postIds: string[]) {
     if (!batch.ok) {
       return batch;
     }
+    if (page === 1) Object.assign(sourceEvents, batch.sourceEvents);
     all.push(...batch.docs);
     totalPages = batch.totalPages;
     page += 1;
   } while (page <= totalPages);
 
-  return { ok: true as const, docs: all };
+  return { ok: true as const, docs: all, sourceEvents };
 }
 
 export async function listPublishedBlogPostsForOps(args: {
@@ -311,7 +318,7 @@ export async function listPublishedBlogPostsForOps(args: {
       title: post.title,
       bodyMarkdown: post.bodyMarkdown ?? '',
       publishedAt: post.publishedAt ?? post.createdAt ?? null,
-      sourceEvent: typeof post.sourceEvent === 'string' ? post.sourceEvent : null,
+      sourceEvent: updatesList.sourceEvents[postId] ?? post.sourceEvent ?? null,
       relatedSakIds: decodePayloadRelatedEntityIds(post.relatedSakIds),
       relatedHoringIds: decodePayloadRelatedEntityIds(post.relatedHoringIds),
       sources: (post.sources ?? []).map((row) => ({ label: row.label, url: row.url })),
