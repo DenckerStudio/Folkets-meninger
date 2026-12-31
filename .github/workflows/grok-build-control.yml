@@ -1,0 +1,141 @@
+name: Grok Build Cloud control
+on:
+  push:
+    branches: [automation/grok-build-control]
+    paths: [.github/grok-build/request.json]
+permissions:
+  contents: read
+concurrency:
+  group: grok-build-control
+  cancel-in-progress: false
+jobs:
+  cloud-agent:
+    if: github.repository == 'DenckerStudio/Folkets-meninger' && github.actor == 'DenckerStudio' && github.ref == 'refs/heads/automation/grok-build-control'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Request Cloud Agent
+        env:
+          GROK_BUILD_API_KEY: ${{ secrets.GROK_BUILD_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import base64
+          import json
+          import os
+          import re
+          import sys
+          import urllib.error
+          import urllib.request
+          import uuid
+          
+          REPO = "DenckerStudio/Folkets-meninger"
+          API = "https://api.cursor.com"
+          CONTROL = "refs/heads/automation/grok-build-control"
+          PATH = ".github/grok-build/request.json"
+          
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          
+          client = urllib.request.build_opener(NoRedirect())
+          
+          def request(url, token, body=None):
+              data = None if body is None else json.dumps(body).encode("utf-8")
+              headers = {"Authorization": "Bearer " + token,
+                         "Accept": "application/json", "User-Agent": "Folkets-Meninger-Grok-Control"}
+              if data is not None:
+                  headers["Content-Type"] = "application/json"
+              req = urllib.request.Request(url, data=data, headers=headers)
+              try:
+                  with client.open(req, timeout=45) as result:
+                      raw = result.read(2_000_001)
+                      if len(raw) > 2_000_000:
+                          raise SystemExit("Response exceeds size limit")
+                      return json.loads(raw)
+              except urllib.error.HTTPError as error:
+                  # Error bodies can contain private data. Only emit the status code.
+                  raise SystemExit("API request failed: HTTP " + str(error.code))
+              except (urllib.error.URLError, TimeoutError, ValueError):
+                  raise SystemExit("API request or JSON validation failed")
+          
+          def valid_uuid(value):
+              if not isinstance(value, str):
+                  raise SystemExit("Invalid request ID")
+              try:
+                  normalized = str(uuid.UUID(value))
+              except ValueError:
+                  raise SystemExit("Invalid request ID")
+              if normalized != value:
+                  raise SystemExit("Use a canonical lowercase UUID")
+              return normalized
+          
+          def run_id(value):
+              if not isinstance(value, str) or not re.fullmatch(r"run-[0-9a-f-]{36}", value):
+                  raise SystemExit("Unexpected run identifier")
+              return value
+          
+          def main():
+              if os.environ.get("GITHUB_REPOSITORY") != REPO or os.environ.get("GITHUB_REF") != CONTROL:
+                  raise SystemExit("Wrong repository or control branch")
+              if os.environ.get("GITHUB_ACTOR") != "DenckerStudio":
+                  raise SystemExit("Only the repository owner can submit requests")
+              key = os.environ.get("GROK_BUILD_API_KEY", "")
+              token = os.environ.get("GH_TOKEN", "")
+              sha = os.environ.get("GITHUB_SHA", "")
+              if not key or not token or not re.fullmatch(r"[0-9a-f]{40}", sha):
+                  raise SystemExit("GROK_BUILD_API_KEY or runner credentials missing")
+              result = request("https://api.github.com/repos/" + REPO + "/contents/" + PATH + "?ref=" + sha, token)
+              if result.get("encoding") != "base64":
+                  raise SystemExit("Invalid request file encoding")
+              payload = json.loads(base64.b64decode(result["content"]).decode("utf-8"))
+              if not isinstance(payload, dict):
+                  raise SystemExit("Expected request object")
+              operation = payload.get("operation")
+              request_id = valid_uuid(payload.get("request_id"))
+              agent_id = "bc-" + request_id
+          
+              if operation == "check" and set(payload) == {"operation", "request_id"}:
+                  models = request(API + "/v1/models", key)
+                  if not isinstance(models, (dict, list)):
+                      raise SystemExit("Unexpected models response")
+                  print("Grok Build Cloud API authentication verified (read-only).")
+              elif operation == "launch" and set(payload) == {"operation", "request_id", "task"}:
+                  task = payload["task"]
+                  if not isinstance(task, str) or not 1 <= len(task.strip()) <= 4000:
+                      raise SystemExit("Invalid task text")
+                  prefix = ("Follow AGENTS.md. Work only in the specified public repository. "
+                            "Use an isolated feature branch, test changes, and open a PR only. "
+                            "Never push or merge main, enable auto-merge, deploy, change production, "
+                            "access production data or secrets, or apply database migrations. "
+                            "Do not add external services or post to other services. "
+                            "Report tests, exact head SHA and limitations. Task: ")
+                  created = request(API + "/v1/agents", key, {
+                      "agentId": agent_id,
+                      "prompt": {"text": prefix + task.strip()},
+                      "repos": [{"url": "https://github.com/" + REPO, "startingRef": "main"}],
+                      "mode": "agent",
+                      "workOnCurrentBranch": False,
+                      "autoCreatePR": True,
+                      "skipReviewerRequest": True
+                  })
+                  if created.get("agent", {}).get("id") != agent_id:
+                      raise SystemExit("Unexpected agent identity; do not retry launch automatically")
+                  rid = run_id(created.get("run", {}).get("id"))
+                  print("Queued public-code task: agent=" + agent_id + " run=" + rid)
+              elif operation == "status" and set(payload) == {"operation", "request_id", "run_id"}:
+                  rid = run_id(payload["run_id"])
+                  run = request(API + "/v1/agents/" + agent_id + "/runs/" + rid, key)
+                  status = run.get("status")
+                  if not isinstance(status, str) or not re.fullmatch(r"[A-Z_]{2,40}", status):
+                      raise SystemExit("Unexpected status response")
+                  print("Agent=" + agent_id + " run=" + rid + " status=" + status)
+              else:
+                  raise SystemExit("Invalid operation or unexpected request fields")
+          
+          if __name__ == "__main__":
+              try:
+                  main()
+              except (KeyError, TypeError, ValueError):
+                  raise SystemExit("Invalid request or response schema") from None
+          PY
