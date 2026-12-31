@@ -5,7 +5,7 @@ import { normalizePollIssueId } from '@/lib/polls/already-exists';
 import { nextPollStatusForAction, type PollStatusAction } from '@/lib/polls/apply-status';
 import { isPostgrestMissingRpcError } from '@/lib/polls/rpc-missing';
 import { POLL_FYLKE_MIN_VOTES } from '@/lib/polls/norway-counties';
-import { isPublicAvstemningTrack } from '@/lib/polls/public-tracks';
+import { isShareablePoll } from '@/lib/polls/share';
 import type {
   PollChoice,
   PollFylkeTotals,
@@ -89,7 +89,9 @@ function parseGenerationMetadata(value: unknown): PollGenerationMetadata {
   return value as PollGenerationMetadata;
 }
 
-export function mapPollRow(row: PollRow): PollRecord {
+type PublicPoll = Omit<PollRecord, 'generationMetadata'>;
+
+function mapPublicPollRow(row: PollRow): PublicPoll {
   return {
     id: row.id,
     track: String(row.track).trim() as PollRecord['track'],
@@ -105,6 +107,12 @@ export function mapPollRow(row: PollRow): PollRecord {
     updatedAt: row.updated_at ?? row.created_at,
     expiredAt: row.expired_at ?? null,
     restoredAt: row.restored_at ?? null,
+  };
+}
+
+export function mapPollRow(row: PollRow): PollRecord {
+  return {
+    ...mapPublicPollRow(row),
     generationMetadata: parseGenerationMetadata(row.generation_metadata),
   };
 }
@@ -156,7 +164,7 @@ async function listPollRows(
   return Array.isArray(data) ? (data as PollRow[]) : [];
 }
 
-export async function listOpenPolls(limit = 30): Promise<PollRecord[]> {
+export async function listOpenPolls(limit = 30): Promise<PublicPoll[]> {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return [];
   const service = getServiceSupabase();
   const rows = await listPollRows(
@@ -170,7 +178,7 @@ export async function listOpenPolls(limit = 30): Promise<PollRecord[]> {
         .limit(limit),
     'listOpenPolls',
   );
-  return rows.map(mapPollRow);
+  return rows.map(mapPublicPollRow).filter(isShareablePoll);
 }
 
 /** Systemgenererte Reels-avstemninger er avviklet — returnerer alltid tom liste. */
@@ -309,7 +317,7 @@ export async function getPollTotalsByFylke(
 export async function findPublicPollForIssue(
   issueId: string,
   client?: PollReadClient | null,
-): Promise<PollRecord | null> {
+): Promise<PublicPoll | null> {
   const trimmed = normalizePollIssueId(issueId);
   if (!trimmed) return null;
   const supabase = resolvePollReadClient(client);
@@ -325,14 +333,15 @@ export async function findPublicPollForIssue(
     .maybeSingle();
 
   if (error || !data) return null;
-  return mapPollRow(data as PollRow);
+  const poll = mapPublicPollRow(data as PollRow);
+  return isShareablePoll(poll) ? poll : null;
 }
 
 /** Newest open Nei/Blank/Ja poll tied to a Stortinget sak, if any. */
 export async function findOpenStortingetPollForIssue(
   issueId: string,
   client?: PollReadClient | null,
-): Promise<PollRecord | null> {
+): Promise<PublicPoll | null> {
   const poll = await findPublicPollForIssue(issueId, client);
   if (!poll) return null;
   return isPollVotingOpen(poll) ? poll : null;
@@ -343,7 +352,7 @@ export async function searchPublicPolls(
   query: string,
   limit = 5,
   client?: PollReadClient | null,
-): Promise<PollRecord[]> {
+): Promise<PublicPoll[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
   const supabase = resolvePollReadClient(client);
@@ -359,35 +368,27 @@ export async function searchPublicPolls(
     .limit(limit);
 
   if (error || !Array.isArray(data)) return [];
-  return (data as PollRow[]).map(mapPollRow);
+  return (data as PollRow[]).map(mapPublicPollRow).filter(isShareablePoll);
 }
 
 /** Public poll lookup by id. Open/closed only (RLS). Stortinget track only. */
 export async function getPublicPollById(
   pollId: string,
   client?: PollReadClient | null,
-): Promise<PollRecord | null> {
-  const poll = await getSharePagePollById(pollId, client);
-  if (!poll || !isPublicAvstemningTrack(poll.track)) return null;
-  return poll;
-}
-
-/** Open/closed poll by id for `/del/[id]` (Stortinget ballot or retired system notice). */
-export async function getSharePagePollById(
-  pollId: string,
-  client?: PollReadClient | null,
-): Promise<PollRecord | null> {
+): Promise<PublicPoll | null> {
   const supabase = resolvePollReadClient(client);
   if (!supabase) return null;
   const { data, error } = await supabase
     .from('polls')
     .select(POLL_LIST_SELECT)
     .eq('id', pollId)
+    .eq('track', 'stortinget')
     .in('status', ['open', 'closed'])
     .maybeSingle();
 
   if (error || !data) return null;
-  return mapPollRow(data as PollRow);
+  const poll = mapPublicPollRow(data as PollRow);
+  return isShareablePoll(poll) ? poll : null;
 }
 
 let loggedMissingServiceRoleForHasVotedBatch = false;

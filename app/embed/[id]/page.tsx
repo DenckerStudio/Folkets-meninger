@@ -8,7 +8,7 @@ import { isAdmin } from '@/lib/admin/gate';
 import {
   getPollTotals,
   getResearchTopicIdForPoll,
-  getSharePagePollById,
+  getPublicPollById,
   getUserPollVote,
   isPollVotingOpen,
 } from '@/lib/polls/service';
@@ -50,7 +50,7 @@ export default async function PollEmbedPage({ params, searchParams }: PageProps)
   const enabled = isSharePollsEnabled() || (user ? await isAdmin(user.id, user.email) : false);
   if (!enabled) notFound();
 
-  const resolved = await resolvePublicPollSharePage(id, getSharePagePollById);
+  const resolved = await resolvePublicPollSharePage(id, getPublicPollById);
   if (resolved.kind === 'missing') notFound();
 
   const options = parsePollEmbedOptions(query);

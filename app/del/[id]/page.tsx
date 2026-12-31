@@ -16,7 +16,7 @@ import { resolvePublicPollSharePage } from '@/lib/polls/retired-system';
 import {
   getPollTotals,
   getResearchTopicIdForPoll,
-  getSharePagePollById,
+  getPublicPollById,
   getUserPollVote,
   isPollVotingOpen,
 } from '@/lib/polls/service';
@@ -54,7 +54,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 
   const { id } = await params;
-  const resolved = await resolvePublicPollSharePage(id, getSharePagePollById);
+  const resolved = await resolvePublicPollSharePage(id, getPublicPollById);
   if (resolved.kind === 'retired') {
     return buildRetiredDelSharePageMetadata(id);
   }
@@ -77,7 +77,7 @@ export default async function SharePollPage({ params, searchParams }: PageProps)
   const enabled = isPublicSharePollRouteEnabled(access);
   if (!enabled) notFound();
 
-  const resolved = await resolvePublicPollSharePage(id, getSharePagePollById);
+  const resolved = await resolvePublicPollSharePage(id, getPublicPollById);
   if (resolved.kind === 'missing') notFound();
   if (resolved.kind === 'retired') {
     return <SharePollRetiredPage />;
