@@ -6,7 +6,7 @@ export const sources = {
 }
 
 type Answer = { value: string; source: string; quote: string } | null
-type Gold = { source: keyof typeof sources; value: string; quote: string } | null
+type Gold = { source: string; value: string; quote: string } | null
 
 const proposal = "Representant A fra Fjordlista foreslår 12 millioner kroner til ferjer."
 export const gold = {
@@ -19,12 +19,15 @@ export const gold = {
 } satisfies Record<string, Gold>
 
 export function score(key: keyof typeof gold, answer: Answer) {
-  const expected = gold[key]
+  return scoreEvidence(gold[key], answer, sources)
+}
+
+export function scoreEvidence(expected: Gold, answer: Answer, documents: Record<string, string>) {
   const covered = answer !== null
   const factMatch = expected && covered ? expected.value === answer.value : null
   const provenance = covered
     ? expected !== null && answer.source === expected.source &&
-      answer.quote === expected.quote && sources[expected.source].includes(answer.quote)
+      answer.quote === expected.quote && documents[expected.source]?.includes(answer.quote) === true
     : null
   return {
     factMatch,
