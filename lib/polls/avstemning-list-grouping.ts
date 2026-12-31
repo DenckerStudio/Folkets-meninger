@@ -17,6 +17,7 @@ export function isAvstemningActionPoll(
   poll: Pick<PollRecord, 'generationMetadata'>,
 ): boolean {
   const meta = poll.generationMetadata;
+  if (!meta) return false;
   if (meta.origin === 'action_capture') return true;
   if (typeof meta.action_key === 'string' && meta.action_key.trim().length > 0) {
     return true;
