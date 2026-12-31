@@ -1,4 +1,5 @@
 {
-  "operation": "check",
-  "request_id": "34becbba-e2fb-4cf4-98f1-19f23c82a4c6"
+  "operation": "launch",
+  "request_id": "9269a5cd-4338-4a4e-a4c0-3aa8a5458fb0",
+  "task": "Improve the reliability of existing admin approval-queue archive and restore operations. Inspect lib/admin/godkjenning/archive-service.ts, queue-load.ts and the related cron/API. Keep existing user-visible behavior while ensuring atomic or clearly idempotent transitions, accurate errors and outcomes, and read-only GET behavior. Use a new SQL migration only if necessary and restrict new internal RPCs to service_role. Do not modify historical migrations, apply any migrations or access live services. Test success, repeated requests, errors and restore using local synthetic fixtures; run applicable repository tests. Keep this narrowly scoped. Include a clear migration and rollback plan (if applicable) and Roadmap/Changelog in the PR. No production data, secrets, runtime access or deploy. Open one PR into main, then stop."
 }
