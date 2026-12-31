@@ -31,11 +31,13 @@ export function isPollChoice(value: unknown): value is PollChoice {
 
 /** Only official, published polls can be shared. Drafts, archived and citizen polls cannot. */
 export function isShareablePoll(
-  poll: Pick<PollRecord, 'track' | 'status'> | null | undefined,
+  poll: Pick<PollRecord, 'track' | 'status'> & Partial<Pick<PollRecord, 'opensAt'>> | null | undefined,
 ): boolean {
   if (!poll) return false;
   if (poll.track !== 'stortinget') return false;
-  return poll.status === 'open' || poll.status === 'closed';
+  // Public readers treat non-voting results as final. Do not publish scheduled polls early.
+  if (poll.status === 'closed') return true;
+  return poll.status === 'open' && (!poll.opensAt || Date.parse(poll.opensAt) <= Date.now());
 }
 
 /** Former system-Reels share links: open/closed system polls get a retired page, not a ballot. */

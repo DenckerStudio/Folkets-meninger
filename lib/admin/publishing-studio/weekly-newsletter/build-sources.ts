@@ -71,7 +71,7 @@ export async function loadWeeklyNewsletterSources(now = new Date()): Promise<Wee
     if (poll) {
       const totals = await getPollTotals(poll.id).catch(() => null);
       const total = totals?.total ?? 0;
-      if (total >= MIN_PUBLIC_AGGREGATE_N) {
+      if (totals && total >= MIN_PUBLIC_AGGREGATE_N && totals.ja + totals.nei + totals.blank === total) {
         const ja = totals?.ja ?? 0;
         const nei = totals?.nei ?? 0;
         const blank = totals?.blank ?? 0;

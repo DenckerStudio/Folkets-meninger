@@ -43,3 +43,12 @@ assert.match(pageSrc, /INNSIKT_FYLKE_BELOW_THRESHOLD_LABEL|For få stemmer/);
 assert.doesNotMatch(pageSrc, /\$\{row\.total\}/);
 
 console.log('lib/innsikt/privacy.test.ts: ok');
+const [pending, small, published] = mapFylkeTotalsForInnsikt([
+  { code: '03', name: 'Oslo', total: 5, ja: null, nei: null, blank: null, sufficientData: false },
+  { code: '03', name: 'Oslo', total: 4, ja: 4, nei: 0, blank: 0, sufficientData: true },
+  { code: '03', name: 'Oslo', total: 5, ja: 5, nei: 0, blank: 0, sufficientData: true },
+]);
+assert.equal(pending.belowThresholdLabel, 'Fordelingen er ikke publisert ennå.');
+assert.equal(small.belowThresholdLabel, INNSIKT_FYLKE_BELOW_THRESHOLD_LABEL);
+assert.equal(small.ja, null);
+assert.equal(published.ja, 5);

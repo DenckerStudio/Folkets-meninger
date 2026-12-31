@@ -30,8 +30,9 @@ export async function SakStortingetPollAggregate({ sakId }: SakStortingetPollAgg
   if (!poll) return null;
 
   let totals = { ja: 0, nei: 0, blank: 0, total: 0 };
+  const supabase = await getServerSupabase();
   try {
-    totals = await getPollTotals(poll.id);
+    totals = await getPollTotals(poll.id, supabase);
   } catch {
     return (
       <section className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground sm:p-5">
@@ -41,7 +42,6 @@ export async function SakStortingetPollAggregate({ sakId }: SakStortingetPollAgg
   }
 
   const votingOpen = isPollVotingOpen(poll);
-  const supabase = await getServerSupabase();
   const {
     data: { user },
   } = await supabase.auth.getUser();

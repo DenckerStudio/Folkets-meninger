@@ -22,7 +22,8 @@ export type InnsiktFylkeDisplayRow = {
 /** Skjul eksakte tall under personvernterskel i fylkesvisning på innsikt. */
 export function mapFylkeTotalsForInnsikt(rows: PollFylkeTotals[]): InnsiktFylkeDisplayRow[] {
   return rows.map((row) => {
-    if (row.sufficientData && row.ja != null) {
+    if (publicInsightCellValue(row.total) != null && row.sufficientData &&
+        row.ja != null && row.nei != null && row.blank != null) {
       return {
         code: row.code,
         name: row.name,
@@ -40,7 +41,9 @@ export function mapFylkeTotalsForInnsikt(rows: PollFylkeTotals[]): InnsiktFylkeD
       ja: null,
       nei: null,
       blank: null,
-      belowThresholdLabel: INNSIKT_FYLKE_BELOW_THRESHOLD_LABEL,
+      belowThresholdLabel: row.total < MIN_PUBLIC_AGGREGATE_N
+        ? INNSIKT_FYLKE_BELOW_THRESHOLD_LABEL
+        : 'Fordelingen er ikke publisert ennå.',
     };
   });
 }
