@@ -29,3 +29,14 @@ Listen omfatter heller ikke created_by eller citizen_initiative_id. Nye kolonner
 4. PUBLIC og direkte rettigheter håndteres i transaksjonen. Ved gjenstående tilgang via andre roller avbrytes migrasjonen, også ved medlemskap uten automatisk arv. PostgreSQL har ingen negativ kolonnerettighet. Avklar hvem som bruker foreldrerollen og skill ut en begrenset leserrolle før nytt forsøk. Ikke fjern rettigheter fra delte roller automatisk.
 5. Først etter godkjent prøvekjøring utfører databaseansvarlig egen manuell utrulling. Bekreft med has_column_privilege for begge offentlige roller og service_role, og kontroller at senere generell GRANT SELECT ikke overskriver kolonnelisten. Ikke kjør testfilen i produksjon.
 6. Ved feil før commit brukes ROLLBACK. Etter commit behold begrensningen og rett klienten eller gi bare den manglende, godkjente offentlige kolonnen. Dersom tilbakeføring er nødvendig, steng offentlig tabelltilgang først, gjenopprett verifiserte rettigheter i en isolert kopi og kontroller kolonnegrensen før gjenåpning.
+
+## Isolert regresjonstest for kolonnerettigheter
+
+Testen sammenligner effektive rettigheter med alle 13 feltene i appens liste. Den kontrollerer direkte tildelinger, PUBLIC, en ekstra syntetisk kolonne og tilbakeføring ved både arvet og valgfri rolletilgang. Den bruker kun en midlertidig database i minnet. Kjør fra reporoten.
+
+```sh
+tmp=$(mktemp -d)
+npm install --prefix "$tmp" --ignore-scripts @electric-sql/pglite@0.6.4
+cp scripts/test-polls-column-grants.mjs "$tmp/"
+node "$tmp/test-polls-column-grants.mjs"
+```

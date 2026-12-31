@@ -15,7 +15,15 @@ BEGIN
   FOREACH reader IN ARRAY ARRAY['anon', 'authenticated']::name[] LOOP
     EXECUTE format('SET LOCAL ROLE %I', reader);
     IF has_table_privilege(current_user, 'public.polls', 'SELECT')
-       OR has_column_privilege(current_user, 'public.polls', 'generation_metadata', 'SELECT') THEN
+       OR EXISTS (
+         SELECT 1 FROM pg_attribute
+         WHERE attrelid = 'public.polls'::regclass AND attnum > 0 AND NOT attisdropped
+           AND attname NOT IN (
+             'id', 'track', 'status', 'title', 'neutral_summary', 'source_urls', 'stortinget_issue_id',
+             'opens_at', 'closes_at', 'created_at', 'updated_at', 'expired_at', 'restored_at'
+           )
+           AND has_column_privilege(current_user, 'public.polls', attname, 'SELECT')
+       ) THEN
       RAISE EXCEPTION 'Unexpected SELECT grant for %', reader;
     END IF;
 
