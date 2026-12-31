@@ -18,7 +18,7 @@ export type SystemHealthN8nReady = {
   recentRuns: SystemHealthN8nRecentRun[];
 };
 
-export type SystemHealthN8n = SystemHealthN8nReady | { status: 'not_configured' | 'unavailable' };
+export type SystemHealthN8n = SystemHealthN8nReady | { status: 'not_configured' | 'unavailable' | 'empty_scope' | 'incomplete_scope' };
 
 export type SystemHealthGlitchTipReady = {
   status: 'ready';

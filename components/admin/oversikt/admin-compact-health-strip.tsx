@@ -1,5 +1,6 @@
 'use client';
 
+import { N8N_HEALTH_TITLE, n8nHealthMessage, formatCountWithCap } from '@/lib/admin/system-health/format';
 import type {
   SystemHealthGlitchTip,
   SystemHealthLocalAi,
@@ -33,7 +34,7 @@ function HealthChip({ title, children, tone = 'muted' }: HealthChipProps) {
 
 function n8nTone(n8n: SystemHealthN8n): HealthChipProps['tone'] {
   if (n8n.status !== 'ready') return 'muted';
-  return n8n.failedLast24Hours > 0 ? 'warn' : 'ok';
+  return n8n.failedCountCapped || n8n.failedLast24Hours > 0 ? 'warn' : 'ok';
 }
 
 function glitchTone(glitch: SystemHealthGlitchTip): HealthChipProps['tone'] {
@@ -84,18 +85,15 @@ export function AdminCompactHealthStrip({
         ) : null}
       </HealthChip>
 
-      <HealthChip title="n8n" tone={n8nTone(n8n)}>
-        {n8n.status === 'not_configured' ? (
-          <span className="text-muted-foreground">Ikke konfigurert</span>
-        ) : null}
-        {n8n.status === 'unavailable' ? (
-          <span className="text-destructive">Utilgjengelig</span>
-        ) : null}
+      <HealthChip title={N8N_HEALTH_TITLE} tone={n8nTone(n8n)}>
         {n8n.status === 'ready' ? (
           <span>
-            {n8n.failedLast24Hours} feil siste 24 t
+            {formatCountWithCap(n8n.failedLast24Hours, n8n.failedCountCapped)} feil siste 24 t
+            {n8n.failedCountCapped ? ' · ufullstendig' : ''}
           </span>
-        ) : null}
+        ) : (
+          <span>{n8nHealthMessage(n8n)}</span>
+        )}
       </HealthChip>
 
       <HealthChip title="GlitchTip" tone={glitchTone(glitchtip)}>

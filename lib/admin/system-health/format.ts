@@ -1,3 +1,19 @@
+import type { SystemHealthN8n } from './types';
+
+export const N8N_HEALTH_TITLE = 'n8n · utvalgte Folkets Meninger-arbeidsflyter';
+
+export function n8nHealthMessage(n8n: SystemHealthN8n): string {
+  switch (n8n.status) {
+    case 'not_configured': return 'Ikke konfigurert';
+    case 'unavailable': return 'Utilgjengelig';
+    case 'empty_scope': return 'Ingen verifiserte arbeidsflyter i utvalget';
+    case 'incomplete_scope': return 'Kunne ikke verifisere hele utvalget';
+    case 'ready': return n8n.failedCountCapped
+      ? 'Ufullstendig oversikt over feil siste 24 t'
+      : 'Feilede kjøringer siste 24 t';
+  }
+}
+
 const OSLO_TZ = 'Europe/Oslo';
 
 /** Viser tidspunkt for «Sist oppdatert» i norsk format (Europe/Oslo). */
