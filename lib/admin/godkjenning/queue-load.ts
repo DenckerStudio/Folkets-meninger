@@ -2,7 +2,7 @@ import 'server-only';
 
 import { listAutoArchiveCandidates, type AutoArchiveCandidateMeta } from '@/lib/admin/godkjenning/auto-archive';
 import {
-  archiveGodkjenningQueueItem,
+  archiveBatch,
   getGodkjenningQueueAutoArchiveDays,
   listArchivedGodkjenningQueueItems,
   loadActiveGodkjenningArchiveKeys,
@@ -24,7 +24,7 @@ import {
   type EditorialQueueFilters,
 } from '@/lib/admin/redaksjonspult/filter-queue';
 import { fetchEditorialQueueItems } from '@/lib/admin/redaksjonspult/fetch-queue';
-import type { EditorialQueueContentType, EditorialQueueItem } from '@/lib/admin/redaksjonspult/types';
+import { archiveVersion, type EditorialQueueContentType, type EditorialQueueItem } from '@/lib/admin/redaksjonspult/types';
 import { listSomeDraftsForAdmin, listNewsletterDraftsForAdmin } from '@/lib/admin/publishing-studio/service';
 import { publishingSomeDraftInGodkjenningQueue } from '@/lib/admin/publishing-studio/workflow-patch';
 
@@ -53,6 +53,7 @@ async function buildAutoArchiveMetaByKey(
 ): Promise<Map<string, AutoArchiveCandidateMeta>> {
   const meta = new Map<string, AutoArchiveCandidateMeta>();
   for (const item of items) {
+    if (item.contentType === 'some-utkast' || item.contentType === 'nyhetsbrev-utkast') continue;
     meta.set(item.key, {
       updatedAt: item.updatedAt,
       lastRestoredAt: restoredAtByKey.get(item.key) ?? null,
@@ -64,10 +65,11 @@ async function buildAutoArchiveMetaByKey(
     listNewsletterDraftsForAdmin().catch(() => ({ drafts: [], tableMissing: true })),
   ]);
 
+  const keys = new Set(items.map((item) => item.key));
   if (!someList.tableMissing) {
     for (const draft of someList.drafts) {
       const key = `some-utkast:${draft.id}`;
-      if (!meta.has(key)) continue;
+      if (!keys.has(key)) continue;
       meta.set(key, {
         createdAt: draft.createdAt,
         updatedAt: draft.updatedAt,
@@ -83,7 +85,7 @@ async function buildAutoArchiveMetaByKey(
   if (!newsletterList.tableMissing) {
     for (const draft of newsletterList.drafts) {
       const key = `nyhetsbrev-utkast:${draft.id}`;
-      if (!meta.has(key)) continue;
+      if (!keys.has(key)) continue;
       meta.set(key, {
         createdAt: draft.createdAt,
         updatedAt: draft.updatedAt,
@@ -95,12 +97,13 @@ async function buildAutoArchiveMetaByKey(
     }
   }
 
+  if (meta.size !== keys.size) throw new Error('Ufullstendige arkivdata');
   return meta;
 }
 
 export async function runLazyGodkjenningAutoArchive(
   items: EditorialQueueItem[],
-): Promise<{ archivedCount: number; archivedKeys: string[]; archiveDays: number }> {
+) {
   const archiveDays = await getGodkjenningQueueAutoArchiveDays();
   const [activeArchiveKeys, restoredAtByKey] = await Promise.all([
     loadActiveGodkjenningArchiveKeys(),
@@ -120,29 +123,22 @@ export async function runLazyGodkjenningAutoArchive(
     { archiveDays, activeArchiveKeys },
   );
 
-  if (candidates.length === 0) {
-    return { archivedCount: 0, archivedKeys: [], archiveDays };
-  }
-
   const reason = autoArchiveReasonForDays(archiveDays);
-  const archivedKeys: string[] = [];
-  for (const item of candidates) {
-    const result = await archiveGodkjenningQueueItem({
-      itemKey: item.key,
-      reason,
-      autoArchived: true,
-      titleSnapshot: item.title,
-    });
-    if (result.ok) archivedKeys.push(item.key);
-  }
-  return { archivedCount: archivedKeys.length, archivedKeys, archiveDays };
+  const result = await archiveBatch(candidates.map((item) => ({
+    itemKey: item.key,
+    expectedAt: archiveVersion(item),
+    lastRestoredAt: restoredAtByKey.get(item.key),
+    reason,
+    autoArchived: true,
+    titleSnapshot: item.title,
+  })));
+  return { ...result, archiveDays };
 }
 
 export async function loadGodkjenningQueueResponse(input: {
   filters: EditorialQueueFilters;
   view: GodkjenningQueueView;
   includeExpiredBlog?: boolean;
-  runAutoArchive?: boolean;
 }): Promise<GodkjenningQueueLoadResult> {
   const rawItems = await fetchEditorialQueueItems({
     includeExpiredBlog: input.includeExpiredBlog ?? false,
@@ -150,14 +146,8 @@ export async function loadGodkjenningQueueResponse(input: {
     approvalQueueOnly: input.view === 'pending',
   });
 
-  let autoArchivedCount = 0;
-  let autoArchivedKeys: string[] = [];
-  if (input.view === 'pending' && input.runAutoArchive !== false) {
-    const auto = await runLazyGodkjenningAutoArchive(rawItems);
-    autoArchivedCount = auto.archivedCount;
-    autoArchivedKeys = auto.archivedKeys;
-  }
-
+  const autoArchivedCount = 0;
+  const autoArchivedKeys: string[] = [];
   const archivedKeys = await loadActiveGodkjenningArchiveKeys();
   const withoutArchived = filterOutArchivedKeys(rawItems, archivedKeys);
   const filtered = mergeFilterAndSort(withoutArchived, input.filters);
@@ -226,22 +216,6 @@ export async function loadGodkjenningQueueResponse(input: {
     cmsConfigured: false,
     editEnabled: false,
   };
-}
-
-export async function manualArchiveWeakGodkjenningItems(
-  itemKeys: string[],
-): Promise<{ archivedCount: number }> {
-  const reason = 'svakt utkast (bulk)';
-  let archivedCount = 0;
-  for (const itemKey of itemKeys) {
-    const result = await archiveGodkjenningQueueItem({
-      itemKey,
-      reason,
-      autoArchived: false,
-    });
-    if (result.ok) archivedCount += 1;
-  }
-  return { archivedCount };
 }
 
 export function autoArchiveBannerText(count: number, archiveDays: number): string {

@@ -398,6 +398,7 @@ export async function fetchEditorialQueueItems(
         status,
         statusLabel: 'Til godkjenning',
         updatedAt,
+        sourceUpdatedAt: draft.updatedAt,
         calendarAt: draft.scheduledAt ?? updatedAt,
         sourceCount: 0,
         factReceiptReadiness: editorialFactReceiptReadinessFromInternal(
@@ -431,6 +432,7 @@ export async function fetchEditorialQueueItems(
         status,
         statusLabel: 'Til godkjenning',
         updatedAt,
+        sourceUpdatedAt: draft.updatedAt,
         calendarAt: draft.scheduledAt ?? updatedAt,
         sourceCount: draft.items.length,
         factReceiptReadiness: factReceiptReadinessFromParsed(
