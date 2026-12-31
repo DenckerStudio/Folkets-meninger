@@ -54,8 +54,38 @@ jobs:
                           raise SystemExit("Response exceeds size limit")
                       return json.loads(raw)
               except urllib.error.HTTPError as error:
-                  # Error bodies can contain private data. Only emit the status code.
-                  raise SystemExit("API request failed: HTTP " + str(error.code))
+                  # Emit only allowlisted diagnostic labels, never the raw error message.
+                  labels = []
+                  try:
+                      data = json.loads(error.read(65536))
+                      detail = data.get("error", data) if isinstance(data, dict) else {}
+                      if not isinstance(detail, dict):
+                          detail = {"message": str(detail)}
+                      code = detail.get("code") or detail.get("type") or ""
+                      if code in {"validation_error", "agent_id_conflict", "agent_not_found",
+                                  "missing_body", "permission_denied", "repository_not_found",
+                                  "repo_access_denied", "insufficient_credits", "rate_limit_exceeded",
+                                  "invalid_api_key", "unauthorized", "forbidden"}:
+                          labels.append("code=" + code)
+                      message = str(detail.get("message", "")).lower()
+                      categories = {
+                          "repository_or_source_control": ("repository", "repositories", "github", "source control", "repo"),
+                          "spend_or_quota": ("spend", "billing", "quota", "credit", "usage", "payment"),
+                          "permission_or_scope": ("permission", "scope", "not allowed", "access", "connect", "installation"),
+                          "model_selection": ("model",),
+                          "environment": ("environment", "pool"),
+                          "agent_id": ("agentid", "agent id", "agent_id"),
+                          "request_schema": ("unknown field", "unrecognized", "unexpected", "validation", "required", "invalid"),
+                          "auth": ("authentication", "api key", "unauthorized"),
+                          "branch": ("branch", "startingref", "starting ref")
+                      }
+                      for category, terms in categories.items():
+                          if any(term in message for term in terms):
+                              labels.append(category)
+                  except (ValueError, TypeError):
+                      pass
+                  suffix = (" (" + ", ".join(labels) + ")") if labels else ""
+                  raise SystemExit("API request failed: HTTP " + str(error.code) + suffix)
               except (urllib.error.URLError, TimeoutError, ValueError):
                   raise SystemExit("API request or JSON validation failed")
           
