@@ -58,3 +58,50 @@ p50/p95 for svartid, toppforbruk av RAM og VRAM per kort, genererte tokens/s
 og saker/minutt ved lik samtidighet. Gjennomgå avvik manuelt før konklusjoner.
 De konstruerte regresjonseksemplene måler testlogikk og gir ingen estimert
 treffsikkerhet for en modell i drift.
+
+## Lokal skyggemåling med ni syntetiske spørsmål
+
+Kjør bare på egen maskin med en allerede tilgjengelig lokal modell uten
+skyvideresending. Velg én motor og én modell om gangen. Eksemplene forutsetter
+at port og modellnavn stemmer med lokal server. Ingen modell lastes ned av skriptet.
+
+```sh
+# Ollama med lokal gemma4:26b
+npm run --silent eval:shadow -- 11434 gemma4:26b
+# llama.cpp med lokalt alias kandidat-q4
+npm run --silent eval:shadow -- 8080 kandidat-q4
+```
+
+CLI-en godtar bare port og modellnavn. Den sender ni sekvensielle POST-kall
+til 127.0.0.1 på /v1/chat/completions uten omdirigering. Begge motorer må
+støtte JSON-modus. Kun spørsmål og tilhørende syntetiske dokumenter sendes
+med instruksen. Verken fasit eller tidligere svar inngår. Ingen publisering,
+modellvalg eller lagring. Ta vare på JSON fra standard ut selv.
+
+- Presisjon er dokumenterte treff blant alle avgitte svar, også gjetninger.
+  Dekning er avgitte svar av sju besvarbare. Korrekt avståelse måles på de to
+  med motstrid eller manglende bevis. Kritiske feil telles én gang per spørsmål
+  ved feil verdi, kilde-ID, sitat eller svar uten dekning i kilden.
+- Kode 1 betyr kritisk feil eller ingen avgitte svar. Ved 0/0 er presisjon
+  udefinert. Kode 0 kan fortsatt bety lav dekning. Kode 2 avbryter uten
+  delrapport ved ugyldig input, tidsavbrudd (120 s per kall), HTTP-feil,
+  avkorting eller ugyldig format. Rett årsaken og kjør hele serien igjen.
+- p50 og p95 gjelder hele svartiden i millisekunder fra forespørsel til
+  mottatt JSON, med nærmeste rang oppover. Med ni kall er p95 maksimum.
+  Sammenlign flere varme serier separat fra kaldstart. Mål også spørsmål/s
+  over hele serien og tokens/s i motorens lokale statistikk.
+
+På RTX 3060 (12 GB) og RTX 3080 (10 GB) kan eier sammenligne dagens lokale
+gemma4:26b med eksempelvis Q4_K_M og Q5_K_M av samme modell i llama.cpp
+dersom tilgjengelig og innenfor minnebudsjettet. Logg faktisk fordeling
+mellom kortene, CPU-avlasting og kontekst. Kapasitet, kvalitet og gjennomstrømming
+må måles. Dette lille settet gir ingen garanti for kvalitet på ekte saker.
+
+`npm run test:summary` erstatter fetch i egne prosesser. For å prøve samme
+npm-inngang helt uten server i Bash, kjør fra repoets rot med Node 24.
+
+```sh
+NODE_OPTIONS='--import=./evals/summary/shadow-mock.mjs' npm run --silent eval:shadow -- 11434 syntetisk
+```
+
+Mocken bruker forhåndsskrevne svar. Resultater og tider fra den tester kun programmet.
