@@ -425,7 +425,7 @@ export function getStortingetSakUrl(sakId: string | number): string {
 }
 
 export function getStortingetHoringPageUrl(hearingId: string): string {
-  return `https://www.stortinget.no/no/Hva-skjer-pa-Stortinget/Horing/?p=${encodeURIComponent(hearingId)}`;
+  return `https://www.stortinget.no/no/Hva-skjer-pa-Stortinget/Horing/horing/?h=${encodeURIComponent(hearingId)}`;
 }
 
 export function findHoringerForSak(hearings: StortingetHoring[], sakId: string): StortingetHoring[] {

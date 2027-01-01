@@ -1,6 +1,6 @@
 import type { StortingetSakDetail } from '@/lib/stortinget';
 import { safeResolveHttpsUrl } from '@/lib/blog/post-update-safe-fetch';
-import { normalizeDocumentRefSourceText } from '@/lib/blog/post-update-document-ref';
+import { decodeHtmlEntities } from '@/lib/blog/post-update-document-ref';
 
 export type StortingetHrefResolution = {
   matchesPostSak: boolean;
@@ -13,12 +13,23 @@ export type StortingetHrefResolution = {
 
 export type ResolvePrpHrefToSakId = (href: string) => Promise<string | null>;
 
-function decodeHref(raw: string): string {
+/** Only absolute, direct Stortinget HTTPS links count as source evidence. */
+function officialStortingetUrl(raw: string): URL | null {
   try {
-    return decodeURIComponent(normalizeDocumentRefSourceText(raw));
+    const href = decodeHtmlEntities(raw).trim();
+    if (!/^https:\/\//i.test(href) || /[\u0000-\u0020\u007f\\]/.test(href)) return null;
+    const url = new URL(href);
+    if (url.protocol !== 'https:' || url.username || url.password || url.port ||
+      !['www.stortinget.no', 'stortinget.no'].includes(url.hostname)) return null;
+    return url;
   } catch {
-    return normalizeDocumentRefSourceText(raw);
+    return null;
   }
+}
+
+function numericQuery(url: URL, key: string): string | null {
+  const values = url.searchParams.getAll(key);
+  return values.length === 1 && /^\d+$/.test(values[0]) ? values[0] : null;
 }
 
 export type PrpPathIdentity = {
@@ -61,14 +72,17 @@ export function isStortingetPrpHref(href: string): boolean {
   }
 }
 
-export function extractSakIdFromStortingetUrl(url: string): string | null {
-  if (/horing/i.test(url)) {
-    const match = /[?&]p=(\d+)(?:&|#|$)/i.exec(url);
-    return match && /\/horing\//i.test(url) ? match[1] : null;
-  }
-  if (!/\/sak\//i.test(url)) return null;
-  const match = /[?&]p=(\d+)(?:&|#|$)/i.exec(url);
-  return match?.[1] ?? null;
+export function extractSakIdFromStortingetUrl(href: string): string | null {
+  const url = officialStortingetUrl(href);
+  if (!url || !/^\/no\/Saker-og-publikasjoner\/Saker\/Sak\/?$/i.test(url.pathname)) return null;
+  return numericQuery(url, 'p');
+}
+
+/** The hearing listing is not evidence of a specific hearing. */
+export function extractHoringIdFromStortingetUrl(href: string): string | null {
+  const url = officialStortingetUrl(href);
+  if (!url || !/^\/no\/Hva-skjer-pa-Stortinget\/Horing\/horing\/?$/i.test(url.pathname)) return null;
+  return numericQuery(url, 'h');
 }
 
 function normalizeSakIdSet(ids: string[]): Set<string> {
@@ -81,14 +95,8 @@ function hrefMatchesSakId(href: string, sakId: string): boolean {
 }
 
 function hrefMatchesHoringId(href: string, horingId: string): boolean {
-  const lower = href.toLowerCase();
-  const id = horingId.trim();
-  if (!id) return false;
-  if (!/horing/i.test(href)) return false;
-  if (new RegExp(`[?&]p=${id}(?:&|#|$)`, 'i').test(href)) return true;
-  if (new RegExp(`horingid=${id}(?:&|#|$)`, 'i').test(href)) return true;
-  if (lower.includes(`/horing/${id}`)) return true;
-  return false;
+  const extracted = extractHoringIdFromStortingetUrl(href);
+  return extracted != null && extracted === horingId.trim();
 }
 
 function foreignSakIdFromHref(href: string, relatedSakIds: Set<string>): string | null {
@@ -99,7 +107,7 @@ function foreignSakIdFromHref(href: string, relatedSakIds: Set<string>): string 
 }
 
 export async function defaultResolvePrpHrefToSakId(href: string): Promise<string | null> {
-  if (!href.includes('stortinget.no') || !isStortingetPrpHref(href)) return null;
+  if (!officialStortingetUrl(href) || !isStortingetPrpHref(href)) return null;
   const resolved = await safeResolveHttpsUrl(href);
   if (!resolved.ok) return null;
   return extractSakIdFromStortingetUrl(resolved.finalUrl);
@@ -123,8 +131,9 @@ export async function resolveStortingetLinksFromHrefs(args: {
   const prpHrefs = new Set<string>();
 
   for (const raw of args.hrefs) {
-    const href = decodeHref(raw);
-    if (!href.includes('stortinget.no')) continue;
+    const url = officialStortingetUrl(raw);
+    if (!url) continue;
+    const href = url.href;
 
     for (const sakId of args.relatedSakIds) {
       if (hrefMatchesSakId(href, sakId)) {

@@ -10,6 +10,7 @@ import {
   getHoringApplicationDeadline,
   getHoringInnspillDeadline,
   getHoringSkriftligInnspillUrl,
+  getStortingetHoringPageUrl,
   getHoringStartDate,
   getHoringStatusKind,
   getHoringStatusLabel,
@@ -156,3 +157,5 @@ assert.equal(selectHoringForSak(linkedHearingFixtures, '12', 'closed', linkedHea
 assert.equal(selectHoringForSak(linkedHearingFixtures, '12', 'other', linkedHearingNow), null);
 assert.equal(selectHoringForSak(linkedHearingFixtures, '12', 'unknown', linkedHearingNow), null);
 assert.equal(selectHoringForSak(linkedHearingFixtures, '999', undefined, linkedHearingNow), null);
+
+assert.equal(getStortingetHoringPageUrl('10006048'), 'https://www.stortinget.no/no/Hva-skjer-pa-Stortinget/Horing/horing/?h=10006048');
