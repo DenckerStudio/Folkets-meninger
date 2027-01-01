@@ -51,9 +51,11 @@ export function SakMetaCard({ icon, label, tooltipKey, children }: SakMetaCardPr
 export function SakProcessingBadge({
   status,
   size = 'md',
+  tooltipAlign,
 }: {
   status: SakTreatmentStatus;
   size?: 'sm' | 'md';
+  tooltipAlign?: 'start' | 'center';
 }) {
   const showTooltips = useSakTooltipsEnabled();
   const label = getSakTreatmentLabel(status);
@@ -64,6 +66,7 @@ export function SakProcessingBadge({
     <SakStatusBadge
       label={label}
       tooltip={showTooltips ? SAK_META_TOOLTIPS[tooltipKey] : undefined}
+      tooltipAlign={tooltipAlign}
       className={`${sizeClass} ${getSakTreatmentBadgeClassName(status)}`}
     />
   );
@@ -73,9 +76,11 @@ export function SakStatusBadge({
   label,
   tooltip,
   className,
+  tooltipAlign,
 }: {
   label: string;
   tooltip?: string;
+  tooltipAlign?: 'start' | 'center';
   className: string;
 }) {
   const showTooltips = useSakTooltipsEnabled();
@@ -83,7 +88,7 @@ export function SakStatusBadge({
   return (
     <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-medium ${className}`}>
       {label}
-      {showTooltips && tooltip ? <InfoTooltip label={label} description={tooltip} side="bottom" /> : null}
+      {showTooltips && tooltip ? <InfoTooltip label={label} description={tooltip} side="bottom" align={tooltipAlign} /> : null}
     </span>
   );
 }
