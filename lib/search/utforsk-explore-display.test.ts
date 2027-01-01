@@ -99,4 +99,22 @@ const nyesteWithTimestamps = sortUtforskIssues(
 );
 assert.deepEqual(nyesteWithTimestamps.map((i) => i.id), ['2', '1']);
 
+const initial = Array.from({ length: 500 }, (_, i) => sak(String(i + 1), '2026-01-01'));
+const outside = { ...sak('501', '2025-01-01'), labels: ['Skole'], status: 'closed' as const };
+const search = {
+  trimmedQuery: 'skole',
+  hybridCommittedQuery: 'skole',
+  hybridIssueIds: ['501', '1', '501', '999'],
+  rankedIssues: [outside, { ...outside, id: '1' }],
+};
+const hits = filterUtforskIssuesBySearch(initial, search);
+assert.deepEqual(hits.map((item) => item.id), ['501', '1']);
+assert.deepEqual(hits.filter((item) => item.status === 'closed'), [outside]);
+assert.equal(buildHybridRankMap(search.hybridIssueIds)?.get('501'), 0);
+assert.deepEqual(filterUtforskIssuesBySearch(initial, { ...search, trimmedQuery: '' }), initial);
+for (const change of [{ hybridCommittedQuery: 'annet' }, { hybridIssueIds: null }]) {
+  const local = { ...initial[0], title: 'Ny skole' };
+  assert.deepEqual(filterUtforskIssuesBySearch([local], { ...search, ...change }), [local]);
+}
+
 console.log('lib/search/utforsk-explore-display.test.ts: ok');

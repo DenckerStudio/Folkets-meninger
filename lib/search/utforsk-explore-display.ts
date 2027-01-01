@@ -65,10 +65,13 @@ export function issueEngagementTotalForSort(issue: SakListItem): number {
   return issue.votes?.total ?? 0;
 }
 
+export type UtforskSearchIssue = SakListItem & { labels: string[] };
+
 export type UtforskSearchFilterInput = {
   trimmedQuery: string;
   hybridIssueIds: string[] | null;
   hybridCommittedQuery: string | null;
+  rankedIssues?: readonly UtforskSearchIssue[];
 };
 
 /** Filter issues by search; hybrid ids only apply when committed for the current query. */
@@ -91,8 +94,11 @@ export function filterUtforskIssuesBySearch(
     return [];
   }
 
-  const allowed = new Set(hybridIssueIds.map(String));
-  return issues.filter((issue) => allowed.has(String(issue.id)));
+  // Keep the initial list's live status overlays when the same sak occurs in both.
+  const candidates = new Map<string, SakListItem>();
+  for (const issue of input.rankedIssues ?? []) candidates.set(String(issue.id), issue);
+  for (const issue of issues) candidates.set(String(issue.id), issue);
+  return [...new Set(hybridIssueIds)].flatMap((id) => candidates.get(id) ?? []);
 }
 
 export function sortUtforskIssues(
@@ -127,5 +133,5 @@ export function sortUtforskIssues(
 
 export function buildHybridRankMap(issueIds: string[] | null): Map<string, number> | null {
   if (!issueIds || issueIds.length === 0) return null;
-  return new Map(issueIds.map((id, index) => [String(id), index]));
+  return new Map([...new Set(issueIds)].map((id, index) => [String(id), index]));
 }

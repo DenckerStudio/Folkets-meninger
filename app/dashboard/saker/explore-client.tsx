@@ -36,6 +36,7 @@ import {
   UTFORSK_DEFAULT_SORT,
   buildHybridRankMap,
   filterUtforskIssuesBySearch,
+  type UtforskSearchIssue,
   isUtforskSearchQueryActive,
   isUtforskSortOption,
   resolveUtforskEffectiveSort,
@@ -86,7 +87,7 @@ function clearDeprecatedUtforskStorage(): void {
 
 export default function ExploreClient({
   initialIssues,
-  issueLabels,
+  issueLabels: initialLabels,
   popularLabels,
 }: {
   initialIssues: SakListItem[];
@@ -106,8 +107,14 @@ export default function ExploreClient({
     isUtforskSortOption,
   );
   const [searchQuery, setSearchQuery] = useState('');
-  const [committedHybridIds, setCommittedHybridIds] = useState<string[] | null>(null);
-  const [committedHybridQuery, setCommittedHybridQuery] = useState<string | null>(null);
+  const [hybridResult, setHybridResult] = useState<{
+    query: string;
+    ids: string[] | null;
+    issues: UtforskSearchIssue[];
+  } | null>(null);
+  const committedHybridIds = hybridResult?.ids ?? null;
+  const committedHybridQuery = hybridResult?.query ?? null;
+  const rankedIssues = hybridResult?.issues;
   const [hybridSearchPending, setHybridSearchPending] = useState(false);
   const hybridRequestGenRef = useRef(0);
   const hybridAbortRef = useRef<AbortController | null>(null);
@@ -159,21 +166,18 @@ export default function ExploreClient({
       const url = `/api/dashboard/utforsk/issue-search?q=${encodeURIComponent(queryForRequest)}`;
       fetch(url, { credentials: 'same-origin', signal: controller.signal })
         .then((res) => (res.ok || res.status === 429 ? res.json() : null))
-        .then((payload: { issueIds?: string[] | null } | null) => {
+        .then((payload: { issueIds?: string[] | null; issues?: UtforskSearchIssue[] } | null) => {
           if (cancelled || requestGen !== hybridRequestGenRef.current) return;
-          const next = Array.isArray(payload?.issueIds)
-            ? payload.issueIds.map(String)
-            : shouldFallbackUtforskToLexicalSearch(payload?.issueIds ?? null)
-              ? null
-              : [];
-          setCommittedHybridIds(next);
-          setCommittedHybridQuery(queryForRequest);
+          setHybridResult({
+            query: queryForRequest,
+            ids: Array.isArray(payload?.issueIds) ? payload.issueIds.map(String) : null,
+            issues: Array.isArray(payload?.issues) ? payload.issues : [],
+          });
         })
         .catch((error: unknown) => {
           if (cancelled || requestGen !== hybridRequestGenRef.current) return;
           if (error instanceof DOMException && error.name === 'AbortError') return;
-          setCommittedHybridIds(null);
-          setCommittedHybridQuery(queryForRequest);
+          setHybridResult(null);
         })
         .finally(() => {
           if (cancelled || requestGen !== hybridRequestGenRef.current) return;
@@ -183,6 +187,7 @@ export default function ExploreClient({
 
     return () => {
       cancelled = true;
+      hybridAbortRef.current?.abort();
       window.clearTimeout(timer);
     };
   }, [trimmedSearchQuery, hybridSearchEligible]);
@@ -190,8 +195,7 @@ export default function ExploreClient({
   const resetUtforskFilters = useCallback(() => {
     setSearchQuery('');
     hybridAbortRef.current?.abort();
-    setCommittedHybridIds(null);
-    setCommittedHybridQuery(null);
+    setHybridResult(null);
     setHybridSearchPending(false);
     setActiveSearchSort(null);
     setSelectedStatus(UTFORSK_DEFAULT_STATUS);
@@ -236,9 +240,19 @@ export default function ExploreClient({
     );
   };
 
+  const issueLabels = useMemo(() => {
+    if (committedHybridQuery !== searchFilterQuery || !rankedIssues?.length) return initialLabels;
+    return { ...initialLabels, ...Object.fromEntries(rankedIssues.map((row) => [row.id, row.labels])) };
+  }, [initialLabels, committedHybridQuery, searchFilterQuery, rankedIssues]);
+
   // Compute displayed issues based on current filters
   const computeDisplayedIssues = useCallback(() => {
-    let result = issues;
+    let result = filterUtforskIssuesBySearch(issues, {
+      rankedIssues,
+      trimmedQuery: searchFilterQuery,
+      hybridIssueIds: committedHybridIds,
+      hybridCommittedQuery: committedHybridQuery,
+    });
     if (selectedStatus === 'Under behandling') {
       result = result.filter((issue) => issue.status !== 'closed');
     } else if (selectedStatus === 'Ferdigbehandlet / Historikk') {
@@ -253,11 +267,6 @@ export default function ExploreClient({
         (issue) => issue.sakKind !== 'lovforslag' && issue.sakKind !== 'representantforslag',
       );
     }
-    result = filterUtforskIssuesBySearch(result, {
-      trimmedQuery: searchFilterQuery,
-      hybridIssueIds: committedHybridIds,
-      hybridCommittedQuery: committedHybridQuery,
-    });
     if (activeAiLabels.length > 0) {
       result = result.filter((issue) => {
         const labels = issueLabels[String(issue.id)] ?? [];
@@ -274,6 +283,7 @@ export default function ExploreClient({
     return sortUtforskIssues(result, effectiveSortBy, hybridRank);
   }, [
     issues,
+    rankedIssues,
     selectedStatus,
     selectedSakKind,
     searchFilterQuery,
@@ -400,7 +410,9 @@ export default function ExploreClient({
 
       <SectionSettle>
         <p className="text-sm text-muted-foreground">
-          {issues.length > 0
+          {hybridSearchEligible
+            ? `Viser ${displayedIssues.length} treff.`
+            : issues.length > 0
             ? listScopeFiltered
               ? `Viser ${displayedIssues.length} av ${issues.length} saker fra Stortingets sesjon ${STORTINGET_ACTIVE_SESSION_ID}. Filtre eller sortering er aktive.`
               : `Listen viser ${issues.length} saker fra Stortingets sesjon ${STORTINGET_ACTIVE_SESSION_ID}.`
@@ -457,8 +469,12 @@ export default function ExploreClient({
               </div>
               <input
                 type="search"
+                aria-label="Søk i saker"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  if (e.target.value.trim() !== trimmedSearchQuery) setHybridResult(null);
+                  setSearchQuery(e.target.value);
+                }}
                 className={dashboardSearchClass()}
                 placeholder="Søk i saker"
                 autoComplete="off"

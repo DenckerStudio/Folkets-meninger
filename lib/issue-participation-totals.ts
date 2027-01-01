@@ -105,6 +105,7 @@ function mapBatchPayload(
  */
 export async function getParticipationTotalsBatch(
   issueIds: string[],
+  { aggregateOnly = false } = {},
 ): Promise<Record<string, SakVoteTotals>> {
   const result: Record<string, SakVoteTotals> = {};
   if (issueIds.length === 0 || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
@@ -136,5 +137,5 @@ export async function getParticipationTotalsBatch(
     return result;
   }
 
-  return aggregateStanceRowsFallback(issueIds);
+  return aggregateOnly ? result : aggregateStanceRowsFallback(issueIds);
 }
