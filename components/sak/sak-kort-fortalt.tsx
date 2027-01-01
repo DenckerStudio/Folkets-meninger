@@ -37,10 +37,12 @@ function FactBlock({
 export function SakKortFortalt({
   summary,
   vedtakText,
+  vedtakLabel = 'Vedtak',
   className,
 }: {
   summary: AiSummary | null;
   vedtakText?: string | null;
+  vedtakLabel?: string;
   className?: string;
 }) {
   const ready = sakSummaryReadyFromStored(sanitizeAiSummaryForPublicDisplay(summary));
@@ -75,6 +77,11 @@ export function SakKortFortalt({
       aria-label="Kort fortalt"
     >
       <h2 className="text-sm font-semibold uppercase tracking-wide text-brand/80">Kort fortalt</h2>
+      {ready ? (
+        <p className="mt-1 text-xs text-muted-foreground">
+          AI-generert sammendrag. Stortingets offisielle saksdokumenter er primærkilden.
+        </p>
+      ) : null}
       {narrative ? (
         <p className="mt-3 text-base leading-relaxed text-pretty text-foreground">
           <PartyInlinePlainText text={narrative} />
@@ -112,7 +119,7 @@ export function SakKortFortalt({
         ready.kostnad ? (
           <FactBlock icon={CircleDollarSign} label="Økonomi" text={ready.kostnad} />
         ) : null}
-        {hasVedtak ? <FactBlock icon={Scale} label="Vedtak" text={vedtak} className="sm:col-span-2" /> : null}
+        {hasVedtak ? <FactBlock icon={Scale} label={vedtakLabel} text={vedtak} className="sm:col-span-2" /> : null}
       </div>
     </section>
   );

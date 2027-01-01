@@ -39,9 +39,22 @@ export function SakStatusCard({
         ) : null}
       </div>
 
+      {highlight.statusKind === 'closed' && highlight.outcomeLabel ? (
+        <p className="mt-2 text-sm font-medium text-foreground">
+          Utfall ifølge Stortingets tekst: {highlight.outcomeLabel}
+        </p>
+      ) : null}
+      <p className="mt-2 text-sm text-muted-foreground">
+        {highlight.statusKind === 'pending'
+          ? 'Stortinget har ikke ferdigbehandlet saken. Forslag og innstillinger er ikke endelige vedtak.'
+          : highlight.outcomeKind === 'unknown'
+            ? 'Saken er ferdigbehandlet, men teksten gir ikke et entydig utfall.'
+            : 'Stortingets avgjørelse gjelder den politiske saken, ikke meningene som registreres her.'}
+      </p>
+
       {highlight.vedtakExcerpt ? (
         <p className="mt-2 text-sm leading-relaxed font-medium text-foreground sm:text-base">
-          <span className="sr-only">Vedtak: </span>
+          <span className="sr-only">Stortingets tekst: </span>
           <PartyInlinePlainText text={highlight.vedtakExcerpt} />
         </p>
       ) : null}
