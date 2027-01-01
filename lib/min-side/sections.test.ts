@@ -136,6 +136,9 @@ test('min-side layout header uses semantic theme tokens', () => {
     'utf8',
   );
   assert.doesNotMatch(src, /bg-\[#f7f8fb\]|border-\[#00205b\]/);
-  assert.match(src, /bg-card/);
-  assert.match(src, /border-border/);
+  assert.match(src, /ProfileSectionNav/);
+  const nav = readFileSync(join(process.cwd(), 'components/min-side/profile-section-nav.tsx'), 'utf8');
+  assert.match(nav, /bg-card/);
+  assert.match(nav, /border-border/);
+  assert.doesNotMatch(src, /role="tablist"/);
 });

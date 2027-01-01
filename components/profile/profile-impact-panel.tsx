@@ -1,6 +1,10 @@
+import React from 'react';
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
-import { EmptyState } from '@/components/dashboard/empty-state';
+import { ArrowRight, ChartNoAxesColumn, FileText, Vote } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { ProfileCard } from '@/components/profile/profile-card';
+import { SurfaceCard } from '@/components/dashboard/surface-card';
+import { buttonVariants } from '@/components/ui/button';
 import { routes } from '@/lib/routes';
 import { minSideSectionHref } from '@/lib/min-side/sections';
 import type { UserProfileImpact } from '@/lib/profile/user-impact-model';
@@ -9,128 +13,115 @@ type ProfileImpactPanelProps = {
   impact: UserProfileImpact | null;
   loading?: boolean;
   error?: boolean;
+  showHistoryLink?: boolean;
 };
 
 function majoritySummaryText(impact: UserProfileImpact): string {
   const { alignedCount, comparableCount, percent } = impact.majorityAlignment;
   if (comparableCount === 0) {
-    return 'Vi trenger minst fem holdninger per sak fra andre brukere før vi kan sammenligne deg med flertallet.';
+    return 'Vi trenger minst fem holdninger per sak fra andre brukere før vi kan sammenligne med flertallet.';
   }
   const sakLabel = comparableCount === 1 ? 'sak' : 'saker';
   const percentText = percent === null ? '' : ` (${percent} %)`;
   return `På ${alignedCount} av ${comparableCount} ${sakLabel} er du i tråd med flertallet blant brukerne${percentText}.`;
 }
 
-export function ProfileImpactPanel({ impact, loading = false, error = false }: ProfileImpactPanelProps) {
-  if (loading) {
-    return <p className="text-sm text-muted-foreground">Laster…</p>;
-  }
+export function ProfileImpactPanel({ impact, loading = false, error = false, showHistoryLink = true }: ProfileImpactPanelProps) {
+  if (loading) return <p className="text-sm text-muted-foreground" role="status">Laster…</p>;
 
   if (error || !impact) {
     return (
-      <p className="rounded-xl border border-border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
+      <p className="rounded-xl border border-border bg-muted/30 px-4 py-3 text-sm text-muted-foreground" role="status">
         Kunne ikke laste påvirkningsdata akkurat nå. Prøv igjen senere.
       </p>
     );
   }
 
-  const hasOpinions = impact.opinionatedIssueCount > 0;
-
-  if (!hasOpinions) {
+  if (impact.opinionatedIssueCount === 0) {
     return (
-      <EmptyState
-        title="Ingen påvirkning ennå"
-        description="Når du markerer holdning på saker, viser vi hvor mange du har tatt stilling til og hvordan du ligger an mot andre."
-        action={
-          <Link
-            href={routes.saker}
-            className="inline-flex min-h-11 items-center rounded-xl bg-brand px-6 py-3 text-sm font-medium text-brand-foreground hover:bg-brand/90"
-          >
-            Utforsk saker
-          </Link>
-        }
-      />
+      <ProfileCard title="Kom i gang" description="Finn en sak som betyr noe for deg. Når du markerer en holdning, får du oversikt over aktivitet og avstemninger her.">
+        <Link
+          href={routes.saker}
+          className={buttonVariants({ className: 'min-h-11 gap-2 bg-brand px-4 text-brand-foreground hover:bg-brand/90' })}
+        >
+          Utforsk saker <ArrowRight className="size-4" aria-hidden />
+        </Link>
+      </ProfileCard>
     );
   }
 
   const pollIssues = impact.pollIssues;
-  const sakLabel = impact.opinionatedIssueCount === 1 ? 'sak' : 'saker';
+  const comparable = impact.majorityAlignment.comparableCount > 0 && impact.majorityAlignment.percent !== null;
 
   return (
-    <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-2">
+    <div className="min-w-0 space-y-4">
+      <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <StatTile
+          icon={FileText}
           label="Saker du har ment noe om"
           value={String(impact.opinionatedIssueCount)}
-          detail={`Du har markert holdning på ${impact.opinionatedIssueCount} ${sakLabel}.`}
+          detail="Registrerte holdninger på saker."
         />
         <StatTile
+          icon={ChartNoAxesColumn}
           label="I tråd med flertallet"
-          value={
-            impact.majorityAlignment.comparableCount > 0 && impact.majorityAlignment.percent !== null
-              ? `${impact.majorityAlignment.percent} %`
-              : '–'
-          }
+          value={comparable ? `${impact.majorityAlignment.percent} %` : 'Ikke nok data'}
           detail={majoritySummaryText(impact)}
         />
-      </div>
-
-      <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-        <h3 className="text-base font-semibold text-foreground">Dine saker med avstemning</h3>
-        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-          Blant sakene du har markert holdning på, har disse også Nei/Blank/Ja-avstemning i appen.
-        </p>
-        {pollIssues.length === 0 ? (
-          <p className="mt-4 text-sm text-muted-foreground">
-            Ingen av sakene dine har avstemning i appen ennå.{' '}
-            <Link href={routes.saker} className="font-medium text-brand hover:underline">
-              Utforsk saker
-            </Link>
-          </p>
-        ) : (
-          <ul className="mt-4 space-y-2">
+        <StatTile
+          icon={Vote}
+          label="Saker med avstemning"
+          value={String(pollIssues.length)}
+          detail="Avstemninger på saker du har markert holdning på."
+        />
+      </dl>
+      {pollIssues.length > 0 ? (
+        <ProfileCard
+          title="Dine saker med avstemning"
+          description="Nei / blank / ja-avstemninger i appen."
+        >
+          <ul className="divide-y divide-border">
             {pollIssues.map((item) => (
               <li key={item.issueId}>
                 <Link
                   href={routes.sak(item.issueId)}
-                  className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-brand hover:underline"
+                  className="flex min-h-12 min-w-0 items-center gap-2 rounded-lg py-2 text-sm font-medium text-foreground hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  {item.title}
-                  <ArrowRight className="h-4 w-4" aria-hidden />
+                  <span className="min-w-0 flex-1 break-words">{item.title}</span>
+                  <ArrowRight className="size-4 shrink-0 text-brand" aria-hidden />
                 </Link>
               </li>
             ))}
           </ul>
-        )}
-      </section>
-
-      <p>
+        </ProfileCard>
+      ) : null}
+      {showHistoryLink ? (
         <Link
           href={minSideSectionHref('mine-holdninger')}
-          className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-brand hover:underline"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           Se alle holdninger
-          <ArrowRight className="h-4 w-4" aria-hidden />
+          <ArrowRight className="size-4" aria-hidden />
         </Link>
-      </p>
+      ) : null}
     </div>
   );
 }
 
-function StatTile({
-  label,
-  value,
-  detail,
-}: {
+function StatTile({ icon: Icon, label, value, detail }: {
+  icon: LucideIcon;
   label: string;
   value: string;
   detail: string;
 }) {
   return (
-    <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="mt-2 text-3xl font-semibold text-foreground">{value}</p>
-      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{detail}</p>
-    </div>
+    <SurfaceCard padded={false} className="min-w-0 p-4 sm:p-5">
+      <dt className="flex min-w-0 items-center gap-2 text-sm font-medium leading-snug text-muted-foreground">
+        <Icon className="size-4 shrink-0 text-brand" aria-hidden />
+        <span>{label}</span>
+      </dt>
+      <dd className="mt-3 break-words text-2xl font-semibold tracking-tight tabular-nums text-foreground sm:text-3xl">{value}</dd>
+      <dd className="mt-2 text-sm leading-relaxed text-muted-foreground">{detail}</dd>
+    </SurfaceCard>
   );
 }
