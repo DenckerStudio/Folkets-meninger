@@ -3,7 +3,7 @@ import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import HoringerKalender from './horinger-kalender';
 import { hearingToKalenderEvents, toKalenderEventDto, type KalenderEventDto } from '@/lib/kalender-events';
-import { calendarEventDisplayStatus, preferredCalendarDay, upcomingCalendarEvents, upcomingOpenInnspillDeadlines } from '@/lib/kalender-display';
+import { calendarEventDisplayStatus, dedupeWrittenDeadlineEventsForDisplay, preferredCalendarDay, upcomingCalendarEvents, upcomingOpenInnspillDeadlines } from '@/lib/kalender-display';
 import type { StortingetHoring } from '@/lib/stortinget-horinger';
 
 Object.assign(globalThis,{React});
@@ -12,11 +12,13 @@ const now = new Date('2027-01-01T12:00:00Z');
 const kystruten: StortingetHoring = {
   id:'10006048', horing_status:'Aktiv', skriftlig:true,
   innspillsfrist:'/Date(1799189940000+0100)/',
+  start_dato:'/Date(1799189940000+0100)/',
+  horingstidspunkt_liste:[{sted:'skriftlig',tidspunkt:'/Date(1799189940000+0100)/'}],
   horing_sak_info_liste:[{sak_id:200561,sak_tittel:'Representantforslag om å sikre fremtiden til Kystruten'}],
 };
 // The upstream helper's status is evaluated at real current time; pin this
 // source snapshot's observed status for a deterministic UI fixture.
-const exact: KalenderEventDto = {...toKalenderEventDto(hearingToKalenderEvents(kystruten)[0]),statusKind:'open'};
+const exact: KalenderEventDto = {...toKalenderEventDto(hearingToKalenderEvents(kystruten).find(event=>event.kind==='deadline')!),statusKind:'open'};
 const meeting: KalenderEventDto = {...exact,id:'meeting',hearingId:'90001',href:'/dashboard/horinger/90001',title:'Eksempel på høringstidspunkt',kind:'session',deadlineLabel:undefined,start:'2027-01-04T12:00:00Z'};
 const application: KalenderEventDto = {...exact,id:'application',hearingId:'90002',href:'/dashboard/horinger/90002',title:'Eksempel på søknadsfrist',deadlineLabel:'Søknadsfrist',start:'2027-01-03T12:00:00Z'};
 const cancelled: KalenderEventDto = {...exact,id:'cancelled',hearingId:'90003',href:'/dashboard/horinger/90003',title:'Avlyst eksempel',statusKind:'cancelled',start:'2027-01-02T12:00:00Z'};
@@ -61,4 +63,28 @@ assert.match(fallback,/Søknadsfrist/);
 const empty=render([]);
 assert.match(empty,/Ingen hendelser denne dagen/);
 assert.doesNotMatch(empty,/Neste innspillsfrister|Kommende hendelser/);
+const officialFixtures:StortingetHoring[]=[kystruten,
+  {...kystruten,id:'10006049',horing_sak_info_liste:[{sak_id:200562,sak_tittel:'Representantforslag om å gjenreise tilliten til jernbanen'}]},
+  {...kystruten,id:'10006056',horing_sak_info_liste:[{sak_id:200577,sak_tittel:'Representantforslag om å oppheve aldersgrense for kjøreseddel'}]},
+];
+const dto=(hearings:StortingetHoring[])=>hearings.flatMap(hearingToKalenderEvents).map(event=>({...toKalenderEventDto(event),statusKind:'open' as const}));
+const allOfficial=dto(officialFixtures);
+assert.equal(allOfficial.length,6); // Canonical/ICS conversion is unchanged.
+const forDisplay=dedupeWrittenDeadlineEventsForDisplay(allOfficial,officialFixtures);
+assert.equal(forDisplay.length,3);
+assert.deepEqual(forDisplay.map(event=>event.hearingId),['10006048','10006049','10006056']);
+assert.ok(forDisplay.every(event=>event.kind==='deadline'));
+assert.match(render(forDisplay),/aria-label="tirsdag 5\. januar 2027, 3 hendelser"/);
+assert.equal(allOfficial.length,6); // Display filtering never mutates source.
+const oralFixture={...kystruten,id:'90091',skriftlig:false,horingstidspunkt_liste:[{sted:'Høringssal',tidspunkt:kystruten.innspillsfrist}]};
+const separateFixture={...kystruten,id:'90092',horingstidspunkt_liste:[{sted:'skriftlig',tidspunkt:'2027-01-04T12:00:00Z'}]};
+const ambiguousFixture={...kystruten,id:'90093',skriftlig:false};
+const dateOnly={...kystruten,id:'90094',innspillsfrist:'2027-01-05',horingstidspunkt_liste:[{sted:'skriftlig',tidspunkt:'2027-01-05'}]};
+for (const fixture of [oralFixture,separateFixture,ambiguousFixture,dateOnly]) {
+  const events=dto([fixture]);
+  assert.equal(dedupeWrittenDeadlineEventsForDisplay(events,[fixture]).length,events.length);
+}
+assert.equal(dedupeWrittenDeadlineEventsForDisplay(allOfficial,[]).length,6);
+assert.equal(dedupeWrittenDeadlineEventsForDisplay(allOfficial,[...officialFixtures,{...kystruten,skriftlig:false}]).length,4);
+assert.equal(dedupeWrittenDeadlineEventsForDisplay(allOfficial.filter(event=>event.kind==='session'),officialFixtures).length,3);
 console.log('horinger-kalender.test.tsx: ok');

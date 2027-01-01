@@ -10,7 +10,24 @@ import {
   getStortingetHoringPageUrl,
   parseStortingetDate,
   type StortingetHoring,
+  type StortingetHoringTidspunkt,
 } from '@/lib/stortinget-horinger';
+
+/** A source-written deadline can be repeated as a scheduling record with
+ * the literal location "skriftlig". Only suppress an exact duplicate with
+ * explicit timestamps; never treat an oral/other location as redundant.
+ */
+export function isDuplicateWrittenDeadlineSession(
+  hearing:StortingetHoring, session:StortingetHoringTidspunkt,
+): boolean {
+  if (hearing.skriftlig !== true || session.sted?.trim().toLocaleLowerCase('nb-NO') !== 'skriftlig') return false;
+  const primary=parseStortingetDate(hearing.innspillsfrist);
+  const rawDeadline=primary ? hearing.innspillsfrist : hearing.anmodningsfrist_dato_tid;
+  const explicit=(raw?:string)=>Boolean(raw && (/T\d{2}:\d{2}/.test(raw) || /\/Date\(-?\d+[+-]\d{4}\)\//.test(raw)));
+  const deadline=getHoringInnspillDeadline(hearing);
+  const instant=parseStortingetDate(session.tidspunkt);
+  return Boolean(deadline && instant && explicit(rawDeadline) && explicit(session.tidspunkt) && deadline.getTime() === instant.getTime());
+}
 
 /** Presentation only: preserve the existing hearing eligibility/status rules.
  * A missing deadline may still permit local comments, but never implies that
@@ -38,12 +55,20 @@ export function getHearingDisplay(hearing: StortingetHoring, now = new Date()) {
   const relativeDeadline = canSubmitOfficially && deadline
     ? formatInnspillFristFromDays(osloCalendarDayNumber(deadline) - osloCalendarDayNumber(now))
     : null;
-  const start = getHoringStartDate(hearing);
+  let start = getHoringStartDate(hearing);
   const applicationDeadline = getHoringApplicationDeadline(hearing);
-  const sessions = (hearing.horingstidspunkt_liste ?? [])
+  const rawSessions = hearing.horingstidspunkt_liste ?? [];
+  const hasWrittenDuplicate = rawSessions.some(session=>isDuplicateWrittenDeadlineSession(hearing,session));
+  const sessions = rawSessions
+    .filter(session=>!isDuplicateWrittenDeadlineSession(hearing,session))
     .map((session) => ({ ...session, date: parseStortingetDate(session.tidspunkt) }))
     .filter((session) => session.date !== null || Boolean(session.sted?.trim()))
     .sort((a, b) => (a.date?.getTime() ?? Infinity) - (b.date?.getTime() ?? Infinity));
+  if (hasWrittenDuplicate && start && deadline && start.getTime() === deadline.getTime()) {
+    const distinctStart=parseStortingetDate(hearing.start_dato);
+    start=sessions.find(session=>session.date !== null)?.date ??
+      (distinctStart && distinctStart.getTime() !== deadline.getTime() ? distinctStart : null);
+  }
   return {
     kind,
     statusLabel,

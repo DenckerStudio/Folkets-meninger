@@ -1,4 +1,34 @@
+import { isDuplicateWrittenDeadlineSession } from '@/lib/horinger/display';
+import { parseStortingetDate, type StortingetHoring } from '@/lib/stortinget-horinger';
 import { dayKey, dayKeyFromParts, osloParts, type KalenderEventDto } from '@/lib/kalender-events';
+
+/** Calendar display only. Match the source's written marker and exact instant
+ * against its existing input deadline event; never change canonical/ICS events.
+ * If duplicate source rows disagree on whether it was written, retain the event.
+ */
+export function dedupeWrittenDeadlineEventsForDisplay(
+  events:KalenderEventDto[], hearings:StortingetHoring[],
+): KalenderEventDto[] {
+  const sourceById=new Map<string,StortingetHoring[]>();
+  for (const hearing of hearings) {
+    const id=String(hearing.id);
+    const rows=sourceById.get(id) ?? [];
+    rows.push(hearing);
+    sourceById.set(id,rows);
+  }
+  const inputDeadlines=new Set(events.filter(e=>e.kind === 'deadline' && e.deadlineLabel === 'Innspillsfrist')
+    .map(e=>JSON.stringify([e.hearingId,Date.parse(e.start)])));
+  return events.filter(event=>{
+    if (event.kind !== 'session' || event.location?.trim().toLocaleLowerCase('nb-NO') !== 'skriftlig' ||
+        !inputDeadlines.has(JSON.stringify([event.hearingId,Date.parse(event.start)]))) return true;
+    const matches=(sourceById.get(event.hearingId) ?? []).flatMap(hearing=>
+      (hearing.horingstidspunkt_liste ?? [])
+        .filter(session=>session.sted?.trim().toLocaleLowerCase('nb-NO') === 'skriftlig' &&
+          parseStortingetDate(session.tidspunkt)?.getTime() === Date.parse(event.start))
+        .map(session=>isDuplicateWrittenDeadlineSession(hearing,session)));
+    return matches.length === 0 || !matches.every(Boolean);
+  });
+}
 
 /** The explicit written-input deadline from the hearing data is not a meeting,
  * application deadline, committee recommendation or already-closed hearing.

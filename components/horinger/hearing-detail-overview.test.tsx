@@ -82,6 +82,8 @@ assert.doesNotMatch(markup(sessions),/Ukjent tidspunkt|01.01.0001/);
 const kystruten: StortingetHoring = {
   id:'10006048', horing_status:'Aktiv', skriftlig:true,
   innspillsfrist:'/Date(1799189940000+0100)/',
+  start_dato:'/Date(1799189940000+0100)/',
+  horingstidspunkt_liste:[{sted:'skriftlig',tidspunkt:'/Date(1799189940000+0100)/'}],
   anmodningsfrist_dato_tid:'/Date(-62135596800000)/',
   horing_sak_info_liste:[{
     sak_id:200561,
@@ -99,4 +101,34 @@ assert.deepEqual(hearingRelatedCases(kystruten).map(s=>routes.sak(String(s.sak_i
 assert.ok(markup(kystruten).includes('https://www.stortinget.no/no/Hva-skjer-pa-Stortinget/Horing/skriv-skriftlig-innspill/?h=10006048'));
 assert.ok(markup(kystruten).includes('https://www.stortinget.no/no/Hva-skjer-pa-Stortinget/Horing/horing/?h=10006048'));
 assert.match(markup(kystruten),/Innspillsfrist: 5\. januar 2027 · kl\. 23:59/);
+// These three current official records repeat the exact submitted deadline
+// as a written-only "skriftlig" scheduling record; show the deadline once.
+for (const fixture of [kystruten,
+  {...kystruten,id:'10006049',horing_sak_info_liste:[{sak_id:200562,sak_tittel:'Representantforslag om å gjenreise tilliten til jernbanen'}]},
+  {...kystruten,id:'10006056',horing_sak_info_liste:[{sak_id:200577,sak_tittel:'Representantforslag om å oppheve aldersgrense for kjøreseddel'}]},
+]) {
+  const result=getHearingDisplay(fixture,now);
+  assert.equal(result.deadlineTime,'23:59');
+  assert.equal(result.sessions.length,0);
+  assert.equal(result.startDate,null);
+  const rendered=markup(fixture);
+  assert.equal((rendered.match(/5\. januar 2027 · kl\. 23:59/g) ?? []).length,1);
+  assert.doesNotMatch(rendered,/Høringstidspunkter|Høringsdato/);
+  assert.ok(rendered.includes(getHoringSkriftligInnspillUrl(fixture)));
+}
+const oral={...kystruten,skriftlig:false,horingstidspunkt_liste:[{sted:'Høringssal 1',tidspunkt:kystruten.innspillsfrist}]};
+assert.equal(getHearingDisplay(oral,now).sessions.length,1);
+assert.match(markup(oral),/Høringstidspunkter/);
+assert.match(markup(oral),/Høringssal 1/);
+const conflictingOral={...kystruten,skriftlig:false};
+assert.equal(getHearingDisplay(conflictingOral,now).sessions.length,1);
+const otherWritten={...kystruten,horingstidspunkt_liste:[{sted:'skriftlig',tidspunkt:'2027-01-04T12:00:00Z'}]};
+assert.equal(getHearingDisplay(otherWritten,now).sessions.length,1);
+const sameDateOnly={...kystruten,innspillsfrist:'2027-01-05',horingstidspunkt_liste:[{sted:'skriftlig',tidspunkt:'2027-01-05'}]};
+assert.equal(getHearingDisplay(sameDateOnly,now).sessions.length,1);
+const mixed={...kystruten,horingstidspunkt_liste:[...(kystruten.horingstidspunkt_liste ?? []),{sted:'Høringssal 2',tidspunkt:'2027-01-06T12:00:00Z'}]};
+assert.deepEqual(getHearingDisplay(mixed,now).sessions.map(x=>x.sted),['Høringssal 2']);
+assert.match(markup(mixed),/Høringssal 2/);
+const distinctStart={...kystruten,start_dato:'2027-01-06T12:00:00Z'};
+assert.equal(getHearingDisplay(distinctStart,now).startDate,'6. januar 2027');
 console.log('hearing-detail-overview.test.tsx: ok');
