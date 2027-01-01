@@ -34,27 +34,34 @@ function VoteringStripCard({ item }: { item: FrontpageVoteringStripItem }) {
   return (
     <Link
       href={item.href}
+      data-testid="frontpage-vote-card"
       className={cn(
         frontpageFocusRing,
-        'flex min-w-[17rem] shrink-0 snap-start flex-col rounded-2xl border border-border bg-card p-4 transition-colors hover:border-brand/35',
+        'flex min-w-[17rem] max-w-[20rem] shrink-0 snap-start flex-col rounded-2xl border border-border bg-card p-4 transition-colors hover:border-brand/35',
         'h-full w-full',
       )}
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span
           className={cn(
             'rounded-full px-2 py-0.5 text-xs font-semibold',
             outcomeIsPass ? 'bg-brand/10 text-brand' : 'bg-brand-accent/10 text-brand-accent',
           )}
         >
-          {item.outcomeLabel}
+          Utfall i voteringen: {item.outcomeLabel}
         </span>
         {item.votedAtLabel ? (
           <span className="text-xs text-muted-foreground">{item.votedAtLabel}</span>
         ) : null}
       </div>
-      <h3 className="mt-2 text-sm font-semibold leading-snug text-foreground line-clamp-3">{item.title}</h3>
-      <div className="mt-3">
+      <h3 className="mt-3 break-words text-sm font-semibold leading-snug text-foreground">
+        <span className="sr-only">Votering: </span>{item.voteTopic}
+      </h3>
+      <p className="mt-2 break-words text-xs leading-relaxed text-muted-foreground">
+        Sak: {item.caseTitle}
+      </p>
+      <p className="mt-2 text-xs text-muted-foreground">Voterings-ID {item.voteId}</p>
+      <div className="mt-auto pt-3">
         <VoteringSplitBar forCount={item.antallFor} motCount={item.antallMot} />
       </div>
     </Link>
@@ -67,7 +74,7 @@ export function FrontpageVoteringStrip({ items }: FrontpageVoteringStripProps) {
     <FrontpageSection
       id="frontpage-voteringer"
       title={FRONTPAGE_SECTION.voteringStrip}
-      description="Registrerte voteringer i Stortinget de siste 60 dagene. Hvert kort viser dato og fordelingen i den konkrete voteringen."
+      description="Utvalgte, registrerte voteringer i Stortinget de siste 60 dagene. Utfallet gjelder det enkelte voteringstemaet, ikke nødvendigvis hele saken."
     >
         <WebAnimatedGroup
           as="ul"
@@ -76,7 +83,7 @@ export function FrontpageVoteringStrip({ items }: FrontpageVoteringStripProps) {
           className="-mx-4 m-0 flex list-none gap-4 overflow-x-auto px-4 pb-2 snap-x snap-mandatory scroll-px-4 sm:mx-0 sm:px-0"
         >
           {items.map((item) => (
-            <VoteringStripCard key={item.issueId} item={item} />
+            <VoteringStripCard key={`${item.issueId}:${item.voteId}`} item={item} />
           ))}
         </WebAnimatedGroup>
     </FrontpageSection>

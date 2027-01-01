@@ -17,14 +17,15 @@ type FrontpageHeroSectionProps = {
   loadFailed?: boolean;
 };
 
-function HeroFeaturedCard({ hero, hasSecondary }: { hero: FrontpageHero; hasSecondary: boolean }) {
+function HeroFeaturedCard({ hero }: { hero: FrontpageHero }) {
   return (
-    <WebMagicCard className={cn("h-full min-h-[18rem] rounded-3xl", hasSecondary && "lg:col-span-2")}>
+    <WebMagicCard className="rounded-3xl">
     <Link
       href={hero.href}
+      data-testid="frontpage-featured"
       className={cn(
         frontpageFocusRing,
-        'group flex h-full min-h-[18rem] flex-col rounded-[inherit] bg-card p-6 shadow-sm transition-shadow hover:shadow-md sm:p-8',
+        'group flex flex-col rounded-[inherit] bg-card p-5 shadow-sm transition-shadow hover:shadow-md sm:p-6',
       )}
     >
       <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
@@ -39,13 +40,13 @@ function HeroFeaturedCard({ hero, hasSecondary }: { hero: FrontpageHero; hasSeco
       <h3 className="mt-4 text-balance text-2xl font-bold tracking-tight text-foreground transition-colors group-hover:text-brand sm:text-3xl">
         {hero.title}
       </h3>
-      <p className="mt-3 flex-1 text-pretty text-base leading-relaxed text-muted-foreground line-clamp-4">
+      <p className="mt-2 max-w-4xl text-pretty text-base leading-relaxed text-muted-foreground line-clamp-4">
         <GlossaryRichText
-          text={hero.summary || 'Les mer på sakssiden.'}
+          text={hero.summary || (hero.kind === 'editorial' ? 'Les hele analysen.' : 'Les mer på sakssiden.')}
           isolateInteraction
         />
       </p>
-      <span className="mt-6 inline-flex min-h-11 items-center text-sm font-semibold text-brand">
+      <span className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-brand">
         Les mer <ArrowRight className="ml-1 h-4 w-4" aria-hidden />
       </span>
     </Link>
@@ -55,12 +56,13 @@ function HeroFeaturedCard({ hero, hasSecondary }: { hero: FrontpageHero; hasSeco
 
 function SecondarySakCard({ card }: { card: FrontpageSakCard }) {
   return (
-    <WebMagicCard className="rounded-2xl">
+    <WebMagicCard className="h-full rounded-2xl">
     <Link
       href={card.href}
+      data-testid="frontpage-secondary-case"
       className={cn(
         frontpageFocusRing,
-        'group flex flex-col rounded-[inherit] bg-card p-5 transition-colors hover:border-brand/30 hover:bg-muted/30',
+        'group flex h-full flex-col rounded-[inherit] bg-card p-4 transition-colors hover:border-brand/30 hover:bg-muted/30',
       )}
     >
       <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -88,13 +90,17 @@ export function FrontpageHeroSection({ hero, secondarySaker, loadFailed }: Front
       description="Hva Stortinget behandler nå — med direkte vei inn i sakene."
     >
       {hero ? (
-        <div className={cn('grid gap-5 lg:gap-6', secondarySaker.length > 0 && 'lg:grid-cols-3')}>
-          <HeroFeaturedCard hero={hero} hasSecondary={secondarySaker.length > 0} />
-          {secondarySaker.length > 0 && <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-4">
+          <HeroFeaturedCard hero={hero} />
+          {secondarySaker.length > 0 && <div className="flex flex-col gap-3">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               {FRONTPAGE_SECTION.heroSecondary}
             </p>
-            <WebAnimatedGroup as="div" asChild="div" preset="slide" className="flex flex-col gap-5">
+            <WebAnimatedGroup as="div" asChild="div" preset="slide" className={cn(
+              'grid gap-3',
+              secondarySaker.length === 2 && 'sm:grid-cols-2',
+              secondarySaker.length > 2 && 'sm:grid-cols-3',
+            )}>
               {secondarySaker.map((card) => (
                 <SecondarySakCard key={card.id} card={card} />
               ))}

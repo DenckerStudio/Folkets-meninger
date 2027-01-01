@@ -2,10 +2,12 @@ import { getChatRagRpcClient } from '@/lib/chat/rag-rpc-client';
 import { resolveSakStatusFromSources, type SakTreatmentStatus } from '@/lib/sak-status';
 import { sakStatusOrOutcomeLabel } from '@/lib/sak/sak-outcome';
 import { parseSimilarSakFacets } from '@/lib/sak/similar-issues-labels';
+import { similarIssueEvidence } from '@/lib/sak/similar-issues-relevance';
 import type { SimilarSakListItem } from '@/lib/sak/similar-issues';
 
 type IssueDetailRow = {
   id?: unknown;
+  title?: unknown;
   status?: unknown;
   sak_kind?: unknown;
   kortvedtak?: unknown;
@@ -17,6 +19,7 @@ type IssueDetailRow = {
 
 const ISSUE_DETAIL_SELECT = [
   'id',
+  'title',
   'status',
   'sak_kind',
   'kortvedtak:detail_json->>kortvedtak',
@@ -74,20 +77,28 @@ export async function loadSimilarSakerWithStatus(issueId: string): Promise<Simil
 
     const detailRows = await loadIssueDetailRows(
       rpc,
-      data.map((row) => String((row as Record<string, unknown>).id ?? '').trim()).filter(Boolean),
+      [id, ...data.map((row) => String((row as Record<string, unknown>).id ?? '').trim()).filter((x) => x && x !== id)],
     );
 
+    const currentDetail = detailRows.get(id);
+    const currentTitle = textOrNull(currentDetail?.title);
+    if (!currentTitle) return { status: 'ok', items: [] };
+    const current = currentDetail ? parseSimilarSakFacets(currentDetail) : null;
     const items = data.flatMap((row) => {
       const record = row as Record<string, unknown>;
       const sakId = String(record.id ?? '').trim();
-      if (!sakId) return [];
+      if (!sakId || sakId === id) return [];
 
-      const title = String(record.title ?? '').trim() || sakId;
+      const title = String(record.title ?? '').trim();
+      if (!title) return [];
       const sesjonRaw = record.sak_sesjon;
       const sesjon =
         typeof sesjonRaw === 'string' && sesjonRaw.trim() ? sesjonRaw.trim() : null;
 
       const detail = detailRows.get(sakId);
+      const facets = detail ? parseSimilarSakFacets(detail) : null;
+      const topicEvidence = similarIssueEvidence({ currentTitle, candidateTitle: title, current, candidate: facets });
+      if (!topicEvidence.length) return [];
       const status: SakTreatmentStatus = resolveSakStatusFromSources({
         ferdigbehandlet: typeof record.ferdigbehandlet === 'boolean' ? record.ferdigbehandlet : null,
         cachedStatus: textOrNull(detail?.status),
@@ -104,7 +115,8 @@ export async function loadSimilarSakerWithStatus(issueId: string): Promise<Simil
             kortvedtak: textOrNull(detail?.kortvedtak),
             vedtakstekst: textOrNull(detail?.vedtakstekst),
           }),
-          ...(detail ? { facets: parseSimilarSakFacets(detail) } : {}),
+          topicEvidence,
+          ...(facets ? { facets } : {}),
         },
       ];
     });

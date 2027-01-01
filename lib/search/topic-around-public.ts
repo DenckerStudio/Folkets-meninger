@@ -1,3 +1,4 @@
+import { topicExcerptEvidence } from '@/lib/search/topic-relevance-evidence';
 import {
   shouldShowPublicTopicAroundSection,
   TOPIC_AROUND_PUBLIC_MIN_ITEMS,
@@ -90,7 +91,12 @@ export function resolvePublicTopicAroundSakSection(input: {
   }
 
   const distinctExcerpts = suppressAmbiguousTopicExcerpts(input.result.items);
-  const deduped = dedupeTopicAroundHitsByIssueIds(distinctExcerpts, [...exclude]);
+  const themeLabel = input.result.themeLabel;
+  const supported = distinctExcerpts.flatMap((item) => {
+    const evidence = topicExcerptEvidence({ title: themeLabel, candidateTitle: item.issueTitle, excerpt: item.excerpt });
+    return evidence.length ? [{ ...item, relatedReason: `Felles nøkkelord: ${evidence.join(', ')}` }] : [];
+  });
+  const deduped = dedupeTopicAroundHitsByIssueIds(supported, [...exclude]);
   if (!shouldShowPublicTopicAroundSection(deduped.length)) {
     if (deduped.length > 0) {
       logTopicAroundPublicSkipped(issueId, 'below_public_threshold', {

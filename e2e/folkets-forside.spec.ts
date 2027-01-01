@@ -32,6 +32,30 @@ test.describe('Folkets forside', () => {
     await expect(page.getByText(/Ingen nylige voteringer i perioden|Ingen meninger å vise ennå|Ingen åpne avstemninger akkurat nå|Ingen flere saker å vise her ennå/)).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Utforsk' })).toBeVisible();
 
+    // If there are real votes, every card describes the individual recorded topic,
+    // never an outcome badge attached only to a case title.
+    const voteCards = page.getByTestId('frontpage-vote-card');
+    for (const card of await voteCards.all()) {
+      await expect(card.getByRole('heading', { name: /^Votering: / })).toBeVisible();
+      await expect(card.getByText(/^Utfall i voteringen: (Vedtatt|Forkastet)$/)).toBeVisible();
+      await expect(card.getByText(/^Sak: /)).toBeVisible();
+      await expect(card.getByText(/^Voterings-ID [1-9][0-9]*$/)).toBeVisible();
+    }
+    const featured = page.getByTestId('frontpage-featured');
+    const secondary = page.getByTestId('frontpage-secondary-case');
+    if (await featured.count() && await secondary.count()) {
+      // At desktop width the secondary cards form a row *below* the primary;
+      // the hero must no longer stretch beside the height of three stacked cards.
+      const featuredBox = await featured.boundingBox();
+      expect(featuredBox).not.toBeNull();
+      await expect.poll(async () => {
+        const boxes = await Promise.all((await secondary.all()).map((card) => card.boundingBox()));
+        return !!featuredBox && boxes.every((box) => box && box.y >= featuredBox.y + featuredBox.height) &&
+          boxes.every((box) => box && Math.abs(box.y - boxes[0]!.y) < 2);
+      }).toBe(true);
+    }
+
+
     await expect(page.getByRole('link', { name: /Saker/i }).first()).toBeVisible();
     await expect(page.getByRole('link', { name: /Politikere/i }).first()).toBeVisible();
     await expect(page.getByRole('link', { name: /Sammenlign partier/i })).toBeVisible();
