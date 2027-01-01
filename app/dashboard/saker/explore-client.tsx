@@ -95,7 +95,6 @@ export default function ExploreClient({
   popularLabels: string[];
 }) {
   const [issues] = useState(initialIssues);
-  const [labelsExpanded, setLabelsExpanded] = useState(false);
   const { user } = useAuth();
   const isMounted = useIsMounted();
   const [userStances, setUserStances] = useState<Record<string, IssueStance>>({});
@@ -145,7 +144,7 @@ export default function ExploreClient({
   const sortOptions = utforskSortOptionsForQuery(hybridSearchEligible);
 
   const showHybridSearchIndicator =
-    hybridSearchEligible && hybridSearchPending && committedHybridQuery !== trimmedSearchQuery;
+    hybridSearchEligible && committedHybridQuery !== trimmedSearchQuery;
 
   useEffect(() => {
     if (!hybridSearchEligible) {
@@ -177,7 +176,7 @@ export default function ExploreClient({
         .catch((error: unknown) => {
           if (cancelled || requestGen !== hybridRequestGenRef.current) return;
           if (error instanceof DOMException && error.name === 'AbortError') return;
-          setHybridResult(null);
+          setHybridResult({ query: queryForRequest, ids: null, issues: [] });
         })
         .finally(() => {
           if (cancelled || requestGen !== hybridRequestGenRef.current) return;
@@ -386,9 +385,9 @@ export default function ExploreClient({
   ];
 
   return (
-    <DashboardPage>
+    <DashboardPage className="space-y-5">
       <SectionSettle>
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <PageHeader
             title="Saker"
             description="Lovforslag og representantforslag fra Stortinget."
@@ -406,18 +405,6 @@ export default function ExploreClient({
             />
           </div>
         </div>
-      </SectionSettle>
-
-      <SectionSettle>
-        <p className="text-sm text-muted-foreground">
-          {hybridSearchEligible
-            ? `Viser ${displayedIssues.length} treff.`
-            : issues.length > 0
-            ? listScopeFiltered
-              ? `Viser ${displayedIssues.length} av ${issues.length} saker fra Stortingets sesjon ${STORTINGET_ACTIVE_SESSION_ID}. Filtre eller sortering er aktive.`
-              : `Listen viser ${issues.length} saker fra Stortingets sesjon ${STORTINGET_ACTIVE_SESSION_ID}.`
-            : 'Saker hentes fra Stortinget. Hvis listen er tom, prøv igjen om litt.'}
-        </p>
       </SectionSettle>
 
       {user &&
@@ -438,21 +425,21 @@ export default function ExploreClient({
             {firstOpenIssue ? (
               <Link
                 href={routes.sak(String(firstOpenIssue.id))}
-                className="inline-flex items-center rounded-lg bg-brand px-3 py-2 text-sm font-medium text-brand-foreground hover:bg-brand/90"
+                className="inline-flex min-h-11 items-center rounded-lg bg-brand px-3 py-2 text-sm font-medium text-brand-foreground hover:bg-brand/90"
               >
                 Åpne en sak
               </Link>
             ) : issues[0] ? (
               <Link
                 href={routes.sak(String(issues[0].id))}
-                className="inline-flex items-center rounded-lg bg-brand px-3 py-2 text-sm font-medium text-brand-foreground hover:bg-brand/90"
+                className="inline-flex min-h-11 items-center rounded-lg bg-brand px-3 py-2 text-sm font-medium text-brand-foreground hover:bg-brand/90"
               >
                 Åpne en sak
               </Link>
             ) : null}
             <Link
               href={routes.avstemninger}
-              className="inline-flex items-center rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-muted"
+              className="inline-flex min-h-11 items-center rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-muted"
             >
               Gå til avstemninger
             </Link>
@@ -461,7 +448,7 @@ export default function ExploreClient({
       ) : null}
 
       <SectionSettle>
-        <SurfaceCard className="space-y-3 p-4">
+        <SurfaceCard className="space-y-4 p-4 sm:p-5" padded={false}>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="relative min-w-0 flex-1">
               <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
@@ -481,12 +468,6 @@ export default function ExploreClient({
                 aria-busy={showHybridSearchIndicator}
               />
             </div>
-            <p
-              className="min-h-5 shrink-0 self-center text-sm text-muted-foreground sm:min-w-[4.5rem]"
-              aria-live="polite"
-            >
-              {showHybridSearchIndicator ? 'Søker …' : '\u00a0'}
-            </p>
             {hasActiveUtforskFilters ? (
               <button
                 type="button"
@@ -498,74 +479,86 @@ export default function ExploreClient({
             ) : null}
           </div>
           <FilterTokenBar tokens={filterTokens} aria-label="Filtrer saker" />
+          {popularLabels.length > 0 ? (
+            <div className="space-y-2 border-t border-border pt-3">
+              <p className="text-sm font-medium text-foreground">Emne</p>
+              <ChipGroup
+                ariaLabel="Filtrer på emne"
+                options={popularLabels.map(label => ({ value: label, label }))}
+                maxVisible={LABEL_CHIP_LIMIT}
+                selected={activeAiLabels}
+                onToggle={toggleAiLabel}
+                onClear={() => setSelectedAiLabels([])}
+              />
+            </div>
+          ) : null}
+          <div className="space-y-2 border-t border-border pt-3">
+            <p className="text-sm font-medium text-foreground">Sorter etter</p>
+            <LayoutGroup>
+            <div role="group" aria-label="Sorter saker" className="flex flex-wrap gap-2">
+              {sortOptions.map((option) => {
+                const selected = effectiveSortBy === option;
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setSortBy(option)}
+                    className={`relative min-h-11 rounded-full px-4 py-2 text-sm font-semibold border transition-colors motion-safe:active:scale-[0.98] ${
+                      selected
+                        ? 'bg-foreground text-background border-foreground'
+                        : 'bg-card text-foreground border-border hover:border-muted-foreground/40'
+                    }`}
+                  >
+                    {option === 'Nyeste først' ? 'Nyeste' : option}
+                    {selected ? <TabUnderline layoutId="utforsk-sort" /> : null}
+                  </button>
+                );
+              })}
+            </div>
+            </LayoutGroup>
+          </div>
         </SurfaceCard>
       </SectionSettle>
 
-      {popularLabels.length > 0 && (
-        <SectionSettle>
-          <div className="space-y-2">
-            <p className="text-sm font-medium text-foreground">Emne</p>
-            <ChipGroup
-              ariaLabel="Filtrer på emne"
-              options={(labelsExpanded ? popularLabels : popularLabels.slice(0, LABEL_CHIP_LIMIT)).map(
-                (label) => ({ value: label, label }),
-              )}
-              selected={activeAiLabels}
-              onToggle={toggleAiLabel}
-              onClear={() => setSelectedAiLabels([])}
-            />
-            {popularLabels.length > LABEL_CHIP_LIMIT ? (
-              <button
-                type="button"
-                onClick={() => setLabelsExpanded((prev) => !prev)}
-                className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:text-brand/80"
-              >
-                {labelsExpanded ? 'Vis færre' : `Vis flere emner (${popularLabels.length})`}
-              </button>
-            ) : null}
+      <SectionSettle>
+        <div className="space-y-3" aria-busy={showHybridSearchIndicator}>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h2 className="text-base font-semibold text-foreground">
+              {hybridSearchEligible ? 'Søketreff' : 'Stortingssaker'}
+              <span className="ml-2 font-normal text-muted-foreground">{displayedIssues.length}</span>
+            </h2>
+            <p className="text-sm text-muted-foreground" aria-live="polite">
+              {showHybridSearchIndicator
+                ? 'Søker …'
+                : hybridSearchEligible
+                  ? `Viser ${visibleIssues.length} av ${displayedIssues.length} treff`
+                  : listScopeFiltered
+                    ? `${displayedIssues.length} av ${issues.length} saker · sesjon ${STORTINGET_ACTIVE_SESSION_ID}`
+                    : `Sesjon ${STORTINGET_ACTIVE_SESSION_ID}`}
+            </p>
           </div>
-        </SectionSettle>
-      )}
-
-      <SectionSettle>
-        <LayoutGroup>
-        <div role="group" aria-label="Sorter saker" className="flex flex-wrap gap-2">
-          {sortOptions.map((option) => {
-            const selected = effectiveSortBy === option;
-            return (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => setSortBy(option)}
-                className={`relative rounded-full px-4 py-2 text-sm font-semibold border transition-colors active:scale-[0.98] ${
-                  selected
-                    ? 'bg-foreground text-background border-foreground'
-                    : 'bg-card text-foreground border-border hover:border-muted-foreground/40'
-                }`}
-              >
-                {option === 'Nyeste først' ? 'Nyeste' : option}
-                {selected ? <TabUnderline layoutId="utforsk-sort" /> : null}
-              </button>
-            );
-          })}
-        </div>
-        </LayoutGroup>
-      </SectionSettle>
-
-      <SectionSettle>
-        <div className="space-y-4">
-          {displayedIssues.length === 0 ? (
+          {showHybridSearchIndicator && displayedIssues.length === 0 ? (
+            <div className="space-y-3" aria-hidden="true">
+              {[0, 1, 2].map(i => (
+                <div key={i} className="h-32 rounded-2xl border border-border bg-muted/40 motion-safe:animate-pulse" />
+              ))}
+            </div>
+          ) : displayedIssues.length === 0 ? (
             <EmptyState
               title={
-                effectiveSortBy === 'Snart votering'
+                issues.length === 0
+                  ? 'Ingen saker tilgjengelig akkurat nå'
+                  : effectiveSortBy === 'Snart votering'
                   ? 'Ingen saker med kjent votering'
                   : hybridSearchEligible
                     ? 'Ingen saker matcher søket ditt'
                     : 'Ingen saker matcher filtrene'
               }
               description={
-                effectiveSortBy === 'Snart votering'
+                issues.length === 0
+                  ? 'Listen fra Stortinget er tom akkurat nå. Prøv igjen om litt.'
+                  : effectiveSortBy === 'Snart votering'
                   ? 'Stortinget har ikke publisert en framtidig votering for sakene som matcher filtrene dine ennå.'
                   : hybridSearchEligible
                     ? 'Prøv et annet søk, eller nullstill filtrene for å se alle saker.'
@@ -575,111 +568,69 @@ export default function ExploreClient({
                 <button
                   type="button"
                   onClick={resetUtforskFilters}
-                  className="inline-flex items-center rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-muted"
+                  className="inline-flex min-h-11 items-center rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-muted"
                 >
                   Nullstill
                 </button>
               }
             />
           ) : (
-            <MotionList className="space-y-4">
+            <MotionList className="space-y-3">
             {visibleIssues.map((issue, issueIndex) => {
               const sakKindLabel = issue.sakKind
                 ? getSakKindLabel(issue.sakKind)
                 : null;
               return (
                 <MotionListRow id={String(issue.id)} key={issue.id}>
-                  <SectionSettle>
-                  <div
-                    className="bg-card rounded-2xl shadow-sm border border-border hover:shadow-md transition-shadow overflow-hidden"
-                    {...(issueIndex === 0 ? { 'data-tour': 'sak-innhold' } : {})}
-                  >
-                    <div className="flex flex-col gap-3 px-6 pt-6 pb-2 md:flex-row md:items-center md:justify-between">
-                      <div className="flex flex-wrap items-center gap-2">
-                        {issue.sakKind ? (
-                          <span
-                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${SAK_KIND_BADGE_CLASS}`}
-                          >
-                            {sakKindLabel}
-                          </span>
-                        ) : null}
-                        {issue.category && (!issue.sakKind || issue.category !== sakKindLabel) ? (
-                          <span
-                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${SAK_CATEGORY_BADGE_CLASS}`}
-                          >
-                            {issue.category}
-                          </span>
-                        ) : null}
-                        {(issueLabels[String(issue.id)] ?? [])
-                          .slice(0, 3)
-                          .map((label) => (
-                            <span
-                              key={`${issue.id}-${label}`}
-                              className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-brand/10 text-brand"
-                            >
-                              {label}
-                            </span>
-                          ))}
-                        <SakProcessingBadge status={issue.status} size="sm" />
-                      </div>
-                      <div className="text-sm text-muted-foreground md:text-right">
-                        {issue.votingOpen && issue.votingDaysLeft ? (
-                          <span className="font-medium text-emerald-700 dark:text-emerald-300">
-                            {formatVotingDaysLeftLabel(issue.votingDaysLeft)}
-                          </span>
-                        ) : issue.date ? (
-                          <span>Sist oppdatert: {issue.date}</span>
-                        ) : null}
-                      </div>
-                    </div>
-                    <Link
-                      href={`/dashboard/sak/${issue.id}`}
-                      className="block px-6 pb-4 group"
-                    >
-                      <h2 className="text-xl font-semibold text-foreground mb-2 group-hover:text-brand transition-colors">
-                        {issue.title}
-                      </h2>
-                      {issue.henvisning ? (
-                        <p className="text-sm text-muted-foreground mb-2">
-                          {issue.henvisning}
-                        </p>
-                      ) : null}
-                      {issue.summary ? (
-                        <p className="text-muted-foreground mb-4 line-clamp-2">
-                          {issue.summary}
-                        </p>
-                      ) : null}
-
-                      <div className="flex items-center justify-end mt-4">
-                        <div className="text-brand text-sm font-medium flex items-center">
-                          Les mer <ArrowRight className="ml-1 w-4 h-4" />
-                        </div>
-                      </div>
-                    </Link>
-
-                    <div className="px-6 py-4 bg-muted/40 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      {displayedUserStances[String(issue.id)] ? (
-                        <p className="text-sm text-foreground">
-                          Din holdning:{' '}
-                          <span className="font-semibold">
-                            {ISSUE_STANCE_LABELS[displayedUserStances[String(issue.id)]]}
-                          </span>
-                        </p>
-                      ) : (
-                        <p className="text-sm text-muted-foreground">
-                          Marker holdning for å tilpasse Valgomat og hjertesaker.
-                        </p>
-                      )}
+                  <div {...(issueIndex === 0 ? { 'data-tour': 'sak-innhold' } : {})}>
+                    <SurfaceCard padded={false} className="motion-safe:transition-shadow hover:shadow-md">
                       <Link
                         href={routes.sak(String(issue.id))}
-                        className="inline-flex shrink-0 items-center justify-center rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-foreground hover:bg-brand/90"
+                        className="group block min-w-0 space-y-3 rounded-2xl p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
                       >
-                        {displayedUserStances[String(issue.id)] ? 'Se sak' : 'Marker holdning'}
-                        <ArrowRight className="ml-1.5 w-4 h-4" />
+                        <div className="flex flex-wrap items-center gap-2">
+                          {issue.sakKind ? (
+                            <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${SAK_KIND_BADGE_CLASS}`}>
+                              {sakKindLabel}
+                            </span>
+                          ) : null}
+                          {issue.category && (!issue.sakKind || issue.category !== sakKindLabel) ? (
+                            <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${SAK_CATEGORY_BADGE_CLASS}`}>
+                              {issue.category}
+                            </span>
+                          ) : null}
+                          <SakProcessingBadge status={issue.status} size="sm" />
+                        </div>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 space-y-1">
+                            <h3 className="break-words text-lg font-semibold leading-snug text-foreground motion-safe:transition-colors group-hover:text-brand">{issue.title}</h3>
+                            {issue.henvisning ? <p className="break-words text-xs text-muted-foreground">{issue.henvisning}</p> : null}
+                            {issue.summary ? <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">{issue.summary}</p> : null}
+                          </div>
+                          <ArrowRight className="mt-1 h-5 w-5 shrink-0 text-brand motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" aria-hidden="true" />
+                        </div>
+                        {(issueLabels[String(issue.id)] ?? []).length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {(issueLabels[String(issue.id)] ?? []).slice(0, 3).map(label => (
+                              <span key={`${issue.id}-${label}`} className="rounded-full bg-brand/10 px-2 py-0.5 text-xs font-medium text-brand">{label}</span>
+                            ))}
+                          </div>
+                        ) : null}
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t border-border/70 pt-2 text-xs">
+                          <div className="text-muted-foreground">
+                            {issue.votingOpen && issue.votingDaysLeft ? (
+                              <span className="font-medium text-emerald-700 dark:text-emerald-300">{formatVotingDaysLeftLabel(issue.votingDaysLeft)}</span>
+                            ) : issue.date ? <span>Sist oppdatert: {issue.date}</span> : null}
+                          </div>
+                          {displayedUserStances[String(issue.id)] ? (
+                            <span className="font-medium text-foreground">Din holdning: {ISSUE_STANCE_LABELS[displayedUserStances[String(issue.id)]]}</span>
+                          ) : (
+                            <span className="font-medium text-brand">Les saken og marker holdning</span>
+                          )}
+                        </div>
                       </Link>
-                    </div>
+                    </SurfaceCard>
                   </div>
-                  </SectionSettle>
                 </MotionListRow>
               );
             })}
