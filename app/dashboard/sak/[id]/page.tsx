@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
+import { QuietDisclosure } from '@/components/ui/quiet-disclosure';
 import { getSakPageBundle } from '@/lib/stortinget-page-bundle.server';
 import { classifySakKind, getSakKindLabel } from '@/lib/stortinget-sak-presentation';
 import { buildPageMetadata, truncateDescription } from '@/lib/seo/metadata';
@@ -21,7 +22,7 @@ import { isResearchTopicDedicatedIssueId } from '@/lib/sak/research-topic-dedica
 import { readAiSummaryFromDb } from '@/lib/ai-summary/service';
 import { publicSakSummaryLead } from '@/lib/ai-summary/sak-summary-fetch';
 import { SakPageActions } from '@/components/sak/sak-page-actions';
-import { parseSakPageTabParam } from '@/lib/sak/sak-page-tabs';
+import { parseSakPageTabParam, sakPageTabHref } from '@/lib/sak/sak-page-tabs';
 import { buildSakStatusHighlight } from '@/lib/sak/sak-status-highlights';
 import { fetchStortingetHoringerForSak } from '@/lib/stortinget-horinger';
 import { SakKortFortalt } from '@/components/sak/sak-kort-fortalt';
@@ -272,20 +273,13 @@ export default async function SakPage({
       : '';
   const henvisningForBrief =
     (sak.henvisning || henvisning || briefDescriptionLead || '').trim() || null;
+  const detailTabHref = (tab: 'dokumenter' | 'diskusjon') =>
+    `${sakPageTabHref(routes.sak(sak.id), tab, { sprak: requestedSprak ?? undefined })}#${SAKSBRIEF_DOKUMENTER_ANCHOR_ID}`;
   const saksbriefJumpLinks = [
     { id: SAKSBRIEF_SAMMENDRAG_ANCHOR_ID, label: 'Sammendrag' },
-    ...(!isDedicatedResearchSak
-      ? [{ id: SAKSBRIEF_STEMMEKART_ANCHOR_ID, label: 'Stemmekart' }]
-      : []),
-    ...(!isDedicatedResearchSak
-      ? [
-          {
-            id: SAKSBRIEF_DOKUMENTER_ANCHOR_ID,
-            label: 'Dokumenter og tidslinje',
-          },
-        ]
-      : []),
-    { id: SAKSBRIEF_FOLKET_ANCHOR_ID, label: 'Folkets meninger' },
+    ...(!isDedicatedResearchSak ? [{ id: SAKSBRIEF_STEMMEKART_ANCHOR_ID, label: 'Stemmekart' }] : []),
+    { id: 'dokumenter', label: 'Dokumenter', href: detailTabHref('dokumenter') },
+    { id: 'diskusjon', label: 'Diskusjon', href: detailTabHref('diskusjon') },
   ];
 
   return (
@@ -294,107 +288,115 @@ export default async function SakPage({
     <PartyInlineMarkProvider>
     <DashboardPage
       className={cn(
-        'mx-auto w-full min-w-0 max-w-5xl overflow-x-clip sm:space-y-10',
+        'mx-auto w-full min-w-0 max-w-5xl overflow-x-clip space-y-6 sm:space-y-8',
         openStortingetPoll && 'pb-[calc(9.5rem+env(safe-area-inset-bottom,0px))] sm:pb-[calc(8.5rem+env(safe-area-inset-bottom,0px))]',
       )}
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <BackButton fallbackHref={routes.saker} />
-        <SakPageActions
-          sakId={sak.id}
-          title={pageHeading}
-          description={sakShareDescription(sak, detailedContent, pageHeading)}
-          className="sm:justify-end"
-        />
-      </div>
+      <BackButton fallbackHref={routes.saker} />
 
-      <SaksbriefJumpNav links={saksbriefJumpLinks} className="sm:mb-1" />
-
-      <section id={SAKSBRIEF_SAMMENDRAG_ANCHOR_ID} className="scroll-mt-24 space-y-4 sm:space-y-5">
-        {!isDedicatedResearchSak ? (
-          <>
-            <SaksbriefMetaHeader
-              highlight={statusHighlight}
-              komiteName={komiteName}
-              sakNummer={detailedContent?.sak_nummer}
-              sakSesjon={detailedContent?.sak_sesjon}
-              henvisning={henvisningForBrief}
-            />
-            <SaksbriefSaksgangStrip
-              detail={detailedContent ?? null}
-              treatmentStatus={sak.status}
-            />
-          </>
-        ) : null}
-        <div className="flex flex-wrap items-center gap-1.5 opacity-90">
-          {displaySakKind ? (
-            <SakStatusBadge
-              label={getSakKindLabel(displaySakKind)}
-              tooltip={
-                displaySakKind === 'lovforslag'
-                  ? SAK_META_TOOLTIPS.lovforslag
-                  : SAK_META_TOOLTIPS.representantforslag
-              }
-              className={`${SAK_KIND_BADGE_CLASS} text-xs`}
-            />
-          ) : null}
-          {sak.category && (!displaySakKind || sak.category !== getSakKindLabel(displaySakKind)) ? (
-            <span
-              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${SAK_CATEGORY_BADGE_CLASS}`}
-            >
-              {sak.category}
-            </span>
-          ) : null}
-          {sakType ? (
-            <span
-              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${SAK_TYPE_BADGE_CLASS}`}
-            >
-              {sakType}
-            </span>
-          ) : null}
-          {lastUpdatedLabel ? (
-            <span className="w-full text-sm text-muted-foreground sm:ml-auto sm:w-auto whitespace-nowrap">
-              Sist oppdatert: {lastUpdatedLabel}
-            </span>
-          ) : null}
-        </div>
-
-        <h1
-          id="sak-tittel"
-          className="text-balance text-xl font-semibold tracking-tight break-words text-foreground sm:text-2xl"
-        >
-          {pageHeading}
-        </h1>
-
-        {!isDedicatedResearchSak ? (
-          <ContentListenPlayer kind="sak" id={sak.id} label="Lytt til saken" />
-        ) : null}
-        <Suspense fallback={null}>
-          <SakSprakValg
-            showMachineTranslatedLabel={sprakView.showMachineTranslatedLabel}
-            alternate={sprakView.alternate}
-          />
-        </Suspense>
-        {publishedContent?.tags.length ? (
-          <SakPublishedTags tags={publishedContent.tags} />
-        ) : null}
-        {officialTitleUnderHeading ? (
-          <div className="space-y-1" id="sak-offisiell-tittel">
-            <p className="text-sm font-medium text-muted-foreground">Offisiell tittel</p>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              <GlossaryRichText text={officialTitleUnderHeading} />
-            </p>
+      <section id={SAKSBRIEF_SAMMENDRAG_ANCHOR_ID} className="scroll-mt-24 space-y-5 sm:space-y-6">
+        <header className="space-y-3">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+            {displaySakKind ? (
+              <SakStatusBadge
+                label={getSakKindLabel(displaySakKind)}
+                tooltip={
+                  displaySakKind === 'lovforslag'
+                    ? SAK_META_TOOLTIPS.lovforslag
+                    : SAK_META_TOOLTIPS.representantforslag
+                }
+                className={`${SAK_KIND_BADGE_CLASS} text-xs`}
+              />
+            ) : null}
+            {sak.category && (!displaySakKind || sak.category !== getSakKindLabel(displaySakKind)) ? (
+              <span
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${SAK_CATEGORY_BADGE_CLASS}`}
+              >
+                {sak.category}
+              </span>
+            ) : null}
+            {sakType ? (
+              <span
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${SAK_TYPE_BADGE_CLASS}`}
+              >
+                {sakType}
+              </span>
+            ) : null}
+            {lastUpdatedLabel ? (
+              <span className="text-xs text-muted-foreground tabular-nums">
+                Sist oppdatert: {lastUpdatedLabel}
+              </span>
+            ) : null}
           </div>
-        ) : null}
+
+          <h1
+            id="sak-tittel"
+            className="max-w-4xl break-words text-balance text-3xl font-semibold leading-tight tracking-tight text-foreground sm:text-4xl"
+          >
+            {pageHeading}
+          </h1>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <SakPageActions
+              sakId={sak.id}
+              title={pageHeading}
+              description={sakShareDescription(sak, detailedContent, pageHeading)}
+              appearance="editorial"
+              showStance={!isDedicatedResearchSak}
+            />
+            <Suspense fallback={null}>
+              <SakSprakValg
+                showMachineTranslatedLabel={sprakView.showMachineTranslatedLabel}
+                alternate={sprakView.alternate}
+              />
+            </Suspense>
+          </div>
+        </header>
+
         {!isDedicatedResearchSak && statusHighlight ? (
           <SakStatusCard sakId={sak.id} highlight={statusHighlight} />
         ) : null}
+        <SaksbriefJumpNav links={saksbriefJumpLinks} initialTab={initialTab} />
+
         {!isDedicatedResearchSak ? (
           <SakKortFortalt
             summary={storedSummary}
             vedtakText={sak.status === 'closed' ? kortvedtak ?? null : null}
             vedtakLabel={statusHighlight?.outcomeKind === 'unknown' ? 'Stortingets tekst' : 'Vedtak'}
           />
+        ) : null}
+        {!isDedicatedResearchSak ? (
+          <SakAiSummaryDeferred
+            sakId={sak.id}
+            initialSummary={storedSummary}
+            leadShownAbove={publicSakSummaryLead(storedSummary)}
+            stortingetPageUrl={`https://www.stortinget.no/no/Saker-og-publikasjoner/Saker/Sak/?p=${sak.id}`}
+          />
+        ) : null}
+        {(!isDedicatedResearchSak || officialTitleUnderHeading || publishedContent?.tags.length) ? (
+          <QuietDisclosure title="Saksdetaljer, saksgang og lyd">
+            {!isDedicatedResearchSak ? (
+              <>
+                <SaksbriefMetaHeader
+                  highlight={null}
+                  komiteName={komiteName}
+                  sakNummer={detailedContent?.sak_nummer}
+                  sakSesjon={detailedContent?.sak_sesjon}
+                  henvisning={henvisningForBrief}
+                />
+                <SaksbriefSaksgangStrip detail={detailedContent ?? null} treatmentStatus={sak.status} />
+                <ContentListenPlayer kind="sak" id={sak.id} label="Lytt til saken" />
+              </>
+            ) : null}
+            {officialTitleUnderHeading ? (
+              <div className="space-y-1" id="sak-offisiell-tittel">
+                <p className="text-sm font-medium text-muted-foreground">Offisiell tittel</p>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  <GlossaryRichText text={officialTitleUnderHeading} />
+                </p>
+              </div>
+            ) : null}
+            {publishedContent?.tags.length ? <SakPublishedTags tags={publishedContent.tags} /> : null}
+          </QuietDisclosure>
         ) : null}
         {!isDedicatedResearchSak ? (
           <div id={SAKSBRIEF_FOLKET_ANCHOR_ID} className="scroll-mt-24">
@@ -406,21 +408,17 @@ export default async function SakPage({
           </div>
         ) : null}
 
-        {!isDedicatedResearchSak ? (
-          <SakAiSummaryDeferred
-            sakId={sak.id}
-            initialSummary={storedSummary}
-            leadShownAbove={publicSakSummaryLead(storedSummary)}
-            stortingetPageUrl={`https://www.stortinget.no/no/Saker-og-publikasjoner/Saker/Sak/?p=${sak.id}`}
-          />
+        {(similarIssueLinks.length > 0 || relatedDiscovery.length > 0 || partyPromises.length > 0) ? (
+          <QuietDisclosure title="Relaterte saker og partiprogram">
+            {similarIssueLinks.length > 0 ? (
+              <SakDraftSimilarIssues items={similarIssueLinks} />
+            ) : null}
+            {relatedDiscovery.length > 0 ? (
+              <SakRelatedSakerHoringer items={relatedDiscovery} />
+            ) : null}
+            <SakPartyPromisesSection promises={partyPromises} />
+          </QuietDisclosure>
         ) : null}
-        {similarIssueLinks.length > 0 ? (
-          <SakDraftSimilarIssues items={similarIssueLinks} />
-        ) : null}
-        {relatedDiscovery.length > 0 ? (
-          <SakRelatedSakerHoringer items={relatedDiscovery} />
-        ) : null}
-        <SakPartyPromisesSection promises={partyPromises} />
       </section>
 
       {!isDedicatedResearchSak ? (

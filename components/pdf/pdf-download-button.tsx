@@ -12,6 +12,7 @@ type PdfDownloadButtonProps = {
   onDownload?: () => Promise<Response>;
   label?: string;
   className?: string;
+  buttonClassName?: string;
   disabled?: boolean;
 };
 
@@ -20,6 +21,7 @@ export function PdfDownloadButton({
   onDownload,
   label = 'Last ned PDF',
   className,
+  buttonClassName,
   disabled = false,
 }: PdfDownloadButtonProps) {
   const [loading, setLoading] = React.useState(false);
@@ -78,7 +80,7 @@ export function PdfDownloadButton({
         onClick={() => void handleClick()}
         disabled={disabled || loading}
         aria-busy={loading}
-        className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm text-brand transition-colors hover:bg-brand/10 hover:underline disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        className={cn('inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm text-brand transition-colors hover:bg-brand/10 hover:underline disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand', buttonClassName)}
       >
         {loading ? (
           <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />
