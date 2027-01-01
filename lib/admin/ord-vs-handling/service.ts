@@ -65,7 +65,7 @@ function parseRow(raw: Record<string, unknown>): OrdVsHandlingDraftRow | null {
   };
 }
 
-export async function countOrdVsHandlingPendingReview(): Promise<number> {
+export async function countOrdVsHandlingPendingReviewExact(): Promise<number | null> {
   const service = getServiceSupabase();
   const { count, error } = await service
     .from(TABLE)
@@ -73,11 +73,14 @@ export async function countOrdVsHandlingPendingReview(): Promise<number> {
     .eq('workflow_status', 'til_vurdering');
 
   if (error) {
-    if (isTableMissing(error)) return 0;
-    logPostgrestError('[admin/ord-vs-handling] count pending', error);
-    return 0;
+    if (!isTableMissing(error)) logPostgrestError('[admin/ord-vs-handling] count pending', error);
+    return null;
   }
-  return count ?? 0;
+  return count !== null && Number.isSafeInteger(count) && count >= 0 ? count : null;
+}
+
+export async function countOrdVsHandlingPendingReview(): Promise<number> {
+  return (await countOrdVsHandlingPendingReviewExact()) ?? 0;
 }
 
 export async function listOrdVsHandlingDraftsForAdmin(options?: {

@@ -1,15 +1,8 @@
 'use client';
-
 import { AdminE2eShell } from '@/admin-components/admin-e2e-shell';
-import { AdminDagensGjoremalDashboard } from '@/components/admin/oversikt/admin-dagens-gjoremal-dashboard';
+import { AdminOversiktClient } from '../app/dashboard/admin/admin-oversikt-client';
 
-/** E2E-harness uten innlogging — API mockes i Playwright. */
-export function AdminOversiktE2eHarness() {
-  return (
-    <AdminE2eShell>
-      <div data-testid="admin-oversikt-e2e">
-        <AdminDagensGjoremalDashboard fetchPath="/api/admin/oversikt" />
-      </div>
-    </AdminE2eShell>
-  );
+/** Explicit E2E-only namespace; this harness never fetches actual overview or recommendations. */
+export function AdminOversiktE2eHarness(){
+  return <AdminE2eShell><div data-testid="admin-oversikt-e2e"><AdminOversiktClient fixture/></div></AdminE2eShell>;
 }

@@ -41,7 +41,7 @@ export async function loadSystemHealthLocalAi(
     fetchImpl,
   );
 
-  if (!result.ok) {
+  if (!result.ok || !Array.isArray(result.data?.models) || result.data.models.some(row => !row || typeof row.name !== 'string')) {
     return { status: 'unavailable', model };
   }
 

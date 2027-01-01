@@ -113,8 +113,11 @@ function debateDraftTitle(title: string | null, kind: string): string {
   }
 }
 
-async function listPollDraftsForQueue(limit = 40) {
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return [];
+async function listPollDraftsForQueue(limit = 40, report?: (issue: EditorialQueueReadIssue) => void) {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+    report?.({ types: ['avstemningsutkast'], reason: 'unavailable' });
+    return [];
+  }
   const service = getServiceSupabase();
   const { data, error } = await service
     .from('polls')
@@ -128,17 +131,26 @@ async function listPollDraftsForQueue(limit = 40) {
 
   if (error) {
     logPostgrestError('[redaksjonspult] poll drafts', error);
+    report?.({ types: ['avstemningsutkast'], reason: 'unavailable' });
     return [];
   }
 
+  if ((data?.length ?? 0) >= limit) report?.({ types: ['avstemningsutkast'], reason: 'capped' });
   return (data ?? []).map((row) => mapPollRow(row as Parameters<typeof mapPollRow>[0]));
 }
+
+/** Optional diagnostics for aggregate readers. Does not change queue membership or actions. */
+export type EditorialQueueReadIssue = {
+  types: readonly EditorialQueueContentType[];
+  reason: 'unavailable' | 'capped' | 'unverified';
+};
 
 export type FetchEditorialQueueOptions = {
   includeExpiredBlog?: boolean;
   includeAvvistBlog?: boolean;
   /** Blogg/om-FM: nye eller innsendte utkast, ikke avvist. */
   approvalQueueOnly?: boolean;
+  onReadIssue?: (issue: EditorialQueueReadIssue) => void;
 };
 
 export async function fetchEditorialQueueItems(
@@ -147,21 +159,31 @@ export async function fetchEditorialQueueItems(
   const includeExpiredBlog = options.includeExpiredBlog ?? false;
   const includeAvvist = options.includeAvvistBlog ?? false;
   const approvalQueueOnly = options.approvalQueueOnly ?? false;
+  const strictReads = options.onReadIssue ? { throwOnReadError: true } : undefined;
+  const report = (types: readonly EditorialQueueContentType[], reason: EditorialQueueReadIssue['reason']) =>
+    options.onReadIssue?.({ types, reason });
+  const fallback = <T>(types: readonly EditorialQueueContentType[], value: T) => () => {
+    report(types, 'unavailable');
+    return value;
+  };
 
   const [blogPending, blogExpired, debate, issues, formbricksSuggestions] = await Promise.all([
     listBlogDraftsForReview(60, { includeAvvist, approvalQueueOnly }).catch(
-      () => [] as BlogDraftReviewItem[],
+      fallback(['blogginnlegg', 'om-folkets-meninger'], [] as BlogDraftReviewItem[]),
     ),
     includeExpiredBlog && isCmsConfigured()
       ? listExpiredBlogDraftsForQueue({ includeAvvist })
       : Promise.resolve([] as BlogDraftReviewItem[]),
-    listDebateSummaryPackagesForAdmin().catch(() => ({
-      packages: [],
-      tableMissing: true,
-    })),
-    listIssueContentDraftsForAdminReview().catch(() => []),
-    listPendingFormbricksPollSuggestions(),
+    listDebateSummaryPackagesForAdmin(strictReads).catch(fallback(['debattutkast'], { packages: [], tableMissing: true })),
+    listIssueContentDraftsForAdminReview().catch(fallback(['sak-utkast'], [])),
+    strictReads ? listPendingFormbricksPollSuggestions(40, strictReads).catch(fallback(['avstemningsutkast'], [])) : listPendingFormbricksPollSuggestions(),
   ]);
+
+  if (!isCmsConfigured()) report(['blogginnlegg', 'om-folkets-meninger'], 'unavailable');
+  if (blogPending.length >= 60) report(['blogginnlegg', 'om-folkets-meninger'], 'capped');
+  if (debate.tableMissing) report(['debattutkast'], 'unavailable');
+  if (debate.packages.length >= 80) report(['debattutkast'], 'capped');
+  if (formbricksSuggestions.length >= 40) report(['avstemningsutkast'], 'capped');
 
   const items: EditorialQueueItem[] = [];
 
@@ -276,18 +298,25 @@ export async function fetchEditorialQueueItems(
 
   const [summaries, translations, wakeupList, innspillPage, someStudio, newsletterStudio] =
     await Promise.all([
-    listAiSummariesForReview(120).catch(() => []),
-    listIssueTranslationsForAdmin().catch(() => []),
-    listWakeupReportDraftsForAdmin().catch(() => ({ rows: [], tableMissing: true })),
-    listSiteFeedbackForAdmin({ page: 1, pageSize: 80, status: 'ny' }).catch(() => ({
-      items: [],
-      total: 0,
-      page: 1,
-      pageSize: 80,
-    })),
-    listSomeDraftsForAdmin().catch(() => ({ drafts: [], tableMissing: true })),
-    listNewsletterDraftsForAdmin().catch(() => ({ drafts: [], tableMissing: true })),
+    listAiSummariesForReview(120).catch(fallback(['sammendrag'], [])),
+    listIssueTranslationsForAdmin().catch(fallback(['oversettelse'], [])),
+    listWakeupReportDraftsForAdmin(strictReads).catch(fallback(['vekkerklokke-rapport'], { rows: [], tableMissing: true })),
+    listSiteFeedbackForAdmin({ page: 1, pageSize: 80, status: 'ny' }).catch(fallback(['innspill-forslag'], { items: [], total: 0, page: 1, pageSize: 80 })),
+    listSomeDraftsForAdmin(strictReads).catch(fallback(['some-utkast'], { drafts: [], tableMissing: true })),
+    listNewsletterDraftsForAdmin(strictReads).catch(fallback(['nyhetsbrev-utkast'], { drafts: [], tableMissing: true })),
   ]);
+
+  // The summary reader itself clamps to 100, even though this call requests 120.
+  if (summaries.length >= 100) report(['sammendrag'], 'capped');
+  if (summaries.some(row => !row.reviewLookupOk)) report(['sammendrag'], 'unverified');
+  if (translations.length >= 200) report(['oversettelse'], 'capped');
+  if (wakeupList.tableMissing) report(['vekkerklokke-rapport'], 'unavailable');
+  if (wakeupList.rows.length >= 100) report(['vekkerklokke-rapport'], 'capped');
+  if (innspillPage.items.length < innspillPage.total || innspillPage.items.length >= 80) report(['innspill-forslag'], 'capped');
+  if (someStudio.tableMissing) report(['some-utkast'], 'unavailable');
+  if (someStudio.drafts.length >= 100) report(['some-utkast'], 'capped');
+  if (newsletterStudio.tableMissing) report(['nyhetsbrev-utkast'], 'unavailable');
+  if (newsletterStudio.drafts.length >= 50) report(['nyhetsbrev-utkast'], 'capped');
 
   for (const summary of summaries) {
     if (summary.reviewLookupOk && summary.reviewMark != null) {
@@ -448,7 +477,7 @@ export async function fetchEditorialQueueItems(
     }
   }
 
-  const pollDrafts = await listPollDraftsForQueue();
+  const pollDrafts = await listPollDraftsForQueue(40, options.onReadIssue);
   for (const poll of pollDrafts) {
     const updatedAt = laterIso(poll.createdAt, poll.updatedAt);
       const status: EditorialQueueStatus = 'utkast';

@@ -108,7 +108,7 @@ function parseRow(raw: Record<string, unknown>): WakeupReportDraftRow {
   };
 }
 
-export async function listWakeupReportDraftsForAdmin(): Promise<{
+export async function listWakeupReportDraftsForAdmin(options?: { throwOnReadError?: boolean }): Promise<{
   rows: WakeupReportDraftRow[];
   tableMissing: boolean;
 }> {
@@ -121,6 +121,7 @@ export async function listWakeupReportDraftsForAdmin(): Promise<{
 
   if (error) {
     logPostgrestError('[admin/wakeup-reports] list', error);
+    if (options?.throwOnReadError) throw error;
     const missing = error.code === '42P01' || error.message?.includes('does not exist');
     return { rows: [], tableMissing: missing };
   }

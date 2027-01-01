@@ -1,40 +1,26 @@
-import type { GodkjenningPendingBucket } from '@/lib/admin/godkjenning/pending-count';
-import type { SystemHealthRybbit, SystemHealthSnapshot } from '@/lib/admin/system-health/types';
-
-export type AdminOversiktDraftTypeSummary = GodkjenningPendingBucket;
-
-export type AdminOversiktPersonvernAlert = {
-  id: string;
-  createdAt: string;
-  deadlineLabel: string | null;
-  daysUntilDeadline: number;
-  overdue: boolean;
-  href: string;
-};
+import type { AdminOversiktDrafts } from '@/lib/admin/oversikt/draft-projection';
+import type { OverviewGlitchTip, OverviewLocalAi, OverviewN8n, OverviewRybbit, OverviewUptime } from '@/lib/admin/oversikt/health-projection';
 
 export type AdminOversiktVoteActivity = {
-  status: 'ready' | 'unavailable';
-  last24Hours: number | null;
-  last7Days: number | null;
+  status:'ready'|'unavailable';
+  last24Hours:number|null;
+  last7Days:number|null;
 };
-
-export type AdminOversiktRybbitActivity = {
-  last24Hours: SystemHealthRybbit;
-  last7Days: SystemHealthRybbit;
-};
+export type AdminOversiktPersonvern = 
+  | {status:'ready'|'partial';overdue:number;approaching:number;atLimit:boolean}
+  | {status:'unavailable';overdue:null;approaching:null;atLimit:false};
 
 export type AdminOversiktPayload = {
-  updatedAt: string;
-  drafts: {
-    status: 'ready' | 'unavailable';
-    items: AdminOversiktDraftTypeSummary[];
-    totalPending: number;
+  updatedAt:string;
+  drafts:AdminOversiktDrafts;
+  health:{
+    updatedAt:string;
+    n8n:OverviewN8n;
+    glitchtip:OverviewGlitchTip;
+    uptime:OverviewUptime;
+    localAi:OverviewLocalAi;
   };
-  health: SystemHealthSnapshot;
-  rybbit: AdminOversiktRybbitActivity;
-  votes: AdminOversiktVoteActivity;
-  personvern: {
-    status: 'ready' | 'unavailable';
-    alerts: AdminOversiktPersonvernAlert[];
-  };
+  rybbit:{last24Hours:OverviewRybbit;last7Days:OverviewRybbit};
+  votes:AdminOversiktVoteActivity;
+  personvern:AdminOversiktPersonvern;
 };

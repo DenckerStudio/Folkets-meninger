@@ -25,6 +25,8 @@ export type AdminRecommendationsCardState =
 type AdminRecommendationsCardProps = {
   state: AdminRecommendationsCardState;
   onStatTabRequest?: (tab: AdminStatistikkTabAction) => void;
+  compact?: boolean;
+  onRetry?: () => void;
 };
 
 function isLoadingState(
@@ -92,7 +94,7 @@ function RecommendationActionControl({
   );
 }
 
-export function AdminRecommendationsCard({ state, onStatTabRequest }: AdminRecommendationsCardProps) {
+export function AdminRecommendationsCard({ state, onStatTabRequest, compact=false, onRetry }: AdminRecommendationsCardProps) {
   if (isLoadingState(state)) {
     return (
       <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-sm">
@@ -111,6 +113,7 @@ export function AdminRecommendationsCard({ state, onStatTabRequest }: AdminRecom
         <p className="mt-2 text-sm text-muted-foreground" role="status">
           Kunne ikke laste anbefalinger akkurat nå.
         </p>
+        {onRetry && <button type="button" onClick={onRetry} className="mt-2 min-h-11 rounded-lg border border-border px-3 text-sm font-medium">Prøv igjen</button>}
       </div>
     );
   }
@@ -125,14 +128,15 @@ export function AdminRecommendationsCard({ state, onStatTabRequest }: AdminRecom
   const generatedLabel = snapshot
     ? formatRecommendationsGeneratedAtOslo(snapshot.generatedAt)
     : null;
-  const groups = snapshot ? groupRecommendationsByKind(snapshot.items) : [];
+  const selected = snapshot ? (compact ? [...snapshot.items].sort((a,b)=>a.priority-b.priority).slice(0,3) : snapshot.items) : [];
+  const groups = groupRecommendationsByKind(selected);
 
   return (
-    <div className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-sm lg:sticky lg:top-4 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
+    <div className={cn("min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm", !compact && "lg:sticky lg:top-4 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto")}>
       <div className="space-y-1">
         <h2 className="text-sm font-semibold text-foreground">Anbefalinger</h2>
         <p className="text-xs text-muted-foreground">
-          Lages automatisk hver morgen basert på besøkstallene.
+          Lages automatisk hver morgen basert på besøkstallene. Forslag, ikke publiserte beslutninger.
         </p>
         {snapshot && generatedLabel ? (
           <p className="text-xs text-muted-foreground">Generert {generatedLabel} (Europe/Oslo)</p>
@@ -192,6 +196,7 @@ export function AdminRecommendationsCard({ state, onStatTabRequest }: AdminRecom
           ))}
         </div>
       )}
+      {compact && snapshot && snapshot.items.length > selected.length && <p className="mt-4 text-sm text-muted-foreground">Viser {selected.length} av {snapshot.items.length} forslag. <Link href="/dashboard/admin/statistikk" className="font-medium text-brand hover:underline">Mer i statistikk</Link></p>}
     </div>
   );
 }
