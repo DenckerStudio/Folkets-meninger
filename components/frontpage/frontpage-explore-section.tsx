@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { FRONTPAGE_EXPLORE_CARDS, FRONTPAGE_SECTION } from '@/lib/landing/frontpage-copy';
 import { cn } from '@/lib/utils';
+import { routes } from '@/lib/routes';
 import { FrontpageSection, frontpageFocusRing } from '@/components/frontpage/frontpage-section';
 
 const ICONS = {
@@ -59,6 +60,11 @@ export function FrontpageExploreSection() {
           );
         })}
       </WebAnimatedGroup>
+      <nav aria-label="Delta i demokratiet" className="flex flex-wrap gap-x-6 gap-y-2">
+        <Link href={routes.folketsMeninger} className={cn(frontpageFocusRing, 'inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline')}>Delta i diskusjonen <ArrowRight className="ml-1 h-4 w-4" aria-hidden /></Link>
+        <Link href={routes.avstemninger} className={cn(frontpageFocusRing, 'inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline')}>Utforsk avstemninger <ArrowRight className="ml-1 h-4 w-4" aria-hidden /></Link>
+        <Link href={routes.horinger} className={cn(frontpageFocusRing, 'inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline')}>Høringer <ArrowRight className="ml-1 h-4 w-4" aria-hidden /></Link>
+      </nav>
     </FrontpageSection>
   );
 }

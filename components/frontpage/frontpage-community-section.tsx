@@ -10,7 +10,7 @@ import type { LandingHeroOpenPoll, LandingOpenPollsSnapshot } from '@/lib/landin
 import { FRONTPAGE_SECTION } from '@/lib/landing/frontpage-copy';
 import { routes } from '@/lib/routes';
 import { cn, formatNumber } from '@/lib/utils';
-import { FrontpageEmptyState, frontpageFocusRing } from '@/components/frontpage/frontpage-section';
+import { frontpageFocusRing } from '@/components/frontpage/frontpage-section';
 import { GlossaryRichText } from '@/components/glossary/glossary-rich-text';
 
 type FrontpageCommunitySectionProps = {
@@ -18,8 +18,6 @@ type FrontpageCommunitySectionProps = {
   polls: FrontpagePollCard[];
   pollsSnapshot: LandingOpenPollsSnapshot | null;
   heroPoll: LandingHeroOpenPoll | null;
-  opinionsFailed?: boolean;
-  pollsFailed?: boolean;
 };
 
 function OpinionCard({ opinion }: { opinion: FrontpageOpinionCard }) {
@@ -60,7 +58,7 @@ function PollListCard({ poll }: { poll: FrontpagePollCard }) {
     >
       <span className="font-medium text-foreground line-clamp-2">{poll.title}</span>
       <span className="mt-1 text-xs text-muted-foreground">
-        {poll.deadlineLabel ? `Frist ${poll.deadlineLabel}` : 'Åpen avstemning'}
+        {poll.closed ? 'Avsluttet' : poll.deadlineLabel ? `Frist ${poll.deadlineLabel}` : 'Åpen avstemning'}
         {poll.totalVotes != null ? (
           <>
             {' · '}
@@ -79,93 +77,54 @@ export function FrontpageCommunitySection({
   polls,
   pollsSnapshot,
   heroPoll,
-  opinionsFailed,
-  pollsFailed,
 }: FrontpageCommunitySectionProps) {
-  const listPolls = heroPoll ? polls.filter((poll) => poll.id !== heroPoll.pollId) : polls;
+  const showHero = !!(heroPoll && pollsSnapshot && polls.some((poll) => !poll.closed && poll.id === heroPoll.pollId));
+  const listPolls = showHero ? polls.filter((poll) => poll.id !== heroPoll?.pollId) : polls;
+  const closed = polls.length > 0 && polls.every((poll) => poll.closed);
+  if (!opinions.length && !polls.length) return null;
 
   return (
-    <div className="grid gap-12 lg:grid-cols-2 lg:gap-10">
-      <section aria-labelledby="frontpage-opinions" className="space-y-5">
+    <div className={cn('grid gap-12 lg:gap-10', opinions.length > 0 && polls.length > 0 && 'lg:grid-cols-2')}>
+      {opinions.length > 0 && <section aria-labelledby="frontpage-opinions" className="space-y-5">
         <div className="space-y-1">
           <h2 id="frontpage-opinions" className="text-2xl font-bold tracking-tight text-foreground">
             {FRONTPAGE_SECTION.communityTitle}
           </h2>
-          <p className="text-sm text-muted-foreground">Les hva folk debatterer — og del din egen mening.</p>
+          <p className="text-sm text-muted-foreground">Les hva folk debatterer og del din egen mening.</p>
         </div>
-        {opinionsFailed ? (
-          <FrontpageEmptyState
-            title="Kunne ikke laste"
-            action={{ href: routes.folketsMeninger, label: 'Gå til debatten' }}
-          >
-            Kunne ikke laste meninger akkurat nå.
-          </FrontpageEmptyState>
-        ) : opinions.length ? (
-          <WebAnimatedGroup as="div" asChild="div" preset="slide" className="grid gap-4 sm:grid-cols-2">
-            {opinions.map((opinion) => (
-              <OpinionCard key={opinion.id} opinion={opinion} />
-            ))}
-          </WebAnimatedGroup>
-        ) : (
-          <FrontpageEmptyState action={{ href: routes.folketsMeninger, label: 'Skriv en mening' }}>
-            Ingen meninger å vise ennå. Bli den første til å ta ordet.
-          </FrontpageEmptyState>
-        )}
-        <Link
-          href={routes.folketsMeninger}
-          className={cn(
-            frontpageFocusRing,
-            'inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline',
-          )}
-        >
+        <WebAnimatedGroup as="div" asChild="div" preset="slide" className="grid gap-4 sm:grid-cols-2">
+          {opinions.map((opinion) => <OpinionCard key={opinion.id} opinion={opinion} />)}
+        </WebAnimatedGroup>
+        <Link href={routes.folketsMeninger} className={cn(frontpageFocusRing, 'inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline')}>
           Se alle meninger <ArrowRight className="ml-1 h-4 w-4" aria-hidden />
         </Link>
-      </section>
+      </section>}
 
-      <section aria-labelledby="frontpage-polls" className="space-y-5">
+      {polls.length > 0 && <section aria-labelledby="frontpage-polls" className="space-y-5">
         <div className="space-y-1">
           <h2 id="frontpage-polls" className="text-2xl font-bold tracking-tight text-foreground">
-            {FRONTPAGE_SECTION.pollsTitle}
+            {closed ? 'Avsluttede avstemninger' : FRONTPAGE_SECTION.pollsTitle}
           </h2>
-          <p className="text-sm text-muted-foreground">Stem med Nei, Blank eller Ja — uten at navnet vises.</p>
+          <p className="text-sm text-muted-foreground">
+            {closed ? 'Se tidligere avstemninger og resultatene der det er tilstrekkelig datagrunnlag.' : 'Stem med Nei, Blank eller Ja uten at navnet vises.'}
+          </p>
         </div>
-        {pollsFailed ? (
-          <FrontpageEmptyState
-            title="Kunne ikke laste"
-            action={{ href: routes.avstemninger, label: 'Gå til avstemninger' }}
-          >
-            Avstemninger er midlertidig utilgjengelige.
-          </FrontpageEmptyState>
-        ) : (
-          <div className="space-y-4">
-            {heroPoll && pollsSnapshot ? (
-              <div className="rr-block rounded-2xl border border-border bg-card p-1">
-                <HeroOpenPollCard snapshot={pollsSnapshot} heroPoll={heroPoll} />
-              </div>
-            ) : null}
-            {listPolls.length ? (
-              <div className="space-y-2">
-                {listPolls.map((poll) => (
-                  <PollListCard key={poll.id} poll={poll} />
-                ))}
-              </div>
-            ) : !heroPoll ? (
-              <FrontpageEmptyState action={{ href: routes.avstemninger, label: 'Se avstemninger' }}>
-                Ingen åpne avstemninger akkurat nå.
-              </FrontpageEmptyState>
-            ) : null}
-          </div>
-        )}
-        <Link
-          href={routes.avstemninger}
-          className={cn(
-            frontpageFocusRing,
-            'inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline',
+        <div className="space-y-4">
+          {showHero && heroPoll && pollsSnapshot && (
+            <div className="rr-block rounded-2xl border border-border bg-card p-1">
+              <HeroOpenPollCard snapshot={pollsSnapshot} heroPoll={heroPoll} />
+            </div>
           )}
-        >
+          {listPolls.length > 0 && (
+            <div className={cn('grid gap-2', !opinions.length && !showHero && 'sm:grid-cols-2 lg:grid-cols-3')}>
+              {listPolls.map((poll) => <PollListCard key={poll.id} poll={poll} />)}
+            </div>
+          )}
+        </div>
+        <Link href={routes.avstemninger} className={cn(frontpageFocusRing, 'inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline')}>
           Alle avstemninger <ArrowRight className="ml-1 h-4 w-4" aria-hidden />
         </Link>
-      </section>
+      </section>}
     </div>
   );
 }

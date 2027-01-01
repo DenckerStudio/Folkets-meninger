@@ -4,14 +4,12 @@ import Link from 'next/link';
 import { WebAnimatedGroup } from '@/components/motion/web/web-animated-group';
 import type { FrontpageVoteringStripItem } from '@/lib/landing/frontpage-data';
 import { FRONTPAGE_SECTION } from '@/lib/landing/frontpage-copy';
-import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 import { formatNumber } from '@/lib/utils';
-import { FrontpageEmptyState, FrontpageSection, frontpageFocusRing } from '@/components/frontpage/frontpage-section';
+import { FrontpageSection, frontpageFocusRing } from '@/components/frontpage/frontpage-section';
 
 type FrontpageVoteringStripProps = {
   items: FrontpageVoteringStripItem[];
-  loadFailed?: boolean;
 };
 
 function VoteringSplitBar({ forCount, motCount }: { forCount: number; motCount: number }) {
@@ -63,21 +61,14 @@ function VoteringStripCard({ item }: { item: FrontpageVoteringStripItem }) {
   );
 }
 
-export function FrontpageVoteringStrip({ items, loadFailed }: FrontpageVoteringStripProps) {
+export function FrontpageVoteringStrip({ items }: FrontpageVoteringStripProps) {
+  if (!items.length) return null;
   return (
     <FrontpageSection
       id="frontpage-voteringer"
       title={FRONTPAGE_SECTION.voteringStrip}
-      description="Nylige voteringer i Stortinget — med utfallsmerke og fordeling."
+      description="Registrerte voteringer i Stortinget de siste 60 dagene. Hvert kort viser dato og fordelingen i den konkrete voteringen."
     >
-      {loadFailed ? (
-        <FrontpageEmptyState
-          title="Kunne ikke laste"
-          action={{ href: routes.saker, label: 'Se saker' }}
-        >
-          Voteringsoversikten er midlertidig utilgjengelig.
-        </FrontpageEmptyState>
-      ) : items.length ? (
         <WebAnimatedGroup
           as="ul"
           asChild="li"
@@ -88,11 +79,6 @@ export function FrontpageVoteringStrip({ items, loadFailed }: FrontpageVoteringS
             <VoteringStripCard key={item.issueId} item={item} />
           ))}
         </WebAnimatedGroup>
-      ) : (
-        <FrontpageEmptyState action={{ href: routes.denneUka, label: 'Se ukeoversikt' }}>
-          Ingen nylige voteringer i perioden vi viser her.
-        </FrontpageEmptyState>
-      )}
     </FrontpageSection>
   );
 }
