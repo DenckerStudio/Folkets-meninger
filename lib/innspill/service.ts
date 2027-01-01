@@ -244,7 +244,10 @@ export async function packageOpinionInnspill(options: {
     throw new Error('Meningen er ikke knyttet til en sak');
   }
 
-  const hearing = await findHearingLinkForSak(opinion.stortingetIssueId);
+  const hearing = await findHearingLinkForSak(
+    opinion.stortingetIssueId,
+    innspill.stortingetHearingId ?? undefined,
+  );
   const pkg = buildOpinionInnspillPackage({
     innspill,
     opinion,

@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   buildOpinionInnspillPackage,
   canPackageOpinionInnspill,
@@ -61,6 +63,29 @@ function testPackageShape() {
   assert.ok(pkg.disclaimer.includes('stortinget.no'));
 }
 
+function testBoundHearing() {
+  const linked = record({
+    stortingetHearingId: 'h1', hearingDeadlineAt: '2026-02-01T00:00:00.000Z',
+  });
+  const hearing = {
+    id: 'h1', title: 'Riktig høring', komite: null,
+    deadlineAt: '2026-03-01T00:00:00.000Z', deadlineLabel: null, open: true,
+  };
+  const input = { innspill: linked, opinion, sakId: '999', sakTitle: 'Parkeringsavgift' };
+  const exact = buildOpinionInnspillPackage({ ...input, hearing });
+  assert.equal(exact.hearing.id, 'h1');
+  assert.equal(exact.hearing.deadlineAt, hearing.deadlineAt);
+  const noCurrentDeadline = buildOpinionInnspillPackage({
+    ...input, hearing: { ...hearing, open: false, deadlineAt: null },
+  });
+  assert.equal(noCurrentDeadline.hearing.id, 'h1');
+  assert.equal(noCurrentDeadline.hearing.deadlineAt, null);
+  assert.throws(() => buildOpinionInnspillPackage({ ...input, hearing: { ...hearing, id: 'h2' } }), /kunne ikke verifiseres/);
+  assert.throws(() => buildOpinionInnspillPackage({ ...input, hearing: null }), /kunne ikke verifiseres/);
+  const generic = buildOpinionInnspillPackage({ ...input, innspill: record(), hearing: null });
+  assert.deepEqual(generic.hearing, { id: null, title: null, komite: null, deadlineAt: null });
+}
+
 function testMarkdownIncludesPoints() {
   const pkg = buildOpinionInnspillPackage({
     innspill: record({ supportCount: 12, status: 'threshold_met' }),
@@ -113,7 +138,13 @@ function testStatusLabels() {
   assert.equal(innspillStatusLabel('withdrawn'), 'Trukket');
 }
 
+// Keep the exact linked ID on the actual report entry point, not just the pure builder.
+const serviceSource = readFileSync(join(process.cwd(), 'lib/innspill/service.ts'), 'utf8');
+const packageSource = serviceSource.slice(serviceSource.indexOf('export async function packageOpinionInnspill'), serviceSource.indexOf('export async function packageReadyOpinionInnspill'));
+assert.match(packageSource, /findHearingLinkForSak\(\s*opinion.stortingetIssueId,\s*innspill.stortingetHearingId \?\? undefined/);
+assert.ok(packageSource.indexOf('buildOpinionInnspillPackage(') < packageSource.indexOf('triggerHearingInnspillWebhook('));
 testPackageShape();
+testBoundHearing();
 testMarkdownIncludesPoints();
 testMarkdownWithoutPoints();
 testCanPackage();
