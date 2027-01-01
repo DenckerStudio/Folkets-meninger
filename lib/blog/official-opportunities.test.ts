@@ -29,7 +29,7 @@ assert.deepEqual(result.candidates.map(c => c.nextAction), [
   'recover_existing', 'assess_update', 'investigate_source', 'investigate_source', 'verify_coverage',
 ]);
 assert.equal(result.candidates[7]?.sourceDateKind, 'registered_deadline');
-assert.match(result.candidates[7]?.officialUrl ?? '', /^https:\/\/www\.stortinget\.no\/no\/Hva-skjer-pa-Stortinget\/Horing\/\?p=8$/);
+assert.match(result.candidates[7]?.officialUrl ?? '', /^https:\/\/www\.stortinget\.no\/no\/Hva-skjer-pa-Stortinget\/Horing\/horing\/\?h=8$/);
 assert.equal(result.candidates[0]?.sourceDateKind, 'last_updated');
 assert.equal(result.candidates[0]?.sourceState, 'pending');
 for (const key of ['casesAvailable', 'hearingsAvailable', 'coverageAvailable'] as const) {
