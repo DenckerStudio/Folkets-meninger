@@ -17,6 +17,7 @@ export type BlogOpsListedDraft = {
   reviewState: BlogPostReviewState;
   sourceEvent: string | null;
   updatedAt: string | null;
+  expiredAt?: string | null;
   title?: string | null;
 };
 
@@ -62,6 +63,7 @@ export async function cmsBlogOpsListBySourceEventPrefix(
         reviewState,
         sourceEvent: row.sourceEvent ?? null,
         updatedAt: row.updatedAt ?? null,
+        expiredAt: row.expiredAt === null || typeof row.expiredAt === 'string' ? row.expiredAt : undefined,
         title: typeof row.title === 'string' ? row.title : null,
       };
     });

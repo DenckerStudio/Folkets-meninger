@@ -11,6 +11,7 @@ export type PostLookupHit = {
   reviewState?: PostReviewState;
   sourceEvent?: string;
   updatedAt?: string;
+  expiredAt?: string | null;
   title?: string;
 };
 
@@ -113,6 +114,7 @@ export async function findPostsBySourceEventPrefix(
     const row = doc as {
       sourceEvent?: string;
       updatedAt?: string;
+      expiredAt?: string | null;
       slug?: string;
       _status?: string;
       title?: string;
@@ -125,6 +127,7 @@ export async function findPostsBySourceEventPrefix(
       reviewState: resolveReviewState(row),
       sourceEvent: typeof row.sourceEvent === 'string' ? row.sourceEvent : undefined,
       updatedAt: typeof row.updatedAt === 'string' ? row.updatedAt : undefined,
+      expiredAt: typeof row.expiredAt === 'string' ? row.expiredAt : row.expiredAt == null ? null : undefined,
       title: typeof row.title === 'string' ? row.title : undefined,
     });
   }

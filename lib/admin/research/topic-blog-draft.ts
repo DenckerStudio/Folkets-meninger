@@ -34,6 +34,7 @@ export type ResearchTopicBlogDraftRef = {
   reviewState: 'ny' | 'til_vurdering' | 'godkjent' | 'avvist' | null;
   sourceEvent: string | null;
   updatedAt: string | null;
+  expiredAt?: string | null;
 };
 
 export function researchTopicBlogSourceEventPrefix(requestId: string): string {
@@ -46,7 +47,7 @@ export async function listResearchTopicBlogDrafts(requestId: string): Promise<{
 }> {
   const prefix = researchTopicBlogSourceEventPrefix(requestId);
   const listed = await cmsBlogOpsListBySourceEventPrefix(prefix);
-  if (listed === null) {
+  if (listed === null || listed.some((row) => row.sourceEvent !== prefix && !row.sourceEvent?.startsWith(`${prefix}:`))) {
     return { drafts: [], lookupFailed: true };
   }
   return {
@@ -59,6 +60,7 @@ export async function listResearchTopicBlogDrafts(requestId: string): Promise<{
       reviewState: row.reviewState,
       sourceEvent: row.sourceEvent,
       updatedAt: row.updatedAt,
+      expiredAt: row.expiredAt,
     })),
   };
 }

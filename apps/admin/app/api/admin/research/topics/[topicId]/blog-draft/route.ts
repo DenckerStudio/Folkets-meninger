@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin/gate';
+import { classifyResearchBlogDraftLifecycle } from '@/lib/admin/research/blog-draft-lifecycle';
 import {
   researchTopicBlogBlockingMessage,
   researchTopicBlogCanCreate,
@@ -25,6 +26,7 @@ function serializeDraft(row: ResearchTopicBlogDraftRef) {
     slug: row.slug,
     admin_url: row.adminUrl,
     cms_status: row.cmsStatus,
+    lifecycle: classifyResearchBlogDraftLifecycle(row),
     source_event: row.sourceEvent,
     updated_at: row.updatedAt,
   };
@@ -132,6 +134,7 @@ export async function POST(request: Request, context: RouteContext) {
       slug: primary.slug,
       admin_url: primary.adminUrl,
       cms_status: primary.cmsStatus,
+      lifecycle: classifyResearchBlogDraftLifecycle(primary),
       needs_confirm_for_new: true,
       other_drafts: other.map(serializeDraft),
     });
