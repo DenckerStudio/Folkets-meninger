@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { classifyResearchBlogDraftLifecycle as classify, researchBlogDraftLifecycleLabel } from './blog-draft-lifecycle';
+const base = { cmsStatus: 'draft', reviewState: 'ny' };
+assert.equal(classify({ ...base, expiredAt: null }), 'active');
+assert.equal(classify({ ...base, expiredAt: '2026-12-28T10:00:00Z' }), 'expired');
+assert.equal(classify(base), 'unknown');
+assert.equal(classify({ ...base, expiredAt: null, reviewState: null }), 'unknown');
+assert.equal(classify({ ...base, expiredAt: 'broken' }), 'unknown');
+assert.equal(classify({ ...base, expiredAt: null, reviewState: 'avvist' }), 'rejected');
+assert.equal(classify({ ...base, cmsStatus: 'published', expiredAt: '2026-12-28T10:00:00Z' }), 'published');
+assert.equal(classify({ ...base, cmsStatus: 'unknown', expiredAt: null }), 'unknown');
+assert.equal(researchBlogDraftLifecycleLabel('expired'), 'Utløpt utkast');
+assert.equal(researchBlogDraftLifecycleLabel(undefined), 'Status ukjent');
+console.log('blog-draft-lifecycle.test.ts: ok');

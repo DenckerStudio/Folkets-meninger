@@ -42,6 +42,7 @@ export async function POST(request: Request) {
       reviewState: hit.reviewState ?? null,
       sourceEvent: hit.sourceEvent ?? null,
       updatedAt: hit.updatedAt ?? null,
+      expiredAt: hit.expiredAt,
       title: hit.title ?? null,
     })),
   });

@@ -25,6 +25,7 @@ const payload = {
               _status: 'draft',
               sourceEvent: 'research_topic:abc',
               updatedAt: '2026-11-03T12:00:00.000Z',
+              expiredAt: '2026-11-10T12:00:00.000Z',
             },
           ],
         };
@@ -55,6 +56,8 @@ void (async () => {
   const listed = await findPostsBySourceEventPrefix(payload, 'research_topic:abc');
   assert.equal(listed.length, 2);
   assert.equal(listed[0]?.slug, 'nyest');
+  assert.equal(listed[0]?.expiredAt, null);
+  assert.equal(listed[1]?.expiredAt, '2026-11-10T12:00:00.000Z');
   assert.match(calls[0] ?? '', /^prefix:/);
 
   console.log('cms/src/lib/postLookup.test.ts ok');

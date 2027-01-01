@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+import { OfficialCandidatesSection } from '@/components/admin/editorial-insight/official-candidates-section';
 import { PageHeader } from '@/components/page-header';
 import { EditorialInsightClient } from '@/components/admin/editorial-insight/editorial-insight-client';
 import {
@@ -25,6 +27,9 @@ export default async function AdminEditorialInsightPage({
         title="Hva lurer folk på?"
         description="Lesemønstre, søk og tilbakemeldinger — kun for redaksjonell vurdering. «Lag utkast» oppretter aldri publisering automatisk."
       />
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Henter redaksjonelle muligheter fra Stortinget…</p>}>
+        <OfficialCandidatesSection />
+      </Suspense>
       <EditorialInsightClient />
       <AdminPlacementOpsToolsSection
         placement="innsikt"

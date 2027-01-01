@@ -8,10 +8,12 @@ import { buttonVariants } from '@/components/ui/button';
 import type { ResearchTopicRow } from '@/lib/admin/research/topic-types';
 import { researchTopicBlogCanCreate } from '@/lib/admin/research/topic-blog-draft-client';
 import { cn } from '@/lib/utils';
+import { routes } from '@/lib/routes';
+import { researchBlogDraftLifecycleLabel } from '@/lib/admin/research/blog-draft-lifecycle';
 
 type DraftState = {
   adminUrl: string;
-  cmsStatus: string;
+  lifecycle?: string;
   slug: string;
 };
 
@@ -33,16 +35,17 @@ export function ResearchTopicBlogDraftPanel({ topic }: { topic: ResearchTopicRow
       primary_draft?: {
         admin_url: string;
         cms_status: string;
+        lifecycle?: string;
         slug: string;
       } | null;
-      other_drafts?: { admin_url: string; cms_status: string; slug: string }[];
+      other_drafts?: { admin_url: string; cms_status: string; lifecycle?: string; slug: string }[];
       cms_lookup_failed?: boolean;
     }) => {
       setCmsLookupFailed(body.cms_lookup_failed === true);
       if (body.primary_draft?.admin_url) {
         setPrimaryDraft({
           adminUrl: body.primary_draft.admin_url,
-          cmsStatus: body.primary_draft.cms_status,
+          lifecycle: body.primary_draft.lifecycle,
           slug: body.primary_draft.slug,
         });
       } else {
@@ -53,7 +56,7 @@ export function ResearchTopicBlogDraftPanel({ topic }: { topic: ResearchTopicRow
           .filter((row) => Boolean(row.admin_url))
           .map((row) => ({
             adminUrl: row.admin_url,
-            cmsStatus: row.cms_status,
+            lifecycle: row.lifecycle,
             slug: row.slug,
           })),
       );
@@ -217,7 +220,7 @@ export function ResearchTopicBlogDraftPanel({ topic }: { topic: ResearchTopicRow
                 'min-h-11 gap-1.5',
               )}
             >
-              Åpne utkast
+              Åpne i CMS
               <ExternalLink className="size-4 shrink-0" aria-hidden />
             </Link>
           ) : null}
@@ -248,8 +251,15 @@ export function ResearchTopicBlogDraftPanel({ topic }: { topic: ResearchTopicRow
 
       {!lookupLoading && primaryDraft ? (
         <p className="text-xs text-muted-foreground">
-          Siste utkast i CMS:{' '}
-          {primaryDraft.cmsStatus === 'published' ? 'publisert' : 'utkast'} ({primaryDraft.slug})
+          Siste blogginnhold i CMS: {researchBlogDraftLifecycleLabel(primaryDraft.lifecycle)} ({primaryDraft.slug})
+        </p>
+      ) : null}
+
+      {!lookupLoading && [primaryDraft, ...otherDrafts].some((draft) => draft?.lifecycle === 'expired') ? (
+        <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-sm text-muted-foreground">
+          Et tidligere utkast har utløpt. Vurder å gjenopprette eller oppdatere det i{' '}
+          <Link href={routes.adminGodkjenning} className="font-medium text-brand underline">utkastkøens arkiv</Link>{' '}
+          før du lager en ny variant. Det publiseres ikke automatisk.
         </p>
       ) : null}
 
@@ -265,7 +275,7 @@ export function ResearchTopicBlogDraftPanel({ topic }: { topic: ResearchTopicRow
                   rel="noopener noreferrer"
                   className="inline-flex min-h-9 items-center gap-1 text-xs text-brand hover:underline"
                 >
-                  {draft.slug}
+                  {draft.slug} · {researchBlogDraftLifecycleLabel(draft.lifecycle)}
                   <ExternalLink className="size-3 shrink-0" aria-hidden />
                 </Link>
               </li>
@@ -286,7 +296,7 @@ export function ResearchTopicBlogDraftPanel({ topic }: { topic: ResearchTopicRow
           if (!pending) setConfirmNewOpen(false);
         }}
         title="Nytt bloggutkast?"
-        description="Et utkast finnes allerede for denne briefen. Vil du lage et ekstra utkast? Det eksisterende utkastet blir stående uendret."
+        description="Det finnes allerede blogginnhold for denne briefen. Vurder tidligere innhold før du lager en ekstra variant. Eksisterende innhold blir stående uendret."
         size="md"
         className="sm:max-w-md"
         footer={
