@@ -52,11 +52,13 @@ export default async function OpinionDetailPage({ params }: PageProps) {
   const opinion = await getCitizenOpinion(id, user?.id ?? null);
   if (!opinion) notFound();
 
-  const [innspill, hearing, endorsed] = await Promise.all([
+  const [innspill, endorsed] = await Promise.all([
     getOpinionInnspill(id),
-    opinion.stortingetIssueId ? findHearingLinkForSak(opinion.stortingetIssueId) : Promise.resolve(null),
     userEndorsedOpinionInnspillIds(user?.id ?? null, [id]),
   ]);
+  const hearing = opinion.stortingetIssueId
+    ? await findHearingLinkForSak(opinion.stortingetIssueId, innspill?.stortingetHearingId ?? undefined)
+    : null;
 
   return (
     <GlossaryPublicScope>
@@ -68,8 +70,7 @@ export default async function OpinionDetailPage({ params }: PageProps) {
         supportCount: innspill?.supportCount ?? 0,
         supportThreshold: innspill?.supportThreshold ?? 0,
         packagedAt: innspill?.packagedAt ?? null,
-        hearingTitle: hearing?.title ?? null,
-        hearingDeadlineLabel: hearing?.deadlineLabel ?? null,
+        hearing,
         endorsedByViewer: endorsed.has(id),
       }}
     />

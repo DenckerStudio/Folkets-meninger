@@ -8,6 +8,8 @@ import { useAuth } from '@/hooks/use-auth';
 import { innspillStatusLabel } from '@/lib/innspill/types';
 import { routes } from '@/lib/routes';
 import { formatNumber } from '@/lib/utils';
+import { OpinionHearingParticipation } from './opinion-hearing-participation';
+import type { OpinionInnspillHearingLink } from '@/lib/innspill/types';
 
 type OpinionInnspillPanelProps = {
   opinionId: string;
@@ -16,8 +18,7 @@ type OpinionInnspillPanelProps = {
   status: string | null;
   supportCount: number;
   supportThreshold: number;
-  hearingTitle: string | null;
-  hearingDeadlineLabel: string | null;
+  hearing: OpinionInnspillHearingLink | null;
   endorsedByViewer: boolean;
   packagedAt: string | null;
 };
@@ -29,8 +30,7 @@ export function OpinionInnspillPanel({
   status,
   supportCount,
   supportThreshold,
-  hearingTitle,
-  hearingDeadlineLabel,
+  hearing,
   endorsedByViewer,
   packagedAt,
 }: OpinionInnspillPanelProps) {
@@ -93,16 +93,14 @@ export function OpinionInnspillPanel({
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Er denne meningen konkret nok til et innspill? Fremm den, så samler vi støtte fra andre
-          innbyggere før den pakkes og sendes videre.
+          innbyggere. Når støtteterskelen er nådd, kan det klargjøres et samlet innspill.
         </p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Offisielt innspill sendes alltid via stortinget.no — dette er et borgeraggregat.
-        </p>
+        <OpinionHearingParticipation hearing={hearing} />
         <button
           type="button"
           onClick={submit}
           disabled={busy}
-          className="mt-3 inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-foreground hover:bg-brand/90 disabled:opacity-60"
+          className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-foreground hover:bg-brand/90 disabled:opacity-60"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSignature className="h-4 w-4" />}
           Fremm som innspill
@@ -133,12 +131,7 @@ export function OpinionInnspillPanel({
         </span>
       </div>
 
-      {hearingTitle ? (
-        <p className="mt-2 text-sm text-muted-foreground">
-          Høring: {hearingTitle}
-          {hearingDeadlineLabel ? ` — innspillsfrist ${hearingDeadlineLabel}` : ''}
-        </p>
-      ) : null}
+      <OpinionHearingParticipation hearing={hearing} />
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <div className="min-w-[10rem] flex-1">
@@ -148,7 +141,15 @@ export function OpinionInnspillPanel({
               {formatNumber(supportCount)} av {formatNumber(supportThreshold)}
             </span>
           </div>
-          <div className="mt-1 h-2 overflow-hidden rounded-full bg-muted">
+          <div
+            className="mt-1 h-2 overflow-hidden rounded-full bg-muted"
+            role="progressbar"
+            aria-label="Støtte til terskel"
+            aria-valuemin={0}
+            aria-valuemax={Math.max(1, supportThreshold)}
+            aria-valuenow={Math.max(0, Math.min(supportCount, Math.max(1, supportThreshold)))}
+            aria-valuetext={`${formatNumber(supportCount)} av ${formatNumber(supportThreshold)}`}
+          >
             <div
               className="h-full rounded-full bg-brand transition-[width]"
               style={{
@@ -166,8 +167,8 @@ export function OpinionInnspillPanel({
             data-chat-action={endorsedByViewer ? 'unendorse-innspill' : 'endorse-innspill'}
             className={
               endorsedByViewer
-                ? 'inline-flex items-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-foreground hover:border-brand/40'
-                : 'inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-foreground hover:bg-brand/90'
+                ? 'inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-foreground hover:border-brand/40'
+                : 'inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-foreground hover:bg-brand/90'
             }
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
@@ -178,17 +179,14 @@ export function OpinionInnspillPanel({
 
       {status === 'threshold_met' ? (
         <p className="mt-2 text-xs text-muted-foreground">
-          Terskelen er nådd. Innspillet pakkes og sendes videre ved neste kjøring.
+          Terskelen er nådd. Et samlet innspill kan nå klargjøres.
         </p>
       ) : null}
       {status === 'packaged' && packagedAt ? (
         <p className="mt-2 text-xs text-muted-foreground">
-          Pakket {formatDate(packagedAt)}.
+          Klargjort {formatDate(packagedAt)}.
         </p>
       ) : null}
-      <p className="mt-2 text-xs text-muted-foreground">
-        Et innspill fra Folkets Meninger er ikke sendt inn via Stortingets system.
-      </p>
       {error ? <p className="mt-2 text-sm text-destructive">{error}</p> : null}
     </section>
   );

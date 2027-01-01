@@ -3,6 +3,7 @@ import {
   compareHoringerByInnspillDeadline,
   compareHoringerByStartDateDesc,
   findHoringerForSak,
+  selectHoringForSak,
   formatInnspillFristFromDays,
   formatHoringInnspillFristLabel,
   formatStortingetDate,
@@ -143,3 +144,15 @@ assert.deepEqual(
 );
 
 console.log('stortinget-horinger.test.ts: ok');
+
+const linkedHearingNow = new Date('2027-01-01T12:00:00Z');
+const linkedHearingFixtures = [
+  { id: 'closed', horing_status: 'Avholdt', horing_sak_info_liste: [{ sak_id: 12 }] },
+  { id: 'open', horing_status: 'Aktiv', innspillsfrist: '2027-02-01T12:00:00Z', horing_sak_info_liste: [{ sak_id: 12 }] },
+  { id: 'other', horing_status: 'Aktiv', innspillsfrist: '2027-02-01T12:00:00Z', horing_sak_info_liste: [{ sak_id: 13 }] },
+];
+assert.equal(selectHoringForSak(linkedHearingFixtures, '12', undefined, linkedHearingNow)?.id, 'open');
+assert.equal(selectHoringForSak(linkedHearingFixtures, '12', 'closed', linkedHearingNow)?.id, 'closed');
+assert.equal(selectHoringForSak(linkedHearingFixtures, '12', 'other', linkedHearingNow), null);
+assert.equal(selectHoringForSak(linkedHearingFixtures, '12', 'unknown', linkedHearingNow), null);
+assert.equal(selectHoringForSak(linkedHearingFixtures, '999', undefined, linkedHearingNow), null);
