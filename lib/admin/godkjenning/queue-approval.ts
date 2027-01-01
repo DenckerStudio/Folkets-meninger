@@ -12,7 +12,9 @@ export function editorialQueueStatusNeedsOwnerApproval(
   switch (contentType) {
     case 'blogginnlegg':
     case 'om-folkets-meninger':
-      return status === 'til_vurdering';
+      // Agentens CMS-rolle kan bare opprette nye utkast (ny). De må også
+      // være synlige for redaktøren; ingen automatisk publisering.
+      return status === 'til_vurdering' || status === 'ny';
     case 'some-utkast':
     case 'nyhetsbrev-utkast':
       return status === 'til_vurdering';

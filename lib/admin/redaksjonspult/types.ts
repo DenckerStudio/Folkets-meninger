@@ -47,6 +47,8 @@ export type EditorialQueueItem = {
   hint: string | null;
   /** Arkivvisning: rad fra godkjenning_queue_archive (Gjenopprett er mulig). */
   canRestoreFromQueueArchive?: boolean;
+  /** Utløpt CMS-bloggutkast; separat fra SQL-arkivet. */
+  canRestoreExpiredBlog?: boolean;
 };
 
 export function archiveVersion(item: Pick<EditorialQueueItem, 'sourceUpdatedAt' | 'updatedAt'>) {

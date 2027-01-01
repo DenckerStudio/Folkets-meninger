@@ -141,7 +141,7 @@ export async function loadGodkjenningQueueResponse(input: {
   includeExpiredBlog?: boolean;
 }): Promise<GodkjenningQueueLoadResult> {
   const rawItems = await fetchEditorialQueueItems({
-    includeExpiredBlog: input.includeExpiredBlog ?? false,
+    includeExpiredBlog: input.view === 'archive' || Boolean(input.includeExpiredBlog),
     includeAvvistBlog: input.view === 'archive',
     approvalQueueOnly: input.view === 'pending',
   });
@@ -177,7 +177,7 @@ export async function loadGodkjenningQueueResponse(input: {
       .filter((item) => !tableKeys.has(item.key))
       .map((item) => ({ ...item, canRestoreFromQueueArchive: false }));
     return {
-      items: [...fromTable, ...archiveItems],
+      items: mergeFilterAndSort([...fromTable, ...archiveItems], input.filters),
       weakItems: [],
       autoArchivedCount,
       autoArchivedKeys,
