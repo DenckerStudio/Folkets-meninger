@@ -347,16 +347,24 @@ export default async function HoringDetailPage({ params }: { params: Promise<{ i
             Innspill her er offentlige og viser fornavn og etternavn. De sendes ikke automatisk til
             Stortinget.
           </p>
-          <a
-            href={skriftligInnspillUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-foreground px-4 text-sm font-medium text-background hover:opacity-90 sm:w-auto"
-          >
-            Send innspill til Stortinget
-            <ExternalLink className="w-4 h-4" />
-          </a>
-          <p className="text-xs text-muted-foreground">Åpner høringsinnspill på stortinget.no.</p>
+          {open && innspillDeadline ? (
+            <>
+              <a
+                href={skriftligInnspillUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-foreground px-4 text-sm font-medium text-background hover:opacity-90 sm:w-auto"
+              >
+                Send innspill til Stortinget
+                <ExternalLink className="w-4 h-4" />
+              </a>
+              <p className="text-xs text-muted-foreground">Åpner høringsinnspill på stortinget.no.</p>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Det er ikke bekreftet en åpen innspillsfrist for denne høringen.
+            </p>
+          )}
         </div>
       </div>
 

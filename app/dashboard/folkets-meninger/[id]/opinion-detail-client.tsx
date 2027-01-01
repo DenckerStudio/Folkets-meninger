@@ -13,6 +13,7 @@ import { OpinionAuthorLabel } from '@/components/opinions/opinion-author-label';
 import { OpinionPointsList } from '@/components/opinions/opinion-points-list';
 import { StanceExpandModal } from '@/components/opinions/stance-expand-modal';
 import { useAuth } from '@/hooks/use-auth';
+import type { OpinionInnspillHearingLink } from '@/lib/innspill/types';
 import { formatOpinionDate, stanceLabel, STANCE_VISUAL } from '@/lib/opinions/labels';
 import { OPINION_REPLY_BODY_MIN, type OpinionDetail, type OpinionStance } from '@/lib/opinions/types';
 import { routes } from '@/lib/routes';
@@ -24,8 +25,7 @@ type OpinionInnspillView = {
   supportCount: number;
   supportThreshold: number;
   packagedAt: string | null;
-  hearingTitle: string | null;
-  hearingDeadlineLabel: string | null;
+  hearing: OpinionInnspillHearingLink | null;
   endorsedByViewer: boolean;
 };
 
@@ -132,8 +132,7 @@ export function OpinionDetailClient({ opinion, isAuthor, innspill }: OpinionDeta
         status={innspill.status}
         supportCount={innspill.supportCount}
         supportThreshold={innspill.supportThreshold}
-        hearingTitle={innspill.hearingTitle}
-        hearingDeadlineLabel={innspill.hearingDeadlineLabel}
+        hearing={innspill.hearing}
         endorsedByViewer={innspill.endorsedByViewer}
         packagedAt={innspill.packagedAt}
       />

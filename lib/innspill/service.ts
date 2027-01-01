@@ -7,7 +7,7 @@ import { getCitizenOpinion } from '@/lib/opinions/service';
 import { getAnonSupabase, getServiceSupabase } from '@/lib/supabase';
 import {
   fetchStortingetHoringer,
-  findHoringerForSak,
+  selectHoringForSak,
   formatHoringDeadlineSummary,
   getHoringInnspillDeadline,
   getHoringTitle,
@@ -115,11 +115,10 @@ export async function userEndorsedOpinionInnspillIds(
   return new Set((data ?? []).map((row) => String(row.opinion_id)));
 }
 
-export async function findHearingLinkForSak(sakId: string): Promise<OpinionInnspillHearingLink | null> {
+export async function findHearingLinkForSak(sakId: string, linkedHearingId?: string): Promise<OpinionInnspillHearingLink | null> {
   try {
     const hearings = await fetchStortingetHoringer();
-    const matches = findHoringerForSak(hearings, sakId);
-    const preferred = matches.find((hearing) => isHoringOpen(hearing)) ?? matches[0] ?? null;
+    const preferred = selectHoringForSak(hearings, sakId, linkedHearingId);
     if (!preferred) return null;
     const deadline = getHoringInnspillDeadline(preferred);
     return {

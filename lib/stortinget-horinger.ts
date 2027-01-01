@@ -435,6 +435,20 @@ export function findHoringerForSak(hearings: StortingetHoring[], sakId: string):
   );
 }
 
+/** Preserve an already-linked hearing; never substitute another case's hearing. */
+export function selectHoringForSak(
+  hearings: StortingetHoring[],
+  sakId: string,
+  linkedHearingId?: string,
+  now = new Date(),
+): StortingetHoring | null {
+  const matches = findHoringerForSak(hearings, sakId);
+  if (linkedHearingId) {
+    return matches.find((hearing) => String(hearing.id) === linkedHearingId) ?? null;
+  }
+  return matches.find((hearing) => isHoringOpen(hearing, now)) ?? matches[0] ?? null;
+}
+
 /** Official form for written hearing submissions on stortinget.no (`?h=` = hearing id). */
 export function getHoringSkriftligInnspillUrl(hearing: StortingetHoring | { id: string | number }): string {
   const id = encodeURIComponent(String(hearing.id));
