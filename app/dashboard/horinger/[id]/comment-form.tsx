@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
+import { SurfaceCard } from '@/components/dashboard/surface-card';
 import { useAuth } from '@/hooks/use-auth';
 import { useStemmePlusActive } from '@/hooks/use-stemme-plus-active';
 import { routes } from '@/lib/routes';
@@ -133,15 +134,18 @@ export default function HearingCommentForm({
 
   if (!user) {
     return (
-      <p className="rounded-xl border border-dashed border-border py-6 text-center text-sm text-muted-foreground">
+      <SurfaceCard padded={false} className="flex flex-col items-start justify-between gap-3 p-4 sm:flex-row sm:items-center">
+        <div>
+          <p className="font-semibold text-foreground">Del et innspill</p>
+          <p className="mt-1 text-sm text-muted-foreground">Logg inn for å publisere på Folkets Meninger.</p>
+        </div>
         <Link
           href={loginWithNext(routes.horing(stortingetHearingId))}
-          className="inline-flex min-h-11 items-center font-medium text-brand hover:underline"
+          className="inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded-xl bg-brand px-4 text-sm font-medium text-white hover:bg-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:w-auto"
         >
           Logg inn
-        </Link>{' '}
-        for å gi innspill.
-      </p>
+        </Link>
+      </SurfaceCard>
     );
   }
 
@@ -158,7 +162,9 @@ export default function HearingCommentForm({
   })();
 
   return (
-    <form onSubmit={handleSubmit} className="bg-card border border-border rounded-xl p-4 space-y-3">
+    <SurfaceCard padded={false} className="p-4 sm:p-5">
+    <form onSubmit={handleSubmit} className="space-y-3">
+      <h3 className="font-semibold text-foreground">Skriv et innspill</h3>
       <p className="sr-only" aria-live="polite">
         {liveStatus}
       </p>
@@ -200,8 +206,7 @@ export default function HearingCommentForm({
         ) : null}
       </div>
       <p className="text-xs text-muted-foreground">
-        Les gjennom og tilpass før du sender. Innspillet publiseres med ditt navn og er offentlig
-        synlig.
+        Les gjennom før du publiserer. Innspillet er offentlig med ditt navn og sendes ikke til Stortinget.
       </p>
       {draftError ? (
         <p className="text-sm text-destructive" role="alert">
@@ -218,7 +223,9 @@ export default function HearingCommentForm({
           {error}
         </p>
       ) : null}
+      <label className="sr-only" htmlFor="hearing-comment-body">Innspillet ditt</label>
       <textarea
+        id="hearing-comment-body"
         rows={4}
         value={body}
         onChange={(e) => setBody(e.target.value)}
@@ -264,5 +271,6 @@ export default function HearingCommentForm({
         />
       </div>
     </form>
+    </SurfaceCard>
   );
 }

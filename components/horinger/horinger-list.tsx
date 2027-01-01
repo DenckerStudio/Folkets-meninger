@@ -3,21 +3,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { ArrowRight, Calendar, Clock, Filter, MapPin, Search } from 'lucide-react';
+import { ArrowRight, Calendar, ChevronDown, Search } from 'lucide-react';
 import type { StortingetHoring } from '@/lib/stortinget-horinger';
 import {
   compareHoringerByInnspillDeadline,
   compareHoringerByStartDateDesc,
-  formatHoringDeadlineSummary,
-  formatHoringInnspillFristLabel,
   formatStortingetDateTime,
   isHoringInnspillDeadlineWithinDays,
-  getHoringStatusBadgeClass,
   getHoringStatusKind,
-  getHoringStatusLabel,
   getHoringSubtitle,
   getHoringTitle,
-  isHoringOpen,
   sortHoringer,
   summarizeHoringer,
 } from '@/lib/stortinget-horinger';
@@ -33,6 +28,8 @@ import {
 import { VisFlereListFooter } from '@/components/dashboard/vis-flere-list-footer';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { dashboardControlClass, dashboardSearchClass } from '@/components/dashboard/filter-field';
+import { HearingDeadline, HearingStatus } from '@/components/horinger/hearing-status';
+import { getHearingDisplay } from '@/lib/horinger/display';
 import { SurfaceCard } from '@/components/dashboard/surface-card';
 import { useDashboardListPagination } from '@/hooks/use-dashboard-list-pagination';
 import { routes } from '@/lib/routes';
@@ -137,7 +134,6 @@ export default function HoringerList({ hearings }: HoringerListProps) {
   const {
     listContainerRef,
     visibleItems,
-    visibleCount,
     hasMore,
     loadMore,
     pageSize,
@@ -150,29 +146,31 @@ export default function HoringerList({ hearings }: HoringerListProps) {
 
   return (
     <>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-        <div className="rounded-xl border border-border bg-card p-4">
-          <p className="text-2xl font-bold text-foreground">{stats.open}</p>
-          <p className="text-sm text-muted-foreground">Åpne for innspill</p>
-        </div>
-        <div className="rounded-xl border border-border bg-card p-4">
-          <p className="text-2xl font-bold text-foreground">{stats.planned}</p>
-          <p className="text-sm text-muted-foreground">Planlagte</p>
-        </div>
-        <div className="rounded-xl border border-border bg-card p-4">
-          <p className="text-2xl font-bold text-foreground">{stats.held}</p>
-          <p className="text-sm text-muted-foreground">Avholdte / utløpt</p>
-        </div>
-        <div className="rounded-xl border border-border bg-card p-4">
-          <p className="text-2xl font-bold text-foreground">{stats.total}</p>
-          <p className="text-sm text-muted-foreground">Totalt i listen</p>
-        </div>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Høringsstatus">
+        {([
+          [HORING_STATUS_FILTER_OPEN, 'Aktive', stats.open],
+          ['Planlagt', 'Planlagte', stats.planned],
+          ['Avholdt', 'Avholdte / utløpt', hearings.filter(h => getHoringStatusKind(h) === 'held').length],
+          ['Avlyst', 'Avlyste', hearings.filter(h => getHoringStatusKind(h) === 'cancelled').length],
+          [HORING_STATUS_FILTER_ALL, 'Alle', stats.total],
+        ] as const).map(([value, label, count]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={statusFilter === value}
+            onClick={() => setStatusFilterAndUrl(value)}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${statusFilter === value ? 'border-brand/40 bg-brand/10 text-foreground' : 'border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted'}`}
+          >
+            {label}
+            <span className="tabular-nums rounded-md bg-muted px-1.5 py-0.5 text-xs text-foreground">{count}</span>
+          </button>
+        ))}
       </div>
 
-      <SurfaceCard className="mb-6 grid grid-cols-1 gap-4 p-4 md:grid-cols-2 lg:grid-cols-4">
-        <div className="relative lg:col-span-2">
+      <SurfaceCard padded={false} className="grid grid-cols-2 gap-3 p-3 sm:p-4 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
+        <div className="relative col-span-2 lg:col-span-1">
           <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-            <Search className="h-4 w-4 text-muted-foreground" />
+            <Search className="h-4 w-4 text-muted-foreground" aria-hidden />
           </div>
           <input
             type="search"
@@ -185,33 +183,16 @@ export default function HoringerList({ hearings }: HoringerListProps) {
         </div>
         <div className="relative">
           <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilterAndUrl(e.target.value as HoringStatusFilter)}
-            aria-label="Filtrer på status"
-            className={dashboardControlClass()}
-          >
-            <option value={HORING_STATUS_FILTER_ALL}>Alle statuser</option>
-            <option value={HORING_STATUS_FILTER_OPEN}>Åpen for innspill</option>
-            <option>Planlagt</option>
-            <option>Avholdt</option>
-            <option>Avlyst</option>
-          </select>
-          <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-muted-foreground">
-            <Filter className="h-4 w-4" />
-          </div>
-        </div>
-        <div className="relative">
-          <select
             value={deadlineFilter}
             onChange={(e) => setDeadlineFilter(e.target.value as DeadlineFilter)}
             aria-label="Filtrer på frist"
             className={dashboardControlClass()}
           >
             <option>Alle frister</option>
-            <option>Frist innen 7 dager</option>
+            <option value="Frist innen 7 dager">Frist ≤ 7 dager</option>
           </select>
           <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-muted-foreground">
-            <Filter className="h-4 w-4" />
+            <ChevronDown className="h-4 w-4" aria-hidden />
           </div>
         </div>
         <div className="relative">
@@ -223,34 +204,37 @@ export default function HoringerList({ hearings }: HoringerListProps) {
           >
             {committees.map((c) => (
               <option key={c} value={c}>
-                {c}
+                {c === 'Alle departement/komiteer' ? 'Alle komiteer' : c}
               </option>
             ))}
           </select>
           <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-muted-foreground">
-            <Filter className="h-4 w-4" />
+            <ChevronDown className="h-4 w-4" aria-hidden />
           </div>
         </div>
+        <div className="relative col-span-2 lg:col-span-1">
         <select
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value as SortOption)}
           aria-label="Sorter høringer"
-          className={dashboardControlClass('md:col-span-2 lg:col-span-1')}
+          className={dashboardControlClass()}
         >
           <option value="relevant">Mest relevant</option>
           <option value="frist">Nærmeste frist</option>
           <option value="nyeste">Nyeste først</option>
         </select>
+        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-muted-foreground"><ChevronDown className="h-4 w-4" aria-hidden /></div>
+        </div>
       </SurfaceCard>
 
       {totalCount > 0 && !hasMore ? (
-        <p className="text-sm text-muted-foreground mb-4">
+        <p className="text-sm text-muted-foreground" aria-live="polite">
           Viser {shownCount} av {totalCount} høringer
           {totalCount !== hearings.length ? ` (filtrert fra ${hearings.length} totalt)` : ''}
         </p>
       ) : null}
 
-      <div ref={listContainerRef} className="grid gap-4">
+      <div ref={listContainerRef} className="grid gap-3">
         {totalCount === 0 ? (
           <EmptyState
             title="Ingen høringer matcher filtrene"
@@ -273,80 +257,50 @@ export default function HoringerList({ hearings }: HoringerListProps) {
           />
         ) : (
           visibleItems.map((hearing) => {
-            const open = isHoringOpen(hearing);
-            const kind = getHoringStatusKind(hearing);
-            const komiteNavn = hearing.komite?.navn || 'Ukjent komité';
-            const tittel = getHoringTitle(hearing);
+            const display = getHearingDisplay(hearing);
+            const title = getHoringTitle(hearing);
             const subtitle = getHoringSubtitle(hearing);
-            const fristLabel = formatHoringInnspillFristLabel(hearing);
-            const deadlineSummary = fristLabel ?? formatHoringDeadlineSummary(hearing);
-            const nextSession = hearing.horingstidspunkt_liste?.[0];
-            const sessionText = nextSession?.tidspunkt
-              ? formatStortingetDateTime(nextSession.tidspunkt)
-              : null;
+            const session = display.sessions[0];
+            const sessionText = session?.tidspunkt ? formatStortingetDateTime(session.tidspunkt) : null;
             const sakCount = hearing.horing_sak_info_liste?.length ?? 0;
 
             return (
-              <div
-                key={hearing.id}
-                data-dashboard-list-item
-                className="bg-card border border-border rounded-2xl p-6 hover:shadow-md transition-all relative overflow-hidden group"
-              >
-                <div
-                  className={`absolute left-0 top-0 bottom-0 w-1 transition-colors ${
-                    kind === 'open'
-                      ? 'bg-emerald-500'
-                      : kind === 'planned'
-                        ? 'bg-sky-500'
-                        : 'bg-muted-foreground/30'
-                  }`}
-                />
-                <div className="pl-4">
-                  <div className="flex flex-wrap items-center gap-2 mb-2">
-                    <span
-                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${getHoringStatusBadgeClass(kind)}`}
+              <article key={`${hearing.id}:${title}`} data-dashboard-list-item>
+                <SurfaceCard padded={false} className="p-4 sm:p-5">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0 space-y-2">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <HearingStatus display={display} />
+                        {hearing.komite?.navn ? <span className="text-xs text-muted-foreground">{hearing.komite.navn}</span> : null}
+                        {hearing.skriftlig != null ? <span className="text-xs text-muted-foreground">{hearing.skriftlig ? 'Skriftlig' : 'Muntlig'}</span> : null}
+                      </div>
+                      <h2 className="break-words text-base font-semibold leading-snug text-foreground sm:text-lg">{title}</h2>
+                      {subtitle && subtitle !== title ? <p className="break-words text-sm text-muted-foreground">{subtitle}</p> : null}
+                      <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
+                        <HearingDeadline display={display} />
+                        {!sessionText && display.startDate ? (
+                          <span className="inline-flex items-start gap-2 text-sm text-muted-foreground"><Calendar className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{display.startDate}</span>
+                        ) : null}
+                        {sessionText ? (
+                          <span className="inline-flex items-start gap-2 text-sm text-muted-foreground">
+                            <Calendar className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                            <span>{sessionText}{session?.sted ? ` · ${session.sted}` : ''}</span>
+                          </span>
+                        ) : null}
+                        {sakCount > 1 ? <span className="text-xs text-muted-foreground">{sakCount} saker</span> : null}
+                      </div>
+                    </div>
+                    <Link
+                      href={routes.horing(String(hearing.id))}
+                      aria-label={`${display.officialSubmissionUrl ? 'Les og delta' : 'Se høring'}: ${title}`}
+                      className="inline-flex min-h-11 shrink-0 items-center justify-between gap-2 self-start rounded-xl border border-border bg-background px-4 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:self-center"
                     >
-                      {getHoringStatusLabel(hearing)}
-                    </span>
-                    <span className="text-sm text-muted-foreground">{komiteNavn}</span>
-                    {hearing.skriftlig != null && (
-                      <span className="text-xs text-muted-foreground">
-                        {hearing.skriftlig ? 'Skriftlig' : 'Muntlig'}
-                      </span>
-                    )}
+                      {display.officialSubmissionUrl ? 'Les og delta' : 'Se høring'}
+                      <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
+                    </Link>
                   </div>
-                  <h3 className="text-lg font-bold text-foreground mb-1 line-clamp-2">{tittel}</h3>
-                  {subtitle && subtitle !== tittel ? (
-                    <p className="text-sm text-muted-foreground mb-3">{subtitle}</p>
-                  ) : null}
-                  <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground mb-4">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Clock className="w-4 h-4 shrink-0" />
-                      {deadlineSummary}
-                    </span>
-                    {sessionText && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <Calendar className="w-4 h-4 shrink-0" />
-                        {sessionText}
-                      </span>
-                    )}
-                    {nextSession?.sted && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <MapPin className="w-4 h-4 shrink-0" />
-                        {nextSession.sted}
-                      </span>
-                    )}
-                    {sakCount > 1 && <span>{sakCount} saker</span>}
-                  </div>
-                  <Link
-                    href={routes.horing(String(hearing.id))}
-                    className="inline-flex items-center justify-center px-5 py-2.5 border border-border shadow-sm text-sm font-medium rounded-xl text-foreground bg-background hover:bg-muted transition-colors"
-                  >
-                    {open ? 'Les og gi innspill' : kind === 'planned' ? 'Se planlagt høring' : 'Se detaljer'}
-                    <ArrowRight className="ml-2 w-4 h-4" />
-                  </Link>
-                </div>
-              </div>
+                </SurfaceCard>
+              </article>
             );
           })
         )}
