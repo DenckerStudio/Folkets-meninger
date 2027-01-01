@@ -9,15 +9,18 @@ import {
   buildMinSideMainNavItems,
   minSideInnstillingerHref,
   resolveMinSideSectionId,
+  type MinSideSectionId,
 } from '@/lib/min-side/sections';
 
 type MinSideLayoutProps = {
   children: React.ReactNode;
 };
 
-export function MinSideLayout({ children }: MinSideLayoutProps) {
-  const pathname = usePathname() ?? '';
-  const activeId = resolveMinSideSectionId(pathname);
+/** Shared presentational profile shell; route resolution stays with the production wrapper. */
+export function MinSideLayoutView({ children, activeId, mapHref = (href) => href }: MinSideLayoutProps & {
+  activeId: MinSideSectionId;
+  mapHref?: (href: string) => string;
+}) {
   const navItems = [
     ...buildMinSideMainNavItems(),
     {
@@ -37,10 +40,15 @@ export function MinSideLayout({ children }: MinSideLayoutProps) {
           descriptionClassName="text-sm leading-relaxed sm:text-base"
         />
       </header>
-      <ProfileSectionNav label="Min profil" activeId={activeId} items={navItems} />
+      <ProfileSectionNav label="Min profil" activeId={activeId} items={navItems.map((item) => ({ ...item, href: mapHref(item.href) }))} />
       <div className="min-w-0" data-fm-political-ui="">
         {children}
       </div>
     </div>
   );
+}
+
+export function MinSideLayout({ children }: MinSideLayoutProps) {
+  const pathname = usePathname() ?? '';
+  return <MinSideLayoutView activeId={resolveMinSideSectionId(pathname)}>{children}</MinSideLayoutView>;
 }

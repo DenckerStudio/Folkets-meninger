@@ -22,14 +22,12 @@ import { routes } from '@/lib/routes';
 import { loginWithNext } from '@/lib/safe-redirect';
 import {
   MIN_SIDE_SETTINGS_DEL_PARAM,
-  visibleMinSideSettingsSections,
-  minSideSettingsHref,
   resolveMinSideSettingsSection,
   type MinSideSettingsSectionId,
 } from '@/lib/min-side/settings';
 import { StripeSubscriptionSelfService } from '@/components/profile/stripe-subscription-self-service';
 import { isStemmePlusProductPausedPublic } from '@/lib/product/flags';
-import { ProfileSectionNav } from '@/components/min-side/profile-section-nav';
+import { MinSideSettingsLayout } from '@/components/min-side/min-side-settings-layout';
 
 function MinSideLoginGate({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -165,24 +163,7 @@ export function MinSideInnstillingerPage({
 
   return (
     <MinSideLoginGate>
-      <div className="space-y-6">
-        <PageHeader
-          as="h2"
-          title="Innstillinger"
-          description="Preferanser, varsler og personvern på ett sted."
-          tourMobileId="profil"
-        />
-
-        <ProfileSectionNav
-          label="Innstillingsseksjoner"
-          activeId={activeSection}
-          items={visibleMinSideSettingsSections().map((section) => ({
-            ...section,
-            href: minSideSettingsHref(section.id),
-          }))}
-        />
-
-        <div className="space-y-6">
+      <MinSideSettingsLayout activeSection={activeSection}>
           {activeSection === 'preferanser' ? <ProfileAppPreferences /> : null}
           {activeSection === 'varsler' ? (
             <MinSideVarslerSection isStemmePlus={false} />
@@ -211,8 +192,7 @@ export function MinSideInnstillingerPage({
               </div>
             </>
           ) : null}
-        </div>
-      </div>
+      </MinSideSettingsLayout>
     </MinSideLoginGate>
   );
 }
