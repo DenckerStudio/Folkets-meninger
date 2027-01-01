@@ -45,3 +45,43 @@ test.describe('Sak — én del-knapp og modal', () => {
     await expect(stanceSection.getByRole('button', { name: 'Kopier lenke' })).toHaveCount(0);
   });
 });
+
+test('sakssiden prioriterer tittel og forståelse, med tilgjengelige detaljer på mobil og desktop', async ({ page }) => {
+  test.setTimeout(180_000);
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(viewport);
+    const response = await page.goto(`/dashboard/sak/${SAK_WITH_DATA}`, {
+      waitUntil: 'domcontentloaded', timeout: 120_000,
+    });
+    test.skip(response?.status() === 404, `Sak ${SAK_WITH_DATA} utilgjengelig`);
+    const title = page.locator('#sak-tittel');
+    const status = page.getByRole('region', { name: 'Saksstatus' });
+    const summary = page.getByRole('region', { name: 'Kort fortalt' });
+    const stance = page.locator('#sak-holdning');
+    await expect(title).toBeVisible({ timeout: 60_000 });
+    await expect(status).toBeVisible();
+    await expect(summary).toBeVisible();
+    await expect(stance).toBeVisible();
+    const ordered = await page.evaluate(() => {
+      const selectors = ['#sak-tittel', 'section[aria-label="Saksstatus"]', 'section[aria-label="Kort fortalt"]', '#sak-holdning'];
+      const tops = selectors.map((selector) => document.querySelector(selector)!.getBoundingClientRect().top);
+      return tops.every((top, index) => index === 0 || top > tops[index - 1]);
+    });
+    expect(ordered).toBe(true);
+    const details = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Saksdetaljer, saksgang og lyd' }) });
+    await expect(details).not.toHaveAttribute('open', '');
+    await details.locator('summary').click();
+    await expect(details).toHaveAttribute('open', '');
+    await expect(details.getByRole('heading', { name: 'Hvor er saken nå?' })).toBeVisible();
+    await details.locator('summary').click();
+    await expect(details).not.toHaveAttribute('open', '');
+    await expect(page.getByRole('link', { name: 'Se på stortinget.no' })).toBeVisible();
+    const navigation = page.getByRole('navigation', { name: 'Hopp til deler av saksbriefen' });
+    await expect(navigation).toBeVisible();
+    await expect(navigation.getByRole('link', { name: 'Dokumenter' })).toHaveAttribute('href', `/dashboard/sak/${SAK_WITH_DATA}?fane=dokumenter#saksbrief-dokumenter`);
+    await expect(navigation.getByRole('link', { name: 'Diskusjon' })).toHaveAttribute('href', `/dashboard/sak/${SAK_WITH_DATA}?fane=diskusjon#saksbrief-dokumenter`);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    expect(overflow).toBe(false);
+    // Read only; no votes, comments or report submission.
+  }
+});

@@ -234,6 +234,7 @@ export function SakPageTabs({
           layoutId="sak-page-tabs"
           idPrefix="sak-tab"
           ariaLabel="Sakfaner"
+          appearance="underline"
           className="w-max min-w-full sm:w-auto sm:min-w-0"
           tabClassName="shrink-0 text-xs sm:text-sm"
         />

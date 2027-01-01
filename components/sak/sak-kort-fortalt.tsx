@@ -22,8 +22,8 @@ function FactBlock({
 }) {
   if (!text.trim()) return null;
   return (
-    <div className={cn('min-w-0 rounded-xl border border-border bg-muted/20 p-3 sm:p-4', className)}>
-      <div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+    <div className={cn('min-w-0 border-t border-border py-3', className)}>
+      <div className="mb-1 flex items-center gap-2 text-sm font-semibold text-foreground">
         <Icon className="h-3.5 w-3.5 shrink-0 text-brand" aria-hidden />
         <span className="min-w-0 break-words">{label}</span>
       </div>
@@ -73,24 +73,24 @@ export function SakKortFortalt({
 
   return (
     <section
-      className={cn('rounded-2xl border border-brand/12 bg-card p-4 shadow-sm sm:p-6', className)}
+      className={cn('rounded-2xl border border-border bg-card p-5 sm:p-7', className)}
       aria-label="Kort fortalt"
     >
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-brand/80">Kort fortalt</h2>
+      <h2 className="text-xl font-semibold tracking-tight text-foreground">Kort fortalt</h2>
       {ready ? (
         <p className="mt-1 text-xs text-muted-foreground">
-          AI-generert sammendrag. Stortingets offisielle saksdokumenter er primærkilden.
+          AI-generert sammendrag som kan inneholde feil. Stortingets offisielle saksdokumenter er primærkilden.
         </p>
       ) : null}
       {narrative ? (
-        <p className="mt-3 text-base leading-relaxed text-pretty text-foreground">
+        <p className="mt-3 text-base leading-relaxed text-pretty text-foreground sm:text-lg">
           <PartyInlinePlainText text={narrative} />
         </p>
       ) : null}
 
       {forslag.length > 0 ? (
-        <section className="mt-4 min-w-0 rounded-xl border border-border bg-background/60 p-4">
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <section className="mt-5 min-w-0 border-t border-border pt-4">
+          <h3 className="mb-2 text-sm font-semibold text-foreground">
             Forslaget
           </h3>
           <ol className="list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-foreground">
@@ -103,7 +103,7 @@ export function SakKortFortalt({
         </section>
       ) : null}
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <div className="mt-4 grid gap-x-6 sm:grid-cols-2">
         {ready && ready.version === 2 && ready.who_affected.trim() ? (
           <FactBlock icon={Users} label="Hvem berøres?" text={ready.who_affected} />
         ) : null}

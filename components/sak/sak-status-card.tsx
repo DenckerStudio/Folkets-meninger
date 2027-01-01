@@ -25,7 +25,7 @@ export function SakStatusCard({
   return (
     <section
       className={cn(
-        'rounded-2xl border border-brand/12 bg-gradient-to-br from-brand-soft to-card p-4 shadow-sm sm:p-5',
+        'rounded-xl border border-border bg-card/60 p-4 sm:px-5',
         className,
       )}
       aria-label="Saksstatus"
