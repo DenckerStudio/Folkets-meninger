@@ -155,3 +155,8 @@ null produksjonsrisiko. En uklar eller manglende kilde, konflikt, eller
 formatfeil må sendes til kontroll, ikke auto-publisering. Ikke gjenbruk
 hold-out-settet til promptjustering for deretter å rapportere samme måling
 som uavhengig validering.
+
+## Norske primærkilder
+
+[primary-v1](./primary-v1/README.md) er et separat kontrollsett med 35 spørsmål
+fra sesjonen 2024–2025. `npm run test:summary` sjekker også dette settet offline.
