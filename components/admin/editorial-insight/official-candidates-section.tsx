@@ -4,7 +4,8 @@ import { PublicSiteLink } from '@/components/admin/public-site-link';
 import { getStortingetHoringPageUrl, getStortingetSakUrl } from '@/lib/stortinget-horinger';
 import { routes } from '@/lib/routes';
 import { loadOfficialEditorialCandidates } from '@/lib/admin/editorial-insight/load-official-candidates';
-import type { LinkedBlogCoverage } from '@/lib/admin/editorial-insight/official-candidates';
+import { QuietDisclosure } from '@/components/ui/quiet-disclosure';
+import type { LinkedBlogCoverage, OfficialEditorialCandidate } from '@/lib/admin/editorial-insight/official-candidates';
 
 function coverageLabel(coverage: LinkedBlogCoverage | null) {
   if (!coverage) return 'Bloggdekning ikke verifisert.';
@@ -21,6 +22,52 @@ function coverageLabel(coverage: LinkedBlogCoverage | null) {
 
 function formatDate(date: string) {
   return new Intl.DateTimeFormat('nb-NO', { dateStyle: 'medium', timeZone: 'Europe/Oslo' }).format(new Date(date));
+}
+
+function CandidateList({ candidates }: { candidates: readonly OfficialEditorialCandidate[] }) {
+  return (
+    <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+      {candidates.map(candidate => (
+        <li key={`${candidate.kind}:${candidate.id}`} className="flex min-w-0 flex-col gap-2 p-4">
+          <div className="min-w-0">
+            <p className="font-medium text-foreground">{candidate.title}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {candidate.kind === 'hearing' ? 'Høring · Registrert frist' : 'Sak · Sist oppdatert'} {formatDate(candidate.date)}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">{coverageLabel(candidate.coverage)}</p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-3">
+            <PublicSiteLink href={candidate.kind === 'hearing' ? routes.horing(candidate.id) : routes.sak(candidate.id)}
+              className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline">
+              Åpne {candidate.kind === 'hearing' ? 'høring' : 'sak'}
+            </PublicSiteLink>
+            <a href={candidate.kind === 'hearing' ? getStortingetHoringPageUrl(candidate.id) : getStortingetSakUrl(candidate.id)}
+              target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm text-brand hover:underline">
+              Stortinget
+            </a>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function CandidateGroup({ title, candidates }: { title: string; candidates: OfficialEditorialCandidate[] }) {
+  const visible = candidates.slice(0, 6);
+  const remaining = candidates.slice(6);
+  return (
+    <section className="min-w-0 space-y-3" aria-label={title}>
+      <h3 className="text-base font-semibold text-foreground">{title} ({candidates.length})</h3>
+      {visible.length > 0 ? <CandidateList candidates={visible} /> : (
+        <p className="text-sm text-muted-foreground">Ingen kandidater i dette utvalget.</p>
+      )}
+      {remaining.length > 0 ? (
+        <QuietDisclosure title={`Vis ${remaining.length} flere ${title.toLowerCase()}`}>
+          <CandidateList candidates={remaining} />
+        </QuietDisclosure>
+      ) : null}
+    </section>
+  );
 }
 
 export async function OfficialCandidatesSection() {
@@ -49,32 +96,13 @@ export async function OfficialCandidatesSection() {
       {data.candidates.length ? (
         <>
           <p className="text-xs text-muted-foreground">
-            Viser {Math.min(12, data.candidates.length)} av {data.candidates.length} kandidater i utvalget.
+            {data.candidates.length} kandidater i utvalget. Se saker og høringer separat; øvrige treff kan foldes ut.
             Manglende kobling betyr ikke nødvendigvis at temaet er udekket.
           </p>
-          <ul className="divide-y divide-border rounded-xl border border-border bg-card">
-            {data.candidates.slice(0, 12).map(candidate => (
-              <li key={`${candidate.kind}:${candidate.id}`} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <p className="font-medium text-foreground">{candidate.title}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {candidate.kind === 'hearing' ? 'Høring · Registrert frist' : 'Sak · Sist oppdatert'} {formatDate(candidate.date)}
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">{coverageLabel(candidate.coverage)}</p>
-                </div>
-                <div className="flex shrink-0 flex-wrap items-center gap-3">
-                  <PublicSiteLink href={candidate.kind === 'hearing' ? routes.horing(candidate.id) : routes.sak(candidate.id)}
-                    className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline">
-                    Åpne {candidate.kind === 'hearing' ? 'høring' : 'sak'}
-                  </PublicSiteLink>
-                  <a href={candidate.kind === 'hearing' ? getStortingetHoringPageUrl(candidate.id) : getStortingetSakUrl(candidate.id)}
-                    target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm text-brand hover:underline">
-                    Stortinget
-                  </a>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <div className="grid gap-5 lg:grid-cols-2">
+            <CandidateGroup title="Saker" candidates={data.candidates.filter(item => item.kind === 'case')} />
+            <CandidateGroup title="Høringer" candidates={data.candidates.filter(item => item.kind === 'hearing')} />
+          </div>
         </>
       ) : (
         <p className="rounded-lg border border-border p-4 text-sm text-muted-foreground">

@@ -100,6 +100,7 @@ export async function findPostsBySourceEventPrefix(
   const escaped = trimmed.replace(/[%_\\]/g, '\\$&');
   const result = await payload.find({
     collection: 'posts',
+    draft: false,
     where: { sourceEvent: { like: `${escaped}%` } },
     limit,
     sort: '-updatedAt',
@@ -108,10 +109,41 @@ export async function findPostsBySourceEventPrefix(
     pagination: false,
   });
 
+  // Payload's main table can retain an old draft snapshot (including a null
+  // expiredAt) after an editorial update saved through draft:true. Preserve
+  // the published/main identity used for deduplication and refresh only rows
+  // that are still drafts. Never replace a published row with its draft revision.
+  const draftIds = (result.docs ?? [])
+    .filter((doc) => doc?.id && resolveCmsStatus((doc as { _status?: string })._status) === 'draft')
+    .map((doc) => doc.id);
+  const currentDrafts = new Map<string, (typeof result.docs)[number]>();
+  const ambiguousDrafts = new Set<string>();
+  if (draftIds.length > 0) {
+    const latest = await payload.find({
+      collection: 'posts',
+      draft: true,
+      where: { id: { in: draftIds }, _status: { equals: 'draft' } },
+      limit: draftIds.length,
+      depth: 0,
+      overrideAccess: true,
+      pagination: false,
+    });
+    const allowed = new Set(draftIds.map(String));
+    for (const doc of latest.docs ?? []) {
+      const id = String(doc?.id ?? '');
+      if (!allowed.has(id) || resolveCmsStatus((doc as { _status?: string })._status) !== 'draft') continue;
+      if (currentDrafts.has(id)) {
+        ambiguousDrafts.add(id);
+        continue;
+      }
+      currentDrafts.set(id, doc);
+    }
+  }
+
   const hits: PostLookupHit[] = [];
   for (const doc of result.docs ?? []) {
     if (!doc?.id) continue;
-    const row = doc as {
+    type Row = {
       sourceEvent?: string;
       updatedAt?: string;
       expiredAt?: string | null;
@@ -120,14 +152,29 @@ export async function findPostsBySourceEventPrefix(
       title?: string;
       review?: { state?: unknown };
     };
+    const original = doc as Row;
+    const originalStatus = resolveCmsStatus(original._status);
+    const latest = currentDrafts.get(String(doc.id)) as Row | undefined;
+    const verifiedDraft =
+      originalStatus === 'draft' && !ambiguousDrafts.has(String(doc.id)) &&
+      typeof original.sourceEvent === 'string' && latest && latest.sourceEvent === original.sourceEvent
+        ? latest
+        : undefined;
+    const row = verifiedDraft ?? original;
+    const cmsStatus = originalStatus === 'draft' && !verifiedDraft ? 'unknown' : originalStatus;
+    const expiredAt = originalStatus === 'published' ? null : verifiedDraft
+      ? typeof verifiedDraft.expiredAt === 'string' ? verifiedDraft.expiredAt
+        : verifiedDraft.expiredAt === null ? null : undefined
+      : undefined;
+
     hits.push({
       id: String(doc.id),
       slug: String(row.slug ?? ''),
-      cmsStatus: resolveCmsStatus(row._status),
-      reviewState: resolveReviewState(row),
+      cmsStatus,
+      reviewState: cmsStatus === 'unknown' ? null : resolveReviewState(row),
       sourceEvent: typeof row.sourceEvent === 'string' ? row.sourceEvent : undefined,
       updatedAt: typeof row.updatedAt === 'string' ? row.updatedAt : undefined,
-      expiredAt: typeof row.expiredAt === 'string' ? row.expiredAt : row.expiredAt == null ? null : undefined,
+      expiredAt,
       title: typeof row.title === 'string' ? row.title : undefined,
     });
   }
