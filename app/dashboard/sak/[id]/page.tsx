@@ -44,6 +44,7 @@ import {
   getPublishedIssueSeoDescription,
 } from '@/lib/issue-content-drafts/published-seo.server';
 import { loadPublishedSimilarIssueLinks } from '@/lib/issue-content-drafts/similar-issue-links.server';
+import { loadOfficialRelatedEvidence } from '@/lib/sak/official-related-evidence.server';
 import { parseSakSprakParam } from '@/lib/issue-translations/parse-sprak-param';
 import { getPublishedIssueTranslations } from '@/lib/issue-translations/published.server';
 import { resolveSakSprakView } from '@/lib/issue-translations/resolve-sak-sprak-view';
@@ -192,9 +193,17 @@ export default async function SakPage({
       getPublishedIssueTranslations(sak.id),
     ]);
 
-  const similarIssueLinks = publishedContent?.similarIssueIds.length
-    ? await loadPublishedSimilarIssueLinks(publishedContent.similarIssueIds)
-    : [];
+  // Research/AI suggestions cannot establish a relation by themselves. The current
+  // route must bind to an exact official case and use its official source material.
+  const relatedEvidence = !isDedicatedResearchSak
+    ? await loadOfficialRelatedEvidence(resolvedParams.id, detailedContent)
+    : null;
+  const [similarIssueLinks, partyPromises] = await Promise.all([
+    relatedEvidence && publishedContent?.similarIssueIds.length
+      ? loadPublishedSimilarIssueLinks(relatedEvidence, publishedContent.similarIssueIds)
+      : Promise.resolve([]),
+    relatedEvidence ? loadPartyPromisesForSak(relatedEvidence) : Promise.resolve([]),
+  ]);
 
   const storedSummary = summaryRead.status === 'ok' ? summaryRead.summary : null;
   const henvisning = detailedContent?.henvisning;
@@ -228,15 +237,6 @@ export default async function SakPage({
 
   const sakType = getSakPageTypeLabel(detailedContent?.type);
 
-  const partyPromises =
-    !isDedicatedResearchSak
-      ? await loadPartyPromisesForSak({
-          title: pageHeading,
-          tags: publishedContent?.tags ?? [],
-          category: sak.category ?? null,
-        })
-      : [];
-
   const relaterteSakIds = (detailedContent?.sak_relasjon_liste ?? []).flatMap(
     (rel: { relatert_sak?: { id?: unknown } }) => {
       const id = rel.relatert_sak?.id;
@@ -249,7 +249,7 @@ export default async function SakPage({
       ? await loadSakRelatedDiscovery({
           sakId: sak.id,
           linkedHearings,
-          excludeIssueIds: relaterteSakIds,
+          excludeIssueIds: [...relaterteSakIds, ...similarIssueLinks.map(item => item.id)],
         })
       : [];
 

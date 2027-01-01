@@ -2,11 +2,11 @@ import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
 import { PartyLogo } from '@/components/politikere/party-logo';
 import { SurfaceCard } from '@/components/dashboard/surface-card';
-import type { PublicPartyPromise } from '@/lib/party-promises/public-read.server';
+import type { PublicSakPartyPromise } from '@/lib/party-promises/public-read.server';
 import { cn } from '@/lib/utils';
 
 type SakPartyPromisesSectionProps = {
-  promises: PublicPartyPromise[];
+  promises: PublicSakPartyPromise[];
   className?: string;
 };
 
@@ -17,10 +17,10 @@ export function SakPartyPromisesSection({ promises, className }: SakPartyPromise
     <section className={cn('space-y-3', className)} aria-labelledby="sak-partilofte-heading">
       <div className="space-y-1">
         <h2 id="sak-partilofte-heading" className="text-lg font-semibold text-foreground">
-          Hva lovet partiene?
+          Mulig relevante partiprogrammer
         </h2>
         <p className="text-sm text-muted-foreground">
-          Utdrag fra partiprogram, hentet fra offentlig kilde. Vises når ordlyd eller tema kan knyttes til saken.
+          Registrerte utdrag fra partiprogram med felles nøkkelord i sakens offisielle kilder. Dette dokumenterer ikke at partiet støtter akkurat denne saken.
         </p>
       </div>
       <ul className="space-y-3">
@@ -36,7 +36,7 @@ export function SakPartyPromisesSection({ promises, className }: SakPartyPromise
   );
 }
 
-function PartyPromiseCard({ promise }: { promise: PublicPartyPromise }) {
+function PartyPromiseCard({ promise }: { promise: PublicSakPartyPromise }) {
   return (
     <article className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
@@ -45,10 +45,22 @@ function PartyPromiseCard({ promise }: { promise: PublicPartyPromise }) {
         <span className="text-xs">·</span>
         <span className="text-xs">{promise.program_title}</span>
       </div>
-      <p className="text-base leading-relaxed text-foreground">{promise.promise_text}</p>
-      {promise.summary ? (
-        <p className="text-sm text-muted-foreground line-clamp-3">{promise.summary}</p>
-      ) : null}
+      <blockquote className="text-base leading-relaxed text-foreground">{promise.evidence.programQuote}</blockquote>
+      <p className="text-xs text-muted-foreground">
+        Felles nøkkelord: {promise.evidence.terms.join(', ')}
+      </p>
+      {promise.evidence.passage ? (
+        <div className="rounded-lg border border-border bg-muted/30 p-3 text-sm">
+          <p className="text-xs font-medium text-muted-foreground">Registrert utdrag fra sakens kildedokument</p>
+          <blockquote className="mt-1 text-foreground">«{promise.evidence.passage.quote}»</blockquote>
+          <a href={promise.evidence.passage.sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-medium text-brand hover:underline">
+            {promise.evidence.passage.documentTitle}
+          </a>
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">Kobling via ord i Stortingets offisielle sakstittel.</p>
+      )}
+      {promise.chapter || promise.page_number != null ? (
       <p className="text-xs text-muted-foreground">
         {promise.chapter ? (
           <>
@@ -59,6 +71,7 @@ function PartyPromiseCard({ promise }: { promise: PublicPartyPromise }) {
           <>Side {promise.page_number}</>
         ) : null}
       </p>
+      ) : null}
       <Link
         href={promise.source_url}
         target="_blank"

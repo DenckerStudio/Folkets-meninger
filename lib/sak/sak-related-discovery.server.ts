@@ -9,7 +9,7 @@ const DISCOVERY_TIMEOUT_MS = 2500;
 const MAX_ITEMS = 5;
 
 export type SakRelatedDiscoveryItem =
-  | { kind: 'sak'; id: string; title: string; href: string }
+  | { kind: 'sak'; id: string; title: string; href: string; topicEvidence: string[] }
   | { kind: 'horing'; id: string; title: string; subtitle: string | null; href: string };
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
@@ -60,13 +60,15 @@ export async function loadSakRelatedDiscovery(input: {
     return items.length > 0 ? items : [];
   }
 
-  const deduped = dedupeSimilarSaker(similar, sakId, excludeIssueIds).slice(0, remaining);
+  const deduped = dedupeSimilarSaker(similar, sakId, excludeIssueIds)
+    .filter(row => row.topicEvidence?.length).slice(0, remaining);
   for (const row of deduped) {
     items.push({
       kind: 'sak',
       id: row.id,
       title: row.title,
       href: routes.sak(row.id),
+      topicEvidence: row.topicEvidence ?? [],
     });
   }
 

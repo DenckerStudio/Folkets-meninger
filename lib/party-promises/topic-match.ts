@@ -1,60 +1,36 @@
+import { substantiveTitleSearchTerms } from '@/lib/search/topic-relevance-evidence';
+import { officialPartyPromiseMatch, type OfficialRelatedEvidence, type RelatedSourceMatch } from '@/lib/sak/official-related-evidence';
+
 export type PartyPromiseTopicMatchRow = {
   promise_text: string;
-  summary: string | null;
-  chapter: string | null;
-  program_title: string;
-  topic_tags: string[];
+  source_url: string;
 };
 
-export function buildSakPartyPromiseTopicFilter(args: {
-  title: string;
-  tags: string[];
-  category: string | null;
-}): string | null {
-  const normalizedTags = args.tags.map((t) => t.trim()).filter((t) => t.length >= 3);
-  if (normalizedTags.length > 0) {
-    return normalizedTags[0]!.slice(0, 80);
-  }
-
-  const category = args.category?.trim() ?? '';
-  if (category.length >= 3) {
-    return category.slice(0, 80);
-  }
-
-  const words = args.title
-    .split(/\s+/)
-    .map((w) => w.replace(/[^\p{L}\p{N}]/gu, ''))
-    .filter((w) => w.length >= 4);
-  if (words.length >= 2) {
-    return words.slice(0, 3).join(' ').slice(0, 80);
-  }
-  if (words.length === 1) {
-    return words[0]!.slice(0, 80);
-  }
-  return null;
+export function buildSakPartyPromiseSourceFilter(officialTitle: string): string | null {
+  // Only substantive alphabetic stems from the official case title. A preliminary
+  // text lookup is not qualification; the actual quote is checked below.
+  const terms = substantiveTitleSearchTerms(officialTitle).filter(term => /^\p{L}{5,}$/u.test(term));
+  return terms.length ? terms.map(term => `promise_text.ilike.%${term}%`).join(',') : null;
 }
 
-export function matchesPartyPromiseTopic(haystack: string, filter: string): boolean {
-  return haystack.toLowerCase().includes(filter.toLowerCase());
+function validSourceUrl(raw: string): boolean {
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'https:' && !url.username && !url.password && !url.port &&
+      /\.[a-z]{2,}$/i.test(url.hostname) && !/\s/.test(raw);
+  } catch {
+    return false;
+  }
 }
 
 export function filterPartyPromisesForSak<T extends PartyPromiseTopicMatchRow>(
-  rows: T[],
-  args: { topicFilter: string; tags: string[] },
-): T[] {
-  const tagSet = new Set(args.tags.map((t) => t.trim().toLowerCase()).filter(Boolean));
-  return rows.filter((row) => {
-    if (tagSet.size > 0) {
-      const overlap = row.topic_tags.some((t) => tagSet.has(t.trim().toLowerCase()));
-      if (overlap) return true;
-    }
-    const haystack = [
-      row.promise_text,
-      row.summary ?? '',
-      row.chapter ?? '',
-      row.program_title,
-      row.topic_tags.join(' '),
-    ].join(' ');
-    return matchesPartyPromiseTopic(haystack, args.topicFilter);
+  rows: readonly T[],
+  context: OfficialRelatedEvidence,
+): Array<T & { evidence: RelatedSourceMatch }> {
+  return rows.flatMap(row => {
+    if (!validSourceUrl(row.source_url) || !row.promise_text?.trim()) return [];
+    // No AI tag, summary, chapter, program title, or party can establish topical relevance.
+    const evidence = officialPartyPromiseMatch(context, row.promise_text);
+    return evidence ? [{ ...row, evidence }] : [];
   });
 }

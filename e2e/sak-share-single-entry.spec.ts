@@ -115,3 +115,28 @@ test('sakssiden prioriterer tittel og forståelse, med tilgjengelige detaljer p�
     // Read only; no votes, comments or report submission.
   }
 });
+
+
+test('case 200614 does not present the three observed unrelated draft suggestions as related cases', async ({ page }) => {
+  test.setTimeout(120_000);
+  const response = await page.goto('/dashboard/sak/200614', { waitUntil: 'domcontentloaded', timeout: 120_000 });
+  test.skip(response?.status() === 404, 'Sak 200614 utilgjengelig i testdatabasen');
+  await expect(page.locator('#sak-tittel')).toBeVisible({ timeout: 60_000 });
+  const disclosure = page.locator('details').filter({
+    has: page.locator('summary', { hasText: 'Relaterte saker og partiprogram' }),
+  });
+  if (await disclosure.count()) {
+    await disclosure.locator('summary').click();
+    await expect(disclosure).toHaveAttribute('open', '');
+    for (const id of ['104480', '105078', '105259']) {
+      await expect(disclosure.locator(`a[href="/dashboard/sak/${id}"]`)).toHaveCount(0);
+    }
+    // Any surviving curated case suggestion must visibly explain its source grounding.
+    const sourceHeading = disclosure.getByRole('heading', { name: 'Mulig relaterte saker' });
+    if (await sourceHeading.count()) {
+      await expect(disclosure.getByText('Felles nøkkelord:', { exact: false }).first()).toBeVisible();
+      await expect(disclosure.getByRole('link', { name: 'Relatert sak hos Stortinget' }).first()).toBeVisible();
+    }
+  }
+  // No vote, login or changes. Missing verifiable evidence may legitimately hide the disclosure.
+});
