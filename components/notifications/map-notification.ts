@@ -1,5 +1,4 @@
-import { formatDate } from '@/lib/format/date';
-import type { NotificationItem, NotificationKind } from '@/components/ui/notification-panel';
+import { formatDate, osloCalendarDayKey, osloCalendarDaysBetween } from '@/lib/format/date';
 
 export type ApiNotification = {
   id: string;
@@ -12,55 +11,87 @@ export type ApiNotification = {
   type: string;
 };
 
-function kindFor(channel: string, type: string): NotificationKind {
-  if (channel === 'labels') return 'mention';
-  if (channel === 'categories') return 'created';
-  if (type.includes('welcome')) return 'join';
-  if (type.includes('due') || type.includes('deadline')) return 'due';
-  if (type.includes('comment')) return 'comment';
-  if (type.includes('file') || type.includes('document')) return 'file';
-  return 'created';
+export type InboxKind = 'case' | 'topic' | 'reply' | 'hearing' | 'vote' | 'general';
+export type InboxItem = {
+  id: string;
+  title: string;
+  body: string | null;
+  href: string | null;
+  createdAt: string;
+  unread: boolean;
+  archived: boolean;
+  kind: InboxKind;
+  channel: string;
+  categoryLabel: string;
+};
+
+export type InboxTab = 'all' | 'unread' | 'archived';
+export type InboxFilter = 'all' | 'categories' | 'labels' | 'other';
+
+function kindFor(channel: string, type: string): InboxKind {
+  if (/due|deadline|hearing|horing/i.test(type)) return 'hearing';
+  if (/reply|comment|opinion/i.test(type)) return 'reply';
+  if (/vote|poll|avstemning/i.test(type)) return 'vote';
+  if (channel === 'labels') return 'topic';
+  if (channel === 'categories') return 'case';
+  return 'general';
 }
 
-function relativeTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  const diffMs = Date.now() - date.getTime();
-  const mins = Math.round(diffMs / 60000);
-  if (mins < 1) return 'nå';
-  if (mins < 60) return `${mins} min siden`;
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours} t siden`;
-  const days = Math.round(hours / 24);
-  if (days < 7) return `${days} d siden`;
-  return formatDate(date, { day: 'numeric', month: 'short' });
-}
-
-export function mapApiNotification(
-  n: ApiNotification,
-  archivedIds: Set<string>,
-): NotificationItem {
-  const bodyPieces: NotificationItem['body'] = [];
-  if (n.body) {
-    bodyPieces.push(` ${n.body}`);
-  } else {
-    bodyPieces.push(' nytt varsel');
+/** Notifications navigate within this application; never execute a payload as a URL. */
+export function safeNotificationHref(raw: string | null): string | null {
+  const value = raw?.trim();
+  if (!value || value.includes(String.fromCharCode(92)) || [...value].some((ch) => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127) || value.startsWith('//')) return null;
+  try {
+    const url = new URL(value, 'https://folkets-meninger.no');
+    if (!['https://folkets-meninger.no', 'https://www.folkets-meninger.no'].includes(url.origin) ||
+        url.username || url.password || url.pathname.startsWith('//') || (!value.startsWith('/') && !/^https:\/\//i.test(value))) return null;
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return null;
   }
+}
 
-  const channelLabel =
-    n.channel === 'labels' ? 'Emner' : n.channel === 'categories' ? 'Hjertesaker' : n.channel;
-
+export function mapApiNotification(n: ApiNotification, archivedIds: Set<string>): InboxItem {
+  const kind = kindFor(n.channel, n.type);
   return {
     id: n.id,
-    actor: { name: n.title || 'Folkets Meninger' },
-    kind: kindFor(n.channel, n.type),
-    body: bodyPieces,
-    time: relativeTime(n.created_at),
+    title: n.title.trim() || 'Varsel fra Folkets Meninger',
+    body: n.body?.trim() || null,
+    href: safeNotificationHref(n.url),
     createdAt: n.created_at,
-    channel: n.channel || 'other',
-    context: channelLabel ? [channelLabel] : undefined,
     unread: !n.read_at,
     archived: archivedIds.has(n.id),
-    href: n.url || undefined,
+    kind,
+    channel: n.channel || 'other',
+    categoryLabel: n.channel === 'labels' ? 'Emner' : n.channel === 'categories' ? 'Hjertesaker' :
+      kind === 'hearing' ? 'Høring' : kind === 'reply' ? 'Diskusjon' : kind === 'vote' ? 'Avstemning' : 'Generelt',
   };
+}
+
+export function filterInbox(items: InboxItem[], tab: InboxTab, filter: InboxFilter): InboxItem[] {
+  return items.filter((item) => {
+    if (tab === 'archived' ? !item.archived : item.archived) return false;
+    if (tab === 'unread' && !item.unread) return false;
+    if (filter === 'other') return !['categories', 'labels'].includes(item.channel);
+    return filter === 'all' || item.channel === filter;
+  });
+}
+
+export function groupInbox(items: InboxItem[], now = new Date()) {
+  const groups = new Map<string, { key: string; label: string; items: InboxItem[] }>();
+  for (const item of items) {
+    const date = new Date(item.createdAt);
+    const valid = Number.isFinite(date.getTime());
+    const key = valid ? osloCalendarDayKey(date) : 'unknown';
+    let group = groups.get(key);
+    if (!group) {
+      const diff = valid ? osloCalendarDaysBetween(date, now) : null;
+      const label = diff === 0 ? 'I dag' : diff === 1 ? 'I går' : valid
+        ? formatDate(date, { day: 'numeric', month: 'long', year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric' }) : 'Ukjent dato';
+      group = { key, label, items: [] };
+      groups.set(key, group);
+    }
+    group.items.push(item);
+  }
+  return [...groups.values()];
 }
