@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Filter, Search, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Search, X } from 'lucide-react';
 import { DashboardPage } from '@/components/dashboard/dashboard-page';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { dashboardControlClass, dashboardSearchClass } from '@/components/dashboard/filter-field';
@@ -25,6 +25,7 @@ type FolketsMeningerClientProps = {
   sakOptions: SakPickerOption[];
   issueId?: string | null;
   initialCompose?: boolean;
+  loadFailed?: boolean;
 };
 
 export function FolketsMeningerClient({
@@ -32,6 +33,7 @@ export function FolketsMeningerClient({
   sakOptions,
   issueId = null,
   initialCompose = false,
+  loadFailed = false,
 }: FolketsMeningerClientProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [stanceFilter, setStanceFilter] = useState('Alle');
@@ -64,13 +66,20 @@ export function FolketsMeningerClient({
     return sortOpinionsWithSystemTapering(next, sortMode, userCountsByTopic);
   }, [opinions, searchQuery, sortBy, stanceFilter, userCountsByTopic]);
 
+  const filtersActive = Boolean(searchQuery.trim() || stanceFilter !== 'Alle' || sortBy !== 'Nyeste først');
+  function resetFilters() {
+    setSearchQuery('');
+    setStanceFilter('Alle');
+    setSortBy('Nyeste først');
+  }
+
   return (
-    <DashboardPage className="space-y-6">
+    <DashboardPage className="space-y-5">
       <FadeIn delay={0.1}>
         <div className="flex items-start justify-between gap-3">
           <PageHeader
             title="Folkets meninger"
-            description="Holdninger og begrunnelser fra innloggede brukere."
+            description="Les innbyggernes standpunkter, utforsk kildebaserte debattinnlegg og del din egen mening."
           />
           <ShareTrigger
             ariaLabel="Del Folkets meninger"
@@ -125,49 +134,65 @@ export function FolketsMeningerClient({
         </FadeIn>
       ) : null}
 
-      <FadeIn delay={0.18} direction="up">
-        <SurfaceCard className="flex flex-col gap-4 p-4 md:flex-row">
-          <div className="relative flex-grow">
-            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-              <Search className="h-4 w-4 text-muted-foreground" />
+      {!loadFailed ? (
+        <FadeIn delay={0.15} direction="up">
+          <SurfaceCard padded={false} className="space-y-3 p-4 sm:p-5">
+            <div className="relative">
+              <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                <Search className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+              </div>
+              <input
+                type="search"
+                aria-label="Søk i folkets meninger"
+                value={searchQuery}
+                onChange={event => setSearchQuery(event.target.value)}
+                placeholder="Søk i folkets meninger"
+                className={dashboardSearchClass()}
+              />
             </div>
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Søk i folkets meninger"
-              className={dashboardSearchClass()}
-            />
-          </div>
-          <div className="relative">
-            <select
-              value={stanceFilter}
-              onChange={(event) => setStanceFilter(event.target.value)}
-              className={dashboardControlClass()}
-            >
-              <option value="Alle">Alle standpunkt</option>
-              <option value="For">For</option>
-              <option value="Blank">Blank</option>
-              <option value="Imot">Imot</option>
-            </select>
-            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-muted-foreground">
-              <Filter className="h-4 w-4" />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="min-w-0 space-y-1.5 text-sm font-medium text-foreground">
+                <span>Standpunkt</span>
+                <span className="relative block">
+                  <select value={stanceFilter} onChange={event => setStanceFilter(event.target.value)} className={dashboardControlClass()}>
+                    <option value="Alle">Alle standpunkt</option>
+                    <option value="For">For</option>
+                    <option value="Blank">Blank</option>
+                    <option value="Imot">Imot</option>
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                </span>
+              </label>
+              <label className="min-w-0 space-y-1.5 text-sm font-medium text-foreground">
+                <span>Sorter etter</span>
+                <span className="relative block">
+                  <select value={sortBy} onChange={event => setSortBy(event.target.value)} className={dashboardControlClass()}>
+                    <option value="Nyeste først">Nyeste først</option>
+                    <option value="Mest engasjement">Mest engasjement</option>
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                </span>
+              </label>
             </div>
-          </div>
-          <select
-            value={sortBy}
-            onChange={(event) => setSortBy(event.target.value)}
-            className={dashboardControlClass('md:w-52')}
-          >
-            <option value="Nyeste først">Nyeste først</option>
-            <option value="Mest engasjement">Mest engasjement</option>
-          </select>
-        </SurfaceCard>
-      </FadeIn>
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              <p className="max-w-prose">Viser de siste innhentede innleggene. Kildebaserte systeminnlegg kan prioriteres på temaer med få brukerinnlegg.{sortBy === 'Mest engasjement' ? ' Rangeringen teller selve innlegget og svarene.' : ''}</p>
+              {filtersActive ? <button type="button" onClick={resetFilters} className="min-h-11 rounded-lg border border-border bg-card px-3 text-sm font-semibold text-foreground hover:bg-muted">Nullstill</button> : null}
+            </div>
+          </SurfaceCard>
+        </FadeIn>
+      ) : null}
 
       <FadeIn delay={0.22} direction="up">
-        <div className="space-y-4">
-          {displayed.length === 0 ? (
+        <div className="space-y-3">
+          {loadFailed ? (
+            <EmptyState compact tone="error" title="Kunne ikke hente meningene" description="Prøv igjen om litt. Du kan fortsatt utforske saker." action={<Link href={routes.saker} className="inline-flex min-h-11 items-center rounded-lg border border-border bg-card px-4 text-sm font-semibold hover:bg-muted">Se saker</Link>} />
+          ) : (
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-base font-semibold text-foreground">Innlegg <span className="ml-1 font-normal text-muted-foreground">{displayed.length}</span></h2>
+              <p className="text-sm text-muted-foreground" aria-live="polite">Viser {displayed.length} av {opinions.length} innhentede innlegg</p>
+            </div>
+          )}
+          {!loadFailed && (displayed.length === 0 ? (
             <EmptyState
               title={
                 opinions.length === 0
@@ -180,7 +205,7 @@ export function FolketsMeningerClient({
                 opinions.length === 0
                   ? issueId
                     ? 'Bli den første til å dele en mening om denne saken.'
-                    : 'Her vises meninger når noen deler en holdning til en sak. Inntil da er listen tom — ikke fordi noe er skjult.'
+                    : 'Når noen deler en holdning til en sak, vises innlegget her.'
                   : 'Prøv et annet søk eller filter.'
               }
               action={
@@ -199,16 +224,18 @@ export function FolketsMeningerClient({
                       Se avstemninger →
                     </Link>
                   </div>
+                ) : opinions.length > 0 ? (
+                  <button type="button" onClick={resetFilters} className="min-h-11 rounded-lg border border-border bg-card px-4 text-sm font-semibold hover:bg-muted">Nullstill filtre</button>
                 ) : undefined
               }
             />
           ) : (
-            displayed.map((opinion, index) => (
-              <FadeIn key={opinion.id} delay={0.08 * Math.min(index, 5)} direction="up">
-                <OpinionCard opinion={opinion} />
-              </FadeIn>
-            ))
-          )}
+            <ul className="space-y-3">
+              {displayed.map(opinion => (
+                <li key={opinion.id}><OpinionCard opinion={opinion} /></li>
+              ))}
+            </ul>
+          ))}
         </div>
       </FadeIn>
     </DashboardPage>
