@@ -18,7 +18,7 @@ const CMS_FIELDS = {
 } as const;
 
 async function loadLinkedBlogCoverage(
-  status: LinkedBlogCoverageRow['_status'], apiKey: string, expired?: boolean,
+  status: LinkedBlogCoverageRow['_status'], apiKey: string, expired?: boolean, includeIdentity = false,
 ) {
   const posts: LinkedBlogCoverageRow[] = [];
   const ids = new Set<string>();
@@ -30,6 +30,9 @@ async function loadLinkedBlogCoverage(
       // Explicit query partition; a nullable field can be omitted on older Payload rows.
       ...(expired === undefined ? {} : { 'where[expiredAt][exists]': String(expired) }),
       ...CMS_FIELDS,
+      ...(includeIdentity ? {
+        'select[title]': 'true', 'select[sourceEvent]': 'true', 'select[sources]': 'true',
+      } : {}),
     }, { apiKey, revalidate: 0 });
 
     if (!Array.isArray(data.docs) || data.page !== page ||
@@ -56,6 +59,14 @@ async function loadLinkedBlogCoverage(
           throw new Error('Unexpected CMS coverage link');
         }
       }
+      if (includeIdentity && (
+        typeof post.title !== 'string' || !post.title.trim() ||
+        !Object.hasOwn(post, 'sourceEvent') || (post.sourceEvent !== null && typeof post.sourceEvent !== 'string') ||
+        !Object.hasOwn(post, 'sources') || (post.sources != null && (
+          !Array.isArray(post.sources) || post.sources.some(source =>
+            !source || typeof source.label !== 'string' || typeof source.url !== 'string')
+        ))
+      )) throw new Error('Incomplete CMS coverage identity');
       ids.add(String(post.id));
       posts.push(expired === false && post.expiredAt == null ? { ...post, expiredAt: null } : post);
     }
@@ -64,14 +75,14 @@ async function loadLinkedBlogCoverage(
   throw new Error('Incomplete CMS coverage');
 }
 
-async function loadBlogCoverage(): Promise<LinkedBlogCoverageRow[] | null> {
+export async function loadOfficialBlogCoverage(includeIdentity = false): Promise<LinkedBlogCoverageRow[] | null> {
   const apiKey = getCmsEditorKey();
   if (!apiKey) return null;
   try {
     const [published, activeDrafts, expiredDrafts] = await Promise.all([
-      loadLinkedBlogCoverage('published', apiKey),
-      loadLinkedBlogCoverage('draft', apiKey, false),
-      loadLinkedBlogCoverage('draft', apiKey, true),
+      loadLinkedBlogCoverage('published', apiKey, undefined, includeIdentity),
+      loadLinkedBlogCoverage('draft', apiKey, false, includeIdentity),
+      loadLinkedBlogCoverage('draft', apiKey, true, includeIdentity),
     ]);
     // A concurrent restore/expiry between queries can produce a duplicate: fail closed.
     const activeIds = new Set(activeDrafts.map(row => String(row.id)));
@@ -118,7 +129,7 @@ async function loadHearings(now: Date): Promise<OfficialHearingRow[] | null> {
 export async function loadOfficialEditorialCandidates() {
   const now = new Date();
   const [cases, hearings, posts] = await Promise.all([
-    loadCases(now), loadHearings(now), loadBlogCoverage(),
+    loadCases(now), loadHearings(now), loadOfficialBlogCoverage(),
   ]);
   return {
     candidates: buildOfficialEditorialCandidates({ cases: cases ?? [], hearings: hearings ?? [], posts, now }),
