@@ -1,4 +1,5 @@
 import { getAnonSupabase, getServiceSupabase } from '@/lib/supabase';
+import { requireCompleteAppFutureRows } from '@/lib/appens-fremtid/read-state';
 import { mapChangelogRow, mapRoadmapRow } from '@/lib/appens-fremtid/map';
 import type { ChangelogEntry, RoadmapItem, RoadmapStatus } from '@/lib/appens-fremtid/constants';
 
@@ -26,12 +27,15 @@ export async function listAppChangelogEntries(): Promise<ChangelogEntry[]> {
   return mapChangelog(data);
 }
 
-export async function listPublicAppChangelogEntries(): Promise<ChangelogEntry[]> {
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return [];
+export async function listPublicAppChangelogEntries(options:{requireAvailable?:boolean}={}): Promise<ChangelogEntry[]> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    if (options.requireAvailable) throw new Error('Endringsloggkilden er utilgjengelig.');
+    return [];
+  }
   const service = getServiceSupabase();
   const { data, error } = await service.rpc('list_public_app_changelog_entries');
   if (error) throw error;
-  return mapChangelog(data);
+  return requireCompleteAppFutureRows(data,mapChangelog(data),options.requireAvailable);
 }
 
 export async function createAppChangelogEntry(
@@ -213,6 +217,7 @@ export async function unpublishAppChangelogEntry(adminUserId: string, entryId: s
 
 async function listRoadmapFromTable(
   client: ReturnType<typeof getAnonSupabase>,
+  requireAvailable=false,
 ): Promise<RoadmapItem[] | null> {
   const { data, error } = await client
     .from('app_roadmap_items')
@@ -220,24 +225,25 @@ async function listRoadmapFromTable(
     .order('sort_order', { ascending: true })
     .order('created_at', { ascending: true });
   if (error) return null;
-  return mapRoadmap(data);
+  return requireCompleteAppFutureRows(data,mapRoadmap(data),requireAvailable);
 }
 
-export async function listAppRoadmapItems(): Promise<RoadmapItem[]> {
+export async function listAppRoadmapItems(options:{requireAvailable?:boolean}={}): Promise<RoadmapItem[]> {
   if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
     try {
       const service = getServiceSupabase();
       const rpc = await service.rpc('list_app_roadmap_items');
-      if (!rpc.error) return mapRoadmap(rpc.data);
-      const fromTable = await listRoadmapFromTable(service);
+      if (!rpc.error) return requireCompleteAppFutureRows(rpc.data,mapRoadmap(rpc.data),options.requireAvailable);
+      const fromTable = await listRoadmapFromTable(service,options.requireAvailable);
       if (fromTable) return fromTable;
     } catch {
       // Dead or mismatched service-role host — fall back to anon/table read.
     }
   }
 
-  const fromAnon = await listRoadmapFromTable(getAnonSupabase());
+  const fromAnon = await listRoadmapFromTable(getAnonSupabase(),options.requireAvailable);
   if (fromAnon) return fromAnon;
+  if (options.requireAvailable) throw new Error('Veikartkilden er utilgjengelig.');
   return [];
 }
 
