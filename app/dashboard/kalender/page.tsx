@@ -1,3 +1,5 @@
+import Link from 'next/link';
+import { CalendarDays } from 'lucide-react';
 import { DashboardPage } from '@/components/dashboard/dashboard-page';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { PageHeader } from '@/components/page-header';
@@ -17,11 +19,13 @@ export const metadata = buildPageMetadata({
 });
 
 export default async function KalenderPage() {
+  let loadFailed = false;
   let events: ReturnType<typeof toKalenderEventDto>[] = [];
   try {
     const hearings = await fetchStortingetHoringer();
     events = hearingsToKalenderEvents(hearings).map(toKalenderEventDto);
   } catch (error) {
+    loadFailed = true;
     console.error('Error fetching calendar hearings:', error);
   }
 
@@ -30,21 +34,24 @@ export default async function KalenderPage() {
   const webcalUrl = icsHttpsUrl.replace(/^https:/, 'webcal:').replace(/^http:/, 'webcal:');
 
   return (
-    <DashboardPage>
-      <PageHeader
-        title="Kalender"
-        description="Høringer og innspillsfrister. Abonner, eller bla måned for måned."
-      />
+    <DashboardPage className="space-y-5 sm:space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <PageHeader title="Kalender" description="Se kommende innspillsfrister og høringstidspunkter fra Stortinget." />
+        <Link href={routes.horinger} className="inline-flex min-h-11 shrink-0 items-center gap-2 self-start rounded-xl border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:self-auto">
+          <CalendarDays className="h-4 w-4 shrink-0" aria-hidden /> Høringslisten
+        </Link>
+      </div>
 
       {events.length === 0 ? (
         <EmptyState
-          title="Klarte ikke å hente høringer"
-          description="Stortingets åpne data svarer ikke akkurat nå. Prøv igjen om litt."
-          tone="error"
+          title={loadFailed ? 'Klarte ikke å hente høringer' : 'Ingen høringsdatoer tilgjengelig'}
+          description={loadFailed ? 'Stortingets åpne data svarer ikke akkurat nå. Prøv igjen om litt.' : 'Det er ingen datoer å vise i den tilgjengelige høringslisten.'}
+          tone={loadFailed ? 'error' : 'empty'}
         />
       ) : (
         <HoringerKalender
           events={events}
+          nowIso={new Date().toISOString()}
           icsHttpsUrl={icsHttpsUrl}
           webcalUrl={webcalUrl}
           stortingetIcsUrl={STORTINGET_HORINGER_ICS_URL}
