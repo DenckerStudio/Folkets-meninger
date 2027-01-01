@@ -89,6 +89,8 @@ test('sakssiden prioriterer tittel og forst√•else, med tilgjengelige detaljer p√
     expect(overflow).toBe(false);
     await navigation.getByRole('link', { name: 'Dokumenter' }).click();
     await expect(page.locator('#sak-fane-dokumenter')).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('#sak-fane-dokumenter')).toBeInViewport({ timeout: 15_000 });
+    await expect(page.getByRole('navigation', { name: 'Hopp til deler av saksbriefen' })).toBeInViewport({ ratio: 0.5 });
     await expect(page.getByRole('navigation', { name: 'Hopp til deler av saksbriefen' }).getByRole('link', { name: 'Dokumenter' })).toHaveAttribute('aria-current', 'location');
     await expect(page.getByRole('tablist', { name: 'Sakfaner' })).toHaveCount(0);
     await page.getByRole('navigation', { name: 'Hopp til deler av saksbriefen' }).getByRole('link', { name: 'Diskusjon' }).click();

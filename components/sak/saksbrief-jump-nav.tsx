@@ -4,6 +4,8 @@ import { useEffect, useRef, useSyncExternalStore, type MouseEvent } from 'react'
 import { applyMeasuredSakPageTabsHeight, clearSakPageTabsStickyHeight } from '@/lib/layout/site-chrome-css';
 import { cn } from '@/lib/utils';
 import { parseSakPageTabParam, type SakPageTabId } from '@/lib/sak/sak-page-tabs';
+import { SAKSBRIEF_DOKUMENTER_ANCHOR_ID, sakPageTabPanelId } from '@/lib/sak/anchors';
+import { waitForElementById } from '@/lib/sak/page-search-nav';
 
 export type SaksbriefJumpLink = {
   id: string;
@@ -29,7 +31,7 @@ const serverLocation = () => '';
 
 /** Local panel navigation uses the same URL store as the deferred panels.
  * Real hrefs remain available for keyboard, new-tab, no-JS and deep links. */
-function selectLocalSection(event: MouseEvent<HTMLAnchorElement>) {
+async function selectLocalSection(event: MouseEvent<HTMLAnchorElement>) {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   const url = new URL(event.currentTarget.href, window.location.href);
   if (url.origin !== window.location.origin || url.pathname !== window.location.pathname) return;
@@ -41,7 +43,16 @@ function selectLocalSection(event: MouseEvent<HTMLAnchorElement>) {
     window.history.pushState(window.history.state, '', next);
     window.dispatchEvent(new Event('sak-tab-url-sync'));
   }
-  target.scrollIntoView({
+  // The permanent lower anchor is the no-JS fallback. When JS is available,
+  // scroll straight to the selected panel instead of the timeline/search above it.
+  const selected = parseSakPageTabParam(url.searchParams.get('fane') ?? undefined);
+  const panelId = url.hash === `#${SAKSBRIEF_DOKUMENTER_ANCHOR_ID}` && selected !== 'oversikt'
+    ? sakPageTabPanelId(selected)
+    : null;
+  const panel = panelId ? await waitForElementById(panelId, { timeoutMs: 5000, pollMs: 40 }) : null;
+  // If another selection was made during the transition, don't scroll back to the old one.
+  if (window.location.pathname + window.location.search + window.location.hash !== next) return;
+  (panel ?? target).scrollIntoView({
     block: 'start',
     behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
   });
