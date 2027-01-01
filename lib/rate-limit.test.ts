@@ -30,13 +30,13 @@ test('shared decisions, private degraded logging and bounded process-local windo
 
   for (const response of [
     Response.json({ ok: true, remaining: -1 }), Response.json({ ok: true, remaining: 2, retryAfterSeconds: 0 }),
-    Response.json({ ok: false }), new Response('private'), new Response(null, { status: 403 }),
+    Response.json(true), Response.json({ ok: false }), new Response('private'), new Response(null, { status: 403 }),
     Response.redirect('https://private.example.test/elsewhere'),
   ]) {
     reply = () => response;
     assert.equal((await check()).ok, false);
   }
-  assert.equal(calls, 9);
+  assert.equal(calls, 10);
   reply = () => new Response('private', { status: 503 });
   assert.deepEqual(await check(), { ok: true, remaining: 1 });
   reply = () => { throw new Error(key); };
