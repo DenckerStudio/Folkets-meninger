@@ -7,6 +7,8 @@ import { STANCE_PROFILE_PRIVACY_SUMMARY } from '@/lib/copy/stance-privacy';
 import { PoliticalConsentSettings } from '@/components/consent/political-consent-settings';
 import { FormbricksConsentSettings } from '@/components/formbricks/formbricks-consent-settings';
 import { minSideSectionHref } from '@/lib/min-side/sections';
+import { routes } from '@/lib/routes';
+import { ArrowRight } from 'lucide-react';
 
 type ProfilePrivacyProps = {
   userId: string;
@@ -20,6 +22,28 @@ export function ProfilePrivacy({
 }: ProfilePrivacyProps) {
   return (
     <div data-fm-political-ui="" className="rr-mask space-y-6">
+      <ProfileCard title="Dine opplysninger" description="Du kan be om innsyn, retting eller kopi av personopplysningene dine.">
+        <div className="flex flex-wrap gap-x-4 gap-y-2">
+          <Link href={`${routes.innspill}?kategori=personvern`} className="inline-flex min-h-11 items-center gap-2 font-medium text-brand underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            Be om innsyn eller kopi <ArrowRight className="size-4" aria-hidden />
+          </Link>
+          {accountDeletionPlacement === 'none' ? (
+            <a href="#slett-konto" className="inline-flex min-h-11 items-center font-medium text-destructive underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              Slett kontoen min
+            </a>
+          ) : null}
+          <Link href={routes.personvern} className="inline-flex min-h-11 items-center font-medium text-brand underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            Les personvernerklæringen
+          </Link>
+        </div>
+      </ProfileCard>
+
+      <PoliticalConsentSettings userId={userId} />
+
+      <ProfilePublicSettings userId={userId} />
+
+      <FormbricksConsentSettings />
+
       <ProfileCard title="Slik beskytter vi deg">
         <ol className="space-y-4">
           {[
@@ -51,12 +75,6 @@ export function ProfilePrivacy({
           ))}
         </ol>
       </ProfileCard>
-
-      <FormbricksConsentSettings />
-
-      <PoliticalConsentSettings userId={userId} />
-
-      <ProfilePublicSettings userId={userId} />
 
       {accountDeletionPlacement === 'link' ? (
         <ProfileCard

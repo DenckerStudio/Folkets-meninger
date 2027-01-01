@@ -251,3 +251,38 @@ test.describe('Produktomvisning', () => {
     await expectScrollUnlocked(page);
   });
 });
+
+test.describe('Min profil — responsiv navigasjon', () => {
+  test('viser én navigasjon og direkte tilgang til personvern på mobil og desktop', async ({ page }) => {
+    test.setTimeout(120_000);
+    await mockOnboardingApis(page);
+    const loggedIn = await tryE2eCookieLogin(page);
+    test.skip(!loggedIn, 'Mangler E2E-innlogging i .env.test');
+
+    for (const viewport of [MOBILE_TOUR, DESKTOP_TOUR]) {
+      await page.setViewportSize(viewport);
+      await page.goto('/dashboard/min-side');
+      const nav = page.getByRole('navigation', { name: 'Min profil', exact: true });
+      await expect(nav).toHaveCount(1);
+      await expect(page.getByRole('tablist', { name: 'Min profil' })).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'Min profil', exact: true })).toBeVisible();
+      await expect(nav.getByRole('link', { name: 'Min påvirkning' })).toHaveAttribute('aria-current', 'page');
+      await expect(nav.getByRole('link', { name: 'Mine holdninger' })).toBeVisible();
+      await expect(nav.getByRole('link', { name: 'Hjertesaker' })).toBeVisible();
+      await expect(nav.getByRole('link', { name: 'Innstillinger' })).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Din konto' })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+
+      // Navigate to the existing account controls, without mutating anything.
+      await page.getByRole('link', { name: 'Profil og personvern' }).click();
+      await expect(page).toHaveURL(/\/dashboard\/min-side\/innstillinger\?del=personvern/);
+      await expect(page.getByRole('navigation', { name: 'Innstillingsseksjoner' }).getByRole('link', { name: 'Personvern og konto' })).toHaveAttribute('aria-current', 'page');
+      await expect(page.getByRole('heading', { name: 'Samtykke til politiske holdninger' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Offentlig profil' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Be om innsyn eller kopi' })).toHaveAttribute('href', /kategori=personvern/);
+      await expect(page.getByRole('link', { name: 'Slett kontoen min', exact: true })).toHaveAttribute('href', '#slett-konto');
+      await expect(page.locator('#slett-konto').getByRole('heading', { name: 'Slett kontoen min' })).toBeVisible();
+      // Never click a consent, save, or deletion control.
+    }
+  });
+});

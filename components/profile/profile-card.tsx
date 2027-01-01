@@ -5,21 +5,23 @@ type ProfileCardProps = {
   description?: string;
   children: React.ReactNode;
   className?: string;
+  ariaLabel?: string;
 };
 
-export function ProfileCard({ title, description, children, className }: ProfileCardProps) {
+export function ProfileCard({ title, description, children, className, ariaLabel }: ProfileCardProps) {
   return (
     <section
+      aria-label={ariaLabel}
       className={cn(
-        'rounded-xl border border-border bg-card p-6 shadow-sm space-y-4',
+        'min-w-0 space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6',
         className,
       )}
     >
       {(title || description) && (
         <header>
-          {title ? <h3 className="text-lg font-semibold text-foreground">{title}</h3> : null}
+          {title ? <h3 className="text-base font-semibold tracking-tight text-foreground sm:text-lg">{title}</h3> : null}
           {description ? (
-            <p className="text-sm text-muted-foreground mt-1">{description}</p>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{description}</p>
           ) : null}
         </header>
       )}

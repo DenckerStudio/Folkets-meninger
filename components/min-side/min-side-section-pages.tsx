@@ -29,7 +29,7 @@ import {
 } from '@/lib/min-side/settings';
 import { StripeSubscriptionSelfService } from '@/components/profile/stripe-subscription-self-service';
 import { isStemmePlusProductPausedPublic } from '@/lib/product/flags';
-import { cn } from '@/lib/utils';
+import { ProfileSectionNav } from '@/components/min-side/profile-section-nav';
 
 function MinSideLoginGate({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -173,27 +173,14 @@ export function MinSideInnstillingerPage({
           tourMobileId="profil"
         />
 
-        <nav className="flex flex-wrap gap-2" aria-label="Innstillingsseksjoner">
-          {visibleMinSideSettingsSections().map((section) => {
-            const active = section.id === activeSection;
-            return (
-              <Link
-                key={section.id}
-                href={minSideSettingsHref(section.id)}
-                className={cn(
-                  'inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-medium transition-colors',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2',
-                  active
-                    ? 'border-brand/40 bg-brand/10 text-brand'
-                    : 'border-border bg-card text-muted-foreground hover:text-foreground',
-                )}
-                aria-current={active ? 'true' : undefined}
-              >
-                {section.label}
-              </Link>
-            );
-          })}
-        </nav>
+        <ProfileSectionNav
+          label="Innstillingsseksjoner"
+          activeId={activeSection}
+          items={visibleMinSideSettingsSections().map((section) => ({
+            ...section,
+            href: minSideSettingsHref(section.id),
+          }))}
+        />
 
         <div className="space-y-6">
           {activeSection === 'preferanser' ? <ProfileAppPreferences /> : null}
@@ -219,7 +206,9 @@ export function MinSideInnstillingerPage({
                 </p>
               ) : null}
               <ProfilePrivacy userId={userId} accountDeletionPlacement="none" />
-              <AccountDeletionSlot />
+              <div id="slett-konto" className="scroll-mt-24">
+                <AccountDeletionSlot />
+              </div>
             </>
           ) : null}
         </div>

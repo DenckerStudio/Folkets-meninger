@@ -36,9 +36,9 @@ export default async function MinSideOverviewPage({
 
   let impact: UserProfileImpact | null = null;
   let impactError = false;
-  let points = 0;
+  let points: number | null = null;
   let pointsProgress: UserPointsProgress | null = null;
-  let badges: EarnedBadge[] = [];
+  let badges: EarnedBadge[] | null = null;
   let isStemmePlus = false;
 
   try {
@@ -47,18 +47,19 @@ export default async function MinSideOverviewPage({
     impactError = true;
   }
 
-  try {
-    const [pointsProfile, badgeList, subscription] = await Promise.all([
-      getUserPointsProfile(user.id),
-      listUserBadges(user.id),
-      readUserSubscription(supabase, user.id),
-    ]);
-    points = pointsProfile.points;
-    pointsProgress = pointsProfile.progress;
-    badges = badgeList;
-    isStemmePlus = isStemmePlusActive(subscription);
-  } catch {
-    // Identity block still renders with defaults.
+  // Independent read failures must not look like zero points or no earned badges.
+  const [pointsResult, badgeResult, subscriptionResult] = await Promise.allSettled([
+    getUserPointsProfile(user.id),
+    listUserBadges(user.id),
+    readUserSubscription(supabase, user.id),
+  ]);
+  if (pointsResult.status === 'fulfilled') {
+    points = pointsResult.value.points;
+    pointsProgress = pointsResult.value.progress;
+  }
+  if (badgeResult.status === 'fulfilled') badges = badgeResult.value;
+  if (subscriptionResult.status === 'fulfilled') {
+    isStemmePlus = isStemmePlusActive(subscriptionResult.value);
   }
 
   return (
