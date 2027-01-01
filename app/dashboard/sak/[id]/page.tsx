@@ -367,16 +367,6 @@ export default async function SakPage({
         </h1>
 
         {!isDedicatedResearchSak ? (
-          <div id={SAKSBRIEF_FOLKET_ANCHOR_ID} className="scroll-mt-24">
-            <StanceSection
-              sakId={sak.id}
-              sakTitle={pageHeading}
-              sakSummary={officialTitleUnderHeading || pageHeading}
-            />
-          </div>
-        ) : null}
-
-        {!isDedicatedResearchSak ? (
           <ContentListenPlayer kind="sak" id={sak.id} label="Lytt til saken" />
         ) : null}
         <Suspense fallback={null}>
@@ -400,8 +390,22 @@ export default async function SakPage({
           <SakStatusCard sakId={sak.id} highlight={statusHighlight} />
         ) : null}
         {!isDedicatedResearchSak ? (
-          <SakKortFortalt summary={storedSummary} vedtakText={kortvedtak ?? null} />
+          <SakKortFortalt
+            summary={storedSummary}
+            vedtakText={sak.status === 'closed' ? kortvedtak ?? null : null}
+            vedtakLabel={statusHighlight?.outcomeKind === 'unknown' ? 'Stortingets tekst' : 'Vedtak'}
+          />
         ) : null}
+        {!isDedicatedResearchSak ? (
+          <div id={SAKSBRIEF_FOLKET_ANCHOR_ID} className="scroll-mt-24">
+            <StanceSection
+              sakId={sak.id}
+              sakTitle={pageHeading}
+              sakSummary={officialTitleUnderHeading || pageHeading}
+            />
+          </div>
+        ) : null}
+
         {!isDedicatedResearchSak ? (
           <SakAiSummaryDeferred
             sakId={sak.id}

@@ -84,3 +84,28 @@ assert.equal(sakStatusOrOutcomeLabel({ status: 'closed' }), 'Ferdigbehandlet');
 assert.equal(sakStatusOrOutcomeLabel({ status: 'pending' }), 'Under behandling');
 
 console.log('lib/sak/sak-outcome.test.ts: ok');
+
+// Blandede utfall i samme setning, motstridende tekstkilder og betingede
+// formuleringer skal aldri bli et entydig utfall for hele saken.
+for (const input of [
+  { kortvedtak: 'Forslag 1 ble vedtatt, men forslag 2 ble ikke vedtatt.' },
+  { kortvedtak: 'Stortinget vedtok ikke endringene, men vedtok budsjettet.' },
+  { kortvedtak: 'Forslag 1 ble vedtatt, mens forslag 2 forkastet.' },
+  { kortvedtak: 'I komiteen ble forslaget vedtatt.' },
+  { kortvedtak: 'Forslag 1 ble ikke vedtatt, mens forslag 2 ble vedtatt.' },
+  { kortvedtak: 'Forslaget ble vedtatt.', vedtakstekst: 'Forslaget ble ikke vedtatt.' },
+  { kortvedtak: 'Forslaget ble ikke vedtatt.', vedtakstekst: 'Forslaget ble vedtatt.' },
+  { kortvedtak: 'Komiteen anbefaler at forslaget blir vedtatt.' },
+  { kortvedtak: 'Dersom forslaget blir vedtatt, endres loven.' },
+  { kortvedtak: 'Innstillingen ble vedtatt.' },
+  { kortvedtak: 'Forslaget ble delvis vedtatt.' },
+  { kortvedtak: 'Forslaget ble vedtatt med endringer.' },
+  { kortvedtak: 'Forslaget ble ikke forkastet.' },
+]) {
+  assert.equal(deriveSakOutcome({ status: 'closed', ...input }).kind, 'unknown', JSON.stringify(input));
+}
+assert.equal(deriveSakOutcome({
+  status: 'closed',
+  kortvedtak: 'Forslaget ble ikke vedtatt.',
+  vedtakstekst: 'Forslaget ble forkastet.',
+}).kind, 'rejected', 'samstemte kilder beholder eksplisitt avslag');

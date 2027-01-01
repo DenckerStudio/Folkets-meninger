@@ -18,18 +18,23 @@ const stanceSrc = readFileSync(join(process.cwd(), 'app/dashboard/sak/[id]/stanc
 const h1Index = pageSrc.indexOf('id="sak-tittel"');
 const kortFortaltIndex = pageSrc.indexOf('<SakKortFortalt');
 const stanceIndex = pageSrc.indexOf('<StanceSection');
+const statusIndex = pageSrc.indexOf('<SakStatusCard');
+const officialTitleIndex = pageSrc.indexOf('id="sak-offisiell-tittel"');
 assert.ok(h1Index >= 0, 'page.tsx skal rendre sak-tittel');
 assert.ok(kortFortaltIndex >= 0, 'page.tsx skal rendre SakKortFortalt');
 assert.ok(stanceIndex >= 0, 'page.tsx skal rendre StanceSection');
 assert.ok(
   h1Index < stanceIndex,
-  'StanceSection skal ligge rett etter tittelen for rask stemmegivning',
+  'Sakstittel skal komme før meningshandlingen',
 );
 assert.ok(
-  stanceIndex < kortFortaltIndex,
-  'StanceSection skal komme før SakKortFortalt',
+  statusIndex > h1Index && officialTitleIndex > h1Index &&
+    statusIndex < stanceIndex && officialTitleIndex < stanceIndex && kortFortaltIndex < stanceIndex,
+  'Offisiell tittel, status og Kort fortalt skal komme før meningshandlingen',
 );
 
+assert.match(pageSrc, /vedtakText=\{sak.status === 'closed'/, 'Ikke presenter vedtak for en åpen sak');
+assert.match(pageSrc, /vedtakLabel=\{statusHighlight\?\.outcomeKind === 'unknown'/, 'Ukjent utfall får nøytral kildeetikett');
 assert.doesNotMatch(deferredSrc, /<StanceSection/, 'Deferred skal ikke lenger rendre StanceSection');
 
 assert.match(
