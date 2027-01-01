@@ -22,6 +22,23 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/profile-e2e');
 
+
+    // The CI browser has feedback surveys enabled. A first-time visitor must explicitly
+    // resolve the consent banner; on mobile it otherwise covers the save button.
+    // This is a real click in the isolated synthetic browser context (no real user consent).
+    const feedbackBanner = page.getByTestId('formbricks-consent-banner');
+    const feedbackConfigured = Boolean(process.env.NEXT_PUBLIC_FORMBRICKS_WORKSPACE_ID?.trim() ||
+      process.env.NEXT_PUBLIC_FORMBRICKS_ENVIRONMENT_ID?.trim());
+    if (feedbackConfigured || await feedbackBanner.isVisible()) {
+      await expect(feedbackBanner).toBeVisible();
+      await Promise.all([
+        page.waitForEvent('load'),
+        feedbackBanner.getByRole('button', { name: 'Nei takk', exact: true }).click(),
+      ]);
+      await expect(feedbackBanner).toHaveCount(0);
+      await expect.poll(() => page.evaluate(() => window.localStorage.getItem('fm-formbricks-feedback-consent'))).toBe('denied');
+    }
+
     const fixture = page.getByTestId('profile-layout-fixture');
     await expect(fixture).toBeVisible();
     const mainNav = fixture.getByRole('navigation', { name: 'Min profil', exact: true });
