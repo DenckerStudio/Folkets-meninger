@@ -67,7 +67,8 @@ test('recencyTimestamp prefers the newest of first seen and last updated', () =>
   assert.equal(recencyTimestamp(row), Date.parse('2026-12-14T00:00:00.000Z'));
 });
 
-test('selectInterestFeedIssues ranks new and discussed sections independently', () => {
+test('selectInterestFeedIssues ranks new and discussed sections independently', (t) => {
+  t.mock.method(Date, 'now', () => now);
   const issues = [
     issue({
       id: 'newer',
