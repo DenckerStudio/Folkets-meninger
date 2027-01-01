@@ -103,4 +103,42 @@ assert.equal(readOpinionComposerDraft(new MemoryStorage(), null), null);
 storage.setItem(signedOutKey, '{');
 assert.equal(readOpinionComposerDraft(storage, null), null);
 
+// New issue-scoped drafts are independent across cases and identities.
+const scoped = new MemoryStorage();
+const same = { ...draft, issueId: 'sak-1' };
+const other = { ...draft, issueId: 'sak-2', title: 'Annen sak' };
+assert.notEqual(opinionDraftStorageKey('user-a', 'sak-1'), opinionDraftStorageKey('user-a', 'sak-2'));
+assert.notEqual(opinionDraftStorageKey('user-a', 'sak-1'), opinionDraftStorageKey('user-b', 'sak-1'));
+assert.notEqual(opinionDraftStorageKey(null, 'sak-1'), opinionDraftStorageKey('user-a', 'sak-1'));
+writeOpinionComposerDraft(scoped, 'user-a', same);
+assert.equal(readOpinionComposerDraft(scoped, 'user-a', 'sak-2'), null, 'another case is not imported');
+assert.equal(readOpinionComposerDraft(scoped, 'user-a')?.title, same.title, 'legacy draft is untouched');
+writeOpinionComposerDraft(scoped, 'user-a', other, 'sak-2');
+assert.equal(readOpinionComposerDraft(scoped, 'user-a', 'sak-2')?.title, other.title);
+assert.equal(readOpinionComposerDraft(scoped, 'user-a', 'sak-1')?.title, same.title, 'matching legacy migrated');
+assert.equal(readOpinionComposerDraft(scoped, 'user-a'), null, 'legacy removed only after copy verified');
+assert.equal(readOpinionComposerDraft(scoped, 'user-b', 'sak-1'), null);
+assert.equal(readOpinionComposerDraft(scoped, null, 'sak-1'), null);
+writeOpinionComposerDraft(scoped, 'user-a', other, 'sak-1');
+assert.equal(readOpinionComposerDraft(scoped, 'user-a', 'sak-1')?.title, same.title, 'cross-case write rejected');
+clearOpinionComposerDraft(scoped, 'user-a', 'sak-1');
+assert.equal(readOpinionComposerDraft(scoped, 'user-a', 'sak-1'), null);
+assert.equal(readOpinionComposerDraft(scoped, 'user-a', 'sak-2')?.title, other.title);
+scoped.setItem(opinionDraftStorageKey('user-a', 'sak-1'), JSON.stringify(other));
+assert.equal(readOpinionComposerDraft(scoped, 'user-a', 'sak-1'), null, 'malformed cross-case data ignored');
+assert.equal(hasOpinionComposerDraftContent({
+  title: '', body: '', stance: null, issueId: 'sak-1', points: emptyOpinionPointDrafts(),
+}, 'sak-1'), false, 'the route case alone is not an authored draft');
+
+// A storage failure must never delete the only existing copy.
+class FailingScopedStorage extends MemoryStorage {
+  override setItem(key: string, value: string): void {
+    if (key.includes(':issue:')) throw new Error('quota');
+    super.setItem(key, value);
+  }
+}
+const failing = new FailingScopedStorage();
+writeOpinionComposerDraft(failing, 'user-a', same);
+assert.equal(readOpinionComposerDraft(failing, 'user-a', 'sak-1'), null);
+assert.equal(readOpinionComposerDraft(failing, 'user-a')?.title, same.title);
 console.log('opinions/draft.test.ts: ok');
