@@ -226,6 +226,7 @@ jobs:
           FM_PUBLIC_DONATIONS_ENABLED=1 npx playwright test e2e/stott-page.spec.ts
           npx playwright test e2e/site-logo-visibility.spec.ts
           npx playwright test e2e/public-mobile-nav.spec.ts
+          npx playwright test e2e/tverrsok-public.spec.ts
           npx playwright test e2e/folkets-forside.spec.ts
           npx playwright test e2e/notifications-inbox.spec.ts
           npx playwright test e2e/profile-layout-fixture.spec.ts
