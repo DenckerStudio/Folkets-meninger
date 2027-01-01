@@ -1,4 +1,14 @@
 import 'server-only';
+import { z } from 'zod';
+
+const MAX_SCHEMA_BYTES = 8 * 1024 * 1024;
+const archiveMetadata = z.object({
+  paths: z.object({
+    '/rpc/change_godkjenning_archive': z.object({
+      post: z.object({ responses: z.record(z.string(), z.object({})).refine(r => Object.keys(r).length > 0) }),
+    }),
+  }),
+});
 
 type Candidates = 'empty' | 'present' | 'unknown';
 
@@ -10,14 +20,14 @@ export async function checkPublishingReadiness(): Promise<Candidates> {
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 2000);
-  const request = (path: string, method: 'GET' | 'OPTIONS') =>
+  const request = (path: string, accept = 'application/json') =>
     fetch(`${base}/rest/v1/${path}`, {
-      method, cache: 'no-store', redirect: 'error', signal: controller.signal,
-      headers: { apikey: key, Authorization: `Bearer ${key}`, Accept: 'application/json' },
+      method: 'GET', cache: 'no-store', redirect: 'error', signal: controller.signal,
+      headers: { apikey: key, Authorization: `Bearer ${key}`, Accept: accept },
     });
 
   async function rows(path: string): Promise<unknown[]> {
-    const response = await request(path, 'GET');
+    const response = await request(path);
     if (response.status !== 200) throw new Error();
     const data: unknown = await response.json();
     if (!Array.isArray(data)) throw new Error();
@@ -47,10 +57,28 @@ export async function checkPublishingReadiness(): Promise<Candidates> {
   }
 
   async function archiveRoute() {
-    // PostgREST route metadata only. Never invoke the mutating function.
-    const response = await request('rpc/change_godkjenning_archive', 'OPTIONS');
-    const methods = response.headers.get('allow')?.split(',').map(method => method.trim());
-    if (!response.ok || !methods?.includes('POST')) throw new Error();
+    // Limit decoded bytes as well as advertised size, including chunked responses.
+    const response = await request('', 'application/openapi+json');
+    if (response.status !== 200 || !response.body ||
+        Number(response.headers.get('content-length')) > MAX_SCHEMA_BYTES) throw new Error();
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder('utf-8', { fatal: true });
+    let bytes = 0;
+    let json = '';
+    try {
+      while (true) {
+        controller.signal.throwIfAborted();
+        const { done, value } = await reader.read();
+        if (done) break;
+        bytes += value.byteLength;
+        if (bytes > MAX_SCHEMA_BYTES) throw new Error();
+        json += decoder.decode(value, { stream: true });
+      }
+      archiveMetadata.parse(JSON.parse(json + decoder.decode()));
+    } finally {
+      reader.releaseLock();
+    }
   }
 
   try {

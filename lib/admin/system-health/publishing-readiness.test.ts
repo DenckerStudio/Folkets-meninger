@@ -23,10 +23,23 @@ async function run() {
   globalThis.fetch = async (input, init = {}) => {
     const url = new URL(String(input));
     calls.push([url, init]);
-    if (url.pathname.includes('/rpc/')) {
-      if (mode === 'missing') return new Response(null, { status: 404 });
-      if (mode === 'proxy') return new Response(null, { status: 204 });
-      return new Response(null, { headers: { Allow: 'OPTIONS, POST' } });
+    if (url.pathname === '/rest/v1/') {
+      const path = '/rpc/change_godkjenning_archive';
+      const operation = { responses: { 200: { description: 'OK' } } };
+      const spec = { paths: { [path]: { post: operation } } };
+      if (mode === 'down-spec') return new Response(null, { status: 503 });
+      if (mode === 'missing') return Response.json({ paths: { [path + '_other']: { post: operation } } });
+      if (mode === 'wrong-method') return Response.json({ paths: { [path]: { get: operation } } });
+      if (mode === 'invalid') return Response.json({ paths: { [path]: { post: [] } } });
+      if (mode === 'malformed') return new Response('not json');
+      if (mode === 'large') return Response.json(spec, { headers: { 'Content-Length': '99999999' } });
+      if (mode === 'chunked') return new Response(' '.repeat(8 * 1024 * 1024) + JSON.stringify(spec));
+      if (mode === 'slow-spec') return new Response(new ReadableStream({
+        start(controller) {
+          init.signal?.addEventListener('abort', () => controller.error(new Error()));
+        },
+      }));
+      return Response.json(spec);
     }
     if (url.pathname.endsWith('queue_archive') && mode === 'schema') {
       return Response.json({ error: 'private' }, { status: 400 });
@@ -55,7 +68,7 @@ async function run() {
     }
     assert.equal(calls.length, 0);
     auth = 200;
-    for (mode of ['empty', 'present', 'bad', 'down', 'schema', 'missing', 'proxy', 'timeout']) {
+    for (mode of ['empty', 'present', 'bad', 'down', 'schema', 'missing', 'wrong-method', 'invalid', 'malformed', 'large', 'chunked', 'down-spec', 'slow-spec', 'timeout']) {
       calls.length = 0;
       const response = await route.GET();
       assert.equal(response.headers.get('cache-control'), 'private, no-store');
@@ -73,11 +86,11 @@ async function run() {
         assert.equal(init.redirect, 'error');
         assert.equal(init.cache, 'no-store');
         assert.equal(init.body, undefined);
-        if (url.pathname.includes('/rpc/')) {
-          assert.equal(url.pathname, '/rest/v1/rpc/change_godkjenning_archive');
-          assert.equal(init.method, 'OPTIONS');
+        assert.equal(init.method, 'GET');
+        assert.ok(!url.pathname.includes('/rpc/'));
+        if (url.pathname === '/rest/v1/') {
+          assert.equal(new Headers(init.headers).get('accept'), 'application/openapi+json');
         } else {
-          assert.equal(init.method, 'GET');
           assert.equal(url.searchParams.get('limit'), url.pathname.endsWith('queue_archive') ? '0' : '1');
         }
       }
