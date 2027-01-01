@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
+import { EmptyState } from '@/components/dashboard/empty-state';
+import { PARTY_LABELS } from '@/lib/stortinget-votering-rag';
 import { PartyLogo } from '@/components/politikere/party-logo';
 import {
   Sheet,
@@ -11,6 +13,8 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import type { PartikartetPairDetail } from '@/lib/partikartet/types';
+import { SAMMENLIGN_MIN_COMPARABLE_PERCENT } from '@/lib/sammenlign/agreement';
+import { validPartikartetPairStats } from '@/lib/partikartet/read-state';
 import type { PartyPairCell } from '@/lib/partikartet/party-pair-agreement';
 import { routes } from '@/lib/routes';
 
@@ -24,6 +28,8 @@ type PartikartetPairSheetProps = {
   cell: PartyPairCell | null;
   detail: PartikartetPairDetail | null | undefined;
   loading: boolean;
+  error?:string | null;
+  onRetry?:()=>void;
 };
 
 function formatVote(vote: 'for' | 'mot'): string {
@@ -73,7 +79,7 @@ function ExampleList({
             </Link>
             <p className="mt-1 text-xs text-muted-foreground">{ex.voteringTema}</p>
             <p className="mt-2 text-xs">
-              {formatVote(ex.voteA)} / {formatVote(ex.voteB)}
+              {PARTY_LABELS[ex.partyA] ?? ex.partyA}: {formatVote(ex.voteA)} · {PARTY_LABELS[ex.partyB] ?? ex.partyB}: {formatVote(ex.voteB)}
             </p>
           </li>
         ))}
@@ -92,9 +98,11 @@ export function PartikartetPairSheet({
   cell,
   detail,
   loading,
+  error,
+  onRetry,
 }: PartikartetPairSheetProps) {
-  const stats = detail?.stats ?? cell;
-  const percent = stats?.agreementPercent;
+  const currentDetail = loading || error ? null : detail;
+  const stats = currentDetail?.stats ?? cell;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -102,55 +110,58 @@ export function PartikartetPairSheet({
         <SheetHeader>
           <SheetTitle className="flex flex-wrap items-center gap-2 text-left">
             <PartyLogo partyName={partyNameA} decorative className="h-7 w-7" />
-            <span className="text-muted-foreground">og</span>
             <PartyLogo partyName={partyNameB} decorative className="h-7 w-7" />
             <span className="text-base font-normal text-muted-foreground">
               {partyNameA} og {partyNameB}
             </span>
           </SheetTitle>
           <SheetDescription>
-            <PairSheetStats stats={stats} percent={percent} />
+            <PairSheetStats stats={stats} loading={loading} />
           </SheetDescription>
         </SheetHeader>
 
-        {loading ? (
-          <div className="flex items-center gap-2 py-6 text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" aria-hidden />
-            <span className="text-sm">Henter eksempelvoteringer …</span>
-          </div>
-        ) : null}
-
-        {!loading && detail ? (
-          <div
-            className="mt-6 grid gap-8 pb-8 md:grid-cols-2"
-            data-testid="partikartet-pair-detail"
-          >
-            <ExampleList title="Stemte likt" examples={detail.agreedExamples} />
-            <ExampleList title="Stemte ulikt" examples={detail.disagreedExamples} />
-          </div>
-        ) : null}
+        <PartikartetPairEvidence detail={currentDetail} loading={loading} error={error} onRetry={onRetry} />
       </SheetContent>
     </Sheet>
   );
 }
 
-function PairSheetStats({
-  stats,
-  percent,
-}: {
-  stats: PartyPairCell | null | undefined;
-  percent: number | null | undefined;
+export function PartikartetPairEvidence({ detail, loading, error, onRetry }: {
+  detail:PartikartetPairDetail | null | undefined; loading:boolean; error?:string | null; onRetry?:()=>void;
 }) {
+  if (loading) return <div role="status" className="flex items-center gap-2 py-6 text-muted-foreground"><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /><span className="text-sm">Henter eksempelvoteringer …</span></div>;
+  if (error) return <EmptyState compact tone="error" title="Kunne ikke laste eksempelvoteringer" description={error}
+    action={onRetry ? <button type="button" onClick={onRetry} className="inline-flex min-h-11 items-center rounded-xl border border-border bg-card px-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">Prøv igjen</button> : undefined} />;
+  if (!detail) return <EmptyState compact title="Ingen detaljer tilgjengelig" description="Velg et annet partipar eller endre filtrene." />;
   return (
-    <p>
-      {percent != null ? (
+    <div className="mt-4 grid gap-5 pb-6 md:grid-cols-2" data-testid="partikartet-pair-detail">
+      {detail.agreedExamples.length === 0 && detail.disagreedExamples.length === 0 ? (
+        <EmptyState compact className="md:col-span-2" title="Ingen eksempelvoteringer" description="Ingen eksempler ble funnet for dette paret i valgt utvalg." />
+      ) : <>
+        <ExampleList title="Stemte likt" examples={detail.agreedExamples} />
+        <ExampleList title="Stemte ulikt" examples={detail.disagreedExamples} />
+      </>}
+    </div>
+  );
+}
+
+export function PairSheetStats({ stats, loading=false }: {
+  stats: PartyPairCell | null | undefined;
+  loading?:boolean;
+}) {
+  if (!validPartikartetPairStats(stats)) {
+    return <span>{loading ? 'Henter tall for valgt partipar …' : 'Sammenligningstall ikke tilgjengelig.'}</span>;
+  }
+  return (
+    <span>
+      {stats.agreementPercent != null ? (
         <>
-          <span className="text-2xl font-semibold text-foreground">{percent}%</span> enighet i{' '}
-          {stats?.comparable ?? 0} felles voteringer ({stats?.agree ?? 0} ganger likt).
+          <span className="text-2xl font-semibold text-foreground">{stats.agreementPercent}%</span> enighet i{' '}
+          {stats.comparable} felles voteringer ({stats.agree} ganger likt).
         </>
       ) : (
-        <>For få felles voteringer til å vise prosent (minst 3).</>
+        <>For få felles voteringer ({stats.comparable}; minst {SAMMENLIGN_MIN_COMPARABLE_PERCENT} for å vise prosent).</>
       )}
-    </p>
+    </span>
   );
 }
