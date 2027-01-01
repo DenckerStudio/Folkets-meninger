@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { BackButton } from '@/components/dashboard/back-button';
 import { DashboardPage } from '@/components/dashboard/dashboard-page';
 import { EmptyState } from '@/components/dashboard/empty-state';
+import { OpinionStorageConsent } from '@/components/opinions/opinion-storage-consent';
 import { OpinionInnspillPanel } from '@/components/opinions/opinion-innspill-panel';
 import { OpinionReportButton } from '@/components/opinions/opinion-report-button';
 import { OpinionShareButton } from '@/components/opinions/opinion-share-button';
@@ -36,13 +37,17 @@ type OpinionDetailClientProps = {
 };
 
 export function OpinionDetailClient({ opinion, isAuthor, innspill }: OpinionDetailClientProps) {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const [error, setError] = useState('');
+  const [consentFor, setConsentFor] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const visual = STANCE_VISUAL[opinion.stance];
+  const viewerReply = user && opinion.viewerReply?.authorUserId === user.id ? opinion.viewerReply : null;
+  const viewerIsAuthor = authLoading ? isAuthor : Boolean(user && user.id === opinion.authorUserId);
 
   const submit = async (stance: OpinionStance, body: string) => {
+    if (authLoading) return;
     if (!user) {
       router.push(`${routes.login}?next=${encodeURIComponent(routes.opinion(opinion.id))}`);
       return;
@@ -55,8 +60,12 @@ export function OpinionDetailClient({ opinion, isAuthor, innspill }: OpinionDeta
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ stance, body }),
       });
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json()) as { error?: string; code?: string };
       if (!res.ok) {
+        if (res.status === 403 && data.code === 'POLITICAL_CONSENT_REQUIRED') {
+          setConsentFor(user.id);
+          return;
+        }
         setError(data.error || 'Kunne ikke lagre svaret');
         return;
       }
@@ -128,7 +137,7 @@ export function OpinionDetailClient({ opinion, isAuthor, innspill }: OpinionDeta
       <OpinionInnspillPanel
         opinionId={opinion.id}
         issueId={opinion.stortingetIssueId}
-        isAuthor={isAuthor}
+        isAuthor={viewerIsAuthor}
         status={innspill.status}
         supportCount={innspill.supportCount}
         supportThreshold={innspill.supportThreshold}
@@ -139,20 +148,24 @@ export function OpinionDetailClient({ opinion, isAuthor, innspill }: OpinionDeta
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold text-foreground">Hva mener du?</h2>
-        {isAuthor ? (
+        {viewerIsAuthor ? (
           <p className="rounded-2xl border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">
             Dette er din mening. Andre kan svare For, Blank eller Imot her.
           </p>
         ) : (
           <StanceExpandModal
-            key={`${opinion.viewerReply?.id ?? 'new'}-${opinion.viewerReply?.updatedAt ?? ''}`}
+            key={JSON.stringify([opinion.id, user?.id ?? null, viewerReply?.id ?? null, viewerReply?.updatedAt ?? null])}
             minLength={OPINION_REPLY_BODY_MIN}
-            submitLabel={opinion.viewerReply ? 'Oppdater begrunnelse' : 'Publiser begrunnelse'}
+            submitLabel={viewerReply ? 'Oppdater begrunnelse' : 'Publiser begrunnelse'}
             onSubmit={submit}
             busy={busy}
+            disabled={authLoading}
             error={error}
-            initialStance={opinion.viewerReply?.stance ?? null}
-            initialBody={opinion.viewerReply?.body ?? ''}
+            consentPrompt={user && consentFor === user.id ? (
+              <OpinionStorageConsent key={user.id} userId={user.id} onAccepted={() => setConsentFor(null)} onCancel={() => setConsentFor(null)} />
+            ) : null}
+            initialStance={viewerReply?.stance ?? null}
+            initialBody={viewerReply?.body ?? ''}
             allowBlank
           />
         )}
