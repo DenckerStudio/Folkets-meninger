@@ -22,7 +22,10 @@ import { isResearchTopicDedicatedIssueId } from '@/lib/sak/research-topic-dedica
 import { readAiSummaryFromDb } from '@/lib/ai-summary/service';
 import { publicSakSummaryLead } from '@/lib/ai-summary/sak-summary-fetch';
 import { SakPageActions } from '@/components/sak/sak-page-actions';
-import { parseSakPageTabParam, sakPageTabHref } from '@/lib/sak/sak-page-tabs';
+import { parseSakPageTabParam, type SakPageTabId } from '@/lib/sak/sak-page-tabs';
+import { buildSakNavigationLinks } from '@/lib/sak/sak-page-navigation';
+import { loadSakArgumentsBundle, sakArgumentsHasContent } from '@/lib/sak/arguments/load-sak-arguments';
+import type { SakArgumentsBundle } from '@/lib/sak/arguments/types';
 import { buildSakStatusHighlight } from '@/lib/sak/sak-status-highlights';
 import { fetchStortingetHoringerForSak } from '@/lib/stortinget-horinger';
 import { SakKortFortalt } from '@/components/sak/sak-kort-fortalt';
@@ -69,10 +72,18 @@ import {
   SAKSBRIEF_DOKUMENTER_ANCHOR_ID,
   SAKSBRIEF_FOLKET_ANCHOR_ID,
   SAKSBRIEF_SAMMENDRAG_ANCHOR_ID,
-  SAKSBRIEF_STEMMEKART_ANCHOR_ID,
 } from '@/lib/sak/anchors';
 
 export const dynamic = 'force-dynamic';
+async function SakPageNavigation({
+  sakPath, sprak, initialTab, hasStemmekart, argumentsPromise,
+}: {
+  sakPath: string; sprak?: string; initialTab: SakPageTabId;
+  hasStemmekart: boolean; argumentsPromise: Promise<SakArgumentsBundle>;
+}) {
+  const hasArguments = sakArgumentsHasContent(await argumentsPromise);
+  return <SaksbriefJumpNav links={buildSakNavigationLinks({ sakPath, sprak, hasStemmekart, hasArguments })} initialTab={initialTab} />;
+}
 
 export async function generateMetadata({
   params,
@@ -161,6 +172,11 @@ export default async function SakPage({
 
   const { sak, detail: detailedContent, issueMeta } = bundle;
   const isDedicatedResearchSak = isResearchTopicDedicatedIssueId(sak.id);
+  // Share the argument lookup between the single nav and deferred detail panels.
+  // Neither lookup blocks the server-rendered title/status/summary.
+  const argumentsPromise: Promise<SakArgumentsBundle> = isDedicatedResearchSak
+    ? Promise.resolve({ for: [], mot: [], emptyMessage: null })
+    : loadSakArgumentsBundle(sak.id).catch(() => ({ for: [], mot: [], emptyMessage: null }));
   const supabase = await getServerSupabase();
 
   const [summaryRead, linkedHearings, openStortingetPoll, publishedContent, issueTranslations] =
@@ -270,14 +286,7 @@ export default async function SakPage({
       : '';
   const henvisningForBrief =
     (sak.henvisning || henvisning || briefDescriptionLead || '').trim() || null;
-  const detailTabHref = (tab: 'dokumenter' | 'diskusjon') =>
-    `${sakPageTabHref(routes.sak(sak.id), tab, { sprak: requestedSprak ?? undefined })}#${SAKSBRIEF_DOKUMENTER_ANCHOR_ID}`;
-  const saksbriefJumpLinks = [
-    { id: SAKSBRIEF_SAMMENDRAG_ANCHOR_ID, label: 'Sammendrag' },
-    ...(!isDedicatedResearchSak ? [{ id: SAKSBRIEF_STEMMEKART_ANCHOR_ID, label: 'Stemmekart' }] : []),
-    { id: 'dokumenter', label: 'Dokumenter', href: detailTabHref('dokumenter') },
-    { id: 'diskusjon', label: 'Diskusjon', href: detailTabHref('diskusjon') },
-  ];
+  const navInput = { sakPath: routes.sak(sak.id), sprak: requestedSprak ?? undefined, hasStemmekart: !isDedicatedResearchSak };
 
   return (
     <GlossaryPublicScope>
@@ -291,7 +300,7 @@ export default async function SakPage({
     >
       <BackButton fallbackHref={routes.saker} />
 
-      <section id={SAKSBRIEF_SAMMENDRAG_ANCHOR_ID} className="scroll-mt-24 space-y-5 sm:space-y-6">
+      <section className="space-y-5 sm:space-y-6">
         <header className="space-y-3">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
             {displaySakKind ? (
@@ -352,7 +361,13 @@ export default async function SakPage({
         {!isDedicatedResearchSak && statusHighlight ? (
           <SakStatusCard sakId={sak.id} highlight={statusHighlight} />
         ) : null}
-        <SaksbriefJumpNav links={saksbriefJumpLinks} initialTab={initialTab} />
+      </section>
+
+      <Suspense fallback={<SaksbriefJumpNav links={buildSakNavigationLinks({ ...navInput, hasArguments: false })} initialTab={initialTab} />}>
+        <SakPageNavigation {...navInput} initialTab={initialTab} argumentsPromise={argumentsPromise} />
+      </Suspense>
+
+      <section id={SAKSBRIEF_SAMMENDRAG_ANCHOR_ID} className="scroll-mt-below-sak-tabs space-y-5 sm:space-y-6">
 
         {!isDedicatedResearchSak ? (
           <SakKortFortalt
@@ -396,7 +411,7 @@ export default async function SakPage({
           </QuietDisclosure>
         ) : null}
         {!isDedicatedResearchSak ? (
-          <div id={SAKSBRIEF_FOLKET_ANCHOR_ID} className="scroll-mt-24">
+          <div id={SAKSBRIEF_FOLKET_ANCHOR_ID} className="scroll-mt-below-sak-tabs">
             <StanceSection
               sakId={sak.id}
               sakTitle={pageHeading}
@@ -441,12 +456,13 @@ export default async function SakPage({
         </Suspense>
       ) : null}
 
-      <div id={SAKSBRIEF_DOKUMENTER_ANCHOR_ID} className="scroll-mt-24" aria-hidden />
+      <div id={SAKSBRIEF_DOKUMENTER_ANCHOR_ID} className="scroll-mt-below-sak-tabs" aria-hidden />
 
       <Suspense fallback={<SakPageDeferredFallback />}>
         <SakPageDeferred
           bundle={bundle}
           initialTab={initialTab}
+          argumentsPromise={argumentsPromise}
           initialDocumentId={initialDocumentId}
           openStortingetPoll={openStortingetPoll}
           storedSummary={storedSummary}

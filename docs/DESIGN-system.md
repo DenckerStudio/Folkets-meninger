@@ -7,6 +7,7 @@ Dette er en gradvis modernisering, ikke en utskifting av komponentbiblioteket. D
 - Bruk de eksisterende semantiske tema-tokenene i `app/globals.css` og `cn()`: `bg-card`, `border-border`, `text-foreground`, `text-muted-foreground`, `text-brand`. Lys og mørk modus skal fungere uten egne hardkodede paletter.
 - Foretrekk eksisterende `Button`, `AnimatedTabs`, `Dialog`, `Drawer`, `Skeleton` og `QuietDisclosure` i `components/ui/` fremfor nye lokale kopier.
 - Én primær handling per visuell gruppe. Bruk minst 44 CSS-piksler trefflate, synlig tastaturfokus, tydelige feilmeldinger og status som ikke kun uttrykkes med farge.
+- Unngå doble sett med faner eller navigasjon til de samme delene. Sakssiden har én samlet, tilgjengelig navigasjonsrad; lenker til innhold beholder dypkobling og språkvalg.
 - Bruk tydelig H1, korte sekundære beskrivelser og avstand fremfor en samling tunge kort. Kilder og detaljer er lett tilgjengelige; sekundært innhold kan foldes ut.
 - Politiske holdninger behandles nøytralt. Animasjoner og visuelle signaler skal ikke belønne en bestemt mening eller oppfordre brukeren til å stemme uten å forstå saken.
 
