@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  prepareSourceCandidates, shortlistSourceCandidates, qualifySourceCandidate,
+  prepareSourceCandidates, shortlistSourceCandidates, qualifySourceCandidate, compareSourceReviewCandidates,
   cacheCasesForSourceReview, cacheHearingsForSourceReview,
   SOURCE_VERIFY_LIMIT, type CompleteRows,
 } from './source-candidates';
@@ -63,6 +63,8 @@ assert.ok(first);
 assert.equal(first.state,'needs_source_review');
 assert.equal(first.autoGenerate,false);
 assert.equal(first.evidenceScore,5);
+assert.equal(first.officialUpdatedAt,new Date(recent).toISOString());
+assert.equal(first.cachedUpdatedAt,new Date(recent).toISOString());
 assert.equal(first.verifiedHearings[0].officialUrl,'https://www.stortinget.no/no/Hva-skjer-pa-Stortinget/Horing/horing/?h=201');
 assert.equal(first.officialUrl,'https://www.stortinget.no/no/Saker-og-publikasjoner/Saker/Sak/?p=101');
 assert.deepEqual(first.recordedMedia,{count:3,domainCount:2});
@@ -71,9 +73,60 @@ assert.equal(qualifySourceCandidate(shortlist.cases[2],liveCase(103),now)?.evide
 assert.doesNotMatch(JSON.stringify(first),/"eligible"|example\.no|nrk\.no|user_id|generation_metadata/);
 for (const detail of [
   null,liveCase(999),{...liveCase(101),ferdigbehandlet:true},{...liveCase(101),ferdigbehandlet:undefined},
-  {...liveCase(101),status:1},{...liveCase(101),status:99},{...liveCase(101),korttittel:' '},
-  liveCase(101,'2026-11-01'),liveCase(101,'2027-01-05'),
+  {...liveCase(101),status:1},{...liveCase(101),status:99},{...liveCase(101),status:undefined},
+  {...liveCase(101),status:'3'},{...liveCase(101),korttittel:' '},
 ]) assert.equal(qualifySourceCandidate(shortlist.cases[0],detail,now),null);
+
+// A valid old date remains explicitly old, without claiming recent official activity.
+const knownOld=qualifySourceCandidate(shortlist.cases[2],liveCase(103,'2026-11-01'),now);
+assert.ok(knownOld);
+assert.equal(knownOld.officialUpdatedAt,'2026-11-01T00:00:00.000Z');
+assert.equal(knownOld.evidenceScore,1);
+for (const date of [undefined,null,'','invalid','2027-01-05']) {
+  const candidate=qualifySourceCandidate(shortlist.cases[2],{
+    ...liveCase(103),sist_oppdatert_dato:date,respons_dato_tid:recent,
+  },now);
+  assert.ok(candidate);
+  assert.equal(candidate.officialUpdatedAt,null);
+  assert.equal(candidate.cachedUpdatedAt,new Date(recent).toISOString());
+  assert.equal(candidate.evidenceScore,1);
+  assert.doesNotMatch(JSON.stringify(candidate.evidence),/oppdatering siste|oppdatert siste/);
+}
+assert.equal(qualifySourceCandidate({...shortlist.cases[2],last_updated_at:'2026-10-01'},liveCase(103),now),null);
+
+// Real public /eksport/sak metadata verified on 2027-01-01: both have status 3,
+// ferdigbehandlet false and *no* sist_oppdatert_dato. The cache/response dates
+// below are illustrative test values and are never promoted to official update dates.
+const realCases=[
+  {id:200610,status:3,ferdigbehandlet:false,
+    tittel:'Endringer i folketrygdloven  (lovvalg og medlemskap i folketrygden for lokalt ansatte ved norske utenriksstasjoner)',
+    henvisning:'Prop. 41 L (2026-2027)',respons_dato_tid:recent},
+  {id:200614,status:3,ferdigbehandlet:false,
+    tittel:'Representantforslag fra stortingsrepresentantene Marie Sneve Martinussen, Mímir Kristjánsson og Terje Kollbotn om å styrke fagbevegelsen og flytte makt og verdier tilbake til de virkelige verdiskaperne',
+    henvisning:'Dokument 8:90 S (2026-2027)',respons_dato_tid:recent},
+];
+const realCandidates=realCases.map(detail=>qualifySourceCandidate({
+  ...shortlist.cases[2],id:String(detail.id),
+},detail,now));
+for(const candidate of realCandidates){
+  assert.ok(candidate);
+  assert.equal(candidate.state,'needs_source_review');
+  assert.equal(candidate.autoGenerate,false);
+  assert.equal(candidate.officialUpdatedAt,null);
+  assert.equal(candidate.evidenceScore,1);
+}
+const hearingWithoutDate=qualifySourceCandidate(shortlist.cases[0],{
+  ...liveCase(101),sist_oppdatert_dato:undefined,respons_dato_tid:recent,
+},now);
+assert.ok(hearingWithoutDate);
+assert.equal(hearingWithoutDate.officialUpdatedAt,null);
+assert.equal(hearingWithoutDate.evidenceScore,4);
+assert.ok(hearingWithoutDate.evidence.some(item=>item.label.includes('aktiv høring')));
+const unknownA=realCandidates[0]!;
+const unknownB={...realCandidates[1]!,cachedUpdatedAt:'2026-12-30T12:00:00Z'};
+assert.ok(compareSourceReviewCandidates(unknownA,unknownB)<0); // cache recency is not a ranking tie-break
+assert.ok(compareSourceReviewCandidates(knownOld,unknownA)<0);
+assert.ok(compareSourceReviewCandidates(hearingWithoutDate,knownOld)<0);
 
 for (const source of [
   null,
@@ -133,6 +186,9 @@ async function main(){
   assert.doesNotMatch(loader,/\.insert\(|\.upsert\(|\.update\(|\.delete\(|\.rpc\(|dispatchNotification|citizen_opinions|issue_stances|user_vote_receipts/);
   const section=readFileSync(join(process.cwd(),'components/admin/sak-poll/source-poll-candidates-section.tsx'),'utf8');
   assert.doesNotMatch(section,/onClick=|<button|<form|fetch\(/);
+  assert.match(section,/Offisiell oppdateringsdato er ikke kjent/);
+  assert.match(section,/ikke en verifisert offisiell dato/);
+  assert.match(section,/Ukjent dato gir ingen aktualitetspoeng/);
   const page=readFileSync(join(process.cwd(),'apps/admin/app/dashboard/admin/innhold/sak-avstemninger/page.tsx'),'utf8');
   assert.ok(page.indexOf('await requireAdminPage(')<page.indexOf('<SourcePollCandidatesSection'));
   assert.match(page,/<AdminPollThresholdCandidatesPanel candidates=\{candidates\}/);
