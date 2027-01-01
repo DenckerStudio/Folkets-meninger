@@ -10,5 +10,6 @@ export function triggerHearingInnspillWebhook(payload: unknown): boolean {
     kind: 'hearing-innspill',
     url: process.env.N8N_HEARING_INNSPILL_WEBHOOK_URL,
     body: payload,
+    webhookToken: process.env.N8N_HEARING_INNSPILL_WEBHOOK_TOKEN,
   });
 }

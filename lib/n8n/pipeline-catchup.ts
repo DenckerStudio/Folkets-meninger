@@ -1,6 +1,7 @@
 import { enqueueEmbeddingV2Ingest } from '@/lib/embedding-v2/ingest-queue-core';
 import { isEmbeddingV2IngestConfigured } from '@/lib/embedding-v2/resolve-ingest-embed-url';
 import { getServiceSupabase } from '@/lib/supabase';
+import { triggerN8nWebhook } from '@/lib/n8n/trigger-webhook';
 
 export const PIPELINE_EMBEDDING_CATCHUP_CONCURRENCY = 4;
 
@@ -81,23 +82,16 @@ export async function preparePipelineCatchup(): Promise<{
     embeddingIssueIds = await listPendingEmbeddingV2IssueIds(service, 40);
   }
 
-  if (healthUrl) {
-    const controller = new AbortController();
-    const abortTimer = setTimeout(() => controller.abort(), 5_000);
-    void fetch(healthUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: '{}',
-      signal: controller.signal,
-    })
-      .catch((err) => {
-        if (err instanceof Error && err.name === 'AbortError') {
-          return;
-        }
-        console.warn('[n8n] Pipeline health webhook failed:', err);
+  const healthTriggered = healthUrl
+    ? triggerN8nWebhook({
+        kind: 'pipeline-health',
+        url: healthUrl,
+        body: {},
+        webhookToken: process.env.N8N_PIPELINE_HEALTH_WEBHOOK_TOKEN,
+        timeoutMs: 5_000,
+        attempts: 1,
       })
-      .finally(() => clearTimeout(abortTimer));
-  }
+    : false;
 
   const embeddingsIssuesTriggered = embeddingIssueIds.length;
 
@@ -106,7 +100,7 @@ export async function preparePipelineCatchup(): Promise<{
     result: {
       embeddingsConfigured,
       embeddings: embeddingsIssuesTriggered > 0,
-      health: Boolean(healthUrl),
+      health: healthTriggered,
       embeddingsIssuesTriggered,
     },
   };

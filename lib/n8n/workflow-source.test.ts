@@ -40,6 +40,13 @@ assert.match(pipelineHealth, /httpHeaderAuth/);
 assert.match(pipelineHealth, /FOLKETS_AI_SUMMARY_WEBHOOK_HEADER_CRED/);
 assert.match(pipelineHealth, /genericAuthType: 'httpHeaderAuth'/);
 
+const hearing = readWorkflow('hearing-innspill-package.workflow.ts');
+assert.match(hearing, /name: 'Motforslag innspill',[\s\S]+?credentials: \{ httpHeaderAuth: newCredential\(FOLKETS_HEARING_INNSPILL_WEBHOOK_HEADER_CRED\) \},[\s\S]+?authentication: 'headerAuth'/);
+assert.match(pipelineHealth, /name: 'Webhook pipeline health',[\s\S]+?credentials: \{ httpHeaderAuth: newCredential\(FOLKETS_PIPELINE_HEALTH_WEBHOOK_HEADER_CRED\) \},[\s\S]+?authentication: 'headerAuth'/);
+const shared = readWorkflow('n8n-supabase.shared.ts');
+assert.match(shared, /FOLKETS_HEARING_INNSPILL_WEBHOOK_HEADER_CRED = 'FM Hearing Innspill Webhook Token'/);
+assert.match(shared, /FOLKETS_PIPELINE_HEALTH_WEBHOOK_HEADER_CRED = 'FM Pipeline Health Webhook Token'/);
+
 assert.match(aiSummary, /FOLKETS_AI_SUMMARY_WEBHOOK_HEADER_CRED/);
 assert.match(aiSummary, /authentication: 'headerAuth'/);
 assert.match(readWorkflow('n8n-supabase.shared.ts'), /folkets-meninger\.no/);

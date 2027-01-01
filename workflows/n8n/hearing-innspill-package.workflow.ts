@@ -4,8 +4,8 @@
  * Appen kaller N8N_HEARING_INNSPILL_WEBHOOK_URL med JSON-rapporten.
  * n8n lagrer hendelsen og varsler admin via appen. Dette er ikke et Stortinget-API.
  */
-import { expr, ifElse, node, sticky, trigger, workflow } from '@n8n/workflow-sdk';
-import { FOLKETS_APP_BASE } from './n8n-supabase.shared';
+import { expr, ifElse, newCredential, node, sticky, trigger, workflow } from '@n8n/workflow-sdk';
+import { FOLKETS_APP_BASE, FOLKETS_HEARING_INNSPILL_WEBHOOK_HEADER_CRED } from './n8n-supabase.shared';
 import { createInWorkflowErrorNotify } from './in-workflow-error-notify';
 
 const webhook = trigger({
@@ -13,7 +13,9 @@ const webhook = trigger({
   version: 2.1,
   config: {
     name: 'Motforslag innspill',
+    credentials: { httpHeaderAuth: newCredential(FOLKETS_HEARING_INNSPILL_WEBHOOK_HEADER_CRED) },
     parameters: {
+      authentication: 'headerAuth',
       httpMethod: 'POST',
       path: 'folkets-hearing-innspill',
       responseMode: 'responseNode',

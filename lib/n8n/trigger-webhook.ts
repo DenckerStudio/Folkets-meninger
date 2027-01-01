@@ -1,6 +1,6 @@
 import { buildN8nWebhookHeaders } from '@/lib/n8n/n8n-webhook-headers';
 
-export type N8nWebhookKind = 'ai-summary' | 'hearing-innspill' | 'wakeup-report';
+export type N8nWebhookKind = 'ai-summary' | 'hearing-innspill' | 'pipeline-health' | 'wakeup-report';
 
 export type TriggerN8nWebhookOptions = {
   kind: N8nWebhookKind;
@@ -36,6 +36,9 @@ export async function postN8nWebhook(
         headers: buildN8nWebhookHeaders(webhookToken),
         body: JSON.stringify(body ?? {}),
         signal: controller.signal,
+        // Never forward a webhook body or token to a redirected origin. A 3xx is
+        // a response, not a transient network failure, so it is not retried.
+        redirect: 'manual',
       });
       if (res.ok || res.status === 409) {
         return true;
@@ -48,7 +51,6 @@ export async function postN8nWebhook(
       const aborted = err instanceof Error && err.name === 'AbortError';
       console.warn(
         `[n8n] ${kind} webhook ${aborted ? 'timed out' : 'failed'} (attempt ${attempt}/${attempts})`,
-        aborted ? undefined : err,
       );
     } finally {
       clearTimeout(abortTimer);

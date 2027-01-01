@@ -6,6 +6,7 @@ import {
   FOLKETS_AI_SUMMARY_WEBHOOK_HEADER_CRED,
   FOLKETS_APP_BASE,
   FOLKETS_N8N_BASE,
+  FOLKETS_PIPELINE_HEALTH_WEBHOOK_HEADER_CRED,
   FOLKETS_SUPABASE_CRED,
   rpcUrl,
 } from './n8n-supabase.shared';
@@ -28,7 +29,9 @@ const webhookTrigger = trigger({
   version: 2.1,
   config: {
     name: 'Webhook pipeline health',
+    credentials: { httpHeaderAuth: newCredential(FOLKETS_PIPELINE_HEALTH_WEBHOOK_HEADER_CRED) },
     parameters: {
+      authentication: 'headerAuth',
       httpMethod: 'POST',
       path: 'folkets-pipeline-health',
       responseMode: 'onReceived',

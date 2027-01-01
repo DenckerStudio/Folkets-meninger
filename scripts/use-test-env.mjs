@@ -45,6 +45,9 @@ for (const key of [
   'N8N_AI_SUMMARY_WEBHOOK_URL',
   'N8N_AI_SUMMARY_WEBHOOK_TOKEN',
   'N8N_HEARING_INNSPILL_WEBHOOK_URL',
+  'N8N_HEARING_INNSPILL_WEBHOOK_TOKEN',
+  'N8N_PIPELINE_HEALTH_WEBHOOK_URL',
+  'N8N_PIPELINE_HEALTH_WEBHOOK_TOKEN',
   'N8N_SYSTEM_POLL_DRAFT_WEBHOOK_URL',
 ]) {
   if ((!next.has(key) || !next.get(key)) && prev.has(key) && prev.get(key)) {
