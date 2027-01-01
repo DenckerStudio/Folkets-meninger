@@ -1,3 +1,4 @@
+import { requireCompleteAppFutureRows } from '@/lib/appens-fremtid/read-state';
 import { getServiceSupabase } from '@/lib/supabase';
 import { mapSuggestionRow } from '@/lib/appens-fremtid/map';
 import {
@@ -25,8 +26,11 @@ export async function listAppSuggestions(status?: SuggestionStatus | null): Prom
   return mapRows(data);
 }
 
-export async function listVotingAppSuggestions(userId: string): Promise<SuggestionRecord[]> {
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return [];
+export async function listVotingAppSuggestions(userId: string,options:{requireAvailable?:boolean}={}): Promise<SuggestionRecord[]> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    if (options.requireAvailable) throw new Error('Forslagskilden er utilgjengelig.');
+    return [];
+  }
   const service = getServiceSupabase();
   const { data, error } = await service.rpc('list_voting_app_suggestions', {
     p_user_id: userId,
@@ -34,7 +38,7 @@ export async function listVotingAppSuggestions(userId: string): Promise<Suggesti
   if (error) {
     throw error;
   }
-  return mapRows(data);
+  return requireCompleteAppFutureRows(data,mapRows(data),options.requireAvailable);
 }
 
 export async function setAppSuggestionStatus(
