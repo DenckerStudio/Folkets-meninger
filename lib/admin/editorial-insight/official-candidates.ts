@@ -48,6 +48,7 @@ export type OfficialEditorialCandidate = {
   id: string;
   title: string;
   date: string;
+  sourceState: 'pending' | 'closed' | 'active';
   /** null means CMS coverage could not be verified, not that no article exists. */
   coverage: LinkedBlogCoverage | null;
 };
@@ -118,12 +119,12 @@ export function buildOfficialEditorialCandidates(input: {
   const coverage = input.posts === null ? null : buildCoverageIndex(input.posts, now);
   const seen = new Set<string>();
   const candidates: OfficialEditorialCandidate[] = [];
-  function add(kind: OfficialEditorialCandidate['kind'], id: string, title: string, date: string) {
+  function add(kind: OfficialEditorialCandidate['kind'], id: string, title: string, date: string, sourceState: OfficialEditorialCandidate['sourceState']) {
     const entityKey = key(kind, id);
     if (seen.has(entityKey)) return;
     seen.add(entityKey);
     candidates.push({
-      kind, id, title, date,
+      kind, id, title, date, sourceState,
       coverage: coverage ? coverage.get(entityKey) ?? emptyCoverage() : null,
     });
   }
@@ -134,7 +135,7 @@ export function buildOfficialEditorialCandidates(input: {
         !['pending', 'closed'].includes(row.status ?? '') ||
         !Number.isFinite(updatedAt) || updatedAt > now ||
         updatedAt < now - OFFICIAL_CASE_LOOKBACK_DAYS * DAY_MS) continue;
-    add('case', row.id, row.title.trim(), new Date(updatedAt).toISOString());
+    add('case', row.id, row.title.trim(), new Date(updatedAt).toISOString(), row.status === 'pending' ? 'pending' : 'closed');
   }
 
   for (const row of input.hearings) {
@@ -146,7 +147,7 @@ export function buildOfficialEditorialCandidates(input: {
         deadline > now + OFFICIAL_HEARING_LOOKAHEAD_DAYS * DAY_MS ||
         !Number.isFinite(syncedAt) || syncedAt > now ||
         syncedAt < now - OFFICIAL_HEARING_CACHE_MAX_AGE_DAYS * DAY_MS) continue;
-    add('hearing', row.id, row.tittel.trim(), new Date(deadline).toISOString());
+    add('hearing', row.id, row.tittel.trim(), new Date(deadline).toISOString(), 'active');
   }
 
   return candidates.sort((a, b) => {
