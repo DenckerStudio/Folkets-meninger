@@ -42,9 +42,9 @@ export function AdminPwaRegister() {
         typeof data.notificationId === 'string' ? data.notificationId.trim() : '';
       if (!notificationId) return;
 
-      emitAdminNotificationUnreadDelta(-1);
       void requestMarkAdminNotificationRead(notificationId).then((ok) => {
-        if (!ok) emitAdminNotificationUnreadDelta(1);
+        // Refresh the shared inbox count only after the server confirms the read.
+        if (ok) emitAdminNotificationUnreadDelta(-1);
       });
     };
 

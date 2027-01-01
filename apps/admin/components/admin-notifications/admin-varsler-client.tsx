@@ -1,180 +1,74 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import { ADMIN_NOTIFICATION_TYPES, type AdminNotificationType } from '@/lib/admin/notifications/types';
+import { BellRing, Settings2 } from 'lucide-react';
+import { ADMIN_NOTIFICATION_TYPES, type AdminNotificationType, type AdminNotificationPreferenceRow } from '@/lib/admin/notifications/types';
 import { ADMIN_NOTIFICATION_TYPE_LABELS_NB } from '@/lib/admin/notifications/labels';
-import {
-  emitAdminNotificationUnreadDelta,
-  markAdminNotificationReadOptimistic,
-} from '@/lib/admin/notifications/mark-read-client';
-import {
-  isSafeAdminNotificationRelativeUrl,
-  resolveAdminNotificationUrlOrigin,
-} from '@/lib/admin/notifications/sw-client';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { cn } from '@/lib/utils';
 import {
-  fetchVapidPublicKey,
-  isIosDevice,
-  isStandaloneDisplayMode,
-  persistPushSubscription,
-  subscribeBrowserPush,
-  unsubscribeBrowserPush,
+  fetchVapidPublicKey, isIosDevice, isStandaloneDisplayMode,
+  persistPushSubscription, subscribeBrowserPush, unsubscribeBrowserPush,
 } from '@/admin-components/admin-notifications/push-subscribe';
+import { AdminInbox } from './admin-inbox';
+import { ADMIN_INBOX_FIXTURE_API, adminNotificationJson, useAdminInbox } from './use-admin-inbox';
 
-function notificationLinkOrigin(): string {
-  if (typeof window !== 'undefined') return window.location.origin;
-  return resolveAdminNotificationUrlOrigin();
-}
+const PREFS = '/api/admin/notifications/preferences';
 
-function applyAppBadge(count: number): void {
-  if (typeof navigator === 'undefined') return;
-  const badge = navigator as Navigator & {
-    setAppBadge?: (count: number) => Promise<void>;
-    clearAppBadge?: () => Promise<void>;
-  };
-  if (count > 0 && badge.setAppBadge) {
-    void badge.setAppBadge(count);
-  } else if (badge.clearAppBadge) {
-    void badge.clearAppBadge();
-  }
-}
-
-type NotificationRow = {
-  id: string;
-  type: AdminNotificationType;
-  severity: string;
-  title: string;
-  body: string;
-  url: string | null;
-  read_at: string | null;
-  created_at: string;
-};
-
-type PreferenceRow = {
-  type: AdminNotificationType;
-  enabled: boolean;
-};
-
-export function AdminVarslerClient() {
-  const router = useRouter();
-  const [items, setItems] = useState<NotificationRow[]>([]);
-  const [unreadBadge, setUnreadBadge] = useState(0);
-  const [preferences, setPreferences] = useState<PreferenceRow[]>([]);
-  const [loading, setLoading] = useState(true);
+export function AdminVarslerClient({ fixture = false }: { fixture?: boolean } = {}) {
+  const inbox = useAdminInbox(true, 50, fixture);
+  const prefsPath = fixture ? ADMIN_INBOX_FIXTURE_API + '/preferences' : PREFS;
+  const [preferences, setPreferences] = useState<AdminNotificationPreferenceRow[] | null>(null);
+  const [preferencesError, setPreferencesError] = useState(false);
+  const [preferencesBusy, setPreferencesBusy] = useState(false);
+  const [preferencesSaved, setPreferencesSaved] = useState(false);
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushError, setPushError] = useState<string | null>(null);
-  const [iosHint] = useState(() => isIosDevice() && !isStandaloneDisplayMode());
+  const [iosHint, setIosHint] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const loadPreferences = useCallback(async () => {
+    setPreferencesBusy(true);
+    setPreferencesError(false);
     try {
-      const [listRes, prefRes] = await Promise.all([
-        fetch('/api/admin/notifications?limit=50', { credentials: 'include' }),
-        fetch('/api/admin/notifications/preferences', { credentials: 'include' }),
-      ]);
-      if (listRes.ok) {
-        const data = (await listRes.json()) as { items?: NotificationRow[] };
-        const nextItems = data.items ?? [];
-        setItems(nextItems);
-        const unread = nextItems.filter((row) => !row.read_at).length;
-        setUnreadBadge(unread);
-        applyAppBadge(unread);
-      }
-      if (prefRes.ok) {
-        const data = (await prefRes.json()) as { preferences?: PreferenceRow[] };
-        setPreferences(data.preferences ?? []);
-      }
+      const result = await adminNotificationJson<{ preferences: AdminNotificationPreferenceRow[] }>(prefsPath);
+      if (!Array.isArray(result.preferences) || !ADMIN_NOTIFICATION_TYPES.every((type) => result.preferences.some((row) => row.type === type && typeof row.enabled === 'boolean'))) throw new Error('Ugyldige preferanser');
+      setPreferences(result.preferences);
+    } catch {
+      setPreferencesError(true);
     } finally {
-      setLoading(false);
+      setPreferencesBusy(false);
     }
-  }, []);
+  }, [prefsPath]);
 
   useEffect(() => {
-    void load();
-    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    void loadPreferences();
+    setIosHint(isIosDevice() && !isStandaloneDisplayMode());
+    if (!fixture && 'serviceWorker' in navigator) {
       void navigator.serviceWorker.ready.then(async (reg) => {
-        const sub = await reg.pushManager.getSubscription();
-        setPushEnabled(Boolean(sub));
-      });
+        setPushEnabled(Boolean(await reg.pushManager.getSubscription()));
+      }).catch(() => setPushError('Kunne ikke kontrollere push-status på denne enheten.'));
     }
-  }, [load]);
+  }, [loadPreferences, fixture]);
 
-  const markItemReadLocally = (id: string) => {
-    setItems((prev) =>
-      prev.map((row) => (row.id === id ? { ...row, read_at: row.read_at ?? new Date().toISOString() } : row)),
-    );
-  };
-
-  const revertItemReadLocally = (id: string) => {
-    setItems((prev) => prev.map((row) => (row.id === id ? { ...row, read_at: null } : row)));
-  };
-
-  const adjustUnreadBadge = (delta: number) => {
-    setUnreadBadge((prev) => {
-      const next = Math.max(0, prev + delta);
-      applyAppBadge(next);
-      return next;
-    });
-  };
-
-  const markRead = async (id: string) => {
-    const row = items.find((item) => item.id === id);
-    await markAdminNotificationReadOptimistic({
-      id,
-      wasUnread: Boolean(row && !row.read_at),
-      onMarkLocal: () => markItemReadLocally(id),
-      onRevertLocal: () => revertItemReadLocally(id),
-      onBadgeDelta: adjustUnreadBadge,
-    });
-  };
-
-  const openNotification = (item: NotificationRow, href: string) => {
-    void (async () => {
-      await markAdminNotificationReadOptimistic({
-        id: item.id,
-        wasUnread: !item.read_at,
-        onMarkLocal: () => markItemReadLocally(item.id),
-        onRevertLocal: () => revertItemReadLocally(item.id),
-        onBadgeDelta: adjustUnreadBadge,
+  const togglePreference = async (type: AdminNotificationType, enabled: boolean) => {
+    if (!preferences || preferencesBusy) return;
+    setPreferencesBusy(true);
+    setPreferencesError(false);
+    setPreferencesSaved(false);
+    try {
+      // The API accepts a single preference; avoid overwriting other devices' changes.
+      const result = await adminNotificationJson<{ preferences: AdminNotificationPreferenceRow[] }>(prefsPath, {
+        method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ preferences: [{ type, enabled }] }),
       });
-      router.push(href);
-    })();
-  };
-
-  const markAllRead = async () => {
-    const unreadBefore = items.filter((row) => !row.read_at).length;
-    await fetch('/api/admin/notifications/mark-all-read', {
-      method: 'POST',
-      credentials: 'include',
-    });
-    setItems((prev) => prev.map((row) => ({ ...row, read_at: row.read_at ?? new Date().toISOString() })));
-    setUnreadBadge(0);
-    applyAppBadge(0);
-    if (unreadBefore > 0) emitAdminNotificationUnreadDelta(-unreadBefore);
-    await load();
-  };
-
-  const savePreferences = async (next: PreferenceRow[]) => {
-    setPreferences(next);
-    await fetch('/api/admin/notifications/preferences', {
-      method: 'PUT',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ preferences: next }),
-    });
-  };
-
-  const togglePreference = (type: AdminNotificationType, enabled: boolean) => {
-    const next = ADMIN_NOTIFICATION_TYPES.map((t) => {
-      const existing = preferences.find((row) => row.type === t);
-      if (t === type) return { type, enabled };
-      return { type: t, enabled: existing?.enabled ?? true };
-    });
-    void savePreferences(next);
+      if (!Array.isArray(result.preferences) || !ADMIN_NOTIFICATION_TYPES.every((t) => result.preferences.some((row) => row.type === t && typeof row.enabled === 'boolean'))) throw new Error('Ugyldige preferanser');
+      setPreferences(result.preferences);
+      setPreferencesSaved(true);
+    } catch {
+      setPreferencesError(true);
+    } finally {
+      setPreferencesBusy(false);
+    }
   };
 
   const enablePush = async () => {
@@ -221,113 +115,41 @@ export function AdminVarslerClient() {
     }
   };
 
+
   return (
-    <div className="space-y-8">
-      <section className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6">
-        <div>
-          <h2 className="text-lg font-semibold text-foreground">Push-varsler</h2>
-          <p className="text-sm text-muted-foreground">
-            Aktiver push på denne enheten. Sensitive detaljer vises bare inne i appen.
-          </p>
-        </div>
-        {iosHint ? (
-          <p className="text-sm text-muted-foreground">
-            Tips for iOS: installer FM Admin på Hjem-skjermen, åpne appen derfra, og trykk deretter
-            «Aktiver varsler».
-          </p>
-        ) : null}
-        <Button
-          type="button"
-          className="min-h-11"
-          disabled={pushBusy}
-          onClick={() => void (pushEnabled ? disablePush() : enablePush())}
-        >
-          {pushEnabled ? 'Slå av push-varsler' : 'Aktiver varsler'}
-        </Button>
-        {pushError ? <p className="text-sm text-destructive">{pushError}</p> : null}
-      </section>
-
-      <section className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6">
-        <h2 className="text-lg font-semibold text-foreground">Typer</h2>
-        <p className="text-sm text-muted-foreground">
-          Velg hvilke varsler du vil motta (gjelder din bruker på tvers av enheter).
-        </p>
-        <ul className="space-y-3">
-          {ADMIN_NOTIFICATION_TYPES.map((type) => {
-            const pref = preferences.find((row) => row.type === type);
-            const enabled = pref?.enabled ?? true;
-            return (
-              <li key={type} className="flex items-center justify-between gap-4">
-                <label htmlFor={`pref-${type}`} className="text-foreground">
-                  {ADMIN_NOTIFICATION_TYPE_LABELS_NB[type]}
-                </label>
-                <Checkbox
-                  id={`pref-${type}`}
-                  checked={enabled}
-                  onCheckedChange={(checked) => togglePreference(type, checked === true)}
-                />
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-foreground">Innboks</h2>
-          <Button type="button" variant="outline" className="min-h-11" onClick={() => void markAllRead()}>
-            Marker alle som lest
+    <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)] lg:items-start">
+      <AdminInbox inbox={inbox} />
+      <aside aria-label="Varselinnstillinger" className="min-w-0 space-y-4">
+        <section className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted"><BellRing className="size-5" aria-hidden /></span>
+            <div><h2 className="font-semibold">Push-varsler</h2><p className="text-sm text-muted-foreground">Denne enheten. Sensitive detaljer vises bare inne i appen.</p></div>
+          </div>
+          {iosHint && <p className="text-sm text-muted-foreground">På iOS: installer FM Admin på Hjem-skjermen før du aktiverer varsler.</p>}
+          <Button type="button" variant={pushEnabled ? 'outline' : 'default'} className="min-h-11 w-full" disabled={pushBusy || fixture} onClick={() => void (pushEnabled ? disablePush() : enablePush())}>
+            {pushEnabled ? 'Slå av push-varsler' : 'Aktiver varsler'}
           </Button>
-        </div>
-        {loading ? (
-          <p className="text-muted-foreground">Laster…</p>
-        ) : items.length === 0 ? (
-          <p className="text-muted-foreground">Ingen varsler ennå.</p>
-        ) : (
-          <ul className="divide-y divide-border rounded-xl border border-border bg-card">
-            {items.map((item) => (
-              <li
-                key={item.id}
-                className={cn(
-                  'space-y-1 px-4 py-3',
-                  item.read_at ? 'opacity-70' : 'bg-muted/30',
-                )}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0 space-y-1">
-                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                      {ADMIN_NOTIFICATION_TYPE_LABELS_NB[item.type]}
-                    </p>
-                    <p className="font-medium text-foreground">{item.title}</p>
-                    <p className="text-sm text-muted-foreground">{item.body}</p>
-                    {item.url &&
-                    isSafeAdminNotificationRelativeUrl(item.url, notificationLinkOrigin()) ? (
-                      <button
-                        type="button"
-                        className="text-left text-sm font-medium text-brand underline-offset-4 hover:underline"
-                        onClick={() => openNotification(item, item.url!)}
-                      >
-                        Åpne
-                      </button>
-                    ) : null}
-                  </div>
-                  {!item.read_at ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      className="min-h-11 shrink-0"
-                      onClick={() => void markRead(item.id)}
-                    >
-                      Marker lest
-                    </Button>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+          {pushError && <p role="alert" className="break-words text-sm text-destructive">{pushError}</p>}
+        </section>
+        <section className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted"><Settings2 className="size-5" aria-hidden /></span>
+            <div><h2 className="font-semibold">Varseltyper</h2><p className="text-sm text-muted-foreground">Gjelder din administratorkonto på tvers av enheter.</p></div>
+          </div>
+          {!preferences && !preferencesError && <p role="status" className="text-sm text-muted-foreground">Laster innstillinger…</p>}
+          {preferencesError && <div role="alert" className="space-y-2 text-sm text-destructive"><p>Kunne ikke bekrefte innstillingene.</p><Button variant="outline" className="min-h-11" disabled={preferencesBusy} onClick={() => void loadPreferences()}>Prøv igjen</Button></div>}
+          {preferences && <ul className="divide-y divide-border">
+            {ADMIN_NOTIFICATION_TYPES.map((type) => {
+              const enabled = preferences.find((row) => row.type === type)?.enabled;
+              return <li key={type} className="flex min-h-12 min-w-0 items-center justify-between gap-3">
+                <label htmlFor={'pref-' + type} className="flex min-h-11 flex-1 cursor-pointer items-center text-sm">{ADMIN_NOTIFICATION_TYPE_LABELS_NB[type]}</label>
+                <Checkbox aria-label={ADMIN_NOTIFICATION_TYPE_LABELS_NB[type]} className="size-11" id={'pref-' + type} checked={enabled === true} disabled={preferencesBusy || preferencesError} onCheckedChange={(checked) => void togglePreference(type, checked === true)} />
+              </li>;
+            })}
+          </ul>}
+          {preferencesSaved && !preferencesError && <p role="status" className="text-sm text-muted-foreground">Innstillinger lagret.</p>}
+        </section>
+      </aside>
     </div>
   );
 }

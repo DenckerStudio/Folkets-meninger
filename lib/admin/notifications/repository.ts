@@ -106,7 +106,10 @@ export async function countUnreadAdminNotifications(): Promise<number> {
     throw new Error(error.message);
   }
 
-  return count ?? 0;
+  if (count === null || !Number.isSafeInteger(count) || count < 0) {
+    throw new Error('Kunne ikke bekrefte antall uleste admin-varsler');
+  }
+  return count;
 }
 
 export async function markAdminNotificationRead(id: string): Promise<void> {

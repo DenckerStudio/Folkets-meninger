@@ -116,3 +116,14 @@ if (prevDatakilder === undefined) delete process.env.FM_ADMIN_DATAKILDER_INDEKS_
 else process.env.FM_ADMIN_DATAKILDER_INDEKS_E2E = prevDatakilder;
 
 console.log('lib/admin/middleware-public-paths.test.ts: ok');
+const previousNotificationFixture = process.env.FM_ADMIN_NOTIFICATIONS_E2E;
+delete process.env.FM_ADMIN_NOTIFICATIONS_E2E;
+assert.equal(isFmAdminMiddlewarePublicPath('/e2e/admin-notifications'), false);
+process.env.FM_ADMIN_NOTIFICATIONS_E2E = '1';
+assert.equal(isFmAdminMiddlewarePublicPath('/e2e/admin-notifications'), true);
+assert.equal(isFmAdminMiddlewarePublicPath('/e2e/admin-notifications/extra'), false);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/notifications'), false);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/notifications/unread-count'), false);
+assert.equal(isFmAdminMiddlewarePublicPath('/dashboard/admin/varsler'), false);
+if (previousNotificationFixture === undefined) delete process.env.FM_ADMIN_NOTIFICATIONS_E2E;
+else process.env.FM_ADMIN_NOTIFICATIONS_E2E = previousNotificationFixture;
