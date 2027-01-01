@@ -5,7 +5,7 @@ export const FRONTPAGE_EDITORIAL_MAX_AGE_MS = 21 * 24 * 60 * 60 * 1000;
 export const FRONTPAGE_SECTION = {
   heroEyebrow: 'Folkets forside',
   heroTitle: 'Aktuelt på Stortinget nå',
-  heroSecondary: 'Ferske saker og voteringer',
+  heroSecondary: 'Flere aktuelle saker',
   voteringStrip: 'Siste voteringer',
   communityTitle: 'Folkets meninger nå',
   pollsTitle: 'Aktive avstemninger',

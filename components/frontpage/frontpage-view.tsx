@@ -1,5 +1,6 @@
 import { FrontpageCommunitySection } from '@/components/frontpage/frontpage-community-section';
 import { FrontpageExploreSection } from '@/components/frontpage/frontpage-explore-section';
+import { FrontpageHearingsSection, FrontpageAnalysesSection } from '@/components/frontpage/frontpage-source-sections';
 import { FrontpageHeroSection } from '@/components/frontpage/frontpage-hero-section';
 import { FrontpageVoteringStrip } from '@/components/frontpage/frontpage-votering-strip';
 import { SupportPoolSection } from '@/components/stemme-plus/support-pool-section';
@@ -24,27 +25,30 @@ export async function FrontpageView() {
         />
       </WebSectionReveal>
 
-      <WebSectionReveal>
-        <FrontpageVoteringStrip
-          items={data.voteringer}
-          loadFailed={!data.loadFlags.voteringer}
-        />
-      </WebSectionReveal>
+      {data.hearings.length > 0 && (
+        <WebSectionReveal><FrontpageHearingsSection items={data.hearings} /></WebSectionReveal>
+      )}
 
-      <WebSectionReveal>
-      <FrontpageCommunitySection
-        opinions={data.opinions}
-        polls={data.polls}
-        pollsSnapshot={data.pollsSnapshot}
-        heroPoll={data.heroPoll}
-        opinionsFailed={!data.loadFlags.opinions}
-        pollsFailed={!data.loadFlags.polls}
-      />
-      </WebSectionReveal>
+      {data.voteringer.length > 0 && (
+        <WebSectionReveal><FrontpageVoteringStrip items={data.voteringer} /></WebSectionReveal>
+      )}
 
-      <section aria-label="Støttemål" className="flex justify-center">
-        <SupportPoolSection className="w-full max-w-md" />
-      </section>
+      {(data.opinions.length > 0 || data.polls.length > 0) && (
+        <WebSectionReveal>
+          <FrontpageCommunitySection
+            opinions={data.opinions}
+            polls={data.polls}
+            pollsSnapshot={data.pollsSnapshot}
+            heroPoll={data.heroPoll}
+          />
+        </WebSectionReveal>
+      )}
+
+      {data.analyses.length > 0 && (
+        <WebSectionReveal><FrontpageAnalysesSection items={data.analyses} /></WebSectionReveal>
+      )}
+
+      <SupportPoolSection className="mx-auto w-full max-w-md" />
 
       <WebSectionReveal>
         <FrontpageExploreSection />

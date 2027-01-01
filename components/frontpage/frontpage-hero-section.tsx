@@ -8,7 +8,7 @@ import type { FrontpageHero, FrontpageSakCard } from '@/lib/landing/frontpage-da
 import { FRONTPAGE_SECTION } from '@/lib/landing/frontpage-copy';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
-import { FrontpageEmptyState, FrontpageSection, frontpageFocusRing } from '@/components/frontpage/frontpage-section';
+import { FrontpageSection, frontpageFocusRing } from '@/components/frontpage/frontpage-section';
 import { GlossaryRichText } from '@/components/glossary/glossary-rich-text';
 
 type FrontpageHeroSectionProps = {
@@ -17,9 +17,9 @@ type FrontpageHeroSectionProps = {
   loadFailed?: boolean;
 };
 
-function HeroFeaturedCard({ hero }: { hero: FrontpageHero }) {
+function HeroFeaturedCard({ hero, hasSecondary }: { hero: FrontpageHero; hasSecondary: boolean }) {
   return (
-    <WebMagicCard className="h-full min-h-[18rem] rounded-3xl lg:col-span-2">
+    <WebMagicCard className={cn("h-full min-h-[18rem] rounded-3xl", hasSecondary && "lg:col-span-2")}>
     <Link
       href={hero.href}
       className={cn(
@@ -70,9 +70,9 @@ function SecondarySakCard({ card }: { card: FrontpageSakCard }) {
       <h3 className="mt-2 text-lg font-semibold leading-snug text-foreground line-clamp-2 group-hover:text-brand">
         {card.title}
       </h3>
-      <p className="mt-2 text-sm text-muted-foreground line-clamp-2">
+      {card.summary && <p className="mt-2 text-sm text-muted-foreground line-clamp-2">
         <GlossaryRichText text={card.summary} isolateInteraction />
-      </p>
+      </p>}
       {card.meta ? <p className="mt-3 text-xs text-muted-foreground">{card.meta}</p> : null}
     </Link>
     </WebMagicCard>
@@ -87,37 +87,25 @@ export function FrontpageHeroSection({ hero, secondarySaker, loadFailed }: Front
       title={FRONTPAGE_SECTION.heroTitle}
       description="Hva Stortinget behandler nå — med direkte vei inn i sakene."
     >
-      {loadFailed ? (
-        <FrontpageEmptyState
-          title="Kunne ikke laste"
-          action={{ href: routes.saker, label: 'Gå til saker' }}
-        >
-          Kunne ikke laste aktuelle saker akkurat nå.
-        </FrontpageEmptyState>
-      ) : hero ? (
-        <div className="grid gap-5 lg:grid-cols-3 lg:gap-6">
-          <HeroFeaturedCard hero={hero} />
-          <div className="flex flex-col gap-5">
+      {hero ? (
+        <div className={cn('grid gap-5 lg:gap-6', secondarySaker.length > 0 && 'lg:grid-cols-3')}>
+          <HeroFeaturedCard hero={hero} hasSecondary={secondarySaker.length > 0} />
+          {secondarySaker.length > 0 && <div className="flex flex-col gap-5">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               {FRONTPAGE_SECTION.heroSecondary}
             </p>
-            {secondarySaker.length ? (
-              <WebAnimatedGroup as="div" asChild="div" preset="slide" className="flex flex-col gap-5">
-                {secondarySaker.map((card) => (
-                  <SecondarySakCard key={card.id} card={card} />
-                ))}
-              </WebAnimatedGroup>
-            ) : (
-              <FrontpageEmptyState action={{ href: routes.saker, label: 'Utforsk saker' }}>
-                Ingen flere saker å vise her ennå.
-              </FrontpageEmptyState>
-            )}
-          </div>
+            <WebAnimatedGroup as="div" asChild="div" preset="slide" className="flex flex-col gap-5">
+              {secondarySaker.map((card) => (
+                <SecondarySakCard key={card.id} card={card} />
+              ))}
+            </WebAnimatedGroup>
+          </div>}
         </div>
       ) : (
-        <FrontpageEmptyState action={{ href: routes.saker, label: 'Gå til saker' }}>
-          Ingen saker eller analyser å vise akkurat nå. Utforsk Stortingssakene i appen.
-        </FrontpageEmptyState>
+        <p className="text-sm text-muted-foreground">
+          {loadFailed ? 'Vi kunne ikke hente aktuelle saker akkurat nå.' : 'Ingen aktuelle saker tilgjengelig.'}{' '}
+          <Link href={routes.saker} className={cn(frontpageFocusRing, 'font-semibold text-brand underline')}>Utforsk Stortingets saker</Link>.
+        </p>
       )}
     </FrontpageSection>
   );
