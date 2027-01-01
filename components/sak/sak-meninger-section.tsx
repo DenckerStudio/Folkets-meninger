@@ -42,18 +42,22 @@ export async function SakMeningerSection({ sakId }: { sakId: string }) {
               ? `${formatNumber(total)} mening${total === 1 ? '' : 'er'} delt`
               : 'Ingen har delt en mening ennå.'}
           </p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Les ulike begrunnelser, del dine egne argumenter eller støtt innspill fra andre.
+            Et innspill på Folkets Meninger er ikke sendt til Stortinget automatisk.
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link
             href={composeHref}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-foreground hover:bg-brand/90"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-foreground hover:bg-brand/90"
           >
             Del din mening
           </Link>
           {total > 0 ? (
             <Link
               href={allHref}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-foreground hover:border-brand/40 hover:text-brand"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-foreground hover:border-brand/40 hover:text-brand"
             >
               Se alle meninger
               <ArrowRight className="h-4 w-4" />

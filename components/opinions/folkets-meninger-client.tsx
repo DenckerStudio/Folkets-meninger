@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Filter, Search, X } from 'lucide-react';
+import { ArrowLeft, Filter, Search, X } from 'lucide-react';
 import { DashboardPage } from '@/components/dashboard/dashboard-page';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { dashboardControlClass, dashboardSearchClass } from '@/components/dashboard/filter-field';
@@ -105,13 +105,22 @@ export function FolketsMeningerClient({
               Viser meninger om{' '}
               <strong className="font-semibold">{scopedTitle ?? `Sak ${issueId}`}</strong>
             </span>
-            <Link
-              href={routes.folketsMeninger}
-              className="ml-auto inline-flex items-center gap-1 text-sm font-medium text-brand hover:underline"
-            >
-              Vis alle meninger
-              <X className="h-4 w-4" />
-            </Link>
+            <div className="flex flex-wrap gap-x-4 sm:ml-auto">
+              <Link
+                href={routes.sak(issueId)}
+                className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand hover:underline"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                Tilbake til saken
+              </Link>
+              <Link
+                href={routes.folketsMeninger}
+                className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand hover:underline"
+              >
+                Vis alle meninger
+                <X className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
           </div>
         </FadeIn>
       ) : null}
