@@ -151,6 +151,16 @@ async function loadIssueTitles(issueIds: string[]): Promise<Map<string, string>>
   return titles;
 }
 
+/** Strict public presentation must never report partial PostgREST result sets as complete.
+ * Request count=exact in the same response and fail closed if the server returns a
+ * capped range, no total, or an inconsistent total. Legacy callers retain the old read.
+ */
+function requireCompleteOpinionReplies(data: unknown, count: number | null): void {
+  if (!Array.isArray(data) || typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0 || count !== data.length) {
+    throw new Error('Ufullstendig svarliste');
+  }
+}
+
 async function loadCountsByOpinion(opinionIds: string[], strict = false): Promise<Map<string, OpinionStanceCounts>> {
   const map = new Map<string, OpinionStanceCounts>();
   for (const id of opinionIds) {
@@ -159,9 +169,9 @@ async function loadCountsByOpinion(opinionIds: string[], strict = false): Promis
   if (opinionIds.length === 0 || !supabaseConfigured()) return map;
 
   const supabase = getAnonSupabase();
-  const { data, error } = await supabase
+  const { data, error, count } = await supabase
     .from('citizen_opinion_replies')
-    .select('opinion_id, stance')
+    .select('opinion_id, stance', strict ? { count: 'exact' } : undefined)
     .in('opinion_id', opinionIds)
     .eq('is_removed', false);
 
@@ -171,7 +181,7 @@ async function loadCountsByOpinion(opinionIds: string[], strict = false): Promis
     return map;
   }
 
-  if (strict && !Array.isArray(data)) throw new Error('Ugyldig meningssvar');
+  if (strict) requireCompleteOpinionReplies(data, count);
   for (const row of data ?? []) {
     const id = String(row.opinion_id);
     const stance = row.stance;
@@ -414,13 +424,14 @@ export async function getCitizenOpinion(id: string, viewerUserId?: string | null
   const row = data as OpinionRow;
   const replyResult = await supabase
     .from('citizen_opinion_replies')
-    .select(REPLY_SELECT)
+    .select(REPLY_SELECT, options?.strict ? { count: 'exact' } : undefined)
     .eq('opinion_id', id)
     .eq('is_removed', false)
     .order('created_at', { ascending: true });
 
-  if (options?.strict && (replyResult.error || !Array.isArray(replyResult.data))) {
-    throw new Error('Kunne ikke hente svar på meningen');
+  if (options?.strict) {
+    if (replyResult.error) throw new Error('Kunne ikke hente svar på meningen');
+    requireCompleteOpinionReplies(replyResult.data, replyResult.count);
   }
   const replyRows = (replyResult.data ?? []) as ReplyRow[];
   const [issueTitles, authorDisplays] = await Promise.all([
