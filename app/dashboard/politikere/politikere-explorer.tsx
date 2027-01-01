@@ -4,8 +4,10 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { ArrowRight, Landmark, MapPin, Search, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Landmark, MapPin, Search, Users } from 'lucide-react';
 import { EmptyState } from '@/components/dashboard/empty-state';
+import { dashboardSearchClass } from '@/components/dashboard/filter-field';
+import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 import { SurfaceCard } from '@/components/dashboard/surface-card';
 import { VisFlereListFooter } from '@/components/dashboard/vis-flere-list-footer';
 import { useDashboardListPagination } from '@/hooks/use-dashboard-list-pagination';
@@ -17,7 +19,7 @@ import { getPersonbildeUrl } from '@/lib/stortinget-utils';
 import type { PolitikerOversikt } from '@/lib/stortinget';
 import { routes } from '@/lib/routes';
 import { PREFERENCE_KEYS } from '@/lib/preferences/keys';
-import { missingPartyLogos, uniquePartyNames } from '@/lib/party-logos';
+import { getPartyLogoSrc, uniquePartyNames } from '@/lib/party-logos';
 import { cn } from '@/lib/utils';
 
 function PolitikerCard({ rep }: { rep: PolitikerOversikt }) {
@@ -60,10 +62,12 @@ function PolitikerCard({ rep }: { rep: PolitikerOversikt }) {
             <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{roleLabel}</p>
 
             <div className="mt-2 flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground">
-              <PartyMark label={rep.parti.navn} className="h-5 w-5 shrink-0">
-                <PartyLogo partyName={rep.parti.navn} decorative className="h-5 w-5" />
-              </PartyMark>
-              <span className="min-w-0 truncate group-hover:whitespace-normal group-hover:overflow-visible">
+              {typeof getPartyLogoSrc(rep.parti.navn) === 'string' ? (
+                <PartyMark label={rep.parti.navn} className="h-5 w-5 shrink-0">
+                  <PartyLogo partyName={rep.parti.navn} decorative className="h-5 w-5" />
+                </PartyMark>
+              ) : null}
+              <span className="min-w-0 break-words">
                 {rep.parti.navn}
               </span>
             </div>
@@ -122,6 +126,7 @@ export default function PolitikereExplorer({ politikere }: PolitikereExplorerPro
   const selectedParty = searchParams.get('parti');
   const listRef = useRef<HTMLDivElement>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const reducedMotion = usePrefersReducedMotion();
 
   useEffect(() => {
     try {
@@ -135,13 +140,12 @@ export default function PolitikereExplorer({ politikere }: PolitikereExplorerPro
     () => uniquePartyNames(politikere.map((rep) => rep.parti.navn)),
     [politikere],
   );
-  const missingLogos = useMemo(() => missingPartyLogos(partyNames), [partyNames]);
 
   useEffect(() => {
     if (!selectedParty) return;
     const chip = document.getElementById(`party-chip-${selectedParty}`);
-    chip?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-  }, [selectedParty]);
+    chip?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' });
+  }, [selectedParty, reducedMotion]);
 
   const filteredPolitikere = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -180,19 +184,22 @@ export default function PolitikereExplorer({ politikere }: PolitikereExplorerPro
     totalCount: listedTotalCount,
   } = useDashboardListPagination(listedPolitikere, { filterKey });
 
-  if (missingLogos.length > 0) {
+  // Missing presentation assets must never hide the official source records.
+  // An empty source list is also different from a valid list with no matches.
+  if (politikere.length === 0) {
     return (
-      <p className="rounded-2xl border border-border bg-card px-4 py-4 text-sm text-muted-foreground">
-        Mangler partilogo for: {missingLogos.join(', ')}
-      </p>
+      <EmptyState
+        title="Ingen politikere tilgjengelig"
+        description="Oversikten inneholder ingen politikere akkurat nå. Prøv igjen om litt."
+      />
     );
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5 sm:space-y-6">
       <SectionSettle>
         <div className="space-y-3">
-          <p className="text-sm text-muted-foreground">Trykk på en partilogo for å åpne partiet.</p>
+          <p className="text-sm text-muted-foreground">Velg et parti for å filtrere politikere.</p>
           <div className="flex flex-wrap gap-2">
             {partyNames.map((name) => {
               const active = selectedParty === name;
@@ -209,9 +216,11 @@ export default function PolitikereExplorer({ politikere }: PolitikereExplorerPro
                   )}
                   aria-current={active ? 'page' : undefined}
                 >
-                  <PartyMark label={name} className="h-8 w-8 shrink-0 overflow-visible">
-                    <PartyLogo partyName={name} decorative className="h-8 w-8" />
-                  </PartyMark>
+                  {typeof getPartyLogoSrc(name) === 'string' ? (
+                    <PartyMark label={name} className="h-8 w-8 shrink-0 overflow-visible">
+                      <PartyLogo partyName={name} decorative className="h-8 w-8" />
+                    </PartyMark>
+                  ) : null}
                   <span className="min-w-0 break-words">{name}</span>
                 </Link>
               );
@@ -221,23 +230,24 @@ export default function PolitikereExplorer({ politikere }: PolitikereExplorerPro
       </SectionSettle>
 
       <SectionSettle>
-        <SurfaceCard className="flex flex-col items-stretch justify-between gap-4 sm:flex-row sm:items-center" padded>
+        <SurfaceCard className="flex flex-col items-stretch justify-between gap-3 p-4 sm:flex-row sm:items-center" padded={false}>
           <div className="relative w-full sm:w-96">
             <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-              <Search className="h-5 w-5 text-muted-foreground" />
+              <Search className="h-4 w-4 text-muted-foreground" aria-hidden />
             </div>
             <input
-              type="text"
+              type="search"
+              aria-label="Søk i politikere"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="block w-full rounded-xl border border-border bg-card py-2 pr-3 pl-10 leading-5 placeholder:text-muted-foreground focus:border-brand focus:ring-1 focus:ring-brand focus:outline-none sm:text-sm"
+              className={dashboardSearchClass()}
               placeholder="Søk i politikere"
             />
           </div>
           <div className="flex min-h-11 items-center rounded-xl border border-border bg-muted/40 px-4 py-2 text-sm text-muted-foreground">
-            <ShieldCheck className="mr-2 h-4 w-4 text-brand" />
-            <span>
-              {listedPolitikere.length} i listen
+            <Users className="mr-2 h-4 w-4 text-muted-foreground" aria-hidden />
+            <span aria-live="polite">
+              {filteredPolitikere.length} {filteredPolitikere.length === 1 ? 'politiker' : 'politikere'}
               {searchQuery.trim() || selectedParty ? ` (av ${politikere.length} totalt)` : ''}
             </span>
           </div>
@@ -277,6 +287,11 @@ export default function PolitikereExplorer({ politikere }: PolitikereExplorerPro
                   ? `Ingen politikere funnet for ${selectedParty}${searchQuery.trim() ? ` som matcher «${searchQuery}»` : ''}.`
                   : `Ingen politikere funnet som matcher «${searchQuery}».`
               }
+              action={selectedParty ? (
+                <Link href={routes.politikere} onClick={() => setSearchQuery('')} className="inline-flex min-h-11 items-center rounded-xl border border-border bg-card px-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">Nullstill filtre</Link>
+              ) : (
+                <button type="button" onClick={() => setSearchQuery('')} className="inline-flex min-h-11 items-center rounded-xl border border-border bg-card px-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">Nullstill søk</button>
+              )}
             />
           ) : listedPolitikere.length > 0 ? (
             <>
