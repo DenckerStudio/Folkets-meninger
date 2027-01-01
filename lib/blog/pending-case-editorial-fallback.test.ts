@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { selectPendingEditorialFallback as select, verifyPendingEditorialFallback as verify } from './pending-case-editorial-fallback';
+import { selectPendingEditorialFallback as select, verifyPendingEditorialFallback as verify, verifyPendingEditorialSummary as verifySummary } from './pending-case-editorial-fallback';
 
 const now = Date.parse('2027-01-01T18:45:00.000Z');
 const iso = new Date(now).toISOString();
@@ -87,3 +87,19 @@ assert.equal(verify(second, now + 6 * 60_000).status, 'hold');
 console.log('Pending-case editorial fallback: read-only selection and repeat-gate holds passed');
 
 assert.equal(verify({ ...second, selected: { ...selected, selectedAt:'2027-01-01T22:59:59Z' }, gate: { ...gate, oslo_date:'2027-01-02', readAt:'2027-01-01T23:00:01Z' }, evidence: { ...evidence, case: { ...evidence.case, verifiedAt:'2027-01-01T23:00:00Z' } } }, Date.parse('2027-01-01T23:00:01Z')).status,'hold');
+
+const { title: _title, ...summaryCase } = evidence.case;
+const { excerpt: _excerpt, ...summaryPrimary } = evidence.primarySource;
+const summary = { ...evidence, evidenceFormat: 'compact_verified_source_v1', case: summaryCase,
+  primarySource: { ...summaryPrimary, verifiedExcerptChars: _excerpt.length } };
+assert.equal(verifySummary({ ...second, evidence: summary }, now).status, 'editorial_fact_check');
+assert.equal(verify({ ...second, evidence:summary }, now).status,'hold');
+assert.equal(verifySummary(second, now).status, 'hold');
+for (const bad of [
+  { ...summary, evidenceFormat: 'unverified' },
+  { ...summary, case:{ ...summaryCase, title:'raw title' } },
+  { ...summary, primarySource:{ ...summary.primarySource, excerpt:'raw excerpt' } },
+  { ...summary, primarySource:{ ...summary.primarySource, verifiedExcerptChars:299 } },
+  { ...summary, primarySource:{ ...summary.primarySource, verifiedExcerptChars:8001 } },
+  { ...summary, lifecycle:{ ...zero, expired:1 } },
+]) assert.equal(verifySummary({ ...second, evidence:bad },now).status,'hold');
