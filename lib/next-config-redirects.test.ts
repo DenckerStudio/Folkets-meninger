@@ -70,4 +70,8 @@ assert.ok(
   '/saker/rss.xml must not be swept into a /saker/:path* → dashboard redirect',
 );
 
+const varsler = redirects.find((rule) => rule.source === '/varsler');
+assert.equal(varsler?.destination, '/dashboard/varsler');
+assert.ok(!redirects.some((rule) => rule.source === '/dashboard/varsler'), 'authenticated inbox must not be shadowed by a legacy redirect');
+
 console.log(`lib/next-config-redirects.test.ts: ok (${redirects.length} rules, no redirect chains)`);

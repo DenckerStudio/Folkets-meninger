@@ -209,6 +209,7 @@ jobs:
           set +a
           export PORT=3000
           export FM_GLOSSARY_E2E_PAGE=1
+          export FM_NOTIFICATION_INBOX_E2E_PAGE=1
           export NEXT_PUBLIC_FM_FORMBRICKS_PHASE1_E2E=1
           export FM_BLOG_UPDATES_E2E_PAGE=1
           export FM_PUBLIC_DONATIONS_ENABLED=1
@@ -225,6 +226,7 @@ jobs:
           npx playwright test e2e/site-logo-visibility.spec.ts
           npx playwright test e2e/public-mobile-nav.spec.ts
           npx playwright test e2e/folkets-forside.spec.ts
+          npx playwright test e2e/notifications-inbox.spec.ts
           npx playwright test e2e/blogg-hydration.spec.ts
           npx playwright test e2e/onboarding-profile-tour.spec.ts
           npx playwright test e2e/formbricks-phase1.spec.ts

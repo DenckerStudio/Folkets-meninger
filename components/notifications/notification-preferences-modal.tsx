@@ -1,10 +1,10 @@
 'use client';
 
 import * as React from 'react';
-import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Bell, CalendarClock, Lock, Mail, Smartphone, Sparkles, X } from 'lucide-react';
+import { Bell, CalendarClock, Lock, Mail, Smartphone, Sparkles } from 'lucide-react';
+import { Dialog } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { minSideSectionHref } from '@/lib/min-side/sections';
 import { minSideSettingsHref } from '@/lib/min-side/settings';
@@ -31,18 +31,6 @@ type Props = {
   open: boolean;
   onClose: () => void;
 };
-
-function useIsMobile() {
-  const [isMobile, setIsMobile] = React.useState(false);
-  React.useEffect(() => {
-    const mq = window.matchMedia('(max-width: 767px)');
-    const sync = () => setIsMobile(mq.matches);
-    sync();
-    mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
-  }, []);
-  return isMobile;
-}
 
 function LockedBadge({ href }: { href: string }) {
   return (
@@ -121,9 +109,6 @@ function ToggleRow({
 }
 
 export function NotificationPreferencesModal({ open, onClose }: Props) {
-  const reduced = useReducedMotion();
-  const isMobile = useIsMobile();
-  const closeBtnRef = React.useRef<HTMLButtonElement | null>(null);
   const [prefs, setPrefs] = React.useState<NotificationPreferencesV2>(FREE_NOTIFICATION_PREFERENCES);
   const [isPlus, setIsPlus] = React.useState(false);
   const [fullEntitlements, setFullEntitlements] = React.useState(false);
@@ -137,6 +122,7 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
     ? minSideSettingsHref('personvern')
     : minSideSectionHref('stemme-plus');
   const [loading, setLoading] = React.useState(false);
+  const [loaded, setLoaded] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [message, setMessage] = React.useState<string | null>(null);
 
@@ -145,6 +131,7 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
     let cancelled = false;
     const load = async () => {
       setLoading(true);
+      setLoaded(false);
       setMessage(null);
       try {
         const res = await fetch('/api/notifications/preferences', { cache: 'no-store' });
@@ -154,7 +141,8 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
           setMessage(json.error ?? 'Kunne ikke hente innstillinger');
           return;
         }
-        const p = json.preferences ?? {};
+        const p = json.preferences;
+        if (!p || !Array.isArray(p.enabled_types)) { setMessage('Kunne ikke hente innstillinger'); return; }
         setPrefs({
           skip_finished: p.skip_finished,
           max_case_age_days: p.max_case_age_days,
@@ -172,6 +160,7 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
         setFrequencyTouched(false);
         setOptInColumnAvailable(json.notification_email_opt_in_available !== false);
         setV2Available(json.v2_available !== false);
+        setLoaded(true);
       } catch {
         if (!cancelled) setMessage('Kunne ikke hente innstillinger');
       } finally {
@@ -182,22 +171,6 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [open]);
-
-  React.useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
-  // Move focus into the modal when it opens (Lukk is the first focusable control).
-  React.useEffect(() => {
-    if (!open) return;
-    const id = window.requestAnimationFrame(() => closeBtnRef.current?.focus());
-    return () => window.cancelAnimationFrame(id);
   }, [open]);
 
   const update = <K extends keyof NotificationPreferencesV2>(key: K, value: NotificationPreferencesV2[K]) => {
@@ -212,6 +185,7 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
   };
 
   const save = async () => {
+    if (!loaded || loading || saving || !v2Available) return;
     setSaving(true);
     setMessage(null);
     try {
@@ -265,8 +239,7 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
   const canEditEmail = isPlus || (stemmePlusPaused && fullEntitlements);
 
   const body = (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-4">
+    <fieldset disabled={!loaded || loading || saving} className="min-w-0 space-y-6">
         <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 px-3 py-3">
           <div>
             <p className="text-xs text-muted-foreground">Din plan</p>
@@ -297,27 +270,10 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
           />
           <label className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 px-3 py-3">
             <span className="text-sm font-medium text-foreground">Ikke varsle om saker eldre enn (dager)</span>
-            <div 
-              role="button" 
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  // Handle the input change here if needed
-                }
-              }}
-              className="h-11 w-20 rounded-lg border border-border bg-background px-2 text-right text-sm"
-            >
-              <input
-                type="number"
-                min={MIN_MAX_CASE_AGE_DAYS}
-                max={MAX_MAX_CASE_AGE_DAYS}
-                disabled={filterLocked || !v2Available}
-                value={filterLocked ? 30 : prefs.max_case_age_days}
-                onChange={(e) => update('max_case_age_days', Number(e.target.value) || 30)}
-                className="h-full w-full bg-transparent text-right text-sm"
-              />
-            </div>
+            <input type="number" min={MIN_MAX_CASE_AGE_DAYS} max={MAX_MAX_CASE_AGE_DAYS}
+              disabled={filterLocked || !v2Available} value={filterLocked ? 30 : prefs.max_case_age_days}
+              onChange={(e) => update('max_case_age_days', Number(e.target.value) || 30)}
+              className="h-11 w-20 rounded-lg border border-border bg-background px-2 text-right text-sm" />
           </label>
           {filterLocked ? (
             <p className="text-xs text-muted-foreground">
@@ -449,93 +405,28 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
             </Link>
           </div>
         ) : null}
-      </div>
-
-      <div className="border-t border-border px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        {!loading && !v2Available ? (
-          <p className="mb-2 text-xs text-muted-foreground">
-            Lagring er ikke tilgjengelig ennå: databasen mangler oppdateringen for de nye innstillingene. Standardvalgene gjelder til da.
-          </p>
-        ) : null}
-        {message ? <p className="mb-2 text-xs text-destructive">{message}</p> : null}
-        <button
-          type="button"
-          onClick={() => void save()}
-          disabled={saving || loading || !v2Available}
-          className="w-full rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
-        >
-          {saving ? 'Lagrer…' : 'Lagre'}
-        </button>
-      </div>
-    </div>
+    </fieldset>
   );
 
-  const header = (
-    <div className="flex items-center justify-between border-b border-border px-4 py-3">
-      <h2 className="text-base font-semibold">Varslingsinnstillinger</h2>
-      <button
-        ref={closeBtnRef}
-        type="button"
-        onClick={onClose}
-        aria-label="Lukk"
-        className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
-      >
-        <X className="h-5 w-5" />
-      </button>
-    </div>
-  );
-
-  if (typeof document === 'undefined') return null;
-
-  return createPortal(
-    <AnimatePresence>
-      {open ? (
-        isMobile ? (
-          <motion.div
-            key="np-mobile"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Varslingsinnstillinger"
-            initial={reduced ? false : { opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-            className="fixed inset-0 z-[95] flex flex-col bg-background pt-[env(safe-area-inset-top,0px)]"
-          >
-            {header}
-            {body}
-          </motion.div>
-        ) : (
-          <motion.div
-            key="np-desktop"
-            className="fixed inset-0 z-[95] flex items-center justify-center p-4"
-            initial={reduced ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-          >
-            <button
-              type="button"
-              className="absolute inset-0 bg-black/40"
-              aria-label="Lukk"
-              onClick={onClose}
-            />
-            <motion.div
-              role="dialog"
-              aria-modal="true"
-              aria-label="Varslingsinnstillinger"
-              initial={reduced ? false : { opacity: 0, scale: 0.97, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 8 }}
-              transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-              className="relative flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-[18px] border border-border/60 bg-card shadow-[0_24px_48px_-12px_rgb(0_0_0/0.3)]"
-            >
-              {header}
-              {body}
-            </motion.div>
-          </motion.div>
-        )
+  const footer = (
+    <div className="space-y-2">
+      {loading ? <p role="status" className="text-sm text-muted-foreground">Laster innstillinger…</p> : null}
+      {!loading && loaded && !v2Available ? (
+        <p className="text-sm text-muted-foreground">
+          Lagring er ikke tilgjengelig ennå: databasen mangler oppdateringen for de nye innstillingene. Standardvalgene gjelder til da.
+        </p>
       ) : null}
-    </AnimatePresence>,
-    document.body,
+      {message ? <p role="alert" className="text-sm text-destructive">{message}</p> : null}
+      <Button type="button" onClick={() => void save()} disabled={saving || loading || !loaded || !v2Available}
+        className="min-h-11 w-full">{saving ? 'Lagrer…' : 'Lagre innstillinger'}</Button>
+    </div>
+  );
+
+  return (
+    <Dialog open={open} onClose={onClose} title="Varslingsinnstillinger"
+      description="Velg hvilke oppdateringer du ønsker, og hvor du vil motta dem."
+      size="md" className="sm:max-w-lg" footer={footer}>
+      {body}
+    </Dialog>
   );
 }
