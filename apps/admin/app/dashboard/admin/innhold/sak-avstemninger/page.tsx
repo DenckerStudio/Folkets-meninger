@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+import { SourcePollCandidatesSection } from '@/components/admin/sak-poll/source-poll-candidates-section';
 import { requireAdminPage } from '@/lib/admin/gate';
 import { listAdminPollThresholdCandidates } from '@/lib/admin/poll-threshold/service';
 import { listAdminSakPollIndex } from '@/lib/admin/sak-poll-index';
@@ -38,7 +40,7 @@ export default async function AdminSakPollIndexPage({ searchParams }: PageProps)
         title="Sak-avstemninger"
         description={
           tab === 'kandidater'
-            ? 'Temaer som vurderes mot terskelregelen, og utkast til avstemning før godkjenning.'
+            ? 'Organisk terskelvurdering og en separat, skrivebeskyttet liste over kildebaserte forslag.'
             : 'Søk på saks-id eller tittel og administrer Nei / Blank / Ja-avstemninger knyttet til Stortingssaker.'
         }
       />
@@ -72,6 +74,9 @@ export default async function AdminSakPollIndexPage({ searchParams }: PageProps)
               Tjenestenøkkel mangler lokalt — kandidatlisten er tom i dev uten SUPABASE_SERVICE_ROLE_KEY.
             </p>
           ) : null}
+          <Suspense fallback={<p className="text-sm text-muted-foreground">Kontrollerer offentlige kilder og eksisterende avstemninger…</p>}>
+            <SourcePollCandidatesSection />
+          </Suspense>
           <AdminPollThresholdCandidatesPanel candidates={candidates} />
         </>
       )}
