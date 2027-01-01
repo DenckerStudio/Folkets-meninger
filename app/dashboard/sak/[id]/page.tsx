@@ -1,5 +1,8 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
+import Link from 'next/link';
+import { HistoricalPollBackground } from '@/components/polls/historical-poll-background';
+import { getHistoricalPollTheme, HISTORICAL_POLL_DESCRIPTION } from '@/lib/polls/historical-background';
 import { QuietDisclosure } from '@/components/ui/quiet-disclosure';
 import { getSakPageBundle } from '@/lib/stortinget-page-bundle.server';
 import { classifySakKind, getSakKindLabel } from '@/lib/stortinget-sak-presentation';
@@ -104,6 +107,15 @@ export async function generateMetadata({
   }
 
   const { sak, detail, issueMeta } = bundle;
+  const historicalTheme = getHistoricalPollTheme(sak.id, detail.tittel || sak.summary);
+  if (historicalTheme) {
+    return buildPageMetadata({
+      title: `Historisk temasak: ${historicalTheme.title}`,
+      description: HISTORICAL_POLL_DESCRIPTION,
+      canonicalPath: routes.sak(sak.id),
+      images: [`${routes.sak(sak.id)}/opengraph-image?v=historikk1`],
+    });
+  }
   const baseTitleDisplay = resolveSakTitleDisplay({
     shortTitle: issueMeta?.shortTitle,
     officialTitle: resolveStortingetOfficialTitle({ tittel: detail.tittel, sakTitle: sak.title }),
@@ -232,8 +244,10 @@ export default async function SakPage({
     publishedNn: issueTranslations.publishedNn,
     originalTitleDisplay: baseTitleDisplay,
   });
-  const pageHeading = sprakView.heading || 'Stortingssak';
-  const officialTitleUnderHeading = sprakView.officialTitle;
+  const historicalThemeText = detailedContent.tittel || sak.summary;
+  const historicalTheme = getHistoricalPollTheme(sak.id, historicalThemeText);
+  const pageHeading = historicalTheme ? `Historisk temasak: ${historicalTheme.title}` : sprakView.heading || 'Stortingssak';
+  const officialTitleUnderHeading = historicalTheme ? null : sprakView.officialTitle;
 
   const sakType = getSakPageTypeLabel(detailedContent?.type);
 
@@ -345,7 +359,7 @@ export default async function SakPage({
             <SakPageActions
               sakId={sak.id}
               title={pageHeading}
-              description={sakShareDescription(sak, detailedContent, pageHeading)}
+              description={historicalTheme ? HISTORICAL_POLL_DESCRIPTION : sakShareDescription(sak, detailedContent, pageHeading)}
               appearance="editorial"
               showStance={!isDedicatedResearchSak}
             />
@@ -356,6 +370,14 @@ export default async function SakPage({
               />
             </Suspense>
           </div>
+          {historicalTheme ? (
+            <div className="space-y-2">
+              <HistoricalPollBackground summary={historicalThemeText} theme />
+              <Link href={routes.poll(historicalTheme.pollId)} className="inline-flex min-h-11 items-center font-medium text-sm text-brand hover:underline">
+                Se den avsluttede avstemningen og tilknyttede kilder
+              </Link>
+            </div>
+          ) : null}
         </header>
 
         {!isDedicatedResearchSak && statusHighlight ? (

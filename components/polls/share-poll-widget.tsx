@@ -9,6 +9,7 @@ import {
 } from '@/components/polls/poll-ballot-distribution-bar';
 import { PersonalSharePanel } from '@/components/share/personal-share-panel';
 import { ShareTrigger } from '@/components/share/share-trigger';
+import { historicalPollShareText, HISTORICAL_POLL_PREVIEW_VERSION } from '@/lib/polls/historical-background';
 import { useAuth } from '@/hooks/use-auth';
 import { Dialog } from '@/components/ui/dialog';
 import { PollVoteProgress } from '@/components/polls/poll-vote-progress';
@@ -66,6 +67,7 @@ type SharePollWidgetProps = {
   headingId?: string;
   /** Mirrors the page's `og:description` in the share dialog preview. */
   shareDescription?: string;
+  historicalBackground?: boolean;
 };
 
 export function SharePollWidget({
@@ -81,6 +83,7 @@ export function SharePollWidget({
   size = 'full',
   headingId,
   shareDescription,
+  historicalBackground = false,
 }: SharePollWidgetProps) {
   const { user, loading } = useAuth();
   const router = useRouter();
@@ -116,7 +119,7 @@ export function SharePollWidget({
     }
   }, [shareUrl]);
 
-  const shareText = useMemo(() => buildPollShareText(title), [title]);
+  const shareText = useMemo(() => historicalBackground ? historicalPollShareText(title) : buildPollShareText(title), [title, historicalBackground]);
   const shareChannelUrl = useCallback(
     (channel: ShareChannel) => buildPollPageShareChannelUrl(pollId, origin, channel, refCode),
     [origin, pollId, refCode],
@@ -357,7 +360,7 @@ export function SharePollWidget({
               shareDescription ??
               `Stem ${pollBallotRunningTextPhrase()}. Se hva andre mener på Folkets Meninger.`
             }
-            previewImageUrl={`${canonicalSharePath}/opengraph-image`}
+            previewImageUrl={`${canonicalSharePath}/opengraph-image${historicalBackground ? `?v=${HISTORICAL_POLL_PREVIEW_VERSION}` : ''}`}
             channelUrl={shareChannelUrl}
             showPreview={!embed}
             extraActions={

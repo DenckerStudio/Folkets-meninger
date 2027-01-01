@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { getHistoricalPollTheme } from '@/lib/polls/historical-background';
 import { getSakPageBundle } from '@/lib/stortinget-page-bundle.server';
 import { classifySakKind } from '@/lib/stortinget-sak-presentation';
 import { fetchSakVoteringer } from '@/lib/stortinget-voteringer';
@@ -37,6 +38,8 @@ export default async function Image({ params }: ImageProps) {
   if (!bundle) notFound();
 
   const { sak, detail } = bundle;
+  const historicalTheme = getHistoricalPollTheme(sak.id, detail.tittel || sak.summary);
+  if (historicalTheme) return await renderShareOgFallback(`Historisk temasak: ${historicalTheme.title}`);
   const title = (detail.korttittel || detail.tittel || sak.title || 'Stortingssak').trim();
   const kind =
     sak.sakKind ??

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback } from 'react';
 import { ShareButton } from '@/components/share/share-button';
 import { buildPollPageShareChannelUrl, buildPollShareText } from '@/lib/polls/share';
+import { historicalPollShareText, HISTORICAL_POLL_PREVIEW_VERSION } from '@/lib/polls/historical-background';
 import { routes } from '@/lib/routes';
 import type { ShareChannel } from '@/lib/share/targets';
 
@@ -11,6 +12,7 @@ export type PollShareButtonProps = {
   pollId: string;
   title: string;
   description?: string;
+  historicalBackground?: boolean;
   /** When true, show embed partner link (admin / feature flag). Share URLs always use the poll detail page. */
   sharePageEnabled: boolean;
   label?: string;
@@ -26,6 +28,7 @@ export function PollShareButton({
   pollId,
   title,
   description,
+  historicalBackground = false,
   sharePageEnabled,
   label = 'Del',
   iconOnly = false,
@@ -48,9 +51,9 @@ export function PollShareButton({
       dialogTitle="Del avstemningen"
       url={pagePath}
       title={title}
-      text={buildPollShareText(title)}
+      text={historicalBackground ? historicalPollShareText(title) : buildPollShareText(title)}
       description={description}
-      previewImageUrl={`${pagePath}/opengraph-image`}
+      previewImageUrl={`${pagePath}/opengraph-image${historicalBackground ? `?v=${HISTORICAL_POLL_PREVIEW_VERSION}` : ''}`}
       channelUrl={channelUrl}
       className={className}
       onOpenChange={onDialogOpenChange}

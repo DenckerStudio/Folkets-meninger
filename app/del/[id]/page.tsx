@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PollShareLandingBeacon } from '@/components/analytics/poll-share-landing-beacon';
+import { HistoricalPollBackground } from '@/components/polls/historical-poll-background';
+import { hasHistoricalPollBackground, HISTORICAL_POLL_DESCRIPTION } from '@/lib/polls/historical-background';
 import { SharePollWidget } from '@/components/polls/share-poll-widget';
 import { isAnalyticsEnabled } from '@/lib/analytics/flags';
 import { stripFixedSummaryOpening } from '@/lib/format/summary-opening';
@@ -104,6 +106,7 @@ export default async function SharePollPage({ params, searchParams }: PageProps)
   const researchTopicId = await getResearchTopicIdForPoll(poll.id);
   const sakLink = resolvePollSourceSakLink(poll.stortingetIssueId, { researchTopicId });
 
+  const historicalBackground = hasHistoricalPollBackground(poll);
   const summary = stripFixedSummaryOpening(poll.neutralSummary);
   const truncatedSummary = summary ? truncateDescription(summary, 160) : '';
   const summaryIsTruncated = truncatedSummary !== summary;
@@ -124,7 +127,7 @@ export default async function SharePollPage({ params, searchParams }: PageProps)
       <section className="space-y-4 rounded-3xl border border-border bg-card p-6 shadow-sm">
         <div className="space-y-2">
           <p className="text-xs font-semibold uppercase tracking-wide text-brand-accent">
-            Hva mener du?
+            {historicalBackground ? 'Avsluttet avstemning' : 'Hva mener du?'}
           </p>
           <h1
             id="poll-question"
@@ -132,7 +135,7 @@ export default async function SharePollPage({ params, searchParams }: PageProps)
           >
             {poll.title}
           </h1>
-          {summary ? (
+          {historicalBackground ? <HistoricalPollBackground summary={poll.neutralSummary} /> : summary ? (
             <p className="text-sm leading-relaxed text-muted-foreground">
               {truncatedSummary}
               {summaryIsTruncated && sakLink ? (
@@ -160,7 +163,8 @@ export default async function SharePollPage({ params, searchParams }: PageProps)
           refCode={refCode}
           shareUrl={shareUrl}
           headingId="poll-question"
-          shareDescription={summary ? truncateDescription(summary, 155) : undefined}
+          historicalBackground={historicalBackground}
+          shareDescription={historicalBackground ? HISTORICAL_POLL_DESCRIPTION : summary ? truncateDescription(summary, 155) : undefined}
         />
       </section>
 
@@ -168,7 +172,7 @@ export default async function SharePollPage({ params, searchParams }: PageProps)
 
       {sakLink ? (
         <p className="text-sm">
-          Kilde:{' '}
+          {historicalBackground ? 'Tilknyttet temakilde:' : 'Kilde:'}{' '}
           <Link href={sakLink.href} className="font-medium text-brand hover:underline">
             {sakLink.kind === 'stortinget'
               ? `Stortingssak ${poll.stortingetIssueId}`
@@ -177,6 +181,7 @@ export default async function SharePollPage({ params, searchParams }: PageProps)
         </p>
       ) : null}
 
+      {historicalBackground && poll.sourceUrls.length > 0 ? <p className="text-xs font-medium text-muted-foreground">Tilknyttede kildelenker fra avstemningen</p> : null}
       {poll.sourceUrls.length > 0 ? (
         <ul className="list-inside list-disc text-xs text-muted-foreground">
           {poll.sourceUrls.map((source) => (

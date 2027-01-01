@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { HistoricalPollBackground } from '@/components/polls/historical-poll-background';
+import { hasHistoricalPollBackground, HISTORICAL_POLL_BACKGROUND_LABEL, HISTORICAL_POLL_DESCRIPTION } from '@/lib/polls/historical-background';
 import { SharePollWidget } from '@/components/polls/share-poll-widget';
 import { EmbedThemeController } from '@/components/polls/embed-theme';
 import { PollRetiredNotice } from '@/components/polls/poll-retired-notice';
@@ -95,6 +97,7 @@ export default async function PollEmbedPage({ params, searchParams }: PageProps)
   const openOnSite = buildPollShareRelativePath(poll.id, { ref: 'embed' });
   const researchTopicId = await getResearchTopicIdForPoll(poll.id);
   const sakLink = resolvePollSourceSakLink(poll.stortingetIssueId, { researchTopicId });
+  const historicalBackground = hasHistoricalPollBackground(poll);
   const neutralSummary = stripFixedSummaryOpening(poll.neutralSummary);
 
   return (
@@ -115,7 +118,7 @@ export default async function PollEmbedPage({ params, searchParams }: PageProps)
             </span>
             {!compact ? (
               <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                Hva mener du?
+                {historicalBackground ? 'Avsluttet avstemning' : 'Hva mener du?'}
               </span>
             ) : null}
           </header>
@@ -126,7 +129,9 @@ export default async function PollEmbedPage({ params, searchParams }: PageProps)
           >
             {poll.title}
           </h1>
-          {!compact && neutralSummary ? (
+          {historicalBackground ? (compact ? (
+            <p className="text-xs text-muted-foreground">{HISTORICAL_POLL_BACKGROUND_LABEL}</p>
+          ) : <HistoricalPollBackground summary={poll.neutralSummary} />) : !compact && neutralSummary ? (
             <p className="text-sm leading-relaxed text-muted-foreground">
               {neutralSummary.slice(0, 240)}
             </p>
@@ -143,6 +148,8 @@ export default async function PollEmbedPage({ params, searchParams }: PageProps)
             size={options.size}
             refCode={options.ref}
             headingId="embed-poll-question"
+            historicalBackground={historicalBackground}
+            shareDescription={historicalBackground ? HISTORICAL_POLL_DESCRIPTION : undefined}
           />
 
           <p className="text-[11px] leading-relaxed text-muted-foreground">{STORTINGET_DISCLAIMER}</p>
@@ -161,12 +168,12 @@ export default async function PollEmbedPage({ params, searchParams }: PageProps)
               </Link>
             ) : null}
             <a
-              href={openOnSite}
+              href={historicalBackground ? routes.poll(poll.id) : openOnSite}
               target="_blank"
               rel="noreferrer noopener"
               className="font-medium text-brand hover:underline"
             >
-              Åpne på Folkets Meninger
+              {historicalBackground ? 'Se resultat, historisk tekst og kilder' : 'Åpne på Folkets Meninger'}
             </a>
           </div>
         </div>

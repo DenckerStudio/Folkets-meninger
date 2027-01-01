@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { pollBallotAltTextPhrase } from '@/lib/polls/ballot-buttons';
+import { hasHistoricalPollBackground, HISTORICAL_POLL_BACKGROUND_LABEL } from '@/lib/polls/historical-background';
 import { isPollVotingOpen } from '@/lib/polls/format';
 import { redactPollTotalsForViewer } from '@/lib/polls/poll-distribution-reveal';
 import type { PollRecord, PollTotals } from '@/lib/polls/types';
@@ -187,7 +188,7 @@ function segmentSeparatorStyle(isLast: boolean) {
   return isLast ? {} : { borderRight: BAR_SEGMENT_GAP };
 }
 
-function pollResultsBar(totals: PollTotals) {
+function pollResultsBar(totals: PollTotals, historicalBackground = false) {
   const totalsOnly = isPollOgTotalsOnlyReveal(totals);
   const segments = buildPollOgBarSegments(totals);
   const proportional = showPollOgProportionalBar(totals);
@@ -259,10 +260,15 @@ function pollResultsBar(totals: PollTotals) {
           color: '#ff9fb1',
         }}
       >
-        {POLL_OG_CTA_LINE}
+        {historicalBackground ? 'Se resultatet på folkets-meninger.no' : POLL_OG_CTA_LINE}
       </div>
     </div>
   );
+}
+
+export function pollOgSummaryForPreview(poll: PollRecord, titleLines: string[]): string {
+  const source = hasHistoricalPollBackground(poll) ? HISTORICAL_POLL_BACKGROUND_LABEL : poll.neutralSummary;
+  return shouldShowPollOgNeutralSummary(titleLines, source) ? clampPollOgText(source, 88) : '';
 }
 
 /**
@@ -284,8 +290,8 @@ export async function renderPollShareOgImage(
     poll.title,
     measurer,
   );
-  const showSummary = shouldShowPollOgNeutralSummary(titleLines, poll.neutralSummary);
-  const summary = showSummary ? clampPollOgText(poll.neutralSummary, 88) : '';
+  const historicalBackground = hasHistoricalPollBackground(poll);
+  const summary = pollOgSummaryForPreview(poll, titleLines);
 
   return new ImageResponse(
     (
@@ -314,7 +320,7 @@ export async function renderPollShareOgImage(
               fontWeight: 700,
             }}
           >
-            Hva mener du?
+            {historicalBackground ? 'Avsluttet avstemning' : 'Hva mener du?'}
           </div>
         </div>
 
@@ -346,7 +352,7 @@ export async function renderPollShareOgImage(
                 {summary}
               </div>
             ) : null}
-            {pollResultsBar(ogTotals)}
+            {pollResultsBar(ogTotals, historicalBackground)}
           </div>
         </div>
       </div>
