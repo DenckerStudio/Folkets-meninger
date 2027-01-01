@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
+import { getPublicRankedSaker } from '@/lib/stortinget-saker-cache';
 import { rankUtforskIssuesHybrid } from '@/lib/search/stortinget-issue-ranking';
 import {
   normalizeUtforskIssueSearchQuery,
+  UTFORSK_ISSUE_SEARCH_LIMIT,
   utforskIssueSearchRateLimitKey,
   UTFORSK_ISSUE_SEARCH_IP_LIMIT,
   UTFORSK_ISSUE_SEARCH_IP_WINDOW_MS,
@@ -35,11 +37,14 @@ export async function GET(request: Request) {
     );
   }
 
-  const issueIds = await rankUtforskIssuesHybrid(query, 120);
+  const ranked = await rankUtforskIssuesHybrid(query, UTFORSK_ISSUE_SEARCH_LIMIT);
+  const issues = ranked ? await getPublicRankedSaker(ranked).catch(() => null) : null;
+  const issueIds = issues?.map((issue) => issue.id) ?? null;
 
   return NextResponse.json(
     {
       issueIds,
+      issues,
       mode: shouldFallbackUtforskToLexicalSearch(issueIds) ? ('lexical' as const) : ('hybrid' as const),
     },
     {
