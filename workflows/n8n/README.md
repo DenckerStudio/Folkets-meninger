@@ -322,6 +322,7 @@ opp på stortinget.no.
 
 ```bash
 N8N_HEARING_INNSPILL_WEBHOOK_URL=https://n8n.heyklever.app/webhook/folkets-hearing-innspill
+N8N_HEARING_INNSPILL_WEBHOOK_TOKEN=
 ```
 
 **Live workflow:** https://n8n.heyklever.app/workflow/VX3uRDi7cVRwpxuQ
@@ -338,7 +339,39 @@ Daglig 08:00 + `POST /webhook/folkets-pipeline-health`. Teller pending chunks og
 
 ```bash
 N8N_PIPELINE_HEALTH_WEBHOOK_URL=https://n8n.heyklever.app/webhook/folkets-pipeline-health
+N8N_PIPELINE_HEALTH_WEBHOOK_TOKEN=
 ```
+
+### Kontrollert innføring av webhook-autentisering
+
+Webhookene over har hver sin Header Auth-credential i n8n med headernavn
+`X-FM-Webhook-Token`: «FM Hearing Innspill Webhook Token» og «FM Pipeline Health
+Webhook Token». Bruk to forskjellige, sterke tilfeldige hemmeligheter, og ikke
+gjenbruk AI-sammendrag-, research- eller cron-verdier. Ikke legg verdiene inn i repo,
+workflow-kilde, logger eller URL.
+
+1. Kartlegg de faktiske kallere og gjeldende publisert workflow. Bevar en
+   verifisert, kryptert eksport eller kjent tidligere versjon. Ikke overskriv lokale
+   workflow-endringer med SDK-kilden. Stage kun credential-binding og
+   `authentication: 'headerAuth'` på riktig webhook-trigger.
+2. Opprett begge credentials i n8n. Sett samme tilhørende server-only token på
+   **fm-web** (`N8N_HEARING_INNSPILL_WEBHOOK_TOKEN`, brukes av
+   `/api/cron/package-opinion-innspill`) og **fm-admin**
+   (`N8N_PIPELINE_HEALTH_WEBHOOK_TOKEN`, brukes av begge admin-rutene som
+   kaller `preparePipelineCatchup`). Kontroller at ingen ekstra live-kallere
+   mangler token. Deploy og verifiser begge apper **før** du publiserer
+   mottakerens headerAuth. Kalleren utelater header når token ikke er satt for å
+   støtte denne overgangsfasen; dette alene sikrer ikke live-webhooken.
+3. Verifiser i isolert test (uten rapport, e-post eller AI-jobber) at korrekt
+   header godtas, manglende eller feil header avvises og redirect ikke følges.
+   Publiser hver kontrollert versjon først etter at kalleren er klar.
+   Daglig pipeline-helsesjekk skal forbli aktiv og uendret.
+4. Etter cutover, verifiser at uautentiserte forespørsler avvises **uten å starte
+   en execution**. Ikke send syntetisk rapport eller trigger catch-up i produksjon
+   for å teste: følg neste ordinære kjøring og kontroller utfallet. Ingen
+   automatisk import eller publisering fra repo. Ved feil, stopp videre rollout,
+   behold credentials og gjenopprett forrige verifiserte workflow før eventuelt
+   rollback av appkonfigurasjon.
 
 ## n8n feilvarsling
 

@@ -42,6 +42,7 @@ async function run(): Promise<void> {
     assert.equal(recovered, true, 'retries after first failure');
     assert.equal(calls.length, 2, 'two attempts');
     assert.equal(calls[0]?.init?.method, 'POST');
+    assert.equal(calls[0]?.init?.redirect, 'manual');
     const headers = calls[0]?.init?.headers as Record<string, string> | undefined;
     assert.equal(headers?.['Content-Type'], 'application/json');
     assert.equal(headers?.['X-FM-Webhook-Token'], undefined, 'no token header by default');
@@ -103,6 +104,30 @@ async function run(): Promise<void> {
         200,
         1,
         secretToken,
+      );
+      calls.length = 0;
+      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        calls.push({ url: String(input), init });
+        return new Response(null, {
+          status: 307,
+          headers: { Location: 'https://untrusted.example' },
+        });
+      }) as typeof fetch;
+      assert.equal(
+        await postN8nWebhook('https://n8n.example/webhook', {}, 'pipeline-health', 200, 2, secretToken),
+        false,
+        'redirect returned by the origin is a failure',
+      );
+      assert.equal(calls.length, 1, 'no new request after redirect');
+      assert.equal(calls[0]?.init?.redirect, 'manual');
+
+      calls.length = 0;
+      globalThis.fetch = (async () => {
+        throw new Error('synthetic network error with secret: ' + secretToken);
+      }) as typeof fetch;
+      assert.equal(
+        await postN8nWebhook('https://n8n.example/webhook', {}, 'hearing-innspill', 200, 1, secretToken),
+        false,
       );
       const combinedLogs = logLines.join('\n');
       assert.doesNotMatch(combinedLogs, /test-ai-summary-token-do-not-log/);
