@@ -60,3 +60,8 @@ export function similarIssuesShowsInToc(input: {
 export function topicAroundShowsInToc(topicAroundSearchEnabled: boolean): boolean {
   return topicAroundSearchEnabled;
 }
+
+/** A feature flag may mount the streamed section, but not advertise an unconfirmed link. */
+export function confirmedTopicAroundShowsInToc(enabled: boolean, sectionVisible: boolean): boolean {
+  return enabled && sectionVisible;
+}
