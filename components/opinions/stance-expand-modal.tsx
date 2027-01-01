@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { FLAG_RED, FLAG_WHITE, STANCE_VISUAL, stanceLabel } from '@/lib/opinions/labels';
 import { OPINION_BODY_MAX, OPINION_FLAG_STANCES, type OpinionStance } from '@/lib/opinions/types';
@@ -19,6 +19,7 @@ type StanceExpandModalProps = {
   onSubmit: (stance: OpinionStance, body: string) => Promise<void>;
   busy?: boolean;
   error?: string;
+  consentPrompt?: ReactNode;
   initialStance?: OpinionStance | null;
   initialBody?: string;
   disabled?: boolean;
@@ -34,6 +35,7 @@ export function StanceExpandModal({
   onSubmit,
   busy = false,
   error,
+  consentPrompt,
   initialStance = null,
   initialBody = '',
   disabled = false,
@@ -110,7 +112,7 @@ export function StanceExpandModal({
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!selected || busy) return;
+    if (!selected || busy || consentPrompt) return;
     if (selected === 'blank' && !allowBlank) return;
     if (selected === 'blank') {
       await onSubmit('blank', '');
@@ -289,6 +291,7 @@ export function StanceExpandModal({
                   {displayError}
                 </p>
               ) : null}
+              {consentPrompt}
               <div className="mt-4 flex flex-wrap justify-end gap-2">
                 <button
                   type="button"
@@ -304,7 +307,7 @@ export function StanceExpandModal({
                 </button>
                 <button
                   type="submit"
-                  disabled={busy || (selected !== 'blank' && body.trim().length < minLength)}
+                  disabled={busy || Boolean(consentPrompt) || (selected !== 'blank' && body.trim().length < minLength)}
                   className="rounded-full px-5 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
                   style={{
                     backgroundColor: fillFg,

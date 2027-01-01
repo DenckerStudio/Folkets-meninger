@@ -3,6 +3,7 @@ import {
   type PoliticalConsentPurpose,
   type PoliticalConsentState,
   POLITICAL_CONSENT_TEXT_VERSION,
+  OPINION_STORAGE_CONSENT_TEXT_VERSION,
 } from '@/lib/consent/political-consent';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -57,6 +58,16 @@ export async function userHasPoliticalConsent(
     return false;
   }
   return data === true;
+}
+
+/** Grant only political_storage. Never modify other purposes implicitly. */
+export async function grantOpinionStorageConsent(service: SupabaseClient, userId: string): Promise<void> {
+  const { error } = await service.rpc('record_political_consent', {
+    p_user_id: userId,
+    p_purpose: 'political_storage',
+    p_consent_text_version: OPINION_STORAGE_CONSENT_TEXT_VERSION,
+  });
+  if (error) throw new Error(error.message);
 }
 
 export async function recordPoliticalConsents(

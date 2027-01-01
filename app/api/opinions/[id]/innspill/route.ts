@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { ensurePoliticalConsent } from '@/lib/consent/require-api';
 import { getCitizenOpinion } from '@/lib/opinions/service';
 import { getServerSupabase } from '@/lib/supabase-server';
 import { checkRateLimit } from '@/lib/rate-limit';
@@ -28,6 +29,9 @@ export async function POST(
   if (!user) {
     return NextResponse.json({ error: 'Du må være logget inn' }, { status: 401 });
   }
+
+  const consentBlock = await ensurePoliticalConsent(user.id, 'political_storage');
+  if (consentBlock) return consentBlock;
 
   const rate = await checkRateLimit(`opinion-innspill:${user.id}`, 10, 60_000);
   if (!rate.ok) {

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { ensurePoliticalConsent } from '@/lib/consent/require-api';
 import { checkDiscussionContent } from '@/lib/moderation/content-check';
 import { createCitizenOpinionReply } from '@/lib/opinions/service';
 import { hasOpinionFieldErrors, isOpinionStance, validateReplyDraft } from '@/lib/opinions/validate';
@@ -23,6 +24,9 @@ export async function POST(
   if (!user) {
     return NextResponse.json({ error: 'Du må være logget inn' }, { status: 401 });
   }
+
+  const consentBlock = await ensurePoliticalConsent(user.id, 'political_storage');
+  if (consentBlock) return consentBlock;
 
   const ip = trustedClientIp(request);
   const ipRate = await checkRateLimit(`opinions:reply:ip:${ip}`, 20, 60_000);

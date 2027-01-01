@@ -9,6 +9,7 @@ import { FORMBRICKS_ACTION_OPINION_SUBMITTED } from '@/lib/formbricks/actions';
 import { trackFormbricksAction } from '@/lib/formbricks/track-client';
 import { useFormbricksTransientSuppression } from '@/hooks/use-formbricks-transient-suppression';
 import { ComposerStemmeAssists } from '@/components/opinions/composer-stemme-assists';
+import { OpinionStorageConsent } from '@/components/opinions/opinion-storage-consent';
 import { OpinionPointsEditor } from '@/components/opinions/opinion-points-editor';
 import { SakPicker } from '@/components/opinions/sak-picker';
 import { STANCE_VISUAL } from '@/lib/opinions/labels';
@@ -87,6 +88,7 @@ function ComposerSession({
   const [stance, setStance] = useState<OpinionCreateStance | null>(null);
   const [points, setPoints] = useState<OpinionPoint[]>(emptyOpinionPointDrafts);
   const [error, setError] = useState('');
+  const [consentNeeded, setConsentNeeded] = useState(false);
   const [pointsError, setPointsError] = useState('');
   const [busy, setBusy] = useState(false);
   useFormbricksTransientSuppression(
@@ -188,13 +190,13 @@ function ComposerSession({
   });
   const draftValid = Boolean(issueId) && !hasOpinionFieldErrors(fieldErrors);
   // Signed-out users keep the button enabled so submit can send them to login.
-  const canPublish = draftReady && !busy && (!userId || draftValid);
+  const canPublish = draftReady && !busy && !consentNeeded && (!userId || draftValid);
   const livePointsError = fieldErrors.points || pointsError;
   const liveBodyError = bodyLength > 0 && fieldErrors.body ? fieldErrors.body : '';
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!draftReady) return;
+    if (!draftReady || consentNeeded) return;
     if (!userId) {
       const next = issueScope ? routes.folketsMeningerForSak(issueScope, { compose: true }) : routes.folketsMeninger;
       router.push(`${routes.login}?next=${encodeURIComponent(next)}`);
@@ -239,8 +241,12 @@ function ComposerSession({
           stortingetIssueId: issueId,
         }),
       });
-      const data = (await res.json()) as { error?: string; opinionId?: string };
+      const data = (await res.json()) as { error?: string; code?: string; opinionId?: string };
       if (!res.ok) {
+        if (res.status === 403 && data.code === 'POLITICAL_CONSENT_REQUIRED') {
+          setConsentNeeded(true);
+          return;
+        }
         setError(data.error || 'Kunne ikke publisere meningen');
         return;
       }
@@ -278,6 +284,7 @@ function ComposerSession({
   function discardDraft() {
     markEdited();
     publishedRef.current = false;
+    setConsentNeeded(false);
     setTitle('');
     setBody('');
     setIssueId(issueScope);
@@ -494,6 +501,9 @@ function ComposerSession({
             </p>
           ) : null}
 
+          {consentNeeded && userId ? (
+            <OpinionStorageConsent userId={userId} onAccepted={() => setConsentNeeded(false)} onCancel={() => setConsentNeeded(false)} />
+          ) : null}
           <div className="flex justify-end">
             <button
               type="submit"

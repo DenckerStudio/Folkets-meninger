@@ -8,6 +8,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { innspillStatusLabel } from '@/lib/innspill/types';
 import { routes } from '@/lib/routes';
 import { formatNumber } from '@/lib/utils';
+import { OpinionStorageConsent } from './opinion-storage-consent';
 import { OpinionHearingParticipation } from './opinion-hearing-participation';
 import type { OpinionInnspillHearingLink } from '@/lib/innspill/types';
 
@@ -34,12 +35,14 @@ export function OpinionInnspillPanel({
   endorsedByViewer,
   packagedAt,
 }: OpinionInnspillPanelProps) {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [consentFor, setConsentFor] = useState<string | null>(null);
 
   const submit = async () => {
+    if (authLoading) return;
     if (!user) {
       router.push(`${routes.login}?next=${encodeURIComponent(routes.opinion(opinionId))}`);
       return;
@@ -48,8 +51,12 @@ export function OpinionInnspillPanel({
     setError('');
     try {
       const res = await fetch(`/api/opinions/${opinionId}/innspill`, { method: 'POST' });
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json()) as { error?: string; code?: string };
       if (!res.ok) {
+        if (res.status === 403 && data.code === 'POLITICAL_CONSENT_REQUIRED') {
+          setConsentFor(user.id);
+          return;
+        }
         setError(data.error || 'Kunne ikke fremme innspillet');
         return;
       }
@@ -99,12 +106,15 @@ export function OpinionInnspillPanel({
         <button
           type="button"
           onClick={submit}
-          disabled={busy}
+          disabled={authLoading || busy || Boolean(user && consentFor === user.id)}
           className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-foreground hover:bg-brand/90 disabled:opacity-60"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSignature className="h-4 w-4" />}
           Fremm som innspill
         </button>
+        {user && consentFor === user.id ? (
+          <OpinionStorageConsent key={user.id} userId={user.id} onAccepted={() => setConsentFor(null)} onCancel={() => setConsentFor(null)} />
+        ) : null}
         {error ? <p className="mt-2 text-sm text-destructive">{error}</p> : null}
       </section>
     );

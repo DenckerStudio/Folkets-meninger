@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
+import { isSameOriginPost } from '@/lib/api/same-origin-post';
+import { isOpinionStorageGrant } from '@/lib/consent/political-consent';
 import { checkRateLimit } from '@/lib/rate-limit';
 import {
+  grantOpinionStorageConsent,
   loadPoliticalConsentState,
   recordPoliticalConsents,
   withdrawAllPoliticalConsents,
@@ -29,6 +32,10 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginPost(request)) {
+    return NextResponse.json({ error: 'Ugyldig forespørsel' }, { status: 403 });
+  }
+
   const supabase = await getServerSupabase();
   const {
     data: { user },
@@ -65,6 +72,18 @@ export async function POST(request: Request) {
 
   const body = await request.json().catch(() => ({}));
   const service = getServiceSupabase();
+
+  if (body?.action === 'grant_storage') {
+    if (!isOpinionStorageGrant(body, user.id)) {
+      return NextResponse.json({ error: 'Samtykket må bekreftes for riktig konto.' }, { status: 400 });
+    }
+    try {
+      await grantOpinionStorageConsent(service, user.id);
+      return NextResponse.json({ ok: true });
+    } catch {
+      return NextResponse.json({ error: 'Kunne ikke lagre samtykket.' }, { status: 500 });
+    }
+  }
 
   if (body?.action === 'withdraw_all') {
     await withdrawAllPoliticalConsents(service, user.id);
