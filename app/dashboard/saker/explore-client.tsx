@@ -1,12 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { Search, ArrowRight } from 'lucide-react';
+import { Search } from 'lucide-react';
 import type { SakListItem } from '@/lib/stortinget';
-import { getSakKindLabel } from '@/lib/stortinget-sak-presentation';
-import { SAK_CATEGORY_BADGE_CLASS, SAK_KIND_BADGE_CLASS } from '@/lib/sak-status';
-import { SakProcessingBadge } from '@/components/sak/sak-meta';
-import { formatVotingDaysLeftLabel } from '@/lib/sak-voting-window';
+import { SakDiscoveryCard } from '@/components/sak/sak-discovery-card';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { LayoutGroup } from 'motion/react';
 import { DashboardPage } from '@/components/dashboard/dashboard-page';
@@ -27,9 +24,8 @@ import { useIsMounted } from '@/hooks/use-is-mounted';
 import { routes } from '@/lib/routes';
 import { PREFERENCE_KEYS } from '@/lib/preferences/keys';
 import { usePersistedState } from '@/hooks/use-persisted-state';
-import { STORTINGET_ACTIVE_SESSION_ID } from '@/lib/stortinget-config';
 
-import { ISSUE_STANCE_LABELS, type IssueStance } from '@/lib/stances/types';
+import type { IssueStance } from '@/lib/stances/types';
 import { shouldFallbackUtforskToLexicalSearch } from '@/lib/search/utforsk-search-fallback';
 import {
   UTFORSK_DEFAULT_SEARCH_SESSION_SORT,
@@ -330,7 +326,6 @@ export default function ExploreClient({
   }
   const visibleIssues = displayedIssues.slice(0, visibleCount);
   const hasMoreIssues = displayedIssues.length > visibleIssues.length;
-  const listScopeFiltered = displayedIssues.length !== issues.length;
 
   useEffect(() => {
     if (!user) return;
@@ -533,11 +528,12 @@ export default function ExploreClient({
                 ? 'Søker …'
                 : hybridSearchEligible
                   ? `Viser ${visibleIssues.length} av ${displayedIssues.length} treff`
-                  : listScopeFiltered
-                    ? `${displayedIssues.length} av ${issues.length} saker · sesjon ${STORTINGET_ACTIVE_SESSION_ID}`
-                    : `Sesjon ${STORTINGET_ACTIVE_SESSION_ID}`}
+                  : `${displayedIssues.length} av ${issues.length} innhentede saker`}
             </p>
           </div>
+          {!hybridSearchEligible && issues.length > 0 ? (
+            <p className="text-xs text-muted-foreground">Oversikten viser innhentede saker fra Stortinget, ikke en komplett sesjonsliste.</p>
+          ) : null}
           {showHybridSearchIndicator && displayedIssues.length === 0 ? (
             <div className="space-y-3" aria-hidden="true">
               {[0, 1, 2].map(i => (
@@ -557,7 +553,7 @@ export default function ExploreClient({
               }
               description={
                 issues.length === 0
-                  ? 'Listen fra Stortinget er tom akkurat nå. Prøv igjen om litt.'
+                  ? 'Ingen saker kunne vises akkurat nå. Prøv igjen om litt.'
                   : effectiveSortBy === 'Snart votering'
                   ? 'Stortinget har ikke publisert en framtidig votering for sakene som matcher filtrene dine ennå.'
                   : hybridSearchEligible
@@ -576,64 +572,17 @@ export default function ExploreClient({
             />
           ) : (
             <MotionList className="space-y-3">
-            {visibleIssues.map((issue, issueIndex) => {
-              const sakKindLabel = issue.sakKind
-                ? getSakKindLabel(issue.sakKind)
-                : null;
-              return (
+              {visibleIssues.map((issue, issueIndex) => (
                 <MotionListRow id={String(issue.id)} key={issue.id}>
                   <div {...(issueIndex === 0 ? { 'data-tour': 'sak-innhold' } : {})}>
-                    <SurfaceCard padded={false} className="motion-safe:transition-shadow hover:shadow-md">
-                      <Link
-                        href={routes.sak(String(issue.id))}
-                        className="group block min-w-0 space-y-3 rounded-2xl p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
-                      >
-                        <div className="flex flex-wrap items-center gap-2">
-                          {issue.sakKind ? (
-                            <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${SAK_KIND_BADGE_CLASS}`}>
-                              {sakKindLabel}
-                            </span>
-                          ) : null}
-                          {issue.category && (!issue.sakKind || issue.category !== sakKindLabel) ? (
-                            <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${SAK_CATEGORY_BADGE_CLASS}`}>
-                              {issue.category}
-                            </span>
-                          ) : null}
-                          <SakProcessingBadge status={issue.status} size="sm" />
-                        </div>
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0 space-y-1">
-                            <h3 className="break-words text-lg font-semibold leading-snug text-foreground motion-safe:transition-colors group-hover:text-brand">{issue.title}</h3>
-                            {issue.henvisning ? <p className="break-words text-xs text-muted-foreground">{issue.henvisning}</p> : null}
-                            {issue.summary ? <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">{issue.summary}</p> : null}
-                          </div>
-                          <ArrowRight className="mt-1 h-5 w-5 shrink-0 text-brand motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" aria-hidden="true" />
-                        </div>
-                        {(issueLabels[String(issue.id)] ?? []).length > 0 ? (
-                          <div className="flex flex-wrap gap-1.5">
-                            {(issueLabels[String(issue.id)] ?? []).slice(0, 3).map(label => (
-                              <span key={`${issue.id}-${label}`} className="rounded-full bg-brand/10 px-2 py-0.5 text-xs font-medium text-brand">{label}</span>
-                            ))}
-                          </div>
-                        ) : null}
-                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t border-border/70 pt-2 text-xs">
-                          <div className="text-muted-foreground">
-                            {issue.votingOpen && issue.votingDaysLeft ? (
-                              <span className="font-medium text-emerald-700 dark:text-emerald-300">{formatVotingDaysLeftLabel(issue.votingDaysLeft)}</span>
-                            ) : issue.date ? <span>Sist oppdatert: {issue.date}</span> : null}
-                          </div>
-                          {displayedUserStances[String(issue.id)] ? (
-                            <span className="font-medium text-foreground">Din holdning: {ISSUE_STANCE_LABELS[displayedUserStances[String(issue.id)]]}</span>
-                          ) : (
-                            <span className="font-medium text-brand">Les saken og marker holdning</span>
-                          )}
-                        </div>
-                      </Link>
-                    </SurfaceCard>
+                    <SakDiscoveryCard
+                      issue={issue}
+                      labels={issueLabels[String(issue.id)] ?? []}
+                      stance={displayedUserStances[String(issue.id)]}
+                    />
                   </div>
                 </MotionListRow>
-              );
-            })}
+              ))}
             </MotionList>
           )}
           {hasMoreIssues ? (
@@ -651,7 +600,7 @@ export default function ExploreClient({
             </div>
           ) : displayedIssues.length > ISSUE_PAGE_SIZE ? (
             <p className="border-t border-border pt-4 text-center text-sm text-muted-foreground">
-              Alle {displayedIssues.length} saker er lastet inn.
+              Alle {displayedIssues.length} saker i denne oversikten vises.
             </p>
           ) : null}
         </div>
