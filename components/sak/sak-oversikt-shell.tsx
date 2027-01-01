@@ -1,20 +1,10 @@
 import type { ReactNode } from 'react';
-import { SakOversiktTocProvider } from '@/components/sak/sak-oversikt-toc-provider';
-import type { SakOversiktTocEntry } from '@/components/sak/sak-oversikt-toc';
-import type { SakOversiktRelatertTocInput } from '@/lib/sak/sak-oversikt-related-toc';
 
-export function SakOversiktShell({
-  toc,
-  relatedToc,
-  children,
-}: {
-  toc: SakOversiktTocEntry[];
-  relatedToc: SakOversiktRelatertTocInput;
-  children: ReactNode;
-}) {
+/** The main sticky case navigation is the only navigation; overview content flows below it. */
+export function SakOversiktShell({ children }: { children: ReactNode }) {
   return (
-    <SakOversiktTocProvider baseEntries={toc} staticRelated={relatedToc}>
+    <div className="min-w-0 space-y-6 pb-[max(5rem,env(safe-area-inset-bottom))] lg:pb-0">
       {children}
-    </SakOversiktTocProvider>
+    </div>
   );
 }

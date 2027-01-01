@@ -1,14 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Loader2, RotateCcw } from 'lucide-react';
 import { SakSectionHeading } from '@/components/sak/sak-meta';
 import type { SimilarSakListItem } from '@/lib/sak/similar-issues';
 import { SIMILAR_ISSUES_ERROR_MESSAGE } from '@/lib/sak/similar-issues-load';
 import { buildSimilarSakReasons, type SimilarSakFacets } from '@/lib/sak/similar-issues-labels';
-import { similarIssuesShowsInToc } from '@/lib/sak/sak-oversikt-related-toc';
-import { useSakOversiktRelatedTocPatch } from '@/components/sak/sak-oversikt-toc-provider';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
@@ -57,26 +55,9 @@ export function SimilarIssuesSectionClient({
   initialStatus,
   current = null,
 }: SimilarIssuesSectionClientProps) {
-  const setRelatedTocPatch = useSakOversiktRelatedTocPatch();
   const [items, setItems] = useState<SimilarSakListItem[]>(() => [...initialItems]);
   const [status, setStatus] = useState<'ok' | 'error'>(initialStatus);
   const [loading, setLoading] = useState(false);
-
-  const syncToc = useCallback(
-    (next: { loadStatus: 'ok' | 'error'; itemCount: number; clientLoading: boolean }) => {
-      const visible = similarIssuesShowsInToc(next);
-      setRelatedTocPatch({ similarShowsSection: visible });
-    },
-    [setRelatedTocPatch],
-  );
-
-  useEffect(() => {
-    syncToc({ loadStatus: status, itemCount: items.length, clientLoading: loading });
-  }, [status, items.length, loading, syncToc]);
-
-  useEffect(() => {
-    return () => setRelatedTocPatch(null);
-  }, [setRelatedTocPatch]);
 
   async function retry() {
     setLoading(true);
