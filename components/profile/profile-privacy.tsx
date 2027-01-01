@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { ProfileCard } from '@/components/profile/profile-card';
 import { ProfilePublicSettings } from '@/components/profile/profile-public-settings';
 import { STANCE_PROFILE_PRIVACY_SUMMARY } from '@/lib/copy/stance-privacy';
@@ -16,10 +17,10 @@ type ProfilePrivacyProps = {
   accountDeletionPlacement?: 'none' | 'link';
 };
 
-export function ProfilePrivacy({
-  userId,
-  accountDeletionPlacement = 'link',
-}: ProfilePrivacyProps) {
+/** Privacy layout with independently owned, authenticated settings controls. */
+export function ProfilePrivacyView({
+  accountDeletionPlacement = 'link', children,
+}: { accountDeletionPlacement?: ProfilePrivacyProps['accountDeletionPlacement']; children: ReactNode }) {
   return (
     <div data-fm-political-ui="" className="rr-mask space-y-6">
       <ProfileCard title="Dine opplysninger" description="Du kan be om innsyn, retting eller kopi av personopplysningene dine.">
@@ -38,11 +39,7 @@ export function ProfilePrivacy({
         </div>
       </ProfileCard>
 
-      <PoliticalConsentSettings userId={userId} />
-
-      <ProfilePublicSettings userId={userId} />
-
-      <FormbricksConsentSettings />
+      {children}
 
       <ProfileCard title="Slik beskytter vi deg">
         <ol className="space-y-4">
@@ -95,5 +92,15 @@ export function ProfilePrivacy({
         </ProfileCard>
       ) : null}
     </div>
+  );
+}
+
+export function ProfilePrivacy({ userId, accountDeletionPlacement = 'link' }: ProfilePrivacyProps) {
+  return (
+    <ProfilePrivacyView accountDeletionPlacement={accountDeletionPlacement}>
+      <PoliticalConsentSettings userId={userId} />
+      <ProfilePublicSettings userId={userId} />
+      <FormbricksConsentSettings />
+    </ProfilePrivacyView>
   );
 }
