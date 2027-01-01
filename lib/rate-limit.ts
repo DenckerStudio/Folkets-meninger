@@ -1,34 +1,51 @@
-import { checkRateLimitMemory, type RateLimitResult } from '@/lib/rate-limit-memory';
+import { checkRateLimitMemory, validRateLimitInput, type RateLimitResult } from '@/lib/rate-limit-memory';
 
 export type { RateLimitResult };
 
-function parseRpcResult(data: unknown, limit: number): RateLimitResult | null {
-  if (!data || typeof data !== 'object') return null;
-  const row = data as { ok?: boolean; remaining?: number; retryAfterSeconds?: number };
-  if (row.ok === true) {
-    const remaining =
-      typeof row.remaining === 'number' ? row.remaining : Math.max(0, limit - 1);
-    return { ok: true, remaining };
-  }
-  if (row.ok === false) {
-    const retry =
-      typeof row.retryAfterSeconds === 'number' && row.retryAfterSeconds > 0
-        ? row.retryAfterSeconds
-        : 1;
-    return { ok: false, retryAfterSeconds: retry };
-  }
-  return null;
+type Reason = 'unconfigured' | 'network' | 'timeout' | 'server' | 'capacity' | 'invalid' | 'rejected';
+const nextWarning = new Map<Reason, number>();
+
+function warn(reason: Reason, mode: 'process-local' | 'denied') {
+  const now = Date.now();
+  if (now < (nextWarning.get(reason) ?? 0)) return;
+  nextWarning.set(reason, now + 60_000);
+  console.warn('[rate-limit] degraded', { reason, mode });
 }
 
-async function checkRateLimitPostgres(
+function deny(reason: Reason): RateLimitResult {
+  warn(reason, 'denied');
+  return { ok: false, retryAfterSeconds: 1 };
+}
+
+function parseRpcResult(data: unknown, limit: number): RateLimitResult {
+  if (!data || typeof data !== 'object') return deny('invalid');
+  const { ok, remaining, retryAfterSeconds } = data as Record<string, unknown>;
+  if (ok === true && typeof remaining === 'number' && Number.isSafeInteger(remaining) &&
+      remaining >= 0 && remaining < limit && retryAfterSeconds === 0) {
+    return { ok, remaining };
+  }
+  if (ok === false && remaining === 0 && typeof retryAfterSeconds === 'number' &&
+      Number.isSafeInteger(retryAfterSeconds) && retryAfterSeconds > 0) {
+    return { ok, retryAfterSeconds };
+  }
+  return deny('invalid');
+}
+
+export async function checkRateLimit(
   key: string,
   limit: number,
   windowMs: number,
-): Promise<RateLimitResult | null> {
+): Promise<RateLimitResult> {
+  if (!validRateLimitInput(key, limit, windowMs)) return deny('invalid');
+  function fallback(reason: Reason) {
+    warn(reason, 'process-local');
+    return checkRateLimitMemory(key, limit, windowMs, () => warn('capacity', 'denied'));
+  }
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceKey) {
-    return null;
+    return fallback('unconfigured');
   }
 
   const windowSeconds = Math.max(1, Math.ceil(windowMs / 1000));
@@ -37,6 +54,7 @@ async function checkRateLimitPostgres(
   try {
     const res = await fetch(`${url.replace(/\/$/, '')}/rest/v1/rpc/check_api_rate_limit`, {
       method: 'POST',
+      redirect: 'manual',
       headers: {
         'Content-Type': 'application/json',
         apikey: serviceKey,
@@ -50,29 +68,19 @@ async function checkRateLimitPostgres(
       cache: 'no-store',
       signal: controller.signal,
     });
-    if (!res.ok) {
-      return null;
+    if (res.redirected || res.type === 'opaqueredirect') return deny('rejected');
+    if (res.status >= 500) return fallback('server');
+    if (res.status !== 200) return deny('rejected');
+    try {
+      return parseRpcResult(await res.json(), limit);
+    } catch {
+      return controller.signal.aborted ? fallback('timeout') : deny('invalid');
     }
-    const data = (await res.json()) as unknown;
-    return parseRpcResult(data, limit);
   } catch {
-    return null;
+    return fallback(controller.signal.aborted ? 'timeout' : 'network');
   } finally {
     clearTimeout(timeout);
   }
-}
-
-/** Shared store (Postgres) when service role is configured; else in-memory fallback. */
-export async function checkRateLimit(
-  key: string,
-  limit: number,
-  windowMs: number,
-): Promise<RateLimitResult> {
-  const shared = await checkRateLimitPostgres(key, limit, windowMs);
-  if (shared) {
-    return shared;
-  }
-  return checkRateLimitMemory(key, limit, windowMs);
 }
 
 /** Paths that get write/expensive rate limits (per IP). */
