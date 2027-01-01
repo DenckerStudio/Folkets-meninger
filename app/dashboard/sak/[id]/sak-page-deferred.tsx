@@ -7,7 +7,7 @@ import { SAK_META_TOOLTIPS } from '@/lib/stortinget-sak-tooltips';
 import { SakMetaCard, SakSectionHeading, SakStatusBadge } from '@/components/sak/sak-meta';
 import { SAK_CATEGORY_BADGE_CLASS, SAK_KIND_BADGE_CLASS, SAK_TYPE_BADGE_CLASS } from '@/lib/sak-status';
 import { SaksgangTimeline } from '@/components/sak/saksgang-timeline';
-import { SaksgangDisclosure, SAK_OVERSIKT_SAKSGANG_ANCHOR_ID } from '@/components/sak/saksgang-disclosure';
+import { SaksgangDisclosure } from '@/components/sak/saksgang-disclosure';
 import {
   buildSaksgangSteps,
   latestPastSaksgangEventDate,
@@ -56,7 +56,6 @@ import {
 import { parseSakPageTabParam, type SakPageTabId } from '@/lib/sak/sak-page-tabs';
 import type { SakArgumentsBundle } from '@/lib/sak/arguments/types';
 import { SakOversiktShell } from '@/components/sak/sak-oversikt-shell';
-import type { SakOversiktTocEntry } from '@/components/sak/sak-oversikt-toc';
 import { SakImpactExcerpt } from '@/components/sak/sak-impact-excerpt';
 import { isSakKnowledgeQuizEnabled } from '@/lib/sak/flags';
 import { fetchSakVoteringer } from '@/lib/stortinget-voteringer';
@@ -180,15 +179,6 @@ export async function SakPageDeferred({
 
   const showRelatertAnchor = shouldShowSakOversiktRelatertAnchor(relatedTocInput);
 
-  const oversiktToc: SakOversiktTocEntry[] = [
-    { id: 'sak-oversikt-metadata', label: 'Nøkkelinfo' },
-    ...(showSaksgangInOverview ? [{ id: SAK_OVERSIKT_SAKSGANG_ANCHOR_ID, label: 'Saksgang' }] : []),
-    ...(innstillingstekst ? [{ id: 'sak-oversikt-innstilling', label: 'Innstilling' }] : []),
-    ...(forslagstillere.length > 0 ? [{ id: 'sak-oversikt-forslagstillere', label: 'Forslagstillere' }] : []),
-    ...(saksordfoerere.length > 0 ? [{ id: 'sak-oversikt-ordforer', label: 'Saksordførere' }] : []),
-    { id: 'sak-oversikt-konsekvens', label: 'Konsekvenser' },
-  ];
-
   return (
     <>
       {!isDedicatedResearchSak && !openStortingetPoll ? (
@@ -213,7 +203,7 @@ export async function SakPageDeferred({
         initialTab={initialTab}
         hiddenTabIds={hiddenSakTabIds}
         oversikt={
-          <SakOversiktShell toc={oversiktToc} relatedToc={relatedTocInput}>
+          <SakOversiktShell>
             {detailedContent ? (
               <div
                 id="sak-oversikt-metadata"

@@ -80,6 +80,11 @@ test('sakssiden prioriterer tittel og forst√•else, med tilgjengelige detaljer p√
     await expect(navigation).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Hopp til deler av saksbriefen' })).toHaveCount(1);
     await expect(page.getByRole('tablist', { name: 'Sakfaner' })).toHaveCount(0);
+    // The overview used to have a second row of anchor chips on mobile,
+    // plus a redundant table of contents sidebar on desktop.
+    await expect(page.locator('nav[aria-label="Hopp til seksjon"]')).toHaveCount(0);
+    await expect(page.locator('nav[aria-label="Innhold i oversikten"]')).toHaveCount(0);
+    await expect(page.getByText('Hopp til seksjon', { exact: true })).toHaveCount(0);
     await expect(navigation.getByRole('link', { name: 'Oversikt' })).toBeVisible();
     await expect(navigation.getByRole('link', { name: 'Stortinget' })).toBeVisible();
     await expect(navigation.getByRole('link', { name: 'Konsekvens' })).toBeVisible();
@@ -98,6 +103,15 @@ test('sakssiden prioriterer tittel og forst√•else, med tilgjengelige detaljer p√
     await page.getByRole('navigation', { name: 'Hopp til deler av saksbriefen' }).getByRole('link', { name: 'Oversikt' }).click();
     await expect(page.locator('#sak-fane-oversikt')).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole('tablist', { name: 'Sakfaner' })).toHaveCount(0);
+    // The overview used to have a second row of anchor chips on mobile,
+    // plus a redundant table of contents sidebar on desktop.
+    await expect(page.locator('nav[aria-label="Hopp til seksjon"]')).toHaveCount(0);
+    await expect(page.locator('nav[aria-label="Innhold i oversikten"]')).toHaveCount(0);
+    await expect(page.getByText('Hopp til seksjon', { exact: true })).toHaveCount(0);
+    // The canonical query route must continue to work without secondary chips.
+    await page.goto(`/dashboard/sak/${SAK_WITH_DATA}?fane=dokumenter`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#sak-fane-dokumenter')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('navigation', { name: 'Hopp til deler av saksbriefen' }).getByRole('link', { name: 'Dokumenter' })).toHaveAttribute('aria-current', 'location');
     // Read only; no votes, comments or report submission.
   }
 });
