@@ -9,6 +9,7 @@ import {
   truncateDescription,
 } from '@/lib/seo/metadata';
 import { stripFixedSummaryOpening } from '@/lib/format/summary-opening';
+import { hasHistoricalPollBackground, HISTORICAL_POLL_DESCRIPTION, HISTORICAL_POLL_PREVIEW_VERSION } from '@/lib/polls/historical-background';
 import { formatPollDisplayTitle } from '@/lib/polls/display-title';
 import { isPollVotingOpen } from '@/lib/polls/format';
 import { pollBallotRunningTextPhrase } from '@/lib/polls/ballot-buttons';
@@ -32,26 +33,27 @@ export function pollOgImageVersionFromTotals(totals: PollTotals): string {
   return createHash('sha256').update(payload).digest('hex').slice(0, 12);
 }
 
-export function pollOpenGraphImageUrl(pollId: string, totals: PollTotals): string {
+export function pollOpenGraphImageUrl(pollId: string, totals: PollTotals, historical = false): string {
   const base = pollOpenGraphImagePath(pollId);
-  return `${base}?v=${pollOgImageVersionFromTotals(totals)}`;
+  return `${base}?v=${pollOgImageVersionFromTotals(totals)}${historical ? `-${HISTORICAL_POLL_PREVIEW_VERSION}` : ''}`;
 }
 
-export function delOpenGraphImageUrl(pollId: string, totals: PollTotals): string {
+export function delOpenGraphImageUrl(pollId: string, totals: PollTotals, historical = false): string {
   const base = `${pollSharePath(pollId)}/opengraph-image`;
-  return `${base}?v=${pollOgImageVersionFromTotals(totals)}`;
+  return `${base}?v=${pollOgImageVersionFromTotals(totals)}${historical ? `-${HISTORICAL_POLL_PREVIEW_VERSION}` : ''}`;
 }
 
 export function buildPollDetailPageMetadata(poll: PollRecord, totals: PollTotals): Metadata {
   const title = formatPollDisplayTitle(poll.title);
+  const historicalBackground = hasHistoricalPollBackground(poll);
   const neutralSummary = stripFixedSummaryOpening(poll.neutralSummary);
   const ogTotals = redactPollTotalsForViewer(totals, isPollVotingOpen(poll), false);
-  const imageUrl = pollOpenGraphImageUrl(poll.id, ogTotals);
+  const imageUrl = pollOpenGraphImageUrl(poll.id, ogTotals, historicalBackground);
   const imageAlt = pollOgImageAlt(poll.title, ogTotals);
   const base = buildPageMetadata({
     title,
     description: truncateDescription(
-      neutralSummary || `${title} — stem ${pollBallotRunningTextPhrase()}.`,
+      historicalBackground ? HISTORICAL_POLL_DESCRIPTION : neutralSummary || `${title} — stem ${pollBallotRunningTextPhrase()}.`,
     ),
     canonicalPath: routes.poll(poll.id),
     images: [imageUrl],
@@ -160,13 +162,14 @@ type DelShareMetadataInput = {
 /** Metadata for public `/del/[id]` share landing (OG title without brand suffix). */
 export function buildDelSharePageMetadata({ poll, pollId, totals }: DelShareMetadataInput): Metadata {
   const shareable = Boolean(poll && isShareablePoll(poll));
+  const historicalBackground = Boolean(poll && hasHistoricalPollBackground(poll));
 
   const title = shareable && poll ? poll.title : SITE_NAME;
   const neutralSummary =
     shareable && poll ? stripFixedSummaryOpening(poll.neutralSummary) : '';
   const description =
     shareable && poll
-      ? neutralSummary
+      ? historicalBackground ? HISTORICAL_POLL_DESCRIPTION : neutralSummary
         ? truncateDescription(neutralSummary, 155)
         : `Stem ${pollBallotRunningTextPhrase()}. Se hva andre mener på Folkets Meninger.`
       : DEFAULT_DESCRIPTION;
@@ -178,7 +181,7 @@ export function buildDelSharePageMetadata({ poll, pollId, totals }: DelShareMeta
       : null;
   const imagePath =
     shareable && poll && ogTotals
-      ? delOpenGraphImageUrl(pollId, ogTotals)
+      ? delOpenGraphImageUrl(pollId, ogTotals, historicalBackground)
       : `${canonical}/opengraph-image`;
   const image = {
     url: imagePath,

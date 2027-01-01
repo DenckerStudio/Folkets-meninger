@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { PollVoteProgress } from '@/components/polls/poll-vote-progress';
 import { isPollVotingOpen } from '@/lib/polls/format';
+import { hasHistoricalPollBackground, HISTORICAL_POLL_BACKGROUND_LABEL } from '@/lib/polls/historical-background';
 import { formatPollDisplayTitle } from '@/lib/polls/display-title';
 import {
   pollStatusLabel,
@@ -33,6 +34,7 @@ export function PollCard({ poll, totals, hasVoted = false }: PollCardProps) {
   const showDistribution = ballotShouldShowDistribution(totals, open, hasVoted);
   const showAwaitingNote = shouldShowPollDistributionAwaitingNote(open, hasVoted, totals);
   const showOpenStemCountOnly = open && !hasVoted;
+  const historicalBackground = hasHistoricalPollBackground(poll);
   const neutralSummary = stripFixedSummaryOpening(poll.neutralSummary);
 
   return (
@@ -62,7 +64,7 @@ export function PollCard({ poll, totals, hasVoted = false }: PollCardProps) {
             <span className="sr-only">{open ? ' – les avstemning' : ' – se resultat'}</span>
           </Link>
         </h3>
-        {neutralSummary ? <p className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">{neutralSummary}</p> : null}
+        {historicalBackground ? <p className="text-sm leading-relaxed text-muted-foreground">{HISTORICAL_POLL_BACKGROUND_LABEL}. Originalteksten kan leses på avstemningen.</p> : neutralSummary ? <p className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">{neutralSummary}</p> : null}
       </div>
       {showDistribution ? (
         <div className="space-y-1.5 border-t border-border/70 pt-3">

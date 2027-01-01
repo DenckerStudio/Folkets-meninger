@@ -6,6 +6,8 @@ import { formatPollDeadline } from '@/lib/format/date';
 import { notFound } from 'next/navigation';
 import { DashboardPage } from '@/components/dashboard/dashboard-page';
 import { PageHeader } from '@/components/page-header';
+import { HistoricalPollBackground } from '@/components/polls/historical-poll-background';
+import { hasHistoricalPollBackground, HISTORICAL_POLL_DESCRIPTION } from '@/lib/polls/historical-background';
 import { PollBallot } from '@/components/polls/poll-ballot';
 import { PollRetiredNotice } from '@/components/polls/poll-retired-notice';
 import { PollShareButton } from '@/components/polls/poll-share-button';
@@ -106,6 +108,7 @@ export default async function PollDetailPage({ params }: PageProps) {
   const researchTopicId = await getResearchTopicIdForPoll(poll.id);
   const sakLink = resolvePollSourceSakLink(poll.stortingetIssueId, { researchTopicId });
   const sourceUrls = poll.sourceUrls.filter((source) => !sakLink || source.url !== sakLink.href);
+  const historicalBackground = hasHistoricalPollBackground(poll);
   const neutralSummary = stripFixedSummaryOpening(poll.neutralSummary);
   const deadline = formatPollDeadline(poll.closesAt);
 
@@ -130,8 +133,9 @@ export default async function PollDetailPage({ params }: PageProps) {
             <PollShareButton
               pollId={poll.id}
               title={formatPollDisplayTitle(poll.title)}
+              historicalBackground={historicalBackground}
               description={
-                neutralSummary
+                historicalBackground ? HISTORICAL_POLL_DESCRIPTION : neutralSummary
                   ? truncateDescription(neutralSummary)
                   : `Stem ${pollBallotRunningTextPhrase()}. Se hva andre mener på Folkets Meninger.`
               }
@@ -140,12 +144,12 @@ export default async function PollDetailPage({ params }: PageProps) {
           ) : null}
         </div>
         <PageHeader title={formatPollDisplayTitle(poll.title)} />
-        {neutralSummary ? (
+        {historicalBackground ? <HistoricalPollBackground summary={poll.neutralSummary} /> : neutralSummary ? (
           <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{neutralSummary}</p>
         ) : null}
         {sakLink || sourceUrls.length > 0 ? (
           <section aria-labelledby="poll-sources-heading" className="space-y-2 border-t border-border pt-3">
-            <h2 id="poll-sources-heading" className="text-sm font-semibold text-foreground">Kilder og bakgrunn</h2>
+            <h2 id="poll-sources-heading" className="text-sm font-semibold text-foreground">{historicalBackground ? 'Tilknyttede kilder fra avstemningen' : 'Kilder og bakgrunn'}</h2>
             <ul className="divide-y divide-border text-sm">
               {sakLink ? (
                 <li>
