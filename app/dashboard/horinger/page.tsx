@@ -36,14 +36,17 @@ export const metadata = buildPageMetadata({
 
 export default async function HoringerPage({ searchParams }: HoringerPageProps) {
   const resolvedSearchParams = await searchParams;
+  let loadFailed = false;
   let hearings: Awaited<ReturnType<typeof fetchStortingetHoringer>> = [];
   try {
     hearings = await fetchStortingetHoringer();
   } catch (error) {
+    loadFailed = true;
     console.error('Error fetching horinger:', error);
   }
 
-  const stats = summarizeHoringer(hearings);
+  const uniqueHearings = sortHoringer(dedupeHoringerByIdAndTitle(hearings));
+  const stats = summarizeHoringer(uniqueHearings);
 
   const statusParam =
     typeof resolvedSearchParams.status === 'string'
@@ -63,14 +66,14 @@ export default async function HoringerPage({ searchParams }: HoringerPageProps) 
   }
 
   return (
-    <DashboardPage>
+    <DashboardPage className="space-y-5 sm:space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <PageHeader
           title="Høringer"
           description={
             stats.open > 0
-              ? `${stats.open} åpne for innspill. Søk, filtrer eller del din mening.`
-              : 'Planlagte og avholdte høringer fra Stortinget.'
+              ? `${stats.open} aktive høringer. Finn en sak, se fristen og hvordan du kan bidra.`
+              : 'Finn høringer, frister og dokumenter fra Stortinget.'
           }
         />
         <Link
@@ -84,9 +87,9 @@ export default async function HoringerPage({ searchParams }: HoringerPageProps) 
 
       {hearings.length === 0 ? (
         <EmptyState
-          title="Klarte ikke å hente høringer"
-          description="Stortingets åpne data svarer ikke akkurat nå. Prøv igjen om litt."
-          tone="error"
+          title={loadFailed ? "Klarte ikke å hente høringer" : "Ingen høringer tilgjengelig"}
+          description={loadFailed ? "Stortingets åpne data svarer ikke akkurat nå. Prøv igjen om litt." : "Listen er tom akkurat nå. Se Stortingets høringsoversikt for flere opplysninger."}
+          tone={loadFailed ? "error" : "empty"}
         />
       ) : (
         <Suspense
@@ -94,7 +97,7 @@ export default async function HoringerPage({ searchParams }: HoringerPageProps) 
             <p className="text-sm text-muted-foreground">Laster høringsliste og filtre …</p>
           }
         >
-          <HoringerList hearings={sortHoringer(dedupeHoringerByIdAndTitle(hearings))} />
+          <HoringerList hearings={uniqueHearings} />
         </Suspense>
       )}
     </DashboardPage>
