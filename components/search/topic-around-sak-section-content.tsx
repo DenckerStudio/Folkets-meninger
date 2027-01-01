@@ -50,7 +50,7 @@ export async function TopicAroundSakSectionContent({
     <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
       <SakSectionHeading title="Søk rundt temaet" icon="file-text" iconClassName="w-5 h-5 text-brand" />
       <p className="-mt-2 mb-4 text-sm text-muted-foreground">
-        Dokumentutdrag fra andre saker som berører samme tema — ikke de samme sakene som under
+        Dokumentutdrag med felles nøkkelord i sakstittel og utdrag. Treffene er ikke de samme sakene som under
         «Liknende saker».
       </p>
       <TopicAroundHitList items={items} />
