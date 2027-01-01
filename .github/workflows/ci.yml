@@ -50,7 +50,8 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run typecheck:evals
-      - run: npm run test:unit
+      # The complete web unit suite is already required in test-unit and unit-tests.
+      # Do not serialize a third run here before the production builds.
       - run: npm run build
       - run: node scripts/verify-opengraph-image-routes.mjs
       - name: fm-cms production build (Dockerfile parity)
@@ -228,6 +229,7 @@ jobs:
           npx playwright test e2e/formbricks-phase1.spec.ts
           npx playwright test e2e/sak-share-single-entry.spec.ts
           npx playwright test e2e/sak-discussion-journey.spec.ts
+          npx playwright test e2e/opinion-composer-scope.spec.ts
           CI=1 FM_PWA_E2E_REUSE_SERVER=1 npm run test:e2e:pwa-offline
       - name: fm-admin build og Playwright (publiseringsstudio-faner)
         env:

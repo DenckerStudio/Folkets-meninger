@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { FORMBRICKS_ACTION_OPINION_SUBMITTED } from '@/lib/formbricks/actions';
@@ -45,15 +46,43 @@ type ComposerBannerProps = {
   initialExpanded?: boolean;
 };
 
-export function ComposerBanner({ sakOptions, initialIssueId = null, initialExpanded = false }: ComposerBannerProps) {
-  const { user, loading: authLoading } = useAuth();
+function ComposerLoading() {
+  return (
+    <section data-composer="" data-expanded="false" aria-busy="true" className="rounded-xxl border border-border bg-card px-5 py-4">
+      <p role="status" className="text-sm text-muted-foreground">Klargjør meningsutkast…</p>
+    </section>
+  );
+}
+
+export function ComposerBanner(props: ComposerBannerProps) {
+  const { user, loading } = useAuth();
   const userId = user?.id ?? null;
+  const issueScope = props.initialIssueId?.trim() || null;
+
+  // Do not display or save a previous identity's political draft while auth resolves.
+  if (loading) return <ComposerLoading />;
+  return (
+    <ComposerSession
+      key={JSON.stringify([userId, issueScope])}
+      {...props}
+      initialIssueId={issueScope}
+      userId={userId}
+    />
+  );
+}
+
+function ComposerSession({
+  sakOptions,
+  initialIssueId: issueScope = null,
+  initialExpanded = false,
+  userId,
+}: ComposerBannerProps & { userId: string | null }) {
   const router = useRouter();
   const [expanded, setExpanded] = useState(Boolean(initialExpanded));
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [issueId, setIssueId] = useState<string | null>(
-    initialIssueId && initialIssueId.trim() ? initialIssueId.trim() : null,
+    issueScope,
   );
   const [stance, setStance] = useState<OpinionCreateStance | null>(null);
   const [points, setPoints] = useState<OpinionPoint[]>(emptyOpinionPointDrafts);
@@ -67,7 +96,6 @@ export function ComposerBanner({ sakOptions, initialIssueId = null, initialExpan
   const [draftReady, setDraftReady] = useState(false);
   const editedRef = useRef(false);
   const publishedRef = useRef(false);
-  const appliedIdentityRef = useRef<string | undefined>(undefined);
 
   function markEdited() {
     editedRef.current = true;
@@ -104,41 +132,32 @@ export function ComposerBanner({ sakOptions, initialIssueId = null, initialExpan
 
   useEffect(() => {
     if (!draftReady) return;
-    if (appliedIdentityRef.current !== (userId ?? '')) return;
     const draft = { title, issueId, stance, body, points };
-    if (publishedRef.current || !hasOpinionComposerDraftContent(draft)) {
-      clearOpinionComposerDraft(window.localStorage, userId);
+    if (publishedRef.current || !hasOpinionComposerDraftContent(draft, issueScope)) {
+      clearOpinionComposerDraft(window.localStorage, userId, issueScope);
       return;
     }
-    writeOpinionComposerDraft(window.localStorage, userId, draft);
-  }, [body, draftReady, issueId, points, stance, title, userId]);
+    writeOpinionComposerDraft(window.localStorage, userId, draft, issueScope);
+  }, [body, draftReady, issueId, issueScope, points, stance, title, userId]);
 
   useEffect(() => {
-    if (authLoading) return;
-    const identity = userId ?? '';
-    if (appliedIdentityRef.current === identity) return;
-    const hadIdentity = appliedIdentityRef.current !== undefined;
-    if (!editedRef.current) {
-      const saved = readOpinionComposerDraft(window.localStorage, userId);
-      const draft = resolveOpinionComposerDraft(false, saved);
-      if (draft) {
-        setTitle(draft.title);
-        setBody(draft.body);
-        setIssueId(draft.issueId);
-        setStance(draft.stance);
-        setPoints(draft.points);
-        setExpanded(true);
-      } else if (hadIdentity) {
-        setTitle('');
-        setBody('');
-        setIssueId(null);
-        setStance(null);
-        setPoints(emptyOpinionPointDrafts());
-      }
+    // ComposerSession is keyed by identity + route case; a new identity gets fresh state.
+    const saved = readOpinionComposerDraft(window.localStorage, userId, issueScope);
+    const draft = resolveOpinionComposerDraft(editedRef.current, saved);
+    if (draft && hasOpinionComposerDraftContent(draft, issueScope)) {
+      setTitle(draft.title);
+      setBody(draft.body);
+      setIssueId(issueScope ?? draft.issueId);
+      setStance(draft.stance);
+      setPoints(draft.points);
+      setExpanded(true);
     }
-    appliedIdentityRef.current = identity;
     setDraftReady(true);
-  }, [authLoading, userId]);
+  }, [issueScope, userId]);
+
+  useEffect(() => {
+    if (initialExpanded) setExpanded(true);
+  }, [initialExpanded]);
 
   const mergedOptions = useMemo(() => {
     const seen = new Set<string>();
@@ -160,7 +179,7 @@ export function ComposerBanner({ sakOptions, initialIssueId = null, initialExpan
   const bodyLength = body.trim().length;
   const bodyRemaining = Math.max(0, OPINION_BODY_MIN - bodyLength);
   const missingHint = describeOpinionComposerGaps({ issueId, stance, body, points });
-  const showDiscard = hasOpinionComposerDraftContent({ title, issueId, stance, body, points });
+  const showDiscard = hasOpinionComposerDraftContent({ title, issueId, stance, body, points }, issueScope);
   const fieldErrors = validateOpinionDraft({
     title,
     body,
@@ -169,14 +188,16 @@ export function ComposerBanner({ sakOptions, initialIssueId = null, initialExpan
   });
   const draftValid = Boolean(issueId) && !hasOpinionFieldErrors(fieldErrors);
   // Signed-out users keep the button enabled so submit can send them to login.
-  const canPublish = !busy && (!user || draftValid);
+  const canPublish = draftReady && !busy && (!userId || draftValid);
   const livePointsError = fieldErrors.points || pointsError;
   const liveBodyError = bodyLength > 0 && fieldErrors.body ? fieldErrors.body : '';
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!user) {
-      router.push(`${routes.login}?next=${encodeURIComponent(routes.folketsMeninger)}`);
+    if (!draftReady) return;
+    if (!userId) {
+      const next = issueScope ? routes.folketsMeningerForSak(issueScope, { compose: true }) : routes.folketsMeninger;
+      router.push(`${routes.login}?next=${encodeURIComponent(next)}`);
       return;
     }
     const trimmedTitle = title.trim();
@@ -184,7 +205,7 @@ export function ComposerBanner({ sakOptions, initialIssueId = null, initialExpan
       setError(`Tittelen må være minst ${OPINION_TITLE_MIN} tegn.`);
       return;
     }
-    if (!issueId) {
+    if (!issueId || (issueScope && issueId !== issueScope)) {
       setError('Velg en sak før du tar standpunkt.');
       return;
     }
@@ -226,10 +247,10 @@ export function ComposerBanner({ sakOptions, initialIssueId = null, initialExpan
       if (data.opinionId) {
         trackFormbricksAction(FORMBRICKS_ACTION_OPINION_SUBMITTED);
         publishedRef.current = true;
-        clearOpinionComposerDraft(window.localStorage, userId);
+        clearOpinionComposerDraft(window.localStorage, userId, issueScope);
         setTitle('');
         setBody('');
-        setIssueId(null);
+        setIssueId(issueScope);
         setStance(null);
         setPoints(emptyOpinionPointDrafts());
         setError('');
@@ -259,13 +280,16 @@ export function ComposerBanner({ sakOptions, initialIssueId = null, initialExpan
     publishedRef.current = false;
     setTitle('');
     setBody('');
-    setIssueId(null);
+    setIssueId(issueScope);
     setStance(null);
     setPoints(emptyOpinionPointDrafts());
     setError('');
     setPointsError('');
-    clearOpinionComposerDraft(window.localStorage, userId);
+    clearOpinionComposerDraft(window.localStorage, userId, issueScope);
   }
+
+  // Avoid editing or overwriting a saved draft before the scoped local restore is complete.
+  if (!draftReady) return <ComposerLoading />;
 
   return (
     <section
@@ -352,18 +376,28 @@ export function ComposerBanner({ sakOptions, initialIssueId = null, initialExpan
             />
           </div>
 
-          <SakPicker
-            options={mergedOptions}
-            value={issueId}
-            onChange={(next) => {
-              markEdited();
-              setIssueId(next);
-              if (!next) setStance(null);
-              setError('');
-            }}
-            context={title}
-            loading={loadingSaker && mergedOptions.length === 0}
-          />
+          {issueScope ? (
+            <div className="rounded-2xl border border-border bg-muted/30 p-3" data-composer-issue-scope={issueScope}>
+              <p className="text-xs font-medium text-muted-foreground">Sak for denne meningen</p>
+              <p className="mt-1 text-sm font-semibold text-foreground">{selectedIssueTitle ?? `Sak ${issueScope}`}</p>
+              <Link href={routes.folketsMeninger} className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline">
+                Skriv om en annen sak
+              </Link>
+            </div>
+          ) : (
+            <SakPicker
+              options={mergedOptions}
+              value={issueId}
+              onChange={(next) => {
+                markEdited();
+                setIssueId(next);
+                if (!next) setStance(null);
+                setError('');
+              }}
+              context={title}
+              loading={loadingSaker && mergedOptions.length === 0}
+            />
+          )}
 
           <div>
             <p className="mb-1 text-sm font-medium text-foreground">Standpunkt</p>

@@ -25,15 +25,22 @@ export type OpinionDraftStorage = {
   removeItem(key: string): void;
 };
 
-export function opinionDraftStorageKey(userId: string | null | undefined): string {
+/** A case-specific route gets its own private local draft, separate from the global composer. */
+export function opinionDraftStorageKey(
+  userId: string | null | undefined,
+  issueScope?: string | null,
+): string {
   const id = userId?.trim();
-  if (id) return `${OPINION_DRAFT_STORAGE_PREFIX}:user:${id}`;
-  return `${OPINION_DRAFT_STORAGE_PREFIX}:signed-out`;
+  const identityKey = id
+    ? `${OPINION_DRAFT_STORAGE_PREFIX}:user:${id}`
+    : `${OPINION_DRAFT_STORAGE_PREFIX}:signed-out`;
+  const scope = issueScope?.trim();
+  return scope ? `${identityKey}:issue:${encodeURIComponent(scope)}` : identityKey;
 }
 
-export function hasOpinionComposerDraftContent(draft: OpinionComposerDraft): boolean {
+export function hasOpinionComposerDraftContent(draft: OpinionComposerDraft, issueScope?: string | null): boolean {
   if (draft.title.trim()) return true;
-  if (draft.issueId?.trim()) return true;
+  if (draft.issueId?.trim() && draft.issueId.trim() !== issueScope?.trim()) return true;
   if (draft.stance) return true;
   if (draft.body.trim()) return true;
   const baseline = emptyOpinionPointDrafts();
@@ -88,7 +95,7 @@ export function parseOpinionComposerDraft(raw: unknown): OpinionComposerDraft | 
 
   return {
     title: clampText(record.title, OPINION_TITLE_MAX),
-    issueId: record.issueId?.trim() ? record.issueId : null,
+    issueId: record.issueId?.trim() || null,
     stance: record.stance,
     body: clampText(record.body, OPINION_BODY_MAX),
     points,
@@ -98,11 +105,36 @@ export function parseOpinionComposerDraft(raw: unknown): OpinionComposerDraft | 
 export function readOpinionComposerDraft(
   storage: OpinionDraftStorage,
   userId: string | null | undefined,
+  issueScope?: string | null,
 ): OpinionComposerDraft | null {
   try {
-    const raw = storage.getItem(opinionDraftStorageKey(userId));
-    if (!raw) return null;
-    return parseOpinionComposerDraft(JSON.parse(raw));
+    const scope = issueScope?.trim() || null;
+    const key = opinionDraftStorageKey(userId, scope);
+    const raw = storage.getItem(key);
+    if (raw) {
+      const draft = parseOpinionComposerDraft(JSON.parse(raw));
+      // A broken/cross-case scoped record must not be presented as another case.
+      return scope && draft?.issueId !== scope ? null : draft;
+    }
+    if (!scope) return null;
+
+    // Older versions had only one draft per identity. Move a matching legacy draft
+    // only after the scoped copy is stored and verified. Never touch another case.
+    const legacyKey = opinionDraftStorageKey(userId);
+    const legacyRaw = storage.getItem(legacyKey);
+    if (!legacyRaw) return null;
+    const legacy = parseOpinionComposerDraft(JSON.parse(legacyRaw));
+    if (!legacy || legacy.issueId !== scope || !hasOpinionComposerDraftContent(legacy, scope)) return null;
+
+    try {
+      storage.setItem(key, JSON.stringify(legacy));
+      if (storage.getItem(key) !== JSON.stringify(legacy)) return null;
+      if (storage.getItem(legacyKey) === legacyRaw) storage.removeItem(legacyKey);
+    } catch {
+      // Quota/privacy settings: preserve the original. Do not import it into an unpersistable session.
+      return null;
+    }
+    return legacy;
   } catch {
     return null;
   }
@@ -112,9 +144,12 @@ export function writeOpinionComposerDraft(
   storage: OpinionDraftStorage,
   userId: string | null | undefined,
   draft: OpinionComposerDraft,
+  issueScope?: string | null,
 ): void {
   try {
-    storage.setItem(opinionDraftStorageKey(userId), JSON.stringify(draft));
+    const scope = issueScope?.trim();
+    if (scope && draft.issueId !== scope) return;
+    storage.setItem(opinionDraftStorageKey(userId, scope), JSON.stringify(draft));
   } catch {
     // Quota or private mode.
   }
@@ -123,9 +158,10 @@ export function writeOpinionComposerDraft(
 export function clearOpinionComposerDraft(
   storage: OpinionDraftStorage,
   userId: string | null | undefined,
+  issueScope?: string | null,
 ): void {
   try {
-    storage.removeItem(opinionDraftStorageKey(userId));
+    storage.removeItem(opinionDraftStorageKey(userId, issueScope));
   } catch {
     // ignore
   }
