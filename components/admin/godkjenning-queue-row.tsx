@@ -46,6 +46,8 @@ export function GodkjenningQueueRow({
   archiveMode = false,
 }: GodkjenningQueueRowProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const restorable = item.canRestoreFromQueueArchive || item.canRestoreExpiredBlog;
+  const newBlog = item.status === 'ny' && (item.contentType === 'blogginnlegg' || item.contentType === 'om-folkets-meninger');
 
   return (
     <article
@@ -77,13 +79,13 @@ export function GodkjenningQueueRow({
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-foreground">{item.title}</p>
         <p className="truncate text-xs text-muted-foreground">
-          {EDITORIAL_CONTENT_TYPE_LABELS[item.contentType]}
+          {EDITORIAL_CONTENT_TYPE_LABELS[item.contentType]}{newBlog ? ' · Nytt utkast' : ''}
           {item.hint ? ` · ${item.hint}` : ''} · {formatQueueAgeLabel(item.updatedAt)}
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-1">
         {archiveMode ? (
-          item.canRestoreFromQueueArchive && onRestore ? (
+          restorable && onRestore ? (
             <button
               type="button"
               onClick={onRestore}
@@ -118,7 +120,7 @@ export function GodkjenningQueueRow({
             )}
             data-testid={`godkjenning-open-${item.key.replaceAll(':', '--')}`}
           >
-            Godkjenn
+            {newBlog ? 'Vurder' : 'Godkjenn'}
           </button>
         )}
         <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
@@ -142,10 +144,10 @@ export function GodkjenningQueueRow({
             {!archiveMode && onArchive ? (
               <DropdownMenuItem onSelect={onArchive}>Arkiver</DropdownMenuItem>
             ) : null}
-            {archiveMode && item.canRestoreFromQueueArchive && onRestore ? (
+            {archiveMode && restorable && onRestore ? (
               <DropdownMenuItem onSelect={onRestore}>Angre / Gjenopprett</DropdownMenuItem>
             ) : null}
-            {archiveMode && !item.canRestoreFromQueueArchive && onApprove ? (
+            {archiveMode && (!restorable || item.canRestoreExpiredBlog) && onApprove ? (
               <DropdownMenuItem onSelect={onApprove}>Åpne</DropdownMenuItem>
             ) : null}
           </DropdownMenuContent>

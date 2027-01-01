@@ -47,6 +47,9 @@ assert.equal(
   true,
 );
 
+assert.equal(editorialQueueItemNeedsOwnerApproval(stub({ contentType: 'blogginnlegg', status: 'ny' })), true);
+assert.equal(editorialQueueItemNeedsOwnerApproval(stub({ contentType: 'blogginnlegg', status: 'utløpt' })), false);
+
 const filtered = filterEditorialQueueNeedingOwnerApproval([
   stub({ contentType: 'blogginnlegg', status: 'utkast' }),
   stub({ contentType: 'some-utkast', status: 'til_vurdering' }),

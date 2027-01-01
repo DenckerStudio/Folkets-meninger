@@ -34,7 +34,8 @@ async function run() {
   stub('@/lib/admin/gate', { requireAdmin: async () => ({ ok: true }) });
   stub('@/lib/admin/blog-draft-edit', { isBlogDraftEditConfigured: () => false });
   stub('@/lib/cms/payload-client', { isCmsConfigured: () => false });
-  stub('@/lib/admin/redaksjonspult/fetch-queue', { fetchEditorialQueueItems: async () => items });
+  const queueOptions: Array<{ includeExpiredBlog?: boolean; approvalQueueOnly?: boolean }> = [];
+  stub('@/lib/admin/redaksjonspult/fetch-queue', { fetchEditorialQueueItems: async (options: typeof queueOptions[number]) => { queueOptions.push(options); return items; } });
   const list = async () => ({ drafts: [draft], tableMissing: false });
   stub('@/lib/admin/publishing-studio/service', {
     listSomeDraftsForAdmin: list, listNewsletterDraftsForAdmin: list,
@@ -60,6 +61,12 @@ async function run() {
   const url = 'http://localhost/';
   const pending = await queue.GET(new Request(url));
   assert.equal((await pending.json()).items.length, 2);
+  assert.equal(queueOptions.at(-1)?.approvalQueueOnly, true);
+  assert.equal(queueOptions.at(-1)?.includeExpiredBlog, false);
+  const archiveView = await queue.GET(new Request(url + '?view=archive'));
+  assert.equal(archiveView.status, 200);
+  assert.equal(queueOptions.at(-1)?.includeExpiredBlog, true);
+  assert.equal(queueOptions.at(-1)?.approvalQueueOnly, false);
   for (const kind of ['active', 'list', 'config']) {
     failure = kind;
     if (kind === 'config') delete process.env.SUPABASE_SERVICE_ROLE_KEY;

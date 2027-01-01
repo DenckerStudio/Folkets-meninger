@@ -6,7 +6,7 @@ import { listWakeupReportDraftsForAdmin } from '@/lib/admin/wakeup-reports/servi
 import { listIssueTranslationsForAdmin } from '@/lib/issue-translations/admin-service';
 import {
   listBlogDraftsForReview,
-  listExpiredBlogDraftsForReview,
+  listExpiredBlogDraftsForQueue,
   type BlogDraftReviewItem,
 } from '@/lib/admin/blog-review';
 import { formatBlogReviewState } from '@/lib/admin/blog-review-labels';
@@ -23,6 +23,7 @@ import {
   type EditorialQueueItem,
   type EditorialQueueStatus,
 } from '@/lib/admin/redaksjonspult/types';
+import { isCmsConfigured } from '@/lib/cms/payload-client';
 import { listIssueContentDraftsForAdminReview } from '@/lib/issue-content-drafts/admin-service';
 import { isFormbricksE2eMode } from '@/lib/admin/formbricks/e2e-mode';
 import { e2eListPollDrafts } from '@/lib/admin/formbricks/e2e-poll-suggestion-store';
@@ -82,7 +83,7 @@ function mapBlogRow(
     title: row.title,
     ingress: row.excerpt?.trim() || null,
     status,
-    statusLabel: formatBlogReviewState(row.reviewState) ?? (expired ? 'Utløpt' : 'Utkast'),
+    statusLabel: expired ? 'Utløpt' : formatBlogReviewState(row.reviewState) ?? 'Utkast',
     updatedAt,
     calendarAt: updatedAt,
     sourceCount: row.sources.length,
@@ -90,6 +91,7 @@ function mapBlogRow(
     priority: editorialQueuePriorityScore({ status, updatedAt, expired }),
     reviewHref: reviewHref(key),
     hint: expired && row.expiredAt ? `Utløpt ${row.expiredAt}` : null,
+    canRestoreExpiredBlog: expired && (row.reviewState === 'ny' || row.reviewState === 'til_vurdering'),
   };
 }
 
@@ -135,7 +137,7 @@ async function listPollDraftsForQueue(limit = 40) {
 export type FetchEditorialQueueOptions = {
   includeExpiredBlog?: boolean;
   includeAvvistBlog?: boolean;
-  /** Kun blogg/om-FM med review.state til_vurdering (utkastkø etter innsending). */
+  /** Blogg/om-FM: nye eller innsendte utkast, ikke avvist. */
   approvalQueueOnly?: boolean;
 };
 
@@ -150,8 +152,8 @@ export async function fetchEditorialQueueItems(
     listBlogDraftsForReview(60, { includeAvvist, approvalQueueOnly }).catch(
       () => [] as BlogDraftReviewItem[],
     ),
-    includeExpiredBlog
-      ? listExpiredBlogDraftsForReview(30, { includeAvvist }).catch(() => [] as BlogDraftReviewItem[])
+    includeExpiredBlog && isCmsConfigured()
+      ? listExpiredBlogDraftsForQueue({ includeAvvist })
       : Promise.resolve([] as BlogDraftReviewItem[]),
     listDebateSummaryPackagesForAdmin().catch(() => ({
       packages: [],

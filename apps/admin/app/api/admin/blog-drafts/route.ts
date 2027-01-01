@@ -102,7 +102,9 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: 'Mangler id eller handling.' }, { status: 400 });
     }
     try {
-      await restoreExpiredBlogDraft(id);
+      const expectedAt = typeof record.expectedAt === 'string' ? record.expectedAt : undefined;
+      const result = await restoreExpiredBlogDraft(id, expectedAt);
+      if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
       return NextResponse.json({ ok: true, id, action });
     } catch (error) {
       console.error('blog-drafts restore failed', error);

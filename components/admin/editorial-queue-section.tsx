@@ -292,6 +292,9 @@ export function EditorialQueueSection({
           Vis arkiv / tidligere
         </button>
       </div>
+      {queueView === 'archive' ? (
+        <p className="text-sm text-muted-foreground">Arkivet inkluderer utløpte bloggutkast. Gjenoppretting sender et valgt utkast tilbake til vurdering, ikke publisering.</p>
+      ) : null}
       {autoArchiveBanner ? (
         <div
           className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/30 px-4 py-3 text-sm text-foreground"
@@ -549,6 +552,23 @@ export function EditorialQueueSection({
               else load();
             }}
             onRestore={async () => {
+              if (item.canRestoreExpiredBlog) {
+                try {
+                  const response = await fetch('/api/admin/blog-drafts', {
+                    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'restore', id: item.contentId, expectedAt: archiveVersion(item) }),
+                  });
+                  if (!response.ok) {
+                    const data = await response.json().catch(() => ({}));
+                    setError(typeof data.error === 'string' ? data.error : 'Kunne ikke gjenopprette bloggutkastet.');
+                    return;
+                  }
+                  load();
+                } catch {
+                  setError('Kunne ikke gjenopprette bloggutkastet.');
+                }
+                return;
+              }
               const result = await postArchiveAction({
                 action: 'restore',
                 itemKey: item.key,
