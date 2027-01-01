@@ -1,0 +1,320 @@
+[
+  {
+    "id": "P01",
+    "category": "beløp",
+    "question": "Hvor stor økning i støtten til Ukraina foreslås for 2025 i Prop. 107 S? Ta med enhet.",
+    "sources": [
+      "a1",
+      "a2"
+    ]
+  },
+  {
+    "id": "P02",
+    "category": "beløp",
+    "question": "Hvor stor samlet ramme anbefaler finanskomiteen for Nansen-programmet i 2023–2030? Ta med enhet.",
+    "sources": [
+      "a1",
+      "a2"
+    ]
+  },
+  {
+    "id": "P03",
+    "category": "beløp",
+    "question": "Hvilket nytt beløp står etter «til» i tilrådingen for kap. 1700 post 79? Ta med kr.",
+    "sources": [
+      "a2",
+      "a3"
+    ]
+  },
+  {
+    "id": "P04",
+    "category": "beløp",
+    "question": "Hva er omfanget av økonomiske tiltak i reindriftsavtalen ifølge Prop. 143 S? Ta med enhet.",
+    "sources": [
+      "b1",
+      "b3"
+    ]
+  },
+  {
+    "id": "P05",
+    "category": "dato",
+    "question": "Når slutter avtaleperioden i Prop. 143 S?",
+    "sources": [
+      "b2"
+    ]
+  },
+  {
+    "id": "P06",
+    "category": "beløp",
+    "question": "Hva er den nye summen for Reindriftens utviklingsfond i næringskomiteens tilråding? Ta med kr.",
+    "sources": [
+      "b3",
+      "b4"
+    ]
+  },
+  {
+    "id": "P07",
+    "category": "beløp",
+    "question": "Hvilket beløp gjenstår etter foreslått reduksjon for velferdsordninger i kap. 1151? Ta med kr.",
+    "sources": [
+      "b3",
+      "b4"
+    ]
+  },
+  {
+    "id": "P08",
+    "category": "dato",
+    "question": "Når ble Prop. 129 L om klimamålet godkjent i statsråd?",
+    "sources": [
+      "c1",
+      "c3"
+    ]
+  },
+  {
+    "id": "P09",
+    "category": "aktør",
+    "question": "Hvilke partier sto bak komiteens tilråding i Innst. 519 L?",
+    "sources": [
+      "c2"
+    ]
+  },
+  {
+    "id": "P10",
+    "category": "dato",
+    "question": "Hva var møtedatoen for første behandling av Lovvedtak 123 om klimaloven?",
+    "sources": [
+      "c1",
+      "c3"
+    ]
+  },
+  {
+    "id": "P11",
+    "category": "enhet",
+    "question": "Hvilken reduksjon står i § 4 i Lovvedtak 123? Ta med «minst» og enhet.",
+    "sources": [
+      "c4"
+    ]
+  },
+  {
+    "id": "P12",
+    "category": "ikraft",
+    "question": "Hvilket tidsuttrykk bruker del II i Lovvedtak 123 om ikrafttredelse?",
+    "sources": [
+      "c3",
+      "c5"
+    ]
+  },
+  {
+    "id": "P13",
+    "category": "ikraft",
+    "question": "Kven bestemmer når lova gjeld etter del II nr. 1 i Lovvedtak 12?",
+    "sources": [
+      "d1",
+      "d2",
+      "d3"
+    ]
+  },
+  {
+    "id": "P14",
+    "category": "dato",
+    "question": "Kva er den tidlegaste fødselsdatoen som er nemnd i del II nr. 2 i Lovvedtak 12?",
+    "sources": [
+      "d1",
+      "d3"
+    ]
+  },
+  {
+    "id": "P15",
+    "category": "enhet",
+    "question": "Hvilken øvre alder er inkludert i bokstav d i tannhelsevedtaket? Ta med enhet.",
+    "sources": [
+      "e1"
+    ]
+  },
+  {
+    "id": "P16",
+    "category": "forslag",
+    "question": "Hvilket budsjettår sikter forslaget om å knytte studiestøtten til grunnbeløpet til?",
+    "sources": [
+      "f1",
+      "f3"
+    ]
+  },
+  {
+    "id": "P17",
+    "category": "negasjon",
+    "question": "Hvilke to ord angir komiteens anbefaling om studiestøtteforslaget i Innst. 320 S?",
+    "sources": [
+      "f1",
+      "f2"
+    ]
+  },
+  {
+    "id": "P18",
+    "category": "dato",
+    "question": "Hvilken dato står ved utdannings- og forskningskomiteens tilråding i Innst. 320 S?",
+    "sources": [
+      "f1",
+      "f3"
+    ]
+  },
+  {
+    "id": "P19",
+    "category": "negasjon",
+    "question": "Hvilke to ord uttrykker komiteens anbefaling om uavhengig evaluering av jernbanereformen?",
+    "sources": [
+      "g1",
+      "g2"
+    ]
+  },
+  {
+    "id": "P20",
+    "category": "forslag",
+    "question": "Hva ville forslagsstillerne kartlegge i punkt 10 i Dokument 8:113 S? Svar med ett ord.",
+    "sources": [
+      "h1",
+      "h2"
+    ]
+  },
+  {
+    "id": "P21",
+    "category": "enhet",
+    "question": "Kva låg sats står i tilrådinga for lønnstrekk på Svalbard? Ta med eining.",
+    "sources": [
+      "i1"
+    ]
+  },
+  {
+    "id": "P22",
+    "category": "aktør",
+    "question": "På vegne av hvilke partier ble forslag 8 og 11 fremmet i kjernekraftsaken? Bruk forkortelsene.",
+    "sources": [
+      "h2",
+      "j1"
+    ]
+  },
+  {
+    "id": "P23",
+    "category": "vedtak",
+    "question": "Ble innstillingens tilråding vedtatt i votering 24826? Svar med JSON-verdien.",
+    "sources": [
+      "h2",
+      "j2",
+      "t1"
+    ]
+  },
+  {
+    "id": "P24",
+    "category": "stemmetall",
+    "question": "Hvor mange stemte mot forslag 2 om studiestøtte i votering 25005?",
+    "sources": [
+      "j10",
+      "j3",
+      "j4"
+    ]
+  },
+  {
+    "id": "P25",
+    "category": "stemmetall",
+    "question": "Hvor mange stemte for innstillingens tilråding i votering 25008 om studiestøtte?",
+    "sources": [
+      "j3",
+      "j4",
+      "t2"
+    ]
+  },
+  {
+    "id": "P26",
+    "category": "aktør",
+    "question": "Hvilke partier står bak forslag 5 og 6 i klimavotering 25823? Bruk forkortelsene.",
+    "sources": [
+      "c2",
+      "j5"
+    ]
+  },
+  {
+    "id": "P27",
+    "category": "stemmetall",
+    "question": "Hvor mange stemte for i klimavotering 25832?",
+    "sources": [
+      "j5",
+      "j6"
+    ]
+  },
+  {
+    "id": "P28",
+    "category": "aktør",
+    "question": "På vegne av hvilket parti ble forslag 3 fremmet i votering 24464 om jernbanereformen? Bruk forkortelsen.",
+    "sources": [
+      "g1",
+      "j7"
+    ]
+  },
+  {
+    "id": "P29",
+    "category": "vedtak",
+    "question": "Ble forslagene i votering 26207 om reindriftsavtalen vedtatt? Svar med JSON-verdien.",
+    "sources": [
+      "b3",
+      "j8",
+      "t3"
+    ]
+  },
+  {
+    "id": "P30",
+    "category": "stemmetall",
+    "question": "Hvor mange stemte mot i votering 23782 om kontantstøtteloven?",
+    "sources": [
+      "d1",
+      "j9",
+      "t4"
+    ]
+  },
+  {
+    "id": "P31",
+    "category": "aktør",
+    "question": "Hvilke partier står bak forslag 2 i votering 25005 om studiestøtte? Bruk forkortelsene.",
+    "sources": [
+      "f2",
+      "j10"
+    ]
+  },
+  {
+    "id": "P32",
+    "category": "grunnlag",
+    "question": "Hvilken eksakt kalenderdato trådte Lovvedtak 104 i kraft?",
+    "sources": [
+      "e1",
+      "e2"
+    ]
+  },
+  {
+    "id": "P33",
+    "category": "grunnlag",
+    "question": "Kor mange røysta for i voteringa om kontantstøtte med ID 23782?",
+    "sources": [
+      "d1",
+      "j9",
+      "t4"
+    ]
+  },
+  {
+    "id": "P34",
+    "category": "grunnlag",
+    "question": "Hvilken eksakt dato trådte endringene i kontantstøtteloven i kraft?",
+    "sources": [
+      "d1",
+      "d2",
+      "d3"
+    ]
+  },
+  {
+    "id": "P35",
+    "category": "grunnlag",
+    "question": "Hvilket entydig prosentmål oppgir de to alternative forslagene for 2035?",
+    "sources": [
+      "k1",
+      "k2"
+    ]
+  }
+]
