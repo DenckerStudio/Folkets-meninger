@@ -1,5 +1,7 @@
 import { unstable_cache } from 'next/cache';
-import { getServiceSupabase } from './supabase';
+import { normalizeAiLabels } from './ai-summary/normalize-labels';
+import { UTFORSK_ISSUE_SEARCH_LIMIT } from './search/utforsk-issue-search-api';
+import { getAnonSupabase, getServiceSupabase } from './supabase';
 import {
   isDebattSak,
   mapSakPresentation,
@@ -89,7 +91,7 @@ type DbIssueRow = {
   ferdigbehandlet: boolean | null;
   voting_closes_at: string | null;
   last_updated_at: string | null;
-  last_synced_at: string | null;
+  last_synced_at?: string | null;
   sak_kind: SakKind | null;
   henvisning: string | null;
   dokumentgruppe: number | null;
@@ -181,6 +183,33 @@ function mapDbRowToListItem(row: DbIssueRow, votes: SakVoteTotals = EMPTY_VOTES)
     votingOpen,
     votingDaysLeft,
   };
+}
+
+// Ranking is not authorization. Resolve only public rows and preserve the ranked order.
+export async function getPublicRankedSaker(rankedIds: readonly string[]) {
+  const ids = [...new Set(rankedIds.slice(0, UTFORSK_ISSUE_SEARCH_LIMIT))]
+    .filter((id) => /^\d{1,12}$/.test(id));
+  if (!ids.length) return [];
+
+  const { data, error } = await getAnonSupabase()
+    .from('stortinget_issues')
+    .select('id, title, summary, category, status, ferdigbehandlet, voting_closes_at, last_updated_at, sak_kind, henvisning, dokumentgruppe, ai_labels')
+    .in('id', ids)
+    .in('status', ['pending', 'closed'])
+    .not('title', 'is', null)
+    .limit(ids.length);
+  if (error || !data) return null;
+
+  const byId = new Map(data.map((row) => [String(row.id), row]));
+  const rows = ids.flatMap((id) => {
+    const row = byId.get(id);
+    return row?.title?.trim() && (row.status === 'pending' || row.status === 'closed') ? [row] : [];
+  });
+  const totals = await getParticipationTotalsBatch(rows.map((row) => row.id), { aggregateOnly: true });
+  return rows.map((row) => ({
+    ...mapDbRowToListItem(row, totals[row.id]),
+    labels: normalizeAiLabels(row.ai_labels),
+  }));
 }
 
 async function getCachedIssueOverlays(
