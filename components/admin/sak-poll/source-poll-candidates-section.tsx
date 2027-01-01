@@ -22,7 +22,13 @@ function SourceCandidateList({ candidates }: { candidates: SourcePollReviewCandi
           </div>
           <h3 className="break-words text-base font-semibold text-foreground">{candidate.title}</h3>
           <p className="text-sm text-muted-foreground">
-            Sak {candidate.issueId} · Under behandling · Oppdatert hos Stortinget {dateLabel(candidate.officialUpdatedAt)}
+            Sak {candidate.issueId} · Under behandling (bekreftet hos Stortinget)
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {candidate.officialUpdatedAt
+              ? `Oppdatert hos Stortinget ${dateLabel(candidate.officialUpdatedAt)}.`
+              : 'Offisiell oppdateringsdato er ikke kjent.'}
+            {' '}Registrert oppdatering i vår cache {dateLabel(candidate.cachedUpdatedAt)} (ikke en verifisert offisiell dato).
           </p>
           <ul className="space-y-1 text-xs text-muted-foreground">
             {candidate.evidence.map(item => <li key={item.label}>+{item.points} · {item.label}</li>)}
@@ -69,14 +75,15 @@ export async function SourcePollCandidatesSection() {
       </header>
       <QuietDisclosure title="Slik avgrenses og rangeres forslagene">
         <p className="text-sm text-muted-foreground">
-          Nyere, uavsluttede saker (siste 30 dager) uten en registrert avstemning undersøkes med en fersk, eksakt saksdetalj fra Stortinget.
+          Saker registrert som oppdatert i vår cache de siste 30 dagene, uten en registrert avstemning, undersøkes med en fersk, eksakt saksdetalj fra Stortinget.
+          Cache-datoen avgrenser utvalget, men bekrefter ikke når Stortinget oppdaterte saken.
           Aktive høringer teller bare når innspillsfrist og saks-ID-er er verifisert hos Stortinget. Opptil {SOURCE_VERIFY_LIMIT} saker
           undersøkes per visning; alle statuser for eksisterende avstemninger kontrolleres. Ufullstendige oppslag, ukjent status og
           uverifiserte kilder holdes tilbake. Høringer uten bekreftet sakskobling gir ikke et avstemningsforslag.
         </p>
         <ul className="space-y-1 text-sm text-muted-foreground">
-          <li>1 poeng: Offisiell status under behandling, oppdatering siste 30 dager.</li>
-          <li>+1: Offisiell oppdatering siste 7 dager.</li>
+          <li>1 poeng: Eksakt sak med bekreftet offisiell status under behandling.</li>
+          <li>+1: Bekreftet offisiell oppdatering siste 7 dager. Ukjent dato gir ingen aktualitetspoeng.</li>
           <li>+2: Eksakt koblet aktiv høring med innspillsfrist neste 14 dager.</li>
           <li>+1: Slik innspillsfrist neste 7 dager.</li>
         </ul>

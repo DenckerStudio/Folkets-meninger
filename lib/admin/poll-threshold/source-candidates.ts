@@ -212,7 +212,10 @@ export type SourcePollReviewCandidate = {
   issueId: string;
   title: string;
   officialUrl: string;
-  officialUpdatedAt: string;
+  /** A verified upstream update field, never the response timestamp or cache date. */
+  officialUpdatedAt: string | null;
+  /** Discovery timestamp from our cache; not an independently verified official date. */
+  cachedUpdatedAt: string;
   state: 'needs_source_review';
   autoGenerate: false;
   evidenceScore: number;
@@ -229,15 +232,21 @@ export function qualifySourceCandidate(
 ): SourcePollReviewCandidate | null {
   const row = record(source);
   if (!row || officialId(row.id) !== cached.id || row.ferdigbehandlet !== false ||
-      (row.status !== undefined && row.status !== 2 && row.status !== 3) ||
-      typeof row.sist_oppdatert_dato !== 'string') return null;
-  const updated = parseStortingetDate(row.sist_oppdatert_dato);
-  if (!updated || !inPastWindow(updated.toISOString(), now.getTime(), SOURCE_CASE_LOOKBACK_DAYS)) return null;
+      (row.status !== 2 && row.status !== 3) ||
+      !inPastWindow(cached.last_updated_at, now.getTime(), SOURCE_CASE_LOOKBACK_DAYS)) return null;
+
+  // /eksport/sak frequently omits sist_oppdatert_dato (including real pending
+  // 200610/200614). A response timestamp is not a case update. The explicit
+  // pending status is still verified; only genuine, valid update dates earn recency points.
+  const parsedDate = typeof row.sist_oppdatert_dato === 'string'
+    ? parseStortingetDate(row.sist_oppdatert_dato)
+    : null;
+  const updated = parsedDate && parsedDate.getTime() <= now.getTime() ? parsedDate : null;
   const title = [row.korttittel, row.tittel].find(value => typeof value === 'string' && value.trim()) as string | undefined;
   if (!title || title.trim().length > 500) return null;
 
-  const evidence = [{ label: 'Eksakt sak, under behandling og oppdatert siste 30 dager (Stortinget)', points: 1 }];
-  if (inPastWindow(updated.toISOString(), now.getTime(), 7)) {
+  const evidence = [{ label: 'Eksakt sak og status under behandling, bekreftet hos Stortinget', points: 1 }];
+  if (updated && inPastWindow(updated.toISOString(), now.getTime(), 7)) {
     evidence.push({ label: 'Offisiell saksoppdatering siste 7 dager', points: 1 });
   }
   if (cached.verifiedHearings.length) {
@@ -251,7 +260,8 @@ export function qualifySourceCandidate(
     issueId: cached.id,
     title: title.trim(),
     officialUrl: getStortingetSakUrl(cached.id),
-    officialUpdatedAt: updated.toISOString(),
+    officialUpdatedAt: updated?.toISOString() ?? null,
+    cachedUpdatedAt: new Date(cached.last_updated_at).toISOString(),
     state: 'needs_source_review',
     autoGenerate: false,
     evidenceScore: evidence.reduce((sum, item) => sum + item.points, 0),
@@ -259,4 +269,12 @@ export function qualifySourceCandidate(
     verifiedHearings: cached.verifiedHearings,
     recordedMedia: cached.recordedMedia,
   };
+}
+
+/** Unknown official dates carry no freshness tie-breaker; cache dates are for discovery only. */
+export function compareSourceReviewCandidates(a: SourcePollReviewCandidate, b: SourcePollReviewCandidate): number {
+  return b.evidenceScore - a.evidenceScore ||
+    Date.parse(a.verifiedHearings[0]?.deadline ?? '9999-12-31') - Date.parse(b.verifiedHearings[0]?.deadline ?? '9999-12-31') ||
+    (b.officialUpdatedAt ? Date.parse(b.officialUpdatedAt) : 0) - (a.officialUpdatedAt ? Date.parse(a.officialUpdatedAt) : 0) ||
+    a.issueId.localeCompare(b.issueId);
 }

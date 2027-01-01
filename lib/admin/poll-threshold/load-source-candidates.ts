@@ -3,7 +3,7 @@ import 'server-only';
 import { getAnonSupabase, getServiceSupabase } from '@/lib/supabase';
 import {
   cacheCasesForSourceReview, cacheHearingsForSourceReview, prepareSourceCandidates, shortlistSourceCandidates,
-  qualifySourceCandidate, SOURCE_CASE_LIMIT, SOURCE_CASE_LOOKBACK_DAYS, SOURCE_HEARING_LIMIT,
+  qualifySourceCandidate, compareSourceReviewCandidates, SOURCE_CASE_LIMIT, SOURCE_CASE_LOOKBACK_DAYS, SOURCE_HEARING_LIMIT,
   SOURCE_HEARING_LOOKAHEAD_DAYS, SOURCE_MEDIA_LIMIT, SOURCE_MEDIA_LOOKBACK_DAYS,
   SOURCE_POLL_LIMIT, type CompleteRows, type SourcePollReviewCandidate,
 } from './source-candidates';
@@ -141,9 +141,7 @@ export async function loadSourcePollCandidates(): Promise<SourcePollReviewSnapsh
       if (qualified) candidates.push(qualified);
       else unverifiedIssueCount++;
     }
-    candidates.sort((a,b) => b.evidenceScore - a.evidenceScore ||
-      Date.parse(a.verifiedHearings[0]?.deadline ?? '9999-12-31') - Date.parse(b.verifiedHearings[0]?.deadline ?? '9999-12-31') ||
-      Date.parse(b.officialUpdatedAt) - Date.parse(a.officialUpdatedAt) || a.issueId.localeCompare(b.issueId));
+    candidates.sort(compareSourceReviewCandidates);
     return {
       ok: true, autoGenerate: false, checkedAt: checkedAt.toISOString(), candidates,
       cachedCaseCount: finalPrepared.cachedCaseCount,
