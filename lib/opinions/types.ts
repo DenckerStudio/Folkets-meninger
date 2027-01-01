@@ -49,6 +49,8 @@ export type OpinionListItem = {
   systemGenerated: boolean;
   sourceLabel: string | null;
   counts: OpinionStanceCounts;
+  /** Actual visible reply stances, not the original (possibly system-generated) stance. */
+  replyCounts?: OpinionStanceCounts;
 };
 
 export type OpinionReplyItem = {

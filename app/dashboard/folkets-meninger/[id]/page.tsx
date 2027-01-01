@@ -49,7 +49,7 @@ export default async function OpinionDetailPage({ params }: PageProps) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const opinion = await getCitizenOpinion(id, user?.id ?? null);
+  const opinion = await getCitizenOpinion(id, user?.id ?? null, { strict: true });
   if (!opinion) notFound();
 
   const [innspill, endorsed] = await Promise.all([

@@ -151,7 +151,7 @@ async function loadIssueTitles(issueIds: string[]): Promise<Map<string, string>>
   return titles;
 }
 
-async function loadCountsByOpinion(opinionIds: string[]): Promise<Map<string, OpinionStanceCounts>> {
+async function loadCountsByOpinion(opinionIds: string[], strict = false): Promise<Map<string, OpinionStanceCounts>> {
   const map = new Map<string, OpinionStanceCounts>();
   for (const id of opinionIds) {
     map.set(id, emptyStanceCounts());
@@ -167,9 +167,11 @@ async function loadCountsByOpinion(opinionIds: string[]): Promise<Map<string, Op
 
   if (error) {
     console.error('loadCountsByOpinion error:', error.message);
+    if (strict) throw new Error('Kunne ikke hente svar på meninger');
     return map;
   }
 
+  if (strict && !Array.isArray(data)) throw new Error('Ugyldig meningssvar');
   for (const row of data ?? []) {
     const id = String(row.opinion_id);
     const stance = row.stance;
@@ -275,8 +277,12 @@ export async function listSakPickerOptions(
 async function listCitizenOpinionsInternal(
   limit: number,
   issueId?: string | null,
+  strict = false,
 ): Promise<OpinionListItem[]> {
-  if (!supabaseConfigured()) return [];
+  if (!supabaseConfigured()) {
+    if (strict) throw new Error('Meninger er utilgjengelige');
+    return [];
+  }
 
   const supabase = getAnonSupabase();
   let query = supabase
@@ -293,37 +299,43 @@ async function listCitizenOpinionsInternal(
 
   if (error) {
     console.error('listCitizenOpinions error:', error.message);
+    if (strict) throw new Error('Kunne ikke hente meninger');
     return [];
   }
 
+  if (strict && !Array.isArray(data)) throw new Error('Ugyldig meningsliste');
   const rows = (data ?? []) as OpinionRow[];
   const [issueTitles, countsById, authorDisplays] = await Promise.all([
     loadIssueTitles(rows.map((row) => row.stortinget_issue_id).filter((id): id is string => Boolean(id))),
-    loadCountsByOpinion(rows.map((row) => row.id)),
+    loadCountsByOpinion(rows.map((row) => row.id), strict),
     attachAuthorDisplays(supabase, rows),
   ]);
 
   return rows.map((row) => {
-    const counts = countsById.get(row.id) ?? emptyStanceCounts();
+    const replyCounts = countsById.get(row.id) ?? emptyStanceCounts();
+    const counts = { ...replyCounts };
     if (isOpinionStance(row.stance)) {
       addStanceCount(counts, row.stance);
     }
     const issueTitle = row.stortinget_issue_id ? issueTitles.get(row.stortinget_issue_id) ?? null : null;
-    return mapOpinionRow(row, issueTitle, counts, authorDisplays);
+    const mapped = mapOpinionRow(row, issueTitle, counts, authorDisplays);
+    // Only the strict public feed opts into the reply-only projection.
+    return strict ? { ...mapped, replyCounts } : mapped;
   });
 }
 
-export async function listCitizenOpinions(limit = OPINION_LIST_PAGE_SIZE): Promise<OpinionListItem[]> {
-  return listCitizenOpinionsInternal(limit);
+export async function listCitizenOpinions(limit = OPINION_LIST_PAGE_SIZE, options?: { strict?: boolean }): Promise<OpinionListItem[]> {
+  return listCitizenOpinionsInternal(limit, null, options?.strict);
 }
 
 export async function listCitizenOpinionsByIssue(
   issueId: string,
   limit = OPINION_LIST_PAGE_SIZE,
+  options?: { strict?: boolean },
 ): Promise<OpinionListItem[]> {
   const id = issueId.trim();
   if (!id) return [];
-  return listCitizenOpinionsInternal(limit, id);
+  return listCitizenOpinionsInternal(limit, id, options?.strict);
 }
 
 export type IssueOpinionSummary = {
@@ -376,8 +388,12 @@ export async function getSakPickerOption(id: string): Promise<SakPickerOption | 
   };
 }
 
-export async function getCitizenOpinion(id: string, viewerUserId?: string | null): Promise<OpinionDetail | null> {
-  if (!supabaseConfigured() || !id) return null;
+export async function getCitizenOpinion(id: string, viewerUserId?: string | null, options?: { strict?: boolean }): Promise<OpinionDetail | null> {
+  if (!id) return null;
+  if (!supabaseConfigured()) {
+    if (options?.strict) throw new Error('Meninger er utilgjengelige');
+    return null;
+  }
 
   const supabase = getAnonSupabase();
   const { data, error } = await supabase
@@ -388,7 +404,10 @@ export async function getCitizenOpinion(id: string, viewerUserId?: string | null
     .maybeSingle();
 
   if (error || !data) {
-    if (error) console.error('getCitizenOpinion error:', error.message);
+    if (error) {
+      console.error('getCitizenOpinion error:', error.message);
+      if (options?.strict) throw new Error('Kunne ikke hente meningen');
+    }
     return null;
   }
 
@@ -400,6 +419,9 @@ export async function getCitizenOpinion(id: string, viewerUserId?: string | null
     .eq('is_removed', false)
     .order('created_at', { ascending: true });
 
+  if (options?.strict && (replyResult.error || !Array.isArray(replyResult.data))) {
+    throw new Error('Kunne ikke hente svar på meningen');
+  }
   const replyRows = (replyResult.data ?? []) as ReplyRow[];
   const [issueTitles, authorDisplays] = await Promise.all([
     loadIssueTitles(row.stortinget_issue_id ? [row.stortinget_issue_id] : []),

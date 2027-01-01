@@ -36,7 +36,7 @@ export default async function FolketsMeningerPage({ searchParams }: PageProps) {
   const initialCompose = composeParam === '1' || composeParam === 'true';
 
   const [opinions, sakOptions] = await Promise.all([
-    issueId ? listCitizenOpinionsByIssue(issueId, 40) : listCitizenOpinions(40),
+    (issueId ? listCitizenOpinionsByIssue(issueId, 40, { strict: true }) : listCitizenOpinions(40, { strict: true })).catch(() => null),
     listSakPickerOptions(300),
   ]);
 
@@ -49,7 +49,8 @@ export default async function FolketsMeningerPage({ searchParams }: PageProps) {
   return (
     <GlossaryPublicScope>
       <FolketsMeningerClient
-        opinions={opinions}
+        opinions={opinions ?? []}
+        loadFailed={opinions === null}
         sakOptions={options}
         issueId={issueId}
         initialCompose={initialCompose}
