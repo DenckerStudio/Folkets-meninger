@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Loader2, Network } from 'lucide-react';
 import { EmptyState } from '@/components/dashboard/empty-state';
@@ -14,9 +14,9 @@ import {
   partikartetMainApiSearchParams,
   partikartetMainFilterQuery,
   partikartetPairApiSearchParams,
-  partikartetPairDetailMatchesSelection,
 } from '@/lib/partikartet/client-query';
-import type { PartikartetPayload } from '@/lib/partikartet/types';
+import type { PartikartetFilterOptions, PartikartetPayload, PartikartetPairDetail } from '@/lib/partikartet/types';
+import { currentPartikartetRead, partikartetMainReadKey, partikartetPairReadKey, partikartetResponseMatchesQuery, validatePartikartetPairDetail, type PartikartetReadState } from '@/lib/partikartet/read-state';
 import { canonicalPairKey } from '@/lib/partikartet/party-pair-agreement';
 import { PARTY_LABELS } from '@/lib/stortinget-votering-rag';
 import { formatComparableVoteringerIntroNb } from '@/lib/partikartet/copy';
@@ -33,10 +33,11 @@ type PartikartetClientProps = {
 export function PartikartetClient({ parties }: PartikartetClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [data, setData] = useState<PartikartetPayload | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [pairLoading, setPairLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [mainState,setMainState] = useState<PartikartetReadState<PartikartetPayload> | null>(null);
+  const [pairState,setPairState] = useState<PartikartetReadState<PartikartetPairDetail | null> | null>(null);
+  const [filterOptions,setFilterOptions] = useState<PartikartetFilterOptions | undefined>(undefined);
+  const [mainRetry,setMainRetry] = useState(0);
+  const [pairRetry,setPairRetry] = useState(0);
 
   const mainFilterQuery = useMemo(
     () => partikartetMainFilterQuery(searchParams),
@@ -48,8 +49,16 @@ export function PartikartetClient({ parties }: PartikartetClientProps) {
   const pairB = searchParams.get('pairB')?.trim() || null;
   const sheetOpen = Boolean(pairA && pairB);
 
-  const sheetContextRef = useRef({ sheetOpen, pairA, pairB });
-  sheetContextRef.current = { sheetOpen, pairA, pairB };
+  const mainKey = partikartetMainReadKey(mainFilterQuery,mainRetry);
+  const pairKey = pairA && pairB ? partikartetPairReadKey(mainFilterQuery,pairA,pairB,pairRetry) : null;
+  const currentMain = currentPartikartetRead(mainState,mainKey);
+  const currentPair = pairKey ? currentPartikartetRead(pairState,pairKey) : null;
+  const data = currentMain.status === 'ready' ? currentMain.data : null;
+  const loading = currentMain.status === 'loading';
+  const error = currentMain.status === 'error' ? currentMain.message : null;
+  const pairDetail = currentPair?.status === 'ready' ? currentPair.data : null;
+  const pairLoading = currentPair?.status === 'loading';
+  const pairError = currentPair?.status === 'error' ? currentPair.message : null;
 
   const syncParams = useCallback(
     (patch: Record<string, string | null>) => {
@@ -66,100 +75,72 @@ export function PartikartetClient({ parties }: PartikartetClientProps) {
   useEffect(() => {
     const controller = new AbortController();
     let cancelled = false;
-
     async function loadMain() {
-      setLoading(true);
-      setError(null);
-      const params = partikartetMainApiSearchParams(mainFilterQuery);
+      setMainState({key:mainKey,status:'loading'});
       try {
-        const res = await fetch(partikartetApiUrl(params), {
-          cache: 'no-store',
-          signal: controller.signal,
+        const res = await fetch(partikartetApiUrl(partikartetMainApiSearchParams(mainFilterQuery)), {
+          cache:'no-store',signal:controller.signal,
         });
-        const json = (await res.json()) as PartikartetPayload & { error?: string };
-        if (cancelled) return;
-        if (!res.ok) {
-          setError(json.error ?? 'Kunne ikke laste partikartet');
-          setData(null);
+        const json = (await res.json()) as PartikartetPayload & { error?:string };
+        if (cancelled || controller.signal.aborted) return;
+        if (!res.ok || json.ok !== true) {
+          setMainState({key:mainKey,status:'error',message:typeof json.error === 'string' ? json.error : 'Kunne ikke laste partikartet'});
           return;
         }
-        setData((prev) => {
-          const { sheetOpen: open, pairA: a, pairB: b } = sheetContextRef.current;
-          if (
-            open &&
-            a &&
-            b &&
-            prev?.pairDetail &&
-            !json.pairDetail &&
-            partikartetPairDetailMatchesSelection(prev.pairDetail, a, b)
-          ) {
-            return { ...json, pairDetail: prev.pairDetail };
-          }
-          return json;
-        });
-      } catch (err) {
+        if (!partikartetResponseMatchesQuery(json.filters,mainFilterQuery)) {
+          setMainState({key:mainKey,status:'error',message:'Svar for valgte filtre kunne ikke bekreftes.'});
+          return;
+        }
+        setFilterOptions(json.filterOptions);
+        setMainState({key:mainKey,status:'ready',data:json});
+      } catch {
         if (cancelled || controller.signal.aborted) return;
-        if (err instanceof DOMException && err.name === 'AbortError') return;
-        setError('Kunne ikke laste partikartet');
-        setData(null);
-      } finally {
-        if (!cancelled) setLoading(false);
+        setMainState({key:mainKey,status:'error',message:'Kunne ikke laste partikartet'});
       }
     }
-
     void loadMain();
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [mainFilterQuery]);
-
-  const pairDetail = data?.pairDetail;
+    return () => {cancelled=true;controller.abort();};
+  }, [mainFilterQuery,mainKey]);
 
   useEffect(() => {
-    if (!sheetOpen || !pairA || !pairB) return;
-
-    const selectedA = pairA;
-    const selectedB = pairB;
-    const controller = new AbortController();
-    let cancelled = false;
-
+    if (!pairKey || !pairA || !pairB) return;
+    const key=pairKey;
+    const a=pairA;
+    const b=pairB;
+    const controller=new AbortController();
+    let cancelled=false;
     async function loadPair() {
-      setPairLoading(true);
-      const params = partikartetPairApiSearchParams(mainFilterQuery, selectedA, selectedB);
+      setPairState({key,status:'loading'});
       try {
-        const res = await fetch(partikartetApiUrl(params), {
-          cache: 'no-store',
-          signal: controller.signal,
+        const res=await fetch(partikartetApiUrl(partikartetPairApiSearchParams(mainFilterQuery,a,b)), {
+          cache:'no-store',signal:controller.signal,
         });
-        const json = (await res.json()) as PartikartetPayload;
-        if (!cancelled && !controller.signal.aborted && json.ok) {
-          setData((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  matrix: json.matrix,
-                  rankingsByParty: json.rankingsByParty,
-                  crossBlocSurprises: json.crossBlocSurprises,
-                  comparableVoteringer: json.comparableVoteringer,
-                  voteringsEvaluated: json.voteringsEvaluated,
-                  pairDetail: json.pairDetail,
-                }
-              : json,
-          );
+        const json=(await res.json()) as PartikartetPayload & {error?:string};
+        if (cancelled || controller.signal.aborted) return;
+        if (!res.ok || json.ok !== true) {
+          setPairState({key,status:'error',message:'Kunne ikke hente eksempelvoteringer for valgt par.'});
+          return;
         }
-      } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
-      } finally {
-        if (!cancelled) setPairLoading(false);
+        if (!partikartetResponseMatchesQuery(json.filters,mainFilterQuery)) {
+          setPairState({key,status:'error',message:'Svar for valgte filtre kunne ikke bekreftes.'});
+          return;
+        }
+        const validated=validatePartikartetPairDetail(json.pairDetail,a,b);
+        if (!validated.ok) {
+          setPairState({key,status:'error',message:'Svar for valgt partipar kunne ikke bekreftes.'});
+          return;
+        }
+        // Pair responses never overwrite the current matrix, rankings or
+        // methodology. The exact pair and filter own only their own details.
+        setPairState({key,status:'ready',data:validated.detail});
+      } catch {
+        if (cancelled || controller.signal.aborted) return;
+        setPairState({key,status:'error',message:'Kunne ikke hente eksempelvoteringer for valgt par.'});
       }
     }
     void loadPair();
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [sheetOpen, pairA, pairB, mainFilterQuery]);
+    return () => {cancelled=true;controller.abort();};
+  }, [pairKey,pairA,pairB,mainFilterQuery]);
 
   const matrixCell = useMemo(() => {
     if (!data || !pairA || !pairB) return null;
@@ -174,24 +155,28 @@ export function PartikartetClient({ parties }: PartikartetClientProps) {
       <SurfaceCard className="space-y-4 p-4 sm:p-6">
         <PartikartetIntro />
         <PartikartetFiltersBar
-          filterOptions={data?.filterOptions}
+          filterOptions={filterOptions}
           disabled={loading}
           onChange={(patch) => syncParams(patch)}
         />
+        {data ? <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground" aria-label="Datagrunnlag for valgte filtre">
+          <span>{data.filtersLabel.period}</span>{data.filters.sessionId ? <span>· Sesjon {data.filters.sessionId}</span> : null}{data.filters.committee ? <span>· {data.filters.committee}</span> : null}{data.filters.topic ? <span>· {data.filters.topic}</span> : null}
+        </p> : null}
         {data?.methodology ? (
           <p className="text-sm text-muted-foreground">{data.methodology}</p>
         ) : null}
       </SurfaceCard>
 
       {loading ? (
-        <div className="flex min-h-40 items-center justify-center gap-2 text-muted-foreground">
-          <Loader2 className="size-5 animate-spin" aria-hidden />
+        <div role="status" className="flex min-h-40 items-center justify-center gap-2 text-muted-foreground">
+          <Loader2 className="size-5 animate-spin motion-reduce:animate-none" aria-hidden />
           <span>Henter voteringer fra Stortinget …</span>
         </div>
       ) : null}
 
       {error ? (
-        <EmptyState title="Noe gikk galt" description={error} />
+        <EmptyState tone="error" title="Kunne ikke laste partikartet" description={error}
+          action={<button type="button" onClick={() => setMainRetry(n=>n+1)} className="inline-flex min-h-11 items-center rounded-xl border border-border bg-card px-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">Prøv igjen</button>} />
       ) : null}
 
       {!loading && !error && data?.empty ? (
@@ -248,6 +233,8 @@ export function PartikartetClient({ parties }: PartikartetClientProps) {
         cell={matrixCell}
         detail={pairDetail}
         loading={pairLoading}
+        error={pairError}
+        onRetry={() => setPairRetry(n=>n+1)}
       />
     </div>
   );

@@ -40,8 +40,24 @@ export function PartikartetEnighetskart({
   selectedB,
   onSelectPair,
 }: PartikartetEnighetskartProps) {
-  const [mobileA, setMobileA] = useState(partyIds[0] ?? 'A');
-  const [mobileB, setMobileB] = useState(partyIds[1] ?? 'H');
+  const selectedPairValid = Boolean(selectedA && selectedB && selectedA !== selectedB && partyIds.includes(selectedA) && partyIds.includes(selectedB));
+  const selectedPairKey = selectedPairValid ? JSON.stringify([selectedA,selectedB]) : null;
+  const [draft,setDraft] = useState({
+    key:selectedPairKey,
+    a:selectedPairValid && selectedA ? selectedA : partyIds[0] ?? '',
+    b:selectedPairValid && selectedB ? selectedB : partyIds[1] ?? '',
+  });
+  // Adjust the local draft only when the externally selected pair changes.
+  // The guarded render-time adjustment prevents an intermediate stale chooser.
+  if (draft.key !== selectedPairKey) {
+    setDraft({
+      key:selectedPairKey,
+      a:selectedPairValid && selectedA ? selectedA : draft.a,
+      b:selectedPairValid && selectedB ? selectedB : draft.b,
+    });
+  }
+  const mobileA = partyIds.includes(draft.a) ? draft.a : partyIds[0] ?? '';
+  const mobileB = partyIds.includes(draft.b) ? draft.b : partyIds.find(id => id !== mobileA) ?? '';
 
   const mobileCell = useMemo(
     () => cellFor(matrix, mobileA, mobileB),
@@ -135,7 +151,7 @@ export function PartikartetEnighetskart({
             <span className="text-muted-foreground">Parti 1</span>
             <Select
               value={mobileA}
-              onChange={(event) => setMobileA(event.target.value)}
+              onChange={(event) => setDraft({...draft,a:event.target.value})}
             >
               {partyIds.map((id) => (
                 <option key={id} value={id}>
@@ -148,7 +164,7 @@ export function PartikartetEnighetskart({
             <span className="text-muted-foreground">Parti 2</span>
             <Select
               value={mobileB}
-              onChange={(event) => setMobileB(event.target.value)}
+              onChange={(event) => setDraft({...draft,b:event.target.value})}
             >
               {partyIds.map((id) => (
                 <option key={id} value={id}>
@@ -159,7 +175,7 @@ export function PartikartetEnighetskart({
           </label>
         </div>
         <SurfaceCard className="p-4 text-center">
-          {mobileA === mobileB ? (
+          {!mobileA || !mobileB || mobileA === mobileB ? (
             <p className="text-sm text-muted-foreground">Velg to ulike partier.</p>
           ) : (
             <>
