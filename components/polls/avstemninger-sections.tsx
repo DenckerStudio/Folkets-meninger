@@ -21,11 +21,11 @@ type AvstemningerSectionsProps = {
   closed: AvstemningPollCardItem[];
 };
 
-const SECTION_HEADING_CLASS = 'text-lg font-semibold text-foreground';
+const SECTION_HEADING_CLASS = 'text-base font-semibold text-foreground';
 
 function PollCardGrid({ items }: { items: AvstemningPollCardItem[] }) {
   return (
-    <WebAnimatedGroup as="div" asChild="div" preset="slide" className="grid gap-3 sm:gap-4">
+    <WebAnimatedGroup as="div" asChild="div" preset="slide" className="grid gap-3">
       {items.map((item) => (
         <div key={item.poll.id} data-dashboard-list-item>
           <PollCard poll={item.poll} totals={item.totals} hasVoted={item.hasVoted} />
@@ -56,7 +56,7 @@ function AvstemningClosedSection({ items }: { items: AvstemningPollCardItem[] })
       >
         <span className={SECTION_HEADING_CLASS}>Avsluttet ({items.length})</span>
         <ChevronDown
-          className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+          className="h-4 w-4 shrink-0 text-muted-foreground motion-safe:transition-transform group-open:rotate-180"
           aria-hidden
         />
       </summary>
@@ -79,10 +79,10 @@ function AvstemningClosedSection({ items }: { items: AvstemningPollCardItem[] })
 
 export function AvstemningerSections({ open, actions, closed }: AvstemningerSectionsProps) {
   return (
-    <div className="flex flex-col gap-8 sm:gap-10">
+    <div className="flex flex-col gap-5 sm:gap-6">
       <section aria-labelledby="avstemninger-apne-na-heading">
         <h2 id="avstemninger-apne-na-heading" className={cn(SECTION_HEADING_CLASS, 'mb-3 sm:mb-4')}>
-          Åpne nå
+          Åpne nå <span className="ml-1 font-normal text-muted-foreground">{open.length}</span>
         </h2>
         {open.length === 0 ? (
           <EmptyState
@@ -98,7 +98,7 @@ export function AvstemningerSections({ open, actions, closed }: AvstemningerSect
       {actions.length > 0 ? (
         <section aria-labelledby="avstemninger-aksjoner-heading">
           <h2 id="avstemninger-aksjoner-heading" className={cn(SECTION_HEADING_CLASS, 'mb-3 sm:mb-4')}>
-            Aksjoner
+            Aksjoner <span className="ml-1 font-normal text-muted-foreground">{actions.length}</span>
           </h2>
           <PollCardGrid items={actions} />
         </section>

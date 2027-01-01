@@ -155,17 +155,23 @@ async function listPollRows(
   apply: (select: string) => PromiseLike<{ data: unknown; error: { message?: string } | null }>,
   label: string,
   select = POLL_LIST_SELECT,
+  strict = false,
 ): Promise<PollRow[]> {
   const { data, error } = await apply(select);
   if (error) {
     console.error(`[polls] ${label} failed`, error);
+    if (strict) throw new Error('Kunne ikke hente avstemninger');
     return [];
   }
+  if (strict && !Array.isArray(data)) throw new Error('Ugyldig avstemningsliste');
   return Array.isArray(data) ? (data as PollRow[]) : [];
 }
 
-export async function listOpenPolls(limit = 30): Promise<PublicPoll[]> {
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return [];
+export async function listOpenPolls(limit = 30, options?: { strict?: boolean }): Promise<PublicPoll[]> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    if (options?.strict) throw new Error('Avstemninger er utilgjengelige');
+    return [];
+  }
   const service = getServiceSupabase();
   const rows = await listPollRows(
     (select) =>
@@ -177,6 +183,8 @@ export async function listOpenPolls(limit = 30): Promise<PublicPoll[]> {
         .order('created_at', { ascending: false })
         .limit(limit),
     'listOpenPolls',
+    POLL_LIST_SELECT,
+    options?.strict,
   );
   return rows.map(mapPublicPollRow).filter(isShareablePoll);
 }

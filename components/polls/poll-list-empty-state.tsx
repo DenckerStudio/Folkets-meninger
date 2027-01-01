@@ -2,7 +2,6 @@ import Link from 'next/link';
 import { Vote } from 'lucide-react';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
-import { pollBallotSlugPhrase } from '@/lib/polls/ballot-buttons';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
@@ -19,7 +18,7 @@ export function PollListEmptyState({ className }: PollListEmptyStateProps) {
       <EmptyState
         icon={<Vote className="h-10 w-10 text-muted-foreground" strokeWidth={1.5} aria-hidden />}
         title="Ingen avstemninger er publisert ennå"
-        description={`Nasjonale ${pollBallotSlugPhrase()}-avstemninger vises her når en mening i Folkets meninger får nok popularitet. Inntil da kan du lese saker under Saker.`}
+        description="Nye avstemninger vises her når de publiseres. I mellomtiden kan du utforske og følge Stortingets saker."
         action={
           <Link
             href={routes.saker}

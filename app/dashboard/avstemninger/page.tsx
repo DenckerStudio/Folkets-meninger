@@ -1,3 +1,6 @@
+import Link from 'next/link';
+import { EmptyState } from '@/components/dashboard/empty-state';
+import { routes } from '@/lib/routes';
 import { DashboardPage } from '@/components/dashboard/dashboard-page';
 import { PageHeader } from '@/components/page-header';
 import {
@@ -10,7 +13,7 @@ import { getPollTotals, getUserHasVotedOnPolls, listOpenPolls } from '@/lib/poll
 import { getServerSupabase } from '@/lib/supabase-server';
 import { redactPollTotalsForViewer } from '@/lib/polls/poll-distribution-reveal';
 import { isPollVotingOpen } from '@/lib/polls/format';
-import { pollBallotRunningTextPhrase, pollBallotSlugPhrase } from '@/lib/polls/ballot-buttons';
+import { pollBallotRunningTextPhrase } from '@/lib/polls/ballot-buttons';
 import { buildPageMetadata } from '@/lib/seo/metadata';
 
 export const dynamic = 'force-dynamic';
@@ -44,7 +47,22 @@ async function enrichPollCards(
 }
 
 export default async function AvstemningerPage() {
-  const polls = await listOpenPolls(40);
+  // Only this page distinguishes failed list reads from genuinely empty publication.
+  const polls = await listOpenPolls(40, { strict: true }).catch(() => null);
+  if (polls === null) {
+    return (
+      <DashboardPage className="space-y-5">
+        <PageHeader title="Avstemninger" description="Les, forstå og delta i nasjonale avstemninger." tourMobileId="avstemninger" />
+        <EmptyState
+          compact
+          tone="error"
+          title="Kunne ikke hente avstemningene"
+          description="Prøv igjen om litt. Du kan fortsatt utforske sakene."
+          action={<Link href={routes.saker} className="inline-flex min-h-11 items-center rounded-lg border border-border bg-card px-4 text-sm font-semibold hover:bg-muted">Se saker</Link>}
+        />
+      </DashboardPage>
+    );
+  }
   const supabase = await getServerSupabase();
   const {
     data: { user },
@@ -61,14 +79,14 @@ export default async function AvstemningerPage() {
   const closed = mapGrouped(grouped.closed);
 
   return (
-    <DashboardPage>
+    <DashboardPage className="space-y-5">
       <PageHeader
         title="Avstemninger"
-        description={`Nasjonale ${pollBallotSlugPhrase()}-avstemninger som løftes fra Folkets Meninger når en mening får nok popularitet.`}
+        description="Les om spørsmålene, delta i åpne avstemninger og se resultatene av avsluttede avstemninger."
         tourMobileId="avstemninger"
       />
       {withTotals.length === 0 ? (
-        <PollListEmptyState />
+        <PollListEmptyState className="min-h-0" />
       ) : (
         <AvstemningerSections open={open} actions={actions} closed={closed} />
       )}

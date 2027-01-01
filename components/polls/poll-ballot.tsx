@@ -102,13 +102,15 @@ export function PollBallot({
   return (
     <section
       data-poll-ballot=""
-      className={cn('rr-mask', !compact && 'rounded-2xl border border-border bg-card p-5 shadow-sm')}
+      className={cn('rr-mask', !compact && 'rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5')}
     >
       {compact ? null : (
         <>
-          <h2 className="text-base font-semibold text-foreground">Hva mener du?</h2>
+          <h2 className="text-lg font-semibold text-foreground">{votingOpen ? 'Hva mener du?' : 'Resultat'}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {pollBallotRunningTextPhraseSentenceStart()}. Stemmen telles i samlet statistikk uten navn.
+            {votingOpen
+              ? `${pollBallotRunningTextPhraseSentenceStart()}. Stemmen telles i samlet statistikk uten navn.`
+              : 'Resultatet viser stemmene som ble avgitt i denne avstemningen.'}
           </p>
           <NonRepresentativeNotice count={totals.total} countLabel="stemmer" countLabelSingular="stemme" className="mt-2" />
           <PollMethodologyLink className="mt-2" />
@@ -171,7 +173,7 @@ export function PollBallot({
           .
         </p>
       ) : null}
-      {error ? <p className="mt-3 text-sm text-destructive">{error}</p> : null}
+      {error ? <p role="alert" className="mt-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p> : null}
     </section>
   );
 }
