@@ -64,8 +64,6 @@ import { getSakDocumentsWithStatus } from '@/lib/stortinget-document-ingest';
 import Image from 'next/image';
 import { getPersonbildeUrl } from '@/lib/stortinget-utils';
 
-import { SAK_PAGE_TYPE_LABELS } from '@/lib/sak/sak-page-presentation';
-
 export type SakPageBundle = {
   sak: import('@/lib/stortinget').SakListItem;
   detail: StortingetSakDetail;

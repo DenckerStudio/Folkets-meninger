@@ -44,7 +44,7 @@ import { loadPublishedSimilarIssueLinks } from '@/lib/issue-content-drafts/simil
 import { parseSakSprakParam } from '@/lib/issue-translations/parse-sprak-param';
 import { getPublishedIssueTranslations } from '@/lib/issue-translations/published.server';
 import { resolveSakSprakView } from '@/lib/issue-translations/resolve-sak-sprak-view';
-import { SAK_PAGE_TYPE_LABELS, sakShareDescription } from '@/lib/sak/sak-page-presentation';
+import { getSakPageTypeLabel, sakShareDescription } from '@/lib/sak/sak-page-presentation';
 import {
   resolveSakTitleDisplay,
   resolveStortingetOfficialTitle,
@@ -210,10 +210,7 @@ export default async function SakPage({
   const pageHeading = sprakView.heading || 'Stortingssak';
   const officialTitleUnderHeading = sprakView.officialTitle;
 
-  const sakType =
-    detailedContent?.type != null
-      ? SAK_PAGE_TYPE_LABELS[detailedContent.type] || `Type ${detailedContent.type}`
-      : null;
+  const sakType = getSakPageTypeLabel(detailedContent?.type);
 
   const partyPromises =
     !isDedicatedResearchSak
