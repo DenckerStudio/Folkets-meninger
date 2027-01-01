@@ -18,7 +18,7 @@ function SimilarSakRow({
   current: SimilarSakFacets | null;
 }) {
   const meta = [item.sesjon, item.statusLabel].filter(Boolean).join(' · ');
-  const reasons = buildSimilarSakReasons(current, item.facets);
+  const reasons = item.topicEvidence?.length ? item.topicEvidence : buildSimilarSakReasons(current, item.facets);
 
   return (
     <Link
