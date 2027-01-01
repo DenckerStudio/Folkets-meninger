@@ -4,6 +4,7 @@ import { DashboardPage } from '@/components/dashboard/dashboard-page';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { PageHeader } from '@/components/page-header';
 import HoringerKalender from '@/components/kalender/horinger-kalender';
+import { dedupeWrittenDeadlineEventsForDisplay } from '@/lib/kalender-display';
 import { hearingsToKalenderEvents, toKalenderEventDto } from '@/lib/kalender-events';
 import { resolveKalenderSiteOrigin, STORTINGET_HORINGER_ICS_URL } from '@/lib/kalender-ics';
 import { routes } from '@/lib/routes';
@@ -23,7 +24,7 @@ export default async function KalenderPage() {
   let events: ReturnType<typeof toKalenderEventDto>[] = [];
   try {
     const hearings = await fetchStortingetHoringer();
-    events = hearingsToKalenderEvents(hearings).map(toKalenderEventDto);
+    events = dedupeWrittenDeadlineEventsForDisplay(hearingsToKalenderEvents(hearings).map(toKalenderEventDto), hearings);
   } catch (error) {
     loadFailed = true;
     console.error('Error fetching calendar hearings:', error);
