@@ -7,11 +7,11 @@ export const dynamic = 'force-dynamic';
 export default async function AdminVarslerPage() {
   await requireAdminPage(adminHubRoutes.varsler);
   return (
-    <div className="space-y-2">
+    <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Varsler</h1>
         <p className="text-muted-foreground">
-          Innboks, push-innstillinger og typer du vil motta.
+          Felles varselinnboks og dine personlige varselinnstillinger.
         </p>
       </div>
       <AdminVarslerClient />
