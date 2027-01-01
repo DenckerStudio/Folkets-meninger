@@ -14,6 +14,13 @@ export function buildOpinionInnspillPackage(input: {
   hearing?: OpinionInnspillHearingLink | null;
   generatedAt?: string;
 }): OpinionInnspillPackage {
+  // An existing hearing association must be re-verified, never silently replaced.
+  // Throw before the caller can send a report or mark the package as complete.
+  const linkedId = input.innspill.stortingetHearingId;
+  if (linkedId && input.hearing?.id !== linkedId) {
+    throw new Error('Den tilknyttede høringen kunne ikke verifiseres');
+  }
+
   const points = input.opinion.points.map((point) => ({
     stance: point.stance,
     text: point.text,
@@ -28,10 +35,11 @@ export function buildOpinionInnspillPackage(input: {
       title: input.sakTitle,
     },
     hearing: {
-      id: input.hearing?.id ?? input.innspill.stortingetHearingId,
+      id: input.hearing?.id ?? null,
       title: input.hearing?.title ?? null,
       komite: input.hearing?.komite ?? null,
-      deadlineAt: input.hearing?.deadlineAt ?? input.innspill.hearingDeadlineAt,
+      // Never reuse a recorded deadline when the current official source has none.
+      deadlineAt: input.hearing?.deadlineAt ?? null,
     },
     proposal: {
       id: input.innspill.opinionId,
