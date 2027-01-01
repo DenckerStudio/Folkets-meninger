@@ -73,4 +73,8 @@ assert.match(loader, /import 'server-only'/);
 assert.match(loader, /\.from\('stortinget_issues'\)/);
 assert.match(loader, /\.from\('stortinget_hearings'\)/);
 assert.doesNotMatch(loader, /getServiceSupabase|\.insert\(|\.update\(|\.delete\(|\.upsert\(|generateWithAnswerLlm|createBlogDraft/);
+const candidateSection = readFileSync(join(process.cwd(), 'components/admin/editorial-insight/official-candidates-section.tsx'), 'utf8');
+assert.match(candidateSection, /item.kind === 'case'/);
+assert.match(candidateSection, /item.kind === 'hearing'/);
+assert.match(candidateSection, /<QuietDisclosure[\s\S]*<CandidateList candidates=\{remaining\}/);
 console.log('official-candidates.test.ts: ok');
