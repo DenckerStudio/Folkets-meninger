@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   sakOversiktRelatertTocLabel,
+  confirmedTopicAroundShowsInToc,
   shouldShowSakOversiktRelatertAnchor,
   similarIssuesShowsInToc,
   topicAroundShowsInToc,
@@ -53,6 +54,21 @@ assert.equal(
 
 assert.equal(topicAroundShowsInToc(false), false);
 assert.equal(topicAroundShowsInToc(true), true);
+assert.equal(confirmedTopicAroundShowsInToc(true, false), false);
+assert.equal(confirmedTopicAroundShowsInToc(false, true), false);
+assert.equal(confirmedTopicAroundShowsInToc(true, true), true);
+assert.equal(sakOversiktRelatertTocLabel({
+  hasRelaterteSaker: false, similarShowsSection: false,
+  hasTopicAround: confirmedTopicAroundShowsInToc(true, false),
+}), null);
+assert.equal(sakOversiktRelatertTocLabel({
+  hasRelaterteSaker: false, similarShowsSection: true,
+  hasTopicAround: confirmedTopicAroundShowsInToc(true, false),
+}), 'Liknende saker');
+assert.equal(sakOversiktRelatertTocLabel({
+  hasRelaterteSaker: false, similarShowsSection: false,
+  hasTopicAround: confirmedTopicAroundShowsInToc(true, true),
+}), 'Søk rundt temaet');
 
 assert.equal(similarIssuesShowsInToc({ loadStatus: 'ok', itemCount: 0 }), false);
 assert.equal(similarIssuesShowsInToc({ loadStatus: 'error', itemCount: 0 }), true);
