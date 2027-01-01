@@ -67,7 +67,9 @@ export type FrontpageSakCard = {
 
 export type FrontpageVoteringStripItem = {
   issueId: string;
-  title: string;
+  voteId: number;
+  caseTitle: string;
+  voteTopic: string;
   href: string;
   outcomeLabel: 'Vedtatt' | 'Forkastet';
   antallFor: number;
@@ -234,24 +236,49 @@ export function mapVoteringToStripItem(
   issue: { id: string; title: string | null; votedAt: Date },
   primary: SakVotering | null,
 ): FrontpageVoteringStripItem | null {
-  if (!primary || typeof primary.vedtatt !== 'boolean') return null;
-  const antallFor = primary.antall_for;
-  const antallMot = primary.antall_mot;
+  if (!primary) return null;
+  const detail = readFrontpageRecordedVote(issue.id, primary);
+  if (!detail || !issue.title?.trim()) return null;
+
+  // A case can contain many votes on individual amendments, sections and the law as a whole.
+  // Keep the official vote topic separate from the case title; the outcome applies only to this vote.
+  return {
+    issueId: issue.id,
+    voteId: primary.votering_id,
+    caseTitle: issue.title.trim(),
+    voteTopic: detail.topic,
+    href: routes.sak(issue.id),
+    outcomeLabel: primary.vedtatt ? 'Vedtatt' : 'Forkastet',
+    antallFor: detail.antallFor,
+    antallMot: detail.antallMot,
+    votedAtLabel: formatDateNb(new Date(detail.votedAtMs)),
+  };
+}
+
+function readFrontpageRecordedVote(issueId: string, vote: SakVotering) {
+  if (!Number.isSafeInteger(vote.votering_id) || vote.votering_id <= 0 ||
+      (vote.sak_id != null && String(vote.sak_id) !== issueId) ||
+      typeof vote.vedtatt !== 'boolean') return null;
+  const topic = typeof vote.votering_tema === 'string' ? vote.votering_tema.trim() : '';
+  if (!topic || !/[a-zæøå0-9]/i.test(topic)) return null;
+  const antallFor = vote.antall_for;
+  const antallMot = vote.antall_mot;
   if (typeof antallFor !== 'number' || typeof antallMot !== 'number' ||
       !Number.isSafeInteger(antallFor) || !Number.isSafeInteger(antallMot) ||
       antallFor < 0 || antallMot < 0 || antallFor + antallMot <= 0) return null;
   // The selected recorded vote's timestamp is authoritative, not another event on the case.
-  const votedAtMs = sakVoteringTimeMs(primary);
-  if (votedAtMs == null || !issue.title?.trim()) return null;
-  return {
-    issueId: issue.id,
-    title: issue.title.trim(),
-    href: routes.sak(issue.id),
-    outcomeLabel: primary.vedtatt ? 'Vedtatt' : 'Forkastet',
-    antallFor,
-    antallMot,
-    votedAtLabel: formatDateNb(new Date(votedAtMs)),
-  };
+  const votedAtMs = sakVoteringTimeMs(vote);
+  if (votedAtMs == null) return null;
+  return { topic, antallFor, antallMot, votedAtMs };
+}
+
+export function selectFrontpageRecordedVote(issueId: string, list: SakVotering[], now: Date): SakVotering | null {
+  const until = now.getTime();
+  const from = until - FRONTPAGE_VOTERING_LOOKBACK_MS;
+  return pickPrimaryVotering(list.filter((vote) => {
+    const detail = readFrontpageRecordedVote(issueId, vote);
+    return detail != null && detail.votedAtMs >= from && detail.votedAtMs <= until;
+  }));
 }
 
 export function shapeVoteringStripItems(
@@ -424,11 +451,7 @@ async function loadRecentlyVotedIssueCandidates(
 
 async function loadPrimaryVotering(issueId: string, now: Date): Promise<SakVotering | null> {
   const list = await fetchSakVoteringer(issueId);
-  const from = now.getTime() - FRONTPAGE_VOTERING_LOOKBACK_MS;
-  return pickPrimaryVotering(list.filter((vote) => {
-    const time = sakVoteringTimeMs(vote);
-    return time != null && time >= from && time <= now.getTime() && typeof vote.vedtatt === 'boolean';
-  }));
+  return selectFrontpageRecordedVote(issueId, list, now);
 }
 
 async function loadVoteringStrip(now = new Date()): Promise<{
