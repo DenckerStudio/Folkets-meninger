@@ -35,6 +35,9 @@ export function SakRelatedSakerHoringer({ items, className }: SakRelatedSakerHor
                 <p className="text-sm font-medium text-foreground line-clamp-2 group-hover:text-brand">
                   {item.title}
                 </p>
+                {item.kind === 'sak' && item.topicEvidence.length ? (
+                  <p className="mt-1 text-xs text-muted-foreground">{item.topicEvidence.join(' · ')}</p>
+                ) : null}
                 {item.kind === 'horing' && item.subtitle ? (
                   <p className="mt-0.5 text-xs text-muted-foreground">{item.subtitle}</p>
                 ) : null}

@@ -5,9 +5,9 @@ import {
   PARTY_PROMISE_DEFAULT_PERIOD,
   POLITICIAN_HISTORY_PARTY_PROMISES_LIMIT,
 } from '@/lib/party-promises/constants';
-import { escapePostgrestIlikePattern } from '@/lib/party-promises/list-params';
+import type { OfficialRelatedEvidence, RelatedSourceMatch } from '@/lib/sak/official-related-evidence';
 import {
-  buildSakPartyPromiseTopicFilter,
+  buildSakPartyPromiseSourceFilter,
   filterPartyPromisesForSak,
 } from '@/lib/party-promises/topic-match';
 
@@ -23,6 +23,8 @@ export type PublicPartyPromise = {
   summary: string | null;
   page_number: number | null;
 };
+
+export type PublicSakPartyPromise = PublicPartyPromise & { evidence: RelatedSourceMatch };
 
 const PUBLIC_SELECT =
   'id, party_code, party_name, period, program_title, source_url, chapter, topic_tags, promise_text, summary, page_number';
@@ -69,43 +71,29 @@ function mapPublicPartyPromise(row: PartyPromiseRow): PublicPartyPromise | null 
   };
 }
 
-export async function loadPartyPromisesForSak(args: {
-  title: string;
-  tags: string[];
-  category: string | null;
-  limit?: number;
-}): Promise<PublicPartyPromise[]> {
-  const topicFilter = buildSakPartyPromiseTopicFilter(args);
-  if (!topicFilter) return [];
-
-  const limit = Math.min(Math.max(args.limit ?? 12, 1), 24);
-  const supabase = getAnonSupabase();
-  const pattern = `%${escapePostgrestIlikePattern(topicFilter)}%`;
-  const quoted = `"${pattern.replace(/"/g, '""')}"`;
-
-  const { data, error } = await supabase
-    .from('party_promises')
-    .select(PUBLIC_SELECT)
-    .eq('period', PARTY_PROMISE_DEFAULT_PERIOD)
-    .or(
-      `promise_text.ilike.${quoted},summary.ilike.${quoted},chapter.ilike.${quoted},program_title.ilike.${quoted}`,
-    )
-    .order('created_at', { ascending: false })
-    .limit(60);
-
-  if (error || !data) {
-    const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
-    if (code !== '42P01') {
-      console.warn('[party-promises/public] sak load failed', error?.message);
-    }
+export async function loadPartyPromisesForSak(
+  context: OfficialRelatedEvidence,
+  limit = 12,
+): Promise<PublicSakPartyPromise[]> {
+  const sourceFilter = buildSakPartyPromiseSourceFilter(context.officialTitle);
+  if (!sourceFilter) return [];
+  try {
+    const supabase = getAnonSupabase();
+    const { data, error } = await supabase
+      .from('party_promises')
+      .select(PUBLIC_SELECT)
+      .eq('period', PARTY_PROMISE_DEFAULT_PERIOD)
+      .or(sourceFilter)
+      .order('created_at', { ascending: false })
+      .limit(60).abortSignal(AbortSignal.timeout(2500));
+    if (error || !Array.isArray(data)) return [];
+    const mapped = (data as PartyPromiseRow[])
+      .map(mapPublicPartyPromise)
+      .filter((row): row is PublicPartyPromise => row !== null);
+    return filterPartyPromisesForSak(mapped, context).slice(0, Math.min(Math.max(limit, 1), 24));
+  } catch {
     return [];
   }
-
-  const mapped = (data as PartyPromiseRow[])
-    .map(mapPublicPartyPromise)
-    .filter((row): row is PublicPartyPromise => row !== null);
-
-  return filterPartyPromisesForSak(mapped, { topicFilter, tags: args.tags }).slice(0, limit);
 }
 
 export async function loadPartyPromisesForPoliticianParty(

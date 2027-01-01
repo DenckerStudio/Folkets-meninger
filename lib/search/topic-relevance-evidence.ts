@@ -3,7 +3,7 @@
  * Generic parliamentary formulae and common verbs do not establish a topic link.
  * We abstain on weak evidence rather than turn retrieval rank into a factual claim.
  */
-const GENERIC = new Set(`representantforslag representant representanter stortingsrepresentant stortingsrepresentantene stortinget storting stortingsmelding regjering regjeringen departement departementet komite komiteen innstilling innstillingen tilråding forslag forslaget lovforslag lovendring lovendringer endring endringer endre styrke styrking sikre sikring fremme fremming legge tilrette tilrettelegging bedre bedring øke redusere redusert økning gjennomføre gjennomføring bidra umiddelbart nødvendige nødvendighet konkrete tiltak tiltakene politisk nasjonal nasjonale norsk norske norge landet situasjon vurdering vurderinger arbeid medvirkning krav regler regelverk ordning ordninger forhold rettigheter utvikling videreføre videreføring`.split(/\s+/u));
+const GENERIC = new Set(`representantforslag representant representanter representantane stortingsrepresentant stortingsrepresentantene stortingsrepresentantane stortinget storting stortingsmelding regjering regjeringen departement departementet komite komiteen innstilling innstillingen tilråding forslag forslaget lovforslag lovendring lovendringer endring endringer endre styrke styrking sikre sikring fremme fremming legge tilrette tilrettelegging bedre bedring øke redusere redusert økning gjennomføre gjennomføring bidra umiddelbart nødvendige nødvendighet konkrete tiltak tiltakene politisk nasjonal nasjonale norsk norske norge landet situasjon vurdering vurderinger arbeid medvirkning krav regler regelverk ordning ordninger forhold rettigheter utvikling videreføre videreføring myndighet myndigheter myndighetene kapasitet forutsigbarhet forutsigbarheten virkelige verdier tilbake flytte største norges`.split(/\s+/u));
 
 function stem(word: string): string {
   // Only remove common inflectional endings on longer tokens. Avoid short prefix matches.
@@ -26,7 +26,7 @@ function terms(text: string): Map<string,string> {
 
 /** Strip official boilerplate and proposal-author preamble before matching the subject. */
 function subjectTitle(text: string): string {
-  return text.replace(/^\s*(?:representantforslag(?:\s+fra\s+[^:]*?)?|forslag|proposisjon|innstilling)\s+om\s+/iu, '').trim();
+  return text.replace(/^\s*(?:representantforslag(?:\s+(?:fra|frå)\s+[^:]*?)?|forslag|proposisjon|innstilling)\s+om\s+/iu, '').trim();
 }
 
 /** Two distinct substantive terms in both the candidate title and displayed excerpt. */
@@ -45,4 +45,26 @@ export function sharedSubstantiveTitleTerms(title: string, candidateTitle: strin
   const b = terms(subjectTitle(candidateTitle));
   const shared = [...a].filter(([key]) => b.has(key));
   return shared.length >= 2 ? shared.map(([,original]) => original).slice(0, 3) : [];
+}
+
+/** Safe lexical lookup hints from an official title, not relevance evidence by themselves. */
+export function substantiveTitleSearchTerms(title: string): string[] {
+  return [...terms(subjectTitle(title)).keys()].slice(0, 6);
+}
+
+/** An actual program-text quote and an official case excerpt share two substantive words,
+ * of which at least one is also a salient term in the official case title. */
+export function sourceAnchoredQuoteEvidence(input: { title: string; excerpt: string; quote: string }): string[] {
+  const title = terms(subjectTitle(input.title));
+  const excerpt = terms(input.excerpt);
+  const quote = terms(input.quote);
+  const shared = [...quote].filter(([key]) => excerpt.has(key));
+  const anchors = shared.filter(([key]) => title.has(key));
+  if (shared.length < 2 || anchors.length === 0) return [];
+  return [...anchors, ...shared.filter(([key]) => !title.has(key))].slice(0, 3).map(([,original]) => original);
+}
+
+export function sharesSubstantiveTitleAnchor(title: string, quote: string): boolean {
+  const source = terms(subjectTitle(title));
+  return [...terms(quote).keys()].some(key => source.has(key));
 }
