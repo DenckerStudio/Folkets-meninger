@@ -78,10 +78,26 @@ test('sakssiden prioriterer tittel og forståelse, med tilgjengelige detaljer p�
     await expect(page.getByRole('link', { name: 'Se på stortinget.no' })).toBeVisible();
     const navigation = page.getByRole('navigation', { name: 'Hopp til deler av saksbriefen' });
     await expect(navigation).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Hopp til deler av saksbriefen' })).toHaveCount(1);
+    await expect(page.getByRole('tablist', { name: 'Sakfaner' })).toHaveCount(0);
+    await expect(navigation.getByRole('link', { name: 'Oversikt' })).toBeVisible();
+    await expect(navigation.getByRole('link', { name: 'Stortinget' })).toBeVisible();
+    await expect(navigation.getByRole('link', { name: 'Konsekvens' })).toBeVisible();
     await expect(navigation.getByRole('link', { name: 'Dokumenter' })).toHaveAttribute('href', `/dashboard/sak/${SAK_WITH_DATA}?fane=dokumenter#saksbrief-dokumenter`);
     await expect(navigation.getByRole('link', { name: 'Diskusjon' })).toHaveAttribute('href', `/dashboard/sak/${SAK_WITH_DATA}?fane=diskusjon#saksbrief-dokumenter`);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     expect(overflow).toBe(false);
+    await navigation.getByRole('link', { name: 'Dokumenter' }).click();
+    await expect(page.locator('#sak-fane-dokumenter')).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('#sak-fane-dokumenter')).toBeInViewport({ timeout: 15_000 });
+    await expect(page.getByRole('navigation', { name: 'Hopp til deler av saksbriefen' })).toBeInViewport({ ratio: 0.5 });
+    await expect(page.getByRole('navigation', { name: 'Hopp til deler av saksbriefen' }).getByRole('link', { name: 'Dokumenter' })).toHaveAttribute('aria-current', 'location');
+    await expect(page.getByRole('tablist', { name: 'Sakfaner' })).toHaveCount(0);
+    await page.getByRole('navigation', { name: 'Hopp til deler av saksbriefen' }).getByRole('link', { name: 'Diskusjon' }).click();
+    await expect(page.locator('#sak-fane-diskusjon')).toBeVisible({ timeout: 60_000 });
+    await page.getByRole('navigation', { name: 'Hopp til deler av saksbriefen' }).getByRole('link', { name: 'Oversikt' }).click();
+    await expect(page.locator('#sak-fane-oversikt')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('tablist', { name: 'Sakfaner' })).toHaveCount(0);
     // Read only; no votes, comments or report submission.
   }
 });

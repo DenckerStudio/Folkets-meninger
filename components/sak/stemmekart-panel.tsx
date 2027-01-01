@@ -150,7 +150,7 @@ export function StemmekartPanel({ bundle }: { bundle: StemmekartBundle }) {
     <section
       id={SAKSBRIEF_STEMMEKART_ANCHOR_ID}
       aria-labelledby="stemmekart-overskrift"
-      className="scroll-mt-24 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6"
+      className="scroll-mt-below-sak-tabs rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>

@@ -51,10 +51,10 @@ import { isTopicAroundSearchEnabled } from '@/lib/search/topic-around-enabled';
 import { SakMeningerSection } from '@/components/sak/sak-meninger-section';
 import { SakStortingetPollAggregateSection } from '@/components/sak/sak-stortinget-poll-aggregate-section';
 import {
-  loadSakArgumentsBundle,
   sakArgumentsHasContent,
 } from '@/lib/sak/arguments/load-sak-arguments';
 import { parseSakPageTabParam, type SakPageTabId } from '@/lib/sak/sak-page-tabs';
+import type { SakArgumentsBundle } from '@/lib/sak/arguments/types';
 import { SakOversiktShell } from '@/components/sak/sak-oversikt-shell';
 import type { SakOversiktTocEntry } from '@/components/sak/sak-oversikt-toc';
 import { SakImpactExcerpt } from '@/components/sak/sak-impact-excerpt';
@@ -73,12 +73,14 @@ export type SakPageBundle = {
 export async function SakPageDeferred({
   bundle,
   initialTab,
+  argumentsPromise,
   initialDocumentId,
   openStortingetPoll,
   storedSummary,
 }: {
   bundle: SakPageBundle;
   initialTab: ReturnType<typeof parseSakPageTabParam>;
+  argumentsPromise: Promise<SakArgumentsBundle>;
   initialDocumentId?: string;
   openStortingetPoll: Awaited<ReturnType<typeof findOpenStortingetPollForIssue>>;
   storedSummary: StoredAiSummary | null;
@@ -97,9 +99,7 @@ export async function SakPageDeferred({
     isDedicatedResearchSak
       ? Promise.resolve({ status: 'ok' as const, items: [] })
       : fetchSimilarSakerWithStatus(sak.id),
-    isDedicatedResearchSak
-      ? Promise.resolve({ for: [], mot: [], emptyMessage: null })
-      : loadSakArgumentsBundle(sak.id),
+    argumentsPromise,
   ]);
 
   const hiddenSakTabIds = new Set<SakPageTabId>();
@@ -211,7 +211,6 @@ export async function SakPageDeferred({
 
       <SakPageTabs
         initialTab={initialTab}
-        documentCount={documents.length}
         hiddenTabIds={hiddenSakTabIds}
         oversikt={
           <SakOversiktShell toc={oversiktToc} relatedToc={relatedTocInput}>
