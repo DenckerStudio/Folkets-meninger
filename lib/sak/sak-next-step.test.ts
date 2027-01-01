@@ -61,7 +61,17 @@ const actions = buildSakNextStepActions(
 );
 
 assert.equal(actions[0]?.kind, 'share');
-assert.equal(actions[1]?.kind, 'explore');
+assert.equal(actions[1]?.kind, 'discussion');
+assert.deepEqual(actions[1], {
+  kind: 'discussion',
+  href: '/dashboard/sak/103102?fane=diskusjon',
+  label: 'Les og diskuter saken',
+});
+assert.equal(actions[2]?.kind, 'explore');
+for (const hints of [baseHints, { ...baseHints, isDedicatedResearchSak: true }]) {
+  const steps = buildSakNextStepActions(hints, '103102');
+  assert.ok(steps.some((step) => step.kind === 'discussion'));
+}
 const similarSection = actions.find((a) => a.kind === 'similar-section');
 assert.ok(similarSection && similarSection.kind === 'similar-section');
 assert.match(similarSection.href, new RegExp(`#${SAK_OVERSIKT_RELATERT_ANCHOR_ID}$`));

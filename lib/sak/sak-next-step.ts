@@ -1,12 +1,14 @@
 import type { SakOutcomeKind } from '@/lib/sak/sak-outcome';
 import { SAK_OVERSIKT_RELATERT_ANCHOR_ID } from '@/lib/sak/sak-oversikt-related-toc';
 import { routes } from '@/lib/routes';
+import { sakPageTabHref } from '@/lib/sak/sak-page-tabs';
 
 export const SAK_FOLK_VS_STORTINGET_ANCHOR_ID = 'sak-folk-vs-stortinget';
 
 export type SakNextStepKind =
   | 'share'
   | 'explore'
+  | 'discussion'
   | 'similar-section'
   | 'party-votes';
 
@@ -25,6 +27,7 @@ export type SakNextStepHints = {
 export type SakNextStepAction =
   | { kind: 'share' }
   | { kind: 'explore'; href: string }
+  | { kind: 'discussion'; href: string; label: string }
   | { kind: 'similar-section'; href: string; label: string }
   | { kind: 'similar-item'; href: string; title: string }
   | { kind: 'party-votes'; href: string; label: string };
@@ -50,6 +53,7 @@ export function resolveOptionalSakNextSteps(hints: SakNextStepHints): SakNextSte
 export function buildSakNextStepActions(hints: SakNextStepHints, sakId: string): SakNextStepAction[] {
   const actions: SakNextStepAction[] = [
     { kind: 'share' },
+    { kind: 'discussion', href: sakPageTabHref(routes.sak(sakId), 'diskusjon'), label: 'Les og diskuter saken' },
     { kind: 'explore', href: routes.saker },
   ];
 

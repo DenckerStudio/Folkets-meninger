@@ -227,6 +227,7 @@ jobs:
           npx playwright test e2e/onboarding-profile-tour.spec.ts
           npx playwright test e2e/formbricks-phase1.spec.ts
           npx playwright test e2e/sak-share-single-entry.spec.ts
+          npx playwright test e2e/sak-discussion-journey.spec.ts
           CI=1 FM_PWA_E2E_REUSE_SERVER=1 npm run test:e2e:pwa-offline
       - name: fm-admin build og Playwright (publiseringsstudio-faner)
         env:
