@@ -20,7 +20,7 @@ test('Utforsk only resolves bounded anonymous public rows in relevance order', a
     const url = new URL(request.url);
     switch (url.pathname) {
       case '/rest/v1/rpc/check_api_rate_limit':
-        return Response.json(true);
+        return Response.json({ ok: true, remaining: 0, retryAfterSeconds: 0 });
       case '/api/embed':
         return embeddingAvailable
           ? Response.json({ embedding: Array(1024).fill(0.1) })
