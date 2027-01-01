@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import React, { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { FrontpageVoteringStrip } from '@/components/frontpage/frontpage-votering-strip';
+import { FrontpageHeroSection } from '@/components/frontpage/frontpage-hero-section';
 import type { SakVotering } from '@/lib/alignment/types';
 import type { BlogPostPublic } from '@/lib/blog/types';
 import type { OpinionListItem } from '@/lib/opinions/types';
@@ -8,6 +12,7 @@ import { FRONTPAGE_EDITORIAL_MAX_AGE_MS } from '@/lib/landing/frontpage-copy';
 import {
   buildSecondarySakCards,
   mapVoteringToStripItem,
+  selectFrontpageRecordedVote,
   pickFeaturedHero,
   shapeFrontpagePollCards,
   shapeClosedPollCards,
@@ -17,6 +22,9 @@ import {
   sortOpinionsByEngagement,
 } from '@/lib/landing/frontpage-data';
 import { routes } from '@/lib/routes';
+
+// tsx's standalone JSX transform (as in the other component render tests).
+(globalThis as typeof globalThis & { React: typeof React }).React = React;
 
 const baseSak = (overrides: Partial<SakListItem> = {}): SakListItem => ({
   id: '100',
@@ -94,6 +102,89 @@ assert.equal(mapVoteringToStripItem({ id: '50', title: 'Sak', votedAt: new Date(
 assert.equal(mapVoteringToStripItem({ id: '50', title: 'Sak', votedAt: new Date() }, { ...votering, antall_mot: undefined }), null);
 assert.equal(mapVoteringToStripItem({ id: '50', title: 'Sak', votedAt: new Date() }, { ...votering, votering_tid: null }), null);
 assert.equal(mapVoteringToStripItem({ id: 'x', title: null, votedAt: new Date() }, null), null);
+// Authentic fixtures: Stortinget's public export /eksport/voteringer?sakid=<id>&format=json
+// shows amendment/section votes with actual counts and separate whole-law votes adopted
+// without numerical counts (-1/-1). Captured 2027-01-01; never mistake either for the other.
+const officialIssue = (id: string) => ({ id, title: 'Lovsak ' + id, votedAt: new Date('2026-12-11T12:00:00Z') });
+const officialVote = (sak_id: number, votering_id: number, votering_tema: string, timestamp: number,
+    vedtatt: boolean, antall_for: number, antall_mot: number, personlig_votering = true): SakVotering =>
+  ({ sak_id, votering_id, votering_tema, votering_tid: `/Date(${timestamp}+0100)/`, vedtatt,
+    antall_for, antall_mot, personlig_votering, fri_votering: false, alternativ_votering_id: -1 });
+
+const authenticSets = [
+  {
+    issueId: '200519',
+    votes: [
+      officialVote(200519, 28918, 'Forslag nr. 1 på vegne av R.', 1796996226180, false, 10, 91),
+      officialVote(200519, 28919, 'Innstillingens tilråding', 1796996255877, true, -1, -1, false),
+      officialVote(200519, 28920, 'Lovens overskrift og loven i sin helhet.', 1796996265147, true, -1, -1, false),
+    ],
+    expected: [28918, 'Forslag nr. 1 på vegne av R.', 'Forkastet', 10, 91],
+  },
+  {
+    issueId: '200473',
+    votes: [
+      officialVote(200473, 28852, 'Forslag nr. 1 på vegne av FrP og R.', 1796738840203, false, 39, 62),
+      officialVote(200473, 28853, 'Stor bokstav A, B, C og D.', 1796738863810, true, -1, -1, false),
+      officialVote(200473, 28854, 'Lovenes overskrift og lovene i sin helhet.', 1796738872893, true, -1, -1, false),
+    ],
+    expected: [28852, 'Forslag nr. 1 på vegne av FrP og R.', 'Forkastet', 39, 62],
+  },
+  {
+    issueId: '200405',
+    votes: [
+      officialVote(200405, 28910, 'Forslag nr. 3 på vegne av SV og R.', 1796995980040, false, 10, 91),
+      officialVote(200405, 28911, 'Forslag nr. 4 på vegne av SV og R.', 1796995998520, false, 12, 88),
+      officialVote(200405, 28912, 'Forslag nr. 2 på vegne av FrP.', 1796996015067, false, 29, 71),
+      officialVote(200405, 28913, 'Forslag nr. 1 på vegne av FrP, H og KrF.', 1796996036053, false, 49, 52),
+      officialVote(200405, 28914, 'Romertall I Ny § 6 a', 1796996072713, true, 52, 49),
+      officialVote(200405, 28915, 'Romertall I § 9', 1796996098280, true, 58, 43),
+      officialVote(200405, 28916, 'Resten av romertall I samt romertallene II og III', 1796996113777, true, -1, -1, false),
+      officialVote(200405, 28917, 'Lovens overskrift og loven i sin helhet.', 1796996180097, true, -1, -1, false),
+    ],
+    expected: [28915, 'Romertall I § 9', 'Vedtatt', 58, 43],
+  },
+];
+for (const { issueId, votes, expected } of authenticSets) {
+  const issue = officialIssue(issueId);
+  const selected = selectFrontpageRecordedVote(issueId, votes, new Date('2027-01-01T12:00:00Z'));
+  const card = mapVoteringToStripItem(issue, selected);
+  assert.ok(card);
+  assert.deepEqual([card.voteId, card.voteTopic, card.outcomeLabel, card.antallFor, card.antallMot], expected);
+  assert.equal(card.caseTitle, issue.title);
+  assert.equal(card.href, routes.sak(issueId));
+  const rendered = renderToStaticMarkup(createElement(FrontpageVoteringStrip, { items: [card] }));
+  assert.ok(rendered.includes(card.voteTopic), 'actual rendered card includes the official individual vote topic');
+  assert.ok(rendered.includes(`Utfall i voteringen: ${card.outcomeLabel}`));
+  assert.ok(rendered.includes(`Sak: ${card.caseTitle}`));
+  assert.ok(rendered.includes(`Voterings-ID ${card.voteId}`));
+  assert.ok(rendered.includes(`For ${card.antallFor} · Mot ${card.antallMot}`));
+  assert.ok(votes.at(-1)?.vedtatt, 'separate whole-law vote actually adopted');
+  assert.equal(mapVoteringToStripItem(issue, votes.at(-1)!), null, "no numerical count: omit, do not substitute another vote's count");
+}
+for (const invalid of [
+  {...votering, votering_id: 0},
+  {...votering, votering_tema: '—'},
+  {...votering, votering_tema: null},
+  {...votering, votering_tema: '   '},
+  {...votering, sak_id: 999},
+]) {
+  assert.equal(mapVoteringToStripItem(officialIssue('50'), invalid), null);
+  assert.equal(selectFrontpageRecordedVote('50', [invalid], new Date('2026-12-24T12:00:00Z')), null);
+}
+assert.equal(selectFrontpageRecordedVote('50', [votering], new Date('2026-12-18T12:00:00Z')), null, 'future vote omitted');
+assert.equal(selectFrontpageRecordedVote('50', [votering], new Date('2027-03-01T12:00:00Z')), null, 'old vote omitted');
+assert.equal(selectFrontpageRecordedVote('50', [{ ...votering, votering_tema: null, fri_votering: true }, votering], new Date('2026-12-24T12:00:00Z')), votering, 'valid alternate retained instead of misleading empty topic');
+assert.equal(renderToStaticMarkup(createElement(FrontpageVoteringStrip, { items: [] })), '');
+const compactHero = renderToStaticMarkup(createElement(FrontpageHeroSection, {
+  hero: editorial,
+  secondarySaker: buildSecondarySakCards([baseSak({id:'1'}), baseSak({id:'2'}), baseSak({id:'3'})], new Set()),
+}));
+assert.ok(compactHero.includes('sm:grid-cols-3'));
+assert.ok(!compactHero.includes('min-h-[18rem]'), 'no oversized feature card minimum');
+assert.equal(compactHero.match(/data-testid="frontpage-featured"/g)?.length, 1);
+assert.equal(compactHero.match(/data-testid="frontpage-secondary-case"/g)?.length, 3);
+
 
 const opinions: OpinionListItem[] = [
   {
