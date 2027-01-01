@@ -32,6 +32,10 @@ export type LinkedBlogCoverageRow = {
   review?: { state?: string | null } | null;
   relatedSakIds?: Array<{ id: string }> | null;
   relatedHoringIds?: Array<{ id: string }> | null;
+  // Selected only for the protected pending-case evidence check.
+  title?: string;
+  sourceEvent?: string | null;
+  sources?: Array<{ label: string; url: string }> | null;
 };
 
 export type LinkedBlogCoverage = {
@@ -61,11 +65,11 @@ function dateMs(date: string | null | undefined): number {
   return typeof date === 'string' && date.trim() ? Date.parse(date) : NaN;
 }
 
-function emptyCoverage(): LinkedBlogCoverage {
+export function emptyCoverage(): LinkedBlogCoverage {
   return { recentPublished: 0, olderPublished: 0, pending: 0, expired: 0, rejected: 0, unknown: 0 };
 }
 
-function coverageBucket(post: LinkedBlogCoverageRow, now: number): keyof LinkedBlogCoverage {
+export function coverageBucket(post: LinkedBlogCoverageRow, now: number): keyof LinkedBlogCoverage {
   if (post._status === 'published') {
     const publishedAt = dateMs(post.publishedAt);
     if (!Number.isFinite(publishedAt) || publishedAt > now) return 'unknown';
