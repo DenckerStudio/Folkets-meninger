@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { CivicHeart } from '@/components/icons/civic';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
+import { publiseringsstudioApprovalHref } from '@/lib/admin/publishing-studio/navigation';
 import { isStemmePlusProductPaused } from '@/lib/product/flags';
 import { routes } from '@/lib/routes';
 
@@ -44,6 +45,14 @@ export type AdminHubNavSection = {
 
 /** Sider som ikke vises i sidemenyen, men skal være søkbare i Cmd+K. */
 export const adminHubCommandSearchExtras: AdminNavItem[] = [
+  {
+    id: 'godkjenning',
+    title: 'Utkastkø',
+    description: 'Godkjenning i publiseringsstudioet',
+    href: adminHubRoutes.godkjenning,
+    icon: ClipboardCheck,
+    status: 'active',
+  },
   {
     id: 'varsler',
     title: 'Varsler',
@@ -115,19 +124,11 @@ export const adminHubSections: AdminHubNavSection[] = [
     label: 'Publisering',
     items: [
       {
-        id: 'godkjenning',
-        title: 'Utkastkø',
-        description: 'Samlet kø, ukekalender og innboks for utkast',
-        href: adminHubRoutes.godkjenning,
-        icon: ClipboardCheck,
-        status: 'active',
-        badgeCountKey: 'godkjenning_pending',
-      },
-      {
         id: 'publiseringsstudio',
         title: 'Publiseringsstudio',
-        description: 'Samlet utkast: blogg, SoMe, nyhetsbrev, Ord vs. handling og Om FM',
-        href: adminHubRoutes.innhold.publiseringsstudio,
+        description: 'Godkjenning, arkiv, blogg, SoMe og nyhetsbrev',
+        href: publiseringsstudioApprovalHref(),
+        badgeCountKey: 'godkjenning_pending',
         icon: Megaphone,
         status: 'active',
       },
@@ -260,6 +261,11 @@ export function isAdminPath(pathname: string): boolean {
 export function resolveAdminHeaderTitle(pathname: string, search = ''): string {
   const path = pathname.replace(/\/$/, '') || '/';
   const currentQuery = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+  // Hovedinngangen peker på godkjenning, men alle studiofaner har samme sidetittel.
+  if (path === adminHubRoutes.innhold.publiseringsstudio ||
+      path.startsWith(`${adminHubRoutes.innhold.publiseringsstudio}/`)) {
+    return 'Publiseringsstudio';
+  }
   let best: { href: string; title: string; pathLen: number } | null = null;
 
   for (const section of adminHubSections) {
@@ -295,10 +301,6 @@ export function resolveAdminHeaderTitle(pathname: string, search = ''): string {
 
   if (best) return best.title;
 
-  if (path.startsWith(adminHubRoutes.innhold.publiseringsstudio)) {
-    return 'Publiseringsstudio';
-  }
-
   if (path.startsWith(adminHubRoutes.data.datakilderIndeks)) {
     return 'Datakilder og indeks';
   }
@@ -314,6 +316,11 @@ export function adminNavIsActive(pathname: string, href: string, search = ''): b
 
   if (hrefPath === routes.admin) {
     return normPath === routes.admin;
+  }
+
+  if (hrefPath === adminHubRoutes.innhold.publiseringsstudio &&
+      hrefQuery.get('fane') === 'godkjenning' && [...hrefQuery.keys()].length === 1) {
+    return normPath === hrefPath || normPath === adminHubRoutes.godkjenning;
   }
 
   if (hrefPath === adminHubRoutes.godkjenning) {

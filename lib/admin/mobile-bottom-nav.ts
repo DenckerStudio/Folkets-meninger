@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
-import { ClipboardCheck, LayoutDashboard, Megaphone, MoreHorizontal, BarChart3 } from 'lucide-react';
+import { LayoutDashboard, Megaphone, MoreHorizontal, BarChart3 } from 'lucide-react';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
+import { publiseringsstudioApprovalHref } from '@/lib/admin/publishing-studio/navigation';
 
 export type AdminMobileBottomNavItem = {
   id: string;
@@ -22,17 +23,11 @@ export const ADMIN_MOBILE_BOTTOM_NAV_ITEMS: readonly AdminMobileBottomNavItem[] 
     icon: LayoutDashboard,
   },
   {
-    id: 'godkjenning',
-    label: 'Utkastkø',
-    href: adminHubRoutes.godkjenning,
-    icon: ClipboardCheck,
-    badgeCountKey: 'godkjenning_pending',
-  },
-  {
     id: 'publiser',
     label: 'Publiser',
-    href: adminHubRoutes.innhold.publiseringsstudio,
+    href: publiseringsstudioApprovalHref(),
     icon: Megaphone,
+    badgeCountKey: 'godkjenning_pending',
   },
   {
     id: 'statistikk',
@@ -69,7 +64,7 @@ export function adminMobileBottomNavIsActive(
   }
 
   if (hrefPath === adminHubRoutes.innhold.publiseringsstudio) {
-    return normPath === hrefPath || normPath.startsWith(`${hrefPath}/`);
+    return normPath === hrefPath || normPath.startsWith(`${hrefPath}/`) || normPath === adminHubRoutes.godkjenning;
   }
 
   if (hrefPath === adminHubRoutes.statistikk) {

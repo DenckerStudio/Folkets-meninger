@@ -7,13 +7,14 @@ import {
   adminMobileBottomNavIsActive,
 } from '../../../lib/admin/mobile-bottom-nav';
 import { adminHubRoutes } from '../../../lib/admin/hub-routes';
+import { publiseringsstudioApprovalHref } from '../../../lib/admin/publishing-studio/navigation';
 
 const adminRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-assert.equal(ADMIN_MOBILE_BOTTOM_NAV_ITEMS.length, 5);
+assert.equal(ADMIN_MOBILE_BOTTOM_NAV_ITEMS.length, 4);
 assert.deepEqual(
   ADMIN_MOBILE_BOTTOM_NAV_ITEMS.map((item) => item.label),
-  ['Oversikt', 'Utkastkø', 'Publiser', 'Statistikk', 'Mer'],
+  ['Oversikt', 'Publiser', 'Statistikk', 'Mer'],
 );
 
 assert.equal(
@@ -32,6 +33,11 @@ assert.equal(
   adminMobileBottomNavIsActive('/dashboard/admin/innhold/x', adminHubRoutes.oversikt),
   false,
 );
+
+const studio = ADMIN_MOBILE_BOTTOM_NAV_ITEMS.find((item) => item.id === 'publiser');
+assert.equal(studio?.href, publiseringsstudioApprovalHref());
+assert.equal(studio?.badgeCountKey, 'godkjenning_pending');
+assert.equal(adminMobileBottomNavIsActive(adminHubRoutes.innhold.publiseringsstudio, studio!.href!, '?fane=some'), true);
 
 const shell = readFileSync(join(adminRoot, 'components/admin-app-shell.tsx'), 'utf8');
 assert.match(shell, /AdminMobileBottomNav/);

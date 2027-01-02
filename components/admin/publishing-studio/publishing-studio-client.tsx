@@ -6,6 +6,7 @@ import { AboutBlogAdminPanels } from '@/components/admin/about-blog-admin-panels
 import { OrdVsHandlingClient } from '@/components/admin/ord-vs-handling/ord-vs-handling-client';
 import { WeeklyNewsletterBuilder } from '@/components/admin/publishing-studio/weekly-newsletter-builder';
 import { ExternalLink, Loader2, Plus, Sparkles } from 'lucide-react';
+import { PublishingStudioTabBar } from '@/components/admin/publishing-studio/publishing-studio-tab-bar';
 import { usePublishingStudioTab } from '@/components/admin/publishing-studio/use-publishing-studio-tab';
 import { PublishingIntegrationStatusBanner } from '@/components/admin/publishing-studio/integration-status-banner';
 import {
@@ -32,7 +33,6 @@ import {
 import { ShortLinkCopyButton } from '@/components/admin/publishing-studio/short-link-copy-button';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { publishingDraftApprovedForExternalSync } from '@/lib/admin/publishing-studio/draft-state';
-import { adminHubRoutes } from '@/lib/admin/hub-routes';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -55,8 +55,8 @@ import {
 } from '@/lib/admin/publishing-studio/newsletter-checklist';
 import type { NewsletterDraftRow, SomeDraftRow } from '@/lib/admin/publishing-studio/service';
 import {
-  PUBLISHING_STUDIO_TAB_LABELS,
   publiseringsstudioWeeklyDraftHref,
+  publiseringsstudioApprovalHref,
   type PublishingStudioTab,
 } from '@/lib/admin/publishing-studio/navigation';
 import { newsletterDraftIsWeeklySaved } from '@/lib/admin/publishing-studio/weekly-newsletter/from-newsletter-row';
@@ -842,41 +842,16 @@ export function PublishingStudioClient({
     <div className="space-y-6 max-md:space-y-3" lang="nb-NO">
       <PublishingIntegrationStatusBanner capabilities={capabilities} />
 
-      <div
-        className="-mx-1 flex gap-1 overflow-x-auto rounded-xl bg-muted/50 p-1 sm:mx-0"
-        role="tablist"
-        aria-label="Publiseringsstudio"
-      >
-        {(
-          Object.entries(PUBLISHING_STUDIO_TAB_LABELS) as Array<[PublishingStudioTab, string]>
-        ).map(([id, label]) => {
-          const selected = tab === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              onClick={() => setTab(id)}
-              className={cn(
-                'inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg px-3 py-2.5 text-sm font-medium max-md:min-h-10 max-md:px-2.5 max-md:py-2',
-                VURDER_FOCUS_RING,
-                selected
-                  ? 'bg-card text-brand shadow-sm'
-                  : 'text-muted-foreground hover:bg-card/60 hover:text-foreground',
-              )}
-            >
-              {label}
-            </button>
-          );
-        })}
-      </div>
+      <PublishingStudioTabBar activeTab={tab} id={tablistId} onSelect={setTab} />
 
+      <div role="tabpanel" id={`${tablistId}-panel`} aria-labelledby={`${tablistId}-tab-${tab}`} className="min-w-0 space-y-4">
       {message ? (
         <StudioActionStatus message={message} tone={messageTone} className="hidden md:block" />
       ) : null}
 
-      {tab === 'blogg' ? (
+      {tab === 'godkjenning' ? (
+        <p role="status" className="text-sm text-muted-foreground">Laster godkjenning …</p>
+      ) : tab === 'blogg' ? (
         <section className="space-y-4" aria-labelledby={`${tablistId}-blogg`}>
           <h3 id={`${tablistId}-blogg`} className="text-base font-semibold text-foreground">
             Bloggutkast til vurdering
@@ -1337,7 +1312,7 @@ export function PublishingStudioClient({
                       </Button>
                       {selectedNewsletter?.workflowStatus === 'til_godkjenning' ? (
                         <Link
-                          href={`${adminHubRoutes.godkjenning}?type=publisering&item=${encodeURIComponent(`nyhetsbrev-utkast:${selectedNewsletter.id}`)}`}
+                          href={publiseringsstudioApprovalHref({ type: 'publisering', item: `nyhetsbrev-utkast:${selectedNewsletter.id}` })}
                           className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm font-medium text-brand hover:bg-muted"
                         >
                           Åpne i utkastkøen
@@ -1413,6 +1388,8 @@ export function PublishingStudioClient({
           </div>
         </section>
       )}
+
+      </div>
 
       <SomePublishModal
         open={publishModalSuggestion !== null}

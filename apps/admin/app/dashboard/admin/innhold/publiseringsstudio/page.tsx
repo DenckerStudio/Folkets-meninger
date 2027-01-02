@@ -1,5 +1,7 @@
 import { Suspense } from 'react';
 import { AdminBackLink } from '@/admin-components/admin-app-shell';
+import AdminGodkjenningClient from '../../godkjenning/admin-godkjenning-client';
+import { PublishingStudioApprovalWorkspace } from '@/components/admin/publishing-studio/publishing-studio-approval-workspace';
 import { PublishingStudioClient } from '@/components/admin/publishing-studio/publishing-studio-client';
 import { PageHeader } from '@/components/page-header';
 import { requireAdminPage } from '@/lib/admin/gate';
@@ -33,6 +35,17 @@ async function PublishingStudioBody({
   searchParams: Record<string, string | string[] | undefined>;
 }) {
   const tab = parsePublishingStudioTab(searchParams.fane);
+
+  // Køen skal være tilgjengelig selv om CMS/Postiz/Listmonk ikke svarer.
+  // Ikke last redigeringsdata eller integrasjonsstatus for godkjenning.
+  if (tab === 'godkjenning') {
+    return (
+      <PublishingStudioApprovalWorkspace>
+        <AdminGodkjenningClient embedded />
+      </PublishingStudioApprovalWorkspace>
+    );
+  }
+
   const sakId = readParam(searchParams, 'sak');
   const blogSlug = readParam(searchParams, 'blogg');
   const seedTitle = readParam(searchParams, 'tittel');
@@ -103,7 +116,7 @@ export default async function AdminPubliseringsstudioPage({
       <PageHeader
         as="h2"
         title="Publiseringsstudio"
-        description="Planlegg blogg, SoMe og nyhetsbrev som utkast. Godkjenning skjer i utkastkøen — ingenting sendes automatisk."
+        description="Gjennomgå utkast, rediger innhold og planlegg publisering på ett sted. Ingenting sendes automatisk."
         hideDescriptionOnMobile
         className="max-md:space-y-1"
       />

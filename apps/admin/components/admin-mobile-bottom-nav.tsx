@@ -32,7 +32,7 @@ export function AdminMobileBottomNav({
         aria-label="Hovednavigasjon"
         data-testid="admin-mobile-bottom-nav"
       >
-        <ul className="mx-auto grid max-w-lg grid-cols-5">
+        <ul className="mx-auto grid max-w-lg grid-cols-4">
           {ADMIN_MOBILE_BOTTOM_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active =
@@ -77,9 +77,9 @@ export function AdminMobileBottomNav({
                     {badgeCount > 0 ? (
                       <span
                         className="absolute -right-2 -top-1.5 min-w-[1.125rem] rounded-full bg-brand px-1 text-center text-[10px] font-bold leading-4 text-white"
-                        aria-label={item.id === 'godkjenning' ? `${badgeCount} i innlastet kø` : `${badgeCount} registrerte`}
+                        aria-label={item.badgeCountKey === 'godkjenning_pending' ? `${badgeCount} i innlastet kø` : `${badgeCount} registrerte`}
                         data-testid={
-                          item.id === 'godkjenning' ? 'admin-mobile-nav-badge-godkjenning' : undefined
+                          item.badgeCountKey === 'godkjenning_pending' ? 'admin-mobile-nav-badge-godkjenning' : undefined
                         }
                       >
                         {badgeCount > 99 ? '99+' : badgeCount}

@@ -20,10 +20,12 @@ import { cn } from '@/lib/utils';
 
 type AdminGodkjenningClientProps = {
   apiPaths?: GodkjenningClientApiPaths;
+  embedded?: boolean;
 };
 
 export default function AdminGodkjenningClient({
   apiPaths = defaultGodkjenningClientApiPaths,
+  embedded = false,
 }: AdminGodkjenningClientProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -78,13 +80,15 @@ export default function AdminGodkjenningClient({
     return qs ? `${pathname}?${qs}` : pathname;
   }, [pathname, searchParams]);
 
+  const Heading = embedded ? 'h3' : 'h1';
+
   return (
     <div className="min-w-0 space-y-6" data-testid="admin-godkjenning-page">
       <div>
-        <h1 className="flex items-center gap-2 text-xl font-bold text-foreground sm:text-2xl">
+        <Heading className="flex items-center gap-2 text-xl font-bold text-foreground sm:text-2xl">
           <ClipboardCheck className="h-6 w-6 shrink-0 text-brand" aria-hidden />
-          Utkastkø
-        </h1>
+          Utkast til godkjenning
+        </Heading>
         <p className="mt-1 text-sm text-muted-foreground">
           Én samlet liste med forhåndsvisning, intern faktakvittering og hurtigredigering. Ingenting
           publiseres uten at du godkjenner manuelt i CMS, Postiz eller Listmonk.

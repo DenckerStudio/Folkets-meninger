@@ -3,7 +3,7 @@ import path from 'node:path';
 import { adminHubSections } from '../lib/admin/nav';
 import { adminHubRoutes } from '../lib/admin/hub-routes';
 
-const ARTIFACT_DIR = '/opt/cursor/artifacts';
+const ARTIFACT_DIR = process.env.FM_E2E_ARTIFACT_DIR ?? '/opt/cursor/artifacts';
 const E2E_NAV_PATH = '/e2e/admin-hub-nav';
 const E2E_LEGACY_API = '/e2e/admin-legacy-redirect';
 
@@ -32,7 +32,7 @@ test.describe('Admin navigasjon (etter rydding)', () => {
     await expect(page.getByRole('link', { name: 'Ord vs. handling' })).toHaveCount(0);
 
     await expect(page.getByRole('link', { name: 'Publiseringsstudio' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Utkastkø' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Utkastkø' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Hva lurer folk på?' })).toBeVisible();
 
     await expect(page.getByTestId('admin-mobile-bottom-nav')).toBeHidden();
@@ -44,14 +44,15 @@ test.describe('Admin navigasjon (etter rydding)', () => {
   });
 
   test('mobil: bunnnavigasjon, kortvisning og uten horisontal scroll', async ({ page }) => {
-    await page.goto(E2E_NAV_PATH, { waitUntil: 'domcontentloaded' });
     await page.setViewportSize({ width: 390, height: 844 });
+    // The isolated SSR fixture must finish hydration before testing client-only menu buttons.
+    await page.goto(E2E_NAV_PATH, { waitUntil: 'networkidle' });
 
     const bottomNav = page.getByTestId('admin-mobile-bottom-nav');
     await expect(bottomNav).toBeVisible();
     await expect(page.getByRole('button', { name: 'Toggle Sidebar' })).toHaveCount(0);
     await expect(bottomNav.getByRole('link', { name: 'Oversikt' })).toBeVisible();
-    await expect(bottomNav.getByRole('link', { name: 'Utkastkø' })).toBeVisible();
+    await expect(bottomNav.getByRole('link', { name: 'Utkastkø' })).toHaveCount(0);
     await expect(bottomNav.getByRole('link', { name: 'Publiser' })).toBeVisible();
     await expect(bottomNav.getByRole('link', { name: 'Statistikk' })).toBeVisible();
     await expect(bottomNav.getByRole('button', { name: 'Mer' })).toBeVisible();

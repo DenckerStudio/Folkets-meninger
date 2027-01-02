@@ -1,6 +1,7 @@
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
 
 export const PUBLISHING_STUDIO_TABS = [
+  'godkjenning',
   'blogg',
   'some',
   'nyhetsbrev',
@@ -16,6 +17,7 @@ export function parsePublishingStudioTab(
 ): PublishingStudioTab {
   const raw = Array.isArray(value) ? value[0] : value;
   switch (raw) {
+    case 'godkjenning':
     case 'some':
     case 'nyhetsbrev':
     case 'ukens-nyhetsbrev':
@@ -34,6 +36,22 @@ export function publiseringsstudioHref(tab?: PublishingStudioTab): string {
   return `${base}?fane=${encodeURIComponent(tab)}`;
 }
 
+/**
+ * Godkjenning bruker samme kø og API-er i studioet. Behold kjente
+ * dyplenker fra den gamle ruten, men la aldri fane= overstyre målet.
+ */
+export function publiseringsstudioApprovalHref(
+  search: Record<string, string | string[] | undefined> = {},
+): string {
+  const params = new URLSearchParams({ fane: 'godkjenning' });
+  for (const key of ['type', 'item', 'pollId', 'id', 'view'] as const) {
+    const raw = search[key];
+    const value = (Array.isArray(raw) ? raw[0] : raw)?.trim();
+    if (value) params.set(key, value);
+  }
+  return `${adminHubRoutes.innhold.publiseringsstudio}?${params.toString()}`;
+}
+
 export function publiseringsstudioWeeklyDraftHref(draftId: string): string {
   return `${publiseringsstudioHref('ukens-nyhetsbrev')}&ukentlig=${encodeURIComponent(draftId)}`;
 }
@@ -49,6 +67,7 @@ export function publiseringsstudioNewsletterDraftHref(draftId: string): string {
 }
 
 export const PUBLISHING_STUDIO_TAB_LABELS: Record<PublishingStudioTab, string> = {
+  godkjenning: 'Godkjenning',
   blogg: 'Bloggutkast',
   some: 'SoMe',
   nyhetsbrev: 'Nyhetsbrev',

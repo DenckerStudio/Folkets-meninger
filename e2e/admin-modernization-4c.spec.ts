@@ -9,7 +9,7 @@ import { adminHubSections } from '../lib/admin/nav';
 import { FM_ADMIN_LEGACY_PROBE_HEADER } from '../lib/admin/legacy-redirects-next';
 import { adminDashboardRouteHasPage } from '../lib/admin/admin-app-route-pages';
 
-const ARTIFACT_DIR = '/opt/cursor/artifacts';
+const ARTIFACT_DIR = process.env.FM_E2E_ARTIFACT_DIR ?? '/opt/cursor/artifacts';
 const REPO_ROOT = path.join(__dirname, '..');
 const E2E_NAV_PATH = '/e2e/admin-hub-nav';
 const E2E_GODKJENNING = '/e2e/godkjenning-queue';
@@ -147,7 +147,8 @@ test.describe('fm-admin modernisering 4C', () => {
 
     await expect(page.getByRole('link', { name: 'Rapportutkast (vekkerklokke)' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Argumentkart' })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Utkastkø' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Utkastkø' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Publiseringsstudio' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Research' })).toBeVisible();
 
     await page.screenshot({
