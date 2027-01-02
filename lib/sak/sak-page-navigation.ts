@@ -3,9 +3,10 @@ import {
   SAKSBRIEF_SAMMENDRAG_ANCHOR_ID,
   SAKSBRIEF_STEMMEKART_ANCHOR_ID,
 } from '@/lib/sak/anchors';
+import { CONTEXT_MODULE_ANCHOR } from './contextual-module';
 import { SAK_PAGE_TAB_LABELS, sakPageTabHref, type SakPageTabId } from '@/lib/sak/sak-page-tabs';
 
-export type SakNavigationLink = { id: string; label: string; href: string };
+export type SakNavigationLink = { id: string; label: string; href: string; expiresAtMs?: number };
 
 /** One navigation row for the brief anchors and all available detail panels. */
 export function buildSakNavigationLinks(input: {
@@ -13,6 +14,7 @@ export function buildSakNavigationLinks(input: {
   sprak?: string;
   hasStemmekart: boolean;
   hasArguments: boolean;
+  contextModuleExpiresAt?: number;
 }): SakNavigationLink[] {
   const tabLink = (id: SakPageTabId, anchor: string = SAKSBRIEF_DOKUMENTER_ANCHOR_ID): SakNavigationLink => ({
     id,
@@ -31,6 +33,6 @@ export function buildSakNavigationLinks(input: {
     tabLink('dokumenter'),
     tabLink('stortinget'),
     tabLink('diskusjon'),
-    tabLink('konsekvens'),
+    ...(input.contextModuleExpiresAt != null ? [{ ...tabLink('oversikt', CONTEXT_MODULE_ANCHOR), id: CONTEXT_MODULE_ANCHOR, label: 'For meg', expiresAtMs: input.contextModuleExpiresAt }] : []),
   ];
 }

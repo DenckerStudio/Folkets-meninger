@@ -33,7 +33,6 @@ import { SakFolketsViljeVsStortingetSection } from '@/components/sak/sak-folkets
 import { SakPageSearchCorpus } from '@/components/sak/sak-page-search-corpus';
 import { SakPageTabs } from '@/components/sak/sak-page-tabs';
 import { SakTabSlot } from '@/components/sak/sak-tab-slot';
-import { SakTabImpactCalculator } from '@/components/sak/sak-tab-impact-calculator';
 import { SakTabKnowledgeQuiz } from '@/components/sak/sak-tab-knowledge-quiz';
 import { SakRelatedSporsmalSection } from '@/components/sak/sak-related-sporsmal-section';
 import { SimilarIssuesSection } from '@/components/sak/similar-issues-section';
@@ -56,7 +55,6 @@ import {
 import { parseSakPageTabParam, type SakPageTabId } from '@/lib/sak/sak-page-tabs';
 import type { SakArgumentsBundle } from '@/lib/sak/arguments/types';
 import { SakOversiktShell } from '@/components/sak/sak-oversikt-shell';
-import { SakImpactExcerpt } from '@/components/sak/sak-impact-excerpt';
 import { isSakKnowledgeQuizEnabled } from '@/lib/sak/flags';
 import { fetchSakVoteringer } from '@/lib/stortinget-voteringer';
 import { getSakDocumentsWithStatus } from '@/lib/stortinget-document-ingest';
@@ -101,7 +99,7 @@ export async function SakPageDeferred({
     argumentsPromise,
   ]);
 
-  const hiddenSakTabIds = new Set<SakPageTabId>();
+  const hiddenSakTabIds = new Set<SakPageTabId>(['konsekvens']);
   if (isDedicatedResearchSak || !sakArgumentsHasContent(sakArgumentsBundle)) {
     hiddenSakTabIds.add('argumenter');
   }
@@ -376,7 +374,6 @@ export async function SakPageDeferred({
               </div>
             ) : null}
 
-            {!isDedicatedResearchSak ? <SakImpactExcerpt sakId={sak.id} /> : null}
 
             {!isDedicatedResearchSak && showKnowledgeQuiz ? (
               <SakTabKnowledgeQuiz sakId={sak.id} variant="pre-vote" />
@@ -540,15 +537,7 @@ export async function SakPageDeferred({
             <PoliticianResponseForm sakId={sak.id} />
           </div>
         }
-        konsekvens={
-          <div className="space-y-6">
-            <SakTabImpactCalculator
-              sakId={sak.id}
-              sakTitle={officialTitle}
-              sakSummary={descriptionToShow || officialTitle}
-            />
-          </div>
-        }
+        konsekvens={null}
       />
     </>
   );
