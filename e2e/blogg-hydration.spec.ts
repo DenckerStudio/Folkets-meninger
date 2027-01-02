@@ -37,8 +37,11 @@ test.describe('Blogg hydrering', () => {
         await page.waitForLoadState('networkidle', { timeout: 30_000 }).catch(() => {});
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 60_000 });
         await expect(page).toHaveURL(/\/blogg\/?$/);
-        await expect(page.locator('[data-site-chrome-variant="app"]')).toBeVisible();
-        await expect(page.locator('[data-site-chrome-variant="landing"]')).toHaveCount(0);
+        await expect(page.locator('html')).toHaveAttribute('data-site-chrome-variant', 'app');
+        const appHeader = page.locator('header[data-site-chrome="true"][data-site-chrome-variant="app"]');
+        await expect(appHeader).toHaveCount(1);
+        await expect(appHeader).toBeVisible();
+        await expect(page.locator('header[data-site-chrome-variant="landing"]')).toHaveCount(0);
         if (viewport.width >= 1024) {
           await expect(page.getByRole('complementary', { name: 'Dashbordsidemeny' })).toBeVisible();
         }
