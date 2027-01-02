@@ -7,12 +7,12 @@ import {
 const id=(n:number)=>`00000000-0000-4000-8000-${n.toString(16).padStart(12,'0')}`;
 const now=new Date('2027-01-05T12:00:00.000Z');
 const sourceText=canonicalSourceText(
-  'Forslaget gjelder pilotprosjekt for kommunale busser.\r\nFristen er 15. mars 2027.\r\nForeslått beløp er 15 millioner kroner.',
+  'Forslaget gjelder pilotprosjekt for kommunale busser.\r\nForslaget vil gjelde kommunene som deltar i pilotprosjektet.\r\nForeslått beløp er 15 millioner kroner.',
 );
 const makeEvidence=(quote:string)=>({sourceId:id(3),start:sourceText.indexOf(quote),
   end:sourceText.indexOf(quote)+quote.length,quote,locator:'Syntetisk kilde, avsnitt'});
 const draft={
-  schemaVersion:'poll-knowledge-v1',
+  schemaVersion:'poll-knowledge-v2',
   pollId:id(1), versionId:id(2), version:1,
   pollSnapshot:{
     track:'stortinget',stortingetIssueId:'200614',
@@ -31,6 +31,7 @@ const draft={
   questions:[
     {
       id:id(4),kind:'proposal_scope',prompt:'Hva gjelder forslaget ifølge kilden?',
+      decisionRelevance:'Deltakeren forstår hva tiltaket innebærer.',answerSupport:'exact_phrase',
       options:[
         {id:id(5),text:'Pilotprosjekt for fylkesveier'},
         {id:id(6),text:'Pilotprosjekt for kommunale busser'},
@@ -40,17 +41,19 @@ const draft={
       evidence:makeEvidence('Forslaget gjelder pilotprosjekt for kommunale busser.'),
     },
     {
-      id:id(8),kind:'date',prompt:'Hvilken frist er oppgitt i hovedteksten?',
+      id:id(8),kind:'affected_groups',prompt:'Hvem vil forslaget gjelde?',
+      decisionRelevance:'Deltakeren forstår hvilke aktører som berøres.',answerSupport:'exact_phrase',
       options:[
-        {id:id(9),text:'5. mars 2027'},
-        {id:id(10),text:'20. mars 2027'},
-        {id:id(11),text:'15. mars 2027'},
+        {id:id(9),text:'Alle fylkeskommuner'},
+        {id:id(10),text:'Alle innbyggere direkte'},
+        {id:id(11),text:'Kommunene som deltar i pilotprosjektet'},
       ],
-      correctOptionId:id(11),explanation:'Den oppgitte fristen er 15. mars 2027.',
-      evidence:makeEvidence('Fristen er 15. mars 2027.'),
+      correctOptionId:id(11),explanation:'Forslaget gjelder kommunene som deltar i pilotprosjektet.',
+      evidence:makeEvidence('Forslaget vil gjelde kommunene som deltar i pilotprosjektet.'),
     },
     {
-      id:id(12),kind:'amount',prompt:'Hvor stort foreslått beløp oppgir kilden?',
+      id:id(12),kind:'costs_and_funding',prompt:'Hvor stort foreslått beløp oppgir kilden?',
+      decisionRelevance:'Deltakeren forstår størrelsen på foreslått finansiering.',answerSupport:'exact_phrase',
       options:[
         {id:id(13),text:'15 millioner kroner'},
         {id:id(14),text:'5 millioner kroner'},
@@ -71,6 +74,8 @@ const review={
   reviewerUserId:id(30),reviewedAt:'2027-01-05T11:00:00.000Z',expectedBankHash:prepared.bank.bankHash,
   checks:{
     officialSourceBindingVerified:true,exactQuotesVerified:true,factualQuestionsOnly:true,
+    eachQuestionDecisionRelevant:true,noHistoricalDateOrVoteTrivia:true,
+    eachAnswerAndExplanationEntailedByEvidence:true,consequencesCostsAndUncertaintyAccurate:true,
     oneUnambiguousCorrectAnswer:true,neutralWordingAndDistractors:true,
     accessiblePlainLanguage:true,sourceAvailableToParticipants:true,
   },
@@ -156,4 +161,67 @@ assert.equal(preparePollQuizDraft({...draft,sources:[publication]},now).ok,true)
 assert.equal(preparePollQuizDraft({...draft,sources:[{...publication,sourceIdentity:'dok8-202627-091s'}]},now).ok,false);
 assert.equal(preparePollQuizDraft({...draft,questions:draft.questions.slice(0,2)},now).ok,false);
 assert.equal(preparePollQuizDraft({...draft,pollSnapshot:{...draft.pollSnapshot,stortingetIssueId:'research-topic:synthetic'}},now).ok,false);
+
+const oldTrivia=structuredClone(draft);
+oldTrivia.questions[1].kind='date';
+oldTrivia.questions[1].prompt='Når ble saken vedtatt i Stortinget?';
+assert.deepEqual(preparePollQuizDraft(oldTrivia,now),{ok:false,code:'invalid_shape'});
+for(const prompt of ['Når ble saken vedtatt i Stortinget?', 'Ble forslaget vedtatt den 9. april 2026?', 'Hvor mange representanter stemte for forslaget?', 'Når vedtok Stortinget forslaget?']){
+  const disguised=structuredClone(draft); disguised.questions[1].prompt=prompt;
+  assert.equal(preparePollQuizDraft(disguised,now).ok,false);
+}
+assert.deepEqual(preparePollQuizDraft({...draft,schemaVersion:'poll-knowledge-v1'},now),{ok:false,code:'invalid_shape'});
+const repeatedScope=structuredClone(draft); repeatedScope.questions[1].kind='proposal_mechanism';
+assert.deepEqual(preparePollQuizDraft(repeatedScope,now),{ok:false,code:'insufficient_decision_coverage'});
+for(const check of ['eachQuestionDecisionRelevant','noHistoricalDateOrVoteTrivia',
+  'eachAnswerAndExplanationEntailedByEvidence','consequencesCostsAndUncertaintyAccurate'] as const){
+  const checks={...review.checks,[check]:false};
+  assert.deepEqual(reviewPollQuiz(draft,{...review,checks},now),{ok:false,code:'review_required'});
+}
+const paraphrase=structuredClone(draft);
+paraphrase.questions[1].answerSupport='editor_verified_paraphrase';
+paraphrase.questions[1].options[2].text='Kommuner som blir med i forsøket';
+const preparedParaphrase=preparePollQuizDraft(paraphrase,now);
+assert.ok(preparedParaphrase.ok);
+assert.deepEqual(reviewPollQuiz(paraphrase,null,now),{ok:false,code:'review_required'});
+assert.deepEqual(reviewPollQuiz(paraphrase,review,now),{ok:false,code:'review_mismatch'});
+if(preparedParaphrase.ok) {
+  assert.equal(reviewPollQuiz(paraphrase,{...review,
+    expectedBankHash:preparedParaphrase.bank.bankHash},now).ok,true);
+}
+
+
+// A factual answer can be about what is *not* known, not a fabricated cost.
+// A future effective date may be decision-relevant; historical trivia is not.
+const uncertainty = structuredClone(draft);
+const newText = canonicalSourceText(sourceText + '\nDe økonomiske virkningene er ikke tallfestet. Forslaget skal gjelde fra 1. januar 2028.');
+uncertainty.sources[0].canonicalText = newText;
+uncertainty.sources[0].sha256 = hashSourceText(newText);
+const quote = 'De økonomiske virkningene er ikke tallfestet.';
+uncertainty.questions[2] = { ...uncertainty.questions[2],
+  kind:'tradeoff_uncertainty',prompt:'Kan vi ut fra kilden vite hvor mye ordningen vil koste?',
+  decisionRelevance:'Deltakeren skal vite om kostnadene er kjent før en tar stilling.',
+  answerSupport:'editor_verified_paraphrase',
+  options:[{id:id(13),text:'Nei, beløpet er usikkert'},{id:id(14),text:'Ja, 5 millioner kroner'},{id:id(15),text:'Ja, 20 millioner kroner'}],
+  correctOptionId:id(13), explanation:'Kilden tallfester ikke de økonomiske virkningene.',
+  evidence:{sourceId:id(3),start:newText.indexOf(quote),end:newText.indexOf(quote)+quote.length,quote,locator:'Syntetisk kilde, avsnitt'}
+};
+const uncertaintyPrepared = preparePollQuizDraft(uncertainty,now);
+assert.ok(uncertaintyPrepared.ok);
+if(uncertaintyPrepared.ok){
+  assert.equal(reviewPollQuiz(uncertainty,{...review,expectedBankHash:uncertaintyPrepared.bank.bankHash,
+    checks:{...review.checks,consequencesCostsAndUncertaintyAccurate:false}},now).ok,false);
+  assert.equal(reviewPollQuiz(uncertainty,{...review,expectedBankHash:uncertaintyPrepared.bank.bankHash},now).ok,true);
+}
+const timing = structuredClone(uncertainty);
+const effective = 'Forslaget skal gjelde fra 1. januar 2028.';
+timing.questions[2] = { ...timing.questions[2],kind:'practical_effect',
+  prompt:'Når vil forslaget begynne å gjelde hvis det vedtas?',
+  decisionRelevance:'Tidspunktet avgjør når deltakerne vil omfattes.',
+  answerSupport:'exact_phrase',options:[{id:id(13),text:'1. januar 2028'},{id:id(14),text:'1. januar 2027'},{id:id(15),text:'1. januar 2030'}],
+  explanation:'Kilden angir dette som foreslått ikrafttredelse, ikke et vedtak.',
+  evidence:{sourceId:id(3),start:newText.indexOf(effective),end:newText.indexOf(effective)+effective.length,quote:effective,locator:'Syntetisk kilde, avsnitt'}
+};
+assert.equal(preparePollQuizDraft(timing,now).ok,true);
+
 console.log('poll knowledge-gate pure evaluator tests passed');

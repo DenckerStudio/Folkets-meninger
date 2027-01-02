@@ -9,7 +9,7 @@ import { z } from 'zod';
 
 export const POLL_KNOWLEDGE_QUESTION_COUNT = 3;
 export const POLL_KNOWLEDGE_MAX_RECEIPT_HOURS = 24;
-const SCHEMA_VERSION = 'poll-knowledge-v1' as const;
+const SCHEMA_VERSION = 'poll-knowledge-v2' as const;
 
 const opaqueId = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
 const issueId = z.string().regex(/^[1-9]\d{0,11}$/);
@@ -57,7 +57,11 @@ const sourceSchema = z.object({
 const optionSchema = z.object({ id: opaqueId, text: text(1, 180) }).strict();
 const questionSchema = z.object({
   id: opaqueId,
-  kind: z.enum(['proposal_scope', 'explicit_fact', 'date', 'amount', 'actor', 'stage', 'process']),
+  // A learner must understand the choice, not recall parliamentary trivia.
+  kind: z.enum(['proposal_scope', 'proposal_mechanism', 'affected_groups',
+    'practical_effect', 'status_quo', 'costs_and_funding', 'tradeoff_uncertainty']),
+  decisionRelevance: text(12, 300),
+  answerSupport: z.enum(['exact_phrase', 'editor_verified_paraphrase']),
   prompt: text(12, 300),
   options: z.array(optionSchema).length(3),
   correctOptionId: opaqueId,
@@ -90,6 +94,10 @@ const reviewSchema = z.object({
     officialSourceBindingVerified: z.literal(true),
     exactQuotesVerified: z.literal(true),
     factualQuestionsOnly: z.literal(true),
+    eachQuestionDecisionRelevant: z.literal(true),
+    noHistoricalDateOrVoteTrivia: z.literal(true),
+    eachAnswerAndExplanationEntailedByEvidence: z.literal(true),
+    consequencesCostsAndUncertaintyAccurate: z.literal(true),
     oneUnambiguousCorrectAnswer: z.literal(true),
     neutralWordingAndDistractors: z.literal(true),
     accessiblePlainLanguage: z.literal(true),
@@ -118,7 +126,7 @@ export type ReviewedBank = PreparedBank & { review: ReviewAttestation };
 
 type PrepareFailureCode =
   | 'invalid_shape' | 'source_hash_mismatch' | 'source_identity_mismatch'
-  | 'duplicate_id' | 'invalid_question' | 'quote_mismatch' | 'ambiguous_options';
+  | 'duplicate_id' | 'invalid_question' | 'quote_mismatch' | 'ambiguous_options' | 'insufficient_decision_coverage';
 type PrepareResult =
   | { ok: true; bank: PreparedBank }
   | { ok: false; code: PrepareFailureCode; questionId?: string };
@@ -200,12 +208,25 @@ function containsWholePhrase(haystack: string, needle: string): boolean {
 }
 
 const ideologicalPrompt = /(?:hva\s+mener\s+du|er\s+du\s+enig|synes\s+du|hvilket\s+parti\s+(?:støtter|foretrekker)\s+du|hvordan\s+(?:ville|vil)\s+du\s+stemme|(?:du|vi)\s+bør\s+stemme|stem\s+(?:ja|nei|blank)\b|riktig\s+politisk\s+valg)/iu;
+// Narrow examples of historical recall. Do not reject implementation dates
+// or costs that directly affect the actual proposal. A human review covers
+// paraphrased trivia, relevance and the difference between fact/prediction.
+const historicalTriviaPrompt = /(?:^|[.!?]\s*)(?:(?:når|hvilken dato|hvilket år)\s+(?:(?:ble|blei)\b[^?]{0,180}\b(?:vedtatt|nedstemt|avvist|behandlet|votert)\b|(?:vedtok|stemte|voterte)\b)|(?:hvor mange|hvilket antall)\s+(?:representanter|stemmer)\b[^?]{0,140}\b(?:stemte|for|mot)\b|(?:ble|blei)\s+[^?]{1,180}\b(?:vedtatt|nedstemt|avvist)\s+(?:den\s+)?\d{1,2}[.\/]?)/iu;
 const ambiguousOption = /^(?:alle|ingen)\s+av\s+(?:de\s+)?(?:ovennevnte|alternativene|svarene)$/iu;
 
 export function preparePollQuizDraft(input: unknown, now = new Date()): PrepareResult {
   const parsed = draftSchema.safeParse(input);
   if (!parsed.success || !Number.isFinite(now.getTime())) return { ok: false, code:'invalid_shape' };
   const draft: DraftInput = parsed.data;
+  // Three distinct decision dimensions, not simply three source quotes.
+  // Tags alone do not establish relevance; an editor must attest below.
+  const kinds = new Set(draft.questions.map(question => question.kind));
+  const choice = kinds.has('proposal_scope') || kinds.has('proposal_mechanism');
+  const impact = kinds.has('practical_effect') || kinds.has('status_quo') ||
+    kinds.has('costs_and_funding') || kinds.has('tradeoff_uncertainty');
+  if (!choice || !kinds.has('affected_groups') || !impact) {
+    return { ok: false, code: 'insufficient_decision_coverage' };
+  }
   const sourceById = new Map<string, SourceSnapshot>();
   const sourceIdentities = new Set<string>();
   if (draft.pollId === draft.versionId) return { ok:false, code:'duplicate_id' };
@@ -228,7 +249,8 @@ export function preparePollQuizDraft(input: unknown, now = new Date()): PrepareR
     if (usedIds.has(question.id) || usedPrompts.has(comparable(question.prompt))) return failure('duplicate_id');
     usedIds.add(question.id);
     usedPrompts.add(comparable(question.prompt));
-    if (ideologicalPrompt.test(question.prompt) || ideologicalPrompt.test(question.explanation)) return failure('invalid_question');
+    if (ideologicalPrompt.test(question.prompt) || ideologicalPrompt.test(question.explanation) || ideologicalPrompt.test(question.decisionRelevance)) return failure('invalid_question');
+    if (historicalTriviaPrompt.test(question.prompt)) return failure('invalid_question');
     const optionTexts = new Set<string>();
     for (const option of question.options) {
       if (usedIds.has(option.id) || option.id === question.id) return failure('duplicate_id');
@@ -244,7 +266,11 @@ export function preparePollQuizDraft(input: unknown, now = new Date()): PrepareR
         source.canonicalText.slice(question.evidence.start,question.evidence.end) !== question.evidence.quote) {
       return failure('quote_mismatch');
     }
-    if (!containsWholePhrase(question.evidence.quote,answer.text)) return failure('quote_mismatch');
+    // Exact answers preserve the previous conservative check. A paraphrase is
+    // a candidate for HUMAN entailment review, not a validated factual answer.
+    // It may explain the practical significance of a quoted provision.
+    if (question.answerSupport === 'exact_phrase' &&
+        !containsWholePhrase(question.evidence.quote,answer.text)) return failure('quote_mismatch');
     if (question.options.some(option => option.id !== answer.id && containsWholePhrase(question.evidence.quote,option.text))) {
       return failure('ambiguous_options');
     }
@@ -267,7 +293,8 @@ export function preparePollQuizDraft(input: unknown, now = new Date()): PrepareR
 
 /** Always rerun draft validation when accepting the review attestation. A
  * lexical check is not a factual/neutrality judgment; the human reviewer
- * confirms each answer, distractor, accessible source and neutral wording. */
+ * confirms each answer and explanation (including paraphrases), decision
+ * relevance, consequences/uncertainty, distractors and accessible sources. */
 export function reviewPollQuiz(
   draft: unknown, attestation: unknown, now = new Date(),
 ): ReviewResult {
