@@ -132,3 +132,17 @@ assert.notEqual(revisedResult.digest, qualified.digest);
 assert.deepEqual(reviewPollDraftEvidence(revised, sources, reviewer, now), { ok: false, code: 'REVIEW_DIGEST_MISMATCH' });
 
 console.log('draft-evidence-contract.test.ts: ok');
+
+// Official case metadata has no documented publication date. The actual
+// retrieval date is explicitly labelled, not silently presented as publication.
+const undatedScope = { ...scope, publishedAt: null };
+const undatedSources = [undatedScope, officialFor, mediaAgainst];
+const undatedDraft = {
+  ...draft,
+  neutralSummary: renderDraftEvidenceSummary(claims, new Map(undatedSources.map(s => [s.id, s]))),
+};
+assert.match(undatedDraft.neutralSummary, /hentet 2026-12-31 \(publiseringsdato ikke oppgitt\)/u);
+assert.equal(qualifyPollDraftEvidence(undatedDraft, undatedSources, now).ok, true);
+invalid(draft, [scope, { ...officialFor, publishedAt: null }, mediaAgainst], 'SOURCE_UNVERIFIED_OR_EXPIRED');
+invalid(draft, [scope, officialFor, { ...mediaAgainst, publishedAt: null }], 'SOURCE_UNVERIFIED_OR_EXPIRED');
+invalid(changeClaim(1, { status: 'case', evidence: [evidence(scope)] }), sources, 'INSUFFICIENT_SCOPE_OR_COVERAGE');
