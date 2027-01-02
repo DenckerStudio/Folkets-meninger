@@ -22,6 +22,23 @@ async function main() {
   assert.deepEqual(readBgeQueryVector({ embedding: vector }), vector);
   assert.equal(readBgeQueryVector({ embeddings: [[1, 2, 3]] }), null);
   assert.equal(readBgeQueryVector(null), null);
+  for (const invalid of [null, true, '0.1', {}, NaN, Infinity, 1e100, undefined]) {
+    const corrupt: unknown[] = [...vector];
+    corrupt[5] = invalid;
+    assert.equal(readBgeQueryVector({ embeddings: [corrupt] }), null);
+    assert.equal(readBgeQueryVector({ embedding: corrupt }), null);
+  }
+  assert.equal(readBgeQueryVector({ embeddings: [vector, vector] }), null);
+  assert.equal(readBgeQueryVector({ embeddings: [vector], embedding: vector }), null);
+  assert.equal(readBgeQueryVector({ embeddings: Array(VECTOR_V2_DIMENSIONS).fill(1) }), null);
+  assert.equal(readBgeQueryVector({ embeddings: [Array(VECTOR_V2_DIMENSIONS).fill(0)] }), null);
+  assert.equal(readBgeQueryVector({ embedding: Array(VECTOR_V2_DIMENSIONS).fill(1e-100) }), null);
+  assert.equal(readBgeQueryVector({ embeddings: [Array(VECTOR_V2_DIMENSIONS)] }), null);
+  assert.equal(readBgeQueryVector({ embedding: Array(VECTOR_V2_DIMENSIONS).fill(1e-30) }), null);
+  assert.equal(readBgeQueryVector({ embedding: Array(VECTOR_V2_DIMENSIONS).fill(1e30) }), null);
+  const negative = vector.map((value) => -value);
+  assert.deepEqual(readBgeQueryVector({ embeddings: [negative] }), negative);
+
 
   resetCentralEmbedFailureLogForTests();
   assert.equal(await fetchCentralQueryEmbedding('test', { embedBaseUrl: '' }), null);
@@ -83,6 +100,14 @@ async function main() {
     }),
     null,
   );
+
+  const malformedFetch = (async () => ({
+    ok: true, json: async () => ({ embeddings: [Array(VECTOR_V2_DIMENSIONS).fill(null)] }),
+  })) as unknown as typeof fetch;
+  resetCentralEmbedFailureLogForTests();
+  assert.equal(await fetchCentralQueryEmbedding('test', {
+    embedBaseUrl: 'http://embed.local:11435', fetchImpl: malformedFetch,
+  }), null);
 
   assert.equal(DEFAULT_EMBED_QUERY_MODEL, 'bge-m3');
 
