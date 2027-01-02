@@ -13,7 +13,7 @@ import {
   dashboardSidebarChromeState,
   isDashboardSidebarExpandedValue,
 } from '@/lib/dashboard/desktop-sidebar-preference';
-import { isDashboardPath } from '@/lib/routes';
+import { isDashboardChromePath } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
 const DESKTOP_SIDEBAR_MIN_PX = 1024;
@@ -45,7 +45,7 @@ export function DashboardDesktopSidebar() {
 
   const syncChromeDataset = useCallback(() => {
     const root = document.documentElement;
-    const onDashboard = isDashboardPath(pathname);
+    const onDashboard = isDashboardChromePath(pathname);
     const desktop = window.matchMedia(`(min-width: ${DESKTOP_SIDEBAR_MIN_PX}px)`).matches;
     if (!onDashboard || !desktop) {
       root.removeAttribute('data-dashboard-sidebar');

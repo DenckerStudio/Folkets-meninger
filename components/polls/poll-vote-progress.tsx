@@ -10,7 +10,7 @@ type PollVoteProgressProps = {
   total: number;
   votingOpen: boolean;
   className?: string;
-  /** Forside-hero bruker mørk tekst på lys flate. */
+  /** Forside-hero bruker kompakt tekst; begge varianter følger temaet. */
   tone?: 'default' | 'hero';
 };
 
@@ -28,7 +28,7 @@ export function PollVoteProgress({
       <p
         className={cn(
           'text-sm text-muted-foreground',
-          tone === 'hero' && 'text-xs text-[#001433]/70',
+          tone === 'hero' && 'text-xs',
           className,
         )}
       >
@@ -39,10 +39,7 @@ export function PollVoteProgress({
 
   const filled = pollVoteProgressFilledSegments(total);
   const max = pollVoteProgressMaxSegments();
-  const textClass =
-    tone === 'hero' ? 'text-xs text-[#001433]/70' : 'text-sm text-muted-foreground';
-  const trackClass = tone === 'hero' ? 'bg-[#00205b]/12' : 'bg-muted';
-  const fillClass = tone === 'hero' ? 'bg-[#00205b]' : 'bg-brand';
+  const textClass = cn('text-muted-foreground', tone === 'hero' ? 'text-xs' : 'text-sm');
 
   return (
     <div className={cn('space-y-2', className)}>
@@ -60,7 +57,7 @@ export function PollVoteProgress({
             key={index}
             className={cn(
               'block h-1.5 min-w-0 flex-1 rounded-full motion-reduce:transition-none',
-              index < filled ? fillClass : trackClass,
+              index < filled ? 'bg-brand' : 'bg-muted',
             )}
           />
         ))}

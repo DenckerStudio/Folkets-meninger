@@ -1,15 +1,13 @@
 import { routes } from '@/lib/routes';
 
-/** Marketing-sider som alltid er lys — tillitssider (/personvern, /om/*, …) følger brukerens tema. */
+/** Kun marketing-sider med låst lys palett. Forsiden og tillitssider følger brukerens tema. */
 
 export const FORCE_LIGHT_EXACT_PATHS = [
-  routes.home,
   routes.innspill,
   routes.stemmePlus,
-  routes.blogg,
 ] as const;
 
-export const FORCE_LIGHT_PREFIXES = ['/blogg/'] as const;
+export const FORCE_LIGHT_PREFIXES = [] as readonly string[];
 
 const FORCE_LIGHT_EXACT = new Set<string>(FORCE_LIGHT_EXACT_PATHS);
 

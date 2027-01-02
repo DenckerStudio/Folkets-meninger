@@ -51,13 +51,13 @@ export function BlogArticleBody({ markdown, className, citationSources }: BlogAr
           const text = match[3];
           if (level === '##') {
             return (
-              <h2 key={index} id={id} className="scroll-mt-28 text-2xl font-bold text-[#001433]">
+              <h2 key={index} id={id} className="scroll-mt-28 text-2xl font-bold text-foreground">
                 <GlossaryRichText text={text} />
               </h2>
             );
           }
           return (
-            <h3 key={index} id={id} className="scroll-mt-28 text-xl font-semibold text-[#001433]">
+            <h3 key={index} id={id} className="scroll-mt-28 text-xl font-semibold text-foreground">
               <GlossaryRichText text={text} />
             </h3>
           );

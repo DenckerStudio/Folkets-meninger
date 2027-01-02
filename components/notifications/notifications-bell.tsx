@@ -46,7 +46,7 @@ export function NotificationsBellForUser({ userId, className, transport, onConfi
   const bellContent = <>
     <Bell className="size-5" aria-hidden />
     {count != null && count > 0 && (
-      <span aria-hidden className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-background bg-brand px-1 text-[10px] font-bold leading-none text-white">
+      <span aria-hidden className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-background bg-brand px-1 text-[10px] font-bold leading-none text-brand-foreground">
         {count > 99 ? '99+' : count}
       </span>
     )}

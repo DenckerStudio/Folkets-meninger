@@ -36,6 +36,19 @@ test.describe('Blogg hydrering', () => {
         await page.goto('/blogg', { waitUntil: 'domcontentloaded', timeout: 90_000 });
         await page.waitForLoadState('networkidle', { timeout: 30_000 }).catch(() => {});
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 60_000 });
+        await expect(page).toHaveURL(/\/blogg\/?$/);
+        await expect(page.locator('[data-site-chrome-variant="app"]')).toBeVisible();
+        await expect(page.locator('[data-site-chrome-variant="landing"]')).toHaveCount(0);
+        if (viewport.width >= 1024) {
+          await expect(page.getByRole('complementary', { name: 'Dashbordsidemeny' })).toBeVisible();
+        }
+        if (colorScheme === 'dark') {
+          await expect(page.locator('html')).toHaveClass(/(^|\s)dark(\s|$)/);
+        } else {
+          await expect(page.locator('html')).not.toHaveClass(/(^|\s)dark(\s|$)/);
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+        await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/blogg$/);
       }
     }
 

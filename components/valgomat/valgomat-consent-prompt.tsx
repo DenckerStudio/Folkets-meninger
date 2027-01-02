@@ -43,7 +43,7 @@ export function ValgomatConsentPrompt({ onConsented, compact = false }: Valgomat
             type="button"
             onClick={() => setDialogOpen(true)}
             className={cn(
-              'min-h-11 rounded-lg bg-brand px-4 text-sm font-medium text-white',
+              'min-h-11 rounded-lg bg-brand px-4 text-sm font-medium text-brand-foreground',
               'hover:bg-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2',
             )}
           >

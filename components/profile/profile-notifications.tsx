@@ -62,8 +62,8 @@ export function ProfileNotifications({
           }`}
         >
           <span
-            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition ${
-              emailEnabled ? 'translate-x-5' : 'translate-x-0'
+            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full shadow ring-0 transition ${
+              emailEnabled ? 'translate-x-5 bg-brand-foreground' : 'translate-x-0 bg-white'
             }`}
           />
         </button>
@@ -117,7 +117,7 @@ export function ProfileNotifications({
         type="button"
         onClick={() => void onSave()}
         disabled={saving}
-        className="min-h-11 mt-4 inline-flex items-center justify-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+        className="min-h-11 mt-4 inline-flex items-center justify-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground disabled:opacity-60"
       >
         {saving ? 'Lagrer…' : 'Lagre varsler'}
       </button>

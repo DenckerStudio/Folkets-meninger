@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { LogIn } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { isDashboardPath, isPublicProfilePath, routes } from '@/lib/routes';
+import { isDashboardChromePath, isPublicProfilePath, routes } from '@/lib/routes';
 import { loginWithNext } from '@/lib/safe-redirect';
 import { forsidePrimaryNavLink, headerPrimaryNavLinks } from '@/lib/site-nav-links';
 import { touchTargetIconButtonClass, touchTargetLinkClass } from '@/lib/touch-target';
@@ -28,7 +28,7 @@ export function Header() {
   const { user } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
-  const inDashboard = isDashboardPath(pathname);
+  const inDashboard = isDashboardChromePath(pathname);
   const isLoggedIn = !!user;
   const loginHref = loginWithNext(pathname);
   const logoHref = isPublicProfilePath(pathname)

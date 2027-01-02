@@ -10,7 +10,7 @@ type LandingAggregateNoticeProps = {
 };
 
 /**
- * Forsidens forbehold om aggregater: minst 14px og lesbar kontrast (WCAG AA på hvit bakgrunn).
+ * Forsidens forbehold om aggregater: minst 14px og lesbar kontrast (bruker appens lys- og mørketema).
  */
 export function LandingAggregateNotice({
   count,
@@ -23,12 +23,12 @@ export function LandingAggregateNotice({
     count != null && count > 0 ? ` (${formatNumber(count)} ${label})` : '';
 
   return (
-    <p className={cn('text-sm leading-relaxed text-[#001433]/80', className)}>
+    <p className={cn('text-sm leading-relaxed text-muted-foreground', className)}>
       Blant brukerne av Folkets Meninger — ikke representativt for hele befolkningen og ikke en
       meningsmåling.{countPart}{' '}
       <Link
         href={routes.omMetode}
-        className="font-medium text-[#00205b] underline-offset-2 hover:text-[#ba0c2f] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00205b] focus-visible:ring-offset-2"
+        className="font-medium text-brand underline-offset-2 hover:text-brand-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
         Slik velges avstemninger og regnes tallene
       </Link>

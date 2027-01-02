@@ -144,6 +144,15 @@ export function isDashboardPath(pathname: string): boolean {
   return pathname === DASHBOARD_PREFIX || pathname.startsWith(`${DASHBOARD_PREFIX}/`);
 }
 
+/** Presentation only: public blog retains its canonical URLs and never becomes an authenticated route. */
+export function isBloggPath(pathname: string): boolean {
+  return pathname === routes.blogg || pathname.startsWith(`${routes.blogg}/`);
+}
+
+export function isDashboardChromePath(pathname: string): boolean {
+  return isDashboardPath(pathname) || isBloggPath(pathname);
+}
+
 /** `/dashboard` has no page of its own. Guests and members both land on Saker. */
 export function dashboardIndexRedirect(pathname: string): string | null {
   if (pathname === routes.dashboard) return routes.saker;
@@ -271,9 +280,7 @@ export function isMarketingPath(pathname: string): boolean {
     pathname === routes.omMetode ||
     pathname === routes.apneData ||
     pathname === routes.stemmePlus ||
-    pathname === routes.stott ||
-    pathname === routes.blogg ||
-    pathname.startsWith(`${routes.blogg}/`)
+    pathname === routes.stott
   );
 }
 

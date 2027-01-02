@@ -31,10 +31,10 @@ export function BlogPostGrid({ posts }: BlogPostGridProps) {
           <WebMagicCard
             key={post.id}
             data-landing-section
-            className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#00205b]/10 bg-white shadow-sm"
+            className="flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
           >
           <article className="flex h-full flex-col">
-            <div className="relative aspect-[16/9] bg-[#00205b]/5">
+            <div className="relative aspect-[16/9] bg-muted">
               {post.hero_image_url ? (
                 <ProxiedImage
                   src={post.hero_image_url}
@@ -53,21 +53,21 @@ export function BlogPostGrid({ posts }: BlogPostGridProps) {
               )}
             </div>
             <div className="flex flex-1 flex-col p-5">
-              <p className="text-xs text-[#001433]/60">
+              <p className="text-xs text-muted-foreground">
                 {post.category_name ?? 'Blogg'} · {formatBlogDate(post.published_at)} ·{' '}
                 {post.reading_time_minutes} min
               </p>
-              <h2 className="mt-2 text-lg font-bold leading-snug text-[#001433]">
-                <Link href={blogPostPath(post.slug)} className="hover:text-[#ba0c2f]">
+              <h2 className="mt-2 text-lg font-bold leading-snug text-foreground">
+                <Link href={blogPostPath(post.slug)} className="hover:text-brand-accent">
                   {post.title}
                 </Link>
               </h2>
               {excerpt ? (
-                <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-[#001433]/70">{excerpt}</p>
+                <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-muted-foreground">{excerpt}</p>
               ) : null}
               {post.tags[0] ? (
                 <div className="mt-4">
-                  <Badge variant="secondary" className="bg-[#00205b]/5 text-[#00205b]">{post.tags[0]}</Badge>
+                  <Badge variant="secondary" className="bg-muted text-brand">{post.tags[0]}</Badge>
                 </div>
               ) : null}
             </div>

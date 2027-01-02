@@ -43,7 +43,7 @@ function OptionCard<T extends string>({
     >
       <span
         className={`mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-          selected ? 'bg-brand text-white' : 'bg-muted text-muted-foreground'
+          selected ? 'bg-brand text-brand-foreground' : 'bg-muted text-muted-foreground'
         }`}
       >
         {icon}

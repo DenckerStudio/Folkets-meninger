@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { PREFERENCE_KEYS } from '@/lib/preferences/keys';
 import {
@@ -11,6 +11,7 @@ import {
   type AppPreferences,
 } from '@/lib/preferences/app-preferences';
 import { usePersistedState } from '@/hooks/use-persisted-state';
+import { readLocalStorage } from '@/lib/preferences/local-storage';
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -22,15 +23,20 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const preferences = mergeAppPreferences(rawPreferences);
 
-  useEffect(() => {
-    applyAppPreferencesToDocument(preferences, { pathname });
+  useLayoutEffect(() => {
+    // Apply before the next paint, also when navigating from a forced-light page.
+    // useSyncExternalStore renders its default server snapshot during hydration.
+    // Read the validated persisted preference so that effect cannot replace the
+    // pre-paint theme with the system default before the client snapshot arrives.
+    const syncFromSystem = () => {
+      const stored = readLocalStorage<unknown>(PREFERENCE_KEYS.app.preferences);
+      const current = isAppPreferences(stored) ? stored : preferences;
+      applyAppPreferencesToDocument(current, { pathname });
+    };
+    syncFromSystem();
 
     const mediaTheme = window.matchMedia('(prefers-color-scheme: dark)');
     const mediaMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-
-    const syncFromSystem = () => {
-      applyAppPreferencesToDocument(preferences, { pathname });
-    };
 
     mediaTheme.addEventListener('change', syncFromSystem);
     mediaMotion.addEventListener('change', syncFromSystem);

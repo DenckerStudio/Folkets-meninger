@@ -55,7 +55,7 @@ export function ProfileHero({
             <div
               className={cn(
                 'flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl',
-                'bg-brand text-lg font-bold text-white',
+                'bg-brand text-lg font-bold text-brand-foreground',
               )}
               aria-hidden
             >

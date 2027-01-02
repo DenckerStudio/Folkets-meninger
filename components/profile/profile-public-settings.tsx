@@ -154,7 +154,7 @@ export function ProfilePublicSettings({ userId }: { userId: string }) {
             type="button"
             onClick={() => void save()}
             disabled={saving}
-            className="min-h-11 inline-flex rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+            className="min-h-11 inline-flex rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-foreground hover:opacity-90 disabled:opacity-50"
           >
             {saving ? 'Lagrer…' : 'Lagre offentlig profil'}
           </button>

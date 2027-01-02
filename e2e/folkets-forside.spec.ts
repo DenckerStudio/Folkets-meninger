@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { PREFERENCE_KEYS } from '../lib/preferences/keys';
 
 test.describe('Folkets forside', () => {
   test('desktop: seksjoner og snarveier', async ({ page }) => {
@@ -84,6 +85,69 @@ test.describe('Folkets forside', () => {
       const doc = document.documentElement;
       return doc.scrollWidth > doc.clientWidth + 2;
     });
+    expect(overflow).toBe(false);
+  });
+  test('forsiden følger samme lagrede tema, system og visuelle app-tokens', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.addInitScript(({ key }) => {
+      if (!localStorage.getItem(key)) {
+        localStorage.setItem(key, JSON.stringify({ theme: 'dark', motion: 'reduce', sakTooltips: false }));
+      }
+    }, { key: PREFERENCE_KEYS.app.preferences });
+    await page.goto('/');
+
+    const root = page.locator('html');
+    const choice = page.getByLabel('Tema', { exact: true });
+    const nav = page.getByRole('navigation', { name: 'Hovednavigasjon' });
+    await expect(root).toHaveClass(/(?:^|\s)dark(?:\s|$)/);
+    await expect(choice).toHaveValue('dark');
+    const darkTokens = await root.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return ['--background', '--card', '--brand', '--brand-foreground', '--input', '--ring'].map((token) =>
+        style.getPropertyValue(token).trim().toLowerCase(),
+      );
+    });
+    expect(darkTokens).toEqual(['#101214', '#191c20', '#96baff', '#111822', '#68727f', '#96baff']);
+    await expect(root).toHaveClass(/(?:^|\s)motion-reduce(?:\s|$)/);
+    await expect(nav.locator('[data-site-logo-tone="dark"]')).toBeVisible();
+    await expect(nav.locator('[data-site-logo-tone="light"]')).toBeHidden();
+    const darkBackground = await page.locator('body').evaluate((body) => getComputedStyle(body).backgroundColor);
+    expect(await choice.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+
+    await choice.selectOption('light');
+    await expect(root).not.toHaveClass(/(?:^|\s)dark(?:\s|$)/);
+    await expect(nav.locator('[data-site-logo-tone="light"]')).toBeVisible();
+    const lightBackground = await page.locator('body').evaluate((body) => getComputedStyle(body).backgroundColor);
+    expect(lightBackground).not.toBe(darkBackground);
+    expect(await root.evaluate((element) => getComputedStyle(element).colorScheme)).toBe('light');
+    await expect.poll(() => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}'), PREFERENCE_KEYS.app.preferences))
+      .toEqual({ theme: 'light', motion: 'reduce', sakTooltips: false });
+
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(root).not.toHaveClass(/(?:^|\s)dark(?:\s|$)/);
+    await choice.selectOption('system');
+    await expect(root).toHaveClass(/(?:^|\s)dark(?:\s|$)/);
+    expect(await root.evaluate((element) => getComputedStyle(element).colorScheme)).toBe('dark');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect(root).not.toHaveClass(/(?:^|\s)dark(?:\s|$)/);
+
+    await choice.selectOption('dark');
+    await page.reload();
+    await expect(root).toHaveClass(/(?:^|\s)dark(?:\s|$)/);
+    await expect(choice).toHaveValue('dark');
+    await page.goto('/om-oss');
+    await expect(root).toHaveClass(/(?:^|\s)dark(?:\s|$)/);
+    await page.goto('/');
+    await expect(choice).toHaveValue('dark');
+    // Browser accessibility preferences must not be disabled by the palette.
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await expect(choice).toBeVisible();
+    await expect(root).toHaveClass(/(?:^|\s)motion-reduce(?:\s|$)/);
+    expect(await choice.evaluate((element) => getComputedStyle(element).forcedColorAdjust)).toBe('auto');
+    await page.emulateMedia({ forcedColors: 'none' });
+
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2);
     expect(overflow).toBe(false);
   });
 });
