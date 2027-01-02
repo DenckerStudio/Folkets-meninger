@@ -3,15 +3,19 @@ import { test } from 'node:test';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import snapshot from './alta-5601-20270102.json';
-import { reviewedAltaCase, getReviewedAltaOverview, projectAltaOverview } from './alta-map';
+import { reviewedAltaCase, getReviewedAltaOverview, projectAltaOverview, resolveReviewedAltaOverview } from './alta-map';
 import norway from './norway-mainland-n5000-20261226.json';
+import official from './alta-case-86699-official-fixture.json';
+import { mapDetailToListItem } from '@/lib/stortinget';
 import { ALTA_CASE, NORWAY_VIEW_BOX } from './alta-map-display';
 
 test('only exact reviewed closed historical Storting case and valid review interval qualify', () => {
-  const input = { requestedId: '86699', displayedId: '86699', officialId: 86699, officialTitle: ALTA_CASE.title, numericStatus: 1, finished: true };
+  const input = { requestedId: '86699', displayedId: '86699', officialId: official.id, officialTitle: official.tittel, numericStatus: official.status, finished: official.ferdigbehandlet };
+  assert.equal(ALTA_CASE.title, official.tittel);
+  assert.notEqual(official.tittel, official.korttittel);
   const now = Date.parse('2027-01-02T12:00:00Z');
   assert.equal(reviewedAltaCase(input, now), true);
-  for (const change of [{ requestedId: '86698' }, { displayedId: '86698' }, { officialId: 86698 }, { officialTitle: 'Alta' }, { numericStatus: 2 }, { finished: false }]) {
+  for (const change of [{ requestedId: '86698' }, { displayedId: '86698' }, { officialId: 86698 }, { officialTitle: 'Alta' }, { officialTitle: official.korttittel }, { officialTitle: official.tittel + ' endret' }, { numericStatus: 2 }, { finished: false }]) {
     assert.equal(reviewedAltaCase({ ...input, ...change }, now), false);
   }
   assert.equal(reviewedAltaCase(input, ALTA_CASE.reviewUntil), false);
@@ -50,7 +54,7 @@ test('interior rings retained, multiple municipality polygons outside exact revi
 });
 test('actual page explicitly guards reviewed data before rendering', () => {
   const source = readFileSync(new URL('../../../app/dashboard/sak/[id]/page.tsx', import.meta.url), 'utf8');
-  assert.match(source, /const altaMap = reviewedAltaCase\(\{[\s\S]*?\}\) \? getReviewedAltaOverview\(\) : null;/);
+  assert.match(source, /const altaMap = resolveReviewedAltaOverview\(resolvedParams.id, sak, detailedContent\);/);
   assert.match(source, /\{altaMap \? <SakAltaBoundaryMap map=\{altaMap\} \/> : null\}/);
 });
 
@@ -88,4 +92,23 @@ test('missing, truncated, wrong CRS or invalid national area fails closed', () =
   assert.equal(projectAltaOverview(snapshot,{...norway,crs:'EPSG:4326'}),null);
   assert.equal(projectAltaOverview(snapshot,{...norway,geometry:{...norway.geometry,coordinates:norway.geometry.coordinates.slice(0,1)}}),null);
   assert.equal(projectAltaOverview(snapshot,{...norway,axisOrder:'latitude-longitude'}),null);
+});
+
+test('actual official detail fixture passes the page-bundle entry point, short or conflicting sources do not', () => {
+  // Independent minimal source projection of the real official JSON (2 Jan 2027).
+  const detail = official;
+  const sak = mapDetailToListItem(detail);
+  const now = Date.parse('2027-01-02T12:00:00Z');
+  assert.equal(sak.id, '86699');
+  assert.equal(sak.status, 'closed');
+  assert.equal(sak.stortingetNumericStatus, 1);
+  assert.ok(resolveReviewedAltaOverview('86699', sak, detail, now));
+  assert.equal(resolveReviewedAltaOverview('86699', sak, { ...detail, tittel: detail.korttittel }, now), null);
+  assert.equal(resolveReviewedAltaOverview('86699', sak, { ...detail, tittel: undefined }, now), null);
+  assert.equal(resolveReviewedAltaOverview('86699', sak, { ...detail, id: 86698 }, now), null);
+  assert.equal(resolveReviewedAltaOverview('86698', sak, detail, now), null);
+  assert.equal(resolveReviewedAltaOverview('86699', { id: '86698' }, detail, now), null);
+  assert.equal(resolveReviewedAltaOverview('86699', sak, { ...detail, status: 2 }, now), null);
+  assert.equal(resolveReviewedAltaOverview('86699', sak, { ...detail, ferdigbehandlet: false }, now), null);
+  assert.equal(resolveReviewedAltaOverview('86699', sak, detail, ALTA_CASE.reviewUntil), null);
 });
