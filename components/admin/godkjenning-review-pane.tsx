@@ -13,6 +13,7 @@ import type { WakeupReportDraftRow } from '@/lib/admin/wakeup-reports/service';
 import type { IssueTranslationAdminRow } from '@/lib/issue-translations/admin-service';
 import type { SiteFeedbackAdminRow } from '@/lib/admin/site-feedback/types';
 import { formatSuggestedCategory } from '@/lib/admin/site-feedback/suggestion-display';
+import { BlogEvidenceReview } from '@/components/admin/blog-evidence-review';
 import { BlogDraftEditPanel } from '@/components/admin/blog-draft-edit-panel';
 import { BlogArticleBody } from '@/components/blog/blog-article-body';
 import { ContentFeedbackPanel } from '@/components/admin/content-feedback-panel';
@@ -387,14 +388,20 @@ export function GodkjenningReviewPane({
       ) : null}
 
       {detail?.kind === 'blog' && detail.contentType !== 'om-folkets-meninger' ? (
-        <div className="grid min-w-0 gap-6 lg:grid-cols-2 lg:items-start">
-          <section className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-4">
-            <header className="space-y-1">
-              <h1 className="text-xl font-bold text-foreground">{detail.draft.title}</h1>
-              <p className="text-sm text-muted-foreground">
-                Bloggutkast · side ved side med faktakvittering
-              </p>
-            </header>
+        <div className="@container/blog-review min-w-0 space-y-4">
+          <header className="space-y-1">
+            <h1 className="break-words text-xl font-bold text-foreground">{detail.draft.title}</h1>
+            <p className="text-sm text-muted-foreground">Bloggutkast · vurder kildene og innholdet</p>
+          </header>
+          <div className="grid min-w-0 gap-4 @2xl/blog-review:grid-cols-2 @2xl/blog-review:items-start">
+          <aside className="min-w-0 @2xl/blog-review:col-start-2 @2xl/blog-review:row-start-1">
+            <BlogEvidenceReview
+              parsed={detail.factReceiptParsed}
+              sourceLinks={detail.draft.sources}
+              rawReceipt={detail.draft.factReceipt}
+            />
+          </aside>
+          <section className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-4 @2xl/blog-review:col-start-1 @2xl/blog-review:row-start-1">
             {editing && editEnabled ? (
               <BlogDraftEditPanel
                 draft={{
@@ -491,12 +498,7 @@ export function GodkjenningReviewPane({
               />
             )}
           </section>
-          <aside className="min-w-0 rounded-2xl border border-border bg-card p-4">
-            <RedaksjonspultFaktakvitteringPanel
-              parsed={detail.factReceiptParsed}
-              sourceLinks={detail.draft.sources}
-            />
-          </aside>
+          </div>
         </div>
       ) : null}
 

@@ -11,7 +11,8 @@ import {
   type DraftReviewQueue,
 } from '@/components/admin/draft-review-queue-toggle';
 import { EmptyState } from '@/components/dashboard/empty-state';
-import { SurfaceCard } from '@/components/dashboard/surface-card';
+import { BlogEvidenceReview } from '@/components/admin/blog-evidence-review';
+import { parseEditorialFactReceipt } from '@/lib/admin/redaksjonspult/fact-receipt-display';
 import { Checkbox } from '@/components/ui/checkbox';
 import { formatMediumDateTime } from '@/lib/format/date';
 import type { BlogDraftEditSaved } from '@/lib/admin/blog-draft-edit';
@@ -247,16 +248,9 @@ export function BlogDraftReview({ excludeCategorySlug }: BlogDraftReviewProps = 
                 <p className="mt-1 whitespace-pre-wrap text-sm break-words text-muted-foreground">
                   {draft.excerpt?.trim() || 'Ingen beskrivelse er lagret for dette utkastet.'}
                 </p>
-                {draft.factReceipt ? (
-                  <SurfaceCard className="mt-3 p-3 text-sm" padded={false}>
-                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                      Faktakvittering (internt)
-                    </p>
-                    <p className="mt-1 whitespace-pre-wrap break-words text-foreground">
-                      {draft.factReceipt}
-                    </p>
-                  </SurfaceCard>
-                ) : null}
+                <div className="mt-3">
+                  <BlogEvidenceReview compact parsed={parseEditorialFactReceipt(draft.factReceipt)} sourceLinks={draft.sources} rawReceipt={draft.factReceipt} />
+                </div>
                 {typeof draft.interestScore === 'number' ? (
                   <p className="mt-3 text-sm text-foreground">
                     <span className="inline-flex min-h-8 items-center rounded-full bg-brand/15 px-3 py-1 text-xs font-semibold text-brand">

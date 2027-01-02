@@ -290,6 +290,132 @@ test.describe('Admin utkastkø (samlet kø)', () => {
     }
   });
 
+  test('bloggens faktagrunnlag vises ærlig før godkjenning på mobil og desktop', async ({ page }) => {
+    const scenarios = [
+      { width: 390, height: 844, kind: 'missing', label: 'Ingen faktakvittering vedlagt' },
+      { width: 1440, height: 900, kind: 'structured', label: 'Strukturert grunnlagsnotat' },
+      { width: 390, height: 844, kind: 'conflict', label: 'Strukturert grunnlagsnotat' },
+    ] as const;
+    const writes: string[] = [];
+    let scenario: string = 'missing';
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname.startsWith('/api/') && !['GET', 'HEAD'].includes(request.method())) {
+        writes.push(request.method() + ' ' + new URL(request.url()).pathname);
+      }
+    });
+    await page.route('**/api/e2e/godkjenning-queue/review?*', async (route) => {
+      const response = await route.fetch();
+      const result = await response.json();
+      const empty = scenario === 'missing';
+      const conflict = scenario === 'conflict';
+      const parsed = empty ? { kind: 'empty' } : {
+        kind: 'structured',
+        summary: 'Syntetisk grunnlagsnotat.',
+        sources: [
+          { label: 'Syntetisk dokument', url: 'https://example.invalid/dokument' },
+          ...(conflict ? [{ label: 'Lenke med syntetiske innloggingsopplysninger', url: 'https://test:test@example.invalid/invalid' }] : []),
+        ],
+        verifiedNumbers: [{ label: 'Beløp', value: '10 kr', ...(conflict ? {} : { source: 'Dokument 1' }) }],
+        verifiedDates: [],
+        attributionChecks: [{ actor: 'Syntetisk aktør', ok: !conflict, ...(conflict ? { note: 'Kildene er uenige' } : {}) }],
+        counterpart: { status: conflict ? 'missing' : 'present' },
+        warnings: conflict ? ['To kilder oppgir ulike beløp.'] : [],
+      };
+      const receipt = empty ? null : JSON.stringify({ synthetic: true, internal_detail: 'Originalt testfelt' });
+      result.detail.factReceiptParsed = parsed;
+      result.detail.factReceiptRaw = receipt;
+      result.detail.draft.factReceipt = receipt;
+      result.detail.draft.sources = empty ? [] : [
+        { label: 'Kildelenke i utkastet', url: 'https://example.invalid/utkast' },
+        ...(conflict ? [{ label: 'Ugyldig lenke', url: 'javascript:alert(1)' }] : []),
+      ];
+      await route.fulfill({ response, json: result });
+    });
+
+    for (const fixture of scenarios) {
+      scenario = fixture.kind;
+      await page.setViewportSize({ width: fixture.width, height: fixture.height });
+      await page.goto(`${E2E_PAGE}?type=blogginnlegg&item=blogginnlegg%3A900002`, { waitUntil: 'networkidle' });
+      const pane = page.getByTestId('godkjenning-review-pane');
+      const evidence = pane.getByTestId('blog-evidence-review');
+      await expect(evidence).toBeVisible();
+      await expect(evidence.getByTestId('blog-evidence-receipt-label')).toHaveText(fixture.label);
+      await expect(evidence.getByTestId('blog-evidence-draft-links')).toHaveText(fixture.kind === 'missing' ? '0' : '1');
+      await expect(evidence.getByTestId('blog-evidence-receipt-links')).toHaveText(fixture.kind === 'missing' ? '0' : '1');
+      await expect(evidence).toContainText('ikke en uavhengig faktasjekk');
+      const attention = evidence.getByTestId('blog-evidence-attention');
+      if (fixture.kind === 'missing') await expect(attention).toContainText('Ingen gyldige nettlenker');
+      else if (fixture.kind === 'conflict') {
+        await expect(attention).toContainText('To kilder oppgir ulike beløp.');
+        await expect(attention).toContainText('Motpart mangler');
+        await expect(attention).toContainText('Syntetisk aktør');
+        await expect(attention).toContainText('mangler kildehenvisning');
+      } else await expect(attention).toHaveCount(0);
+
+      await page.screenshot({ path: path.join(ARTIFACT_DIR, `blog-evidence-${fixture.kind}-synthetic.png`), fullPage: true });
+      const edit = pane.getByRole('button', { name: 'Rediger utkast', exact: true });
+      await expect(edit).toBeVisible();
+      const approve = pane.getByRole('button', { name: 'Godkjenn', exact: true });
+      await expect(approve).toBeVisible();
+      const layout = await page.evaluate(() => ({ width: window.innerWidth, scroll: document.documentElement.scrollWidth }));
+      expect(layout.scroll).toBeLessThanOrEqual(layout.width);
+      const evidenceBox = await evidence.boundingBox();
+      const approveBox = await approve.boundingBox();
+      expect(evidenceBox).not.toBeNull();
+      expect(approveBox).not.toBeNull();
+      expect(evidenceBox!.y).toBeLessThan(approveBox!.y);
+
+      await evidence.getByText('Åpne kilder og faktakvittering', { exact: true }).click();
+      if (fixture.kind === 'missing') {
+        await expect(evidence.getByText('Ingen faktakvittering vedlagt ennå')).toBeVisible();
+      } else {
+        await expect(evidence.getByRole('link', { name: 'Syntetisk dokument' })).toHaveAttribute('href', 'https://example.invalid/dokument');
+        await expect(evidence.getByRole('link', { name: 'Kildelenke i utkastet' })).toBeVisible();
+        if (fixture.kind === 'conflict') {
+          await expect(evidence.getByText(/2 vedlagte lenker vises ikke/)).toBeVisible();
+          await expect(evidence.getByRole('link', { name: 'Ugyldig lenke' })).toHaveCount(0);
+          await expect(evidence.getByRole('link', { name: 'Lenke med syntetiske innloggingsopplysninger' })).toHaveCount(0);
+        }
+        await evidence.getByText('Originalt grunnlagsnotat (internt)', { exact: true }).click();
+        await expect(evidence.getByText(/Originalt testfelt/)).toBeVisible();
+      }
+      await edit.click();
+      await expect(pane.getByRole('button', { name: 'Lagre utkast' })).toBeVisible();
+      await expect(evidence).toBeVisible();
+      await pane.getByRole('button', { name: 'Avbryt' }).click();
+      await expect(edit).toBeVisible();
+    }
+    // The secondary Bloggutkast list uses the same compact evidence block,
+    // retaining original note access and its own established edit entry.
+    await page.route('**/api/admin/blog-drafts?*', async (route) => {
+      expect(route.request().method()).toBe('GET');
+      const raw = JSON.stringify({ summary: 'Syntetisk notat for listen', sources: [{ label: 'Testkilde', url: 'https://example.invalid/dokument' }], internal_detail: 'Originalt notatfelt i listen' });
+      await route.fulfill({ json: {
+        drafts: [{
+          id: 'e2e-list-blog', slug: 'e2e-list-blog', title: 'Syntetisk listeutkast',
+          excerpt: 'Ingress', bodyMarkdown: 'Brødtekst', sources: [], reviewState: 'ny',
+          factReceipt: raw, createdAt: new Date().toISOString(), updatedAt: '2026-12-20T09:00:00Z',
+          expiredAt: null, restoredAt: null, payloadAdminUrl: null, categorySlug: null, argumentMap: null,
+          isMilestone: false,
+        }],
+        cmsConfigured: true, editEnabled: true,
+      } });
+    });
+    await page.goto(`${E2E_PAGE}?fane=blogg&fixture=blog-review`, { waitUntil: 'networkidle' });
+    const listEvidence = page.getByTestId('blog-evidence-review');
+    await expect(listEvidence.getByTestId('blog-evidence-receipt-label')).toHaveText('Strukturert grunnlagsnotat');
+    await expect(listEvidence.getByText(/Originalt notatfelt i listen/)).toBeHidden();
+    await listEvidence.getByText('Åpne kilder og faktakvittering', { exact: true }).click();
+    await expect(listEvidence.getByRole('link', { name: 'Testkilde' })).toBeVisible();
+    await listEvidence.getByText('Originalt grunnlagsnotat (internt)', { exact: true }).click();
+    await expect(listEvidence.getByText(/Originalt notatfelt i listen/)).toBeVisible();
+    await page.getByRole('button', { name: 'Rediger her', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Lagre utkast' })).toBeVisible();
+    await expect(listEvidence).toBeVisible();
+    await page.getByRole('button', { name: 'Avbryt' }).click();
+    expect(writes).toEqual([]);
+  });
+
   test('godkjenning i studio og gammel kø krever admininnlogging', async ({ request, baseURL }) => {
     const base = baseURL ?? process.env.PLAYWRIGHT_BASE_URL;
     test.skip(!base, 'Mangler PLAYWRIGHT_BASE_URL');
