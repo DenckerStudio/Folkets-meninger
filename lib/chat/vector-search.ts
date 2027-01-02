@@ -56,6 +56,7 @@ const MAX_QUERY_CHARS = 500;
 export type QueryVectorizer = (query: string) => Promise<number[] | null>;
 
 export type VectorChunk = {
+  id: string;
   documentId: string;
   chunkIndex: number;
   content: string;
@@ -165,18 +166,24 @@ export async function searchChunksByVector(
     });
     if (error || !Array.isArray(data)) return null;
 
-    return data.flatMap((row) => {
+    return data.slice(0, Math.max(1, limit)).flatMap((row) => {
+      if (!row || typeof row !== 'object') return [];
       const record = row as Record<string, unknown>;
-      const content = normalizeChunkText(String(record.content ?? ''));
+      if (typeof record.id !== 'string' ||
+          !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(record.id) ||
+          typeof record.document_id !== 'string' || !record.document_id.trim() ||
+          typeof record.chunk_index !== 'number' || !Number.isSafeInteger(record.chunk_index) ||
+          record.chunk_index < 0 || typeof record.content !== 'string' ||
+          typeof record.similarity !== 'number' || !Number.isFinite(record.similarity)) return [];
+      const content = normalizeChunkText(record.content);
       if (!content) return [];
-      return [
-        {
-          documentId: String(record.document_id ?? ''),
-          chunkIndex: Number(record.chunk_index ?? 0),
-          content,
-          similarity: Number(record.similarity ?? 0),
-        },
-      ];
+      return [{
+        id: record.id,
+        documentId: record.document_id,
+        chunkIndex: record.chunk_index,
+        content,
+        similarity: record.similarity,
+      }];
     });
   } catch {
     return null;
