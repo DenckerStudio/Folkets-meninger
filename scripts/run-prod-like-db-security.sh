@@ -320,6 +320,22 @@ psql "$DB_URL" -v ON_ERROR_STOP=1 -v ci_harness=1 -f supabase/tests/search_chunk
 echo "Running embedding_v2_claim_leases.sql ..."
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/embedding_v2_claim_leases.sql
 
+# The draft is never applied as a migration; only marker-delimited DDL is
+# included in a synthetic regression transaction that rolls back.
+echo "Running document_chunk_version_fence_review.sql (CI-only) ..."
+fence_ddl="$(mktemp)"
+sed -n '/^-- BEGIN REVIEW-ONLY DDL$/,/^-- END REVIEW-ONLY DDL$/p' docs/architecture/document-chunk-version-fence-draft.sql > "$fence_ddl"
+if [[ ! -s "$fence_ddl" ]]; then
+  rm -f "$fence_ddl"
+  echo "Missing review-only document chunk fence"
+  exit 1
+fi
+if ! psql "$DB_URL" -v ON_ERROR_STOP=1 -v review_ddl="$fence_ddl" -f supabase/tests/document_chunk_version_fence_review.sql; then
+  rm -f "$fence_ddl"
+  exit 1
+fi
+rm -f "$fence_ddl"
+
 echo "Running embedding_v2_claim_fresh_priority.sql ..."
 psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/embedding_v2_claim_fresh_priority.sql
 
