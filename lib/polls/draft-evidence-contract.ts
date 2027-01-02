@@ -59,7 +59,8 @@ const sourceSchema = z.object({
   publisher: text(2, 80).refine(value => !detachedCitation.test(value)),
   url: https,
   status,
-  publishedAt: instant,
+  // Official case exports do not expose a publication timestamp. Never invent one.
+  publishedAt: instant.nullable(),
   retrievedAt: instant,
   verifiedAt: instant,
   validUntil: instant,
@@ -170,9 +171,11 @@ function validSourceIdentity(source: DraftEvidenceSource): boolean {
 }
 
 function validSourceDates(source: DraftEvidenceSource, nowMs: number): boolean {
-  const published = Date.parse(source.publishedAt), retrieved = Date.parse(source.retrievedAt);
+  const published = source.publishedAt === null ? null : Date.parse(source.publishedAt);
+  const retrieved = Date.parse(source.retrievedAt);
   const verified = Date.parse(source.verifiedAt), until = Date.parse(source.validUntil);
-  return published <= retrieved && retrieved <= verified && verified <= nowMs &&
+  return (published === null ? source.kind === 'official_case' : published <= retrieved) &&
+    retrieved <= verified && verified <= nowMs &&
     nowMs < until && nowMs - verified < MAX_SOURCE_VERIFICATION_AGE_MS &&
     until > verified;
 }
@@ -192,7 +195,10 @@ export function renderDraftEvidenceSummary(
     const refs = [...new Set(claim.evidence.map(evidence => evidence.sourceId))].map(id => {
       const source = sources.get(id);
       if (!source) throw new Error('Missing evidence source');
-      return `${source.publisher}, ${source.title}, ${source.publishedAt.slice(0, 10)}`;
+      const dateLabel = source.publishedAt === null
+        ? `hentet ${source.retrievedAt.slice(0, 10)} (publiseringsdato ikke oppgitt)`
+        : source.publishedAt.slice(0, 10);
+      return `${source.publisher}, ${source.title}, ${dateLabel}`;
     });
     const role = claim.role === 'for' ? 'Argument for – ' : claim.role === 'against' ? 'Argument mot – ' : '';
     return `${role}${statusLabel[claim.status]}: ${claim.text} (Kilde: ${refs.join('; ')}).`;
@@ -257,7 +263,11 @@ export function qualifyPollDraftEvidence(
       if (source.status !== claim.status || (claim.kind === 'official_fact') !== (source.kind !== 'media_report')) {
         return failure('SOURCE_STATUS_OR_KIND_MISMATCH');
       }
-      if (source.kind === 'official_case') scopeCase = true;
+      if (source.kind === 'official_case') {
+        // A case title and metadata establish scope, not a substantive argument.
+        if (claim.role === 'for' || claim.role === 'against') return failure('INSUFFICIENT_SCOPE_OR_COVERAGE');
+        scopeCase = true;
+      }
       include(source);
     }
     if (claim.role === 'scope' && (claim.kind !== 'official_fact' || !scopeCase)) {
