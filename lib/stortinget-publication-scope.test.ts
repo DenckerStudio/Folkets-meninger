@@ -4,6 +4,7 @@ import { htmlToPlainText } from '@/lib/html-document';
 import {
   parsePublicationPageScope,
   scopeStortingetPublicationHtml,
+  scopeStortingetPublicationForCaseIngest,
 } from '@/lib/stortinget-publication-scope';
 
 assert.deepEqual(
@@ -196,6 +197,55 @@ try {
   assert.doesNotMatch(scopedPlain, /granskingskommisjon/);
 } catch {
   // Valgfri live-fixture i utviklingsmiljø.
+}
+
+// FM-14: a legacy complete transcript can contain chapters linked to multiple
+// cases. New ingest must never substitute an entire meeting for scoped evidence.
+{
+  const prefix = 'https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2025-2026/refs-202526-04-09/';
+  const exportId = 'refs-202526-04-09';
+  const html = `<html><body>
+    <div class="strtngt_sak" data-strtngt-sak-sakid="200081" data-strtngt-sakskartnr="1"><p>Fiktiv tidligere behandling.</p></div>
+    <div class="strtngt_sak" data-strtngt-sak-sakid="200081" data-strtngt-sakskartnr="2"><p>Fiktiv andre behandling.</p></div>
+    <div class="strtngt_sak" data-strtngt-sak-sakid="200082" data-strtngt-sakskartnr="3"><p>Annen fiktiv sak.</p></div>
+    <div class="strtngt_voteringer" data-strtngt-sakskartnr="2" data-strtngt-debattdato="2026-04-09"><p>Uidentifisert votering.</p></div>
+    <div class="strtngt_voteringer" data-strtngt-sakskartnr="2" data-strtngt-debattdato="2026-04-09" data-strtngt-sakid="200081"><p>Riktig fiktiv votering.</p></div>
+  </body></html>`;
+  const args = { issueId: '200081', documentType: '10', exportId };
+  const scoped = scopeStortingetPublicationForCaseIngest(html, {...args, sourceUrl:prefix+'2'});
+  assert.ok(scoped);
+  assert.match(htmlToPlainText(scoped), /andre behandling/);
+  assert.doesNotMatch(htmlToPlainText(scoped), /tidligere behandling|Annen fiktiv/);
+  assert.equal(scopeStortingetPublicationForCaseIngest(html, {...args,sourceUrl:prefix+'3'}),null);
+  assert.equal(scopeStortingetPublicationForCaseIngest(html, {...args,sourceUrl:prefix}),null);
+  assert.equal(scopeStortingetPublicationForCaseIngest(html, {...args,sourceUrl:null}),null);
+  assert.equal(scopeStortingetPublicationForCaseIngest(html, {...args,sourceUrl:'https://example.test/'+exportId+'/2'}),null);
+  assert.equal(scopeStortingetPublicationForCaseIngest(html, {...args,sourceUrl:prefix.replace(exportId,'refs-202526-04-10')+'2'}),null);
+  assert.equal(scopeStortingetPublicationForCaseIngest(html, {...args,sourceUrl:'not a url'}),null);
+  const same = '<div class="strtngt_sak" data-strtngt-sak-sakid="200081" data-strtngt-sakskartnr="2"><p>Duplikat.</p></div>';
+  assert.equal(scopeStortingetPublicationForCaseIngest(html.replace('</body>',same+'</body>'), {...args,sourceUrl:prefix+'2'}),null);
+  const vote = scopeStortingetPublicationForCaseIngest(html, {...args,sourceUrl:prefix+'voteringer#090426-2'});
+  assert.ok(vote);
+  assert.match(htmlToPlainText(vote), /Riktig fiktiv votering/);
+  assert.doesNotMatch(htmlToPlainText(vote),/Uidentifisert votering/);
+  assert.equal(scopeStortingetPublicationForCaseIngest(html,{...args,issueId:'200083',sourceUrl:prefix+'voteringer#090426-2'}),null);
+  const duplicateVote = '<div class="strtngt_voteringer" data-strtngt-sakid="200081" data-strtngt-sakskartnr="2" data-strtngt-debattdato="2026-04-09"><p>Duplikat.</p></div>';
+  assert.equal(scopeStortingetPublicationForCaseIngest(html.replace('</body>',duplicateVote+'</body>'),{...args,sourceUrl:prefix+'voteringer#090426-2'}),null);
+  // Non-transcript full-document references retain existing behaviour.
+  assert.equal(scopeStortingetPublicationForCaseIngest('proposal body',{issueId:'200081',sourceUrl:null,documentType:'2',exportId:'dok8-202526-001s'}),'proposal body');
+}
+
+
+// Exact reference, including session, is mandatory for reception lists.
+{
+  const url = 'https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Referater/Stortinget/2025-2026/refs-202526-04-09/referatsaker/';
+  const list = `<div class='strtngt_sakreferat'><li class='strtngt_pkt'>Fiktiv annen sak (Prop. 106 L (2025–2026))</li></div>`;
+  const args = {sourceUrl:url,issueId:'200081',documentType:'10',exportId:'refs-202526-04-09'};
+  assert.equal(scopeStortingetPublicationForCaseIngest(list,{...args,detail:{id:200081,henvisning:'Prop. 10 L (2025-2026)'}}),null);
+  assert.equal(scopeStortingetPublicationForCaseIngest(list,{...args,detail:{id:200081,henvisning:'Prop. 106 L (2024-2025)'}}),null);
+  assert.equal(scopeStortingetPublicationForCaseIngest(list,{...args,detail:{id:200081,henvisning:'Prop. 106 L'}}),null);
+  assert.equal(scopeStortingetPublicationForCaseIngest(list,{...args,detail:{id:200081,henvisning:'Prop. 10 L (2025-2026)',innstillingstekst:'Nevner Prop. 106 L (2025-2026) i bakgrunnen.'}}),null);
+  assert.ok(scopeStortingetPublicationForCaseIngest(list,{...args,detail:{id:200081,henvisning:'Prop. 106 L (2025-2026)'}}));
 }
 
 console.log('stortinget-publication-scope.test.ts: ok');
