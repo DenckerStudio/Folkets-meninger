@@ -22,6 +22,12 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['@napi-rs/canvas'],
   output: 'standalone',
   outputFileTracingRoot: repoRoot,
+  outputFileTracingIncludes: {
+    '/*': [
+      './node_modules/pdf-parse/dist/worker/**',
+      './node_modules/pdfjs-dist/legacy/build/**',
+    ],
+  },
   transpilePackages: ['motion'],
   async headers() {
     return [

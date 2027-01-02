@@ -7,15 +7,22 @@ import {
 import {
   filterHitsForDossier,
   haystackForHit,
+  isStortingetPublicationHit,
+  passesDossierSectionRelevance,
+  passesStortingetDossierRelevance,
 } from '@/lib/admin/research/sakssok/hit-relevance';
 import {
   extractArgumentsFromSourceWithRetry,
   fallbackArgumentProposition,
   proposeArgumentPropositionWithLocalAi,
   buildStatusSummaryFromArgumentBalance,
+  filterExtractedArgumentsByStrictJudgment,
+  isSearchAlreadyAQuestion,
 } from '@/lib/admin/research/sakssok/local-ai';
+import { propositionPreservesUserWording } from '@/lib/admin/research/sakssok/proposition-anchor';
 import { argumentQuoteDedupeKey } from '@/lib/admin/research/sakssok/argument-quote';
 import { presentSourceHit } from '@/lib/admin/research/sakssok/source-hit-presentation';
+import { canonicalSakssokSourceUrl } from '@/lib/admin/research/sakssok/source-url-canonical';
 import { enrichHitForArgumentExtraction } from '@/lib/admin/research/sakssok/search-sources';
 import type {
   SakssokArgumentExtractionDiagnostic,
@@ -58,7 +65,7 @@ function claimFromHit(
   const holder = holderOverride?.trim() || extractPositionHolderLabel(text);
   const base = {
     text: text.trim(),
-    url: hit.url,
+    url: canonicalSakssokSourceUrl(hit.url) || hit.url,
     date: resolveHitIsoDate(hit, { bodyText: sourceText }),
     source_label: holder ? `${holder} · ${sourceLabelForHit(hit)}` : sourceLabelForHit(hit),
     holder_kind: holderKindForHit(hit),
@@ -68,6 +75,29 @@ function claimFromHit(
 
 function verifiedClaims(claims: SakssokClaim[]): SakssokClaim[] {
   return dropOrFlagClaims(claims, 'drop').filter((c) => c.verified);
+}
+
+function scoreHitForArgumentExtraction(
+  hit: SakssokSourceHit,
+  profile?: SakssokRelevanceProfile,
+): number {
+  let score = Math.min(4, (hit.bodyTextFull?.length ?? hit.bodyText?.length ?? 0) / 4000);
+  if (!profile) return score;
+  score += textRelevanceScore(haystackForHit(hit), profile) * 2.5;
+  if (isStortingetPublicationHit(hit) && passesStortingetDossierRelevance(hit, profile)) {
+    score += 5;
+  }
+  return score;
+}
+
+function sortHitsForArgumentExtraction(
+  hits: SakssokSourceHit[],
+  profile?: SakssokRelevanceProfile,
+): SakssokSourceHit[] {
+  return [...hits].sort(
+    (a, b) =>
+      scoreHitForArgumentExtraction(b, profile) - scoreHitForArgumentExtraction(a, profile),
+  );
 }
 
 function pickRegulationHit(
@@ -91,7 +121,10 @@ export async function collectArgumentsFromSources(
   hits: SakssokSourceHit[],
   problemStatement: string,
   argumentProposition: string,
-  options: { fetchDiagnostics?: SakssokSourceFetchDiagnostic[] } = {},
+  options: {
+    fetchDiagnostics?: SakssokSourceFetchDiagnostic[];
+    problemProfile?: SakssokRelevanceProfile;
+  } = {},
 ): Promise<{
   rawFor: SakssokClaim[];
   rawAgainst: SakssokClaim[];
@@ -102,9 +135,10 @@ export async function collectArgumentsFromSources(
   const rawFor: SakssokClaim[] = [];
   const rawAgainst: SakssokClaim[] = [];
   const seenArgumentKeys = new Set<string>();
-  const pool = hits
-    .filter((h) => (h.bodyText ?? h.snippet).trim().length >= 100)
-    .slice(0, 12);
+  const pool = sortHitsForArgumentExtraction(
+    hits.filter((h) => (h.bodyText ?? h.snippet).trim().length >= 80),
+    options.problemProfile,
+  ).slice(0, 14);
   let extractionUnavailable = false;
   let sourcesFailedCount = 0;
   let attemptedSources = 0;
@@ -113,10 +147,28 @@ export async function collectArgumentsFromSources(
   let skippedUnreadable = 0;
   let extractedFor = 0;
   let extractedAgainst = 0;
+  let primaryInnstUrl: string | null = null;
+  let primaryInnstSatisfied = false;
 
   for (const hit of pool) {
+    if (
+      primaryInnstSatisfied &&
+      primaryInnstUrl &&
+      isStortingetPublicationHit(hit) &&
+      canonicalSakssokSourceUrl(hit.url) !== canonicalSakssokSourceUrl(primaryInnstUrl)
+    ) {
+      continue;
+    }
+    if (
+      options.problemProfile &&
+      isStortingetPublicationHit(hit) &&
+      !passesStortingetDossierRelevance(hit, options.problemProfile)
+    ) {
+      continue;
+    }
     const enriched = await enrichHitForArgumentExtraction(hit, {
       fetchDiagnostics: options.fetchDiagnostics,
+      problemProfile: options.problemProfile,
     });
     if (enriched.unreadable) {
       skippedUnreadable += 1;
@@ -139,7 +191,23 @@ export async function collectArgumentsFromSources(
         emptyExtractions += 1;
         continue;
       }
-      for (const arg of fromAi.arguments) {
+      const judged = await filterExtractedArgumentsByStrictJudgment({
+        problemStatement,
+        proposition: argumentProposition,
+        title: enriched.title,
+        sourceText: source,
+        arguments: fromAi.arguments,
+      });
+      if (judged.length === 0) {
+        emptyExtractions += 1;
+        continue;
+      }
+      if (!primaryInnstUrl && isStortingetPublicationHit(enriched)) {
+        primaryInnstUrl = canonicalSakssokSourceUrl(enriched.url) || enriched.url;
+      }
+      let forFromSource = 0;
+      let againstFromSource = 0;
+      for (const arg of judged) {
         const text = clipAtSentenceBoundary(decodeHtmlEntities(arg.quote), 320);
         const dedupeKey = argumentQuoteDedupeKey(text);
         if (seenArgumentKeys.has(dedupeKey)) continue;
@@ -148,10 +216,20 @@ export async function collectArgumentsFromSources(
         if (arg.stance === 'for') {
           rawFor.push(claim);
           extractedFor += 1;
+          forFromSource += 1;
         } else {
           rawAgainst.push(claim);
           extractedAgainst += 1;
+          againstFromSource += 1;
         }
+      }
+      if (
+        primaryInnstUrl &&
+        (canonicalSakssokSourceUrl(enriched.url) || enriched.url) === primaryInnstUrl &&
+        forFromSource >= 2 &&
+        againstFromSource >= 2
+      ) {
+        primaryInnstSatisfied = true;
       }
       continue;
     }
@@ -218,6 +296,7 @@ export async function buildDossierFromHits(input: {
   );
   const positions = verifiedClaims(
     positionHits
+      .filter((hit) => passesDossierSectionRelevance(haystackForHit(hit), input.relevanceProfile))
       .slice(0, 12)
       .map((hit) => {
         const source = hit.bodyText ?? hit.snippet;
@@ -231,8 +310,17 @@ export async function buildDossierFromHits(input: {
     problemStatement: input.problemStatement,
     sourceTitles: relevantHits.slice(0, 10).map((h) => h.title),
   });
-  const argumentProposition =
-    propositionFromAi ?? fallbackArgumentProposition(input.problemStatement);
+  const fallbackProp = fallbackArgumentProposition(input.problemStatement);
+  const argumentProposition = (() => {
+    if (isSearchAlreadyAQuestion(input.problemStatement)) return fallbackProp;
+    if (
+      propositionFromAi &&
+      propositionPreservesUserWording(propositionFromAi, input.problemStatement)
+    ) {
+      return propositionFromAi;
+    }
+    return fallbackProp;
+  })();
 
   const {
     rawFor,
@@ -244,7 +332,10 @@ export async function buildDossierFromHits(input: {
     relevantHits,
     input.problemStatement,
     argumentProposition,
-    { fetchDiagnostics: input.fetchDiagnostics },
+    {
+      fetchDiagnostics: input.fetchDiagnostics,
+      problemProfile: input.relevanceProfile,
+    },
   );
 
   const argumentsFor = verifiedClaims(rawFor).slice(0, 6);

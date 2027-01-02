@@ -55,4 +55,24 @@ const forOnly = buildStatusSummaryFromArgumentBalance({
 assert.match(forOnly, /taler for/);
 assert.match(forOnly, /ingen mot/);
 
+const singleAgainst = buildStatusSummaryFromArgumentBalance({
+  problemStatement: 'Tesla FSD godkjenning i Norge',
+  argumentsFor: 0,
+  argumentsAgainst: 1,
+  verifiedCount: 1,
+  sourceCount: 3,
+});
+assert.match(singleAgainst, /1 verifisert argument mot/);
+assert.doesNotMatch(singleAgainst, /hovedsakelig/);
+
+const zeroArgs = buildStatusSummaryFromArgumentBalance({
+  problemStatement: 'ulvejakt',
+  argumentsFor: 0,
+  argumentsAgainst: 0,
+  verifiedCount: 0,
+  sourceCount: 1,
+});
+assert.match(zeroArgs, /1 relevant kilde/);
+assert.doesNotMatch(zeroArgs, /1 relevante kilder/);
+
 console.log('local-ai-status.test.ts: ok');

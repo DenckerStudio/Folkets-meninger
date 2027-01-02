@@ -64,7 +64,7 @@ async function run() {
     strictDeterministicIds: strict,
     outcome: { kind: 'keep_batch' },
   });
-  assert.deepEqual(failedOnlyStrict.sort(), ['det:1', 'det:2']);
+  assert.deepEqual(failedOnlyStrict.sort(), relevanceBatch.sort());
 
   const selectedKeepsStrict = applyAiRelevanceBatchOutcome({
     batchIds: relevanceBatch,

@@ -94,7 +94,7 @@ Sett addresses_proposition=true når sitatet:
 - argumenterer med konsekvenser, risiko, trygghet eller byrde som følger av vedtak eller avslag om subject, for aktører innenfor virkeområdet (inkludert generelle risikovurderinger som normativ grunn til å avvise eller begrense subject);
 - avviser subject ved å vise til verdi eller nødvendighet av kanaler, ordninger eller inntekter som subject ville innskrenke eller fjerne.
 
-Når addresses_proposition=true: stance="for" eller "against" relativt til ja-svar på proposisjonen. Ellers stance="none".
+Når addresses_proposition=true: stance="for" eller "against" relativt til ja-svar på proposisjonen — ikke etikett som komiteens «flertall»/«mindretall» uten å lese innholdet mot spørsmålet. Ellers stance="none".
 Oppgi alltid ett judgment-objekt per sitatnummer n i listen.
 
 Brukerens søk: «${input.problemStatement.slice(0, 200)}»
@@ -172,6 +172,47 @@ export function applyStrictArgumentJudgments(
   return out;
 }
 
+async function judgeArgumentChunkWithStrictLocalAi(
+  input: {
+    problemStatement: string;
+    argumentProposition: string;
+    title: string;
+    candidates: ArgumentJudgmentCandidate[];
+    offset: number;
+    context?: JudgmentContext;
+    sourceExcerpt: string;
+  },
+  llm: StrictJudgmentLlmOptions,
+): Promise<StrictArgumentJudgmentResult | null> {
+  const chunk = input.candidates;
+  const prompt = buildStrictArgumentJudgmentPrompt({
+    problemStatement: input.problemStatement,
+    argumentProposition: input.argumentProposition,
+    title: input.title,
+    candidates: chunk,
+    context: input.context,
+    sourceExcerpt: input.sourceExcerpt,
+  });
+  const numPredict = Math.min(1_200, 200 + chunk.length * 80);
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const raw = await generateWithAnswerLlm(prompt, {
+      timeoutMs: 90_000,
+      formatJson: true,
+      temperature: 0,
+      numPredict,
+      fetchImpl: llm.fetchImpl,
+    });
+    const parsed = parseStrictArgumentJudgmentJson(raw, chunk.length, Boolean(input.context));
+    if (parsed && parsed.judgments.length >= 1) {
+      return {
+        ...parsed,
+        judgments: parsed.judgments.map((j) => ({ ...j, n: input.offset + j.n })),
+      };
+    }
+  }
+  return null;
+}
+
 export async function judgeArgumentsWithStrictLocalAi(
   input: {
     problemStatement: string;
@@ -189,30 +230,17 @@ export async function judgeArgumentsWithStrictLocalAi(
   const allJudgments: StrictArgumentJudgment[] = [];
 
   for (let offset = 0; offset < input.candidates.length; offset += STRICT_JUDGMENT_CHUNK_SIZE) {
-    const chunk = input.candidates.slice(offset, offset + STRICT_JUDGMENT_CHUNK_SIZE);
-    const prompt = buildStrictArgumentJudgmentPrompt({
-      problemStatement: input.problemStatement,
-      argumentProposition: input.argumentProposition,
-      title: input.title,
-      candidates: chunk,
-      context: sharedContext,
-      sourceExcerpt,
-    });
-    const numPredict = Math.min(1_200, 200 + chunk.length * 80);
-    let parsed: StrictArgumentJudgmentResult | null = null;
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      const raw = await generateWithAnswerLlm(prompt, {
-        timeoutMs: 90_000,
-        formatJson: true,
-        temperature: 0,
-        numPredict,
-        fetchImpl: llm.fetchImpl,
-      });
-      parsed = parseStrictArgumentJudgmentJson(raw, chunk.length, Boolean(sharedContext));
-      if (parsed && parsed.judgments.length >= 1) break;
-    }
+    const parsed = await judgeArgumentChunkWithStrictLocalAi(
+      {
+        ...input,
+        candidates: input.candidates.slice(offset, offset + STRICT_JUDGMENT_CHUNK_SIZE),
+        offset,
+        context: sharedContext,
+        sourceExcerpt,
+      },
+      llm,
+    );
     if (!parsed) continue;
-
     if (!sharedContext) {
       sharedContext = {
         proposition: parsed.proposition.trim() || input.argumentProposition.slice(0, 220),
@@ -220,10 +248,7 @@ export async function judgeArgumentsWithStrictLocalAi(
         scope: parsed.scope?.trim() ?? '',
       };
     }
-
-    for (const j of parsed.judgments) {
-      allJudgments.push({ ...j, n: offset + j.n });
-    }
+    allJudgments.push(...parsed.judgments);
   }
 
   if (allJudgments.length === 0) return [];

@@ -85,3 +85,37 @@ export function propositionAnchoredInSearch(
   const foreignLimit = problemWordCount <= 1 ? 1 : problemWordCount <= 3 ? 2 : 3;
   return foreign.length <= foreignLimit;
 }
+
+/** AI-proposisjon må ikke snevre inn bort fra brukerens formulering (f.eks. bare «kilometerbaserte» når søket er «bompenger»). */
+export function propositionPreservesUserWording(
+  proposition: string,
+  problemStatement: string,
+): boolean {
+  const trimmed = proposition.trim();
+  if (trimmed.length < 10) return false;
+  const primary = meaningfulQueryTerms(problemStatement).filter(
+    (t) => t.length >= 4 && !PROPOSITION_GENERIC_WORDS.has(t),
+  );
+  if (primary.length === 0) return propositionAnchoredInSearch(trimmed, problemStatement);
+  const missing = primary.filter((t) => !termAppearsInProposition(trimmed, t));
+  if (missing.length > 0) return false;
+
+  const allowed = new Set(expandTopicTermsForProposition(problemStatement));
+  const problemHay = problemStatement.toLowerCase();
+  const propositionWords = trimmed
+    .toLowerCase()
+    .replace(/[?!.:,«»"']/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 5 && !PROPOSITION_GENERIC_WORDS.has(w));
+  const narrowingExtras = propositionWords.filter((word) => {
+    if (problemHay.includes(word)) return false;
+    if ([...allowed].some((t) => termAppearsInProposition(word, t) || word.includes(t) || t.includes(word))) {
+      return false;
+    }
+    return true;
+  });
+  if (narrowingExtras.some((w) => w.length >= 8)) return false;
+  if (narrowingExtras.length >= 2) return false;
+
+  return propositionAnchoredInSearch(trimmed, problemStatement);
+}

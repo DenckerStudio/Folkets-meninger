@@ -2,19 +2,51 @@ import { meilisearchSearch, type MeilisearchRequestResult } from '@/lib/meilisea
 import { meilisearchIndexUid } from '@/lib/meilisearch/config';
 import { meiliHitToPublicHit } from '@/lib/meilisearch/map-documents';
 import { parseMeiliDocumentId } from '@/lib/meilisearch/types';
-import { meaningfulQueryTerms } from '@/lib/admin/research/sakssok/query-terms';
+import { distinctiveSearchTerms } from '@/lib/admin/research/sakssok/distinctive-query-terms';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
+import {
+  rankSporsmalDatabaseRows,
+  type SporsmalDbRow,
+} from '@/lib/admin/research/sakssok/stortinget-sporsmal-db-rank';
 import { getServiceSupabase } from '@/lib/supabase';
 import { stortingetSkriftligSporsmalPublicUrl } from '@/lib/stortinget-sporsmal/public-url';
+import { meaningfulQueryTerms } from '@/lib/admin/research/sakssok/query-terms';
+
+export function extractDocument15NumberRefs(text: string): string[] {
+  const refs = new Set<string>();
+  const re = /(?:dokument\s*(?:nr\.?|nummer)?\s*)?15\s*[:\-]\s*(\d+)/gi;
+  for (const match of text.matchAll(re)) {
+    const num = match[1]?.trim();
+    if (num) refs.add(`15:${num}`);
+  }
+  return [...refs];
+}
+
+export function sporsmalSearchTerms(problemStatement: string, subQuery: string): string[] {
+  const combined = `${problemStatement} ${subQuery}`.trim();
+  const terms = meaningfulQueryTerms(combined);
+  const branded: string[] = [];
+  for (const token of combined.split(/[^A-Za-zæøåÆØÅ0-9]+/)) {
+    const t = token.trim();
+    if (t.length >= 2 && t.length <= 24 && /^[A-ZÆØÅ]/.test(t) && !/^\d+$/.test(t)) {
+      branded.push(t.toLowerCase());
+    }
+  }
+  return [...new Set([...terms, ...branded])];
+}
 
 function sporsmalQueries(problemStatement: string, subQuery: string): string[] {
-  const core = meaningfulQueryTerms(problemStatement).filter((t) => t.length >= 4);
+  const core = sporsmalSearchTerms(problemStatement, subQuery);
   const seeds = [problemStatement.trim(), subQuery.trim(), ...core];
+  const docRefs = extractDocument15NumberRefs(`${problemStatement} ${subQuery}`);
   const extras = core.flatMap((t) => [
     `${t} skriftlig spørsmål`,
     `dokument 15 ${t}`,
     `dokument nr 15 ${t}`,
   ]);
+  for (const ref of docRefs) {
+    extras.push(`dokument ${ref}`, `dokument nr ${ref}`, ref);
+  }
   return [...new Set([...seeds, 'skriftlig spørsmål', 'dokument 15', ...extras])].filter(
     (s) => s.length >= 3,
   );
@@ -72,26 +104,49 @@ async function searchSporsmalInMeili(query: string, limit: number): Promise<Saks
   return hits;
 }
 
-async function searchSporsmalInDatabase(query: string, limit: number): Promise<SakssokSourceHit[]> {
-  const terms = meaningfulQueryTerms(query).filter((t) => t.length >= 3).slice(0, 5);
-  if (terms.length === 0) return [];
+async function fetchSporsmalRowsForTerm(term: string): Promise<SporsmalDbRow[]> {
+  const safe = term.replace(/[%_]/g, '').slice(0, 40);
+  if (safe.length < 3) return [];
   const supabase = getServiceSupabase();
-  const pattern = terms.map((t) => t.replace(/[%_]/g, '')).join('%');
+  const orClause = [
+    `title.ilike.%${safe}%`,
+    `question_text.ilike.%${safe}%`,
+    `answer_text.ilike.%${safe}%`,
+  ].join(',');
   const { data, error } = await supabase
     .from('stortinget_sporsmal')
     .select('id, title, question_text, answer_text, datert_dato')
     .eq('sporsmal_type', 'skriftlig')
-    .or(
-      [
-        `title.ilike.%${pattern}%`,
-        `question_text.ilike.%${pattern}%`,
-        `answer_text.ilike.%${pattern}%`,
-      ].join(','),
-    )
-    .order('datert_dato', { ascending: false })
-    .limit(limit);
+    .or(orClause)
+    .limit(120);
   if (error || !data) return [];
-  return data.map((row) => rowToHit(row as Parameters<typeof rowToHit>[0]));
+  return data as SporsmalDbRow[];
+}
+
+async function searchSporsmalInDatabase(query: string, limit: number): Promise<SakssokSourceHit[]> {
+  const distinctive = distinctiveSearchTerms(sporsmalSearchTerms(query, ''));
+  if (distinctive.length === 0) return [];
+
+  const byId = new Map<number, SporsmalDbRow>();
+  for (const ref of extractDocument15NumberRefs(query)) {
+    const num = ref.split(':')[1]?.trim();
+    if (!num) continue;
+    for (const row of await fetchSporsmalRowsForTerm(`15:${num}`)) {
+      byId.set(row.id, row);
+    }
+    for (const row of await fetchSporsmalRowsForTerm(num)) {
+      byId.set(row.id, row);
+    }
+  }
+
+  for (const term of distinctive.slice(0, 8)) {
+    for (const row of await fetchSporsmalRowsForTerm(term)) {
+      byId.set(row.id, row);
+    }
+  }
+
+  const ranked = rankSporsmalDatabaseRows([...byId.values()], query, limit);
+  return ranked.map((row) => rowToHit(row));
 }
 
 export async function searchStortingetSporsmalHits(

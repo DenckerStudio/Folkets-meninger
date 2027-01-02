@@ -13,6 +13,56 @@ const GEO_VARIANTS: Record<string, string[]> = {
 const MIN_STEM_LENGTH = 5;
 const MIN_VARIANT_LENGTH = 5;
 
+const COMPOUND_RIGHT_MIN = 4;
+
+const PRODUCTIVE_COMPOUND_SUFFIXES = [
+  'jakt',
+  'felling',
+  'reklame',
+  'støtte',
+  'avgift',
+  'vedtak',
+  'forbud',
+  'melding',
+] as const;
+
+/** Generisk morfologi for sammensatte norske søkeord (f.eks. ulvejakt → ulv). */
+export function expandCompoundMorphologyStems(
+  token: string,
+  vocabulary: Set<string> = new Set(),
+): string[] {
+  const base = token.toLowerCase();
+  const stems = new Set<string>();
+
+  for (const suffix of PRODUCTIVE_COMPOUND_SUFFIXES) {
+    if (!base.endsWith(suffix) || base.length <= suffix.length + 2) continue;
+    const stem = base.slice(0, -suffix.length);
+    if (stem.length < 3) continue;
+    if (stem.length >= 5 || vocabulary.has(stem) || suffix === 'jakt' || suffix === 'felling') {
+      stems.add(stem);
+      if (stem.endsWith('e') && stem.length >= 4) stems.add(stem.slice(0, -1));
+    }
+  }
+
+  if (base.length >= 11) {
+    for (let i = 5; i <= Math.min(6, base.length - COMPOUND_RIGHT_MIN); i += 1) {
+      const left = base.slice(0, i);
+      const right = base.slice(i);
+      if (right.length < COMPOUND_RIGHT_MIN) continue;
+      const productiveRight = PRODUCTIVE_COMPOUND_SUFFIXES.some(
+        (suf) => right === suf || right.startsWith(suf),
+      );
+      if (vocabulary.has(left) && productiveRight) stems.add(left);
+    }
+  }
+
+  return [...stems].filter((s) => {
+    if (s.length < 3) return false;
+    if (s.length === 4 && !vocabulary.has(s)) return false;
+    return true;
+  });
+}
+
 function trimSuffix(word: string, suffix: string): string | null {
   if (word.length <= suffix.length + MIN_STEM_LENGTH - 1) return null;
   if (word.endsWith(suffix)) return word.slice(0, -suffix.length);

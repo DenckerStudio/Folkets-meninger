@@ -9,7 +9,6 @@ import { buildDossierFromHits } from '@/lib/admin/research/sakssok/dossier-build
 import {
   buildAiRelevanceCandidateHits,
   filterHitsForDossier,
-  filterStortingetPublicationsAfterEnrich,
 } from '@/lib/admin/research/sakssok/hit-relevance';
 import { buildSakssokFactReceipt, formatSakssokFactReceipt } from '@/lib/admin/research/sakssok/fact-receipt';
 import { dedupeHitsByNormalizedTitle } from '@/lib/admin/research/fagmedier/title-dedupe';
@@ -20,6 +19,13 @@ import {
   runSubSearch,
 } from '@/lib/admin/research/sakssok/search-sources';
 import { presentSourceHit } from '@/lib/admin/research/sakssok/source-hit-presentation';
+import { postProcessStortingetEnrichedHits } from '@/lib/admin/research/sakssok/stortinget-body-text';
+import {
+  canonicalSakssokSourceUrl,
+  pickPreferredDuplicateHit,
+} from '@/lib/admin/research/sakssok/source-url-canonical';
+import { haystackForHit } from '@/lib/admin/research/sakssok/hit-relevance';
+import { textRelevanceScore } from '@/lib/admin/research/sakssok/query-terms';
 import type { SakssokSourceHit } from '@/lib/admin/research/sakssok/source-hit';
 import type { SakssokSourceFetchDiagnostic } from '@/lib/admin/research/sakssok/schema';
 import { englishQueriesForDossierFilter } from '@/lib/admin/research/sakssok/english-filter-terms';
@@ -323,13 +329,14 @@ async function runSakssokDossierJobBody(
       });
       if (result.error) loadNotes.push(result.error);
       const maxFetches =
-        sub.id === 'argumenter' ? 12 : sub.id === 'stortinget' ? 8 : sub.id === 'myndighet' ? 7 : 6;
-      const enriched = filterStortingetPublicationsAfterEnrich(
-        await enrichHitsWithPageText(result.hits, {
-          maxFetches,
-          problemProfile: searchCtx.problemProfile,
-          fetchDiagnostics,
-        }),
+        sub.id === 'argumenter' ? 22 : sub.id === 'stortinget' ? 18 : sub.id === 'myndighet' ? 14 : 10;
+      const fetchedHits = await enrichHitsWithPageText(result.hits, {
+        maxFetches,
+        problemProfile: searchCtx.problemProfile,
+        fetchDiagnostics,
+      });
+      const enriched = postProcessStortingetEnrichedHits(
+        fetchedHits,
         searchCtx.problemProfile,
       );
       allHits.push(...enriched);
@@ -365,8 +372,22 @@ async function runSakssokDossierJobBody(
     const { deterministic: deterministicHits, candidates: aiCandidateHits } =
       buildAiRelevanceCandidateHits(mergedHits, searchCtx.problemProfile, {
         englishQueries: englishForFilter,
+        logOmissions: true,
       });
     const strictDeterministicIds = new Set(deterministicHits.map((h) => h.id));
+
+    await patchDossierForJob(
+      dossierId,
+      {
+        progress: {
+          phase: 'relevans',
+          completed_sub_searches: completed,
+          total_sub_searches: subSearches.filter((s) => s.enabled).length,
+          message: `Vurderer ${aiCandidateHits.length} kandidatkilder for relevans`,
+        },
+      },
+      control,
+    );
 
     let hitsForDossier = deterministicHits;
     let hitsPreFilteredForDossier = false;
@@ -382,7 +403,37 @@ async function runSakssokDossierJobBody(
     });
     if (aiRelevant.kind === 'ok') {
       hitsForDossier = aiCandidateHits.filter((h) => aiRelevant.relevantIds.has(h.id));
-      hitsPreFilteredForDossier = true;
+      const minKept = Math.min(
+        aiCandidateHits.length,
+        Math.max(6, Math.ceil(aiCandidateHits.length * 0.65)),
+      );
+      if (hitsForDossier.length < minKept && aiCandidateHits.length > hitsForDossier.length) {
+        const keptIds = new Set(hitsForDossier.map((h) => h.id));
+        const extras = [...aiCandidateHits]
+          .filter((h) => !keptIds.has(h.id))
+          .sort(
+            (a, b) =>
+              textRelevanceScore(haystackForHit(b), searchCtx.problemProfile) -
+              textRelevanceScore(haystackForHit(a), searchCtx.problemProfile),
+          )
+          .slice(0, minKept - hitsForDossier.length);
+        hitsForDossier = [...hitsForDossier, ...extras];
+      }
+      const halfCandidates = Math.ceil(aiCandidateHits.length * 0.5);
+      if (hitsForDossier.length < halfCandidates) {
+        hitsForDossier = aiCandidateHits;
+        hitsPreFilteredForDossier = false;
+      } else {
+        hitsPreFilteredForDossier = true;
+      }
+      for (const hit of aiCandidateHits) {
+        if (aiRelevant.relevantIds.has(hit.id) || strictDeterministicIds.has(hit.id)) continue;
+        sakssokLog('ai_relevance_filtered', {
+          id: hit.id,
+          url: hit.url,
+          title: hit.title.slice(0, 120),
+        });
+      }
       sakssokLogTiming('ai_relevance', aiStart, {
         kept: hitsForDossier.length,
         candidates: aiCandidateHits.length,
@@ -390,9 +441,26 @@ async function runSakssokDossierJobBody(
       });
     } else if (aiRelevant.kind === 'failed') {
       sakssokLog('ai_relevance_failed', { total: mergedHits.length });
+      hitsForDossier = aiCandidateHits.length > 0 ? aiCandidateHits : deterministicHits;
+      hitsPreFilteredForDossier = false;
     } else {
       sakssokLog('ai_relevance_unconfigured', {});
+      hitsForDossier = aiCandidateHits.length > 0 ? aiCandidateHits : deterministicHits;
+      hitsPreFilteredForDossier = false;
     }
+
+    await patchDossierForJob(
+      dossierId,
+      {
+        progress: {
+          phase: 'argumenter',
+          completed_sub_searches: completed,
+          total_sub_searches: subSearches.filter((s) => s.enabled).length,
+          message: `Trekker argumenter fra ${hitsForDossier.length} kilder`,
+        },
+      },
+      control,
+    );
 
     const dossierStart = Date.now();
     const dossier = await buildDossierFromHits({
@@ -414,7 +482,11 @@ async function runSakssokDossierJobBody(
       englishQueries: englishForFilter,
     });
     const receipt = formatSakssokFactReceipt(
-      buildSakssokFactReceipt({ hits: receiptHits.length > 0 ? receiptHits : hitsForDossier, dossier }),
+      buildSakssokFactReceipt({
+        hits: receiptHits.length > 0 ? receiptHits : hitsForDossier,
+        dossier,
+        fetchDiagnostics,
+      }),
     );
 
     sakssokLogTiming('job_done', jobStart, { dossier_id: dossierId });
@@ -473,15 +545,13 @@ export async function runSakssokDossierJob(dossierId: string): Promise<void> {
 }
 
 function dedupeHits(hits: SakssokSourceHit[]): SakssokSourceHit[] {
-  const seen = new Set<string>();
-  const out: SakssokSourceHit[] = [];
+  const byKey = new Map<string, SakssokSourceHit>();
   for (const hit of hits) {
-    const key = hit.url.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(presentSourceHit(hit));
+    const key = canonicalSakssokSourceUrl(hit.url);
+    const prev = byKey.get(key);
+    byKey.set(key, presentSourceHit(prev ? pickPreferredDuplicateHit(prev, hit) : hit));
   }
-  return out;
+  return [...byKey.values()];
 }
 
 export function queueSakssokJob(dossierId: string): void {

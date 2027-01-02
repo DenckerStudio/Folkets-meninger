@@ -139,7 +139,7 @@ export function extractStortingetReferatDebateText(rawText: string): {
     .trim();
 
   return {
-    text: debate.slice(0, 80_000),
+    text: debate,
     hasDebate: speechSpans.length > 0 || debate.length >= 400,
     debateChars: debate.length,
   };
@@ -155,7 +155,7 @@ export function prepareStortingetReferatSourceText(
   const { text, hasDebate, debateChars } = extractStortingetReferatDebateText(rawText);
   if (!hasDebate || debateChars < 800) {
     return {
-      text: rawText.slice(0, 80_000),
+      text: rawText,
       unreadable: true,
       note:
         'Stortingsreferat uten uttrekkbare debatttaler — bruk tilknyttet innstilling eller representantforslag',

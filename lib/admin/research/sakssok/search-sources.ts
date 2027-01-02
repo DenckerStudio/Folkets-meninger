@@ -22,10 +22,20 @@ import {
 } from '@/lib/admin/research/sakssok/query-terms';
 import {
   filterSourceHits,
+  isStortingetSubstantivePublicationUrl,
   stortingetPublicationNeedsDeferredRelevance,
 } from '@/lib/admin/research/sakssok/hit-relevance';
 import { searchStortingetSporsmalHits } from '@/lib/admin/research/sakssok/stortinget-sporsmal-search';
+import {
+  publicationSearchNeedles,
+  searchStortingetPublicationsViaSaker,
+} from '@/lib/admin/research/sakssok/stortinget-sak-publication-retrieval';
+import { postProcessStortingetEnrichedHits } from '@/lib/admin/research/sakssok/stortinget-body-text';
 import { presentSourceHit } from '@/lib/admin/research/sakssok/source-hit-presentation';
+import {
+  canonicalSakssokSourceUrl,
+  pickPreferredDuplicateHit,
+} from '@/lib/admin/research/sakssok/source-url-canonical';
 import { englishQueriesForDossierFilter } from '@/lib/admin/research/sakssok/english-filter-terms';
 import { sakssokLog, sakssokLogTiming } from '@/lib/admin/research/sakssok/run-log';
 import {
@@ -58,19 +68,42 @@ function headlineDate(raw: string | null): string | null {
   return parsed.toISOString().slice(0, 10);
 }
 
-function stortingetHybridQueries(problemStatement: string, subQuery: string): string[] {
-  const core = meaningfulQueryTerms(problemStatement).filter((t) => t.length >= 4);
+function stortingetHybridQueries(
+  problemStatement: string,
+  subQuery: string,
+  ctx: SakssokJobSearchContext,
+): string[] {
+  const core = meaningfulQueryTerms(problemStatement).filter((t) => t.length >= 3);
   const problem = problemStatement.trim();
   const sub = subQuery.trim();
-  const seeds = [problem, sub, ...core];
-  const extras = core.flatMap((t) => [
+  const expansion = ctx.problemExtraTerms
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 4);
+  const seeds = [problem, sub, ...core, ...expansion];
+  const needles = publicationSearchNeedles(
+    problemStatement,
+    ctx.problemExtraTerms,
+    ctx.corpusVocabulary,
+  );
+  const expansionHybrids = expansion.flatMap((t) => [
+    t,
+    `${t} innstilling`,
+    `${t} representantforslag`,
+  ]);
+  const extras = [...core, ...needles, ...expansion].flatMap((t) => [
     `${t} innstilling`,
     `${t} representantforslag`,
     `${t} dokument 8`,
     `${t} skriftlig spørsmål`,
     `dokument 15 ${t}`,
   ]);
-  return [...new Set([...seeds, ...extras].map((s) => s.trim()).filter((s) => s.length >= 3))];
+  const ordered = [
+    ...seeds,
+    ...expansionHybrids,
+    ...extras,
+    ...needles,
+  ];
+  return [...new Set(ordered.map((s) => s.trim()).filter((s) => s.length >= 3))];
 }
 
 async function resolveStortingetSporsmalHits(
@@ -86,18 +119,51 @@ async function resolveStortingetSporsmalHits(
   return ctx.stortingetSporsmalHits;
 }
 
+const STORTINGET_HYBRID_QUERY_CONCURRENCY = 8;
+
+async function searchStortingetHybridBatched(
+  queries: string[],
+): Promise<Awaited<ReturnType<typeof searchStortingetSources>>> {
+  const hybridBuckets: Awaited<ReturnType<typeof searchStortingetSources>> = [];
+  for (let i = 0; i < queries.length; i += STORTINGET_HYBRID_QUERY_CONCURRENCY) {
+    const batch = queries.slice(i, i + STORTINGET_HYBRID_QUERY_CONCURRENCY);
+    const results = await Promise.all(
+      batch.map((q) => searchStortingetSources(q, { limit: 10 })),
+    );
+    for (const rows of results) hybridBuckets.push(...rows);
+  }
+  return hybridBuckets;
+}
+
 async function searchStortingetBundle(
   query: string,
   profile: SakssokRelevanceProfile,
   problemStatement: string,
   ctx: SakssokJobSearchContext,
 ): Promise<SakssokSourceHit[]> {
-  const queries = stortingetHybridQueries(problemStatement, query);
-  const hybridBuckets: Awaited<ReturnType<typeof searchStortingetSources>> = [];
-  for (const q of queries) {
-    hybridBuckets.push(...(await searchStortingetSources(q, { limit: 8 })));
-  }
-  const sporsmal = await resolveStortingetSporsmalHits(ctx, problemStatement, query);
+  const queries = stortingetHybridQueries(problemStatement, query, ctx).slice(0, 24);
+  const sporsmalPromise = resolveStortingetSporsmalHits(ctx, problemStatement, query);
+  const hybridBuckets = await searchStortingetHybridBatched(queries);
+  const seedPublicationUrls = [
+    ...new Set(
+      hybridBuckets
+        .map((row) => row.url)
+        .filter((url) => isStortingetSubstantivePublicationUrl(url)),
+    ),
+  ].slice(0, 24);
+  const [sporsmal, sakPublications] = await Promise.all([
+    sporsmalPromise,
+    searchStortingetPublicationsViaSaker({
+      problemStatement,
+      extraTerms: ctx.problemExtraTerms,
+      corpusVocabulary: ctx.corpusVocabulary,
+      profile,
+      maxSaker: 16,
+      maxHits: 14,
+      ctx,
+      seedPublicationUrls,
+    }),
+  ]);
   const hybrid = hybridBuckets;
   const meiliQ = problemStatement.trim() || query;
   const meili = await meilisearchMultiSearch([
@@ -105,6 +171,7 @@ async function searchStortingetBundle(
     { indexUid: 'stortinget_hearings', q: meiliQ, limit: 6 },
   ]);
   const hits: SakssokSourceHit[] = [
+    ...sakPublications,
     ...sporsmal,
     ...hybrid.map((row, index) => ({
     id: `st:${row.url}:${index}`,
@@ -146,7 +213,7 @@ async function searchStortingetBundle(
   return filterSourceHits(dedupeHits(hits), profile, {
     dossierMode: true,
     deferStortingetCatalog: true,
-  }).slice(0, 12);
+  }).slice(0, 16);
 }
 
 function subSearchFilterOptions(
@@ -279,15 +346,13 @@ async function optionallyRerankHits(
 }
 
 function dedupeHits(hits: SakssokSourceHit[]): SakssokSourceHit[] {
-  const seen = new Set<string>();
-  const out: SakssokSourceHit[] = [];
+  const byKey = new Map<string, SakssokSourceHit>();
   for (const hit of hits) {
-    const key = hit.url.trim().toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(presentSourceHit(hit));
+    const key = canonicalSakssokSourceUrl(hit.url);
+    const prev = byKey.get(key);
+    byKey.set(key, presentSourceHit(prev ? pickPreferredDuplicateHit(prev, hit) : hit));
   }
-  return out;
+  return [...byKey.values()];
 }
 
 export async function runSubSearch(
@@ -456,7 +521,11 @@ export async function runSubSearch(
           })),
         ]);
         if (eurErrors.length > 0) {
-          return { hits, error: eurErrors.map((e) => `EUR-Lex: ${e}`).join(' · ') };
+          const error = eurErrors.map((e) => `EUR-Lex: ${e}`).join(' · ');
+          if (hits.length === 0) {
+            return { hits, error };
+          }
+          sakssokLog('eurlex_partial_error', { message: error.slice(0, 240) });
         }
         break;
       }
@@ -520,7 +589,7 @@ export async function enrichHitsWithPageText(
     fetchDiagnostics?: SakssokSourceFetchDiagnostic[];
   } = {},
 ): Promise<SakssokSourceHit[]> {
-  const cap = options.maxFetches ?? 6;
+  const cap = options.maxFetches ?? 12;
   const sorted = [...hits].sort((a, b) => {
     const score = (hit: SakssokSourceHit) => {
       let s = 0;
@@ -535,26 +604,34 @@ export async function enrichHitsWithPageText(
   let fetched = 0;
   const byUrl = new Map<string, SakssokSourceHit>();
   for (const hit of sorted) {
+    const urlKey = canonicalSakssokSourceUrl(hit.url);
     if (hit.bodyText || hit.sourceType === 'lovdata') {
-      byUrl.set(hit.url, hit);
+      const prev = byUrl.get(urlKey);
+      byUrl.set(urlKey, prev ? pickPreferredDuplicateHit(prev, hit) : hit);
       continue;
     }
     if (fetched >= cap) {
-      byUrl.set(hit.url, hit);
+      const prev = byUrl.get(urlKey);
+      byUrl.set(urlKey, prev ? pickPreferredDuplicateHit(prev, hit) : hit);
       continue;
     }
     fetched += 1;
-    const { hit: enriched, diagnostic } = await enrichHitBodyFromFullTextFetch(hit);
+    const { hit: enriched, diagnostic } = await enrichHitBodyFromFullTextFetch(hit, {
+      relevanceProfile: options.problemProfile,
+    });
     options.fetchDiagnostics?.push(diagnostic);
-    byUrl.set(hit.url, {
+    const merged = {
       ...enriched,
+      unreadable: enriched.unreadable || diagnostic.unreadable,
       snippet: enriched.unreadable
         ? `${hit.snippet} (Teksten kunne ikke leses${diagnostic.note ? `: ${diagnostic.note}` : ''})`
         : hit.snippet,
-    });
+    };
+    const prev = byUrl.get(urlKey);
+    byUrl.set(urlKey, prev ? pickPreferredDuplicateHit(prev, merged) : merged);
   }
   for (const hit of hits) {
-    out.push(byUrl.get(hit.url) ?? hit);
+    out.push(byUrl.get(canonicalSakssokSourceUrl(hit.url)) ?? hit);
   }
   return out;
 }
@@ -580,10 +657,33 @@ export function hitNeedsFullTextForArguments(hit: SakssokSourceHit): boolean {
 
 export async function enrichHitForArgumentExtraction(
   hit: SakssokSourceHit,
-  options: { fetchDiagnostics?: SakssokSourceFetchDiagnostic[] } = {},
+  options: {
+    fetchDiagnostics?: SakssokSourceFetchDiagnostic[];
+    problemProfile?: SakssokRelevanceProfile;
+  } = {},
 ): Promise<SakssokSourceHit> {
-  if (!hitNeedsFullTextForArguments(hit)) return hit;
-  const { hit: enriched, diagnostic } = await enrichHitBodyFromFullTextFetch(hit);
+  const profile = options.problemProfile;
+  const finalize = (candidate: SakssokSourceHit) =>
+    profile ? (postProcessStortingetEnrichedHits([candidate], profile)[0] ?? candidate) : candidate;
+
+  if (!hitNeedsFullTextForArguments(hit)) {
+    return finalize(hit);
+  }
+  const urlKey = canonicalSakssokSourceUrl(hit.url);
+  const prior = options.fetchDiagnostics?.find(
+    (row) => canonicalSakssokSourceUrl(row.url) === urlKey,
+  );
+  if (
+    prior &&
+    prior.chars >= 120 &&
+    hit.bodyText &&
+    hit.bodyText.trim().length >= prior.chars - 20
+  ) {
+    return finalize(hit);
+  }
+  const { hit: enriched, diagnostic } = await enrichHitBodyFromFullTextFetch(hit, {
+    relevanceProfile: profile,
+  });
   options.fetchDiagnostics?.push(diagnostic);
-  return enriched;
+  return finalize(enriched);
 }

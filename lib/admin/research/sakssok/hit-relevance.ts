@@ -7,15 +7,25 @@ import {
   textRelevanceScore,
   type SakssokRelevanceProfile,
 } from '@/lib/admin/research/sakssok/query-terms';
+import { escapeRegExp, haystackContainsVariant } from '@/lib/admin/research/sakssok/norwegian-query';
+import { sakssokLog } from '@/lib/admin/research/sakssok/run-log';
+import { scoreHaystackWithConcepts } from '@/lib/admin/research/sakssok/relevance-scoring';
 import {
   buildSubjectMatterProfile,
+  compoundParaphraseMatch,
   haystackMatchesAnyEurLexEnglishQuery,
   haystackMatchesSubjectMatter,
   haystackMatchesSubjectMatterRelaxed,
+  isBroadSubjectToken,
+  subjectMatterMatchScore,
 } from '@/lib/admin/research/sakssok/subject-matter';
 
+export function bodyTextForRelevance(hit: SakssokSourceHit): string {
+  return (hit.bodyTextFull ?? hit.bodyText ?? hit.snippet).trim();
+}
+
 export function haystackForHit(hit: SakssokSourceHit): string {
-  return `${hit.title}\n${hit.bodyText ?? hit.snippet}\n${hit.outlet ?? ''}`.trim();
+  return `${hit.title}\n${bodyTextForRelevance(hit)}\n${hit.outlet ?? ''}`.trim();
 }
 
 function subjectForProfile(profile: SakssokRelevanceProfile) {
@@ -46,6 +56,85 @@ export function isStortingetSubstantivePublicationUrl(url: string): boolean {
   );
 }
 
+function countTokenOccurrencesInHaystack(haystack: string, token: string): number {
+  const variant = token.toLowerCase();
+  if (variant.length < 3) return 0;
+  const re = new RegExp(`(?:^|[^a-zæøå])${escapeRegExp(variant)}(?:[^a-zæøå]|$)`, 'gi');
+  return haystack.match(re)?.length ?? 0;
+}
+
+/** Sammensatte søkeord kan omtales med stammen i fulltekst (f.eks. «ulv» i innstilling om ulvejakt). */
+function distinctiveCompoundPrefixOccurrences(haystack: string, token: string): number {
+  if (token.length < 6) return 0;
+  let best = 0;
+  for (let prefixLen = Math.min(5, token.length - 2); prefixLen >= 3; prefixLen -= 1) {
+    const prefix = token.slice(0, prefixLen).toLowerCase();
+    if (prefix.length < 3) continue;
+    const count = countTokenOccurrencesInHaystack(haystack, prefix);
+    if (count > best) best = count;
+  }
+  return best;
+}
+
+/** Etter fulltekst: hold dokumenter der emnet faktisk diskuteres (tetthet av distinkte query-ord). */
+export function passesStortingetFetchedBodyRelevance(
+  body: string,
+  profile: SakssokRelevanceProfile,
+): boolean {
+  const text = body.trim();
+  if (text.length < 280) return false;
+
+  const subject = subjectForProfile(profile);
+  if (haystackMatchesSubjectMatterRelaxed(text, subject)) return true;
+  if (subjectMatterMatchScore(text, subject) >= 0.16) return true;
+
+  const subjectDistinctive = profile.concepts.filter(
+    (c) => c.distinctive && profile.subjectConceptIds.has(c.id),
+  );
+  let occurrenceWeight = 0;
+  let matchedDistinctiveConcepts = 0;
+  for (const concept of subjectDistinctive) {
+    let conceptMatched = false;
+    for (const variant of concept.variants) {
+      if (variant.length < 3) continue;
+      if (!haystackContainsVariant(text, variant)) continue;
+      conceptMatched = true;
+      occurrenceWeight += Math.min(5, countTokenOccurrencesInHaystack(text, variant));
+    }
+    if (conceptMatched) matchedDistinctiveConcepts += 1;
+  }
+
+  for (const token of subject.primaryTokens) {
+    if (isBroadSubjectToken(token, subject)) continue;
+    if (profile.subjectConceptIds.size > 0 && !profile.subjectConceptIds.has(token)) continue;
+    const prefixHits = distinctiveCompoundPrefixOccurrences(text, token);
+    if (prefixHits >= 2) {
+      occurrenceWeight += Math.min(6, prefixHits);
+      matchedDistinctiveConcepts += 1;
+      continue;
+    }
+    if (token.length < 7) continue;
+    if (!compoundParaphraseMatch(text, token)) continue;
+    occurrenceWeight += Math.min(4, countTokenOccurrencesInHaystack(text, token));
+    matchedDistinctiveConcepts += 1;
+  }
+
+  if (subjectDistinctive.length >= 2) {
+    if (matchedDistinctiveConcepts >= 2) return true;
+    if (matchedDistinctiveConcepts >= 1 && occurrenceWeight >= 4) return true;
+  } else if (matchedDistinctiveConcepts >= 1 && occurrenceWeight >= 2) {
+    return true;
+  }
+
+  const conceptScore = scoreHaystackWithConcepts(
+    text,
+    profile.concepts,
+    profile.documentFrequencies,
+    profile.corpusSize,
+  );
+  return conceptScore.matchedDistinctive >= 1 && conceptScore.score >= 0.42;
+}
+
 /** Storting: emne kan stå i snippet/fulltekst — ikke bare korttittel som «Innst. 120 S». */
 export function passesStortingetDossierRelevance(
   hit: SakssokSourceHit,
@@ -55,8 +144,9 @@ export function passesStortingetDossierRelevance(
   const hay = haystackForHit(hit);
   if (haystackMatchesSubjectMatter(hay, subject)) return true;
   if (haystackMatchesSubjectMatterRelaxed(hay, subject)) return true;
-  const body = hit.bodyText?.trim() ?? '';
+  const body = bodyTextForRelevance(hit);
   if (body.length >= 80 && haystackMatchesSubjectMatterRelaxed(body, subject)) return true;
+  if (passesStortingetFetchedBodyRelevance(body, profile)) return true;
   return false;
 }
 
@@ -72,7 +162,7 @@ export function isStortingetPublicationHit(hit: SakssokSourceHit): boolean {
 /** Korttittel uten emne i forhåndsvisning — hent fulltekst før relevansvurdering. */
 export function stortingetPublicationNeedsDeferredRelevance(hit: SakssokSourceHit): boolean {
   if (!isStortingetPublicationHit(hit)) return false;
-  const body = hit.bodyText?.trim() ?? '';
+  const body = bodyTextForRelevance(hit);
   if (body.length >= 200 && stortingetPublicationHasSubstance(body)) {
     return false;
   }
@@ -83,10 +173,35 @@ export function filterStortingetPublicationsAfterEnrich(
   hits: SakssokSourceHit[],
   profile: SakssokRelevanceProfile,
 ): SakssokSourceHit[] {
-  return hits.filter((hit) => {
-    if (!isStortingetPublicationHit(hit)) return true;
-    return passesStortingetDossierRelevance(hit, profile);
-  });
+  return filterStortingetPublicationsAfterEnrichWithLog(hits, profile, { logDrops: false });
+}
+
+export function filterStortingetPublicationsAfterEnrichWithLog(
+  hits: SakssokSourceHit[],
+  profile: SakssokRelevanceProfile,
+  options: { logDrops?: boolean } = {},
+): SakssokSourceHit[] {
+  const logDrops = options.logDrops !== false;
+  const kept: SakssokSourceHit[] = [];
+  for (const hit of hits) {
+    if (!isStortingetPublicationHit(hit)) {
+      kept.push(hit);
+      continue;
+    }
+    if (passesStortingetDossierRelevance(hit, profile)) {
+      kept.push(hit);
+      continue;
+    }
+    if (logDrops) {
+      sakssokLog('stortinget_publication_dropped', {
+        reason: 'post_enrich_relevance',
+        url: hit.url,
+        title: hit.title.slice(0, 120),
+        body_chars: bodyTextForRelevance(hit).length,
+      });
+    }
+  }
+  return kept;
 }
 
 export function passesLovdataDossierRelevance(
@@ -106,13 +221,17 @@ export function passesLovdataDossierRelevance(
   return true;
 }
 
-const AI_RELEVANCE_CANDIDATE_CAP = 72;
+const AI_RELEVANCE_CANDIDATE_CAP = 120;
 
 /** Deterministisk dossier-treff + utvidet mengde til lokal AI-relevans. */
 export function buildAiRelevanceCandidateHits(
   hits: SakssokSourceHit[],
   profile: SakssokRelevanceProfile,
-  options: { englishQueries?: string[]; englishTerms?: string[] } = {},
+  options: {
+    englishQueries?: string[];
+    englishTerms?: string[];
+    logOmissions?: boolean;
+  } = {},
 ): { deterministic: SakssokSourceHit[]; candidates: SakssokSourceHit[] } {
   const deterministic = filterHitsForDossier(hits, profile, options);
   const deterministicIds = new Set(deterministic.map((h) => h.id));
@@ -138,6 +257,12 @@ export function buildAiRelevanceCandidateHits(
       }
       continue;
     }
+    if (isStortingetPublicationHit(hit)) {
+      if (passesStortingetDossierRelevance(hit, profile)) {
+        scoredExtras.push({ hit, score: textRelevanceScore(hay, profile) + 0.2 });
+      }
+      continue;
+    }
     if (haystackMatchesSubjectMatterRelaxed(hay, subject)) {
       scoredExtras.push({ hit, score: textRelevanceScore(hay, profile) });
     }
@@ -154,7 +279,53 @@ export function buildAiRelevanceCandidateHits(
     seen.add(hit.id);
     candidates.push(hit);
   }
+  if (options.logOmissions !== false) {
+    logAiRelevanceCandidateOmissions(hits, candidates, profile, options);
+  }
   return { deterministic, candidates };
+}
+
+export type AiRelevanceCandidateOmitReason =
+  | 'not_in_merged_hits'
+  | 'deterministic_dossier'
+  | 'relaxed_subject_miss'
+  | 'lovdata_miss'
+  | 'eurlex_miss'
+  | 'candidate_cap'
+  | 'duplicate_id';
+
+export function logAiRelevanceCandidateOmissions(
+  mergedHits: SakssokSourceHit[],
+  candidates: SakssokSourceHit[],
+  profile: SakssokRelevanceProfile,
+  options: { englishQueries?: string[]; englishTerms?: string[] } = {},
+): void {
+  const candidateIds = new Set(candidates.map((h) => h.id));
+  const deterministicIds = new Set(
+    filterHitsForDossier(mergedHits, profile, options).map((h) => h.id),
+  );
+  const subject = subjectForProfile(profile);
+  for (const hit of mergedHits) {
+    if (candidateIds.has(hit.id)) continue;
+    if (!isStortingetPublicationHit(hit) && hit.sourceType !== 'stortinget') continue;
+    const hay = haystackForHit(hit);
+    let reason: AiRelevanceCandidateOmitReason = 'candidate_cap';
+    if (hit.sourceType === 'lovdata') reason = 'lovdata_miss';
+    else if (hit.sourceType === 'eurlex') reason = 'eurlex_miss';
+    else if (deterministicIds.has(hit.id)) reason = 'duplicate_id';
+    else if (isStortingetPublicationHit(hit) && passesStortingetDossierRelevance(hit, profile)) {
+      reason = 'candidate_cap';
+    } else if (!haystackMatchesSubjectMatterRelaxed(hay, subject)) reason = 'relaxed_subject_miss';
+    sakssokLog('ai_relevance_candidate_omitted', {
+      reason,
+      url: hit.url,
+      title: hit.title.slice(0, 120),
+      body_chars: bodyTextForRelevance(hit).length,
+      passes_post_enrich: isStortingetPublicationHit(hit)
+        ? passesStortingetDossierRelevance(hit, profile)
+        : undefined,
+    });
+  }
 }
 
 export function filterHitsForDossier(
@@ -176,6 +347,9 @@ export function filterHitsForDossier(
     }
     if (hit.sourceType === 'lovdata') {
       return passesLovdataDossierRelevance(hit, profile);
+    }
+    if (isStortingetPublicationHit(hit)) {
+      return passesStortingetDossierRelevance(hit, profile);
     }
     return passesDossierSectionRelevance(haystackForHit(hit), profile);
   });

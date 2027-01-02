@@ -60,6 +60,10 @@ jobs:
           npm i -g npm@10.9.2
           npm ci --ignore-scripts
           npm run build
+      - name: fm-admin standalone PDF worker (Dockerfile parity)
+        run: |
+          npm run build --workspace=fm-admin
+          node scripts/verify-admin-pdf-worker.mjs
 
   test-unit:
     runs-on: ubuntu-latest

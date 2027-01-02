@@ -1,0 +1,32 @@
+{
+  "extract_llm_json": {
+    "arguments": [
+      {
+        "quote": "Stortinget ber regjeringen sikre at det ikke drives ulvejakt i ulvesonen, med unntak av skadefelling i ekstraordinære tilfeller.",
+        "stance": "against"
+      },
+      {
+        "quote": "Stortinget ber regjeringen komme tilbake til Stortinget med forslag om å heve bestandsmålene for ulv, jerv, bjørn og gaupe",
+        "stance": "against"
+      },
+      {
+        "quote": "ulv, jerv, bjørn og gaupe og slå fast at bestandsmålene skal være minimumsmål, ikke maksimumsmål slik de fungerer i dag",
+        "stance": "for"
+      },
+      {
+        "quote": "felle fredede rovdyr selv når de ikke har gjort skade",
+        "stance": "for"
+      }
+    ]
+  },
+  "verify_llm_json": {
+    "proposition": "Bør det tillates mer ulvejakt og lisensfelling?",
+    "specific_subject": "ulvejakt",
+    "judgments": [
+      { "n": 1, "addresses_proposition": true, "stance": "against" },
+      { "n": 2, "addresses_proposition": true, "stance": "against" },
+      { "n": 3, "addresses_proposition": true, "stance": "for" },
+      { "n": 4, "addresses_proposition": true, "stance": "for" }
+    ]
+  }
+}

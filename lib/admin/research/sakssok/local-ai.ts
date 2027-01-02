@@ -24,9 +24,13 @@ import {
 } from '@/lib/admin/research/sakssok/argument-quote';
 import { judgeArgumentsWithStrictLocalAi } from '@/lib/admin/research/sakssok/argument-strict-judgment';
 import { formatPropositionSubjectHint } from '@/lib/admin/research/sakssok/proposition-subject';
-import { propositionAnchoredInSearch } from '@/lib/admin/research/sakssok/proposition-anchor';
+import {
+  propositionAnchoredInSearch,
+  propositionPreservesUserWording,
+} from '@/lib/admin/research/sakssok/proposition-anchor';
 
 export { propositionAnchoredInSearch } from '@/lib/admin/research/sakssok/proposition-anchor';
+export { propositionPreservesUserWording } from '@/lib/admin/research/sakssok/proposition-anchor';
 
 let aiChain: Promise<void> = Promise.resolve();
 
@@ -375,7 +379,7 @@ export function applyAiRelevanceBatchOutcome(input: {
     input.outcome.kind === 'keep_batch' ||
     input.outcome.kind === 'none'
   ) {
-    return strictInBatch;
+    return [...new Set([...strictInBatch, ...input.batchIds])];
   }
   if (input.outcome.kind === 'selected') {
     const out = new Set<string>(strictInBatch);
@@ -528,7 +532,7 @@ Svar KUN med JSON: {"proposition": "..."}`;
       const p = typeof parsed.proposition === 'string' ? parsed.proposition.trim() : '';
       if (p.length < 12 || p.length > 160) return null;
       const withQ = p.endsWith('?') ? p : `${p}?`;
-      return propositionAnchoredInSearch(withQ, input.problemStatement) ? withQ : null;
+      return propositionPreservesUserWording(withQ, input.problemStatement) ? withQ : null;
     } catch {
       return null;
     }
@@ -553,6 +557,31 @@ export function applyArgumentVerificationItems(
     }
   });
   return out;
+}
+
+export async function filterExtractedArgumentsByStrictJudgment(input: {
+  problemStatement: string;
+  proposition: string;
+  title: string;
+  sourceText: string;
+  arguments: ExtractedSourceArgument[];
+  llm?: AnswerLlmFetchOptions;
+}): Promise<ExtractedSourceArgument[]> {
+  if (!isAnswerLlmConfigured() || input.arguments.length === 0) return input.arguments;
+  try {
+    return await judgeArgumentsWithStrictLocalAi(
+      {
+        problemStatement: input.problemStatement,
+        argumentProposition: input.proposition,
+        title: input.title,
+        sourceText: input.sourceText.trim().slice(0, 12_000),
+        candidates: input.arguments,
+      },
+      input.llm ?? {},
+    );
+  } catch {
+    return input.arguments;
+  }
 }
 
 export async function verifyExtractedArgumentsWithLocalAi(input: {
@@ -603,6 +632,7 @@ Tittel: ${input.title.slice(0, 180)}
 Finn konkrete argumenter FOR og MOT spørsmålet i teksten. Hvert argument må være EKSAKT sitat (1–2 setninger) kopiert ordrett fra teksten.
 Hvert argument må direkte gjelde spørsmålet og kjernesubjectet — ikke generelle omtaler av noe annet tema i kilden.
 Ikke bruk dokumenttittelen eller overskrifter som argument. Ikke ta med rene fakta, tidslinjer, tekniske presiseringer eller beskrivelser uten normativt innhold.
+I komiteinnstillinger: ikke anta at «flertallet» alltid er stance «for» eller «mindretallet» «against» — vurder hvert sitat relativt til spørsmålet (f.eks. et flertall som vil innføre et forbud er «for» om spørsmålet går på forbud).
 
 Svar KUN med JSON:
 {"arguments": [{"quote":"...", "stance":"for"|"against", "holder":"navn eller parti om kjent"}]}
@@ -677,6 +707,11 @@ function verifiedStatementsPhrase(count: number): string {
   return `${count} verifiserte utsagn`;
 }
 
+function relevantSourcesPhrase(count: number): string {
+  if (count === 1) return '1 relevant kilde';
+  return `${count} relevante kilder`;
+}
+
 export function buildStatusSummaryFromArgumentBalance(input: {
   problemStatement: string;
   argumentsFor: number;
@@ -691,12 +726,18 @@ export function buildStatusSummaryFromArgumentBalance(input: {
     return `Kildene viser ulike syn på «${topic}» (${verifiedArgumentsPhrase(forN, 'for')} og ${verifiedArgumentsPhrase(againstN, 'mot')}).`;
   }
   if (forN > 0 && againstN === 0) {
+    if (forN === 1) {
+      return `Kildene inneholder ${verifiedArgumentsPhrase(1, 'for')} om «${topic}» (ingen mot i mappen).`;
+    }
     return `Kildene underbygger hovedsakelig syn som taler for «${topic}» (${verifiedArgumentsPhrase(forN, 'for')}; ingen mot i mappen).`;
   }
   if (againstN > 0 && forN === 0) {
+    if (againstN === 1) {
+      return `Kildene inneholder ${verifiedArgumentsPhrase(1, 'mot')} om «${topic}» (ingen for i mappen).`;
+    }
     return `Kildene underbygger hovedsakelig syn som taler mot «${topic}» (${verifiedArgumentsPhrase(againstN, 'mot')}; ingen for i mappen).`;
   }
-  return `Kilder om «${topic}» gir ${verifiedStatementsPhrase(input.verifiedCount)} fra ${input.sourceCount} relevante kilder — sjekk lovutdrag og lenker før publisering.`;
+  return `Kilder om «${topic}» gir ${verifiedStatementsPhrase(input.verifiedCount)} fra ${relevantSourcesPhrase(input.sourceCount)} — sjekk lovutdrag og lenker før publisering.`;
 }
 
 export async function writeStatusSummaryWithLocalAi(input: {

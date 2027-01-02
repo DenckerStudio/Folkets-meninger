@@ -12,6 +12,35 @@ export type FetchedPublikasjon = {
   documentDate: string | null;
 };
 
+export async function fetchPublikasjonPdfBytes(exportId: string): Promise<Buffer | null> {
+  const url = stortingetUrl('/eksport/publikasjon', {
+    publikasjonid: exportId,
+    format: 'pdf',
+  });
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(url, {
+      signal: controller.signal,
+      headers: { Accept: 'application/pdf' },
+      next: { revalidate: 86_400 },
+    });
+    if (!response.ok) {
+      console.warn(`[publikasjon] PDF ${exportId} returned ${response.status}`);
+      return null;
+    }
+    const buffer = Buffer.from(await response.arrayBuffer());
+    return buffer.length >= 32 ? buffer : null;
+  } catch (error) {
+    console.warn(`[publikasjon] Failed to fetch PDF ${exportId}:`, error);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function fetchPublikasjonHtml(exportId: string): Promise<FetchedPublikasjon | null> {
   const url = stortingetUrl('/eksport/publikasjon', {
     publikasjonid: exportId,

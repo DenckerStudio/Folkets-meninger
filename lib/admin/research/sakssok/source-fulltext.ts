@@ -8,6 +8,11 @@ import {
   isStortingetReferatPublication,
   prepareStortingetReferatSourceText,
 } from '@/lib/admin/research/sakssok/stortinget-referat';
+import {
+  haystackLacksDistinctiveSubjectTerms,
+  SAKSSOK_STORTINGET_RELEVANCE_MAX_CHARS,
+} from '@/lib/admin/research/sakssok/stortinget-body-text';
+import type { SakssokRelevanceProfile } from '@/lib/admin/research/sakssok/query-terms';
 import { exportIdFromPublicationUrl } from '@/lib/stortinget-publication-url';
 import { fetchPublikasjonHtml } from '@/lib/stortinget-publikasjon';
 import { presentSourceHit } from '@/lib/admin/research/sakssok/source-hit-presentation';
@@ -33,6 +38,56 @@ export function stortingetPublicationHasSubstance(text: string): boolean {
   }
   if (norm.includes('bakgrunn') && /\bforslag\b/.test(norm) && norm.length > 1_200) return true;
   return false;
+}
+
+function extractLinkedPdfUrls(html: string, pageUrl: string): string[] {
+  const urls = new Set<string>();
+  const patterns = [
+    /href=[\"']([^\"']+\.pdf(?:\?[^\"']*)?)[\"']/gi,
+    /href=[\"']([^\"']*eksport\/publikasjon\?[^\"']*format=pdf[^\"']*)[\"']/gi,
+  ];
+  for (const re of patterns) {
+    for (const match of html.matchAll(re)) {
+      const raw = match[1]?.trim();
+      if (!raw) continue;
+      try {
+        urls.add(new URL(raw, pageUrl).toString());
+      } catch {
+        // ignore invalid URL
+      }
+    }
+  }
+  return [...urls];
+}
+
+async function fetchStortingetLandingHtml(pageUrl: string): Promise<string | null> {
+  const safe = await assertSafeFetchUrl(pageUrl);
+  if (!safe.ok) return null;
+  try {
+    const res = await safeFetch(safe.url.toString(), {
+      timeoutMs: 20_000,
+      headers: { Accept: 'text/html,application/xhtml+xml' },
+    });
+    if (!res.ok) return null;
+    return await res.text();
+  } catch {
+    return null;
+  }
+}
+
+async function fetchSupplementalPdfTexts(
+  html: string,
+  pageUrl: string,
+  hit: SakssokSourceHit,
+): Promise<Array<{ text: string; strategy: string }>> {
+  const out: Array<{ text: string; strategy: string }> = [];
+  for (const pdfUrl of extractLinkedPdfUrls(html, pageUrl).slice(0, 4)) {
+    const pdf = await fetchPdfText(pdfUrl, hit, { capChars: null });
+    if (!pdf.unreadable && pdf.text.trim().length >= 80) {
+      out.push({ text: pdf.text, strategy: pdf.strategy });
+    }
+  }
+  return out;
 }
 
 function publicationAllOnOnePageUrl(url: string): string {
@@ -101,9 +156,39 @@ function applyReferatDebateSlice(
   };
 }
 
+function capStortingetRelevanceText(text: string): string {
+  const trimmed = text.trim();
+  if (trimmed.length <= SAKSSOK_STORTINGET_RELEVANCE_MAX_CHARS) return trimmed;
+  return trimmed.slice(0, SAKSSOK_STORTINGET_RELEVANCE_MAX_CHARS);
+}
+
+async function parsePdfBufferToText(buffer: Buffer): Promise<{
+  text: string;
+  unreadable: boolean;
+  note?: string;
+}> {
+  const { ensurePdfDomMatrixPolyfill } = await import('@/lib/admin/fetch/pdf-dommatrix-polyfill');
+  const { ensurePdfParseWorker } = await import('@/lib/admin/fetch/pdf-parse-worker');
+  ensurePdfParseWorker();
+  const matrixOk = await ensurePdfDomMatrixPolyfill();
+  if (!matrixOk) {
+    return { text: '', unreadable: true, note: 'PDF-tolkning utilgjengelig (DOMMatrix)' };
+  }
+  const { PDFParse } = await import('pdf-parse');
+  const parser = new PDFParse({ data: buffer });
+  const parsed = await parser.getText();
+  await parser.destroy();
+  const text = decodeHtmlEntities(parsed.text ?? '').trim();
+  if (text.length < 80) {
+    return { text: '', unreadable: true, note: 'PDF uten uttrekkbar tekst' };
+  }
+  return { text, unreadable: false };
+}
+
 async function fetchStortingetPublicationText(
   url: string,
   hit: SakssokSourceHit,
+  relevanceProfile?: SakssokRelevanceProfile,
 ): Promise<{
   text: string;
   unreadable: boolean;
@@ -116,10 +201,38 @@ async function fetchStortingetPublicationText(
     const pub = await fetchPublikasjonHtml(exportId);
     if (pub?.plainText?.trim()) {
       const documentDate = pub.documentDate ?? null;
+      let text = capStortingetRelevanceText(pub.plainText);
+      let strategy = 'stortinget_api_html';
+      if (relevanceProfile && haystackLacksDistinctiveSubjectTerms(text, relevanceProfile)) {
+        const pdfParts: string[] = [];
+        for (const extra of await fetchSupplementalPdfTexts(pub.html, url, hit)) {
+          pdfParts.push(extra.text);
+        }
+        const landingHtml = await fetchStortingetLandingHtml(url);
+        if (landingHtml) {
+          for (const extra of await fetchSupplementalPdfTexts(landingHtml, url, hit)) {
+            pdfParts.push(extra.text);
+          }
+        }
+        const mergedPdf = pdfParts.join('\n\n').trim();
+        if (
+          mergedPdf.length >= 80 &&
+          (!haystackLacksDistinctiveSubjectTerms(mergedPdf, relevanceProfile) ||
+            mergedPdf.length > text.length * 1.1)
+        ) {
+          if (haystackLacksDistinctiveSubjectTerms(text, relevanceProfile)) {
+            text = capStortingetRelevanceText(mergedPdf);
+            strategy = 'stortinget_pdf_linked';
+          } else {
+            text = capStortingetRelevanceText(`${text}\n\n${mergedPdf}`);
+            strategy = 'stortinget_api_html+pdf_supplement';
+          }
+        }
+      }
       return applyReferatDebateSlice(url, {
-        text: pub.plainText.slice(0, 80_000),
+        text,
         unreadable: false,
-        strategy: 'stortinget_api_html',
+        strategy,
         documentDate,
       });
     }
@@ -128,25 +241,31 @@ async function fetchStortingetPublicationText(
   const allUrl = publicationAllOnOnePageUrl(url);
   const allPage = await fetchPageText(allUrl);
   const mergedAll = mergeReadablePage(hit, allPage, 'stortinget_all=true');
+  const capMerged = (base: typeof mergedAll) => ({
+    ...base,
+    text: capStortingetRelevanceText(base.text),
+  });
+
   if (!mergedAll.unreadable && stortingetPublicationHasSubstance(mergedAll.text)) {
-    return applyReferatDebateSlice(url, { ...mergedAll, documentDate: null });
+    return applyReferatDebateSlice(url, { ...capMerged(mergedAll), documentDate: null });
   }
 
   if (allUrl !== url) {
     const defaultPage = await fetchPageText(url);
     const mergedDefault = mergeReadablePage(hit, defaultPage, 'stortinget_default');
     if (!mergedDefault.unreadable) {
-      return applyReferatDebateSlice(url, { ...mergedDefault, documentDate: null });
+      return applyReferatDebateSlice(url, { ...capMerged(mergedDefault), documentDate: null });
     }
   }
 
-  if (!mergedAll.unreadable) return applyReferatDebateSlice(url, { ...mergedAll, documentDate: null });
-  return applyReferatDebateSlice(url, { ...mergedAll, documentDate: null });
+  if (!mergedAll.unreadable) return applyReferatDebateSlice(url, { ...capMerged(mergedAll), documentDate: null });
+  return applyReferatDebateSlice(url, { ...capMerged(mergedAll), documentDate: null });
 }
 
 async function fetchPdfText(
   url: string,
   hit: SakssokSourceHit,
+  options: { capChars?: number | null } = {},
 ): Promise<{
   text: string;
   unreadable: boolean;
@@ -180,33 +299,19 @@ async function fetchPdfText(
     if (buffer.length < 32) {
       return { text: '', unreadable: true, note: 'Tom PDF', strategy: 'pdf_empty' };
     }
-    const { ensurePdfDomMatrixPolyfill } = await import(
-      '@/lib/admin/fetch/pdf-dommatrix-polyfill'
-    );
-    const matrixOk = await ensurePdfDomMatrixPolyfill();
-    if (!matrixOk) {
+  const parsed = await parsePdfBufferToText(buffer);
+    if (parsed.unreadable) {
       return {
         text: hit.snippet ?? '',
         unreadable: true,
-        note: 'PDF-tolkning utilgjengelig (DOMMatrix)',
-        strategy: 'pdf_no_dommatrix',
+        note: parsed.note,
+        strategy: parsed.note?.includes('DOMMatrix') ? 'pdf_no_dommatrix' : 'pdf_no_text',
       };
     }
-    const { PDFParse } = await import('pdf-parse');
-    const parser = new PDFParse({ data: buffer });
-    const parsed = await parser.getText();
-    await parser.destroy();
-    const text = decodeHtmlEntities(parsed.text ?? '').trim();
-    if (text.length < 80) {
-      return {
-        text: hit.snippet ?? '',
-        unreadable: true,
-        note: 'PDF uten uttrekkbar tekst',
-        strategy: 'pdf_no_text',
-      };
-    }
+    const text = parsed.text;
+    const cap = options.capChars === null ? text.length : (options.capChars ?? 80_000);
     return {
-      text: text.slice(0, 80_000),
+      text: cap >= text.length ? text : text.slice(0, cap),
       unreadable: false,
       strategy: 'pdf_parse',
       documentDate: null,
@@ -264,7 +369,7 @@ async function fetchRegjeringenHtmlText(
 
 export async function fetchSakssokSourceFullText(
   hit: SakssokSourceHit,
-  options: { timeoutMs?: number } = {},
+  options: { timeoutMs?: number; relevanceProfile?: SakssokRelevanceProfile } = {},
 ): Promise<CrawledPage & { strategy: string; documentDate?: string | null }> {
   const url = hit.url;
   void options.timeoutMs;
@@ -283,7 +388,7 @@ export async function fetchSakssokSourceFullText(
   }
 
   if (STORTINGET_PUBLICATION_PATH.test(url) || /\.stortinget\.no/i.test(hit.domain)) {
-    const st = await fetchStortingetPublicationText(url, hit);
+    const st = await fetchStortingetPublicationText(url, hit, options.relevanceProfile);
     return {
       url,
       title: hit.title,
@@ -319,10 +424,18 @@ export async function fetchSakssokSourceFullText(
   };
 }
 
-export async function enrichHitBodyFromFullTextFetch(
+function shouldRetryFullTextFetch(diagnostic: SakssokSourceFetchDiagnostic): boolean {
+  if (!diagnostic.unreadable) return false;
+  if (diagnostic.strategy.startsWith('pdf')) return true;
+  if (/^HTTP [45]/i.test(diagnostic.note ?? '')) return true;
+  return diagnostic.strategy.includes('error') || diagnostic.strategy.includes('fallback');
+}
+
+async function enrichHitBodyFromFullTextFetchOnce(
   hit: SakssokSourceHit,
+  options: { relevanceProfile?: SakssokRelevanceProfile } = {},
 ): Promise<{ hit: SakssokSourceHit; diagnostic: SakssokSourceFetchDiagnostic }> {
-  const page = await fetchSakssokSourceFullText(hit);
+  const page = await fetchSakssokSourceFullText(hit, options);
   const chars = page.text.trim().length;
   const diagnostic: SakssokSourceFetchDiagnostic = {
     url: hit.url,
@@ -349,14 +462,39 @@ export async function enrichHitBodyFromFullTextFetch(
     extractIsoDateFromNorwegianDocumentText(page.text) ??
     null;
 
+  const fullText = decodeHtmlEntities(page.text);
+  const isStortingetPub =
+    STORTINGET_PUBLICATION_PATH.test(hit.url) ||
+    (hit.sourceType === 'stortinget' && /\.stortinget\.no/i.test(hit.domain));
+
   return {
     hit: presentSourceHit({
       ...hit,
       title: page.title || hit.title,
-      bodyText: decodeHtmlEntities(page.text),
+      bodyText: fullText,
+      ...(isStortingetPub && fullText.length > 0 ? { bodyTextFull: fullText } : {}),
       unreadable: false,
       ...(publishedAt ? { publishedAt } : {}),
     }),
     diagnostic,
   };
+}
+
+export async function enrichHitBodyFromFullTextFetch(
+  hit: SakssokSourceHit,
+  options: { relevanceProfile?: SakssokRelevanceProfile } = {},
+): Promise<{ hit: SakssokSourceHit; diagnostic: SakssokSourceFetchDiagnostic }> {
+  const first = await enrichHitBodyFromFullTextFetchOnce(hit, options);
+  if (!shouldRetryFullTextFetch(first.diagnostic)) {
+    return first;
+  }
+  await new Promise((resolve) => setTimeout(resolve, 900));
+  const second = await enrichHitBodyFromFullTextFetchOnce(hit, options);
+  if (!second.diagnostic.unreadable && second.diagnostic.chars >= first.diagnostic.chars) {
+    return second;
+  }
+  if (second.diagnostic.chars > first.diagnostic.chars) {
+    return second;
+  }
+  return first;
 }
