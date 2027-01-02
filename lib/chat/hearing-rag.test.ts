@@ -63,28 +63,28 @@ const stubClient = {
   },
   from: () => ({
     select: () => ({
-      eq: async () => ({ count: 0, error: null }),
+      is: () => ({
+        not: () => ({ eq: async () => ({ count: 0, error: null }) }),
+      }),
     }),
   }),
 } as unknown as ChatRagClient;
 
 void (async () => {
-  const short = await searchHearingDocuments({ query: 'x', hearingId: '10005933', client: stubClient });
+  const short = await searchHearingDocuments({ query: 'x', hearingId: '10005933', client: stubClient }, { rpcClient: stubClient, resolveMeta: async () => meta });
   assert.match(short.note ?? '', /minst to tegn/);
 
   const missingMigration = await searchHearingDocuments({
     query: 'innspill',
     hearingId: '10005933',
     client: stubClient,
-  });
+  }, { rpcClient: stubClient, resolveMeta: async () => meta });
   assert.equal(missingMigration.documentsIndexed, false);
   assert.match(missingMigration.note ?? '', /ikke indeksert/i);
   assert.ok(missingMigration.guidance);
-  // Meta comes from Stortinget export (live list), not from hearing RPCs.
-  if (missingMigration.hearing) {
-    assert.equal(missingMigration.hearing.id, '10005933');
-    assert.ok(missingMigration.hearing.title.length > 0);
-  }
+  // Explicit fixture: never call live Stortinget or configured Supabase in these tests.
+  assert.equal(missingMigration.hearing?.id, '10005933');
+  assert.ok(missingMigration.hearing?.title.length);
 
   console.log('chat/hearing-rag.test.ts: ok');
-})();
+})().catch(error => { console.error(error); process.exitCode = 1; });
