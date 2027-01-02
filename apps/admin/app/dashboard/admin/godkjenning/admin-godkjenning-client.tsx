@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useMemo, useState } from 'react';
 import { ClipboardCheck } from 'lucide-react';
-import { EditorialQueueSection } from '@/components/admin/editorial-queue-section';
+import { EditorialQueueSection, type QueueView } from '@/components/admin/editorial-queue-section';
 import { GodkjenningReviewPane } from '@/components/admin/godkjenning-review-pane';
 import { FilterTokenBar } from '@/components/ui/filter-token-bar';
 import {
@@ -33,6 +33,7 @@ export default function AdminGodkjenningClient({
   const type = parseGodkjenningType(searchParams.get('type'));
   const itemKey = searchParams.get('item')?.trim() ?? '';
   const pollId = searchParams.get('pollId')?.trim() ?? '';
+  const queueView: QueueView = searchParams.get('view') === 'archive' ? 'archive' : 'pending';
   const [queueTick, setQueueTick] = useState(0);
 
   const typeFilter = godkjenningQueueTypeFilterParam(type);
@@ -48,6 +49,15 @@ export default function AdminGodkjenningClient({
     },
     [pathname, router, searchParams],
   );
+
+  const setQueueView = (next: QueueView) => {
+    if (next === queueView) return;
+    const params = new URLSearchParams(window.location.search);
+    params.set('view', next);
+    // Next's App Router integrates same-path history updates with useSearchParams.
+    // View is client-only, so do not trigger a redundant server render.
+    window.history.pushState(null, '', `${pathname}?${params.toString()}`);
+  };
 
   const setType = (next: GodkjenningInboxType) => {
     replaceQuery((params) => {
@@ -130,6 +140,8 @@ export default function AdminGodkjenningClient({
         <EditorialQueueSection
           key={typeFilter}
           typeFilter={typeFilter}
+          queueView={queueView}
+          onQueueViewChange={setQueueView}
           hideTypeFilter
           selectedItemKey={itemKey || null}
           onSelectItem={setItemKey}

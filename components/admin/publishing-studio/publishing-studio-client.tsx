@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useId, useMemo, useRef, useState } from 'react';
+import { BlogQueueEntryLinks } from '@/components/admin/publishing-studio/blog-queue-entry-links';
 import { BlogDraftReview } from '@/components/admin/blog-draft-review';
 import { AboutBlogAdminPanels } from '@/components/admin/about-blog-admin-panels';
 import { OrdVsHandlingClient } from '@/components/admin/ord-vs-handling/ord-vs-handling-client';
@@ -856,6 +857,7 @@ export function PublishingStudioClient({
           <h3 id={`${tablistId}-blogg`} className="text-base font-semibold text-foreground">
             Bloggutkast til vurdering
           </h3>
+          <BlogQueueEntryLinks />
           <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-3">
             <p className="text-sm font-medium text-foreground">Kortlenke til blogginnlegg</p>
             <p className="text-xs text-muted-foreground">

@@ -61,6 +61,7 @@ export const GODKJENNING_QUEUE_FILTER_OPTIONS: Array<{
 }> = [
   { value: 'alle', label: 'Alle' },
   { value: 'blogg-redaksjon', label: 'Blogg og debatt' },
+  { value: 'blogginnlegg', label: 'Blogginnlegg' },
   { value: 'saker-avstemninger', label: 'Saker og avstemninger' },
   { value: 'vurdering', label: 'Sammendrag og oversettelser' },
   { value: 'vekkerklokke-rapport', label: 'Vekkerklokke-rapporter' },
