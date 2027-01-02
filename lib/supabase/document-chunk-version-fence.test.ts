@@ -32,11 +32,17 @@ async function run() {
     const oldDocling = read('supabase/migrations/20261022103000_docling_ingest_and_embedding_v2_rpcs.sql');
     const newDocling = read('supabase/migrations/20261207120000_drop_legacy_embedding_v1.sql');
     const leases = read('supabase/migrations/20261026110300_embedding_v2_chunk_leases.sql');
+    // Extract just the requested function through its closing body delimiter,
+    // instead of relying on the name of an unrelated adjacent migration item.
+    const doclingStart=newDocling.indexOf('CREATE OR REPLACE FUNCTION public.n8n_upsert_docling_document');
+    const doclingBody=newDocling.indexOf('AS $$',doclingStart);
+    const doclingEnd=newDocling.indexOf('\n$$;',doclingBody);
+    assert.ok(doclingStart>=0 && doclingBody>doclingStart && doclingEnd>doclingBody);
+
     await db.exec([
       section(oldDocling, 'CREATE OR REPLACE FUNCTION public._n8n_docling_validate_doc',
         'CREATE OR REPLACE FUNCTION public.n8n_upsert_docling_document'),
-      section(newDocling, 'CREATE OR REPLACE FUNCTION public.n8n_upsert_docling_document',
-        'DROP FUNCTION IF EXISTS public.match_issue_document_chunks'),
+      newDocling.slice(doclingStart,doclingEnd+4),
       // The PGlite vector extension crashes inside PL/pgSQL here. Substitute
       // text for the vector type only: actual save/control flow and lease predicates
       // are unchanged. Real pgvector execution remains a separate required test.
