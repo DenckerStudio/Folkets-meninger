@@ -3,6 +3,7 @@ import { PageHeader } from '@/components/page-header';
 import { adminHubRoutes, godkjenningHref } from '@/lib/admin/hub-routes';
 import { PublicSiteLink } from '@/components/admin/public-site-link';
 import { routes } from '@/lib/routes';
+import type { PendingBlogDraftPreview } from '@/lib/admin/editorial-insight/pending-blog-draft-preview';
 import type { PendingBlogCaseReview } from '@/lib/admin/editorial-insight/pending-case-review';
 
 const holdLabels = {
@@ -24,7 +25,11 @@ const actionLabels = {
   verify_coverage:'Uavklart dekning.',
 } as const;
 
-export function PendingBlogCaseReviewView({result}:{result:PendingBlogCaseReview}) {
+function Citations({indices}:{indices:readonly (1|2)[]}) {
+  return <span className="text-xs font-medium">{indices.map(index=><a key={index} href={'#manus-kilde-'+index} aria-label={'Kilde '+index} className="mr-1 inline-block text-brand hover:underline">[{index}]</a>)}</span>;
+}
+
+export function PendingBlogCaseReviewView({result,preview}:{result:PendingBlogCaseReview;preview:PendingBlogDraftPreview}) {
   return (
     <div className="mx-auto max-w-4xl space-y-5" lang="nb-NO">
       <Link href={adminHubRoutes.innsikt} className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline">← Til redaksjonelle muligheter</Link>
@@ -36,14 +41,16 @@ export function PendingBlogCaseReviewView({result}:{result:PendingBlogCaseReview
           {result.coverageAction && <p className="mt-2 text-muted-foreground">{actionLabels[result.coverageAction]}</p>}
           <Link href={godkjenningHref('blogginnlegg')} className="mt-2 inline-flex min-h-11 items-center text-brand hover:underline">Se bloggutkast og arkiv</Link>
         </section>
+      ) : !preview.ok ? (
+        <section className="rounded-2xl border border-border bg-card p-5 text-sm" role="status">
+          <p className="font-semibold text-foreground">Manusforhåndsvisning holdes tilbake</p>
+          <p className="mt-2 text-muted-foreground">Kildebeviset er ikke lenger tilstrekkelig eller aktuelt. Last siden på nytt for ny vurdering.</p>
+        </section>
       ) : (
         <>
           <section className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
             <p className="text-xs font-medium text-muted-foreground">Sak {result.caseId} · {result.reference} · Under behandling</p>
             <p className="text-sm font-medium text-foreground">{result.officialTitle}</p>
-            <p className="text-xs text-muted-foreground">Mulig arbeidstittel (ikke ferdig bloggtekst)</p>
-            <h2 className="text-lg font-semibold text-foreground">{result.workingTitle}</h2>
-            <p className="text-sm text-foreground">{result.neutralLead}</p>
             <p className="text-xs text-muted-foreground">Kilde kontrollert {new Intl.DateTimeFormat('nb-NO',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Oslo'}).format(new Date(result.verifiedAt))}. Ingen eksakte treff i den kontrollerte bloggdekningen; det beviser ikke at temaet er udekket.</p>
             <div className="flex flex-wrap gap-3">
               <a href={result.sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm text-brand hover:underline">Originaldokument</a>
@@ -51,18 +58,40 @@ export function PendingBlogCaseReviewView({result}:{result:PendingBlogCaseReview
               <PublicSiteLink href={routes.sak(result.caseId)} className="inline-flex min-h-11 items-center text-sm text-brand hover:underline">Sakssiden</PublicSiteLink>
             </div>
           </section>
-          <section className="space-y-3">
-            <h2 className="text-lg font-semibold text-foreground">Hva forslagsstillerne ber om ({result.items.length})</h2>
-            <p className="text-sm text-muted-foreground">Ordrette forslagsavsnitt. Ett avsnitt kan inneholde flere tiltak. De er ikke vedtak, gjeldende lov eller uavhengige fakta om virkninger.</p>
-            <ol className="space-y-2">
-              {result.items.map((item,index)=>(
-                <li key={item.id} className="rounded-xl border border-border bg-card p-4">
-                  <p className="mb-2 text-xs font-medium text-muted-foreground">Forslagsavsnitt {index+1}</p>
-                  <blockquote className="break-words text-sm text-foreground">{item.quote}</blockquote>
-                </li>
-              ))}
-            </ol>
-          </section>
+          <article aria-label="Redaksjonell manusforhåndsvisning" className="space-y-5 rounded-2xl border border-border bg-card p-4 sm:p-6">
+            <header className="space-y-2">
+              <p className="text-xs font-semibold text-brand">Manusforhåndsvisning · ikke lagret · uten AI</p>
+              <h2 className="text-2xl font-semibold tracking-tight text-foreground">{preview.title}</h2>
+              <p className="text-base leading-relaxed text-foreground">{preview.excerpt.text} <Citations indices={preview.excerpt.citations}/></p>
+            </header>
+            <p className="text-sm leading-relaxed text-foreground">{preview.context.text} <Citations indices={preview.context.citations}/></p>
+            <section className="space-y-3">
+              <h3 className="text-lg font-semibold text-foreground">Hva forslagsstillerne ber om ({preview.proposals.length})</h3>
+              <p className="text-sm text-muted-foreground">Ordrette forslagsavsnitt fra originaldokumentet.</p>
+              <ol className="list-decimal space-y-3 pl-5">
+                {preview.proposals.map(item=>(
+                  <li key={item.quoteSha256} className="pl-1 text-sm text-muted-foreground">
+                    <blockquote className="border-l-2 border-border pl-3 text-sm leading-relaxed text-foreground">{item.text}</blockquote>
+                    <Citations indices={[item.citation]}/>
+                  </li>
+                ))}
+              </ol>
+            </section>
+            <section className="space-y-2">
+              <h3 className="text-lg font-semibold text-foreground">Dette vet vi ikke ennå</h3>
+              {preview.limitations.map(text=><p key={text} className="text-sm leading-relaxed text-foreground">{text}</p>)}
+            </section>
+            <section className="space-y-2 border-t border-border pt-3">
+              <h3 className="text-base font-semibold text-foreground">Kilder til dette manuset</h3>
+              <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+                {preview.sources.map(source=>(
+                  <li id={'manus-kilde-'+source.index} key={source.index}>
+                    <a href={source.url} target="_blank" rel="noopener noreferrer" className="text-brand hover:underline">{source.label}</a>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          </article>
           <section className="space-y-2 rounded-2xl border border-border bg-card p-4 sm:p-5">
             <h2 className="text-base font-semibold text-foreground">Uavklart før et bloggutkast kan godkjennes</h2>
             <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
@@ -72,7 +101,7 @@ export function PendingBlogCaseReviewView({result}:{result:PendingBlogCaseReview
               <li>Søk etter overlappende temaer i publiserte, aktive, utløpte og avviste bloggutkast.</li>
               <li>Kontroller kildene, dagsgrensene og historikken på nytt før eventuell opprettelse.</li>
             </ul>
-            <p className="text-sm font-medium text-foreground">Ingen artikkel opprettes, genereres eller publiseres i denne visningen. Redaksjonell vurdering kreves.</p>
+            <p className="text-sm font-medium text-foreground">Ingen artikkel opprettes, genereres eller publiseres i denne visningen. Dette er et automatisk sammenstilt kildemanus, ikke et lagret eller godkjent bloggutkast. Redaksjonell vurdering kreves.</p>
             <Link href={godkjenningHref('blogginnlegg')} className="inline-flex min-h-11 items-center text-sm text-brand hover:underline">Se bloggutkast og arkiv</Link>
           </section>
         </>
