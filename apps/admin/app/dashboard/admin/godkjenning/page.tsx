@@ -1,13 +1,13 @@
-import { Suspense } from 'react';
-import AdminGodkjenningClient from './admin-godkjenning-client';
+import { redirect } from 'next/navigation';
 import { requireAdminPage } from '@/lib/admin/gate';
-import { adminHubRoutes } from '@/lib/admin/hub-routes';
+import { publiseringsstudioApprovalHref } from '@/lib/admin/publishing-studio/navigation';
 
-export default async function AdminGodkjenningPage() {
-  await requireAdminPage(adminHubRoutes.godkjenning);
-  return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Laster utkastkø…</p>}>
-      <AdminGodkjenningClient />
-    </Suspense>
-  );
+export default async function AdminGodkjenningPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const destination = publiseringsstudioApprovalHref(await searchParams);
+  await requireAdminPage(destination);
+  redirect(destination);
 }

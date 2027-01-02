@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import path from 'node:path';
 
-const ARTIFACT_DIR = '/opt/cursor/artifacts';
+const ARTIFACT_DIR = process.env.FM_E2E_ARTIFACT_DIR ?? '/opt/cursor/artifacts';
 const E2E_PAGE = '/e2e/godkjenning-queue';
 
 test.describe('Admin utkastkø (samlet kø)', () => {
@@ -20,7 +20,10 @@ test.describe('Admin utkastkø (samlet kø)', () => {
     const base = baseURL ?? process.env.PLAYWRIGHT_BASE_URL;
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${E2E_PAGE}?type=vurdering`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByTestId('godkjenning-queue-view-pending')).toBeVisible();
+    const workspace = page.getByTestId('publiseringsstudio-approval-workspace');
+    await expect(workspace.getByRole('tab', { name: 'Godkjenning', selected: true })).toBeVisible();
+    await expect(workspace.getByRole('heading', { name: 'Utkast til godkjenning' })).toBeVisible();
+    await expect(workspace.getByTestId('godkjenning-queue-view-pending')).toBeVisible();
     await expect(page.getByTestId('godkjenning-queue-pending-count')).toHaveText('2');
     await page.getByTestId('godkjenning-queue-view-archive').click();
 
@@ -39,6 +42,21 @@ test.describe('Admin utkastkø (samlet kø)', () => {
 
     if (base) {
       await request.post(`${base}/api/e2e/godkjenning-queue/reset`);
+    }
+  });
+
+  test('godkjenning i studio og gammel kø krever admininnlogging', async ({ request, baseURL }) => {
+    const base = baseURL ?? process.env.PLAYWRIGHT_BASE_URL;
+    test.skip(!base, 'Mangler PLAYWRIGHT_BASE_URL');
+    for (const path of [
+      '/dashboard/admin/innhold/publiseringsstudio?fane=godkjenning&type=vurdering&item=sammendrag%3A900001',
+      '/dashboard/admin/godkjenning?type=vurdering&item=sammendrag%3A900001',
+    ]) {
+      const response = await request.get(new URL(path, base).toString(), { maxRedirects: 0 });
+      expect(response.status()).toBe(307);
+      const target = new URL(response.headers().location!, base);
+      expect(target.pathname).toBe('/auth/login');
+      expect(target.searchParams.get('next')).toBe(path);
     }
   });
 

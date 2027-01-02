@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import path from 'node:path';
 
-const ARTIFACT_DIR = '/opt/cursor/artifacts';
+const ARTIFACT_DIR = process.env.FM_E2E_ARTIFACT_DIR ?? '/opt/cursor/artifacts';
 const E2E_NAV_PATH = '/e2e/admin-hub-nav';
 const E2E_SHEET_PATH = '/e2e/admin-sidebar-sheet-close';
 
@@ -36,9 +36,9 @@ test.describe('fm-admin mobil navigasjonsskall', () => {
     await page.locator('[data-sidebar="trigger"]').click();
     const sheet = page.locator('[data-sidebar="sidebar"][data-mobile="true"]');
     await expect(sheet).toBeVisible({ timeout: 10_000 });
-    await expect(sheet.getByRole('link', { name: 'Utkastkø' })).toBeVisible();
+    await expect(sheet.getByRole('link', { name: 'Publiseringsstudio' })).toBeVisible();
 
-    await sheet.getByRole('link', { name: 'Utkastkø' }).click();
+    await sheet.getByRole('link', { name: 'Publiseringsstudio' }).click();
     await expect(sheet).toBeHidden();
   });
 

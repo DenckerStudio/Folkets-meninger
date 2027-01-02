@@ -1,10 +1,18 @@
 import assert from 'node:assert/strict';
 import { adminHubSections, adminNavIsActive, adminNavItems } from '@/lib/admin/nav';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
+import { publiseringsstudioApprovalHref } from '@/lib/admin/publishing-studio/navigation';
 import { routes } from '@/lib/routes';
 
 const flatIds = adminNavItems.map((item) => item.id);
-assert.ok(flatIds.includes('godkjenning'));
+assert.ok(flatIds.includes('godkjenning'), 'Køen skal finnes i kommandosøk og gamle lenker');
+const primaryItems = adminHubSections.flatMap((s) => s.items);
+assert.ok(!primaryItems.some((item) => item.id === 'godkjenning'), 'Bare én publiseringsinngang i sidemenyen');
+const studio = primaryItems.find((item) => item.id === 'publiseringsstudio');
+assert.equal(studio?.href, publiseringsstudioApprovalHref());
+assert.equal(studio?.badgeCountKey, 'godkjenning_pending');
+assert.equal(adminNavIsActive(adminHubRoutes.innhold.publiseringsstudio, studio!.href!, '?fane=blogg'), true);
+assert.equal(adminNavIsActive(adminHubRoutes.innhold.publiseringsstudio, studio!.href!, '?fane=godkjenning&type=vurdering'), true);
 assert.ok(!flatIds.includes('redaksjonspult'));
 assert.ok(!flatIds.includes('verktoy'));
 assert.ok(!flatIds.includes('blogg-artikler'));

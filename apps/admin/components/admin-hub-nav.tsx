@@ -83,8 +83,8 @@ export function AdminHubNav({ navBadgeCounts = {}, cmsLink = null }: AdminHubNav
                     </SidebarMenuButton>
                     {badge > 0 ? (
                       <SidebarMenuBadge
-                        aria-label={item.id === 'godkjenning' ? `${badge} i innlastet kø` : `${badge} registrerte`}
-                        title={item.id === 'godkjenning' ? 'Innlastet kø, ikke full telling' : undefined}
+                        aria-label={item.badgeCountKey === 'godkjenning_pending' ? `${badge} i innlastet kø` : `${badge} registrerte`}
+                        title={item.badgeCountKey === 'godkjenning_pending' ? 'Innlastet kø, ikke full telling' : undefined}
                         className={cn(
                           active
                             ? 'bg-background text-brand ring-1 ring-brand/30'

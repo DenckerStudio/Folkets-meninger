@@ -33,7 +33,7 @@ import {
   someDraftInboxStatusLabel,
 } from '@/lib/admin/publishing-studio/some-drafts-inbox';
 import type { SomeDraftRow } from '@/lib/admin/publishing-studio/service';
-import { adminHubRoutes } from '@/lib/admin/hub-routes';
+import { publiseringsstudioApprovalHref } from '@/lib/admin/publishing-studio/navigation';
 import type { ParsedEditorialFactReceipt } from '@/lib/admin/redaksjonspult/fact-receipt-display';
 import { cn } from '@/lib/utils';
 
@@ -177,7 +177,7 @@ function EditorActionButtons({
           {selectedSome.workflowStatus === 'til_godkjenning' ? (
             <DropdownMenuItem
               onClick={() => {
-                window.location.href = `${adminHubRoutes.godkjenning}?type=publisering&item=${encodeURIComponent(`some-utkast:${selectedSome.id}`)}`;
+                window.location.href = publiseringsstudioApprovalHref({ type: 'publisering', item: `some-utkast:${selectedSome.id}` });
               }}
             >
               Åpne i utkastkøen
@@ -421,7 +421,7 @@ export function SomeDraftEditorPanel({
           {!someExternallyApproved ? (
             <p className="text-xs text-muted-foreground">
               Postiz-knapper aktiveres etter godkjenning i{' '}
-              <Link href={adminHubRoutes.godkjenning} className="text-brand underline">
+              <Link href={publiseringsstudioApprovalHref()} className="text-brand underline">
                 utkastkøen
               </Link>
               .

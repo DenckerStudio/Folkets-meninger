@@ -12,12 +12,12 @@ import type { PublishingStudioCapabilities } from '@/lib/admin/publishing-studio
 import { publishingDraftApprovedForExternalSync } from '@/lib/admin/publishing-studio/draft-state';
 import type { PublishingWorkflowStatus } from '@/lib/admin/publishing-studio/draft-state';
 import type { NewsletterDraftRow } from '@/lib/admin/publishing-studio/service';
-import { adminHubRoutes } from '@/lib/admin/hub-routes';
 import { PUBLIC_APP_URL, routes } from '@/lib/routes';
 import { WeeklyHtmlSandboxPreview } from '@/components/admin/publishing-studio/weekly-html-sandbox-preview';
 import { WorkflowStatusBadge } from '@/components/admin/publishing-studio/workflow-status-badge';
 import {
   publiseringsstudioWeeklyDraftHref,
+  publiseringsstudioApprovalHref,
   type PublishingStudioTab,
 } from '@/lib/admin/publishing-studio/navigation';
 import { weeklyNewsletterDraftFromNewsletterRow } from '@/lib/admin/publishing-studio/weekly-newsletter/from-newsletter-row';
@@ -333,7 +333,7 @@ export function WeeklyNewsletterBuilder({
         med fallback. Listmonk får alltid{' '}
         <code className="rounded bg-muted px-1 py-0.5 text-xs">status: draft</code> — aldri
         auto-send, og kun etter godkjenning i{' '}
-        <Link href={adminHubRoutes.godkjenning} className="text-brand underline">
+        <Link href={publiseringsstudioApprovalHref()} className="text-brand underline">
           utkastkøen
         </Link>
         .
@@ -378,7 +378,7 @@ export function WeeklyNewsletterBuilder({
         ) : null}
         {savedDraftId && workflowStatus === 'til_godkjenning' ? (
           <Link
-            href={`${adminHubRoutes.godkjenning}?type=publisering&item=${encodeURIComponent(`nyhetsbrev-utkast:${savedDraftId}`)}`}
+            href={publiseringsstudioApprovalHref({ type: 'publisering', item: `nyhetsbrev-utkast:${savedDraftId}` })}
             className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm font-medium text-brand hover:bg-muted"
           >
             Åpne i utkastkøen
