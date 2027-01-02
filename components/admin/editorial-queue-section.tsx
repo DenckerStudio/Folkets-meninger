@@ -22,6 +22,7 @@ import {
   type EditorialQueueItem,
 } from '@/lib/admin/redaksjonspult/types';
 import { editorialQueueItemNeedsOwnerApproval } from '@/lib/admin/godkjenning/queue-approval';
+import {isBlogOnlyQueue,parseBlogQueueReadState,type BlogQueueReadState} from '@/lib/admin/godkjenning/blog-queue-read-state';
 import { countPendingEditorialQueueItems } from '@/lib/admin/godkjenning/pending-count-queue';
 import { queueLoadShouldClearError } from '@/lib/admin/redaksjonspult/editorial-queue-error-latch';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
@@ -85,10 +86,12 @@ export function EditorialQueueSection({
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [pending, startTransition] = useTransition();
-  const [loadState, setLoadState] = useState<{ scope: string; status: 'loading' | 'ready' | 'error' } | null>(null);
+  const [loadState, setLoadState] = useState<{ scope: string; status: 'loading' | 'ready' | 'error'; blogReadState?:BlogQueueReadState } | null>(null);
   const scope = JSON.stringify([typeFilter, search.trim(), queueView, refreshToken, queueApiPath]);
   const queueReady = !pending && loadState?.scope === scope && loadState.status === 'ready';
   const queueFailed = loadState?.scope === scope && loadState.status === 'error';
+  const blogReadState=queueReady?loadState?.blogReadState:undefined;
+  const blogReadIncomplete=blogReadState==='partial'||blogReadState==='unavailable';
   const [batchMessage, setBatchMessage] = useState('');
   const [showCalendar, setShowCalendar] = useState(false);
   const [weekOffset, setWeekOffset] = useState(0);
@@ -124,6 +127,7 @@ export function EditorialQueueSection({
           weakItems?: EditorialQueueItem[];
           autoArchivedCount?: number;
           error?: string;
+          blogReadState?:unknown;
         };
         try {
           json = (await res.json()) as typeof json;
@@ -145,7 +149,14 @@ export function EditorialQueueSection({
           setError(typeof json.error === 'string' ? json.error : 'Kunne ikke laste køen.');
           return;
         }
-        setLoadState({ scope, status: 'ready' });
+        const blogOnly=isBlogOnlyQueue(typeFilter.split(',') as EditorialQueueItem['contentType'][]);
+        if(blogOnly&&(!Array.isArray(json.items)||!Array.isArray(json.weakItems))){
+          setItems([]);setWeakItems([]);
+          setLoadState({scope,status:'error'});
+          setError('CMS-køens svar kunne ikke verifiseres.');
+          return;
+        }
+        setLoadState({ scope, status: 'ready', ...(blogOnly?{blogReadState:parseBlogQueueReadState(json.blogReadState)}:{}) });
         setItems(json.items ?? []);
         setWeakItems(json.weakItems ?? []);
         const archivedCount = json.autoArchivedCount ?? 0;
@@ -406,7 +417,7 @@ export function EditorialQueueSection({
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
         <p className="text-sm text-muted-foreground" role="status" data-testid="godkjenning-result-count">
           {queueReady
-            ? `${items.length} utkast i innlastet ${queueView === 'archive' ? 'arkiv' : 'kø'}${queueView === 'pending' && weakItems.length ? ` · ${weakItems.length} svake utkast separat` : ''}`
+            ? blogReadIncomplete ? `${items.length} mottatte utkast · ikke fullstendig bekreftet` : `${items.length} utkast i innlastet ${queueView === 'archive' ? 'arkiv' : 'kø'}${queueView === 'pending' && weakItems.length ? ` · ${weakItems.length} svake utkast separat` : ''}`
             : queueFailed ? 'Køen kunne ikke lastes.' : 'Laster utkast…'}
         </p>
         <div className="flex flex-wrap items-center gap-2">
@@ -421,6 +432,13 @@ export function EditorialQueueSection({
       </div>
       </section>
 
+      {blogReadIncomplete && (
+        <p className="rounded-xl border border-border bg-muted/30 p-3 text-sm text-foreground" role="status" data-testid="blog-queue-read-warning">
+          {blogReadState==='unavailable'
+            ? 'Bloggutkast fra CMS kunne ikke lastes eller verifiseres. Eventuelle innlastede rader vises, men køen kan ikke bekreftes tom.'
+            : 'Visningen kan være ufullstendig. Det kan finnes flere bloggutkast enn de som er innlastet.'}
+        </p>
+      )}
       {error ? (
         <p className="text-sm text-destructive" role="alert">
           {error}
@@ -511,7 +529,7 @@ export function EditorialQueueSection({
         </div>
       ) : null}
 
-      {queueReady && items.length === 0 ? (
+      {queueReady && !blogReadIncomplete && items.length === 0 ? (
         <AdminEmptyState
           title={search.trim() ? 'Ingen treff' : queueView === 'archive' ? 'Ingen utkast i arkivet' : weakItems.length ? 'Ingen ordinære utkast' : 'Ingen utkast i køen'}
           description={search.trim() ? 'Prøv et annet søk eller nullstill søket.' : queueView === 'archive' ? 'Arkiverte utkast for valgt type vises her.' : weakItems.length ? 'Svake utkast er tilgjengelige i egen seksjon nedenfor.' : 'Når blogg-, debatt- eller avstemningsutkast trenger redaksjonell oppfølging, samles de her.'}
@@ -520,7 +538,7 @@ export function EditorialQueueSection({
       ) : null}
 
       <p className="sr-only" data-testid="godkjenning-queue-pending-count" aria-live="polite">
-        {queueReady ? pendingQueueCount : ''}
+        {queueReady && !blogReadIncomplete ? pendingQueueCount : ''}
       </p>
 
       {queueReady && queueView === 'pending' && weakItems.length > 0 ? (

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { BlogQueueEntryLinks } from '@/components/admin/publishing-studio/blog-queue-entry-links';
-import { BlogDraftReview } from '@/components/admin/blog-draft-review';
+import { BlogStudioShortLinkPanel } from '@/components/admin/publishing-studio/blog-studio-short-link-panel';
 import { AboutBlogAdminPanels } from '@/components/admin/about-blog-admin-panels';
 import { OrdVsHandlingClient } from '@/components/admin/ord-vs-handling/ord-vs-handling-client';
 import { WeeklyNewsletterBuilder } from '@/components/admin/publishing-studio/weekly-newsletter-builder';
@@ -858,14 +858,7 @@ export function PublishingStudioClient({
             Bloggutkast til vurdering
           </h3>
           <BlogQueueEntryLinks />
-          <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-3">
-            <p className="text-sm font-medium text-foreground">Kortlenke til blogginnlegg</p>
-            <p className="text-xs text-muted-foreground">
-              Lim inn publisert eller planlagt artikkel-URL — Shlink bruker samme domene som før.
-            </p>
-            <BlogShortLinkField />
-          </div>
-          <BlogDraftReview />
+          <BlogStudioShortLinkPanel />
         </section>
       ) : tab === 'ord-vs-handling' ? (
         <OrdVsHandlingClient
@@ -1471,27 +1464,6 @@ function normalizeSomeLinkUrl(value: string): string | null {
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
 }
-
-function BlogShortLinkField() {
-  const [blogUrl, setBlogUrl] = useState(`${PUBLIC_APP_URL}${routes.blogg}`);
-  return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-      <div className="min-w-0 flex-1 space-y-1">
-        <label htmlFor="blog-short-link-url" className="text-sm font-medium text-foreground">
-          Artikkel-URL
-        </label>
-        <Input
-          id="blog-short-link-url"
-          value={blogUrl}
-          onChange={(event) => setBlogUrl(event.target.value)}
-          className="min-h-11"
-        />
-      </div>
-      <ShortLinkCopyButton longUrl={blogUrl} tags={['blogg', 'publiseringsstudio']} />
-    </div>
-  );
-}
-
 
 async function readPublishingStudioJson<T>(
   res: Response,

@@ -57,6 +57,7 @@ export async function GET(request: Request) {
       autoArchivedCount: loaded.autoArchivedCount,
       autoArchivedKeys: loaded.autoArchivedKeys,
       view,
+      ...(loaded.blogReadState?{blogReadState:loaded.blogReadState}:{}),
       cmsConfigured: isCmsConfigured(),
       editEnabled: isBlogDraftEditConfigured(),
     });

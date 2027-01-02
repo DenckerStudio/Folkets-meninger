@@ -1,4 +1,5 @@
 /** One explicitly selected official pending case, review only. No CMS writes or AI. */
+import type { BlogCoverageReadIssue } from './official-blog-coverage-scan';
 import type { qualifyPendingCase } from '@/lib/blog/pending-case-qualification';
 import { documentReferencesCanonicallyEqual, parseCanonicalDocumentRef } from '@/lib/blog/post-update-document-ref';
 import { getStortingetSakUrl } from '@/lib/stortinget-horinger';
@@ -19,7 +20,7 @@ type HoldReason =
   | 'unsupported_document' | 'source_unavailable' | 'source_conflict' | 'unsupported_proposal_structure';
 type CoverageAction = 'already_recently_covered' | 'review_existing' | 'hold_rejected' | 'recover_existing' | 'assess_update' | 'verify_coverage';
 const reviewOnly = { reviewRequired: true, canCreateDraft: false, canPublish: false, autoGenerate: false } as const;
-type Hold = { ok:false; reason:HoldReason; coverageAction?:CoverageAction } & typeof reviewOnly;
+type Hold = { ok:false; reason:HoldReason; coverageAction?:CoverageAction; coverageIssue?:BlogCoverageReadIssue } & typeof reviewOnly;
 const hold = (reason:HoldReason, coverageAction?:CoverageAction):Hold => ({
   ok:false, reason, ...(coverageAction ? {coverageAction} : {}), ...reviewOnly,
 });

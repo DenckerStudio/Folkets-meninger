@@ -3,6 +3,7 @@ import { PageHeader } from '@/components/page-header';
 import { adminHubRoutes, godkjenningHref } from '@/lib/admin/hub-routes';
 import { PublicSiteLink } from '@/components/admin/public-site-link';
 import { routes } from '@/lib/routes';
+import { describeBlogCoverageIssue } from '@/lib/admin/editorial-insight/official-blog-coverage-scan';
 import type { PendingBlogDraftPreview } from '@/lib/admin/editorial-insight/pending-blog-draft-preview';
 import type { PendingBlogCaseReview } from '@/lib/admin/editorial-insight/pending-case-review';
 
@@ -22,7 +23,7 @@ const actionLabels = {
   hold_rejected:'Avvist utkast – ikke skriv en kopi.',
   recover_existing:'Utløpt utkast – vurder arkivet, ikke gjenopprett automatisk.',
   assess_update:'Eldre publisert innhold – vurder om det bør oppdateres.',
-  verify_coverage:'Uavklart dekning.',
+  verify_coverage:'Treff eller livssyklusstatus kunne ikke klassifiseres sikkert.',
 } as const;
 
 function Citations({indices}:{indices:readonly (1|2)[]}) {
@@ -38,6 +39,7 @@ export function PendingBlogCaseReviewView({result,preview}:{result:PendingBlogCa
         <section className="rounded-2xl border border-border bg-card p-5 text-sm" role="status">
           <p className="font-semibold text-foreground">Holdes tilbake</p>
           <p className="mt-2 text-muted-foreground">{holdLabels[result.reason]}</p>
+          {result.reason==='coverage_unavailable'&&result.coverageIssue&&<p className="mt-2 text-muted-foreground">{describeBlogCoverageIssue(result.coverageIssue)}</p>}
           {result.coverageAction && <p className="mt-2 text-muted-foreground">{actionLabels[result.coverageAction]}</p>}
           <Link href={godkjenningHref('blogginnlegg')} className="mt-2 inline-flex min-h-11 items-center text-brand hover:underline">Se bloggutkast og arkiv</Link>
         </section>

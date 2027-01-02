@@ -21,18 +21,22 @@ import { cn } from '@/lib/utils';
 type AdminGodkjenningClientProps = {
   apiPaths?: GodkjenningClientApiPaths;
   embedded?: boolean;
+  /** Bloggutkast is a fixed view of the canonical queue, not a second list. */
+  fixedType?: 'blogginnlegg';
 };
 
 export default function AdminGodkjenningClient({
   apiPaths = defaultGodkjenningClientApiPaths,
   embedded = false,
+  fixedType,
 }: AdminGodkjenningClientProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const type = parseGodkjenningType(searchParams.get('type'));
-  const itemKey = searchParams.get('item')?.trim() ?? '';
-  const pollId = searchParams.get('pollId')?.trim() ?? '';
+  const type = fixedType ?? parseGodkjenningType(searchParams.get('type'));
+  const requestedItemKey = searchParams.get('item')?.trim() ?? '';
+  const itemKey = fixedType && !requestedItemKey.startsWith('blogginnlegg:') ? '' : requestedItemKey;
+  const pollId = fixedType ? '' : searchParams.get('pollId')?.trim() ?? '';
   const queueView: QueueView = searchParams.get('view') === 'archive' ? 'archive' : 'pending';
   const [queueTick, setQueueTick] = useState(0);
 
@@ -54,12 +58,14 @@ export default function AdminGodkjenningClient({
     if (next === queueView) return;
     const params = new URLSearchParams(window.location.search);
     params.set('view', next);
+    if (fixedType) params.delete('item');
     // Next's App Router integrates same-path history updates with useSearchParams.
     // View is client-only, so do not trigger a redundant server render.
     window.history.pushState(null, '', `${pathname}?${params.toString()}`);
   };
 
   const setType = (next: GodkjenningInboxType) => {
+    if (fixedType) return;
     replaceQuery((params) => {
       if (next === 'alle') params.delete('type');
       else params.set('type', next);
@@ -97,13 +103,14 @@ export default function AdminGodkjenningClient({
       <div>
         <Heading className="flex items-center gap-2 text-xl font-bold text-foreground sm:text-2xl">
           <ClipboardCheck className="h-6 w-6 shrink-0 text-brand" aria-hidden />
-          Utkast til godkjenning
+          {fixedType ? 'Bloggutkast til vurdering' : 'Utkast til godkjenning'}
         </Heading>
         <p className="mt-1 text-sm text-muted-foreground">
-          Én samlet liste med forhåndsvisning, intern faktakvittering og hurtigredigering. Ingenting
-          publiseres uten at du godkjenner manuelt i CMS, Postiz eller Listmonk.
+          {fixedType
+            ? 'Samme godkjenningskø, filtrert på lagrede bloggutkast. Se aktive utkast eller arkivet her. Kildemanus som bare er forhåndsvist, er ikke lagret. Ingenting publiseres uten manuell godkjenning.'
+            : 'Én samlet liste med forhåndsvisning, intern faktakvittering og hurtigredigering. Ingenting publiseres uten at du godkjenner manuelt i CMS, Postiz eller Listmonk.'}
         </p>
-        <p className="mt-2">
+        {!fixedType && <p className="mt-2">
           <Link
             href={vekkerklokkeFilterHref}
             className="text-sm font-medium text-brand underline-offset-4 hover:underline"
@@ -111,9 +118,9 @@ export default function AdminGodkjenningClient({
           >
             Rapportutkast (vekkerklokke)
           </Link>
-        </p>
+        </p>}
       </div>
-      <FilterTokenBar
+      {!fixedType && <FilterTokenBar
         aria-label="Filtrer utkastkø etter type"
         className={cn('max-w-full')}
         tokens={[
@@ -128,7 +135,7 @@ export default function AdminGodkjenningClient({
             onChange: (value) => setType(parseGodkjenningType(value)),
           },
         ]}
-      />
+      />}
 
       <div
         className={cn(

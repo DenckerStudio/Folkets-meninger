@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {isBlogOnlyQueue,resolveBlogQueueReadState,parseBlogQueueReadState} from './blog-queue-read-state';
+import {validBlogReviewFirstPage} from '@/lib/admin/blog-review-page';
+import type {PayloadListResponse,PayloadPost} from '@/lib/cms/types';
+
+assert.equal(isBlogOnlyQueue(['blogginnlegg']),true);
+assert.equal(isBlogOnlyQueue(['blogginnlegg','om-folkets-meninger']),true);
+assert.equal(isBlogOnlyQueue(['blogginnlegg','debattutkast']),false);
+assert.equal(isBlogOnlyQueue([]),false);
+assert.equal(resolveBlogQueueReadState([],['blogginnlegg']),'verified');
+assert.equal(resolveBlogQueueReadState([{types:['debattutkast'],reason:'unavailable'}],['blogginnlegg']),'verified');
+assert.equal(resolveBlogQueueReadState([{types:['blogginnlegg'],reason:'unavailable'}],['blogginnlegg']),'unavailable');
+assert.equal(resolveBlogQueueReadState([{types:['blogginnlegg'],reason:'capped'}],['blogginnlegg']),'partial');
+assert.equal(resolveBlogQueueReadState([{types:['blogginnlegg'],reason:'unverified'}],['blogginnlegg']),'partial');
+for(const v of [undefined,null,false,'garbage'])assert.equal(parseBlogQueueReadState(v),'partial');
+const row={id:'1',_status:'draft',review:{state:'ny'},expiredAt:null} as PayloadPost;
+const payload=(docs:PayloadPost[],totalDocs=docs.length,totalPages=Math.max(1,Math.ceil(totalDocs/60))):PayloadListResponse<PayloadPost>=>({
+  docs,totalDocs,totalPages,page:1,limit:60,pagingCounter:1,hasNextPage:totalPages>1,hasPrevPage:false,prevPage:null,nextPage:totalPages>1?2:null,
+});
+assert.equal(validBlogReviewFirstPage(payload([]),60,'ny,til_vurdering'),true);
+assert.equal(validBlogReviewFirstPage(payload([],0,0),60,'ny,til_vurdering'),true);
+assert.equal(validBlogReviewFirstPage(payload([row]),60,'ny,til_vurdering'),true);
+assert.equal(validBlogReviewFirstPage(payload([],1),60,'ny,til_vurdering'),false);
+assert.equal(validBlogReviewFirstPage(payload([row,row]),60,'ny,til_vurdering'),false);
+assert.equal(validBlogReviewFirstPage(payload([{...row,review:{state:'godkjent'}}]),60,'ny,til_vurdering'),false);
+assert.equal(validBlogReviewFirstPage(payload([{...row,_status:'published'}]),60,'ny,til_vurdering'),false);
+assert.equal(validBlogReviewFirstPage(payload([{...row,expiredAt:'2027-01-02T00:00:00Z'}]),60,'ny,til_vurdering'),false);
+assert.equal(validBlogReviewFirstPage(payload(Array.from({length:60},(_,i)=>({...row,id:String(i+1)})),61),60,'ny,til_vurdering'),true);
+const page=readFileSync(new URL('../../../apps/admin/app/dashboard/admin/innhold/publiseringsstudio/page.tsx',import.meta.url),'utf8');
+const branch=page.slice(page.indexOf("if (tab === 'blogg')"),page.indexOf('const sakId'));
+assert.match(branch,/<PublishingStudioApprovalWorkspace activeTab="blogg">/);
+assert.match(branch,/<AdminGodkjenningClient embedded fixedType="blogginnlegg"\s*\/>/);
+assert.match(branch,/<BlogStudioShortLinkPanel\s*\/>/);
+assert.match(branch,/<PublishingOpsToolsSection/);
+assert.doesNotMatch(branch,/listSomeDraftsForAdmin\(|listNewsletterDraftsForAdmin\(|<BlogDraftReview/);
+const studio=readFileSync(new URL('../../../components/admin/publishing-studio/publishing-studio-client.tsx',import.meta.url),'utf8');
+assert.doesNotMatch(studio,/<BlogDraftReview\b|import\s+\{\s*BlogDraftReview\s*\}/);
+const queue=readFileSync(new URL('../../../components/admin/editorial-queue-section.tsx',import.meta.url),'utf8');
+assert.match(queue,/queueReady && !blogReadIncomplete && items.length === 0/);
+assert.match(queue,/queueReady && !blogReadIncomplete \? pendingQueueCount/);
+assert.match(queue,/blog-queue-read-warning/);
+const load=readFileSync(new URL('./queue-load.ts',import.meta.url),'utf8');
+assert.match(load,/onReadIssue:\(issue:EditorialQueueReadIssue\)/);
+assert.match(load,/resolveBlogQueueReadState\(issues/);
+console.log('Canonical blog queue verified-empty/partial/unavailable, production single queue branch and no legacy duplicate query checks passed.');
