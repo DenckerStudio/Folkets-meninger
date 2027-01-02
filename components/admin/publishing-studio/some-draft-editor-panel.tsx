@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  useId,
   type Dispatch,
   type ReactNode,
   type SetStateAction,
@@ -246,6 +247,8 @@ export function SomeDraftEditorPanel({
   onReject,
   dropdownInSheet = false,
 }: Props) {
+  // Desktop and mobile editors can be mounted simultaneously; never share label IDs.
+  const fieldId = useId();
   const displayStatus = someDraftDisplayStatus(selectedSome);
   const statusLabel = someDraftInboxStatusLabel(displayStatus);
   const fullText = fullTextOfSomeDraft(selectedSome);
@@ -255,11 +258,11 @@ export function SomeDraftEditorPanel({
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-4">
           <div className="space-y-2">
-            <label htmlFor="some-channel" className="text-sm font-medium text-foreground">
+            <label htmlFor={`${fieldId}-some-channel`} className="text-sm font-medium text-foreground">
               Kanal
             </label>
             <select
-              id="some-channel"
+              id={`${fieldId}-some-channel`}
               className="flex min-h-11 w-full rounded-md border border-border bg-background px-3 text-sm"
               value={someForm.channel}
               onChange={(event) =>
@@ -281,13 +284,13 @@ export function SomeDraftEditorPanel({
             {someForm.threadParts.map((part, index) => (
               <div key={part.partIndex} className="space-y-2">
                 <label
-                  htmlFor={index === 0 ? 'some-body' : `some-thread-${part.partIndex}`}
+                  htmlFor={index === 0 ? `${fieldId}-some-body` : `${fieldId}-some-thread-${part.partIndex}`}
                   className="text-xs font-medium text-muted-foreground"
                 >
                   Del {index + 1}
                 </label>
                 <Textarea
-                  id={index === 0 ? 'some-body' : `some-thread-${part.partIndex}`}
+                  id={index === 0 ? `${fieldId}-some-body` : `${fieldId}-some-thread-${part.partIndex}`}
                   rows={index === 0 ? 6 : 5}
                   value={part.bodyText}
                   onChange={(event) =>
@@ -307,11 +310,11 @@ export function SomeDraftEditorPanel({
             ))}
           </div>
           <div className="space-y-2">
-            <label htmlFor="some-link" className="text-sm font-medium text-foreground">
+            <label htmlFor={`${fieldId}-some-link`} className="text-sm font-medium text-foreground">
               Lenke til sak eller artikkel
             </label>
             <Input
-              id="some-link"
+              id={`${fieldId}-some-link`}
               value={someForm.linkUrl}
               onChange={(event) =>
                 setSomeForm((prev) => ({ ...prev, linkUrl: event.target.value }))
@@ -328,11 +331,11 @@ export function SomeDraftEditorPanel({
             />
           </div>
           <div className="space-y-2">
-            <label htmlFor="some-tags" className="text-sm font-medium text-foreground">
+            <label htmlFor={`${fieldId}-some-tags`} className="text-sm font-medium text-foreground">
               Emneknagger
             </label>
             <Input
-              id="some-tags"
+              id={`${fieldId}-some-tags`}
               value={someForm.hashtagsText}
               onChange={(event) =>
                 setSomeForm((prev) => ({ ...prev, hashtagsText: event.target.value }))
@@ -353,11 +356,11 @@ export function SomeDraftEditorPanel({
             </p>
           ) : null}
           <div className="space-y-2">
-            <label htmlFor="some-schedule" className="text-sm font-medium text-foreground">
+            <label htmlFor={`${fieldId}-some-schedule`} className="text-sm font-medium text-foreground">
               Planlagt tid (Europe/Oslo)
             </label>
             <Input
-              id="some-schedule"
+              id={`${fieldId}-some-schedule`}
               type="datetime-local"
               value={someForm.scheduledAtLocal}
               onChange={(event) =>

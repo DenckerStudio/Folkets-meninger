@@ -7,11 +7,14 @@ import { PageHeader } from '@/components/page-header';
 import { requireAdminPage } from '@/lib/admin/gate';
 import { adminHubRoutes } from '@/lib/admin/hub-routes';
 import { loadPublishingStudioCapabilities } from '@/lib/admin/publishing-studio/integration-status';
+import { readStudioDraftTarget, includeStudioDraftTarget, pickStudioDraftId, studioDraftEntryKey } from '@/lib/admin/publishing-studio/draft-entry';
 import { parsePublishingStudioTab } from '@/lib/admin/publishing-studio/navigation';
 import { readOpsToolTabParam } from '@/components/admin/ops-tools/admin-placement-ops-tools-section';
 import { PublishingOpsToolsSection } from '@/components/admin/publishing-studio/publishing-ops-tools-section';
 import { countPostizPublishedOrScheduledTodayOslo } from '@/lib/admin/editorial-scheduling/postiz-day-count';
 import {
+  getNewsletterDraftForAdmin,
+  getSomeDraftForAdmin,
   listNewsletterDraftsForAdmin,
   listSomeDraftsForAdmin,
 } from '@/lib/admin/publishing-studio/service';
@@ -65,10 +68,26 @@ async function PublishingStudioBody({
     ]);
 
   const weeklyDraftId = readParam(searchParams, 'ukentlig');
-  const newsletterDraftId = readParam(searchParams, 'utkast');
+  const linkedDraftId = ['some', 'nyhetsbrev'].includes(tab)
+    ? readStudioDraftTarget(searchParams.utkast)
+    : null;
+  const initialSomeDraftId = tab === 'some' ? linkedDraftId : null;
+  const initialNewsletterDraftId = tab === 'nyhetsbrev' ? linkedDraftId : null;
+  // Calendar/one-click links can refer to an older row than the bounded default list.
+  // Reuse the same gated admin lookup; never select an unrelated row if it fails.
+  const [someDraftsWithTarget, newsletterDraftsWithTarget] = await Promise.all([
+    includeStudioDraftTarget(someDrafts, initialSomeDraftId, getSomeDraftForAdmin),
+    includeStudioDraftTarget(newsletterList.drafts, initialNewsletterDraftId, getNewsletterDraftForAdmin),
+  ]);
 
+  const linkedDraftAvailable = linkedDraftId !== null &&
+    pickStudioDraftId(tab === 'some' ? someDraftsWithTarget : newsletterDraftsWithTarget, linkedDraftId) !== null;
+
+  // A draft link wins over unrelated creation seed parameters in a stale/shared URL.
   const seedRelated =
-    sakId && seedTitle
+    linkedDraftId !== null
+      ? null
+      : sakId && seedTitle
       ? { kind: 'sak' as const, id: sakId, title: seedTitle }
       : blogSlug && seedTitle
         ? { kind: 'blog' as const, id: blogSlug, title: seedTitle }
@@ -77,10 +96,11 @@ async function PublishingStudioBody({
   return (
     <>
     <PublishingStudioClient
+      key={studioDraftEntryKey(tab, linkedDraftId, linkedDraftAvailable)}
       initialTab={tab}
       capabilities={capabilities}
-      initialSomeDrafts={someDrafts}
-      initialNewsletterDrafts={newsletterList.drafts}
+      initialSomeDrafts={someDraftsWithTarget}
+      initialNewsletterDrafts={newsletterDraftsWithTarget}
       someTableMissing={someTableMissing}
       newsletterTableMissing={newsletterList.tableMissing}
       seedRelated={seedRelated}
@@ -91,7 +111,8 @@ async function PublishingStudioBody({
       cmsConfigured={cmsConfigured}
       storageConfigured={storageConfigured}
       initialWeeklyDraftId={weeklyDraftId}
-      initialNewsletterDraftId={newsletterDraftId}
+      initialSomeDraftId={initialSomeDraftId}
+      initialNewsletterDraftId={initialNewsletterDraftId}
     />
     <PublishingOpsToolsSection
       capabilities={capabilities}

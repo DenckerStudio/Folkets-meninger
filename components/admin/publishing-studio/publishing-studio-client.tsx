@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { BlogQueueEntryLinks } from '@/components/admin/publishing-studio/blog-queue-entry-links';
 import { BlogDraftReview } from '@/components/admin/blog-draft-review';
 import { AboutBlogAdminPanels } from '@/components/admin/about-blog-admin-panels';
@@ -32,7 +32,8 @@ import {
   type SomeCaseSuggestion,
 } from '@/lib/admin/publishing-studio/case-suggestions';
 import { ShortLinkCopyButton } from '@/components/admin/publishing-studio/short-link-copy-button';
-import { Sheet, SheetContent } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { pickStudioDraftId } from '@/lib/admin/publishing-studio/draft-entry';
 import { publishingDraftApprovedForExternalSync } from '@/lib/admin/publishing-studio/draft-state';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -92,19 +93,9 @@ type Props = {
   cmsConfigured: boolean;
   storageConfigured: boolean;
   initialWeeklyDraftId?: string | null;
+  initialSomeDraftId?: string | null;
   initialNewsletterDraftId?: string | null;
 };
-
-function pickInitialNewsletterDraftId(
-  drafts: NewsletterDraftRow[],
-  preferredId: string | null | undefined,
-): string | null {
-  const trimmed = preferredId?.trim();
-  if (trimmed && drafts.some((draft) => draft.id === trimmed)) {
-    return trimmed;
-  }
-  return drafts[0]?.id ?? null;
-}
 
 function newItemId(): string {
   return `item-${Math.random().toString(36).slice(2, 9)}`;
@@ -125,6 +116,7 @@ export function PublishingStudioClient({
   cmsConfigured,
   storageConfigured,
   initialWeeklyDraftId = null,
+  initialSomeDraftId = null,
   initialNewsletterDraftId = null,
 }: Props) {
   const tablistId = useId();
@@ -132,15 +124,23 @@ export function PublishingStudioClient({
   const [someDrafts, setSomeDrafts] = useState(initialSomeDrafts);
   const [newsletterDrafts, setNewsletterDrafts] = useState(initialNewsletterDrafts);
   const [selectedSomeId, setSelectedSomeId] = useState<string | null>(
-    initialSomeDrafts[0]?.id ?? null,
+    () => pickStudioDraftId(initialSomeDrafts, initialSomeDraftId),
   );
   const [selectedNewsletterId, setSelectedNewsletterId] = useState<string | null>(() =>
-    pickInitialNewsletterDraftId(initialNewsletterDrafts, initialNewsletterDraftId),
+    pickStudioDraftId(initialNewsletterDrafts, initialNewsletterDraftId),
   );
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [messageTone, setMessageTone] = useState<'success' | 'error' | 'info'>('info');
   const [someSheetOpen, setSomeSheetOpen] = useState(false);
+  const linkedSomeAvailable = initialSomeDraftId !== null &&
+    pickStudioDraftId(initialSomeDrafts, initialSomeDraftId) !== null;
+  useEffect(() => {
+    if (!linkedSomeAvailable || window.innerWidth >= 1024) return;
+    // A direct link opens its actual editor on mobile as a normal row selection would.
+    const timer = window.setTimeout(() => setSomeSheetOpen(true), 0);
+    return () => window.clearTimeout(timer);
+  }, [linkedSomeAvailable]);
   const listScrollYRef = useRef(0);
   const draftFormCacheRef = useRef<Map<string, SomeDraftFormState>>(new Map());
   const [caseSuggestionsCount, setCaseSuggestionsCount] = useState(0);
@@ -888,6 +888,12 @@ export function PublishingStudioClient({
           aria-labelledby={`${tablistId}-some`}
         >
           <div className="min-w-0 space-y-3">
+            {initialSomeDraftId !== null && !selectedSome ? (
+              <p role="status" className="rounded-xl border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+                Kunne ikke åpne SoMe-utkastet fra lenken. Det kan være arkivert eller utilgjengelig.
+                Ingen andre utkast er valgt. Velg eventuelt et utkast i listen.
+              </p>
+            ) : null}
             <SomeDraftsInbox
               drafts={someDrafts}
               selectedId={selectedSomeId}
@@ -1010,6 +1016,7 @@ export function PublishingStudioClient({
               className="z-[60] max-h-[min(92dvh,48rem)] gap-0 overflow-hidden p-0 pb-[calc(var(--admin-mobile-bottom-nav-height,3.5rem)+env(safe-area-inset-bottom))] lg:hidden"
               data-testid="some-draft-editor-sheet"
             >
+              <SheetTitle className="sr-only">Rediger SoMe-utkast</SheetTitle>
               <div className="max-h-[inherit] overflow-y-auto overscroll-contain px-4 pb-4 pt-2">
                 {selectedSome ? (
                   <SomeDraftEditorPanel
@@ -1060,6 +1067,12 @@ export function PublishingStudioClient({
             <h3 id={`${tablistId}-newsletter`} className="text-base font-semibold text-foreground">
               Nyhetsbrev-utkast
             </h3>
+            {initialNewsletterDraftId !== null && !selectedNewsletter ? (
+              <p role="status" className="rounded-xl border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+                Kunne ikke åpne nyhetsbrev-utkastet fra lenken. Det kan være arkivert eller utilgjengelig.
+                Ingen andre utkast er valgt. Velg eventuelt et utkast i listen.
+              </p>
+            ) : null}
             {newsletterTableMissing ? (
               <p className="text-sm text-muted-foreground">
                 Tabellen for nyhetsbrev-utkast mangler (venter på database-migrering).
