@@ -32,7 +32,7 @@ async function run(){
     await db.exec('CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;');
     await db.exec(sql);
     assert.equal(await reserve(1,'sak-forklart:200614'),'hold_disabled');
-    assert.equal((await db.query('SELECT count(*)::int AS n FROM '+s+'.attempts')).rows[0]!.n,0);
+    assert.equal((await db.query<{n:number}>('SELECT count(*)::int AS n FROM '+s+'.attempts')).rows[0]!.n,0);
     for(const role of ['anon','authenticated','service_role']){
       const privileges=await db.query<{schema:boolean;table:boolean;fn:boolean}>(
         "SELECT has_schema_privilege($1,$2,'USAGE') AS schema, has_table_privilege($1,$3,'INSERT') AS table, has_function_privilege($1,$4,'EXECUTE') AS fn",
@@ -63,7 +63,7 @@ async function run(){
     await reset(9,5);
     const competing=await Promise.all([reserve(3,'sak:200614'),reserve(4,'sak-forklart:200610')]);
     assert.deepEqual([...competing].sort(),['hold_budget','reserved']);
-    assert.equal((await db.query('SELECT count(*)::int AS n FROM '+s+'.attempts')).rows[0]!.n,1);
+    assert.equal((await db.query<{n:number}>('SELECT count(*)::int AS n FROM '+s+'.attempts')).rows[0]!.n,1);
     await reset();
     const aliases=await Promise.all([reserve(5,'sak:200614'),reserve(6,'sak-forklart:200614')]);
     assert.deepEqual([...aliases].sort(),['hold_case_locked','reserved']);
