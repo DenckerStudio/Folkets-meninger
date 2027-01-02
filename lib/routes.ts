@@ -102,6 +102,7 @@ export const routes = {
   adminPollThresholdCandidates: `${DASHBOARD_PREFIX}/admin/innhold/sak-avstemninger?fane=kandidater`,
   adminWakeupReports: `${DASHBOARD_PREFIX}/admin/innhold/vekkerklokke-rapport`,
   adminPubliseringsstudio: `${DASHBOARD_PREFIX}/admin/innhold/publiseringsstudio`,
+  adminHurtigspor: `${DASHBOARD_PREFIX}/admin/innhold/hurtigspor`,
   adminOrdVsHandling: `${DASHBOARD_PREFIX}/admin/innhold/ord-vs-handling`,
   adminVerktoy: `${DASHBOARD_PREFIX}/admin/verktoy`,
   adminRedaksjonsinnsikt: `${DASHBOARD_PREFIX}/admin/innsikt`,
