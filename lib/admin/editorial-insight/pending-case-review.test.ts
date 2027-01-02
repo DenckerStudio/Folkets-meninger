@@ -10,6 +10,7 @@ import type { fetchOfficialCaseEvidence } from '@/lib/polls/official-case-eviden
 import type { fetchOfficialProposalCandidate } from '@/lib/polls/official-proposal-candidate';
 import type { StortingetSakDetail } from '@/lib/stortinget';
 import { emptyCoverage, type LinkedBlogCoverageRow, type OfficialEditorialCandidate } from './official-candidates';
+import { buildPendingBlogDraftPreview } from './pending-blog-draft-preview';
 import { canReviewPendingBlogCandidate, reviewPendingBlogCase } from './pending-case-review';
 
 (globalThis as typeof globalThis & { React: typeof React }).React = React;
@@ -114,19 +115,56 @@ async function run(){
   assert.ok(!JSON.stringify(good.result).includes('Syntetisk kildeinnhold'));
   // SSR visual-state smoke: only visible review content and navigational links,
   // no button/form that could create, generate, restore or publish a draft.
-  const html=renderToStaticMarkup(createElement(PendingBlogCaseReviewView,{result:good.result}));
+  const preview=buildPendingBlogDraftPreview(good.result,now());
+  assert.ok(preview.ok);
+  assert.equal(preview.mode,'deterministic_manuscript_preview');
+  assert.equal(preview.title,good.result.workingTitle);
+  assert.match(preview.excerpt.text,/under behandling/);
+  assert.match(preview.context.text,/ikke vedtatt politikk/);
+  assert.deepEqual(preview.proposals.map(item=>item.text),[first,second]);
+  assert.deepEqual(preview.sources.map(s=>s.url),[good.result.officialCaseUrl,good.result.sourceUrl]);
+  assert.equal(preview.aiUsed,false);
+  assert.equal(preview.canCreateDraft,false);
+  assert.equal(preview.canPublish,false);
+  assert.equal(preview.autoGenerate,false);
+  assert.ok(!('body_md' in preview) && !('source_event' in preview) && !('slug' in preview));
+  const wrongItem={...good.result.items[0]!,quote:first+' Endret.'};
+  const badPreviews=[
+    {...good.result,items:[wrongItem]},
+    {...good.result,items:[good.result.items[0]!,good.result.items[0]!]},
+    {...good.result,items:[{...good.result.items[0]!,startUtf16:0}]},
+    {...good.result,items:[{...good.result.items[0]!,id:'unbound'}]},
+    {...good.result,sourceUrl:'https://example.test/'},
+    {...good.result,sourceUrl:documentUrl.replace('090s','091s')},
+    {...good.result,officialCaseUrl:good.result.officialCaseUrl.replace(issue,'200610')},
+    {...good.result,sourceSha256:'a'.repeat(64)},
+    {...good.result,validUntil:'2027-01-02T11:59:00.000Z'},
+  ];
+  for(const invalid of badPreviews) assert.equal(buildPendingBlogDraftPreview(invalid,now()).ok,false);
+  assert.equal(buildPendingBlogDraftPreview(good.result,new Date(now().getTime()+301000)).ok,false);
+  const html=renderToStaticMarkup(createElement(PendingBlogCaseReviewView,{result:good.result,preview}));
   assert.match(html,/Kildebasert artikkelkandidat/);
-  assert.match(html,/Mulig arbeidstittel \(ikke ferdig bloggtekst\)/);
+  assert.match(html,/Manusforhåndsvisning · ikke lagret · uten AI/);
+  assert.match(html,/Dette vet vi ikke ennå/);
+  assert.match(html,/Kilder til dette manuset/);
+  assert.match(html,/href="#manus-kilde-1"/);
+  assert.match(html,/href="#manus-kilde-2"/);
   assert.match(html,/det beviser ikke at temaet er udekket/);
   assert.match(html,/Ingen artikkel opprettes, genereres eller publiseres/);
   assert.match(html,/Uavklart før et bloggutkast kan godkjennes/);
   assert.equal((html.match(/<blockquote/g)??[]).length,2);
   assert.doesNotMatch(html,/<(?:button|form|input)\b|PRIVATE_CMS_FIXTURE|api\/ops\/blog\/drafts/);
   assert.ok(html.includes('publikasjonid='+exportId));
-  const heldHtml=renderToStaticMarkup(createElement(PendingBlogCaseReviewView,{result:{
+  const heldResult={
     ok:false,reason:'existing_blog_coverage',coverageAction:'recover_existing',
     reviewRequired:true,canCreateDraft:false,canPublish:false,autoGenerate:false,
-  }}));
+  } as const;
+  const heldPreview=buildPendingBlogDraftPreview(heldResult,now());
+  assert.equal(heldPreview.ok,false);
+  const heldHtml=renderToStaticMarkup(createElement(PendingBlogCaseReviewView,{result:heldResult,preview:heldPreview}));
+  const staleHtml=renderToStaticMarkup(createElement(PendingBlogCaseReviewView,{result:good.result,preview:buildPendingBlogDraftPreview(good.result,new Date(now().getTime()+301000))}));
+  assert.match(staleHtml,/Manusforhåndsvisning holdes tilbake/);
+  assert.doesNotMatch(staleHtml,/<blockquote|<article|<button|Endret\./);
   assert.match(heldHtml,/Holdes tilbake/);
   assert.match(heldHtml,/Utløpt utkast/);
   assert.doesNotMatch(heldHtml,/<blockquote|<(?:button|form|input)\b/);
@@ -150,6 +188,7 @@ async function run(){
       if(r.result.ok)throw new Error('unexpected review');
       assert.equal(r.result.coverageAction,action);
       assert.equal(r.result.canCreateDraft,false);
+      assert.equal(buildPendingBlogDraftPreview(r.result,now()).ok,false);
       assert.deepEqual(r.calls,phase==='before'?['qualification']:['qualification','case','document','qualification']);
       assert.ok(!JSON.stringify(r.result).includes('PRIVATE_CMS_FIXTURE'));
     }
@@ -184,6 +223,7 @@ async function run(){
   const page=readFileSync(join(process.cwd(),'apps/admin/app/dashboard/admin/innsikt/kilde/[id]/page.tsx'),'utf8');
   assert.ok(page.indexOf('await requireAdminPage(')<page.indexOf('await loadPendingBlogCaseReview('));
   assert.match(page,/force-dynamic/);
+  assert.ok(page.indexOf('await loadPendingBlogCaseReview(')<page.indexOf('buildPendingBlogDraftPreview(result'));
   const list=readFileSync(join(process.cwd(),'components/admin/editorial-insight/official-candidates-section.tsx'),'utf8');
   assert.match(list,/canReviewPendingBlogCandidate\(candidate\)[\s\S]*<a href=\{adminHubRoutes.innsikt\+'\/kilde\/'\+candidate.id\}/);
   const loader=readFileSync(join(process.cwd(),'lib/admin/editorial-insight/load-pending-case-review.ts'),'utf8');
