@@ -5,7 +5,7 @@ import { isAdminDatakilderIndeksE2eMode } from '@/lib/admin/datakilder-indeks/e2
 export const dynamic = 'force-dynamic';
 
 type PageProps = {
-  searchParams: Promise<{ fane?: string }>;
+  searchParams: Promise<{ fane?: string; fixture?: string }>;
 };
 
 export default async function AdminDatakilderIndeksE2ePage({ searchParams }: PageProps) {
@@ -13,5 +13,5 @@ export default async function AdminDatakilderIndeksE2ePage({ searchParams }: Pag
     notFound();
   }
   const params = await searchParams;
-  return <AdminDatakilderIndeksE2eHarness fane={params.fane ?? null} />;
+  return <AdminDatakilderIndeksE2eHarness fane={params.fane ?? null} unavailable={params.fixture === 'unavailable'} />;
 }

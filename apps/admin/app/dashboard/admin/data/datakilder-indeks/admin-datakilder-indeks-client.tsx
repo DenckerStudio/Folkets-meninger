@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, Database, ExternalLink, Loader2, RefreshCw } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Database, ExternalLink, Loader2, RefreshCw } from 'lucide-react';
 import AdminEmbeddingsClient from '../embeddings/admin-embeddings-client';
 import AdminKilderClient from '../kilder/admin-kilder-client';
 import { AdminBackLink } from '@/admin-components/admin-app-shell';
@@ -33,13 +33,13 @@ import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
 import { formatMediumDateTime } from '@/lib/format/date';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
+import { DatakilderStatusWorkspace } from './datakilder-status-workspace';
+import { measuredCount, summarizeEmbedQueue, summarizeMeilisearch, type DatakilderRead } from '@/lib/admin/datakilder-indeks/status-summary';
 
-type AsyncLoad<T> =
-  | { status: 'loading' }
-  | { status: 'error'; message: string }
-  | { status: 'ready'; data: T };
+type AsyncLoad<T> = DatakilderRead<T>;
 
 type SearchHit = { id: string | null; title: string; excerpt: string };
+type SearchLoad = { status: 'idle' } | AsyncLoad<{ hits: SearchHit[]; processingTimeMs: number | null }>;
 
 function formatNbDate(iso: string | null): string {
   if (!iso) return '—';
@@ -309,9 +309,7 @@ function MeilisearchPanel({
   onReload: () => void;
 }) {
   const [query, setQuery] = useState('statsbudsjett');
-  const [searchState, setSearchState] = useState<
-    AsyncLoad<{ hits: SearchHit[]; processingTimeMs: number | null }>
-  >({ status: 'loading' });
+  const [searchState, setSearchState] = useState<SearchLoad>({ status: 'idle' });
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [searchBusy, setSearchBusy] = useState(false);
@@ -367,9 +365,10 @@ function MeilisearchPanel({
         setSyncMessage('Oppdatering feilet. Prøv igjen senere.');
         return;
       }
-      setSyncMessage(
-        `Oppdatering fullført. ${formatInt(json.documents ?? 0)} dokumenter ble lagt inn i tverrsøk.`,
-      );
+      const documents = measuredCount(json.documents);
+      setSyncMessage(documents === null
+        ? 'Oppdatering fullført. Antall dokumenter er ikke oppgitt.'
+        : `Oppdatering fullført. ${formatInt(documents)} dokumenter ble lagt inn i tverrsøk.`);
       onReload();
     } catch {
       setSyncMessage('Oppdatering feilet. Prøv igjen senere.');
@@ -418,7 +417,7 @@ function MeilisearchPanel({
     <section data-testid="admin-datakilder-meilisearch" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          Sist indeksoppdatering (nyeste indeks): {formatNbDate(data.lastSyncAt)}
+          Nyeste målte indeksoppdatering: {formatNbDate(summarizeMeilisearch(load)?.lastSyncAt ?? null)}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -491,13 +490,13 @@ const meilisearchColumns: AdminResponsiveColumn<MeilisearchIndexOverviewRow>[] =
     id: 'indexing',
     header: 'Indekserer',
     mobileLabel: 'Indekserer',
-    cell: (row: MeilisearchIndexOverviewRow) => (row.isIndexing ? 'Ja' : 'Nei'),
+    cell: (row: MeilisearchIndexOverviewRow) => row.statsLoadFailed ? 'Ukjent' : row.isIndexing ? 'Ja' : 'Nei',
   },
   {
     id: 'updated',
     header: 'Oppdatert',
     mobileLabel: 'Oppdatert',
-    cell: (row: MeilisearchIndexOverviewRow) => formatNbDate(row.updatedAt),
+    cell: (row: MeilisearchIndexOverviewRow) => row.statsLoadFailed ? 'Ukjent' : formatNbDate(row.updatedAt),
   },
 ];
 
@@ -537,8 +536,9 @@ function MeilisearchSearchForm({
 function MeilisearchSearchResults({
   state,
 }: {
-  state: AsyncLoad<{ hits: SearchHit[]; processingTimeMs: number | null }>;
+  state: SearchLoad;
 }) {
+  if (state.status === 'idle') return <p className="text-sm text-muted-foreground">Kjør et test-søk for å se treff.</p>;
   if (state.status === 'loading') {
     return <p className="text-sm text-muted-foreground">Søker…</p>;
   }
@@ -586,6 +586,8 @@ export default function AdminDatakilderIndeksClient({
 }: Props) {
   const router = useRouter();
   const [tab, setTab] = useState<AdminDatakilderIndeksTabId>(initialTab);
+  const ingestionDetailsRef = useRef<HTMLDetailsElement>(null);
+  const [refreshPending, startRefresh] = useTransition();
 
   const [ingestionLoad, setIngestionLoad] = useState<AsyncLoad<DatakilderIndeksIngestionPayload>>({
     status: 'loading',
@@ -661,21 +663,34 @@ export default function AdminDatakilderIndeksClient({
   const onSelectTab = (id: string) => {
     const next = id as AdminDatakilderIndeksTabId;
     setTab(next);
-    router.replace(datakilderIndeksHref(next, pageBasePath));
+    router.replace(datakilderIndeksHref(next, pageBasePath), { scroll: false });
+  };
+  const showTab = (next: AdminDatakilderIndeksTabId) => {
+    onSelectTab(next);
+    const tabButton = document.getElementById(`datakilder-${next}`);
+    tabButton?.focus({ preventScroll: true });
+    tabButton?.scrollIntoView({ block: 'start' });
   };
 
-  const embedQueuePayload =
-    embedQueueLoad.status === 'ready' && embedQueueLoad.data.status !== 'not_configured'
-      ? embedQueueLoad.data
-      : null;
-
-  const embedQueuePending = embedQueuePayload?.queue?.embeddingQueuePending ?? null;
-  const embedQueuePipelineMessage =
-    embedQueuePayload &&
-    embedQueuePayload.status === 'ready' &&
-    embedQueuePayload.pipelineHealthError
-      ? embedQueuePayload.message
-      : null;
+  const queueSummary = summarizeEmbedQueue(embedQueueLoad);
+  const embedQueuePending = queueSummary.pending;
+  // Prevent the detailed view from falling back to an old coverage count when
+  // the separate pipeline measurement is loading, unavailable or unconfigured.
+  const embedQueuePipelineMessage = queueSummary.queueMessage;
+  const refreshing = refreshPending || [ingestionLoad, meiliLoad, embedQueueLoad].some((load) => load.status === 'loading');
+  const refreshMeasurements = () => {
+    if (refreshing) return;
+    void loadIngestion();
+    void loadMeili();
+    void loadEmbedQueue();
+    startRefresh(() => router.refresh());
+  };
+  const showIngestion = () => {
+    if (!ingestionDetailsRef.current) return;
+    ingestionDetailsRef.current.open = true;
+    ingestionDetailsRef.current.scrollIntoView({ block: 'nearest' });
+    ingestionDetailsRef.current.querySelector('summary')?.focus({ preventScroll: true });
+  };
 
   const runEmbeddingCatchup = async () => {
     const confirmed = window.confirm(
@@ -714,7 +729,27 @@ export default function AdminDatakilderIndeksClient({
 
       <AdminPhase3HubLinks current="datakilder" />
 
-      <IngestionHealthSection load={ingestionLoad} />
+      <DatakilderStatusWorkspace
+        sources={initialKilder}
+        coverage={initialEmbeddings}
+        ingestion={ingestionLoad}
+        queue={embedQueueLoad}
+        meili={meiliLoad}
+        refreshing={refreshing}
+        onRefresh={refreshMeasurements}
+        onSelectTab={showTab}
+        onShowIngestion={showIngestion}
+      />
+
+      <details ref={ingestionDetailsRef} className="group min-w-0 rounded-2xl border border-border bg-card" data-testid="admin-datakilder-ingestion-details">
+        <summary className={cn('flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-2xl px-4 py-3 text-sm font-medium text-foreground [&::-webkit-details-marker]:hidden', VURDER_FOCUS_RING)}>
+          Innhentingstjenester, overvåkede kilder og nylige feil
+          <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
+        </summary>
+        <div className="border-t border-border p-3">
+          <IngestionHealthSection load={ingestionLoad} />
+        </div>
+      </details>
 
       <AnimatedTabs
         tabs={tabs}
