@@ -9,6 +9,23 @@ test.beforeEach(async ({page}) => { await page.clock.setFixedTime(fixed); });
 test('source-bound example, keyboard, cap, invalid input and no network or storage', async ({page}) => {
   await page.setViewportSize({width:390,height:844});
   await page.goto(path);
+
+  // Decline optional feedback in this isolated synthetic browser before the privacy
+  // baseline. The production banner overlays controls on mobile and declining it
+  // performs a real hard reload (as on the profile-layout fixture).
+  const feedbackBanner = page.getByTestId('formbricks-consent-banner');
+  const feedbackConfigured = Boolean(process.env.NEXT_PUBLIC_FORMBRICKS_WORKSPACE_ID?.trim() ||
+    process.env.NEXT_PUBLIC_FORMBRICKS_ENVIRONMENT_ID?.trim());
+  if (feedbackConfigured || await feedbackBanner.isVisible()) {
+    await expect(feedbackBanner).toBeVisible();
+    await Promise.all([
+      page.waitForEvent('load'),
+      feedbackBanner.getByRole('button', { name: 'Nei takk', exact: true }).click(),
+    ]);
+    await expect(feedbackBanner).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('fm-formbricks-feedback-consent'))).toBe('denied');
+  }
+
   const card = page.getByRole('region',{name:'Hva betyr dette for meg?'});
   await expect(card).toBeVisible();
   await expect(card).toHaveAttribute('data-fm-rybbit-block', '');
