@@ -17,15 +17,15 @@ function statistikkHrefForTab(tab: AdminStatistikkTabAction): string {
   return `${adminHubRoutes.statistikk}?fane=${legacy}`;
 }
 
-export function AdminOversiktRecommendations() {
+export function AdminOversiktRecommendations({fetchPath='/api/admin/analytics/recommendations'}:{fetchPath?:string}) {
   const router = useRouter();
   const [state, setState] = useState<LoadState>({ status: 'loading' });
 
   const load = useCallback(async () => {
     setState({ status: 'loading' });
     try {
-      const res = await fetch('/api/admin/analytics/recommendations', {
-        credentials: 'same-origin',
+      const res = await fetch(fetchPath, {
+        credentials: 'same-origin', cache: 'no-store',
       });
       if (!res.ok) {
         setState({ status: 'error' });
@@ -36,7 +36,7 @@ export function AdminOversiktRecommendations() {
     } catch {
       setState({ status: 'error' });
     }
-  }, []);
+  }, [fetchPath]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -48,6 +48,8 @@ export function AdminOversiktRecommendations() {
   return (
     <AdminRecommendationsCard
       state={state}
+      compact
+      onRetry={() => void load()}
       onStatTabRequest={(tab) => router.push(statistikkHrefForTab(tab))}
     />
   );

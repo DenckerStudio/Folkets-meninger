@@ -138,7 +138,7 @@ export function AdminMoreNavSheet({
                       >
                         <span>{item.title}</span>
                         {badge != null && badge > 0 ? (
-                          <span className="rounded-full bg-brand px-2 py-0.5 text-xs font-semibold text-white tabular-nums">
+                          <span aria-label={item.id === 'godkjenning' ? `${badge} i innlastet kø` : `${badge} registrerte`} className="rounded-full bg-brand px-2 py-0.5 text-xs font-semibold text-white tabular-nums">
                             {badge > 99 ? '99+' : badge}
                           </span>
                         ) : null}

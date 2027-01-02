@@ -109,6 +109,7 @@ export async function insertFormbricksPollSuggestion(
 
 export async function listPendingFormbricksPollSuggestionsDb(
   limit: number,
+  options?: { throwOnReadError?: boolean },
 ): Promise<FormbricksPollSuggestionRow[]> {
   const client = getServiceSupabase();
   const { data, error } = await client
@@ -122,6 +123,7 @@ export async function listPendingFormbricksPollSuggestionsDb(
 
   if (error) {
     logPostgrestError('[formbricks] list poll suggestions', error);
+    if (options?.throwOnReadError) throw error;
     return [];
   }
 

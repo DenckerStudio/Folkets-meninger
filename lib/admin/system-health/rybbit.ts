@@ -93,8 +93,9 @@ export async function loadSystemHealthRybbit(
     return { status: 'unavailable' };
   }
 
-  const metrics = result.data.data;
-  if (!metrics) {
+  const metrics = result.data?.data;
+  const validCount = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+  if (!metrics || !validCount(metrics.sessions) || !validCount(metrics.pageviews) || !validCount(metrics.users)) {
     return { status: 'unavailable' };
   }
 
@@ -102,8 +103,9 @@ export async function loadSystemHealthRybbit(
     status: 'ready',
     adminUrl: readRybbitAdminUrl(),
     periodHours,
-    sessions: metrics.sessions ?? 0,
-    pageviews: metrics.pageviews ?? 0,
-    users: metrics.users ?? 0,
+    dateRange: { startDate, endDate },
+    sessions: metrics.sessions,
+    pageviews: metrics.pageviews,
+    users: metrics.users,
   };
 }

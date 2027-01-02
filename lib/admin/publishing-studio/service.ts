@@ -239,6 +239,7 @@ const NEWSLETTER_SELECT =
 
 export async function listSomeDraftsForAdmin(options?: {
   includeRejected?: boolean;
+  throwOnReadError?: boolean;
 }): Promise<{
   drafts: SomeDraftRow[];
   tableMissing: boolean;
@@ -252,6 +253,7 @@ export async function listSomeDraftsForAdmin(options?: {
 
   if (error) {
     logPostgrestError('[admin/publishing-studio] list some', error);
+    if (options?.throwOnReadError) throw error;
     return { drafts: [], tableMissing: isTableMissing(error) };
   }
 
@@ -616,7 +618,7 @@ export async function updateAutoSomeDraftContentIfUnchanged(
   return { ok: true, updated: true };
 }
 
-export async function listNewsletterDraftsForAdmin(): Promise<{
+export async function listNewsletterDraftsForAdmin(options?: { throwOnReadError?: boolean }): Promise<{
   drafts: NewsletterDraftRow[];
   tableMissing: boolean;
 }> {
@@ -627,6 +629,7 @@ export async function listNewsletterDraftsForAdmin(): Promise<{
 
   if (error) {
     logPostgrestError('[admin/publishing-studio] list newsletter', error);
+    if (options?.throwOnReadError) throw error;
     return { drafts: [], tableMissing: isTableMissing(error) };
   }
 

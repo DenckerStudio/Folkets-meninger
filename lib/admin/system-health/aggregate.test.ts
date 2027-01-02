@@ -124,6 +124,14 @@ async function run() {
       if (rybbit.status !== 'ready') return;
       assert.equal(rybbit.pageviews, 10);
       assert.equal(rybbit.sessions, 3);
+      assert.match(rybbit.dateRange?.startDate ?? '', /^\d{4}-\d{2}-\d{2}$/);
+      assert.match(rybbit.dateRange?.endDate ?? '', /^\d{4}-\d{2}-\d{2}$/);
+      for (const data of [{}, {sessions:3,pageviews:10}, {sessions:-1,pageviews:10,users:2}]) {
+        const missing=await loadSystemHealthRybbit(24,async()=>Response.json({data}));
+        assert.equal(missing.status,'unavailable');
+      }
+      const zero=await loadSystemHealthRybbit(24,async()=>Response.json({data:{sessions:0,pageviews:0,users:0}}));
+      assert.equal(zero.status,'ready');
     },
   );
 
@@ -203,6 +211,13 @@ async function run() {
       assert.equal(localAi.status, 'ready');
       if (localAi.status !== 'ready') return;
       assert.equal(localAi.modelAvailable, true);
+      for (const payload of [{}, {models:[null]}, {models:[{name:4}]}]) {
+        const invalid=await loadSystemHealthLocalAi(async()=>Response.json(payload));
+        assert.equal(invalid.status,'unavailable');
+      }
+      const empty=await loadSystemHealthLocalAi(async()=>Response.json({models:[]}));
+      assert.equal(empty.status,'ready');
+      if(empty.status==='ready')assert.equal(empty.modelAvailable,false);
     },
   );
 

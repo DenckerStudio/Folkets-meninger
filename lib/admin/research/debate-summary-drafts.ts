@@ -87,6 +87,7 @@ function parseDraftRow(raw: Record<string, unknown>): DebateSummaryDraftRow {
 
 export async function listDebateSummaryPackagesForAdmin(args?: {
   researchTopicId?: string | null;
+  throwOnReadError?: boolean;
 }): Promise<{ packages: DebateSummaryPackageRow[]; tableMissing: boolean }> {
   const service = getServiceSupabase();
   let query = service
@@ -103,6 +104,7 @@ export async function listDebateSummaryPackagesForAdmin(args?: {
   const { data, error } = await query;
   if (error) {
     logPostgrestError('[admin/debate-summary-drafts] list packages', error);
+    if (args?.throwOnReadError) throw error;
     const missing = error.code === '42P01' || error.message?.includes('does not exist');
     return { packages: [], tableMissing: missing };
   }
@@ -117,6 +119,7 @@ export async function listDebateSummaryPackagesForAdmin(args?: {
 
   if (draftError) {
     logPostgrestError('[admin/debate-summary-drafts] list drafts', draftError);
+    if (args?.throwOnReadError) throw draftError;
     return { packages: [], tableMissing: false };
   }
 

@@ -37,6 +37,8 @@ export type SystemHealthRybbitReady = {
   status: 'ready';
   adminUrl: string;
   periodHours: SystemHealthRybbitPeriodHours;
+  /** Upstream overview is requested by calendar-date boundaries, not exact rolling hours. */
+  dateRange?: { startDate: string; endDate: string };
   sessions: number;
   pageviews: number;
   users: number;

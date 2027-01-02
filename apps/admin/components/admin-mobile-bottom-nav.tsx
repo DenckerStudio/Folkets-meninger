@@ -77,7 +77,7 @@ export function AdminMobileBottomNav({
                     {badgeCount > 0 ? (
                       <span
                         className="absolute -right-2 -top-1.5 min-w-[1.125rem] rounded-full bg-brand px-1 text-center text-[10px] font-bold leading-4 text-white"
-                        aria-label={`${badgeCount} ventende`}
+                        aria-label={item.id === 'godkjenning' ? `${badgeCount} i innlastet kø` : `${badgeCount} registrerte`}
                         data-testid={
                           item.id === 'godkjenning' ? 'admin-mobile-nav-badge-godkjenning' : undefined
                         }
