@@ -30,6 +30,9 @@ type ProposalCandidate = {
   title: string;
   caseUrl: string;
   caseScopeSha256: string;
+  /** Preserve official case state; never infer the document's adoption status. */
+  rawCaseStatus: number;
+  caseFinalTreatment: boolean;
   indexUrl: string;
   documentUrl: string;
   /** Document's declared calendar date, not an inferred publication instant. */
@@ -195,6 +198,7 @@ export async function fetchOfficialProposalCandidate(
   return {
     ok: true, reviewRequired: true, issueId, session, exportId, title,
     caseUrl: source.source.url, caseScopeSha256: source.source.sha256,
+    rawCaseStatus: source.rawStatus, caseFinalTreatment: source.finalTreatment,
     indexUrl, documentUrl, publishedAt: null, documentDate: declared?.date ?? null,
     availableOrUpdatedAt: available?.instant ?? null,
     retrievedAt: new Date(retrievedAt).toISOString(), validUntil: source.source.validUntil,
