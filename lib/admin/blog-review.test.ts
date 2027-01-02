@@ -93,7 +93,14 @@ assert.match(globalsCss, /--destructive-foreground:/);
 assert.match(globalsCss, /--color-destructive-foreground:/);
 assert.match(panelSrc, /Forkaste endringene/);
 assert.match(reviewUiSrc, /Åpne i Payload/);
-assert.match(reviewUiSrc, /Faktakvittering \(internt\)/);
-assert.match(reviewUiSrc, /draft\.factReceipt/);
+// The compact review list delegates evidence to the same component as the
+// full approval pane. The original internal receipt must remain accessible.
+assert.match(reviewUiSrc, /<BlogEvidenceReview compact/);
+assert.match(reviewUiSrc, /parseEditorialFactReceipt\(draft\.factReceipt\)/);
+assert.match(reviewUiSrc, /rawReceipt=\{draft\.factReceipt\}/);
+const evidenceUiSrc = readFileSync(join(process.cwd(), 'components/admin/blog-evidence-review.tsx'), 'utf8');
+assert.match(evidenceUiSrc, /Originalt grunnlagsnotat \(internt\)/);
+assert.match(evidenceUiSrc, /\{rawReceipt\}/);
+assert.match(evidenceUiSrc, /ikke en uavhengig faktasjekk/);
 
 console.log('lib/admin/blog-review.test.ts ok');
