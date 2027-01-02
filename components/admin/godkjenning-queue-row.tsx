@@ -52,7 +52,7 @@ export function GodkjenningQueueRow({
   return (
     <article
       className={cn(
-        'flex min-h-11 items-center gap-3 rounded-2xl border bg-card px-3 py-3 shadow-sm transition-colors motion-reduce:transition-none',
+        'grid min-h-11 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 rounded-2xl border bg-card p-3 transition-colors motion-reduce:transition-none @md:grid-cols-[auto_minmax(0,1fr)_auto] @md:items-center',
         selected ? 'border-brand ring-1 ring-brand/30' : 'border-border',
       )}
       data-testid={`godkjenning-queue-row-${item.key.replaceAll(':', '--')}`}
@@ -76,14 +76,15 @@ export function GodkjenningQueueRow({
           <QueueContentTypeIcon type={item.contentType} />
         </div>
       )}
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-foreground">{item.title}</p>
-        <p className="truncate text-xs text-muted-foreground">
-          {EDITORIAL_CONTENT_TYPE_LABELS[item.contentType]}{newBlog ? ' · Nytt utkast' : ''}
-          {item.hint ? ` · ${item.hint}` : ''} · {formatQueueAgeLabel(item.updatedAt)}
+      <div className="min-w-0 space-y-1">
+        <p className="break-words text-sm font-semibold text-foreground">{item.title}</p>
+        <p className="break-words text-xs text-muted-foreground">
+          {EDITORIAL_CONTENT_TYPE_LABELS[item.contentType]} · {newBlog ? 'Nytt utkast' : item.statusLabel}
+          {' · '}{formatQueueAgeLabel(item.updatedAt)}
         </p>
+        {item.hint ? <p className="break-words text-xs text-muted-foreground">{item.hint}</p> : null}
       </div>
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="col-start-2 flex flex-wrap items-center gap-1 @md:col-start-auto @md:justify-end">
         {archiveMode ? (
           restorable && onRestore ? (
             <button
@@ -120,7 +121,7 @@ export function GodkjenningQueueRow({
             )}
             data-testid={`godkjenning-open-${item.key.replaceAll(':', '--')}`}
           >
-            {newBlog ? 'Vurder' : 'Godkjenn'}
+            Vurder
           </button>
         )}
         <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
@@ -136,19 +137,19 @@ export function GodkjenningQueueRow({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
             {!archiveMode && onReject ? (
-              <DropdownMenuItem onSelect={onReject}>Avvis</DropdownMenuItem>
+              <DropdownMenuItem onClick={onReject}>Avvis</DropdownMenuItem>
             ) : null}
             {!archiveMode && onEdit ? (
-              <DropdownMenuItem onSelect={onEdit}>Rediger</DropdownMenuItem>
+              <DropdownMenuItem onClick={onEdit}>Rediger</DropdownMenuItem>
             ) : null}
             {!archiveMode && onArchive ? (
-              <DropdownMenuItem onSelect={onArchive}>Arkiver</DropdownMenuItem>
+              <DropdownMenuItem onClick={onArchive}>Arkiver</DropdownMenuItem>
             ) : null}
             {archiveMode && restorable && onRestore ? (
-              <DropdownMenuItem onSelect={onRestore}>Angre / Gjenopprett</DropdownMenuItem>
+              <DropdownMenuItem onClick={onRestore}>Angre / Gjenopprett</DropdownMenuItem>
             ) : null}
             {archiveMode && (!restorable || item.canRestoreExpiredBlog) && onApprove ? (
-              <DropdownMenuItem onSelect={onApprove}>Åpne</DropdownMenuItem>
+              <DropdownMenuItem onClick={onApprove}>Åpne</DropdownMenuItem>
             ) : null}
           </DropdownMenuContent>
         </DropdownMenu>

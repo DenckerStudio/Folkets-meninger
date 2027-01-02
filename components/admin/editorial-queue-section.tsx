@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, RefreshCw, Search } from 'lucide-react';
 import { GodkjenningQueueRow } from '@/components/admin/godkjenning-queue-row';
 import { weakDraftSectionLabel } from '@/lib/admin/godkjenning/weak-drafts';
 import { AdminEmptyState } from '@/components/admin/animated/admin-empty-state';
@@ -21,6 +21,7 @@ import {
   EDITORIAL_QUEUE_CONTENT_TYPES,
   type EditorialQueueItem,
 } from '@/lib/admin/redaksjonspult/types';
+import { editorialQueueItemNeedsOwnerApproval } from '@/lib/admin/godkjenning/queue-approval';
 import { countPendingEditorialQueueItems } from '@/lib/admin/godkjenning/pending-count-queue';
 import { queueLoadShouldClearError } from '@/lib/admin/redaksjonspult/editorial-queue-error-latch';
 import { VURDER_FOCUS_RING } from '@/lib/admin/vurder-interaction-classes';
@@ -76,12 +77,17 @@ export function EditorialQueueSection({
   const [showAllRows, setShowAllRows] = useState(false);
   const [autoArchiveBanner, setAutoArchiveBanner] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const [batchMessage, setBatchMessage] = useState('');
   const [search, setSearch] = useState('');
+  const [pending, startTransition] = useTransition();
+  const [loadState, setLoadState] = useState<{ scope: string; status: 'loading' | 'ready' | 'error' } | null>(null);
+  const scope = JSON.stringify([typeFilter, search.trim(), queueView, refreshToken, queueApiPath]);
+  const queueReady = !pending && loadState?.scope === scope && loadState.status === 'ready';
+  const queueFailed = loadState?.scope === scope && loadState.status === 'error';
+  const [batchMessage, setBatchMessage] = useState('');
   const [showCalendar, setShowCalendar] = useState(false);
   const [weekOffset, setWeekOffset] = useState(0);
   const [selectedBatch, setSelectedBatch] = useState<Set<string>>(() => new Set());
-  const [pending, startTransition] = useTransition();
+  const [batchSelectionScope, setBatchSelectionScope] = useState('');
   const loadGenerationRef = useRef(0);
   const batchErrorActiveRef = useRef(false);
 
@@ -90,6 +96,10 @@ export function EditorialQueueSection({
     loadGenerationRef.current = generation;
 
     startTransition(async () => {
+      setLoadState({ scope, status: 'loading' });
+      // The loaded set and ordering may change, even with the same filters.
+      // Require a fresh explicit selection after any reload.
+      setSelectedBatch(new Set());
       if (
         queueLoadShouldClearError(options, {
           batchErrorActive: batchErrorActiveRef.current,
@@ -115,6 +125,7 @@ export function EditorialQueueSection({
           if (generation !== loadGenerationRef.current) return;
           setItems([]);
           setWeakItems([]);
+          setLoadState({ scope, status: 'error' });
           setError('Kunne ikke lese svar fra serveren.');
           return;
         }
@@ -124,9 +135,11 @@ export function EditorialQueueSection({
         if (!res.ok) {
           setItems([]);
           setWeakItems([]);
+          setLoadState({ scope, status: 'error' });
           setError(typeof json.error === 'string' ? json.error : 'Kunne ikke laste køen.');
           return;
         }
+        setLoadState({ scope, status: 'ready' });
         setItems(json.items ?? []);
         setWeakItems(json.weakItems ?? []);
         const archivedCount = json.autoArchivedCount ?? 0;
@@ -137,18 +150,27 @@ export function EditorialQueueSection({
         if (generation !== loadGenerationRef.current) return;
         setItems([]);
         setWeakItems([]);
+        setLoadState({ scope, status: 'error' });
         setError('Nettverksfeil ved lasting av køen.');
       }
     });
-  }, [queueApiPath, queueView, search, typeFilter]);
+  }, [queueApiPath, queueView, search, typeFilter, scope]);
 
   useEffect(() => {
     batchErrorActiveRef.current = false;
   }, [search, typeFilter]);
 
+  const latestLoad = useRef(load);
+  useLayoutEffect(() => {
+    latestLoad.current = load;
+  }, [load]);
   useEffect(() => {
     load();
   }, [load, refreshToken]);
+
+  // Mutations can finish after switching views or typing a search. Reload the
+  // current view, not the filters captured when the mutation started.
+  const reloadCurrent = (options?: { preserveError?: boolean }) => latestLoad.current(options);
 
   const archiveApiPath =
     queueApiPath === '/api/admin/redaksjonspult/queue'
@@ -168,8 +190,34 @@ export function EditorialQueueSection({
     return { ok: true };
   };
 
+  const changeView = (view: QueueView) => {
+    if (view === queueView) return;
+    setQueueView(view);
+    setSelectedBatch(new Set());
+    setShowAllRows(false);
+    setAutoArchiveBanner(null);
+  };
+
+  const changeSearch = (value: string) => {
+    setSearch(value);
+    setSelectedBatch(new Set());
+    setShowAllRows(false);
+  };
+
+  const visibleItems = useMemo(() => {
+    if (showAllRows) return items;
+    return items.slice(0, VISIBLE_ROW_LIMIT);
+  }, [items, showAllRows]);
+
+  // Never submit hidden, archived, stale or no-longer-eligible rows.
+  const batchKeys = queueReady && queueView === 'pending' && batchEnabled && batchSelectionScope === scope
+    ? visibleItems.filter((item) => BATCH_TYPES.has(item.contentType) && editorialQueueItemNeedsOwnerApproval(item) &&
+        selectedBatch.has(item.key)).map((item) => item.key)
+    : [];
+
   const runBatchApprove = () => {
-    const keys = [...selectedBatch];
+    const keys = batchKeys;
+    if (pending || !queueReady || queueView !== 'pending') return;
     if (keys.length === 0) return;
     startTransition(async () => {
       batchErrorActiveRef.current = false;
@@ -192,19 +240,19 @@ export function EditorialQueueSection({
         } catch {
           batchErrorActiveRef.current = true;
           setError('Kunne ikke lese svar fra serveren.');
-          load({ preserveError: true });
+          reloadCurrent({ preserveError: true });
           return;
         }
         if (!res.ok) {
           batchErrorActiveRef.current = true;
           setError(typeof json.error === 'string' ? json.error : 'Batch-godkjenning feilet.');
-          load({ preserveError: true });
+          reloadCurrent({ preserveError: true });
           return;
         }
       } catch {
         batchErrorActiveRef.current = true;
         setError('Nettverksfeil ved batch-godkjenning.');
-        load({ preserveError: true });
+        reloadCurrent({ preserveError: true });
         return;
       }
       const failed = json.failed ?? [];
@@ -217,14 +265,15 @@ export function EditorialQueueSection({
       );
       batchErrorActiveRef.current = false;
       setSelectedBatch(new Set());
-      load();
+      reloadCurrent();
       onBatchComplete?.();
     });
   };
 
   const toggleBatchKey = (key: string) => {
+    setBatchSelectionScope(scope);
     setSelectedBatch((prev) => {
-      const next = new Set(prev);
+      const next = new Set(batchSelectionScope === scope ? prev : []);
       if (next.has(key)) next.delete(key);
       else next.add(key);
       return next;
@@ -243,25 +292,18 @@ export function EditorialQueueSection({
 
   const pendingQueueCount = useMemo(() => countPendingEditorialQueueItems(items), [items]);
 
-  const visibleItems = useMemo(() => {
-    if (showAllRows) return items;
-    return items.slice(0, VISIBLE_ROW_LIMIT);
-  }, [items, showAllRows]);
-
   const openItem = (key: string | null) => {
     onSelectItem?.(key);
   };
 
   return (
-    <div className={cn('min-w-0 space-y-6', className)}>
+    <div className={cn('min-w-0 space-y-4', className)}>
+      <section className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-3 sm:p-4" aria-label="Køoversikt og filtre">
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          onClick={() => {
-            setQueueView('pending');
-            setShowAllRows(false);
-            setAutoArchiveBanner(null);
-          }}
+          aria-pressed={queueView === 'pending'}
+          onClick={() => changeView('pending')}
           className={cn(
             'min-h-11 rounded-xl px-4 text-sm font-medium',
             queueView === 'pending'
@@ -275,11 +317,8 @@ export function EditorialQueueSection({
         </button>
         <button
           type="button"
-          onClick={() => {
-            setQueueView('archive');
-            setShowAllRows(false);
-            setAutoArchiveBanner(null);
-          }}
+          aria-pressed={queueView === 'archive'}
+          onClick={() => changeView('archive')}
           className={cn(
             'min-h-11 rounded-xl px-4 text-sm font-medium',
             queueView === 'archive'
@@ -305,7 +344,7 @@ export function EditorialQueueSection({
           <button
             type="button"
             className="font-medium text-brand hover:underline"
-            onClick={() => setQueueView('archive')}
+            onClick={() => changeView('archive')}
           >
             Vis
           </button>
@@ -335,7 +374,7 @@ export function EditorialQueueSection({
           <input
             type="search"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => changeSearch(event.target.value)}
             placeholder="Søk i tittel eller ingress"
             className={cn(
               'min-h-11 w-full rounded-xl border border-border bg-card py-2.5 pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground',
@@ -346,6 +385,7 @@ export function EditorialQueueSection({
         </div>
         <button
           type="button"
+          aria-expanded={showCalendar}
           onClick={() => setShowCalendar((value) => !value)}
           className={cn(
             'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted/40',
@@ -356,6 +396,23 @@ export function EditorialQueueSection({
           {showCalendar ? 'Skjul ukekalender' : 'Vis ukekalender'}
         </button>
       </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+        <p className="text-sm text-muted-foreground" role="status" data-testid="godkjenning-result-count">
+          {queueReady
+            ? `${items.length} utkast i innlastet ${queueView === 'archive' ? 'arkiv' : 'kø'}${queueView === 'pending' && weakItems.length ? ` · ${weakItems.length} svake utkast separat` : ''}`
+            : queueFailed ? 'Køen kunne ikke lastes.' : 'Laster utkast…'}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {search ? (
+            <button type="button" onClick={() => changeSearch('')} className={cn('min-h-11 rounded-lg px-3 text-sm font-medium text-brand hover:underline', VURDER_FOCUS_RING)}>Nullstill søk</button>
+          ) : null}
+          <button type="button" onClick={() => { setSelectedBatch(new Set()); reloadCurrent(); }} disabled={!queueReady && !queueFailed}
+            className={cn('inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium hover:bg-muted/40 disabled:opacity-50', VURDER_FOCUS_RING)}>
+            <RefreshCw className="h-4 w-4" aria-hidden /> Oppdater
+          </button>
+        </div>
+      </div>
+      </section>
 
       {error ? (
         <p className="text-sm text-destructive" role="alert">
@@ -368,7 +425,7 @@ export function EditorialQueueSection({
         </p>
       ) : null}
 
-      {batchEnabled ? (
+      {batchEnabled && queueView === 'pending' && queueReady ? (
         <div
           className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/20 p-3"
           data-testid="godkjenning-batch-bar"
@@ -379,19 +436,19 @@ export function EditorialQueueSection({
           </p>
           <button
             type="button"
-            disabled={pending || selectedBatch.size === 0}
+            disabled={pending || batchKeys.length === 0}
             onClick={runBatchApprove}
             className={cn(
               'inline-flex min-h-11 items-center justify-center rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:opacity-90 disabled:opacity-50',
               VURDER_FOCUS_RING,
             )}
           >
-            Godkjenn valgte ({selectedBatch.size})
+            Godkjenn valgte ({batchKeys.length})
           </button>
         </div>
       ) : null}
 
-      {showCalendar ? (
+      {showCalendar && queueReady ? (
         <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -439,7 +496,7 @@ export function EditorialQueueSection({
         </section>
       ) : null}
 
-      {pending && items.length === 0 ? (
+      {!queueReady && !queueFailed ? (
         <div className="space-y-3" aria-live="polite">
           <AdminSkeleton className="h-24 rounded-2xl" />
           <AdminSkeleton className="h-24 rounded-2xl" />
@@ -447,19 +504,19 @@ export function EditorialQueueSection({
         </div>
       ) : null}
 
-      {!pending && items.length === 0 ? (
+      {queueReady && items.length === 0 ? (
         <AdminEmptyState
-          title="Ingen utkast i køen"
-          description="Når blogg-, debatt- eller avstemningsutkast trenger redaksjonell oppfølging, samles de her."
+          title={search.trim() ? 'Ingen treff' : queueView === 'archive' ? 'Ingen utkast i arkivet' : weakItems.length ? 'Ingen ordinære utkast' : 'Ingen utkast i køen'}
+          description={search.trim() ? 'Prøv et annet søk eller nullstill søket.' : queueView === 'archive' ? 'Arkiverte utkast for valgt type vises her.' : weakItems.length ? 'Svake utkast er tilgjengelige i egen seksjon nedenfor.' : 'Når blogg-, debatt- eller avstemningsutkast trenger redaksjonell oppfølging, samles de her.'}
           className="py-10"
         />
       ) : null}
 
       <p className="sr-only" data-testid="godkjenning-queue-pending-count" aria-live="polite">
-        {pendingQueueCount}
+        {queueReady ? pendingQueueCount : ''}
       </p>
 
-      {queueView === 'pending' && weakItems.length > 0 ? (
+      {queueReady && queueView === 'pending' && weakItems.length > 0 ? (
         <details
           className="rounded-2xl border border-border bg-muted/20 px-4 py-3"
           data-testid="godkjenning-weak-drafts"
@@ -495,7 +552,7 @@ export function EditorialQueueSection({
                 if (!result.ok) {
                   setBatchMessage(result.error ?? 'Kunne ikke arkivere svake utkast.');
                 }
-                load();
+                reloadCurrent();
               }}
             >
               Arkiver alle svake utkast
@@ -515,7 +572,7 @@ export function EditorialQueueSection({
                     reason: 'svakt utkast',
                   });
                   if (!result.ok) setError(result.error ?? 'Kunne ikke arkivere.');
-                  else load();
+                  else reloadCurrent();
                 }}
               />
             ))}
@@ -523,20 +580,20 @@ export function EditorialQueueSection({
         </details>
       ) : null}
 
-      <div className="space-y-2" data-testid="godkjenning-queue-list">
+      <div className="@container space-y-2" data-testid="godkjenning-queue-list">
       <AdminAnimatedGroup
         list
         className="space-y-2"
         preset="slide"
         aria-busy={pending}
       >
-        {visibleItems.map((item) => (
+        {(queueReady ? visibleItems : []).map((item) => (
           <GodkjenningQueueRow
             key={item.key}
             item={item}
             selected={selectedItemKey === item.key}
-            batchSelect={batchEnabled && BATCH_TYPES.has(item.contentType)}
-            batchChecked={selectedBatch.has(item.key)}
+            batchSelect={queueView === 'pending' && batchEnabled && BATCH_TYPES.has(item.contentType) && editorialQueueItemNeedsOwnerApproval(item)}
+            batchChecked={batchSelectionScope === scope && selectedBatch.has(item.key)}
             onBatchToggle={() => toggleBatchKey(item.key)}
             archiveMode={queueView === 'archive'}
             onApprove={() => openItem(item.key)}
@@ -549,7 +606,7 @@ export function EditorialQueueSection({
                 expectedAt: archiveVersion(item),
               });
               if (!result.ok) setError(result.error ?? 'Kunne ikke arkivere.');
-              else load();
+              else reloadCurrent();
             }}
             onRestore={async () => {
               if (item.canRestoreExpiredBlog) {
@@ -563,7 +620,7 @@ export function EditorialQueueSection({
                     setError(typeof data.error === 'string' ? data.error : 'Kunne ikke gjenopprette bloggutkastet.');
                     return;
                   }
-                  load();
+                  reloadCurrent();
                 } catch {
                   setError('Kunne ikke gjenopprette bloggutkastet.');
                 }
@@ -575,13 +632,13 @@ export function EditorialQueueSection({
                 expectedAt: archiveVersion(item),
               });
               if (!result.ok) setError(result.error ?? 'Kunne ikke gjenopprette.');
-              else load();
+              else reloadCurrent();
             }}
           />
         ))}
       </AdminAnimatedGroup>
       </div>
-      {items.length > VISIBLE_ROW_LIMIT && !showAllRows ? (
+      {queueReady && items.length > VISIBLE_ROW_LIMIT && !showAllRows ? (
         <button
           type="button"
           className={cn(

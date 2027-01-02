@@ -36,13 +36,140 @@ test.describe('Admin utkastkø (samlet kø)', () => {
     await expect(page.getByTestId('godkjenning-open-sammendrag--900001')).toHaveCount(0);
     await page.getByTestId('godkjenning-queue-view-archive').click();
     await expect(page.getByTestId('godkjenning-restore-sammendrag--900001')).toBeVisible();
-    await page.getByTestId('godkjenning-restore-sammendrag--900001').click();
-    await page.getByTestId('godkjenning-queue-view-pending').click();
+    // Keep the restore request outstanding until the user has switched back.
+    let releaseRestore!: () => void;
+    let restoreStarted!: () => void;
+    const restoreGate = new Promise<void>((resolve) => { releaseRestore = resolve; });
+    const restoreRequestStarted = new Promise<void>((resolve) => { restoreStarted = resolve; });
+    await page.route('**/api/e2e/godkjenning-queue/archive', async (route) => {
+      if (route.request().method() === 'POST' && route.request().postDataJSON().action === 'restore') {
+        restoreStarted();
+        await restoreGate;
+      }
+      await route.continue();
+    });
+    try {
+      await page.getByTestId('godkjenning-restore-sammendrag--900001').click();
+      await restoreRequestStarted;
+      await page.getByTestId('godkjenning-queue-view-pending').click();
+      await expect(page.getByTestId('godkjenning-result-count')).toHaveText('1 utkast i innlastet kø');
+    } finally {
+      releaseRestore();
+    }
     await expect(page.getByTestId('godkjenning-open-sammendrag--900001')).toBeVisible();
+    await expect(page.getByTestId('godkjenning-result-count')).toHaveText('2 utkast i innlastet kø');
 
     if (base) {
       await request.post(`${base}/api/e2e/godkjenning-queue/reset`);
     }
+  });
+
+  test('køoversikt: søk, arkiv, feil og utvalg har tydelig avgrensning', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route('**/api/e2e/godkjenning-queue/queue?*', async (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      if (params.get('q') === 'feil') {
+        await route.fulfill({ status: 503, json: { error: 'Testfeil ved lasting' } });
+      } else if (params.get('q') === 'ingen treff') {
+        await route.fulfill({ json: { items: [], weakItems: [] } });
+      } else await route.continue();
+    });
+    await page.goto(`${E2E_PAGE}?type=vurdering`, { waitUntil: 'networkidle' });
+    const result = page.getByTestId('godkjenning-result-count');
+    await expect(result).toHaveText('2 utkast i innlastet kø');
+    const checkbox = page.getByTestId('godkjenning-batch-sammendrag--900001');
+    await checkbox.check();
+    await expect(page.getByRole('button', { name: 'Godkjenn valgte (1)' })).toBeEnabled();
+    await page.getByTestId('godkjenning-queue-view-archive').click();
+    await expect(result).toHaveText('0 utkast i innlastet arkiv');
+    await expect(page.getByTestId('godkjenning-batch-bar')).toHaveCount(0);
+    await page.getByTestId('godkjenning-queue-view-pending').click();
+    await expect(checkbox).not.toBeChecked();
+    await checkbox.check();
+    const search = page.getByRole('searchbox', { name: 'Søk i utkastkøen' });
+    await search.fill('ingen treff');
+    await expect(page.getByText('Ingen treff', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Godkjenn valgte (0)' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Nullstill søk' }).click();
+    await expect(checkbox).not.toBeChecked();
+    await search.fill('feil');
+    await expect(page.getByTestId('admin-godkjenning-page').getByRole('alert')).toHaveText('Testfeil ved lasting');
+    await expect(result).toHaveText('Køen kunne ikke lastes.');
+    await expect(page.getByText('Ingen treff', { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId('godkjenning-batch-bar')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Nullstill søk' }).click();
+    await expect(result).toHaveText('2 utkast i innlastet kø');
+  });
+
+  test('batch: byttet rekkefølge etter arkivering nullstiller også skjulte valg', async ({ page }) => {
+    const base = '/api/e2e/godkjenning-queue';
+    let reordered = false;
+    let archiveAttempts = 0;
+    let expectedArchiveVersion: string;
+    const submitted: string[][] = [];
+    await page.route(`**${base}/queue?*`, async (route) => {
+      const response = await route.fetch();
+      const original = await response.json();
+      const first = original.items.find((item: { key: string }) => item.key === 'sammendrag:900001');
+      expectedArchiveVersion = first.sourceUpdatedAt ?? first.updatedAt;
+      const fillers = Array.from({ length: 9 }, (_, i) => ({
+        ...first, key: `sammendrag:synthetic-${i}`, contentId: `synthetic-${i}`,
+        title: `Syntetisk utkast ${i}`,
+      }));
+      const items = reordered ? [...fillers.slice(1), first] : [first, ...fillers];
+      await route.fulfill({ response, json: { ...original, items } });
+    });
+    await page.route(`**${base}/archive`, async (route) => {
+      expect(route.request().postDataJSON()).toMatchObject({
+        action: 'archive', itemKey: 'sammendrag:synthetic-0', expectedAt: expectedArchiveVersion,
+      });
+      archiveAttempts += 1;
+      if (archiveAttempts === 1) {
+        await route.fulfill({ status: 409, json: { error: 'Utkastet ble endret. Oppdater køen.' } });
+      } else {
+        reordered = true;
+        await route.fulfill({ json: { ok: true } });
+      }
+    });
+    await page.route(`**${base}/batch`, async (route) => {
+      submitted.push(route.request().postDataJSON().keys);
+      await route.fulfill({ json: { okCount: 1, skippedCount: 0, failed: [] } });
+    });
+
+    await page.goto(`${E2E_PAGE}?type=vurdering`, { waitUntil: 'networkidle' });
+    const formerlySelected = page.getByTestId('godkjenning-batch-sammendrag--900001');
+    // Keyboard dispatch must invoke the same original action as pointer input.
+    const firstMenu = page.getByTestId('godkjenning-overflow-sammendrag--900001');
+    await firstMenu.focus();
+    await firstMenu.press('Enter');
+    await page.getByRole('menuitem', { name: 'Rediger' }).press('Enter');
+    await expect(page.getByTestId('godkjenning-review-pane')).toBeVisible();
+    await page.getByTestId('godkjenning-back-to-list').click();
+    await expect(page.getByTestId('godkjenning-review-pane')).toHaveCount(0);
+
+    await formerlySelected.check();
+    await expect(page.getByRole('button', { name: 'Godkjenn valgte (1)' })).toBeEnabled();
+    const archiveMenu = page.getByTestId('godkjenning-overflow-sammendrag--synthetic-0');
+    await archiveMenu.click();
+    await page.getByRole('menuitem', { name: 'Arkiver' }).click();
+    await expect(page.getByTestId('admin-godkjenning-page').getByRole('alert')).toHaveText('Utkastet ble endret. Oppdater køen.');
+    await expect(archiveMenu).toBeVisible();
+    await page.getByRole('button', { name: 'Oppdater' }).click();
+    await expect(formerlySelected).not.toBeChecked();
+    await formerlySelected.check();
+    // A new version-checked request succeeds, refreshes the current scope and
+    // invalidates earlier selections even when the filters have not changed.
+    await archiveMenu.click();
+    await page.getByRole('menuitem', { name: 'Arkiver' }).click();
+    // Wait for row 8 to become visible before asserting the previous selection.
+    await expect(page.getByTestId('godkjenning-batch-sammendrag--synthetic-8')).toBeVisible();
+    await expect(formerlySelected).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Godkjenn valgte (0)' })).toBeDisabled();
+    await page.getByTestId('godkjenning-queue-show-more').click();
+    await expect(formerlySelected).not.toBeChecked();
+    await page.getByTestId('godkjenning-batch-sammendrag--synthetic-7').check();
+    await page.getByRole('button', { name: 'Godkjenn valgte (1)' }).click();
+    await expect.poll(() => submitted).toEqual([['sammendrag:synthetic-7']]);
   });
 
   test('godkjenning i studio og gammel kø krever admininnlogging', async ({ request, baseURL }) => {
