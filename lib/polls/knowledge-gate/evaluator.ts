@@ -9,7 +9,7 @@ import { z } from 'zod';
 
 export const POLL_KNOWLEDGE_QUESTION_COUNT = 3;
 export const POLL_KNOWLEDGE_MAX_RECEIPT_HOURS = 24;
-const SCHEMA_VERSION = 'poll-knowledge-v2' as const;
+const SCHEMA_VERSION = 'poll-knowledge-v3' as const;
 
 const opaqueId = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
 const issueId = z.string().regex(/^[1-9]\d{0,11}$/);
@@ -96,6 +96,8 @@ const reviewSchema = z.object({
     factualQuestionsOnly: z.literal(true),
     eachQuestionDecisionRelevant: z.literal(true),
     noHistoricalDateOrVoteTrivia: z.literal(true),
+    noArithmeticOrOutsideKnowledgeRequired: z.literal(true),
+    necessaryInformationExplainedBeforeQuiz: z.literal(true),
     eachAnswerAndExplanationEntailedByEvidence: z.literal(true),
     consequencesCostsAndUncertaintyAccurate: z.literal(true),
     oneUnambiguousCorrectAnswer: z.literal(true),
@@ -212,6 +214,18 @@ const ideologicalPrompt = /(?:hva\s+mener\s+du|er\s+du\s+enig|synes\s+du|hvilket
 // or costs that directly affect the actual proposal. A human review covers
 // paraphrased trivia, relevance and the difference between fact/prediction.
 const historicalTriviaPrompt = /(?:^|[.!?]\s*)(?:(?:når|hvilken dato|hvilket år)\s+(?:(?:ble|blei)\b[^?]{0,180}\b(?:vedtatt|nedstemt|avvist|behandlet|votert)\b|(?:vedtok|stemte|voterte)\b)|(?:hvor mange|hvilket antall)\s+(?:representanter|stemmer)\b[^?]{0,140}\b(?:stemte|for|mot)\b|(?:ble|blei)\s+[^?]{1,180}\b(?:vedtatt|nedstemt|avvist)\s+(?:den\s+)?\d{1,2}[.\/]?)/iu;
+// Narrow lexical barriers for explicit calculation tasks. They are not a
+// substitute for reviewing plain-language decision comprehension. Directly
+// explained source amounts and qualitative effects remain permitted.
+const arithmeticInstruction = /(?:^|[.!?]\s*)(?:beregn|berekn|regn ut|rekn ut|kalkuler)\b|\b(?:regn(?:e)?|rekn(?:e)?)\s+ut\b|\b(?:hvor|kor)\s+mange\s+prosentpoeng\b|\b(?:hva|kva)\s+(?:er|blir|vert)\s+(?:summen|differansen|produktet|kvotienten)\b/iu;
+const relativeAmountQuestion = /\b(?:hvor|kor)\s+(?:mye|mykje|mange)\s+(?:mer|meir|mindre)\b/iu;
+const conditionalAmount = /\b(?:hvis|dersom|aukes|økes|øker|reduseres|reduserast|dobles|doblast)\b/iu;
+const numericOperationQuestion = /\b(?:hva|kva)\s+(?:er|blir|vert)\s+\d[\d .,]*\s*(?:[+×÷*−-]|(?:prosent|%)\s+av)\s*\d/u;
+function requiresExplicitArithmetic(prompt: string): boolean {
+  const normalized = prompt.toLocaleLowerCase('nb-NO');
+  return arithmeticInstruction.test(prompt) || numericOperationQuestion.test(normalized) ||
+    (relativeAmountQuestion.test(prompt) && /\d/u.test(prompt) && conditionalAmount.test(prompt));
+}
 const ambiguousOption = /^(?:alle|ingen)\s+av\s+(?:de\s+)?(?:ovennevnte|alternativene|svarene)$/iu;
 
 export function preparePollQuizDraft(input: unknown, now = new Date()): PrepareResult {
@@ -250,7 +264,7 @@ export function preparePollQuizDraft(input: unknown, now = new Date()): PrepareR
     usedIds.add(question.id);
     usedPrompts.add(comparable(question.prompt));
     if (ideologicalPrompt.test(question.prompt) || ideologicalPrompt.test(question.explanation) || ideologicalPrompt.test(question.decisionRelevance)) return failure('invalid_question');
-    if (historicalTriviaPrompt.test(question.prompt)) return failure('invalid_question');
+    if (historicalTriviaPrompt.test(question.prompt) || requiresExplicitArithmetic(question.prompt)) return failure('invalid_question');
     const optionTexts = new Set<string>();
     for (const option of question.options) {
       if (usedIds.has(option.id) || option.id === question.id) return failure('duplicate_id');
@@ -294,7 +308,9 @@ export function preparePollQuizDraft(input: unknown, now = new Date()): PrepareR
 /** Always rerun draft validation when accepting the review attestation. A
  * lexical check is not a factual/neutrality judgment; the human reviewer
  * confirms each answer and explanation (including paraphrases), decision
- * relevance, consequences/uncertainty, distractors and accessible sources. */
+ * relevance, consequences/uncertainty, distractors and accessible sources.
+ * All necessary information must be explained before the quiz; no calculation
+ * or prior school/subject knowledge may be required. */
 export function reviewPollQuiz(
   draft: unknown, attestation: unknown, now = new Date(),
 ): ReviewResult {

@@ -12,7 +12,7 @@ const sourceText=canonicalSourceText(
 const makeEvidence=(quote:string)=>({sourceId:id(3),start:sourceText.indexOf(quote),
   end:sourceText.indexOf(quote)+quote.length,quote,locator:'Syntetisk kilde, avsnitt'});
 const draft={
-  schemaVersion:'poll-knowledge-v2',
+  schemaVersion:'poll-knowledge-v3',
   pollId:id(1), versionId:id(2), version:1,
   pollSnapshot:{
     track:'stortinget',stortingetIssueId:'200614',
@@ -75,6 +75,7 @@ const review={
   checks:{
     officialSourceBindingVerified:true,exactQuotesVerified:true,factualQuestionsOnly:true,
     eachQuestionDecisionRelevant:true,noHistoricalDateOrVoteTrivia:true,
+    noArithmeticOrOutsideKnowledgeRequired:true,necessaryInformationExplainedBeforeQuiz:true,
     eachAnswerAndExplanationEntailedByEvidence:true,consequencesCostsAndUncertaintyAccurate:true,
     oneUnambiguousCorrectAnswer:true,neutralWordingAndDistractors:true,
     accessiblePlainLanguage:true,sourceAvailableToParticipants:true,
@@ -171,9 +172,31 @@ for(const prompt of ['Når ble saken vedtatt i Stortinget?', 'Ble forslaget vedt
   assert.equal(preparePollQuizDraft(disguised,now).ok,false);
 }
 assert.deepEqual(preparePollQuizDraft({...draft,schemaVersion:'poll-knowledge-v1'},now),{ok:false,code:'invalid_shape'});
+assert.deepEqual(preparePollQuizDraft({...draft,schemaVersion:'poll-knowledge-v2'},now),{ok:false,code:'invalid_shape'});
+// Important source costs may be explained and asked about directly, but
+// users should not calculate percentages/amounts or need prior maths knowledge.
+for(const prompt of [
+  'Hvis pensjonsgrunnlaget er 500 000 kr, hvor mye mer må arbeidsgiver sette av dersom satsen økes til 4 prosent?',
+  'Regn ut den nye kostnaden for arbeidsgiveren.',
+  'Rekn ut kor mykje ordninga vil koste.',
+  'Beregn økningen i prosent.',
+  'Hvor mange prosentpoeng øker satsen?',
+  'Hva blir differansen mellom de to beløpene?',
+  'Hva blir 4 prosent av 500 000 kroner?',
+  'Hva er 2 + 4?',
+  'Hva er 5 - 2?',
+]) {
+  const calculation=structuredClone(draft);calculation.questions[2].prompt=prompt;
+  assert.deepEqual(preparePollQuizDraft(calculation,now),{ok:false,code:'invalid_question',questionId:id(12)});
+}
+for(const missing of ['noArithmeticOrOutsideKnowledgeRequired','necessaryInformationExplainedBeforeQuiz'] as const) {
+  const checks:Record<string,boolean>={...review.checks};delete checks[missing];
+  assert.deepEqual(reviewPollQuiz(draft,{...review,checks},now),{ok:false,code:'review_required'});
+}
 const repeatedScope=structuredClone(draft); repeatedScope.questions[1].kind='proposal_mechanism';
 assert.deepEqual(preparePollQuizDraft(repeatedScope,now),{ok:false,code:'insufficient_decision_coverage'});
 for(const check of ['eachQuestionDecisionRelevant','noHistoricalDateOrVoteTrivia',
+  'noArithmeticOrOutsideKnowledgeRequired','necessaryInformationExplainedBeforeQuiz',
   'eachAnswerAndExplanationEntailedByEvidence','consequencesCostsAndUncertaintyAccurate'] as const){
   const checks={...review.checks,[check]:false};
   assert.deepEqual(reviewPollQuiz(draft,{...review,checks},now),{ok:false,code:'review_required'});
