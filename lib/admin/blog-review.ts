@@ -8,6 +8,7 @@ import { payloadPatchPost } from '@/lib/cms/payload-update';
 import { payloadGetPostById } from '@/lib/cms/payload-get-post';
 import { getCmsEditorKey, getCmsAgentKey, payloadFetchList } from '@/lib/cms/payload-client';
 import type { PayloadPost } from '@/lib/cms/types';
+import {validBlogReviewFirstPage} from './blog-review-page';
 
 export type BlogDraftReviewItem = {
   id: string;
@@ -105,7 +106,7 @@ export function filterBlogDraftReviewItems(
 
 export async function listBlogDraftsForReview(
   limit = 30,
-  options: { includeAvvist?: boolean; approvalQueueOnly?: boolean } = {},
+  options: { includeAvvist?: boolean; approvalQueueOnly?: boolean; requireVerifiedRead?: boolean } = {},
 ): Promise<BlogDraftReviewItem[]> {
   const reviewStates = options.approvalQueueOnly
     ? PENDING_REVIEW_STATES
@@ -113,6 +114,8 @@ export async function listBlogDraftsForReview(
       ? PENDING_REVIEW_STATES_WITH_REJECTED
       : PENDING_REVIEW_STATES;
 
+  const editorKey=getCmsEditorKey();
+  if(options.requireVerifiedRead&&!editorKey)throw new Error('Redaksjonell CMS-lesetilgang mangler.');
   const data = await payloadFetchList<PayloadPost>(
     'posts',
     {
@@ -122,9 +125,10 @@ export async function listBlogDraftsForReview(
       ...PENDING_BLOG_DRAFT_QUERY,
       'where[review.state][in]': reviewStates,
     },
-    { apiKey: getCmsEditorKey() ?? getCmsAgentKey() ?? undefined, revalidate: 0, tags: ['blog-admin-review'] },
+    { apiKey: editorKey ?? getCmsAgentKey() ?? undefined, revalidate: 0, tags: ['blog-admin-review'] },
   );
 
+  if(options.requireVerifiedRead&&!validBlogReviewFirstPage(data,limit,reviewStates))throw new Error('Ufullstendig CMS-utkastliste.');
   if (!data?.docs?.length) return [];
 
   return filterBlogDraftReviewItems(data.docs.map(mapBlogDraftReviewItem), options);

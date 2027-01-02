@@ -16,6 +16,55 @@ test.describe('Admin utkastkø (samlet kø)', () => {
     }
   });
 
+
+  test('Bloggutkast viser den kanoniske køen og skiller lesefeil fra tom kø', async ({page}) => {
+    const reads:Array<{type:string|null;view:string|null}>=[];
+    const legacyReads:string[]=[];
+    const row={
+      key:'blogginnlegg:fixture-1',contentType:'blogginnlegg',contentId:'fixture-1',
+      title:'Syntetisk innlastet bloggutkast',ingress:'Syntetisk ingress',status:'ny',statusLabel:'Nytt',
+      updatedAt:'2027-01-02T12:00:00Z',calendarAt:'2027-01-02T12:00:00Z',
+      sourceCount:1,factReceiptReadiness:'mangler',priority:1,reviewHref:'#fixture',
+    };
+    let mode:'available'|'unavailable'|'partial'|'empty'='available';
+    page.on('request',request=>{if(new URL(request.url()).pathname==='/api/admin/blog-drafts'&&request.method()==='GET')legacyReads.push(request.url());});
+    await page.route('**/api/e2e/godkjenning-queue/queue?*',async route=>{
+      const params=new URL(route.request().url()).searchParams;
+      reads.push({type:params.get('type'),view:params.get('view')});
+      expect(params.get('type')).toBe('blogginnlegg');
+      const archive=params.get('view')==='archive';
+      const items=mode==='available'?(archive?[{...row,key:'blogginnlegg:fixture-archived',title:'Syntetisk arkivinnlegg',status:'utløpt'}]:[row]):[];
+      await route.fulfill({json:{items,weakItems:[],autoArchivedCount:0,blogReadState:mode==='unavailable'?'unavailable':mode==='partial'?'partial':'verified'}});
+    });
+    await page.goto(`${E2E_PAGE}?fane=blogg&fixture=canonical-blog&type=alle&item=sammendrag%3A1`,{waitUntil:'networkidle'});
+    await expect(page.getByRole('tab',{name:'Bloggutkast',selected:true})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Bloggutkast til vurdering'})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Type · Alle'})).toHaveCount(0);
+    await expect(page.getByTestId('godkjenning-review-slot')).toHaveCount(0);
+    await expect(page.getByText('Syntetisk innlastet bloggutkast')).toBeVisible();
+    await expect(page.getByTestId('godkjenning-result-count')).toHaveText('1 utkast i innlastet kø');
+    await page.getByTestId('godkjenning-queue-view-archive').click();
+    await expect(page).toHaveURL(/fane=blogg.*view=archive/);
+    await expect(page.getByText('Syntetisk arkivinnlegg')).toBeVisible();
+    await page.goBack();
+    await expect(page.getByText('Syntetisk innlastet bloggutkast')).toBeVisible();
+    mode='unavailable';
+    await page.getByRole('button',{name:'Oppdater'}).click();
+    await expect(page.getByTestId('blog-queue-read-warning')).toContainText('køen kan ikke bekreftes tom');
+    await expect(page.getByText('Ingen utkast i køen',{exact:true})).toHaveCount(0);
+    await expect(page.getByTestId('godkjenning-queue-pending-count')).toHaveText('');
+    mode='partial';
+    await page.getByRole('button',{name:'Oppdater'}).click();
+    await expect(page.getByTestId('blog-queue-read-warning')).toContainText('ufullstendig');
+    await expect(page.getByText('Ingen utkast i køen',{exact:true})).toHaveCount(0);
+    mode='empty';
+    await page.getByRole('button',{name:'Oppdater'}).click();
+    await expect(page.getByTestId('blog-queue-read-warning')).toHaveCount(0);
+    await expect(page.getByText('Ingen utkast i køen',{exact:true})).toBeVisible();
+    expect(reads[0]).toEqual({type:'blogginnlegg',view:'pending'});
+    expect(legacyReads).toEqual([]);
+  });
+
   test('kun til-godkjenning i hovedkø og gjenopprett fra arkiv', async ({ page, request, baseURL }) => {
     const base = baseURL ?? process.env.PLAYWRIGHT_BASE_URL;
     await page.setViewportSize({ width: 390, height: 844 });
@@ -206,7 +255,7 @@ test.describe('Admin utkastkø (samlet kø)', () => {
       const items = params.get('view') === 'archive'
         ? (restored ? [rejected] : [archived, rejected])
         : (restored ? [pendingBlog, { ...archived, status: 'ny', statusLabel: 'Nytt', canRestoreExpiredBlog: false }] : [pendingBlog]);
-      await route.fulfill({ json: { items, weakItems: [], autoArchivedCount: 0 } });
+      await route.fulfill({ json: { items, weakItems: [], autoArchivedCount: 0, blogReadState: 'verified' } });
     });
     await page.route('**/api/admin/blog-drafts', async (route) => {
       expect(route.request().method()).toBe('PATCH');

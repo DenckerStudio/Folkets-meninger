@@ -23,7 +23,8 @@ import {
   mergeFilterAndSort,
   type EditorialQueueFilters,
 } from '@/lib/admin/redaksjonspult/filter-queue';
-import { fetchEditorialQueueItems } from '@/lib/admin/redaksjonspult/fetch-queue';
+import { fetchEditorialQueueItems, type EditorialQueueReadIssue } from '@/lib/admin/redaksjonspult/fetch-queue';
+import {isBlogOnlyQueue,resolveBlogQueueReadState,type BlogQueueReadState} from './blog-queue-read-state';
 import { archiveVersion, type EditorialQueueContentType, type EditorialQueueItem } from '@/lib/admin/redaksjonspult/types';
 import { listSomeDraftsForAdmin, listNewsletterDraftsForAdmin } from '@/lib/admin/publishing-studio/service';
 import { publishingSomeDraftInGodkjenningQueue } from '@/lib/admin/publishing-studio/workflow-patch';
@@ -37,6 +38,7 @@ export type GodkjenningQueueLoadResult = {
   autoArchivedKeys: string[];
   cmsConfigured: boolean;
   editEnabled: boolean;
+  blogReadState?: BlogQueueReadState;
 };
 
 function filterOutArchivedKeys(
@@ -140,11 +142,15 @@ export async function loadGodkjenningQueueResponse(input: {
   view: GodkjenningQueueView;
   includeExpiredBlog?: boolean;
 }): Promise<GodkjenningQueueLoadResult> {
+  const blogOnly=isBlogOnlyQueue(input.filters.types);
+  const issues:EditorialQueueReadIssue[]=[];
   const rawItems = await fetchEditorialQueueItems({
     includeExpiredBlog: input.view === 'archive' || Boolean(input.includeExpiredBlog),
     includeAvvistBlog: input.view === 'archive',
     approvalQueueOnly: input.view === 'pending',
+    ...(blogOnly ? {onReadIssue:(issue:EditorialQueueReadIssue)=>{issues.push(issue);}} : {}),
   });
+  const blogReadState=blogOnly?resolveBlogQueueReadState(issues,input.filters.types!):undefined;
 
   const autoArchivedCount = 0;
   const autoArchivedKeys: string[] = [];
@@ -183,6 +189,7 @@ export async function loadGodkjenningQueueResponse(input: {
       autoArchivedKeys,
       cmsConfigured: false,
       editEnabled: false,
+      ...(blogReadState?{blogReadState}:{}),
     };
   }
 
@@ -215,6 +222,7 @@ export async function loadGodkjenningQueueResponse(input: {
     autoArchivedKeys,
     cmsConfigured: false,
     editEnabled: false,
+    ...(blogReadState?{blogReadState}:{}),
   };
 }
 

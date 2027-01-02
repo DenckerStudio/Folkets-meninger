@@ -165,6 +165,13 @@ async function run(){
   const staleHtml=renderToStaticMarkup(createElement(PendingBlogCaseReviewView,{result:good.result,preview:buildPendingBlogDraftPreview(good.result,new Date(now().getTime()+301000))}));
   assert.match(staleHtml,/Manusforhåndsvisning holdes tilbake/);
   assert.doesNotMatch(staleHtml,/<blockquote|<article|<button|Endret\./);
+  const coverageHeld=renderToStaticMarkup(createElement(PendingBlogCaseReviewView,{
+    result:{...heldResult,reason:'coverage_unavailable',coverageIssue:{code:'pagination_incomplete',partition:'active_drafts'}},
+    preview:heldPreview,
+  }));
+  assert.match(coverageHeld,/CMS-listen kunne ikke leses fullstendig eller konsistent/);
+  assert.match(coverageHeld,/Berørt del: aktive utkast/);
+  assert.doesNotMatch(coverageHeld,/<blockquote|<article|<button/);
   assert.match(heldHtml,/Holdes tilbake/);
   assert.match(heldHtml,/Utløpt utkast/);
   assert.doesNotMatch(heldHtml,/<blockquote|<(?:button|form|input)\b/);
@@ -173,6 +180,7 @@ async function run(){
     [[coverage({_status:'published',publishedAt:recent})],'already_recently_covered'],
     [[coverage({_status:'published',publishedAt:'2026-05-01T00:00:00Z'})],'assess_update'],
     [[coverage({})],'review_existing'],
+    [[coverage({review:{state:'godkjent'}})],'review_existing'],
     [[coverage({expiredAt:recent})],'recover_existing'],
     [[coverage({review:{state:'avvist'}})],'hold_rejected'],
     [[coverage({expiredAt:undefined})],'verify_coverage'],
@@ -227,7 +235,8 @@ async function run(){
   const list=readFileSync(join(process.cwd(),'components/admin/editorial-insight/official-candidates-section.tsx'),'utf8');
   assert.match(list,/canReviewPendingBlogCandidate\(candidate\)[\s\S]*<a href=\{adminHubRoutes.innsikt\+'\/kilde\/'\+candidate.id\}/);
   const loader=readFileSync(join(process.cwd(),'lib/admin/editorial-insight/load-pending-case-review.ts'),'utf8');
-  assert.match(loader,/qualify:loadPendingCaseEvidence/);
+  assert.match(loader,/qualify:id=>loadPendingCaseEvidence\(id,/);
+  assert.match(loader,/onCoverageIssue:issue/);
   assert.match(loader,/fetchDocument:fetchOfficialProposalCandidate/);
   assert.doesNotMatch(loader,/createBlogDraft|generateWithAnswerLlm|\.(?:insert|update|delete|upsert)\(/);
   const view=readFileSync(join(process.cwd(),'components/admin/editorial-insight/pending-case-review-view.tsx'),'utf8');

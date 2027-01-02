@@ -168,7 +168,7 @@ export async function fetchEditorialQueueItems(
   };
 
   const [blogPending, blogExpired, debate, issues, formbricksSuggestions] = await Promise.all([
-    listBlogDraftsForReview(60, { includeAvvist, approvalQueueOnly }).catch(
+    listBlogDraftsForReview(60, { includeAvvist, approvalQueueOnly, ...(options.onReadIssue ? {requireVerifiedRead:true} : {}) }).catch(
       fallback(['blogginnlegg', 'om-folkets-meninger'], [] as BlogDraftReviewItem[]),
     ),
     includeExpiredBlog && isCmsConfigured()

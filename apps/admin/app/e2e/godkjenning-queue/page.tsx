@@ -25,7 +25,11 @@ export default async function GodkjenningQueueE2ePage({ searchParams }: {
     <AdminE2eShell>
       <div className="min-w-0" lang="nb-NO">
         <Suspense fallback={<p className="text-sm text-muted-foreground">Laster utkastkø…</p>}>
-          {fane === 'blogg' ? (
+          {fane === 'blogg' && fixture === 'canonical-blog' ? (
+            <PublishingStudioApprovalWorkspace activeTab="blogg">
+              <AdminGodkjenningClient embedded fixedType="blogginnlegg" apiPaths={godkjenningQueueE2eClientApiPaths} />
+            </PublishingStudioApprovalWorkspace>
+          ) : fane === 'blogg' ? (
             <section className="space-y-4">
               <h3 className="text-base font-semibold">Bloggutkast til vurdering</h3>
               <BlogQueueEntryLinks approvalPath="/e2e/godkjenning-queue" />

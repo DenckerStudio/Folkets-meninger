@@ -13,6 +13,7 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const typeParam = url.searchParams.get('type');
+  const blogOnly=typeParam==='blogginnlegg'||typeParam==='om-folkets-meninger';
   const view = url.searchParams.get('view') === 'archive' ? 'archive' : 'pending';
 
   if (view === 'archive') {
@@ -45,6 +46,7 @@ export async function GET(request: Request) {
       view,
       cmsConfigured: true,
       editEnabled: true,
+      ...(blogOnly?{blogReadState:'verified'}:{}),
     });
   }
 
@@ -60,5 +62,6 @@ export async function GET(request: Request) {
     view,
     cmsConfigured: true,
     editEnabled: true,
+    ...(blogOnly?{blogReadState:'verified'}:{}),
   });
 }

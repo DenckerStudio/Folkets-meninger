@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { AdminBackLink } from '@/admin-components/admin-app-shell';
 import AdminGodkjenningClient from '../../godkjenning/admin-godkjenning-client';
 import { PublishingStudioApprovalWorkspace } from '@/components/admin/publishing-studio/publishing-studio-approval-workspace';
+import { BlogStudioShortLinkPanel } from '@/components/admin/publishing-studio/blog-studio-short-link-panel';
 import { PublishingStudioClient } from '@/components/admin/publishing-studio/publishing-studio-client';
 import { PageHeader } from '@/components/page-header';
 import { requireAdminPage } from '@/lib/admin/gate';
@@ -45,6 +46,20 @@ async function PublishingStudioBody({
     return (
       <PublishingStudioApprovalWorkspace>
         <AdminGodkjenningClient embedded />
+      </PublishingStudioApprovalWorkspace>
+    );
+  }
+
+  // Bloggutkast uses the same canonical queue, not a second CMS list.
+  // Retain the archive toggle, detail pane and Shlink tools under this tab.
+  if (tab === 'blogg') {
+    return (
+      <PublishingStudioApprovalWorkspace activeTab="blogg">
+        <div className="space-y-6">
+          <AdminGodkjenningClient embedded fixedType="blogginnlegg" />
+          <BlogStudioShortLinkPanel />
+          <PublishingOpsToolsSection capabilities={loadPublishingStudioCapabilities()} searchParams={searchParams} />
+        </div>
       </PublishingStudioApprovalWorkspace>
     );
   }
