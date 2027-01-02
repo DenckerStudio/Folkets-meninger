@@ -1,6 +1,7 @@
 export const ALTA_CASE = {
   id: '86699',
-  title: 'Representantforslag om å legge forholdene til rette for at Alta kommune og innbyggerne i Alta kan velge fylkestilhørighet',
+  // Exact official detail.tittel, not the separate shorter korttittel.
+  title: 'Representantforslag fra stortingsrepresentantene Helge André Njåstad og Bengt Rune Strifeldt om å legge forholdene til rette for at Alta kommune og innbyggerne i Alta kan velge fylkestilhørighet',
   source: 'https://www.stortinget.no/no/Saker-og-publikasjoner/Saker/Sak/?p=86699',
   boundaryUrl: 'https://api.kartverket.no/kommuneinfo/v1/kommuner/5601/omrade',
   licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',

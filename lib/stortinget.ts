@@ -352,6 +352,8 @@ export async function getSporsmalListe(args: {
   sesjonId?: string;
   status?: string;
   nextRevalidateSeconds?: number;
+  /** Opt-in for consumers that must distinguish an empty list from a failed read. */
+  requireList?: boolean;
 }): Promise<any[]> {
   const sesjonId = args.sesjonId || getActiveSesjonId();
   try {
@@ -367,9 +369,13 @@ export async function getSporsmalListe(args: {
     );
     if (!res.ok) throw new Error(`Failed to fetch spørsmål (${args.type})`);
     const data = (await res.json()) as StortingetSporsmalOversiktResponse;
+    if (args.requireList && !Array.isArray(data?.sporsmal_liste)) {
+      throw new Error('Spørsmålslisten mangler i svaret');
+    }
     return data.sporsmal_liste || [];
   } catch (e) {
     console.error(`Error fetching spørsmål (${args.type}):`, e);
+    if (args.requireList) throw e;
     return [];
   }
 }

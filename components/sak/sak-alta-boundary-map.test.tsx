@@ -2,12 +2,14 @@ import React from 'react';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { getReviewedAltaOverview } from '@/lib/sak/geography/alta-map';
+import { getReviewedAltaOverview, resolveReviewedAltaOverview } from '@/lib/sak/geography/alta-map';
+import official from '@/lib/sak/geography/alta-case-86699-official-fixture.json';
+import { mapDetailToListItem } from '@/lib/stortinget';
 import { AltaMapGraphic, SakAltaBoundaryMap } from './sak-alta-boundary-map';
 Object.assign(globalThis, { React });
 
 test('default full mainland map has exact Alta area, visible label and explicit accessible fit/return actions', () => {
-  const map=getReviewedAltaOverview();
+  const map=resolveReviewedAltaOverview('86699', mapDetailToListItem(official), official, Date.parse('2027-01-02T12:00:00Z'));
   assert.ok(map);
   const html=renderToStaticMarkup(<SakAltaBoundaryMap map={map} />);
   assert.match(html,/role="img"/);

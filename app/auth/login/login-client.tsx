@@ -5,7 +5,7 @@ import {
   CapWidgetField,
   type CapWidgetFieldHandle,
 } from '@/components/cap/cap-widget-field';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Bell, Bookmark, Vote, ShieldCheck } from 'lucide-react';
 import { SiteLogo } from '@/components/brand/site-logo';
 import FadeIn from '@/components/fade-in';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -224,65 +224,115 @@ export default function LoginClient() {
   };
 
   return (
-    <div className="flex flex-col px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
-      <FadeIn delay={0.1}>
-        <div className="sm:mx-auto sm:w-full sm:max-w-md">
-          <Link
-            href={routes.home}
-            className="inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground hover:text-brand"
-          >
-            ← Til forsiden
-          </Link>
-          <div className="flex justify-center">
-            <SiteLogo layout="symbol" className="h-16 w-16" />
-          </div>
-          <h1 className="mt-6 text-center text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
-            Logg inn eller registrer deg
-          </h1>
-          <p className="mt-2 text-center text-sm text-muted-foreground">
-            Gratis konto med e-postkode eller Google. Ingen SMS.
-          </p>
-          {hasExplicitNext ? (
-            <p className="mt-2 text-center text-sm text-muted-foreground">
-              Fortsett til{' '}
-              <span className="font-medium text-foreground">{labelForLoginNext(nextPath)}</span> etter innlogging.
-            </p>
-          ) : null}
-        </div>
-      </FadeIn>
+    <div className="mx-auto w-full max-w-5xl px-4 pb-10 pt-4 sm:px-6 sm:py-8 lg:px-8">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <Link
+          href={routes.home}
+          aria-label="Folkets Meninger – til forsiden"
+          className="inline-flex min-h-11 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <SiteLogo className="h-9 max-w-[12rem]" />
+        </Link>
+        <Link
+          href={routes.home}
+          className="inline-flex min-h-11 items-center rounded-lg px-1 text-sm font-medium text-muted-foreground hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          ← Til forsiden
+        </Link>
+      </div>
 
-      <FadeIn delay={0.2} direction="up">
-        <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-          <div className="rounded-2xl border border-border bg-card px-4 py-6 shadow-sm sm:rounded-3xl sm:px-10 sm:py-8">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] lg:gap-12">
+        <FadeIn delay={0.1} className="min-w-0 lg:pt-6">
+          <div className="space-y-4 lg:space-y-6">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-brand">Gratis konto</p>
+              <p className="mt-1 text-xl font-semibold tracking-tight text-foreground sm:text-2xl lg:text-4xl">
+                Fra å følge med til å delta.
+              </p>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground lg:max-w-lg lg:text-base">
+                Du kan lese saker uten konto. Med konto kan du velge hjertesaker, få varsler og delta i avstemninger.
+              </p>
+            </div>
+            <ul className="hidden space-y-3 lg:block" aria-label="Dette får du med konto">
+              <li className="flex items-center gap-3 rounded-xl border border-border bg-card p-3">
+                <Bookmark className="size-5 shrink-0 text-brand" aria-hidden />
+                <div>
+                  <p className="text-sm font-semibold text-foreground">Følg hjertesakene dine</p>
+                  <p className="text-sm text-muted-foreground">Velg temaer du vil følge, og finn relevante saker.</p>
+                </div>
+              </li>
+              <li className="flex items-center gap-3 rounded-xl border border-border bg-card p-3">
+                <Bell className="size-5 shrink-0 text-brand" aria-hidden />
+                <div>
+                  <p className="text-sm font-semibold text-foreground">Få relevante varsler</p>
+                  <p className="text-sm text-muted-foreground">Følg utviklingen i saker som interesserer deg.</p>
+                </div>
+              </li>
+              <li className="flex items-center gap-3 rounded-xl border border-border bg-card p-3">
+                <Vote className="size-5 shrink-0 text-brand" aria-hidden />
+                <div>
+                  <p className="text-sm font-semibold text-foreground">Si din mening</p>
+                  <p className="text-sm text-muted-foreground">Delta i avstemninger og offentlige diskusjoner.</p>
+                </div>
+              </li>
+            </ul>
+            {hasExplicitNext ? (
+              <div className="flex items-start gap-3 rounded-xl border border-border bg-card p-3 text-sm">
+                <ArrowRight className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
+                <p className="min-w-0 break-words text-muted-foreground">
+                  Når kontoen er klar, fortsetter du til{' '}
+                  <span className="font-semibold text-foreground">{labelForLoginNext(nextPath)}</span>.
+                </p>
+              </div>
+            ) : null}
+          </div>
+        </FadeIn>
+
+        <FadeIn delay={0.2} direction="up" className="min-w-0">
+          <section aria-labelledby="login-heading" className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-7">
+            <header className="mb-5">
+              <h1 id="login-heading" className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+                Logg inn eller registrer deg
+              </h1>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                {mode === 'password'
+                  ? 'Logg inn med passordet du allerede har.'
+                  : otpStep === 'code'
+                    ? 'Bekreft e-postadressen din med koden du fikk.'
+                    : googleEnabled
+                      ? 'Bruk en e-postkode eller Google. Du trenger ikke opprette passord.'
+                      : 'Vi sender deg en 6-sifret e-postkode. Du trenger ikke opprette passord.'}
+              </p>
+            </header>
             {error ? (
-              <div className="mb-6 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+              <div role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
                 {error}
               </div>
             ) : null}
 
-            <label className="mb-6 flex gap-3 text-sm text-foreground">
-              <input
-                type="checkbox"
-                className="mt-1 h-4 w-4 shrink-0 accent-brand"
-                checked={ageConfirmed}
-                onChange={(e) => setAgeConfirmed(e.target.checked)}
-                data-age-confirm=""
-              />
-              <span className="space-y-1">
-                <span className="block">Jeg bekrefter at jeg er 16 år eller eldre</span>
-                <span className="block text-xs text-muted-foreground">
-                  Les{' '}
-                  <Link href={routes.personvern} className="underline hover:text-brand">
-                    personvernerklæringen
-                  </Link>{' '}
-                  og{' '}
-                  <Link href={routes.vilkar} className="underline hover:text-brand">
-                    brukervilkårene
-                  </Link>
-                  .
-                </span>
-              </span>
-            </label>
+            <div className="mb-4 rounded-xl border border-border bg-muted/30 px-3 py-2">
+              <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium text-foreground">
+                <input
+                  type="checkbox"
+                  className="size-5 shrink-0 accent-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  checked={ageConfirmed}
+                  onChange={(e) => setAgeConfirmed(e.target.checked)}
+                  data-age-confirm=""
+                  aria-describedby="login-policy"
+                />
+                Jeg bekrefter at jeg er 16 år eller eldre
+              </label>
+              <p id="login-policy" className="pb-1 pl-8 text-xs leading-relaxed text-muted-foreground">
+                Les{' '}
+                <Link href={routes.personvern} className="text-brand underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  personvernerklæringen
+                </Link>{' '}
+                og{' '}
+                <Link href={routes.vilkar} className="text-brand underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  brukervilkårene
+                </Link>.
+              </p>
+            </div>
 
             {googleEnabled ? (
               <button
@@ -290,7 +340,7 @@ export default function LoginClient() {
                 onClick={() => void handleSocialLogin()}
                 disabled={isLoading || !ageConfirmed}
                 data-google-oauth=""
-                className="mb-6 flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-card py-3 px-4 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-muted/50 disabled:opacity-50"
+                className="mb-4 flex min-h-11 w-full items-center justify-center gap-3 rounded-xl border border-input bg-background px-4 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
               >
                 <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden>
                   <path
@@ -317,8 +367,7 @@ export default function LoginClient() {
             {mode === 'email-otp' ? (
               <>
                 {otpStep === 'email' ? (
-                  <form className="space-y-6" onSubmit={handleSendEmailOtp} noValidate>
-                    <CapWidgetField ref={capRef} action="signup" className="pt-1" />
+                  <form className="space-y-4" onSubmit={handleSendEmailOtp} noValidate>
                     <div>
                       <label htmlFor="email" className="block text-sm font-medium text-foreground">
                         E-post
@@ -332,25 +381,32 @@ export default function LoginClient() {
                           setEmail(e.target.value);
                           if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
                         }}
-                        className="mt-1 block w-full rounded-xl border border-border px-3 py-3 text-sm shadow-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand/30"
+                        aria-invalid={Boolean(fieldErrors.email)}
+                        aria-describedby={fieldErrors.email ? "login-email-error" : undefined}
+                        className="mt-1 block min-h-11 w-full rounded-xl border border-input bg-background px-3 py-2.5 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
                       />
                       {fieldErrors.email ? (
-                        <p className="mt-1 text-sm text-destructive" role="alert">
+                        <p id="login-email-error" className="mt-1 text-sm text-destructive" role="alert">
                           {fieldErrors.email}
                         </p>
                       ) : null}
                     </div>
+                    <CapWidgetField
+                      ref={capRef}
+                      action="signup"
+                      className="pt-1 [&_cap-widget]:block [--cap-widget-width:100%] [--cap-widget-padding:10px] [--cap-gap:8px] [--cap-checkbox-size:22px] [--cap-font-size:clamp(12px,3.4vw,15px)] [--cap-background:var(--background)] [--cap-color:var(--foreground)] [--cap-border-color:var(--input)] [--cap-focus-ring:var(--ring)] [--cap-troubleshoot-color:var(--brand)]"
+                    />
                     <button
                       type="submit"
                       disabled={isLoading || !ageConfirmed}
                       data-email-otp-send=""
-                      className="flex w-full min-h-11 items-center justify-center rounded-xl bg-brand px-4 py-3 text-sm font-medium text-brand-foreground hover:bg-brand/90 disabled:opacity-50"
+                      className="flex w-full min-h-11 items-center justify-center rounded-xl bg-brand px-4 py-3 text-sm font-medium text-brand-foreground hover:bg-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50"
                     >
                       {isLoading ? 'Sender …' : 'Send 6-sifret kode'}
                     </button>
                   </form>
                 ) : (
-                  <form className="space-y-6" onSubmit={handleVerifyEmailOtp} noValidate>
+                  <form className="space-y-4" onSubmit={handleVerifyEmailOtp} noValidate>
                     <p className="text-sm text-muted-foreground">
                       Vi sendte en kode til <span className="font-medium text-foreground">{email}</span>.
                     </p>
@@ -379,7 +435,7 @@ export default function LoginClient() {
                       type="submit"
                       disabled={isLoading}
                       data-email-otp-verify=""
-                      className="flex w-full min-h-11 items-center justify-center rounded-xl bg-brand px-4 py-3 text-sm font-medium text-brand-foreground hover:bg-brand/90 disabled:opacity-50"
+                      className="flex w-full min-h-11 items-center justify-center rounded-xl bg-brand px-4 py-3 text-sm font-medium text-brand-foreground hover:bg-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50"
                     >
                       {isLoading ? 'Bekrefter …' : 'Bekreft og fortsett'}
                     </button>
@@ -392,7 +448,7 @@ export default function LoginClient() {
                 )}
               </>
             ) : (
-              <form className="space-y-6" onSubmit={handlePasswordLogin} noValidate>
+              <form className="space-y-4" onSubmit={handlePasswordLogin} noValidate>
                 <div>
                   <label htmlFor="email-password" className="block text-sm font-medium text-foreground">
                     E-post
@@ -403,8 +459,11 @@ export default function LoginClient() {
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="mt-1 block w-full rounded-xl border border-border px-3 py-3 text-sm shadow-sm"
+                    aria-invalid={Boolean(fieldErrors.email)}
+                    aria-describedby={fieldErrors.email ? "login-password-email-error" : undefined}
+                    className="mt-1 block min-h-11 w-full rounded-xl border border-input bg-background px-3 py-2.5 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
                   />
+                  {fieldErrors.email ? <p id="login-password-email-error" className="mt-1 text-sm text-destructive" role="alert">{fieldErrors.email}</p> : null}
                 </div>
                 <div>
                   <label htmlFor="password" className="block text-sm font-medium text-foreground">
@@ -416,10 +475,13 @@ export default function LoginClient() {
                     autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="mt-1 block w-full rounded-xl border border-border px-3 py-3 text-sm shadow-sm"
+                    aria-invalid={Boolean(fieldErrors.password)}
+                    aria-describedby={fieldErrors.password ? "login-password-error" : undefined}
+                    className="mt-1 block min-h-11 w-full rounded-xl border border-input bg-background px-3 py-2.5 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
                   />
-                  <p className="mt-2 text-right">
-                    <Link href={routes.glemtPassord} className="text-sm font-medium text-brand hover:text-brand/80">
+                  {fieldErrors.password ? <p id="login-password-error" className="mt-1 text-sm text-destructive" role="alert">{fieldErrors.password}</p> : null}
+                  <p className="mt-1 text-right">
+                    <Link href={routes.glemtPassord} className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                       Glemt passord?
                     </Link>
                   </p>
@@ -427,7 +489,7 @@ export default function LoginClient() {
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="flex w-full min-h-11 items-center justify-center rounded-xl bg-brand px-4 py-3 text-sm font-medium text-brand-foreground hover:bg-brand/90 disabled:opacity-50"
+                  className="flex w-full min-h-11 items-center justify-center rounded-xl bg-brand px-4 py-3 text-sm font-medium text-brand-foreground hover:bg-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50"
                 >
                   {isLoading ? 'Logger inn …' : 'Logg inn med passord'}
                   <ArrowRight className="ml-2 h-4 w-4" />
@@ -435,7 +497,7 @@ export default function LoginClient() {
               </form>
             )}
 
-            <div className="mt-6 text-center">
+            <div className="mt-4 border-t border-border pt-3 text-center">
               <button
                 type="button"
                 onClick={() => {
@@ -443,14 +505,18 @@ export default function LoginClient() {
                   setError('');
                   setOtpStep('email');
                 }}
-                className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:text-brand/80"
+                className="inline-flex min-h-11 items-center rounded-lg text-sm font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {mode === 'email-otp' ? 'Har du passord fra før? Logg inn med passord' : 'Bruk e-postkode i stedet'}
               </button>
             </div>
-          </div>
-        </div>
-      </FadeIn>
+            <p className="mt-2 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
+              Du får egne valg for profil og personvern etter innlogging.
+            </p>
+          </section>
+        </FadeIn>
+      </div>
     </div>
   );
 }

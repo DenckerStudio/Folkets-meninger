@@ -225,6 +225,7 @@ jobs:
           npx playwright test e2e/glossary-tooltips.spec.ts
           npx playwright test e2e/blog-post-updates.spec.ts
           npx playwright test e2e/email-otp-paste.spec.ts
+          npx playwright test e2e/login-entry-presentation.spec.ts
           npx playwright test e2e/stemme-plus-paused.spec.ts
           npx playwright test e2e/sak-context-module.spec.ts
           npx playwright test e2e/poll-journey.spec.ts

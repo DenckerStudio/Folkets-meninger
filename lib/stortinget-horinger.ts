@@ -76,12 +76,15 @@ export function formatStortingetDateTime(raw: string | undefined): string | null
   return formatDateTime(date, POLL_DEADLINE_DATETIME_OPTIONS);
 }
 
-export async function fetchStortingetHoringerLive(): Promise<StortingetHoring[]> {
+export async function fetchStortingetHoringerLive(options?: { requireList?: boolean }): Promise<StortingetHoring[]> {
   const res = await fetch('https://data.stortinget.no/eksport/horinger?format=json', {
     next: { revalidate: 3600 },
   });
   if (!res.ok) throw new Error('Failed to fetch høringer');
   const data = await res.json();
+  if (options?.requireList && (!Array.isArray(data?.horinger_liste) || data.horinger_liste.some((row: unknown) => !row || typeof row !== 'object' || !('id' in row) || row.id == null))) {
+    throw new Error('Høringslisten mangler eller er ugyldig');
+  }
   return (data.horinger_liste ?? []) as StortingetHoring[];
 }
 
@@ -120,12 +123,12 @@ export async function fetchStortingetHoringerForSessions(
   return [...byId.values()];
 }
 
-export async function fetchStortingetHoringer(): Promise<StortingetHoring[]> {
+export async function fetchStortingetHoringer(options?: { requireList?: boolean }): Promise<StortingetHoring[]> {
   // Dynamic import avoids pulling Supabase into unit tests that only need date helpers.
   const { loadStortingetHearingsFromDb } = await import('@/lib/stortinget-hearing-db');
   const cached = await loadStortingetHearingsFromDb();
   if (cached && cached.length > 0) return cached;
-  return fetchStortingetHoringerLive();
+  return fetchStortingetHoringerLive(options);
 }
 
 /** Kun høringer knyttet til en sak — unngår å laste hele høringscachen på sak-siden. */

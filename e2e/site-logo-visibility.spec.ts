@@ -139,9 +139,26 @@ async function assertLoginLogo(page: Page, opts: { width: number; mode: 'light' 
 
   const logos = await assertVisibleLogoCount(page, root, 1);
   const logo = logos[0];
-  expect(logo.layout).toBe('symbol');
+  expect(logo.layout).toBe('horizontal');
   expect(logo.tone).toBe(opts.mode);
-  expect(logo.src).toContain(expectedLogoSrc(opts.mode, 'symbol'));
+  expect(logo.src).toContain(expectedLogoSrc(opts.mode, 'horizontal'));
+  // The approved login uses a horizontal wordmark beside a distinct return link,
+  // even on narrow mobile. Keep both touch targets fully inside the viewport.
+  const logoLink = page.locator(root).getByRole('link', { name: 'Folkets Meninger – til forsiden' });
+  const backLink = page.locator(root).getByRole('link', { name: 'Til forsiden', exact: false }).filter({ hasText: 'Til forsiden' });
+  await expect(logoLink).toBeVisible();
+  await expect(backLink).toBeVisible();
+  const [logoBox, backBox] = await Promise.all([logoLink.boundingBox(), backLink.boundingBox()]);
+  expect(logoBox).not.toBeNull();
+  expect(backBox).not.toBeNull();
+  if (!logoBox || !backBox) throw new Error('Login link bounds unavailable');
+  for (const box of [logoBox, backBox]) {
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(opts.width + 1);
+  }
+  expect(logoBox.x + logoBox.width <= backBox.x || logoBox.y + logoBox.height <= backBox.y).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 }
 
 test.describe('site logo visibility', () => {
@@ -175,12 +192,17 @@ test.describe('site logo visibility', () => {
     await assertLandingLogo(page, { width: 1280, area: 'footer' });
   });
 
-  test('login mobile dark: symbol loads', async ({ page }) => {
+  test('login mobile dark: horizontal logo loads', async ({ page }) => {
     test.setTimeout(180_000);
     await assertLoginLogo(page, { width: 390, mode: 'dark' });
   });
 
-  test('login desktop light: symbol loads', async ({ page }) => {
+  test('login narrow 320px dark: horizontal logo and return link fit', async ({ page }) => {
+    test.setTimeout(180_000);
+    await assertLoginLogo(page, { width: 320, mode: 'dark' });
+  });
+
+  test('login desktop light: horizontal logo loads', async ({ page }) => {
     test.setTimeout(180_000);
     await assertLoginLogo(page, { width: 1280, mode: 'light' });
   });

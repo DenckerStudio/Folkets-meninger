@@ -1,3 +1,4 @@
+import type { SakListItem, StortingetSakDetail } from '@/lib/stortinget';
 import snapshot from './alta-5601-20270102.json';
 
 import { ALTA_CASE, type AltaOverviewMap } from './alta-map-display';
@@ -138,3 +139,17 @@ export function projectAltaOverview(rawAlta: unknown, rawNorway: unknown): AltaO
   return {mainlandPath:path(norway),altaPath:path(alta),marker:{x,y},detailViewBoxes:[view(1),view(1.5),view(2)]};
 }
 export function getReviewedAltaOverview() { return projectAltaOverview(snapshot,norwaySnapshot); }
+
+/** Page-bundle entry point: uses the raw official long title, never presentation/short title or AI copy. */
+export function resolveReviewedAltaOverview(
+  requestedId: string,
+  sak: Pick<SakListItem, 'id'>,
+  detail: Pick<StortingetSakDetail, 'id' | 'tittel' | 'status' | 'ferdigbehandlet'>,
+  now = Date.now(),
+): AltaOverviewMap | null {
+  return reviewedAltaCase({
+    requestedId, displayedId: sak.id,
+    officialId: detail.id, officialTitle: detail.tittel,
+    numericStatus: detail.status, finished: detail.ferdigbehandlet,
+  }, now) ? getReviewedAltaOverview() : null;
+}

@@ -1,8 +1,9 @@
 import { osloCalendarDayNumber } from '@/lib/format/date';
 import { KALENDER_TIMEZONE } from '@/lib/kalender-events';
 import { getServiceSupabase } from '@/lib/supabase';
-import { formatVotingDaysLeftLabel, getLastPastVoteEventDate } from '@/lib/sak-voting-window';
+import { getLastPastVoteEventDate } from '@/lib/sak-voting-window';
 import { routes } from '@/lib/routes';
+import { STORTINGET_ACTIVE_SESSION_ID } from '@/lib/stortinget-config';
 import type { StortingetSakDetail } from '@/lib/stortinget';
 import type { StortingetHoring } from '@/lib/stortinget-horinger';
 import {
@@ -59,12 +60,24 @@ export type WeeklyOverviewSummaryItem = {
 };
 
 export type WeeklyOverviewSporsmalStat = {
+  /** The session actually configured for the existing source query. */
+  sessionId?: string;
   count: number;
   href: string;
   label: string;
 };
 
+/** A successful bounded read is not a claim of complete or live coverage. */
+export type WeeklyOverviewSourceAvailability = {
+  votingSoon: boolean;
+  votedRecently: boolean;
+  openHearings: boolean;
+  newSummaries: boolean;
+  skriftligeSporsmal: boolean;
+};
+
 export type WeeklyOverview = {
+  sourceAvailability: WeeklyOverviewSourceAvailability;
   window: WeeklyOverviewWindow;
   votingSoon: WeeklyOverviewVotingItem[];
   votedRecently: WeeklyOverviewVotingItem[];
@@ -196,7 +209,9 @@ function mapUpcomingVotingItem(row: IssueVotingRow, now: Date): WeeklyOverviewVo
     title: row.title?.trim() || `Sak ${row.id}`,
     href: routes.sak(String(row.id)),
     votingClosesAt: closesAt,
-    daysLeftLabel: daysLeft > 0 ? formatVotingDaysLeftLabel(daysLeft) : null,
+    daysLeftLabel: daysLeft > 0
+      ? `Planlagt stortingsvotering om ${daysLeft} ${daysLeft === 1 ? 'dag' : 'dager'}`
+      : null,
   };
 }
 
@@ -224,6 +239,7 @@ function mapHearingItem(hearing: StortingetHoring): WeeklyOverviewHearingItem {
 
 async function loadVotingSoonRows(
   window: WeeklyOverviewWindow,
+  requireVerifiedSources = false,
 ): Promise<{ rows: IssueVotingRow[]; ok: boolean }> {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
     return { rows: [], ok: false };
@@ -249,6 +265,7 @@ async function loadVotingSoonRows(
       return { rows: [], ok: false };
     }
 
+    if (requireVerifiedSources && !Array.isArray(soonRes.data)) return { rows: [], ok: false };
     const soon = filterVotingSoonIssues((soonRes.data ?? []) as IssueVotingRow[], window);
     return { rows: soon, ok: true };
   } catch (error) {
@@ -259,6 +276,7 @@ async function loadVotingSoonRows(
 
 async function loadRecentlyVotedRows(
   window: WeeklyOverviewWindow,
+  requireVerifiedSources = false,
 ): Promise<{ rows: Array<{ id: string; title: string | null; votedAt: Date }>; ok: boolean }> {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
     return { rows: [], ok: false };
@@ -279,6 +297,7 @@ async function loadRecentlyVotedRows(
       return { rows: [], ok: false };
     }
 
+    if (requireVerifiedSources && !Array.isArray(data)) return { rows: [], ok: false };
     const rows = filterRecentlyVotedFromSaksgang((data ?? []) as IssueSaksgangRow[], window).slice(
       0,
       WEEKLY_OVERVIEW_LIST_LIMIT,
@@ -292,6 +311,7 @@ async function loadRecentlyVotedRows(
 
 async function loadSummaryRows(
   window: WeeklyOverviewWindow,
+  requireVerifiedSources = false,
 ): Promise<{ rows: Array<{ issueId: string; title: string; updatedAt: string }>; ok: boolean }> {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
     return { rows: [], ok: false };
@@ -312,6 +332,7 @@ async function loadSummaryRows(
       return { rows: [], ok: false };
     }
 
+    if (requireVerifiedSources && !Array.isArray(data)) return { rows: [], ok: false };
     if (!data?.length) {
       return { rows: [], ok: true };
     }
@@ -322,7 +343,7 @@ async function loadSummaryRows(
       .select('id, title')
       .in('id', issueIds);
 
-    if (issueError) {
+    if (issueError || (requireVerifiedSources && !Array.isArray(issues))) {
       return { rows: [], ok: false };
     }
 
@@ -346,12 +367,18 @@ async function loadSummaryRows(
 
 async function loadSkriftligeSporsmalCount(
   window: WeeklyOverviewWindow,
+  requireVerifiedSources = false,
 ): Promise<{ count: number; ok: boolean }> {
   try {
     const list = (await getSporsmalListe({
       type: 'skriftligesporsmal',
       nextRevalidateSeconds: 3600,
+      requireList: requireVerifiedSources,
     })) as StortingetSporsmal[];
+    // A missing/invalid date could belong to the period; do not present a false exact count.
+    if (requireVerifiedSources && list.some((item) => !item || !parseStortingetDate(item.sendt_dato ? String(item.sendt_dato) : undefined))) {
+      return { count: 0, ok: false };
+    }
     return { count: countSkriftligeSporsmalInWindow(list, window), ok: true };
   } catch (error) {
     console.error('weekly-overview: kunne ikke telle skriftlige spørsmål', error);
@@ -364,6 +391,7 @@ export function buildEmptyWeeklyOverview(now = new Date()): WeeklyOverview {
   const window = buildWeeklyOverviewWindow(now);
   return {
     window,
+    sourceAvailability: { votingSoon: false, votedRecently: false, openHearings: false, newSummaries: false, skriftligeSporsmal: false },
     votingSoon: [],
     votedRecently: [],
     openHearings: [],
@@ -376,24 +404,25 @@ export function buildEmptyWeeklyOverview(now = new Date()): WeeklyOverview {
   };
 }
 
-export async function buildWeeklyOverview(options?: { now?: Date }): Promise<WeeklyOverview> {
+export async function buildWeeklyOverview(options?: { now?: Date; requireVerifiedSources?: boolean }): Promise<WeeklyOverview> {
   const now = options?.now ?? new Date();
   const window = buildWeeklyOverviewWindow(now);
+  const requireVerifiedSources = options?.requireVerifiedSources === true;
 
   let hearingsOk = false;
   let hearings: StortingetHoring[] = [];
   try {
-    hearings = await fetchStortingetHoringer();
+    hearings = await fetchStortingetHoringer({ requireList: requireVerifiedSources });
     hearingsOk = true;
   } catch (error) {
     console.error('weekly-overview: høringer', error);
   }
 
   const [votingSoonResult, votedResult, summaryResult, sporsmalResult] = await Promise.all([
-    loadVotingSoonRows(window),
-    loadRecentlyVotedRows(window),
-    loadSummaryRows(window),
-    loadSkriftligeSporsmalCount(window),
+    loadVotingSoonRows(window, requireVerifiedSources),
+    loadRecentlyVotedRows(window, requireVerifiedSources),
+    loadSummaryRows(window, requireVerifiedSources),
+    loadSkriftligeSporsmalCount(window, requireVerifiedSources),
   ]);
 
   if (
@@ -427,7 +456,9 @@ export async function buildWeeklyOverview(options?: { now?: Date }): Promise<Wee
 
   const sporsmalCount = sporsmalResult.count;
   const sporsmalLabel =
-    sporsmalCount === 0
+    requireVerifiedSources && !sporsmalResult.ok
+      ? 'Antall skriftlige spørsmål ikke tilgjengelig'
+      : sporsmalCount === 0
       ? 'Ingen nye skriftlige spørsmål i perioden'
       : sporsmalCount === 1
         ? '1 nytt skriftlig spørsmål'
@@ -435,11 +466,19 @@ export async function buildWeeklyOverview(options?: { now?: Date }): Promise<Wee
 
   return {
     window,
+    sourceAvailability: {
+      votingSoon: votingSoonResult.ok,
+      votedRecently: votedResult.ok,
+      openHearings: hearingsOk,
+      newSummaries: summaryResult.ok,
+      skriftligeSporsmal: sporsmalResult.ok,
+    },
     votingSoon,
     votedRecently,
     openHearings,
     newSummaries,
     skriftligeSporsmal: {
+      ...(requireVerifiedSources ? { sessionId: STORTINGET_ACTIVE_SESSION_ID } : {}),
       count: sporsmalCount,
       href: routes.sporsmal,
       label: sporsmalLabel,
