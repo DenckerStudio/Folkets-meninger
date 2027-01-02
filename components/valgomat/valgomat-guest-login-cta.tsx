@@ -20,7 +20,7 @@ export function ValgomatGuestLoginCta() {
         <Link
           href={loginHref}
           className={cn(
-            'inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-brand px-5 text-sm font-semibold text-white',
+            'inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-brand px-5 text-sm font-semibold text-brand-foreground',
             'transition-colors hover:bg-brand/90',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2',
           )}

@@ -248,7 +248,7 @@ export function NotificationPreferencesModal({ open, onClose }: Props) {
           {!loading && !isPlus && !stemmePlusPaused ? (
             <Link
               href={upgradeHref}
-              className="inline-flex min-h-11 items-center rounded-xl bg-brand px-3 text-sm font-semibold text-white"
+              className="inline-flex min-h-11 items-center rounded-xl bg-brand px-3 text-sm font-semibold text-brand-foreground"
             >
               Oppgrader
             </Link>

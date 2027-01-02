@@ -276,7 +276,7 @@ export function KnowledgeQuiz({ sakId, variant = 'default' }: { sakId: string; v
                 className={cn(
                   'rounded-full px-2 py-0.5 text-xs font-medium transition-colors',
                   index === step
-                    ? 'bg-brand text-white'
+                    ? 'bg-brand text-brand-foreground'
                     : answers[question.id]
                       ? 'bg-brand/15 text-brand'
                       : 'bg-muted text-muted-foreground',
@@ -402,7 +402,7 @@ export function KnowledgeQuiz({ sakId, variant = 'default' }: { sakId: string; v
                   <button
                     type="button"
                     onClick={resetAttempt}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand/90"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:bg-brand/90"
                   >
                     <RotateCcw className="h-4 w-4" />
                     Prøv igjen
@@ -427,7 +427,7 @@ export function KnowledgeQuiz({ sakId, variant = 'default' }: { sakId: string; v
                   type="button"
                   onClick={goNext}
                   disabled={!answers[currentQuestion?.id ?? ''] || busy}
-                  className="inline-flex items-center gap-1 rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Neste
                   <ChevronRight className="h-4 w-4" />
@@ -437,7 +437,7 @@ export function KnowledgeQuiz({ sakId, variant = 'default' }: { sakId: string; v
                   type="button"
                   onClick={submit}
                   disabled={busy || !allAnswered}
-                  className="rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {busy ? 'Retter …' : user ? 'Sjekk svar' : 'Logg inn og sjekk svar'}
                 </button>

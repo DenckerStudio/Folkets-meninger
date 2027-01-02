@@ -13,8 +13,6 @@ import { JsonLd } from '@/components/blog/json-ld';
 import { ShareButton } from '@/components/share/share-button';
 import { PdfDownloadButton } from '@/components/pdf/pdf-download-button';
 import { Badge } from '@/components/ui/badge';
-import { LandingSectionContainer } from '@/components/landing-section-container';
-import { LandingHeadingRule } from '@/components/icons/civic';
 import { blogArticleJsonLd, blogBreadcrumbJsonLd } from '@/lib/blog/json-ld';
 import { formatBlogDate } from '@/lib/blog/format';
 import { extractMarkdownHeadings } from '@/lib/blog/markdown-headings';
@@ -38,6 +36,7 @@ import { stripFixedSummaryOpening } from '@/lib/format/summary-opening';
 import { absoluteUrl, buildPageMetadata, truncateDescription } from '@/lib/seo/metadata';
 import { blogGenerateStaticParams } from '@/lib/blog/route-segment';
 import { routes } from '@/lib/routes';
+import { cn } from '@/lib/utils';
 import { NewsletterForm } from '@/components/newsletter-form';
 import { BlogFormbricksPhase1 } from '@/components/formbricks/blog-formbricks-phase1';
 import { ContentListenPlayer } from '@/components/audio/content-listen-player';
@@ -117,10 +116,11 @@ export default async function BlogPostPage({ params }: PageProps) {
   const citationSources = blogCitationMapFromPostSources(post.sources);
   const primarySak = post.related_sak_ids[0];
   const canonicalUrl = absoluteUrl(blogPostPath(post.slug));
+  const hasRelated = saker.length > 0 || horinger.length > 0 || Boolean(primarySak);
 
   return (
     <GlossaryPublicScope>
-    <LandingSectionContainer>
+    <div className="mx-auto w-full min-w-0 max-w-6xl">
       <JsonLd
         data={[
           blogArticleJsonLd({ ...post, updated_at: displayUpdatedAt }),
@@ -128,38 +128,37 @@ export default async function BlogPostPage({ params }: PageProps) {
         ]}
       />
       <article className="mx-auto max-w-7xl">
-        <nav className="text-sm text-[#001433]/60" data-landing-section aria-label="Brødsmulesti">
-          <Link href={blogIndexPath()} className="hover:text-[#ba0c2f]">Blogg</Link>
+        <nav className="text-sm text-muted-foreground" data-landing-section aria-label="Brødsmulesti">
+          <Link href={blogIndexPath()} className="hover:text-brand-accent">Blogg</Link>
           {post.category_slug && post.category_name ? (
             <>
               <span className="mx-2" aria-hidden>/</span>
               <Link
                 href={`${routes.blogg}/tema/${encodeURIComponent(post.category_slug)}`}
-                className="hover:text-[#ba0c2f]"
+                className="hover:text-brand-accent"
               >
                 {post.category_name}
               </Link>
             </>
           ) : null}
           <span className="mx-2" aria-hidden>/</span>
-          <span className="text-[#001433]/80">{post.title}</span>
+          <span className="text-muted-foreground">{post.title}</span>
         </nav>
 
         <header className="mx-auto mt-6 max-w-3xl" data-landing-section>
           <div className="flex flex-wrap gap-2">
             {post.category_name ? (
-              <Badge variant="secondary" className="bg-[#00205b]/5 text-[#00205b]">{post.category_name}</Badge>
+              <Badge variant="secondary" className="bg-muted text-brand">{post.category_name}</Badge>
             ) : null}
             {post.tags.slice(0, 3).map((tag) => (
-              <Badge key={tag} variant="outline" className="border-[#00205b]/15">{tag}</Badge>
+              <Badge key={tag} variant="outline" className="border-border">{tag}</Badge>
             ))}
           </div>
-          <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-[#001433] sm:text-4xl">
+          <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
             {post.title}
           </h1>
-          <LandingHeadingRule />
           {post.excerpt ? (
-            <p className="mt-5 text-xl leading-relaxed text-[#001433]/75">
+            <p className="mt-5 text-xl leading-relaxed text-muted-foreground">
               <GlossaryRichText text={post.excerpt} />
             </p>
           ) : null}
@@ -171,7 +170,7 @@ export default async function BlogPostPage({ params }: PageProps) {
             />
             <PdfDownloadButton href={`/api/pdf/blogg/${encodeURIComponent(post.slug)}`} />
           </div>
-          <p className="mt-4 text-sm text-[#001433]/65">
+          <p className="mt-4 text-sm text-muted-foreground">
             {post.author_label} · Publisert {formatBlogDate(post.published_at)}
             {displayUpdatedAt && displayUpdatedAt !== post.published_at
               ? ` · Oppdatert ${formatBlogDate(displayUpdatedAt)}`
@@ -181,8 +180,8 @@ export default async function BlogPostPage({ params }: PageProps) {
           </p>
         </header>
 
-        <div className="mt-10 grid gap-10 lg:grid-cols-[220px_minmax(0,1fr)_280px]">
-          <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start" data-landing-section>
+        <div className={cn("mt-10 grid gap-8", hasRelated ? "xl:grid-cols-[minmax(0,1fr)_16rem]" : "mx-auto max-w-3xl")}>
+          <aside className={cn("min-w-0 space-y-4", hasRelated && "xl:col-span-2")} data-landing-section>
             <BlogToc headings={headings} />
             <ShareButton
               url={canonicalUrl}
@@ -221,27 +220,27 @@ export default async function BlogPostPage({ params }: PageProps) {
             <BlogFormbricksPhase1 slug={post.slug} />
           </div>
 
-          <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start" data-landing-section>
+          {hasRelated ? <aside className="min-w-0 space-y-6 xl:self-start" data-landing-section>
             <BlogRelatedCards saker={saker} horinger={horinger} />
             {primarySak ? (
-              <div className="rounded-2xl border border-[#00205b]/10 bg-[#00205b] p-5 text-white shadow-sm">
+              <div className="rounded-2xl border border-border bg-card p-5 text-foreground shadow-sm">
                 <h2 className="text-lg font-semibold">Si din mening</h2>
-                <p className="mt-2 text-sm text-white/80">
+                <p className="mt-2 text-sm text-muted-foreground">
                   Stem anonymt på saken i appen. Offentlige tall er samlet statistikk uten navn.
                 </p>
                 <Link
                   href={routes.sak(primarySak)}
-                  className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-[#ba0c2f] px-4 text-sm font-semibold text-white hover:bg-[#ba0c2f]/90"
+                  className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
                 >
                   Åpne saken
                 </Link>
               </div>
             ) : null}
-          </aside>
+          </aside> : null}
         </div>
 
-        <section className="mt-16 border-t border-[#00205b]/10 pt-12" data-landing-section>
-          <h2 className="text-2xl font-bold text-[#001433]">Flere innlegg</h2>
+        <section className="mt-16 border-t border-border pt-12" data-landing-section>
+          <h2 className="text-2xl font-bold text-foreground">Flere innlegg</h2>
           <div className="mt-6">
             <BlogPostGrid
               posts={morePosts.posts.filter((item) => item.slug !== post.slug).slice(0, 3)}
@@ -257,7 +256,7 @@ export default async function BlogPostPage({ params }: PageProps) {
           <BlogCtaBand />
         </div>
       </article>
-    </LandingSectionContainer>
+    </div>
     </GlossaryPublicScope>
   );
 }

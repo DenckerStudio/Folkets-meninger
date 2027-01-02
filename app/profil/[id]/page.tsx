@@ -26,7 +26,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
 
       <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
         <div className="flex min-w-0 items-center gap-4">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-brand text-xl font-bold text-white">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-brand text-xl font-bold text-brand-foreground">
             {profile.initials}
           </div>
           <div className="min-w-0">

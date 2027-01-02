@@ -7,7 +7,7 @@ import { DashboardNavProvider } from '@/components/dashboard/dashboard-nav-conte
 import { SiteChromeMetrics } from '@/components/layout/site-chrome-metrics';
 import { TverrsokKeyboardShortcut } from '@/components/search/tverrsok-keyboard-shortcut';
 import {
-  isDashboardPath,
+  isDashboardChromePath,
   isEmbedPath,
   isPublicLandingHeaderPath,
   isPublicProfilePath,
@@ -24,7 +24,7 @@ export function Navigation({ children, marketingFooter }: NavigationProps) {
     return <>{children}</>;
   }
   const showLandingHeader = isPublicLandingHeaderPath(pathname);
-  const inDashboard = isDashboardPath(pathname);
+  const inDashboard = isDashboardChromePath(pathname);
   const showAppHeader = inDashboard || isPublicProfilePath(pathname);
 
   const content = (

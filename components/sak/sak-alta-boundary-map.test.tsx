@@ -1,0 +1,40 @@
+import React from 'react';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { getReviewedAltaOverview } from '@/lib/sak/geography/alta-map';
+import { AltaMapGraphic, SakAltaBoundaryMap } from './sak-alta-boundary-map';
+Object.assign(globalThis, { React });
+
+test('default full mainland map has exact Alta area, visible label and explicit accessible fit/return actions', () => {
+  const map=getReviewedAltaOverview();
+  assert.ok(map);
+  const html=renderToStaticMarkup(<SakAltaBoundaryMap map={map} />);
+  assert.match(html,/role="img"/);
+  assert.match(html,/viewBox="0 0 400 440"/);
+  assert.match(html,/Fastlands-Norge med Alta kommune markert/);
+  assert.match(html,/Svalbard og Jan Mayen er ikke vist/);
+  assert.match(html,/>Alta<\/text>/);
+  assert.match(html,/<circle/);
+  assert.match(html,/fill-rule="evenodd"/);
+  assert.match(html,/Hele Fastlands-Norge/);
+  assert.match(html,/Vis Alta kommune/);
+  assert.match(html,/aria-pressed="true"/);
+  assert.match(html,/aria-pressed="false"/);
+  assert.match(html,/min-h-11/);
+  assert.match(html,/ikke grensen i 2022 eller utfallet av saken/);
+  assert.match(html,/2. januar 2027/);
+  assert.match(html,/© Kartverket – kommunegrense/);
+  assert.match(html,/© Kartverket – N5000/);
+  assert.match(html,/creativecommons.org\/licenses\/by\/4.0/);
+  assert.doesNotMatch(html,/<iframe|<script|<image|<img/);
+});
+test('fit municipality uses shared projected bounds, precise area only and excludes generalized national outline', () => {
+  const map=getReviewedAltaOverview();assert.ok(map);
+  const markup=renderToStaticMarkup(<AltaMapGraphic map={map} overview={false} level={0} id="test"/>);
+  assert.ok(markup.includes(`viewBox="${map.detailViewBoxes[0]}"`));
+  assert.match(markup,/Kart over Alta kommunes administrative grense/);
+  assert.ok(markup.includes(map.altaPath));
+  assert.ok(!markup.includes(map.mainlandPath));
+  assert.doesNotMatch(markup,/<circle/);
+});

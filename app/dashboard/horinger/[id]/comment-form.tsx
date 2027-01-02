@@ -141,7 +141,7 @@ export default function HearingCommentForm({
         </div>
         <Link
           href={loginWithNext(routes.horing(stortingetHearingId))}
-          className="inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded-xl bg-brand px-4 text-sm font-medium text-white hover:bg-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:w-auto"
+          className="inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded-xl bg-brand px-4 text-sm font-medium text-brand-foreground hover:bg-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:w-auto"
         >
           Logg inn
         </Link>
@@ -247,7 +247,7 @@ export default function HearingCommentForm({
         <button
           type="submit"
           disabled={submitting}
-          className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-brand px-5 text-sm font-medium text-white hover:bg-brand/90 disabled:opacity-50 sm:w-auto"
+          className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-brand px-5 text-sm font-medium text-brand-foreground hover:bg-brand/90 disabled:opacity-50 sm:w-auto"
         >
           {submitting ? 'Publiserer…' : 'Publiser innspill'}
         </button>

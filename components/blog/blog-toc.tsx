@@ -46,21 +46,21 @@ export function BlogToc({ headings }: BlogTocProps) {
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
-          className="flex w-full items-center justify-between rounded-xl border border-[#00205b]/10 bg-white px-4 py-3 text-sm font-medium text-[#001433]"
+          className="flex w-full items-center justify-between rounded-xl border border-border bg-card px-4 py-3 text-sm font-medium text-foreground"
           aria-expanded={open}
         >
           I denne artikkelen ({headings.length})
-          <ChevronDown className={cn('h-4 w-4 transition-transform', open && 'rotate-180')} aria-hidden />
+          <ChevronDown className={cn('h-4 w-4 motion-safe:transition-transform', open && 'rotate-180')} aria-hidden />
         </button>
         {open ? (
-          <ul className="mt-2 space-y-2 rounded-xl border border-[#00205b]/10 bg-white p-4 text-sm">
+          <ul className="mt-2 space-y-2 rounded-xl border border-border bg-card p-4 text-sm">
             {headings.map((heading) => (
               <li key={heading.id} className={heading.level === 3 ? 'pl-3' : undefined}>
                 <a
                   href={`#${heading.id}`}
                   className={cn(
-                    'text-[#001433]/75 hover:text-[#ba0c2f]',
-                    activeId === heading.id && 'font-semibold text-[#00205b]',
+                    'text-muted-foreground hover:text-brand-accent',
+                    activeId === heading.id && 'font-semibold text-brand',
                   )}
                 >
                   {heading.text}
@@ -72,15 +72,15 @@ export function BlogToc({ headings }: BlogTocProps) {
       </div>
 
       <nav className="hidden lg:block" aria-label="Innholdsfortegnelse">
-        <p className="text-xs font-semibold uppercase tracking-wide text-[#001433]/55">Innhold</p>
-        <ul className="mt-3 space-y-2 text-sm">
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Innhold</p>
+        <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
           {headings.map((heading) => (
             <li key={heading.id} className={heading.level === 3 ? 'pl-3' : undefined}>
               <a
                 href={`#${heading.id}`}
                 className={cn(
-                  'text-[#001433]/75 hover:text-[#ba0c2f]',
-                  activeId === heading.id && 'font-semibold text-[#00205b]',
+                  'text-muted-foreground hover:text-brand-accent',
+                  activeId === heading.id && 'font-semibold text-brand',
                 )}
               >
                 {heading.text}

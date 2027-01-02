@@ -10,6 +10,7 @@ import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 import { FrontpageSection, frontpageFocusRing } from '@/components/frontpage/frontpage-section';
 import { GlossaryRichText } from '@/components/glossary/glossary-rich-text';
+import { FrontpageThemeChooser } from '@/components/frontpage/frontpage-theme-chooser';
 
 type FrontpageHeroSectionProps = {
   hero: FrontpageHero | null;
@@ -88,6 +89,7 @@ export function FrontpageHeroSection({ hero, secondarySaker, loadFailed }: Front
       eyebrow={FRONTPAGE_SECTION.heroEyebrow}
       title={FRONTPAGE_SECTION.heroTitle}
       description="Hva Stortinget behandler nå — med direkte vei inn i sakene."
+      action={<FrontpageThemeChooser />}
     >
       {hero ? (
         <div className="flex flex-col gap-4">

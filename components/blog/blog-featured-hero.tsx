@@ -16,10 +16,10 @@ export function BlogFeaturedHero({ post }: BlogFeaturedHeroProps) {
 
   return (
     <article
-      className="grid overflow-hidden rounded-3xl border border-[#00205b]/10 bg-white shadow-sm lg:grid-cols-2"
+      className="grid overflow-hidden rounded-3xl border border-border bg-card shadow-sm lg:grid-cols-2"
       data-landing-section
     >
-      <div className="relative aspect-[16/10] bg-[#00205b]/5 lg:aspect-auto lg:min-h-[320px]">
+      <div className="relative aspect-[16/10] bg-muted lg:aspect-auto lg:min-h-[320px]">
         {post.hero_image_url ? (
           <ProxiedImage
             src={post.hero_image_url}
@@ -41,28 +41,28 @@ export function BlogFeaturedHero({ post }: BlogFeaturedHeroProps) {
       <div className="flex flex-col justify-center gap-4 p-6 sm:p-8">
         <div className="flex flex-wrap gap-2">
           {post.category_name ? (
-            <Badge variant="secondary" className="bg-[#00205b]/5 text-[#00205b]">
+            <Badge variant="secondary" className="bg-muted text-brand">
               {post.category_name}
             </Badge>
           ) : null}
           {post.tags.slice(0, 2).map((tag) => (
-            <Badge key={tag} variant="outline" className="border-[#00205b]/15 text-[#001433]/70">
+            <Badge key={tag} variant="outline" className="border-border text-muted-foreground">
               {tag}
             </Badge>
           ))}
         </div>
-        <h2 className="text-2xl font-extrabold tracking-tight text-[#001433] sm:text-3xl">
-          <Link href={blogPostPath(post.slug)} className="hover:text-[#ba0c2f]">
+        <h2 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+          <Link href={blogPostPath(post.slug)} className="hover:text-brand-accent">
             {post.title}
           </Link>
         </h2>
-        {excerpt ? <p className="text-base leading-relaxed text-[#001433]/70">{excerpt}</p> : null}
-        <p className="text-sm text-[#001433]/60">
+        {excerpt ? <p className="text-base leading-relaxed text-muted-foreground">{excerpt}</p> : null}
+        <p className="text-sm text-muted-foreground">
           {post.author_label} · {formatBlogDate(post.published_at)} · {post.reading_time_minutes} min
         </p>
         <Link
           href={blogPostPath(post.slug)}
-          className="inline-flex min-h-11 w-fit items-center justify-center rounded-full bg-[#00205b] px-5 text-sm font-semibold text-white hover:bg-[#ba0c2f]"
+          className="inline-flex min-h-11 w-fit items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
         >
           Les artikkelen
         </Link>

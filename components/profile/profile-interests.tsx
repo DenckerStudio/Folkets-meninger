@@ -97,7 +97,7 @@ export function ProfileInterests({
                       }}
                       className={`rounded-full px-3 py-1.5 text-sm font-medium border transition-colors ${
                         active
-                          ? 'bg-brand text-white border-brand'
+                          ? 'bg-brand text-brand-foreground border-brand'
                           : 'bg-card text-foreground border-border hover:border-muted-foreground/40'
                       }`}
                     >
@@ -128,7 +128,7 @@ export function ProfileInterests({
                       }}
                       className={`rounded-full px-3 py-1.5 text-sm font-medium border transition-colors ${
                         active
-                          ? 'bg-brand text-white border-brand'
+                          ? 'bg-brand text-brand-foreground border-brand'
                           : 'bg-card text-foreground border-border hover:border-muted-foreground/40'
                       }`}
                     >
@@ -170,7 +170,7 @@ export function ProfileInterests({
           type="button"
           onClick={() => void onSave()}
           disabled={saving}
-          className="min-h-11 inline-flex items-center px-4 py-2 rounded-lg bg-brand text-white text-sm font-medium hover:bg-brand/90 disabled:opacity-60"
+          className="min-h-11 inline-flex items-center px-4 py-2 rounded-lg bg-brand text-brand-foreground text-sm font-medium hover:bg-brand/90 disabled:opacity-60"
         >
           {saving ? 'Lagrer…' : 'Lagre interesseområder'}
         </button>
@@ -196,7 +196,7 @@ export function ProfileInterests({
                   }}
                   className={`rounded-full px-3 py-1.5 text-sm font-medium border transition-colors ${
                     active
-                      ? 'bg-brand text-white border-brand'
+                      ? 'bg-brand text-brand-foreground border-brand'
                       : 'bg-card text-foreground border-border hover:border-border'
                   }`}
                 >
@@ -240,7 +240,7 @@ export function ProfileInterests({
           type="button"
           onClick={() => void onLabelsSave()}
           disabled={labelsSaving}
-          className="min-h-11 inline-flex items-center px-4 py-2 rounded-lg bg-brand text-white text-sm font-medium hover:bg-brand/90 disabled:opacity-60"
+          className="min-h-11 inline-flex items-center px-4 py-2 rounded-lg bg-brand text-brand-foreground text-sm font-medium hover:bg-brand/90 disabled:opacity-60"
         >
           {labelsSaving ? 'Lagrer…' : 'Lagre emner'}
         </button>

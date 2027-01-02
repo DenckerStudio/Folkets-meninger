@@ -26,6 +26,8 @@ import { readAiSummaryFromDb } from '@/lib/ai-summary/service';
 import { publicSakSummaryLead } from '@/lib/ai-summary/sak-summary-fetch';
 import { SakPageActions } from '@/components/sak/sak-page-actions';
 import { parseSakPageTabParam, type SakPageTabId } from '@/lib/sak/sak-page-tabs';
+import { SakAltaBoundaryMap } from '@/components/sak/sak-alta-boundary-map';
+import { reviewedAltaCase, getReviewedAltaOverview } from '@/lib/sak/geography/alta-map';
 import { SakContextualModule } from '@/components/sak/sak-contextual-module';
 import { loadRegisteredContextModule } from '@/lib/sak/contextual-module-loader';
 import { buildSakNavigationLinks } from '@/lib/sak/sak-page-navigation';
@@ -186,6 +188,11 @@ export default async function SakPage({
   }
 
   const { sak, detail: detailedContent, issueMeta } = bundle;
+  const altaMap = reviewedAltaCase({
+    requestedId: resolvedParams.id, displayedId: sak.id,
+    officialId: detailedContent?.id, officialTitle: detailedContent?.tittel,
+    numericStatus: detailedContent?.status, finished: detailedContent?.ferdigbehandlet,
+  }) ? getReviewedAltaOverview() : null;
   const isDedicatedResearchSak = isResearchTopicDedicatedIssueId(sak.id);
   // Share the argument lookup between the single nav and deferred detail panels.
   // Neither lookup blocks the server-rendered title/status/summary.
@@ -436,6 +443,7 @@ export default async function SakPage({
           </QuietDisclosure>
         ) : null}
         {contextualModule ? <SakContextualModule module={contextualModule} /> : null}
+        {altaMap ? <SakAltaBoundaryMap map={altaMap} /> : null}
         {!isDedicatedResearchSak ? (
           <div id={SAKSBRIEF_FOLKET_ANCHOR_ID} className="scroll-mt-below-sak-tabs">
             <StanceSection

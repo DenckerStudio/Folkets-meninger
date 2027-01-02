@@ -65,7 +65,7 @@ export function HearingDetailOverview({ hearing, now }: { hearing: StortingetHor
           <>
             <p className="text-sm text-muted-foreground">Et offisielt innspill sendes direkte til Stortinget. Sjekk frist og tidspunkt i skjemaet.</p>
             <a href={display.officialSubmissionUrl} target="_blank" rel="noopener noreferrer"
-              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2 text-center text-sm font-medium text-white hover:bg-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2 text-center text-sm font-medium text-brand-foreground hover:bg-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
               Send innspill til Stortinget <ExternalLink className="h-4 w-4 shrink-0" aria-hidden />
             </a>
           </>

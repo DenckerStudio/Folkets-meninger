@@ -152,7 +152,7 @@ export function SuggestionForm() {
       <button
         type="submit"
         disabled={status === 'submitting' || body.trim().length < SUGGESTION_BODY_MIN || title.trim().length < 8}
-        className="rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-50"
+        className="rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-brand-foreground hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {status === 'submitting' ? 'Sender…' : 'Send forslag'}
       </button>

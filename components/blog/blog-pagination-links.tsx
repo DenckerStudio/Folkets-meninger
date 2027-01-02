@@ -31,7 +31,7 @@ export function BlogPaginationLinks({ currentPage, totalPages, basePath }: BlogP
         aria-label="Forrige side"
         className={cn(
           buttonBase,
-          'border-[#00205b]/15 bg-white px-2 text-[#001433]',
+          'border-border bg-card px-2 text-foreground',
           currentPage <= 1 && 'pointer-events-none opacity-40',
         )}
       >
@@ -42,7 +42,7 @@ export function BlogPaginationLinks({ currentPage, totalPages, basePath }: BlogP
           <span
             key={`gap-${index}`}
             aria-hidden
-            className="inline-flex h-11 min-w-6 items-end justify-center pb-3 text-sm text-[#001433]/55"
+            className="inline-flex h-11 min-w-6 items-end justify-center pb-3 text-sm text-muted-foreground"
           >
             …
           </span>
@@ -55,8 +55,8 @@ export function BlogPaginationLinks({ currentPage, totalPages, basePath }: BlogP
             className={cn(
               buttonBase,
               token === currentPage
-                ? 'border-[#00205b] bg-[#00205b] text-white'
-                : 'border-[#00205b]/15 bg-white text-[#001433] hover:bg-[#00205b]/[0.04]',
+                ? 'border-primary bg-primary text-primary-foreground'
+                : 'border-border bg-card text-foreground hover:bg-muted',
             )}
           >
             {token}
@@ -68,7 +68,7 @@ export function BlogPaginationLinks({ currentPage, totalPages, basePath }: BlogP
         aria-label="Neste side"
         className={cn(
           buttonBase,
-          'border-[#00205b]/15 bg-white px-2 text-[#001433]',
+          'border-border bg-card px-2 text-foreground',
           currentPage >= totalPages && 'pointer-events-none opacity-40',
         )}
       >

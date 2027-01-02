@@ -80,7 +80,7 @@ export function PoliticianResponseList({ rep, responses }: PoliticianResponseDia
               <p className="text-xs text-muted-foreground">Svaret er knyttet til saken under.</p>
               <Link
                 href={routes.sak(activeResponse.stortingetIssueId)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand/90 transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-foreground hover:bg-brand/90 transition-colors"
               >
                 Åpne saken
                 <ExternalLink className="h-4 w-4" />

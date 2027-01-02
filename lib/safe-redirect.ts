@@ -2,6 +2,7 @@ import { routes } from '@/lib/routes';
 
 const ALLOWED_PREFIXES = [
   '/dashboard',
+  '/blogg',
   '/auth/login',
   '/auth/onboarding',
   '/innspill',

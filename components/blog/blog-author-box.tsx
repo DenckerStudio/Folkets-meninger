@@ -12,20 +12,20 @@ export function BlogAuthorBox({ post }: BlogAuthorBoxProps) {
   const name = author?.name ?? post.author_label;
 
   return (
-    <aside className="rounded-2xl border border-[#00205b]/10 bg-white p-6 shadow-sm">
-      <p className="text-xs font-semibold uppercase tracking-wide text-[#001433]/55">Forfatter</p>
-      <h2 className="mt-2 text-lg font-semibold text-[#001433]">{name}</h2>
+    <aside className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Forfatter</p>
+      <h2 className="mt-2 text-lg font-semibold text-foreground">{name}</h2>
       {author?.bio ? (
-        <p className="mt-2 text-sm leading-relaxed text-[#001433]/70">
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           {stripModelNamesFromPublicDisplayText(author.bio)}
         </p>
       ) : null}
       {post.ai_assisted ? (
-        <p className="mt-4 text-sm leading-relaxed text-[#001433]/70">{BLOG_AI_ASSISTED_AUTHOR_NOTE}</p>
+        <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{BLOG_AI_ASSISTED_AUTHOR_NOTE}</p>
       ) : null}
       <Link
         href={routes.blogg}
-        className="mt-4 inline-flex text-sm font-semibold text-[#00205b] hover:text-[#ba0c2f]"
+        className="mt-4 inline-flex text-sm font-semibold text-brand hover:text-brand-accent"
       >
         Alle innlegg →
       </Link>

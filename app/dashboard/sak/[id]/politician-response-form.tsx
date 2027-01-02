@@ -95,7 +95,7 @@ export default function PoliticianResponseForm({ sakId }: { sakId?: string }) {
         <button 
           onClick={handlePublish}
           disabled={!response.trim() || isSubmitting}
-          className="px-6 py-2 bg-brand text-white font-medium rounded-lg hover:bg-brand/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          className="px-6 py-2 bg-brand text-brand-foreground font-medium rounded-lg hover:bg-brand/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {isSubmitting ? 'Publiserer…' : 'Publiser svar'}
         </button>
