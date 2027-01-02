@@ -49,13 +49,16 @@ type EditorialQueueSectionProps = {
   batchApiPath?: string;
   className?: string;
   highlightPollId?: string | null;
+  /** Controlled by the approval workspace URL when supplied. */
+  queueView?: QueueView;
+  onQueueViewChange?: (view: QueueView) => void;
 };
 
 const BATCH_TYPES = new Set<EditorialQueueItem['contentType']>(['sammendrag', 'oversettelse']);
 
 const VISIBLE_ROW_LIMIT = 8;
 
-type QueueView = 'pending' | 'archive';
+export type QueueView = 'pending' | 'archive';
 
 export function EditorialQueueSection({
   typeFilter,
@@ -69,10 +72,13 @@ export function EditorialQueueSection({
   batchApiPath = '/api/admin/godkjenning/batch',
   className,
   highlightPollId = null,
+  queueView: controlledQueueView,
+  onQueueViewChange,
 }: EditorialQueueSectionProps) {
   const [items, setItems] = useState<EditorialQueueItem[]>([]);
   const [weakItems, setWeakItems] = useState<EditorialQueueItem[]>([]);
-  const [queueView, setQueueView] = useState<QueueView>('pending');
+  const [localQueueView, setLocalQueueView] = useState<QueueView>('pending');
+  const queueView = controlledQueueView ?? localQueueView;
   const [showWeak, setShowWeak] = useState(false);
   const [showAllRows, setShowAllRows] = useState(false);
   const [autoArchiveBanner, setAutoArchiveBanner] = useState<string | null>(null);
@@ -192,7 +198,8 @@ export function EditorialQueueSection({
 
   const changeView = (view: QueueView) => {
     if (view === queueView) return;
-    setQueueView(view);
+    if (onQueueViewChange) onQueueViewChange(view);
+    else setLocalQueueView(view);
     setSelectedBatch(new Set());
     setShowAllRows(false);
     setAutoArchiveBanner(null);

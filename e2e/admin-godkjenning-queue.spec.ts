@@ -26,6 +26,7 @@ test.describe('Admin utkastkø (samlet kø)', () => {
     await expect(workspace.getByTestId('godkjenning-queue-view-pending')).toBeVisible();
     await expect(page.getByTestId('godkjenning-queue-pending-count')).toHaveText('2');
     await page.getByTestId('godkjenning-queue-view-archive').click();
+    await expect(page.getByTestId('godkjenning-result-count')).toHaveText('0 utkast i innlastet arkiv');
 
     if (base) {
       await request.post(`${base}/api/e2e/godkjenning-queue/archive`, {
@@ -33,6 +34,7 @@ test.describe('Admin utkastkø (samlet kø)', () => {
       });
     }
     await page.getByTestId('godkjenning-queue-view-pending').click();
+    await expect(page.getByTestId('godkjenning-result-count')).toHaveText('1 utkast i innlastet kø');
     await expect(page.getByTestId('godkjenning-open-sammendrag--900001')).toHaveCount(0);
     await page.getByTestId('godkjenning-queue-view-archive').click();
     await expect(page.getByTestId('godkjenning-restore-sammendrag--900001')).toBeVisible();
@@ -172,12 +174,130 @@ test.describe('Admin utkastkø (samlet kø)', () => {
     await expect.poll(() => submitted).toEqual([['sammendrag:synthetic-7']]);
   });
 
+  test('bloggutkast: direkte arkivlenke, historikk og utløpt gjenoppretting', async ({ page }) => {
+    const base = '/api/e2e/godkjenning-queue';
+    const version = '2026-12-20T09:00:00.123456Z';
+    const archived = {
+      key: 'blogginnlegg:e2e-expired-blog', contentType: 'blogginnlegg', contentId: 'e2e-expired-blog',
+      title: 'Syntetisk utløpt bloggutkast', ingress: 'Utløpt',
+      status: 'utløpt', statusLabel: 'Utløpt', updatedAt: '2026-12-20T09:00:00.123Z', sourceUpdatedAt: version,
+      calendarAt: version, sourceCount: 1, factReceiptReadiness: 'klar', priority: 0,
+      reviewHref: '/dashboard/admin/godkjenning?item=blogginnlegg%3Ae2e-expired-blog', hint: 'Utløpt',
+      canRestoreExpiredBlog: true,
+    };
+    const rejected = { ...archived, key: 'blogginnlegg:e2e-rejected-blog', contentId: 'e2e-rejected-blog',
+      title: 'Syntetisk avvist bloggutkast', status: 'avvist', statusLabel: 'Avvist', canRestoreExpiredBlog: false };
+    const pendingBlog = { ...archived, key: 'blogginnlegg:900002', contentId: '900002',
+      title: 'Syntetisk nytt bloggutkast', status: 'ny', statusLabel: 'Nytt', canRestoreExpiredBlog: false };
+    const reads: Array<{ type: string | null; view: string | null }> = [];
+    const restores: unknown[] = [];
+    const writes: string[] = [];
+    let restored = false;
+    page.on('request', (request) => {
+      const pathname = new URL(request.url()).pathname;
+      if ((pathname.startsWith(base) || pathname === '/api/admin/blog-drafts') && request.method() !== 'GET') {
+        writes.push(`${request.method()} ${pathname}`);
+      }
+    });
+    await page.route(`**${base}/queue?*`, async (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      reads.push({ type: params.get('type'), view: params.get('view') });
+      expect(params.get('type')).toBe('blogginnlegg');
+      const items = params.get('view') === 'archive'
+        ? (restored ? [rejected] : [archived, rejected])
+        : (restored ? [pendingBlog, { ...archived, status: 'ny', statusLabel: 'Nytt', canRestoreExpiredBlog: false }] : [pendingBlog]);
+      await route.fulfill({ json: { items, weakItems: [], autoArchivedCount: 0 } });
+    });
+    await page.route('**/api/admin/blog-drafts', async (route) => {
+      expect(route.request().method()).toBe('PATCH');
+      restores.push(route.request().postDataJSON());
+      restored = true;
+      await route.fulfill({ json: { ok: true } });
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${E2E_PAGE}?fane=blogg`, { waitUntil: 'networkidle' });
+    const archiveLink = page.getByTestId('blog-queue-link-archive');
+    const pendingLink = page.getByTestId('blog-queue-link-pending');
+    await expect(archiveLink).toHaveAttribute('href', `${E2E_PAGE}?fane=godkjenning&type=blogginnlegg&view=archive`);
+    await expect(pendingLink).toHaveAttribute('href', `${E2E_PAGE}?fane=godkjenning&type=blogginnlegg&view=pending`);
+    await expect(archiveLink).toContainText('ikke publisering');
+    await archiveLink.click();
+    const archiveButton = page.getByTestId('godkjenning-queue-view-archive');
+    const pendingButton = page.getByTestId('godkjenning-queue-view-pending');
+    const expiredRestore = page.getByTestId('godkjenning-restore-blogginnlegg--e2e-expired-blog');
+    const rejectedRow = page.getByTestId('godkjenning-queue-row-blogginnlegg--e2e-rejected-blog');
+    const pendingRow = page.getByTestId('godkjenning-queue-row-blogginnlegg--900002');
+    await expect(archiveButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(expiredRestore).toBeVisible();
+    await expect(rejectedRow).toBeVisible();
+    await expect(rejectedRow.getByRole('button', { name: 'Gjenopprett' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Type · Blogginnlegg' })).toBeVisible();
+    await expect(pendingRow).toHaveCount(0);
+    expect(reads[0]).toEqual({ type: 'blogginnlegg', view: 'archive' });
+    await page.goBack();
+    await expect(archiveLink).toBeVisible();
+    await page.goForward();
+    await expect(expiredRestore).toBeVisible();
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(expiredRestore).toBeVisible();
+    await expect(archiveButton).toHaveAttribute('aria-pressed', 'true');
+    await pendingButton.click();
+    await expect(page).toHaveURL(/view=pending/);
+    await expect(pendingRow).toBeVisible();
+    await expect(expiredRestore).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL(/view=archive/);
+    await expect(expiredRestore).toBeVisible();
+    await page.goForward();
+    await expect(page).toHaveURL(/view=pending/);
+    await expect(pendingRow).toBeVisible();
+    await page.goBack();
+    await expect(expiredRestore).toBeVisible();
+    expect(writes).toEqual([]);
+    await expiredRestore.click();
+    await expect(rejectedRow).toBeVisible();
+    await expect(expiredRestore).toHaveCount(0);
+    expect(restores).toEqual([{ action: 'restore', id: 'e2e-expired-blog', expectedAt: version }]);
+    expect(writes).toEqual(['PATCH /api/admin/blog-drafts']);
+    await pendingButton.click();
+    await expect(page.getByTestId('godkjenning-open-blogginnlegg--e2e-expired-blog')).toBeVisible();
+
+    // Blog tab's other entry point navigates directly to pending.
+    await page.goto(`${E2E_PAGE}?fane=blogg`, { waitUntil: 'networkidle' });
+    await pendingLink.click();
+    await expect(pendingRow).toBeVisible();
+    await expect(pendingButton).toHaveAttribute('aria-pressed', 'true');
+    expect(writes).toHaveLength(1);
+  });
+
+  test('visningsbytte beholder type, item, pollId og id i dyplenker', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const params = new URLSearchParams({
+      fane: 'godkjenning', type: 'blogginnlegg', view: 'archive', item: 'blogginnlegg:900002',
+      pollId: 'e2e-poll-keep', id: 'e2e-id-keep',
+    });
+    await page.goto(`${E2E_PAGE}?${params.toString()}`, { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('godkjenning-review-pane')).toBeVisible();
+    await page.getByTestId('godkjenning-queue-view-pending').click();
+    await expect(page).toHaveURL(/view=pending/);
+    for (const key of ['fane', 'type', 'item', 'pollId', 'id']) {
+      expect(new URL(page.url()).searchParams.get(key)).toBe(params.get(key));
+    }
+    await page.goBack();
+    await expect(page.getByTestId('godkjenning-queue-view-archive')).toHaveAttribute('aria-pressed', 'true');
+    for (const key of ['fane', 'type', 'item', 'pollId', 'id']) {
+      expect(new URL(page.url()).searchParams.get(key)).toBe(params.get(key));
+    }
+  });
+
   test('godkjenning i studio og gammel kø krever admininnlogging', async ({ request, baseURL }) => {
     const base = baseURL ?? process.env.PLAYWRIGHT_BASE_URL;
     test.skip(!base, 'Mangler PLAYWRIGHT_BASE_URL');
     for (const path of [
       '/dashboard/admin/innhold/publiseringsstudio?fane=godkjenning&type=vurdering&item=sammendrag%3A900001',
       '/dashboard/admin/godkjenning?type=vurdering&item=sammendrag%3A900001',
+      '/dashboard/admin/innhold/publiseringsstudio?fane=godkjenning&type=blogginnlegg&view=archive',
+      '/dashboard/admin/godkjenning?type=blogginnlegg&view=archive',
     ]) {
       const response = await request.get(new URL(path, base).toString(), { maxRedirects: 0 });
       expect(response.status()).toBe(307);
@@ -185,6 +305,15 @@ test.describe('Admin utkastkø (samlet kø)', () => {
       expect(target.pathname).toBe('/auth/login');
       expect(target.searchParams.get('next')).toBe(path);
     }
+    // These are unauthenticated probes against the test admin server only.
+    const read = await request.get(new URL('/api/admin/redaksjonspult/queue?type=blogginnlegg&view=archive', base).toString());
+    expect(read.status()).toBe(401);
+    expect(await read.json()).toMatchObject({ error: 'Du må være logget inn' });
+    const restore = await request.patch(new URL('/api/admin/blog-drafts', base).toString(), {
+      data: { action: 'restore', id: 'e2e-nonexistent-unauthenticated', expectedAt: '2026-12-20T09:00:00Z' },
+    });
+    expect(restore.status()).toBe(401);
+    expect(await restore.json()).toMatchObject({ error: 'Du må være logget inn' });
   });
 
   test('desktop: filtrer, split-view, godkjenn/avvis og batch-godkjenn sammendrag', async ({
