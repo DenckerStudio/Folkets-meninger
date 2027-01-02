@@ -177,7 +177,7 @@ test.describe('Publiseringsstudio SoMe-innboks (mobil)', () => {
     await expect(sheet.getByTestId('some-draft-editor-primary')).toHaveText(/Send til utkastkø/);
 
     const edited = 'Oppdatert SoMe-tekst fra Playwright-test.';
-    await sheet.locator('#some-body').fill(edited);
+    await sheet.getByLabel('Del 1', { exact: true }).fill(edited);
 
     await sheet.getByTestId('some-draft-editor-overflow').click();
     await expect(page.getByRole('menuitem', { name: 'Lagre utkast' })).toBeVisible();

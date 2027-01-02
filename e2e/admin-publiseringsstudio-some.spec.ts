@@ -141,3 +141,69 @@ test.describe('Publiseringsstudio SoMe lagring og Postiz', () => {
     );
   });
 });
+test.describe('Publiseringsstudio presise utkastlenker', () => {
+  const secondId = '22222222-2222-4222-8222-222222222222';
+  const olderId = '33333333-3333-4333-8333-333333333333';
+  const archivedId = '44444444-4444-4444-8444-444444444444';
+  const absentId = '55555555-5555-4555-8555-555555555555';
+  let mutations: string[] = [];
+  test.beforeEach(async ({ page }) => {
+    mutations = [];
+    test.skip(process.env.FM_PUBLISHING_STUDIO_E2E_SOME !== '1', 'Opt-in synthetic fixture');
+    // These tests only navigate and read. Block every write to the existing studio APIs.
+    await page.route('**/api/admin/publishing-studio/**', route => {
+      if (route.request().method() !== 'GET') {
+        mutations.push(route.request().method());
+        return route.abort();
+      }
+      return route.fulfill({ json: { drafts: [], suggestions: [], jobs: [], picks: [] } });
+    });
+  });
+  test.afterEach(() => { expect(mutations).toEqual([]); });
+
+  test('SoMe link selects exact second or older draft on desktop; normal entry remains first', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(E2E_PATH);
+    await expect(page.getByLabel('Del 1')).toHaveValue('E2E-test: Stortingssak med full setning.');
+    await page.goto(E2E_PATH+'?fane=some&utkast='+secondId);
+    await expect(page.getByLabel('Del 1')).toHaveValue('Andre utkast: korrekt valgt sosialtekst.');
+    await page.goto(E2E_PATH+'?fane=some&utkast='+olderId);
+    await expect(page.getByLabel('Del 1')).toHaveValue('Eldre utkast: funnet utenfor listen.');
+    await page.goBack();
+    await expect(page.getByLabel('Del 1')).toHaveValue('Andre utkast: korrekt valgt sosialtekst.');
+    await page.reload();
+    await expect(page.getByLabel('Del 1')).toHaveValue('Andre utkast: korrekt valgt sosialtekst.');
+  });
+
+  test('mobile deep link opens exact editor with accessible name', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(E2E_PATH+'?fane=some&utkast='+secondId);
+    const sheet = page.getByRole('dialog', { name:'Rediger SoMe-utkast' });
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByLabel('Del 1')).toHaveValue('Andre utkast: korrekt valgt sosialtekst.');
+  });
+
+  test('newsletter exact second and older links open correct subject, not first row', async ({ page }) => {
+    await page.goto(E2E_PATH+'?fane=nyhetsbrev&utkast='+secondId);
+    await expect(page.getByLabel('Emnelinje')).toHaveValue('Andre nyhetsbrev');
+    await page.goto(E2E_PATH+'?fane=nyhetsbrev&utkast='+olderId);
+    await expect(page.getByLabel('Emnelinje')).toHaveValue('Eldre nyhetsbrev utenfor listen');
+    await page.goto(E2E_PATH+'?fane=nyhetsbrev');
+    await expect(page.getByLabel('Emnelinje')).toHaveValue('Første nyhetsbrev');
+  });
+
+  test('missing, archived, invalid and ambiguous links select no alternative draft', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    for (const tab of ['some','nyhetsbrev']) {
+      for (const target of [absentId, archivedId, 'bad-id', secondId+'&utkast='+olderId]) {
+        await page.goto(E2E_PATH+'?fane='+tab+'&utkast='+target);
+        await expect(page.getByText('Ingen andre utkast er valgt.', { exact:false })).toBeVisible();
+        await expect(page.getByLabel(tab === 'some' ? 'Del 1' : 'Emnelinje')).toHaveCount(0);
+      }
+    }
+    // The only path from the invalid entry to another draft is deliberate selection.
+    await page.getByRole('button', { name: /Første nyhetsbrev/ }).click();
+    await expect(page.getByLabel('Emnelinje')).toHaveValue('Første nyhetsbrev');
+    await expect(page.getByText('Ingen andre utkast er valgt.', { exact:false })).toHaveCount(0);
+  });
+});
