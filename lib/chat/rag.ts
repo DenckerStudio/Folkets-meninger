@@ -20,6 +20,7 @@ import {
   searchChunksByVector,
   type QueryVectorizer,
   type VectorSearchClient,
+  type VectorChunk,
 } from '@/lib/chat/vector-search';
 import {
   rerankCandidates,
@@ -65,20 +66,33 @@ export type ChatIssueHit = {
   ferdigbehandlet: boolean | null;
 };
 
-/** Document title/kind live in `document_chunks.metadata`; tolerate any shape. */
+function safeSourceUrl(value: unknown): string | null {
+  if (typeof value !== 'string' || !value.trim() || value.length > 2048) return null;
+  try {
+    const url = new URL(value.trim());
+    return (url.protocol === 'https:' || url.protocol === 'http:') &&
+      !url.username && !url.password ? value.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Document title/kind and source URL come from this exact chunk's metadata. */
 function chunkProvenance(metadata: unknown): {
   documentTitle: string | null;
   documentKind: string | null;
+  sourceUrl: string | null;
 } {
   if (!metadata || typeof metadata !== 'object') {
-    return { documentTitle: null, documentKind: null };
+    return { documentTitle: null, documentKind: null, sourceUrl: null };
   }
-  const meta = metadata as { document_title?: unknown; document_kind?: unknown };
+  const meta = metadata as { document_title?: unknown; document_kind?: unknown; source_url?: unknown };
   const title = typeof meta.document_title === 'string' ? meta.document_title.trim() : '';
   const kind = typeof meta.document_kind === 'string' ? meta.document_kind.trim() : '';
   return {
     documentTitle: title || null,
     documentKind: kind || null,
+    sourceUrl: safeSourceUrl(meta.source_url),
   };
 }
 
@@ -368,7 +382,11 @@ export function mergeChunks(
   return out;
 }
 
-export function mapHybridChunkRow(row: Record<string, unknown>): ChatDocumentChunk | null {
+export function mapHybridChunkRow(row: Record<string, unknown>, expectedIssueId?: string): ChatDocumentChunk | null {
+  // The hybrid RPC also supports global and hearing searches. For case-specific
+  // retrieval, require the returned case identity and exclude hearing chunks.
+  if (expectedIssueId !== undefined &&
+      (row.issue_id !== expectedIssueId || row.hearing_document_id !== null)) return null;
   const content = normalizeChunkText(String(row.content ?? ''));
   if (!content) return null;
   const documentId = String(row.document_id ?? '');
@@ -376,8 +394,7 @@ export function mapHybridChunkRow(row: Record<string, unknown>): ChatDocumentChu
   const fused = Number(row.score_fused ?? 0);
   const lexical = row.score_lexical != null ? Number(row.score_lexical) : null;
   const rank = Number.isFinite(fused) && fused > 0 ? fused : lexical ?? 0;
-  const sourceUrl =
-    typeof row.source_url === 'string' && row.source_url.trim() ? row.source_url.trim() : null;
+  const sourceUrl = safeSourceUrl(row.source_url);
   const documentTitle =
     typeof row.document_title === 'string' && row.document_title.trim()
       ? row.document_title.trim()
@@ -446,7 +463,7 @@ async function searchChunksHybrid(
     }
     if (!Array.isArray(data)) return null;
     const mapped = data.flatMap((row) => {
-      const chunk = mapHybridChunkRow(row as Record<string, unknown>);
+      const chunk = row && typeof row === 'object' ? mapHybridChunkRow(row as Record<string, unknown>, issueId) : null;
       return chunk ? [chunk] : [];
     });
     if (mapped.length === 0) return [];
@@ -485,7 +502,7 @@ async function searchChunksLexical(
   const mapped = data.flatMap((row) => {
     const rowIssueId = String(row.issue_id ?? '').trim();
     // Defense in depth: never surface a chunk that is not for this sak.
-    if (rowIssueId && rowIssueId !== issueId) return [];
+    if (rowIssueId !== issueId) return [];
     const content = normalizeChunkText(String(row.content ?? ''));
     if (!content) return [];
     const rank = rankChunkForSak(content, issue, query);
@@ -496,7 +513,6 @@ async function searchChunksLexical(
         chunkIndex: Number(row.chunk_index ?? 0),
         content,
         ...chunkProvenance(row.metadata),
-        sourceUrl: null,
         rank,
       },
     ];
@@ -552,53 +568,81 @@ async function searchChunks(
   );
   if (!semantic || semantic.length === 0) return finish(primary);
 
-  // bge-m3 (1024-dim) semantic hits merged under hybrid / lexical primary.
-  const provenance = await loadChunkProvenance(
-    supabase,
-    [...new Set(semantic.map((chunk) => chunk.documentId))],
-  );
-
-  const merged = mergeChunks(
-    semantic.map((chunk) => ({
-      documentId: chunk.documentId,
-      chunkIndex: chunk.chunkIndex,
-      content: chunk.content,
-      rank: chunk.similarity,
-      sourceUrl: null,
-      ...(provenance.get(chunk.documentId) ?? {}),
-    })),
-    primary,
-    maxChunks,
-  );
-
-  return finish(merged);
+  // The RPC supplies the immutable row ID. Re-read only these exact rows
+  // with the session's visibility; a document ID alone is not a case identity.
+  const verified = await loadVerifiedSemanticChunks(supabase, issue.id, semantic, primary);
+  return finish(mergeChunks(verified, primary, maxChunks));
 }
 
-/** Fetch document title/kind for a set of document ids in one query. */
-async function loadChunkProvenance(
-  supabase: ChatRagClient,
-  documentIds: string[],
-): Promise<Map<string, { documentTitle: string | null; documentKind: string | null }>> {
-  const map = new Map<string, { documentTitle: string | null; documentKind: string | null }>();
-  const ids = [...new Set(documentIds.filter(Boolean))];
-  if (ids.length === 0) return map;
-
-  const { data, error } = await supabase
-    .from('document_chunks')
-    .select('document_id, metadata')
-    .in('document_id', ids)
-    .is('hearing_document_id', null)
-    .limit(ids.length * 12);
-
-  if (error || !Array.isArray(data)) return map;
-
-  for (const row of data) {
-    const id = String(row.document_id ?? '');
-    if (!id || map.has(id)) continue;
-    const { documentTitle, documentKind } = chunkProvenance(row.metadata);
-    map.set(id, { documentTitle, documentKind });
+/**
+ * Bind each vector hit to the same case, exact row, position and text before
+ * attaching provenance. An old ID or a changed body cannot borrow the
+ * metadata of another association in the shared parliamentary transcript.
+ * This does not itself prove the historical association's substantive scope.
+ */
+export function bindSemanticChunkRows(
+  issueId: string,
+  hits: readonly VectorChunk[],
+  rows: readonly unknown[],
+  primary: readonly ChatDocumentChunk[] = [],
+): ChatDocumentChunk[] {
+  const byId = new Map<string, Record<string, unknown>>();
+  const duplicateIds = new Set<string>();
+  for (const value of rows) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+    const row = value as Record<string, unknown>;
+    if (typeof row.id !== 'string') continue;
+    if (byId.has(row.id)) duplicateIds.add(row.id);
+    byId.set(row.id, row);
   }
-  return map;
+  const seen = new Set<string>();
+  const out: ChatDocumentChunk[] = [];
+  for (const hit of hits) {
+    const row = byId.get(hit.id);
+    if (!row || duplicateIds.has(hit.id) || seen.has(hit.id) ||
+      row.issue_id !== issueId || row.hearing_document_id !== null ||
+      row.document_id !== hit.documentId || row.chunk_index !== hit.chunkIndex ||
+      typeof row.content !== 'string' || normalizeChunkText(row.content) !== hit.content) continue;
+    seen.add(hit.id);
+    const provenance = chunkProvenance(row.metadata);
+    const samePrimary = primary.find(c => c.documentId === hit.documentId &&
+      c.chunkIndex === hit.chunkIndex && c.content === hit.content);
+    out.push({
+      documentId: hit.documentId,
+      chunkIndex: hit.chunkIndex,
+      content: hit.content,
+      rank: hit.similarity,
+      documentTitle: provenance.documentTitle ?? samePrimary?.documentTitle ?? null,
+      documentKind: provenance.documentKind ?? samePrimary?.documentKind ?? null,
+      sourceUrl: provenance.sourceUrl ?? safeSourceUrl(samePrimary?.sourceUrl),
+    });
+  }
+  return out;
+}
+
+export async function loadVerifiedSemanticChunks(
+  supabase: ChatRagClient,
+  issueId: string,
+  hits: readonly VectorChunk[],
+  primary: readonly ChatDocumentChunk[],
+): Promise<ChatDocumentChunk[]> {
+  const ids = [...new Set(hits.map(hit => hit.id))];
+  if (ids.length === 0) return [];
+  try {
+    const { data, error } = await supabase
+      .from('document_chunks')
+      .select('id, issue_id, document_id, chunk_index, content, metadata, hearing_document_id')
+      .eq('issue_id', issueId)
+      .in('id', ids)
+      .is('hearing_document_id', null)
+      .limit(ids.length);
+    if (error || !Array.isArray(data)) return [];
+    return bindSemanticChunkRows(issueId, hits, data, primary);
+  } catch {
+    // Keep the already available hybrid/lexical results rather than inventing
+    // provenance or treating a stale semantic hit as evidence.
+    return [];
+  }
 }
 
 async function loadAiSummaryText(

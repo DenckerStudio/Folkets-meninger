@@ -103,7 +103,7 @@ async function main() {
       assert.equal(fn, 'match_issue_document_chunks_v2');
       rpcArgs = args;
       return {
-        data: [{ document_id: 'd1', chunk_index: 2, content: '  innhold  ', similarity: 0.87 }],
+        data: [{ id: '11111111-1111-4111-8111-111111111111', document_id: 'd1', chunk_index: 2, content: '  innhold  ', similarity: 0.87 }],
         error: null,
       };
     },
@@ -113,11 +113,21 @@ async function main() {
     queryEmbedding: v2Vector(),
   });
   assert.equal(hits?.length, 1);
+  assert.equal(hits![0].id, '11111111-1111-4111-8111-111111111111');
   assert.equal(hits![0].documentId, 'd1');
   assert.equal(hits![0].content, 'innhold');
   assert.equal(rpcArgs!.p_issue_id, '200365');
   assert.equal((rpcArgs!.p_query_embedding as number[]).length, VECTOR_V2_DIMENSIONS);
   assert.equal(rpcArgs!.p_match_count, 5);
+
+  const invalidResult = { rpc: async () => ({ data: [
+    { document_id: 'd1', chunk_index: 2, content: 'missing row id', similarity: 0.8 },
+    { id: 'no-uuid', document_id: 'd1', chunk_index: 2, content: 'invalid id', similarity: 0.8 },
+    { id: '11111111-1111-4111-8111-111111111111', document_id: 'd1', chunk_index: -1, content: 'invalid index', similarity: 0.8 },
+    { id: '11111111-1111-4111-8111-111111111111', document_id: 'd1', chunk_index: 1, content: 'bad similarity', similarity: '0.8' },
+  ], error: null }) } as unknown as VectorSearchClient;
+  assert.deepEqual(await searchChunksByVector(invalidResult, '200365', 'q', 5,
+    { queryEmbedding: v2Vector() }), []);
 
   const rpcError = {
     rpc: async () => ({ data: null, error: { message: 'permission denied' } }),
