@@ -52,15 +52,28 @@ export function embedQueryApiUrl(baseUrl: string): string | null {
 export function readBgeQueryVector(payload: unknown): number[] | null {
   if (!payload || typeof payload !== 'object') return null;
   const record = payload as { embedding?: unknown; embeddings?: unknown };
-  const raw = Array.isArray(record.embeddings) && Array.isArray(record.embeddings[0])
-    ? (record.embeddings[0] as unknown[])
-    : Array.isArray(record.embedding)
-      ? record.embedding
-      : null;
-  if (!raw || raw.length === 0) return null;
-  const vector = raw.map((value) => (typeof value === 'number' ? value : Number(value)));
-  if (vector.some((value) => !Number.isFinite(value))) return null;
-  return vector.length === VECTOR_V2_DIMENSIONS ? vector : null;
+  // A single input must produce exactly one vector. Do not coerce null,
+  // booleans or numeric strings: a malformed response could otherwise become
+  // a plausible but unrelated query vector. pgvector stores float32 values.
+  if (record.embeddings !== undefined && record.embedding !== undefined) return null;
+  const raw: unknown = record.embeddings !== undefined
+    ? Array.isArray(record.embeddings) && record.embeddings.length === 1
+      ? record.embeddings[0]
+      : null
+    : record.embedding;
+  if (!Array.isArray(raw) || raw.length !== VECTOR_V2_DIMENSIONS) return null;
+  const vector: number[] = [];
+  let squaredNorm = 0;
+  for (const value of raw) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+    const stored = Math.fround(value);
+    if (!Number.isFinite(stored)) return null;
+    squaredNorm += stored * stored;
+    vector.push(value);
+  }
+  // Cosine needs a nonzero, finite float32 squared norm. Stay well away
+  // from underflow/overflow when pgvector accumulates the squared values.
+  return squaredNorm >= 1e-30 && squaredNorm <= 1e30 ? vector : null;
 }
 
 export type CentralQueryEmbedOptions = {
