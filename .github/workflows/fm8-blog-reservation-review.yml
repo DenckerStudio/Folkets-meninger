@@ -1,0 +1,43 @@
+name: FM8 reservation review PostgreSQL
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/fm8-blog-reservation-review.yml'
+      - 'scripts/test-blog-draft-reservation-postgres.mjs'
+      - 'docs/architecture/blog-draft-reservation-review*'
+      - 'docs/architecture/blog-draft-reservation-postgres-harness.md'
+      - 'lib/blog/blog-draft-reservation-review.pglite.test.ts'
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-postgres-reservation-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fm_reservation_ci_owner
+          POSTGRES_PASSWORD: fm-reservation-ci-only-not-a-secret
+          POSTGRES_DB: fm_blog_reservation_${{ github.run_id }}_${{ github.run_attempt }}
+        ports:
+          - 54329:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Review SQL on dedicated ephemeral PostgreSQL service
+        run: node scripts/test-blog-draft-reservation-postgres.mjs
