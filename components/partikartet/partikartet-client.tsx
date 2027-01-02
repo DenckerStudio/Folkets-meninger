@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Loader2, Network } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { SurfaceCard } from '@/components/dashboard/surface-card';
 import { PartikartetAllianserSection } from '@/components/partikartet/partikartet-allianser-section';
@@ -151,9 +151,12 @@ export function PartikartetClient({ parties }: PartikartetClientProps) {
   const partyName = (id: string) => PARTY_LABELS[id] ?? id;
 
   return (
-    <div className="space-y-8" data-testid="partikartet-root">
+    <div className="min-w-0 space-y-6" data-testid="partikartet-root">
       <SurfaceCard className="space-y-4 p-4 sm:p-6">
-        <PartikartetIntro />
+        <div>
+          <h2 className="text-base font-semibold">Velg datagrunnlag</h2>
+          <p className="text-sm text-muted-foreground">Avgrens perioden og sakene som inngår i sammenligningen.</p>
+        </div>
         <PartikartetFiltersBar
           filterOptions={filterOptions}
           disabled={loading}
@@ -163,7 +166,7 @@ export function PartikartetClient({ parties }: PartikartetClientProps) {
           <span>{data.filtersLabel.period}</span>{data.filters.sessionId ? <span>· Sesjon {data.filters.sessionId}</span> : null}{data.filters.committee ? <span>· {data.filters.committee}</span> : null}{data.filters.topic ? <span>· {data.filters.topic}</span> : null}
         </p> : null}
         {data?.methodology ? (
-          <p className="text-sm text-muted-foreground">{data.methodology}</p>
+          <details className="text-sm text-muted-foreground"><summary className="cursor-pointer min-h-11 py-3 font-medium text-foreground">Slik beregnes tallene</summary><p className="pb-2">{data.methodology}</p></details>
         ) : null}
       </SurfaceCard>
 
@@ -191,10 +194,10 @@ export function PartikartetClient({ parties }: PartikartetClientProps) {
           <section aria-labelledby="partikartet-enighet-heading" className="space-y-4">
             <div>
               <h2 id="partikartet-enighet-heading" className="text-lg font-semibold">
-                Enighetskart
+                Enighetsmatrise
               </h2>
               <p className="text-sm text-muted-foreground">
-                Andel felles voteringer der partiene stemte likt (for-for eller mot-mot).{' '}
+                Andel felles voteringer der partiene stemte likt (for-for eller mot-mot). Dette er ikke et geografisk kart eller et mål på politisk samarbeid.{' '}
                 {formatComparableVoteringerIntroNb(data.comparableVoteringer, data.issuesScanned)}
               </p>
             </div>
@@ -236,22 +239,6 @@ export function PartikartetClient({ parties }: PartikartetClientProps) {
         error={pairError}
         onRetry={() => setPairRetry(n=>n+1)}
       />
-    </div>
-  );
-}
-
-function PartikartetIntro() {
-  return (
-    <div className="flex gap-3">
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-muted">
-        <Network className="size-5 text-brand" aria-hidden />
-      </span>
-      <div>
-        <p className="font-medium">Partikartet</p>
-        <p className="text-sm text-muted-foreground">
-          Se hvor ofte partiene stemmer likt på tvers av saker — med filtre på sesjon, komité og tema.
-        </p>
-      </div>
     </div>
   );
 }

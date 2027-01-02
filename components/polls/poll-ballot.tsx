@@ -40,6 +40,8 @@ type PollBallotProps = {
   /** Fast rekkefølge Nei → Blank → Ja; default {@link POLL_BALLOT_CHOICES}. */
   ballotChoices?: readonly PollChoice[];
   progressTone?: 'default' | 'hero';
+  /** Detail page only: re-evaluate server-authorized regional results after a successful vote. */
+  refreshAfterVote?: boolean;
 };
 
 export function PollBallot({
@@ -52,6 +54,7 @@ export function PollBallot({
   guestVoteIntent = false,
   ballotChoices = POLL_BALLOT_CHOICES,
   progressTone = 'default',
+  refreshAfterVote = false,
 }: PollBallotProps) {
   const { user } = useAuth();
   const router = useRouter();
@@ -92,6 +95,8 @@ export function PollBallot({
         isFirstVote: data.isFirstVote === true,
       });
       trackRybbitEvent('poll_vote', { poll_id: pollId });
+      // The server still decides whether county aggregates may be revealed.
+      if (refreshAfterVote) router.refresh();
     } catch {
       setError('En feil oppstod');
     } finally {

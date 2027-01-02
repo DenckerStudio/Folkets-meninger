@@ -7,7 +7,6 @@ import type { CrossBlocSurprise } from '@/lib/partikartet/party-pair-agreement';
 import { partyBlocLabelNb } from '@/lib/partikartet/copy';
 import { PARTY_BLOC } from '@/lib/partikartet/party-pair-agreement';
 import { PARTY_LABELS as PARTY_NAMES } from '@/lib/stortinget-votering-rag';
-import { cn } from '@/lib/utils';
 import { Select } from '@/components/ui/select';
 
 type PartikartetAllianserSectionProps = {
@@ -26,12 +25,10 @@ function partyName(id: string): string {
 function RankList({
   title,
   entries,
-  variant,
   onOpen,
 }: {
   title: string;
   entries: PartikartetPartyRankings['allies'];
-  variant: 'ally' | 'opposite';
   onOpen: (partyId: string) => void;
 }) {
   if (entries.length === 0) {
@@ -49,20 +46,16 @@ function RankList({
           <li key={entry.partyId}>
             <button
               type="button"
-              className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 text-left text-sm transition-colors hover:bg-muted/50"
+              className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 text-left text-sm motion-safe:transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               onClick={() => onOpen(entry.partyId)}
             >
               <span className="flex items-center gap-2 font-medium">
                 <PartyLogo partyName={partyName(entry.partyId)} decorative className="h-5 w-5" />
                 {partyName(entry.partyId)}
               </span>
-              <span
-                className={cn(
-                  'tabular-nums font-semibold',
-                  variant === 'ally' ? 'text-brand' : 'text-brand-accent',
-                )}
-              >
-                {entry.agreementPercent != null ? `${entry.agreementPercent}%` : '–'}
+              <span className="shrink-0 text-right tabular-nums">
+                <span className="block font-semibold">{entry.agreementPercent != null ? `${entry.agreementPercent}%` : '–'}</span>
+                {entry.agreementPercent != null ? <span className="block text-xs text-muted-foreground">{entry.agree} av {entry.comparable}</span> : null}
               </span>
             </button>
           </li>
@@ -96,11 +89,10 @@ export function PartikartetAllianserSection({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 id="partikartet-allianser-heading" className="text-lg font-semibold">
-            Allianser og motpoler
+            Høyest og lavest enighet
           </h2>
           <p className="text-sm text-muted-foreground">
-            De tre høyeste og laveste enighetsgradene for valgt parti, målt på samme voteringer som
-            enighetskartet.
+            De tre høyeste og laveste enighetsgradene for valgt parti i samme datagrunnlag som matrisen. Tallene viser stemmelikhet, ikke inngåtte allianser.
           </p>
         </div>
         <label className="grid gap-1 text-sm sm:min-w-[220px]">
@@ -118,26 +110,23 @@ export function PartikartetAllianserSection({
         </label>
       </div>
 
-      <OverviewCards
-        partyIds={partyIds}
-        rankingsByParty={rankingsByParty}
-        onOpenPair={onOpenPair}
-      />
-
       <div className="grid gap-6 md:grid-cols-2">
         <RankList
-          title="Nærmeste stemmeallierte"
+          title="Høyest stemmelikhet"
           entries={focus?.allies ?? []}
-          variant="ally"
           onOpen={(other) => onOpenPair(focusPartyId, other)}
         />
         <RankList
-          title="Største motpoler"
+          title="Lavest stemmelikhet"
           entries={focus?.opposites ?? []}
-          variant="opposite"
           onOpen={(other) => onOpenPair(focusPartyId, other)}
         />
       </div>
+
+      <details className="rounded-2xl border border-border bg-card p-4">
+        <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">Oversikt for alle partier</summary>
+        <OverviewCards partyIds={partyIds} rankingsByParty={rankingsByParty} onOpenPair={onOpenPair} />
+      </details>
 
       {crossBlocSurprises.length > 0 ? (
         <SurfaceCard className="space-y-3 p-4">
@@ -175,13 +164,13 @@ function OverviewCards({
   onOpenPair: (a: string, b: string) => void;
 }) {
   return (
-    <div className="flex gap-3 overflow-x-auto pb-1 lg:grid lg:grid-cols-3 xl:grid-cols-4">
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {partyIds.map((id) => {
         const ranking = rankingsByParty[id];
         const topAlly = ranking?.allies[0];
         const topOpposite = ranking?.opposites[0];
         return (
-          <SurfaceCard key={id} className="min-w-[200px] space-y-2 p-3">
+          <SurfaceCard key={id} className="min-w-0 space-y-2 p-3">
             <div className="flex items-center gap-2 font-medium">
               <PartyLogo partyName={partyName(id)} decorative className="h-6 w-6" />
               <span className="text-sm">{partyName(id)}</span>
@@ -189,19 +178,19 @@ function OverviewCards({
             {topAlly ? (
               <button
                 type="button"
-                className="block w-full text-left text-xs text-muted-foreground hover:text-foreground"
+                className="block min-h-11 w-full text-left text-sm text-muted-foreground hover:text-foreground"
                 onClick={() => onOpenPair(id, topAlly.partyId)}
               >
-                Nærmest: {partyName(topAlly.partyId)} ({topAlly.agreementPercent}%)
+                Høyest: {partyName(topAlly.partyId)} ({topAlly.agreementPercent}%)
               </button>
             ) : null}
             {topOpposite ? (
               <button
                 type="button"
-                className="block w-full text-left text-xs text-muted-foreground hover:text-foreground"
+                className="block min-h-11 w-full text-left text-sm text-muted-foreground hover:text-foreground"
                 onClick={() => onOpenPair(id, topOpposite.partyId)}
               >
-                Motpol: {partyName(topOpposite.partyId)} ({topOpposite.agreementPercent}%)
+                Lavest: {partyName(topOpposite.partyId)} ({topOpposite.agreementPercent}%)
               </button>
             ) : null}
             <p className="text-[10px] text-muted-foreground">

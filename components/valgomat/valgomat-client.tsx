@@ -11,7 +11,8 @@ import {
 } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ThumbsDown, ThumbsUp } from 'lucide-react';
+import { ChevronDown, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { sectionTabsRowClassName, sectionTabTriggerClassName } from '@/components/dashboard/section-tabs';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { ValgomatConsentPrompt } from '@/components/valgomat/valgomat-consent-prompt';
 import { ValgomatGuestLoginCta } from '@/components/valgomat/valgomat-guest-login-cta';
@@ -114,7 +115,7 @@ function PartyDetailPanel({
   );
 }
 
-function ValgomatResultsView({
+export function ValgomatResultsView({
   data,
   initialTab = 'hjertesaker',
   afterIntro,
@@ -124,7 +125,7 @@ function ValgomatResultsView({
   afterIntro?: ReactNode;
 }) {
   const [activeTab, setActiveTab] = useState<ValgomatTab>(initialTab);
-  const [selectedParty, setSelectedParty] = useState<string | null>(null);
+  const [selectedParty, setSelectedParty] = useState<string | null>(data.partisamsvar[0]?.party_code ?? null);
   const [partyPanelAnnouncement, setPartyPanelAnnouncement] = useState('');
   const tabListId = useId();
   const partyPanelRef = useRef<HTMLDivElement | null>(null);
@@ -169,7 +170,7 @@ function ValgomatResultsView({
     <div
       role="tablist"
       aria-label="Valgomat"
-      className="flex flex-wrap gap-2"
+      className={cn(sectionTabsRowClassName, 'border-b border-border')}
       onKeyDown={handleTabListKeyDown}
     >
       {TABS.map((tab) => {
@@ -185,13 +186,7 @@ function ValgomatResultsView({
             aria-controls={`${tabListId}-panel-${tab.id}`}
             tabIndex={selected ? 0 : -1}
             onClick={() => setActiveTab(tab.id)}
-            className={cn(
-              'min-h-11 rounded-full border px-4 py-2 text-sm font-medium transition-colors',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2',
-              selected
-                ? 'border-brand bg-brand text-white'
-                : 'border-border bg-card text-foreground hover:bg-muted/50',
-            )}
+            className={sectionTabTriggerClassName(selected)}
           >
             {tab.label}
           </button>
@@ -203,12 +198,12 @@ function ValgomatResultsView({
   const activePartyCode =
     selectedParty && data.partisamsvar.some((p) => p.party_code === selectedParty)
       ? selectedParty
-      : (data.partisamsvar[0]?.party_code ?? null);
+      : null;
 
   useEffect(() => {
-    if (!activePartyCode || activeTab !== 'partisamsvar') return;
-    partyPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [activePartyCode, activeTab]);
+    if (!activePartyCode || activeTab !== 'partisamsvar' || !partyPanelAnnouncement) return;
+    partyPanelRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
+  }, [activePartyCode, activeTab, partyPanelAnnouncement]);
 
   if (data.stance_count === 0) {
     return (
@@ -237,10 +232,10 @@ function ValgomatResultsView({
         {partyPanelAnnouncement}
       </p>
 
-      <p className="text-sm text-muted-foreground">
-        Basert på dine egne holdninger (enig/uenig). Dette er en sammenligning med Stortingets
-        partivoteringer — ikke en anbefaling.
-      </p>
+      <div className="rounded-2xl border border-border bg-card p-4 space-y-1">
+        <p className="text-sm font-medium text-foreground">{data.stance_count} registrerte holdninger</p>
+        <p className="text-sm text-muted-foreground">Sammenlign dine egne svar med partienes faktiske voteringer der det finnes et grunnlag. Dette er ikke en anbefaling.</p>
+      </div>
 
       {activeTab === 'hjertesaker' ? (
         <section
@@ -250,6 +245,7 @@ function ValgomatResultsView({
           className="space-y-3"
         >
           <h2 className="text-lg font-semibold text-foreground">Hjertesaker</h2>
+          {data.hjertesaker.length === 0 ? <EmptyState compact title="Ingen hjertesaker å vise" description="Ingen registrerte hjertesaker ble hentet." /> : null}
           <MotionList className="divide-y divide-border overflow-hidden rounded-xl border border-border">
             {data.hjertesaker.map((item) => (
               <MotionListRow id={item.stortinget_issue_id} key={item.stortinget_issue_id}>
@@ -359,6 +355,7 @@ function ValgomatResultsView({
                           {row.comparable === 1 ? 'sak' : 'saker'} stemmer overens
                           {row.agreement_percent !== null ? ` · ${row.agreement_percent} %` : null}
                         </span>
+                        {row.agreement_percent !== null ? <span aria-hidden="true" className="mt-2 block h-1.5 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-brand" style={{ width: `${row.agreement_percent}%` }} /></span> : null}
                         {row.small_sample ? (
                           <span className="mt-1 block text-xs text-amber-800 dark:text-amber-200">
                             Lite grunnlag (færre enn {VALGOMAT_SMALL_SAMPLE_COMPARABLE}{' '}
@@ -366,6 +363,7 @@ function ValgomatResultsView({
                           </span>
                         ) : null}
                       </span>
+                      <ChevronDown aria-hidden="true" className={cn('h-4 w-4 shrink-0 text-muted-foreground motion-safe:transition-transform', expanded && 'rotate-180')} />
                     </button>
                     {expanded ? (
                       <div id={`${detailHeadingId}-panel`}>
@@ -395,7 +393,9 @@ export function ValgomatClient({ initialTab = 'hjertesaker' }: ValgomatClientPro
   const { user, loading: authLoading } = useAuth();
   const [guestPayload, setGuestPayload] = useState<ValgomatPayload | null>(null);
   const [guestRestoreDone, setGuestRestoreDone] = useState(false);
+  const [guestRestoreError, setGuestRestoreError] = useState(false);
   const [fetchState, setFetchState] = useState<FetchState>({ status: 'loading' });
+  const [fetchOwner, setFetchOwner] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
 
   useEffect(() => {
@@ -423,7 +423,9 @@ export function ValgomatClient({ initialTab = 'hjertesaker' }: ValgomatClientPro
       .then(async (res) => {
         const data = (await res.json()) as ValgomatPayload;
         if (!cancelled && res.ok) setGuestPayload(data);
+        else if (!cancelled) setGuestRestoreError(true);
       })
+      .catch(() => { if (!cancelled) setGuestRestoreError(true); })
       .finally(() => {
         if (!cancelled) setGuestRestoreDone(true);
       });
@@ -431,7 +433,7 @@ export function ValgomatClient({ initialTab = 'hjertesaker' }: ValgomatClientPro
     return () => {
       cancelled = true;
     };
-  }, [authLoading, guestPayload, user]);
+  }, [authLoading, guestPayload, user, reloadNonce]);
 
   useEffect(() => {
     if (authLoading || !user) return;
@@ -443,6 +445,7 @@ export function ValgomatClient({ initialTab = 'hjertesaker' }: ValgomatClientPro
         const json = (await res.json()) as ValgomatPayload & { error?: string; code?: string };
         const parsed = parseValgomatApiResponse(res.status, json);
         if (cancelled) return;
+        setFetchOwner(user.id);
         if (parsed.kind === 'consent_required') {
           setFetchState({ status: 'consent_required' });
           return;
@@ -455,6 +458,7 @@ export function ValgomatClient({ initialTab = 'hjertesaker' }: ValgomatClientPro
       })
       .catch(() => {
         if (cancelled) return;
+        setFetchOwner(user.id);
         setFetchState({ status: 'error', message: 'Kunne ikke laste Valgomat' });
       });
 
@@ -504,10 +508,11 @@ export function ValgomatClient({ initialTab = 'hjertesaker' }: ValgomatClientPro
       );
     }
 
+    if (guestRestoreError) return <EmptyState tone="error" title="Kunne ikke hente partisamsvar" description="Svarene dine er ikke slettet. Prøv igjen." action={<button type="button" className="min-h-11 rounded-lg border border-border px-4 font-medium" onClick={() => { setGuestRestoreDone(false); setGuestRestoreError(false); setReloadNonce(n => n + 1); }}>Prøv igjen</button>} />;
     return <ValgomatGuestWizard onResults={setGuestPayload} />;
   }
 
-  if (fetchState.status === 'loading') {
+  if (fetchOwner !== user.id || fetchState.status === 'loading') {
     return (
       <p role="status" className="py-10 text-center text-sm text-muted-foreground">
         Laster valgomat…

@@ -27,6 +27,11 @@ import { BackButton } from '@/components/dashboard/back-button';
 import { DashboardPage } from '@/components/dashboard/dashboard-page';
 import { EmptyState } from '@/components/dashboard/empty-state';
 import { SurfaceCard } from '@/components/dashboard/surface-card';
+import {
+  sectionTabsSurfaceClassName,
+  sectionTabsRowClassName,
+  sectionTabTriggerClassName,
+} from '@/components/dashboard/section-tabs';
 import { getPolitikerRolleInfo } from '@/lib/politiker-roller';
 import { getPartyLogoSrc } from '@/lib/party-logos';
 import { InfoTooltip } from '@/components/ui/info-tooltip';
@@ -404,44 +409,34 @@ export default function PolitikerProfileShell({
 
       <nav
         id={tablistId}
-        className="-mx-1 flex w-full flex-wrap gap-2 overflow-x-auto overscroll-x-contain px-1 pb-1 sm:flex-nowrap"
+        className={cn('min-w-0', sectionTabsSurfaceClassName)}
         aria-label="Politikerseksjoner"
-        role="tablist"
       >
-        {POLITIKER_TABS.map((tab) => {
-          const active = activeTab === tab.id;
-          const Icon = tab.icon;
-          const panelId = `${tablistId}-panel-${tab.id}`;
-          const count = tabCountFor(tab.id, profile, rep);
-          return (
-            <Link
-              key={tab.id}
-              href={`${profileHref}?tab=${tab.id}`}
-              scroll={false}
-              id={`${tablistId}-${tab.id}`}
-              role="tab"
-              aria-selected={active}
-              aria-controls={panelId}
-              aria-current={active ? 'page' : undefined}
-              className={cn(
-                'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2',
-                active
-                  ? 'border-brand/20 bg-brand/10 text-brand'
-                  : 'border-border bg-card text-muted-foreground hover:border-brand/30 hover:text-foreground',
-              )}
-            >
-              <Icon className={cn('h-4 w-4 shrink-0', active ? 'text-brand' : 'text-muted-foreground')} />
-              <span>{tab.label}</span>
-              <TabCountBadge count={count} />
-            </Link>
-          );
-        })}
+        <div className={sectionTabsRowClassName}>
+          {POLITIKER_TABS.map((tab) => {
+            const active = activeTab === tab.id;
+            const count = tabCountFor(tab.id, profile, rep);
+            return (
+              <Link
+                key={tab.id}
+                href={`${profileHref}?tab=${tab.id}`}
+                scroll={false}
+                id={`${tablistId}-${tab.id}`}
+                aria-current={active ? 'page' : undefined}
+                className={sectionTabTriggerClassName(active)}
+              >
+                <span>{tab.label}</span>
+                <TabCountBadge count={count} />
+              </Link>
+            );
+          })}
+        </div>
       </nav>
 
       <div className="min-w-0">
           {activeTab === 'oversikt' ? (
             <div
-              role="tabpanel"
+              role="region"
               id={`${tablistId}-panel-oversikt`}
               aria-labelledby={`${tablistId}-oversikt`}
               className="min-w-0"
@@ -452,7 +447,7 @@ export default function PolitikerProfileShell({
 
           {activeTab === 'stemmer' && stemmerContent ? (
             <div
-              role="tabpanel"
+              role="region"
               id={`${tablistId}-panel-stemmer`}
               aria-labelledby={`${tablistId}-stemmer`}
               className="min-w-0"
@@ -463,7 +458,7 @@ export default function PolitikerProfileShell({
 
           {activeTab === 'sporsmal' ? (
             <section
-              role="tabpanel"
+              role="region"
               id={`${tablistId}-panel-sporsmal`}
               aria-labelledby={`${tablistId}-sporsmal`}
               className="space-y-6"
@@ -510,7 +505,7 @@ export default function PolitikerProfileShell({
 
           {activeTab === 'media' ? (
             <div
-              role="tabpanel"
+              role="region"
               id={`${tablistId}-panel-media`}
               aria-labelledby={`${tablistId}-media`}
               className="min-w-0"
@@ -521,7 +516,7 @@ export default function PolitikerProfileShell({
 
           {activeTab === 'saker' ? (
             <section
-              role="tabpanel"
+              role="region"
               id={`${tablistId}-panel-saker`}
               aria-labelledby={`${tablistId}-saker`}
               className="space-y-6"

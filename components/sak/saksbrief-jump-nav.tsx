@@ -3,6 +3,11 @@
 import { useEffect, useRef, useSyncExternalStore, type MouseEvent } from 'react';
 import { applyMeasuredSakPageTabsHeight, clearSakPageTabsStickyHeight } from '@/lib/layout/site-chrome-css';
 import { cn } from '@/lib/utils';
+import {
+  sectionTabsSurfaceClassName,
+  sectionTabsRowClassName,
+  sectionTabTriggerClassName,
+} from '@/components/dashboard/section-tabs';
 import { parseSakPageTabParam, type SakPageTabId } from '@/lib/sak/sak-page-tabs';
 import { SAKSBRIEF_DOKUMENTER_ANCHOR_ID, sakPageTabPanelId } from '@/lib/sak/anchors';
 import { useContextModuleValidity } from './use-context-module-validity';
@@ -89,18 +94,15 @@ export function SaksbriefJumpNav({
   const activeId = visibleLinks.find((link) => link.id === hash)?.id ??
     visibleLinks.find((link) => link.id === selectedTab)?.id ?? (selectedTab === 'oversikt' ? visibleLinks[0]?.id : undefined);
   return (
-    <nav aria-label="Hopp til deler av saksbriefen" ref={navRef} className={cn('sticky sticky-below-site-header z-30 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85', className)}>
-      <div className="flex gap-4 overflow-x-auto scrollbar-thin sm:gap-6">
+    <nav aria-label="Hopp til deler av saksbriefen" ref={navRef} className={cn('sticky sticky-below-site-header z-30', sectionTabsSurfaceClassName, className)}>
+      <div className={sectionTabsRowClassName}>
         {visibleLinks.map((link) => (
           <a
             key={link.id}
             href={link.href ?? `#${link.id}`}
             onClick={selectLocalSection}
             aria-current={link.id === activeId ? 'location' : undefined}
-            className={cn(
-              'relative inline-flex min-h-11 shrink-0 items-center border-b-2 px-0.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:transition-colors hover:text-brand',
-              link.id === activeId ? 'border-brand text-brand' : 'border-transparent text-muted-foreground',
-            )}
+            className={sectionTabTriggerClassName(link.id === activeId)}
           >
             {link.label}
           </a>

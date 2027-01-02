@@ -189,7 +189,7 @@ export function ValgomatGuestWizard({ onResults }: ValgomatGuestWizardProps) {
           aria-label="Fremdrift i Valgomat"
         >
           <div
-            className="h-full bg-brand transition-all"
+            className="h-full bg-brand motion-safe:transition-all"
             style={{ width: `${Math.round(((index + 1) / deck.length) * 100)}%` }}
           />
         </div>
@@ -216,6 +216,7 @@ export function ValgomatGuestWizard({ onResults }: ValgomatGuestWizardProps) {
                 key={stance}
                 type="button"
                 disabled={computing}
+                aria-pressed={selected}
                 onClick={() => pickStance(stance)}
                 className={cn(
                   'flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl border px-2 py-3 text-xs font-semibold sm:text-sm',

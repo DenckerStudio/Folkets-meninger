@@ -28,7 +28,7 @@ export default function PartikartetPage() {
     <DashboardPage className="mx-auto w-full max-w-6xl">
       <PageHeader
         title="Partikartet"
-        description="Utforsk enighet mellom partiene på tvers av saker — med konkrete voteringer du kan følge videre."
+        description="Sammenlign hvordan partier stemmer i samme voteringer, og se konkrete eksempler fra Stortinget."
       />
       <Suspense
         fallback={

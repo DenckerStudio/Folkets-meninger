@@ -6,6 +6,7 @@ import { SurfaceCard } from '@/components/dashboard/surface-card';
 import { canonicalPairKey, type PartyPairCell } from '@/lib/partikartet/party-pair-agreement';
 import { PARTY_LABELS } from '@/lib/stortinget-votering-rag';
 import { cn } from '@/lib/utils';
+import { validPartikartetPairStats } from '@/lib/partikartet/read-state';
 import { Select } from '@/components/ui/select';
 
 type PartikartetEnighetskartProps = {
@@ -22,15 +23,16 @@ function cellFor(
   b: string,
 ): PartyPairCell | null {
   if (a === b) return null;
-  return matrix[canonicalPairKey(a, b)] ?? null;
+  const cell = matrix[canonicalPairKey(a, b)];
+  return validPartikartetPairStats(cell) ? cell : null;
 }
 
 function heatClass(percent: number | null | undefined): string {
   if (percent == null) return 'bg-muted text-muted-foreground';
   if (percent >= 80) return 'bg-brand/25 text-foreground';
   if (percent >= 60) return 'bg-brand/15 text-foreground';
-  if (percent >= 40) return 'bg-muted text-foreground';
-  return 'bg-brand-accent/20 text-foreground';
+  if (percent >= 40) return 'bg-brand/10 text-foreground';
+  return 'bg-brand/5 text-foreground';
 }
 
 export function PartikartetEnighetskart({
@@ -68,13 +70,14 @@ export function PartikartetEnighetskart({
 
   return (
     <MatrixCard>
+      <p className="px-2 pb-3 text-xs text-muted-foreground">Trykk på et partipar for å se kildegrunnlag. Sterkere farge viser høyere enighet; prosent og antall felles voteringer vises også i tekst.</p>
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[640px] border-collapse text-sm" data-testid="partikartet-matrix">
           <thead>
             <tr>
               <th className="p-2 text-left font-medium text-muted-foreground">Parti</th>
               {partyIds.map((col) => (
-                <th key={col} className="p-1 text-center font-medium">
+                <th key={col} scope="col" className="p-1 text-center font-medium">
                   <span className="sr-only">{partyLabel(col)}</span>
                   <PartyLogo
                     partyName={partyLabel(col)}
@@ -92,7 +95,7 @@ export function PartikartetEnighetskart({
                   <span className="flex items-center gap-2">
                     <PartyLogo partyName={partyLabel(row)} decorative className="h-6 w-6" />
                     <span className="hidden lg:inline">{partyLabel(row)}</span>
-                    <span className="lg:hidden">{row}</span>
+                    <span className="lg:hidden"><span aria-hidden="true">{row}</span><span className="sr-only">{partyLabel(row)}</span></span>
                   </span>
                 </th>
                 {partyIds.map((col) => {
@@ -114,26 +117,27 @@ export function PartikartetEnighetskart({
                       <button
                         type="button"
                         className={cn(
-                          'flex min-h-11 w-full min-w-11 flex-col items-center justify-center rounded-md text-xs font-medium transition-colors',
+                          'flex min-h-11 w-full min-w-11 flex-col items-center justify-center rounded-md text-xs font-medium motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                           heatClass(cell?.agreementPercent),
                           isSelected && 'ring-2 ring-brand ring-offset-2 ring-offset-card',
                         )}
                         onClick={() => onSelectPair(row, col)}
+                        aria-pressed={isSelected}
                         aria-label={`${partyLabel(row)} og ${partyLabel(col)}: ${
                           cell?.agreementPercent != null
-                            ? `${cell.agreementPercent} prosent enighet`
-                            : 'for få voteringer'
+                            ? `${cell.agreementPercent} prosent enighet, ${cell.agree} av ${cell.comparable} felles voteringer`
+                            : cell ? `for få voteringer, ${cell.comparable} felles voteringer` : 'tall ikke tilgjengelige'
                         }`}
                       >
                         {cell?.agreementPercent != null ? (
                           <>
                             <span>{cell.agreementPercent}%</span>
                             <span className="text-[10px] font-normal text-muted-foreground">
-                              n={cell.comparable}
+                              {cell.agree}/{cell.comparable}
                             </span>
                           </>
                         ) : (
-                          <span className="text-muted-foreground">n&lt;3</span>
+                          <span className="text-muted-foreground">{cell ? `${cell.comparable} · for få` : '–'}</span>
                         )}
                       </button>
                     </td>
@@ -185,11 +189,18 @@ export function PartikartetEnighetskart({
                   : '–'}
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
-                enighet · {mobileCell?.comparable ?? 0} felles voteringer
+                {mobileCell?.agreementPercent != null
+                  ? `Enighet i ${mobileCell.agree} av ${mobileCell.comparable} felles voteringer`
+                  : mobileCell ? `For få felles voteringer (${mobileCell.comparable})` : 'Sammenligningstall ikke tilgjengelige'}
               </p>
+              {mobileCell?.agreementPercent != null ? (
+                <div aria-hidden="true" className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
+                  <div className="h-full rounded-full bg-brand" style={{ width: `${mobileCell.agreementPercent}%` }} />
+                </div>
+              ) : null}
               <button
                 type="button"
-                className="mt-4 min-h-11 w-full rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
+                className="mt-4 min-h-11 w-full rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={() => onSelectPair(mobileA, mobileB)}
               >
                 Se detaljer
