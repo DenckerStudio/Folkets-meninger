@@ -87,7 +87,8 @@ test('sakssiden prioriterer tittel og forstÃ¥else, med tilgjengelige detaljer pÃ
     await expect(page.getByText('Hopp til seksjon', { exact: true })).toHaveCount(0);
     await expect(navigation.getByRole('link', { name: 'Oversikt' })).toBeVisible();
     await expect(navigation.getByRole('link', { name: 'Stortinget' })).toBeVisible();
-    await expect(navigation.getByRole('link', { name: 'Konsekvens' })).toBeVisible();
+    await expect(navigation.getByRole('link', { name: 'Konsekvens' })).toHaveCount(0);
+    await expect(navigation.getByRole('link', { name: 'For meg' })).toHaveCount(0);
     await expect(navigation.getByRole('link', { name: 'Dokumenter' })).toHaveAttribute('href', `/dashboard/sak/${SAK_WITH_DATA}?fane=dokumenter#saksbrief-dokumenter`);
     await expect(navigation.getByRole('link', { name: 'Diskusjon' })).toHaveAttribute('href', `/dashboard/sak/${SAK_WITH_DATA}?fane=diskusjon#saksbrief-dokumenter`);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);

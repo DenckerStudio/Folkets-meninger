@@ -26,6 +26,8 @@ import { readAiSummaryFromDb } from '@/lib/ai-summary/service';
 import { publicSakSummaryLead } from '@/lib/ai-summary/sak-summary-fetch';
 import { SakPageActions } from '@/components/sak/sak-page-actions';
 import { parseSakPageTabParam, type SakPageTabId } from '@/lib/sak/sak-page-tabs';
+import { SakContextualModule } from '@/components/sak/sak-contextual-module';
+import { loadRegisteredContextModule } from '@/lib/sak/contextual-module-loader';
 import { buildSakNavigationLinks } from '@/lib/sak/sak-page-navigation';
 import { loadSakArgumentsBundle, sakArgumentsHasContent } from '@/lib/sak/arguments/load-sak-arguments';
 import type { SakArgumentsBundle } from '@/lib/sak/arguments/types';
@@ -80,13 +82,13 @@ import {
 
 export const dynamic = 'force-dynamic';
 async function SakPageNavigation({
-  sakPath, sprak, initialTab, hasStemmekart, argumentsPromise,
+  sakPath, sprak, initialTab, hasStemmekart, argumentsPromise, contextModuleExpiresAt,
 }: {
   sakPath: string; sprak?: string; initialTab: SakPageTabId;
-  hasStemmekart: boolean; argumentsPromise: Promise<SakArgumentsBundle>;
+  hasStemmekart: boolean; argumentsPromise: Promise<SakArgumentsBundle>; contextModuleExpiresAt?: number;
 }) {
   const hasArguments = sakArgumentsHasContent(await argumentsPromise);
-  return <SaksbriefJumpNav links={buildSakNavigationLinks({ sakPath, sprak, hasStemmekart, hasArguments })} initialTab={initialTab} />;
+  return <SaksbriefJumpNav links={buildSakNavigationLinks({ sakPath, sprak, hasStemmekart, hasArguments, contextModuleExpiresAt })} initialTab={initialTab} />;
 }
 
 export async function generateMetadata({
@@ -210,11 +212,12 @@ export default async function SakPage({
   const relatedEvidence = !isDedicatedResearchSak
     ? await loadOfficialRelatedEvidence(resolvedParams.id, detailedContent)
     : null;
-  const [similarIssueLinks, partyPromises] = await Promise.all([
+  const [similarIssueLinks, partyPromises, contextualModule] = await Promise.all([
     relatedEvidence && publishedContent?.similarIssueIds.length
       ? loadPublishedSimilarIssueLinks(relatedEvidence, publishedContent.similarIssueIds)
       : Promise.resolve([]),
     relatedEvidence ? loadPartyPromisesForSak(relatedEvidence) : Promise.resolve([]),
+    loadRegisteredContextModule({ caseId: resolvedParams.id, displayedId: sak.id, displayedStatus: sak.status, displayedNumericStatus: sak.stortingetNumericStatus, metadata: issueMeta, detail: detailedContent, evidence: relatedEvidence }),
   ]);
 
   const storedSummary = summaryRead.status === 'ok' ? summaryRead.summary : null;
@@ -300,7 +303,7 @@ export default async function SakPage({
       : '';
   const henvisningForBrief =
     (sak.henvisning || henvisning || briefDescriptionLead || '').trim() || null;
-  const navInput = { sakPath: routes.sak(sak.id), sprak: requestedSprak ?? undefined, hasStemmekart: !isDedicatedResearchSak };
+  const navInput = { sakPath: routes.sak(sak.id), sprak: requestedSprak ?? undefined, hasStemmekart: !isDedicatedResearchSak, contextModuleExpiresAt: contextualModule?.expiresAtMs };
 
   return (
     <GlossaryPublicScope>
@@ -432,6 +435,7 @@ export default async function SakPage({
             {publishedContent?.tags.length ? <SakPublishedTags tags={publishedContent.tags} /> : null}
           </QuietDisclosure>
         ) : null}
+        {contextualModule ? <SakContextualModule module={contextualModule} /> : null}
         {!isDedicatedResearchSak ? (
           <div id={SAKSBRIEF_FOLKET_ANCHOR_ID} className="scroll-mt-below-sak-tabs">
             <StanceSection

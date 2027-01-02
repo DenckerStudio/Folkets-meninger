@@ -5,12 +5,14 @@ import { applyMeasuredSakPageTabsHeight, clearSakPageTabsStickyHeight } from '@/
 import { cn } from '@/lib/utils';
 import { parseSakPageTabParam, type SakPageTabId } from '@/lib/sak/sak-page-tabs';
 import { SAKSBRIEF_DOKUMENTER_ANCHOR_ID, sakPageTabPanelId } from '@/lib/sak/anchors';
+import { useContextModuleValidity } from './use-context-module-validity';
 import { waitForElementById } from '@/lib/sak/page-search-nav';
 
 export type SaksbriefJumpLink = {
   id: string;
   label: string;
   href?: string;
+  expiresAtMs?: number;
 };
 
 function subscribe(onChange: () => void) {
@@ -81,13 +83,15 @@ export function SaksbriefJumpNav({
   const location = useSyncExternalStore(subscribe, getLocation, serverLocation);
   const [hash, query] = location ? JSON.parse(location) as [string, string | null] : ['', null];
   const selectedTab = location ? parseSakPageTabParam(query ?? undefined) : initialTab;
-  if (links.length < 2) return null;
-  const activeId = links.find((link) => link.id === hash)?.id ??
-    links.find((link) => link.id === selectedTab)?.id ?? (selectedTab === 'oversikt' ? links[0]?.id : undefined);
+  const contextValid = useContextModuleValidity(links.find(link => link.expiresAtMs != null)?.expiresAtMs);
+  const visibleLinks = contextValid ? links : links.filter(link => link.expiresAtMs == null);
+  if (visibleLinks.length < 2) return null;
+  const activeId = visibleLinks.find((link) => link.id === hash)?.id ??
+    visibleLinks.find((link) => link.id === selectedTab)?.id ?? (selectedTab === 'oversikt' ? visibleLinks[0]?.id : undefined);
   return (
     <nav aria-label="Hopp til deler av saksbriefen" ref={navRef} className={cn('sticky sticky-below-site-header z-30 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85', className)}>
       <div className="flex gap-4 overflow-x-auto scrollbar-thin sm:gap-6">
-        {links.map((link) => (
+        {visibleLinks.map((link) => (
           <a
             key={link.id}
             href={link.href ?? `#${link.id}`}
