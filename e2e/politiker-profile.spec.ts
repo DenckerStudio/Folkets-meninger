@@ -21,10 +21,14 @@ test.describe('Politiker profiles', () => {
     await expect(page.getByRole('heading', { name: /Jonas Gahr Støre/i })).toBeVisible();
     await expect(page.getByText(/^I regjering$/)).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Politikerseksjoner' })).toBeVisible();
-    const tablist = page.getByRole('navigation', { name: 'Politikerseksjoner' });
-    await expect(tablist.getByRole('tab', { name: /Saker & forslag/i })).toBeVisible();
-    const sporsmalTab = tablist.getByRole('tab', { name: /Spørsmål & svar/i });
+    const sectionNav = page.getByRole('navigation', { name: 'Politikerseksjoner' });
+    await expect(sectionNav.getByRole('link', { name: /Saker & forslag/i })).toBeVisible();
+    const sporsmalTab = sectionNav.getByRole('link', { name: /Spørsmål & svar/i });
     await expect(sporsmalTab).toBeVisible();
+    await expect(sectionNav.getByRole('link', { name: 'Oversikt' })).toHaveAttribute('aria-current', 'page');
+    await expect(sporsmalTab).toHaveAttribute('href', '/dashboard/politikere/JGS?tab=sporsmal');
+    await expect(page.getByRole('tablist', { name: 'Politikerseksjoner' })).toHaveCount(0);
+    expect(await sporsmalTab.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
 
     const tabBadge = await sporsmalTab.locator('span.rounded-full').last().textContent();
     const kpiCount = await page

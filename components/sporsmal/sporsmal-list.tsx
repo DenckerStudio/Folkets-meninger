@@ -14,6 +14,7 @@ import {
   type StortingetSporsmal,
 } from '@/lib/stortinget-sporsmal';
 import { EmptyState } from '@/components/dashboard/empty-state';
+import { SurfaceCard } from '@/components/dashboard/surface-card';
 import { dashboardControlClass, dashboardSearchClass } from '@/components/dashboard/filter-field';
 import { Pagination } from '@/components/ui/pagination';
 import {
@@ -144,7 +145,7 @@ export default function SporsmalList({ sporsmal, type, sesjonId, sakBySporsmalId
     const statusLabel = getSporsmalSecondaryStatusLabel(item.status, { besvart });
 
     return (
-      <div key={String(item.id ?? idx)} className="px-6 py-4 hover:bg-muted/50 transition-colors">
+      <div key={String(item.id ?? idx)} className="min-w-0 px-4 py-4 hover:bg-muted/30 motion-safe:transition-colors sm:px-6">
         <div className="flex flex-wrap items-center gap-2 mb-1">
           {item.sporsmal_nummer != null && (
             <span className="text-xs font-medium text-muted-foreground">#{item.sporsmal_nummer}</span>
@@ -167,9 +168,9 @@ export default function SporsmalList({ sporsmal, type, sesjonId, sakBySporsmalId
         {item.id ? (
           <Link
             href={routes.sporsmalDetail(String(item.id))}
-            className="text-sm font-semibold text-foreground hover:text-brand line-clamp-2"
+            className="flex min-h-11 items-center rounded-sm text-sm font-semibold text-foreground hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {title}
+            <span className="line-clamp-2 break-words">{title}</span>
           </Link>
         ) : (
           <div className="text-sm font-semibold text-foreground line-clamp-2">{title}</div>
@@ -179,7 +180,7 @@ export default function SporsmalList({ sporsmal, type, sesjonId, sakBySporsmalId
             <span>
               Fra{' '}
               {item.sporsmal_fra?.id ? (
-                <Link href={routes.politiker(item.sporsmal_fra.id)} className="text-brand hover:underline">
+                <Link href={routes.politiker(item.sporsmal_fra.id)} className="inline-flex min-h-11 items-center text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   {fraNavn}
                 </Link>
               ) : (
@@ -208,10 +209,11 @@ export default function SporsmalList({ sporsmal, type, sesjonId, sakBySporsmalId
     <div className="space-y-6">
       <SporsmalTypeTabs activeType={type} sesjonId={sesjonId} />
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2" aria-label="Tema" role="group">
         <Link
           href={buildSporsmalAlleTemaHref(type, sesjonId, new URLSearchParams(searchParams.toString()))}
           onClick={(event) => {
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             event.preventDefault();
             pushParams((params) => {
               params.delete('tema');
@@ -253,7 +255,7 @@ export default function SporsmalList({ sporsmal, type, sesjonId, sakBySporsmalId
       </div>
 
       <form
-        className="flex flex-col md:flex-row gap-3"
+        className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3"
         onSubmit={(event) => {
           event.preventDefault();
           pushParams((params) => {
@@ -264,7 +266,7 @@ export default function SporsmalList({ sporsmal, type, sesjonId, sakBySporsmalId
           });
         }}
       >
-        <div className="relative flex-1">
+        <div className="relative min-w-0 sm:col-span-2 lg:col-span-3">
           <Search
             className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
             aria-hidden
@@ -290,7 +292,7 @@ export default function SporsmalList({ sporsmal, type, sesjonId, sakBySporsmalId
             })
           }
           aria-label="Filtrer på parti"
-          className={dashboardControlClass('md:w-44')}
+          className={dashboardControlClass('w-full min-w-0')}
         >
           <option value="">Alle parti</option>
           {parties.map((party) => (
@@ -310,7 +312,7 @@ export default function SporsmalList({ sporsmal, type, sesjonId, sakBySporsmalId
             })
           }
           aria-label="Filtrer på representant"
-          className={dashboardControlClass('md:w-52')}
+          className={dashboardControlClass('w-full min-w-0')}
         >
           <option value="">Alle representanter</option>
           {representatives.map((rep) => (
@@ -331,7 +333,7 @@ export default function SporsmalList({ sporsmal, type, sesjonId, sakBySporsmalId
             })
           }
           aria-label="Filtrer på svarstatus"
-          className={dashboardControlClass('md:w-auto')}
+          className={dashboardControlClass('w-full min-w-0')}
         >
           <option value="alle">Alle</option>
           <option value="besvart">Besvart</option>
@@ -355,8 +357,8 @@ export default function SporsmalList({ sporsmal, type, sesjonId, sakBySporsmalId
         )}
       </form>
 
-      <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
-        <div className="px-6 py-4 border-b border-border text-sm text-muted-foreground">
+      <SurfaceCard padded={false} className="min-w-0 overflow-hidden">
+        <div className="border-b border-border px-4 py-3 text-sm text-muted-foreground sm:px-6">
           {filtered.length} av {sporsmal.length} spørsmål · side {paginated.page} av {paginated.totalPages}
         </div>
         {pageItems.length === 0 ? (
@@ -387,7 +389,7 @@ export default function SporsmalList({ sporsmal, type, sesjonId, sakBySporsmalId
           <div className="divide-y divide-border">
             {groups.map(([theme, items]) => (
               <section key={theme}>
-                <div className="px-6 py-3 bg-muted/40 text-sm font-semibold text-foreground">{theme}</div>
+                <h2 className="bg-muted/40 px-4 py-3 text-sm font-semibold text-foreground sm:px-6">{theme}</h2>
                 <div className="divide-y divide-border">{items.map((item, idx) => renderRow(item, idx))}</div>
               </section>
             ))}
@@ -395,7 +397,7 @@ export default function SporsmalList({ sporsmal, type, sesjonId, sakBySporsmalId
         ) : (
           <div className="divide-y divide-border">{pageItems.map((item, idx) => renderRow(item, idx))}</div>
         )}
-        <div className="px-6 py-4 border-t border-border">
+        <div className="border-t border-border px-4 py-4 sm:px-6">
           <Pagination
             currentPage={paginated.page}
             totalPages={paginated.totalPages}
@@ -408,7 +410,7 @@ export default function SporsmalList({ sporsmal, type, sesjonId, sakBySporsmalId
             ariaLabel="Paginering for spørsmål"
           />
         </div>
-      </div>
+      </SurfaceCard>
     </div>
   );
 }

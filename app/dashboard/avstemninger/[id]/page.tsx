@@ -8,6 +8,10 @@ import { DashboardPage } from '@/components/dashboard/dashboard-page';
 import { PageHeader } from '@/components/page-header';
 import { HistoricalPollBackground } from '@/components/polls/historical-poll-background';
 import { hasHistoricalPollBackground, HISTORICAL_POLL_DESCRIPTION } from '@/lib/polls/historical-background';
+import { PollJourneyBackgroundSections } from '@/components/polls/poll-journey-background';
+import { PollJourneyNav } from '@/components/polls/poll-journey-nav';
+import { QuietDisclosure } from '@/components/ui/quiet-disclosure';
+import { presentPollJourneyBackground, pollJourneyLinks, POLL_JOURNEY_ANCHORS } from '@/lib/polls/poll-journey';
 import { PollBallot } from '@/components/polls/poll-ballot';
 import { PollRetiredNotice } from '@/components/polls/poll-retired-notice';
 import { PollShareButton } from '@/components/polls/poll-share-button';
@@ -111,6 +115,12 @@ export default async function PollDetailPage({ params }: PageProps) {
   const historicalBackground = hasHistoricalPollBackground(poll);
   const neutralSummary = stripFixedSummaryOpening(poll.neutralSummary);
   const deadline = formatPollDeadline(poll.closesAt);
+  const background = presentPollJourneyBackground(neutralSummary, historicalBackground);
+  const hasSources = Boolean(sakLink || sourceUrls.length);
+  const hasBackground = historicalBackground || background.overview.length > 0 || hasSources;
+  const nav = pollJourneyLinks({
+    hasBackground, hasArguments: background.hasArguments, hasKnowledge: false, votingOpen,
+  });
 
   return (
     <DashboardPage className="mx-auto max-w-3xl space-y-5 sm:space-y-6">
@@ -144,12 +154,16 @@ export default async function PollDetailPage({ params }: PageProps) {
           ) : null}
         </div>
         <PageHeader title={formatPollDisplayTitle(poll.title)} />
-        {historicalBackground ? <HistoricalPollBackground summary={poll.neutralSummary} /> : neutralSummary ? (
-          <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{neutralSummary}</p>
-        ) : null}
-        {sakLink || sourceUrls.length > 0 ? (
-          <section aria-labelledby="poll-sources-heading" className="space-y-2 border-t border-border pt-3">
-            <h2 id="poll-sources-heading" className="text-sm font-semibold text-foreground">{historicalBackground ? 'Tilknyttede kilder fra avstemningen' : 'Kilder og bakgrunn'}</h2>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          {hasBackground ? (votingOpen ? 'Gjør deg kjent med saken før du tar stilling.' : 'Se den avsluttede avstemningen og tilknyttet bakgrunn.') : 'Publisert bakgrunn og kilder er ikke tilgjengelige for denne avstemningen.'}
+        </p>
+      </SurfaceCard>
+      <PollJourneyNav links={nav} />
+      <PollJourneyBackgroundSections
+        background={background}
+        historicalContent={historicalBackground ? <HistoricalPollBackground summary={poll.neutralSummary} /> : undefined}
+        sources={hasSources ? (
+          <QuietDisclosure title={historicalBackground ? 'Tilknyttede kilder fra avstemningen' : 'Kilder og bakgrunn'}>
             <ul className="divide-y divide-border text-sm">
               {sakLink ? (
                 <li>
@@ -168,27 +182,42 @@ export default async function PollDetailPage({ params }: PageProps) {
                 </li>
               ))}
             </ul>
-          </section>
-        ) : null}
-      </SurfaceCard>
-      <PollBallot
-        pollId={poll.id}
-        votingOpen={votingOpen}
-        initialTotals={redactPollTotalsForViewer(totals, votingOpen, voteState.hasVoted)}
-        initialVote={voteState.vote}
+          </QuietDisclosure>
+        ) : undefined}
+        sourceNote={!historicalBackground ? (
+          !background.overview.length && hasSources
+            ? 'En publisert oppsummering er ikke tilgjengelig. Les kildene for å forstå saken.'
+            : !hasSources && background.overview.length
+              ? 'Kildelenker er ikke tilgjengelige for denne avstemningen.'
+              : undefined
+        ) : undefined}
       />
+      <section id={POLL_JOURNEY_ANCHORS.ballot} aria-label={votingOpen ? 'Stem og resultat' : 'Resultat'} className="scroll-mt-[calc(var(--site-header-height)+3.5rem)] space-y-4">
+        {votingOpen && !voteState.hasVoted ? (
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            Denne avstemningen har ikke en kildekontrollert kunnskapstest tilgjengelig ennå. Du kan fortsatt stemme.
+          </p>
+        ) : null}
+        <PollBallot
+          pollId={poll.id}
+          votingOpen={votingOpen}
+          initialTotals={redactPollTotalsForViewer(totals, votingOpen, voteState.hasVoted)}
+          initialVote={voteState.vote}
+          refreshAfterVote
+        />
+        <SurfaceCard padded={false} className="p-4 sm:p-5">
+          <section aria-labelledby="poll-counties-heading" className="space-y-3">
+            <h2 id="poll-counties-heading" className="text-base font-semibold text-foreground">Resultat per fylke</h2>
+            <PollResultView
+              byFylke={fylkeForViewer.byFylke}
+              hiddenUntilVote={fylkeForViewer.hiddenUntilVote}
+            />
+          </section>
+        </SurfaceCard>
+      </section>
       {poll.stortingetIssueId ? (
         <SakRelatedSporsmalSection issueId={poll.stortingetIssueId} />
       ) : null}
-      <SurfaceCard padded={false} className="p-4 sm:p-5">
-        <section aria-labelledby="poll-counties-heading" className="space-y-3">
-          <h2 id="poll-counties-heading" className="text-base font-semibold text-foreground">Resultat per fylke</h2>
-          <PollResultView
-            byFylke={fylkeForViewer.byFylke}
-            hiddenUntilVote={fylkeForViewer.hiddenUntilVote}
-          />
-        </section>
-      </SurfaceCard>
     </DashboardPage>
   );
 }
