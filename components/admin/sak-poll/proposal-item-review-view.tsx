@@ -46,7 +46,7 @@ export function ProposalItemReviewView({result}:{result:ProposalItemReviewResult
               <li>Kontroller gjeldende regelverk og beslutningsstatus.</li>
               <li>Avklar berørte grupper, praktiske konsekvenser og kostnader; marker det som er ukjent.</li>
               <li>Innhent selvstendige og kildebelagte argumenter for og imot.</li>
-              <li>Lag kunnskapsspørsmål om tiltakets innhold og konsekvenser, ikke om politiske preferanser.</li>
+              <li>Lag kunnskapsspørsmål om tiltakets innhold og konsekvenser, ikke om politiske preferanser eller regneferdigheter. Forklar nødvendig informasjon før testen.</li>
             </ul>
             <p className="text-sm font-medium">Ingenting genereres eller publiseres fra denne visningen.</p>
           </section>
