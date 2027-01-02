@@ -1,10 +1,11 @@
 import Link from 'next/link';
-import { godkjenningHref } from '@/lib/admin/hub-routes';
+import { adminHubRoutes, godkjenningHref } from '@/lib/admin/hub-routes';
 import { PublicSiteLink } from '@/components/admin/public-site-link';
 import { getStortingetHoringPageUrl, getStortingetSakUrl } from '@/lib/stortinget-horinger';
 import { routes } from '@/lib/routes';
 import { loadOfficialEditorialCandidates } from '@/lib/admin/editorial-insight/load-official-candidates';
 import { QuietDisclosure } from '@/components/ui/quiet-disclosure';
+import { canReviewPendingBlogCandidate } from '@/lib/admin/editorial-insight/pending-case-review';
 import type { LinkedBlogCoverage, OfficialEditorialCandidate } from '@/lib/admin/editorial-insight/official-candidates';
 
 function coverageLabel(coverage: LinkedBlogCoverage | null) {
@@ -45,6 +46,12 @@ function CandidateList({ candidates }: { candidates: readonly OfficialEditorialC
               target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm text-brand hover:underline">
               Stortinget
             </a>
+            {canReviewPendingBlogCandidate(candidate) && (
+              <a href={adminHubRoutes.innsikt+'/kilde/'+candidate.id}
+                className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline">
+                Vurder artikkelkandidat
+              </a>
+            )}
           </div>
         </li>
       ))}
