@@ -7,7 +7,7 @@ import {
 } from '@/lib/document-chunking';
 import { htmlToPlainText } from '@/lib/html-document';
 import { fetchPublikasjonHtml } from '@/lib/stortinget-publikasjon';
-import { parsePublicationPageScope, scopeStortingetPublicationHtml } from '@/lib/stortinget-publication-scope';
+import { scopeStortingetPublicationForCaseIngest } from '@/lib/stortinget-publication-scope';
 import { parseSakDocuments, type SakDocumentRef } from '@/lib/stortinget-documents';
 import type { StortingetSakDetail } from '@/lib/stortinget';
 import { getServiceSupabase } from '@/lib/supabase';
@@ -48,12 +48,6 @@ function resolveSesjon(detail: StortingetSakDetail | null | undefined): string |
     process.env.NEXT_PUBLIC_STORTINGET_SESSION_ID?.trim() ||
     null;
   return env;
-}
-
-function resolvePublishedAt(detail: StortingetSakDetail | null | undefined): string | null {
-  const raw = detail?.sist_oppdatert_dato;
-  if (!raw || typeof raw !== 'string') return null;
-  return raw.trim() || null;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -307,15 +301,13 @@ async function ingestOneDocument(args: {
     return { status: 'failed', chunksCreated: 0 };
   }
 
-  const pageScope = parsePublicationPageScope(document.sourceUrl);
-  const scopedHtml =
-    pageScope.kind === 'full'
-      ? fetched.html
-      : scopeStortingetPublicationHtml(fetched.html, {
-          sourceUrl: document.sourceUrl,
-          issueId,
-          detail,
-        });
+  const scopedHtml = scopeStortingetPublicationForCaseIngest(fetched.html, {
+    sourceUrl: document.sourceUrl,
+    issueId,
+    documentType: document.documentType,
+    exportId: document.exportId,
+    detail,
+  });
 
   if (!scopedHtml) {
     await upsertStortingetIssueDocument(service, issueId, document.id, {
@@ -415,7 +407,8 @@ export async function ingestSakDocuments(
   const issueContext = {
     sesjon: resolveSesjon(detail),
     komite: resolveKomiteName(detail),
-    publishedAt: resolvePublishedAt(detail),
+    // A case status-change date is not a document publication date.
+    publishedAt: null,
   };
 
   for (const document of documents) {

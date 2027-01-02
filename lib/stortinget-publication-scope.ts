@@ -1,3 +1,4 @@
+import { DOMParser } from 'linkedom';
 import type { StortingetSakDetail } from '@/lib/stortinget';
 
 export type StortingetPublicationPageScope =
@@ -8,10 +9,9 @@ export type StortingetPublicationPageScope =
 
 /** Publication labels that appear in referatsaker list items (parentheses at end of each `<li>`). */
 const REFERATSAKER_PUBLICATION_REF_PATTERNS: RegExp[] = [
-  /\bDokument\s+8:\s*[\d]+(?:\s*(?:LS|L|S))?(?:\s*\(\d{4}[-–]\d{4}\))?/gi,
-  /\bDokument\s+(?:3|4|12):\s*[^,]+(?:\s*\(\d{4}[-–]\d{4}\))?/gi,
-  /\bProp\.\s*\d+(?:\s*(?:LS|L|S))?(?:\s*\(\d{4}[-–]\d{4}\))?/gi,
-  /\bMeld\.\s*St\.\s*\d+(?:\s*\(\d{4}[-–]\d{4}\))?/gi,
+  /\bDokument\s+(?:8|3|4|12):\s*\d+(?:\s*(?:LS|L|S))?\s*\(\d{4}[-–]\d{4}\)/gi,
+  /\bProp\.\s*\d+(?:\s*(?:LS|L|S))?\s*\(\d{4}[-–]\d{4}\)/gi,
+  /\bMeld\.\s*St\.\s*\d+\s*\(\d{4}[-–]\d{4}\)/gi,
 ];
 
 function normalizePublicationUrl(url: string): string {
@@ -76,41 +76,19 @@ function normalizeMatchText(value: string): string {
     .trim();
 }
 
-function publicationRefMatchNeedles(raw: string): string[] {
-  const normalized = normalizeMatchText(raw);
-  const needles = [normalized];
-  const withoutSession = normalized.replace(/\s*\(\d{4}-\d{4}\)\s*$/, '').trim();
-  if (withoutSession && withoutSession !== normalized) {
-    needles.push(withoutSession);
-  }
-  const short = normalized.match(
-    /(?:dokument\s+(?:8:\s*[\d]+|(?:3|4|12):\s*[\d]+)|prop\.\s*\d+(?:\s*(?:ls|l|s))?|meld\.\s*st\.\s*\d+)(?:\s*\(\d{4}-\d{4}\))?/,
-  );
-  if (short?.[0]) needles.push(short[0]);
-  return needles;
-}
-
 function extractReferatsakerMatchNeedles(detail: StortingetSakDetail | null | undefined): string[] {
-  const blobs = [detail?.henvisning, detail?.innstillingstekst, detail?.korttittel, detail?.tittel];
+  // Only explicit case references, not document numbers embedded in debate
+  // prose, titles or recommendations. Keep the complete number, type suffix
+  // and session: a short prefix can accidentally select Prop. 106 for Prop. 10.
+  const reference = detail?.henvisning;
+  if (typeof reference !== 'string') return [];
   const found = new Set<string>();
-  for (const blob of blobs) {
-    if (!blob || typeof blob !== 'string') continue;
-    for (const pattern of REFERATSAKER_PUBLICATION_REF_PATTERNS) {
-      pattern.lastIndex = 0;
-      const matches = blob.match(pattern) ?? [];
-      for (const raw of matches) {
-        for (const needle of publicationRefMatchNeedles(raw)) {
-          found.add(needle);
-        }
-      }
+  for (const pattern of REFERATSAKER_PUBLICATION_REF_PATTERNS) {
+    for (const match of reference.match(pattern) ?? []) {
+      found.add(normalizeMatchText(match).replace(/:\s+/g, ':'));
     }
   }
   return [...found];
-}
-
-function extractFirstMatch(html: string, pattern: RegExp): string | null {
-  const match = pattern.exec(html);
-  return match?.[1] ?? null;
 }
 
 function extractBlockMatching(html: string, openPattern: RegExp): string | null {
@@ -145,9 +123,21 @@ function extractDivByAttribute(html: string, attrSelector: string): string | nul
 function extractDebateSakHtml(
   html: string,
   issueId: string,
-  _scope: Extract<StortingetPublicationPageScope, { kind: 'debate_sak' }>,
+  scope: Extract<StortingetPublicationPageScope, { kind: 'debate_sak' }>,
 ): string | null {
-  return extractDivByAttribute(html, `data-strtngt-sak-sakid=['"]${issueId}['"]`);
+  // One issue can occur more than once in a compound meeting. Require both
+  // the official issue identity AND the agenda position in the reference URL.
+  // No fallback to the first matching issue or to the complete meeting.
+  try {
+    const doc = new DOMParser().parseFromString(html, 'text/html') as unknown as Document;
+    const matches = Array.from(doc.querySelectorAll('div.strtngt_sak[data-strtngt-sak-sakid][data-strtngt-sakskartnr]'))
+      .filter(node => node.getAttribute('data-strtngt-sak-sakid') === issueId &&
+        node.getAttribute('data-strtngt-sakskartnr') === String(scope.agendaNumber));
+    if (matches.length !== 1 || matches[0].querySelector('div.strtngt_sak')) return null;
+    return matches[0].outerHTML;
+  } catch {
+    return null;
+  }
 }
 
 function extractVoteringHtml(
@@ -155,42 +145,16 @@ function extractVoteringHtml(
   issueId: string,
   scope: Extract<StortingetPublicationPageScope, { kind: 'votering' }>,
 ): string | null {
-  const blockPattern = new RegExp(
-    `<div\\s+class='strtngt_voteringer'([^>]*)>`,
-    'gi',
-  );
-  let match: RegExpExecArray | null;
-  while ((match = blockPattern.exec(html)) !== null) {
-    const attrs = match[1] ?? '';
-    const sakId = extractFirstMatch(attrs, /data-strtngt-sakid=['"](\d+)['"]/i);
-    const agendaNumber = extractFirstMatch(attrs, /data-strtngt-sakskartnr=['"](\d+)['"]/i);
-    const debateDate = extractFirstMatch(attrs, /data-strtngt-debattdato=['"](\d{4}-\d{2}-\d{2})['"]/i);
-    if (debateDate !== scope.debateDate) continue;
-    if (agendaNumber !== String(scope.agendaNumber)) continue;
-    if (sakId && sakId !== issueId) continue;
-
-    const start = match.index;
-    const openTag = match[0];
-    let depth = 1;
-    let cursor = start + openTag.length;
-    while (cursor < html.length && depth > 0) {
-      const slice = html.slice(cursor);
-      const nextOpen = slice.search(/<div\b/i);
-      const nextClose = slice.search(/<\/div>/i);
-      if (nextClose < 0) break;
-      if (nextOpen >= 0 && nextOpen < nextClose) {
-        depth += 1;
-        cursor += nextOpen + 4;
-        continue;
-      }
-      depth -= 1;
-      cursor += nextClose + 6;
-    }
-    if (depth === 0) {
-      return html.slice(start, cursor);
-    }
+  try {
+    const doc = new DOMParser().parseFromString(html, 'text/html') as unknown as Document;
+    const matches = Array.from(doc.querySelectorAll('div.strtngt_voteringer[data-strtngt-sakid][data-strtngt-sakskartnr][data-strtngt-debattdato]'))
+      .filter(node => node.getAttribute('data-strtngt-sakid') === issueId &&
+        node.getAttribute('data-strtngt-sakskartnr') === String(scope.agendaNumber) &&
+        node.getAttribute('data-strtngt-debattdato') === scope.debateDate);
+    return matches.length === 1 && !matches[0].querySelector('div.strtngt_voteringer') ? matches[0].outerHTML : null;
+  } catch {
+    return null;
   }
-  return null;
 }
 
 function extractReferatsakerListItem(html: string, detail: StortingetSakDetail | null | undefined): string | null {
@@ -205,7 +169,7 @@ function extractReferatsakerListItem(html: string, detail: StortingetSakDetail |
   let itemMatch: RegExpExecArray | null;
   while ((itemMatch = itemPattern.exec(referatBlock)) !== null) {
     const itemHtml = itemMatch[0];
-    const plain = normalizeMatchText(itemHtml.replace(/<[^>]+>/g, ' '));
+    const plain = normalizeMatchText(itemHtml.replace(/<[^>]+>/g, ' ')).replace(/:\s+/g, ':');
     if (henvisninger.some((needle) => plain.includes(needle))) {
       matchedItems.push(itemHtml);
     }
@@ -240,5 +204,37 @@ export function scopeStortingetPublicationHtml(
       const _exhaustive: never = scope;
       return _exhaustive;
     }
+  }
+}
+/**
+ * Case-specific RAG ingest cannot prove case relevance from an unscoped
+ * plenary transcript. Keep the original reference accessible, but abstain
+ * from indexing its complete text as case evidence. Existing ready records
+ * are not rewritten by this helper; legacy repair needs a separate dry run.
+ */
+export function scopeStortingetPublicationForCaseIngest(
+  html: string,
+  args: {
+    sourceUrl: string | null;
+    issueId: string;
+    documentType: string | null;
+    exportId: string;
+    detail?: StortingetSakDetail | null;
+  },
+): string | null {
+  try {
+    const scope = parsePublicationPageScope(args.sourceUrl);
+    const transcript = args.documentType === '10' || /^refs-/i.test(args.exportId);
+    if (transcript) {
+      if (scope.kind === 'full' || !args.sourceUrl) return null;
+      const ref = new URL(normalizePublicationUrl(args.sourceUrl));
+      if (ref.protocol !== 'https:' || !['stortinget.no', 'www.stortinget.no'].includes(ref.hostname) ||
+          ref.username || ref.password || ref.port ||
+          !ref.pathname.split('/').some(segment => segment.toLowerCase() === args.exportId.toLowerCase())) return null;
+    }
+    return scopeStortingetPublicationHtml(html, args);
+  } catch {
+    // A malformed reference is not evidence, and must not stop the case run.
+    return null;
   }
 }
