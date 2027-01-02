@@ -8,24 +8,40 @@ export type EmbedRow = { id: string; content: string };
 export function validateEmbeddingVector(raw: unknown): number[] | null {
   if (!raw || typeof raw !== 'object') return null;
   const record = raw as { embeddings?: unknown; embedding?: unknown };
-  const candidate = Array.isArray(record.embeddings) && Array.isArray(record.embeddings[0])
-    ? (record.embeddings as unknown[][])[0]
-    : Array.isArray(record.embedding)
-      ? record.embedding
-      : null;
-  if (!candidate?.length) return null;
+  // One input must map to exactly one vector, with no ambiguous legacy field.
+  if (record.embeddings !== undefined && record.embedding !== undefined) return null;
+  const candidate: unknown = record.embeddings !== undefined
+    ? Array.isArray(record.embeddings) && record.embeddings.length === 1
+      ? record.embeddings[0]
+      : null
+    : record.embedding;
+  if (!Array.isArray(candidate) || candidate.length !== VECTOR_V2_DIMENSIONS) return null;
   const vector: number[] = [];
+  let squaredNorm = 0;
   for (const v of candidate) {
-    if (typeof v !== 'number' || !Number.isFinite(v)) {
-      return null;
-    }
+    if (typeof v !== 'number' || !Number.isFinite(v)) return null;
+    // PostgreSQL pgvector stores float32. Reject values that become infinite,
+    // or vectors whose cosine norm would overflow/underflow after storage.
+    const stored = Math.fround(v);
+    if (!Number.isFinite(stored)) return null;
+    squaredNorm += stored * stored;
     vector.push(v);
   }
-  if (vector.length !== VECTOR_V2_DIMENSIONS) return null;
-  return vector;
+  // Same safe norm bounds as the query-vector parser.
+  return squaredNorm >= 1e-30 && squaredNorm <= 1e30 ? vector : null;
+}
+
+export function assertUniqueEmbeddingRows(rows: readonly EmbedRow[]): void {
+  const ids = rows.map(row => row.id);
+  if (ids.some(id => typeof id !== 'string' || !id.trim()) || new Set(ids).size !== ids.length) {
+    throw new Error('Embed batch inneholder manglende eller duplikate chunk-ID-er');
+  }
 }
 
 export function formatVectorForRpc(vector: number[]): string {
+  if (!validateEmbeddingVector({ embedding: vector })) {
+    throw new Error('Kan ikke lagre ugyldig embedding-vektor');
+  }
   return `[${vector.join(',')}]`;
 }
 
@@ -43,6 +59,7 @@ export async function fetchEmbedBatch(
     probeText?: string | null;
   } = {},
 ): Promise<EmbedBatchResult> {
+  assertUniqueEmbeddingRows(rows);
   const fetchImpl = options.fetchImpl ?? fetch;
   const apiUrl = buildEmbedApiUrl(baseUrl);
   const started = Date.now();
@@ -84,7 +101,10 @@ export async function fetchEmbedBatch(
   }
 
   const payload = await res.json();
-  const embeddings = (payload as { embeddings?: unknown[][] }).embeddings;
+  const embeddings = payload && typeof payload === 'object' && !Array.isArray(payload) &&
+      !('embedding' in payload)
+    ? (payload as { embeddings?: unknown }).embeddings
+    : null;
   if (!Array.isArray(embeddings) || embeddings.length !== rows.length) {
     throw new Error('Embed batch returnerte feil antall vektorer');
   }
@@ -109,6 +129,10 @@ export function buildSaveRows(
   rows: EmbedRow[],
   vectors: Map<string, number[]>,
 ): { id: string; embedding: string }[] {
+  assertUniqueEmbeddingRows(rows);
+  if (vectors.size !== rows.length) {
+    throw new Error('Embed batch har feil antall chunk-ID-er ved lagring');
+  }
   const out: { id: string; embedding: string }[] = [];
   for (const row of rows) {
     const vector = vectors.get(row.id);

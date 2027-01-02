@@ -1,7 +1,7 @@
 import { buildEmbedApiUrl } from './urls';
 import { OLLAMA_EMBED_API_MODEL } from './provider';
 import { VECTOR_V2_DIMENSIONS } from './vector-dimensions';
-import { validateEmbeddingVector, type EmbedRow } from './embed-batch';
+import { assertUniqueEmbeddingRows, validateEmbeddingVector, type EmbedRow } from './embed-batch';
 import { DEFAULT_EMBED_HTTP_TIMEOUT_MS } from './progress-watchdog';
 import { fetchJsonWithTimeout } from './fetch-with-timeout';
 
@@ -62,7 +62,10 @@ export async function fetchOllamaEmbedVectors(
     options,
     'Ollama embed feilet',
   );
-  const embeddings = (payload as { embeddings?: unknown[][] }).embeddings;
+  const embeddings = payload && typeof payload === 'object' && !Array.isArray(payload) &&
+      !('embedding' in payload)
+    ? (payload as { embeddings?: unknown }).embeddings
+    : null;
   if (!Array.isArray(embeddings) || embeddings.length !== texts.length) {
     throw new Error('Ollama embed returnerte feil antall vektorer');
   }
@@ -88,6 +91,7 @@ export async function fetchOllamaEmbedBatch(
   rows: EmbedRow[],
   options: OllamaEmbedOptions = {},
 ): Promise<{ vectors: Map<string, number[]>; latencyMs: number; reportedModel?: string }> {
+  assertUniqueEmbeddingRows(rows);
   const apiUrl = buildEmbedApiUrl(baseUrl);
   const started = Date.now();
   const model = (options.apiModel ?? OLLAMA_EMBED_API_MODEL).trim();
