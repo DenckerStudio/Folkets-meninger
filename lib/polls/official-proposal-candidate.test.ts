@@ -47,6 +47,8 @@ async function run() {
   assert.ok(good.result.ok);
   assert.equal(good.result.reviewRequired, true);
   assert.equal(good.result.publishedAt, null);
+  assert.equal(good.result.rawCaseStatus, 3);
+  assert.equal(good.result.caseFinalTreatment, false);
   assert.equal(good.result.documentDate, null);
   assert.equal(good.result.availableOrUpdatedAt, new Date(1793019913000).toISOString());
   assert.match(good.result.canonicalText, /Forslaget er ikke vedtatt/);

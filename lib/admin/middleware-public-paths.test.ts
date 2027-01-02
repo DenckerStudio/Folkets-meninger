@@ -127,3 +127,14 @@ assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/notifications/unread-coun
 assert.equal(isFmAdminMiddlewarePublicPath('/dashboard/admin/varsler'), false);
 if (previousNotificationFixture === undefined) delete process.env.FM_ADMIN_NOTIFICATIONS_E2E;
 else process.env.FM_ADMIN_NOTIFICATIONS_E2E = previousNotificationFixture;
+
+const previousProposalFixture = process.env.FM_ADMIN_PROPOSAL_REVIEW_E2E;
+delete process.env.FM_ADMIN_PROPOSAL_REVIEW_E2E;
+assert.equal(isFmAdminMiddlewarePublicPath('/e2e/admin-proposal-item-review'), false);
+process.env.FM_ADMIN_PROPOSAL_REVIEW_E2E = '1';
+assert.equal(isFmAdminMiddlewarePublicPath('/e2e/admin-proposal-item-review'), true);
+assert.equal(isFmAdminMiddlewarePublicPath('/e2e/admin-proposal-item-review/extra'), false);
+assert.equal(isFmAdminMiddlewarePublicPath('/dashboard/admin/innhold/sak-avstemninger/kilde/123456'), false);
+assert.equal(isFmAdminMiddlewarePublicPath('/api/admin/polls'), false);
+if (previousProposalFixture === undefined) delete process.env.FM_ADMIN_PROPOSAL_REVIEW_E2E;
+else process.env.FM_ADMIN_PROPOSAL_REVIEW_E2E = previousProposalFixture;

@@ -49,6 +49,10 @@ function SourceCandidateList({ candidates }: { candidates: SourcePollReviewCandi
             Ikke faktasjekket og gir ingen poeng.
           </p>
           <div className="flex flex-wrap items-center gap-3">
+            {/* Full navigation, no automatic Next prefetch of official documents. */}
+            <a href={routes.adminSak+'/kilde/'+candidate.issueId} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm font-medium text-brand hover:bg-muted/40">
+              Se formelle forslag
+            </a>
             <a href={candidate.officialUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline">
               Offisiell sak hos Stortinget
             </a>
